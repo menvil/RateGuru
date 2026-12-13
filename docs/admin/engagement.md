@@ -224,14 +224,18 @@ at least one of something — never "at most", never none.
 ## Leaderboards
 
 Engagement → **Leaderboards** (`/admin/engagement/boards`) lists every board —
-what it ranks by, its period, how many play its running period, its awards and
-status. **Create leaderboard** in the top bar makes a draft and opens it.
+what it ranks by, its period, how many members play its running period, its
+awards and status. **Create leaderboard** in the top bar makes a draft and opens it.
 
 A board's page edits, saved together from the top bar:
 
 - **Leaderboard**: its name (the English; Translation Center has the others)
   and its status — Draft, Active (members are ranked and its periods close) or
-  Archived (no longer ranked; its closed periods stay).
+  Archived (no longer ranked; its closed periods stay). **Personas**: each
+  period starts full of Personas, scored from their Duel targets, and members
+  push them down as they play; they leave once this many members play the
+  period (50 for a new board; 0 never). It still changes once the board is
+  switched on.
 - **What it ranks**: a game or all games; game points summed, accuracy (a game's,
   once a member answered the least rounds set in the period) or XP; the period —
   a week from Monday, a month, two dates, or all time — in UTC days, the same
@@ -239,8 +243,8 @@ A board's page edits, saved together from the top bar:
 - **Awards at close**: places 1 to N given a medal (once, or each week or
   month) when a period closes.
 
-Under them: the running period's standings, and the periods closed with their
-winners. Once a board is switched on, what its scores are made of stays:
+Under them: the running period's standings, the Personas marked, and the
+periods closed with their winners. Once a board is switched on, what its scores are made of stays:
 **Duplicate** copies it into a new draft to change it.
 
 ## Names in other languages

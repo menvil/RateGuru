@@ -1,8 +1,10 @@
 <?php
 
 use App\Actions\Engagement\CloseBoardsAction;
+use App\Actions\Engagement\FillBoardsWithPersonasAction;
 use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Enums\EngagementSignal;
+use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\EngagementBoard;
 use App\Models\EngagementBoardOvertake;
@@ -13,10 +15,12 @@ use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\Game;
+use App\Models\GameVersion;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Queries\Engagement\OvertakesQuery;
 use App\Support\Engagement\EngagementSubject;
+use App\Support\Engagement\SiteBoards;
 use Carbon\CarbonImmutable;
 
 /*
@@ -234,4 +238,133 @@ it('forgets a member’s scores, places and overtakes with their account', funct
 
     expect(EngagementBoardScore::query()->pluck('user_id')->all())->toBe([$ann->id])
         ->and(EngagementBoardOvertake::query()->exists())->toBeFalse();
+});
+
+/**
+ * A live game whose Duel ladder has these Personas, each on a set of its own: four rounds the crowd decided, each
+ * matched in as many as given.
+ *
+ * @param  list<array{0: User, 1: int}>  $rungs  a Persona and how many of the four rounds it matches
+ */
+function personaDuelGame(array $rungs): GameVersion
+{
+    $draft = publishableGameDraft(4);
+    $ladder = [];
+
+    foreach ($rungs as $index => [$persona, $matches]) {
+        $ladder[] = $persona->id.':'.duelSetAnsweredBy($draft, 'Duel '.($index + 1), $persona, $matches)->id;
+    }
+
+    addDuelStep($draft, implode(',', $ladder));
+
+    return liveDuelGame($draft);
+}
+
+it('fills a board with Personas scored from their Duel targets, their games so far at their pace, until enough members play', function () {
+    $ace = studioPersonaWithProfile(['activity' => 'regular']);
+    $kim = studioPersonaWithProfile(['activity' => 'occasional']);
+    // The game went live as the week began; Thursday noon, three and a half days of it are gone.
+    $this->travelTo(CarbonImmutable::parse('2026-12-07 00:00:00'));
+    $version = personaDuelGame([[$ace, 3], [$kim, 2]]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00'));
+    $game = (int) $version->game_id;
+    $best = $version->read()->maxScore();
+    $points = activeBoard(['game_id' => $game, 'personas_until' => 2]);
+    $accuracy = activeBoard(['game_id' => $game, 'measure' => EngagementBoard::ACCURACY, 'min_rounds' => 4, 'personas_until' => 2]);
+    $never = activeBoard(['game_id' => $game]);
+
+    expect(app(FillBoardsWithPersonasAction::class)->handle(CarbonImmutable::now()))->toBe(4);
+
+    // A Persona has played one game as the week starts. Ace plays five more a week, 2.5 of them by now: its own days
+    // make it three or four in all. Kim plays two a week: two in all. A game is worth its share of the best score: 3 of
+    // 4 matched, three quarters of it.
+    $aceGames = intdiv((int) scoreOf($points, $ace), (int) round($best * 3 / 4));
+
+    expect(scoreOf($points, $ace) % (int) round($best * 3 / 4))->toBe(0)
+        ->and($aceGames)->toBeIn([3, 4])
+        ->and(scoreOf($points, $kim))->toBe(2 * (int) round($best / 2))
+        // Matched 3 of 4 and 2 of 4, once their games answered the least rounds.
+        ->and([scoreOf($accuracy, $ace), scoreOf($accuracy, $kim)])->toBe([7500, 5000])
+        ->and(EngagementBoardScore::query()->where('board_id', $never->id)->exists())->toBeFalse();
+
+    // A member who played below them stands under them, and passing a Persona is told to nobody.
+    $ann = User::factory()->create();
+    pointsFor($ann, 1, gameId: $game);
+    $standings = app(SiteBoards::class)->standings($points, '2026-w50', $ann);
+
+    expect(array_map(fn (array $row): int => $row['user']->id, $standings['rows']))->toBe([$ace->id, $kim->id, $ann->id])
+        ->and($standings['rows'][2])->toMatchArray(['place' => 3, 'mine' => true])
+        ->and([$standings['players'], $standings['members']])->toBe([3, 1]);
+
+    pointsFor($ann, $best * 10, gameId: $game);
+
+    expect(EngagementBoardOvertake::query()->exists())->toBeFalse();
+
+    // A second member plays: as many as the board waits for, its Personas leave it.
+    pointsFor(User::factory()->create(), 5, gameId: $game);
+    app(FillBoardsWithPersonasAction::class)->handle(CarbonImmutable::now());
+
+    expect(EngagementBoardScore::query()->where('board_id', $points->id)->whereIn('user_id', [$ace->id, $kim->id])->exists())->toBeFalse()
+        ->and(scoreOf($accuracy, $ace))->toBe(7500);
+
+    // An account that is no longer a Persona's leaves the boards it filled, its made-up score with it.
+    $kim->forceFill(['role' => UserRole::User])->save();
+    app(FillBoardsWithPersonasAction::class)->handle(CarbonImmutable::now());
+
+    expect(scoreOf($accuracy, $kim))->toBeNull()
+        ->and(scoreOf($accuracy, $ace))->toBe(7500);
+});
+
+it('starts a period full of Personas, each with a game played, a game gone live midweek counted from then', function () {
+    $ace = studioPersonaWithProfile(['activity' => 'regular']);
+    // Gone live Thursday noon: by then, the game it played as it went live.
+    $version = personaDuelGame([[$ace, 4]]);
+    $board = activeBoard(['game_id' => $version->game_id, 'personas_until' => 5]);
+    $best = $version->read()->maxScore();
+
+    app(FillBoardsWithPersonasAction::class)->handle(CarbonImmutable::now());
+
+    expect(scoreOf($board, $ace))->toBe($best);
+
+    // The next week's first hour: one game played already.
+    $this->travelTo(CarbonImmutable::parse('2026-12-14 00:05:00'));
+    app(FillBoardsWithPersonasAction::class)->handle(CarbonImmutable::now());
+
+    expect(scoreOf($board, $ace, '2026-w51'))->toBe($best);
+});
+
+it('closes a period with its Personas in their places, the members below counting them, and no fact or medal theirs', function () {
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $ace = studioPersonaWithProfile(['activity' => 'regular']);
+    $this->travelTo(CarbonImmutable::parse('2026-12-07 00:00:00'));
+    $version = personaDuelGame([[$ace, 4]]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00'));
+    $board = activeBoard(['game_id' => $version->game_id, 'personas_until' => 50, 'awards' => [['up_to' => 2, 'medal' => $medal->key]]]);
+    $ann = User::factory()->create();
+    pointsFor($ann, 1, gameId: (int) $version->game_id);
+
+    // The hour's run just past the week's end keeps the Personas' scores as they stood at its end; the next closes it.
+    $this->travelTo(CarbonImmutable::parse('2026-12-14 00:05:00'));
+    app(FillBoardsWithPersonasAction::class)->handle(CarbonImmutable::now());
+    $this->travelTo(CarbonImmutable::parse('2026-12-14 01:05:00'));
+    app(FillBoardsWithPersonasAction::class)->handle(CarbonImmutable::now());
+
+    // One game as the week began and five more through it, all four rounds matched.
+    expect(scoreOf($board, $ace))->toBe(6 * $version->read()->maxScore())
+        ->and(app(CloseBoardsAction::class)->handle(CarbonImmutable::now()))->toBe(1)
+        ->and(EngagementBoardPlace::query()->where('board_id', $board->id)->orderBy('place')->get(['user_id', 'place'])->map(fn ($row): array => [$row->user_id, $row->place])->all())
+        ->toBe([[$ace->id, 1], [$ann->id, 2]])
+        ->and(EngagementFact::query()->where('signal', 'board.placed')->where('user_id', $ann->id)->sole()->value)->toBe(2)
+        ->and(EngagementFact::query()->whereIn('signal', ['board.placed', 'board.top'])->where('user_id', $ace->id)->exists())->toBeFalse()
+        ->and(EngagementMedalAward::query()->pluck('user_id')->all())->toBe([$ann->id])
+        // How many members it placed: the Persona is not one.
+        ->and(EngagementBoardPeriod::query()->where('board_id', $board->id)->sole()->members)->toBe(1)
+        ->and(app(SiteBoards::class)->closed($board)[0]['winners'][0]->id)->toBe($ace->id);
+});
+
+it('keeps the Personas’ scores each hour before closing periods', function () {
+    $ace = studioPersonaWithProfile(['activity' => 'regular']);
+    activeBoard(['game_id' => personaDuelGame([[$ace, 2]])->game_id, 'personas_until' => 10]);
+
+    $this->artisan('engagement:boards')->expectsOutput('Persona scores kept: 1')->expectsOutput('Periods closed: 0')->assertSuccessful();
 });

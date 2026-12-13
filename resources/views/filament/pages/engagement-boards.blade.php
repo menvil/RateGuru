@@ -32,7 +32,7 @@
                         <div class="rg-admin-table__cell" role="columnheader">Board</div>
                         <div class="rg-admin-table__cell" role="columnheader">Ranks by</div>
                         <div class="rg-admin-table__cell" role="columnheader">Period</div>
-                        <div class="rg-admin-table__cell rg-admin-table__cell--end" role="columnheader">Players</div>
+                        <div class="rg-admin-table__cell rg-admin-table__cell--end" role="columnheader">Members playing</div>
                         <div class="rg-admin-table__cell" role="columnheader">Awards</div>
                         <div class="rg-admin-table__cell" role="columnheader">Status</div>
                     </div>

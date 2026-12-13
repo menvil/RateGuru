@@ -48,6 +48,8 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             // Points or XP; accuracy in hundredths of a percent.
             $table->bigInteger('score');
+            // A Persona's, kept while it fills the board (FillBoardsWithPersonasAction); a member's otherwise.
+            $table->boolean('persona')->default(false);
             $table->timestamps();
 
             $table->unique(['board_id', 'period', 'user_id']);

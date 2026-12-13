@@ -4,6 +4,7 @@ namespace App\Actions\Engagement;
 
 use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
+use App\Enums\UserRole;
 use App\Models\EngagementBoard;
 use App\Models\EngagementBoardOvertake;
 use App\Models\EngagementBoardPeriod;
@@ -20,11 +21,12 @@ use Throwable;
 /**
  * Closes the leaderboards' periods that are over (docs/architecture/
  * engagement.md, "Leaderboards"), every hour, half an hour past their end: the
- * members' places fixed — an active member's, ties sharing a place — the
- * period's record kept and its scores let go; then the first TOP_FACTS places
- * told as facts for medals' conditions (`board.placed`, and `board.top` for each
- * of 1st, top 3, top 10, top 100 a place is within) and the board's medals
- * given, taken up again where a run stopped. Who passed whom is kept
+ * places fixed — an active member's, and a Persona's filling the board, ties
+ * sharing a place — the period's record kept and its scores let go; then the
+ * members' first TOP_FACTS places told as facts for medals' conditions
+ * (`board.placed`, and `board.top` for each of 1st, top 3, top 10, top 100 a
+ * place is within) and the board's medals given to members, taken up again
+ * where a run stopped. Who passed whom is kept
  * KEEP_OVERTAKES days after a period closes, KEEP_RUNNING on a running one.
  */
 final class CloseBoardsAction
@@ -72,7 +74,7 @@ final class CloseBoardsAction
         return $closed;
     }
 
-    /** The places of a period over fixed, once: its record, active members' places, ties sharing one, its scores let go. */
+    /** The places of a period over fixed, once: its record, the places of active members and Personas filling it, ties sharing one, its scores let go. */
     private function close(EngagementBoard $board, string $period, CarbonImmutable $now): bool
     {
         return DB::transaction(function () use ($board, $period, $now): bool {
@@ -80,13 +82,12 @@ final class CloseBoardsAction
                 return false;
             }
 
-            // The members a board ranks only (EngagementBoard::ranked()): a sanctioned or deleted account holds no place.
-            $scores = EngagementBoard::ranked(EngagementBoardScore::query()->join('users', 'users.id', '=', 'engagement_board_scores.user_id'))
-                ->where('engagement_board_scores.board_id', $board->id)
-                ->where('engagement_board_scores.period', $period)
+            // The accounts a board ranks only (EngagementBoard::ranked()): a sanctioned or deleted account holds no place;
+            // the Personas filling it hold theirs, so a member's place is the one they saw.
+            $scores = EngagementBoard::rankedScores($board, $period)
                 ->orderByDesc('engagement_board_scores.score')
                 ->orderBy('engagement_board_scores.user_id')
-                ->get(['engagement_board_scores.user_id', 'engagement_board_scores.score']);
+                ->get(['engagement_board_scores.user_id', 'engagement_board_scores.score', 'engagement_board_scores.persona', 'users.role']);
             $places = [];
             $place = 0;
             $previous = null;
@@ -105,7 +106,9 @@ final class CloseBoardsAction
                 EngagementBoardPlace::query()->insertOrIgnore($chunk);
             }
 
-            EngagementBoardPeriod::query()->where('board_id', $board->id)->where('period', $period)->update(['members' => count($places)]);
+            // How many members it placed: the Personas filling it are not counted.
+            $members = $scores->filter(fn (EngagementBoardScore $row): bool => ! $row->persona && $row->getAttribute('role') === UserRole::User->value)->count();
+            EngagementBoardPeriod::query()->where('board_id', $board->id)->where('period', $period)->update(['members' => $members]);
             EngagementBoardScore::query()->where('board_id', $board->id)->where('period', $period)->delete();
 
             return true;
@@ -134,7 +137,8 @@ final class CloseBoardsAction
                 foreach ($places as $row) {
                     $user = $users->get($row->user_id);
 
-                    if (! $user instanceof User) {
+                    // A Persona filling the board holds its place, and the members below count it, but no fact or medal is its.
+                    if (! $user instanceof User || $user->role !== UserRole::User) {
                         continue;
                     }
 

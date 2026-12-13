@@ -19,7 +19,7 @@ use InvalidArgumentException;
  * under lock. A board starts as a draft; once switched on, what its scores
  * and periods are made of — its game, measure, least rounds, period and
  * countries — stays, and a copy in a new draft is how it changes. Its name,
- * awards and status still change.
+ * awards, status and how long Personas fill it still change.
  */
 final class SaveEngagementBoardAction
 {
@@ -32,6 +32,9 @@ final class SaveEngagementBoardAction
     /** The most awards a board gives at a close. */
     public const int MOST_AWARDS = 5;
 
+    /** How many members a new board waits for before its Personas leave it: a page of standings. */
+    public const int PERSONAS_UNTIL = 50;
+
     public function create(User $admin): EngagementBoard
     {
         return DB::transaction(function () use ($admin): EngagementBoard {
@@ -42,6 +45,7 @@ final class SaveEngagementBoardAction
                 'name' => 'New leaderboard',
                 'measure' => EngagementBoard::POINTS,
                 'period' => EngagementBoard::WEEK,
+                'personas_until' => self::PERSONAS_UNTIL,
                 'status' => EngagementBoard::DRAFT,
                 'position' => (int) EngagementBoard::query()->max('position') + 1,
             ]));
@@ -49,7 +53,7 @@ final class SaveEngagementBoardAction
     }
 
     /**
-     * @param  array{name: string, status: string, game_id: int|null, measure: string, min_rounds: int, period: string, starts_on: string|null, ends_on: string|null, countries: list<string>|null, awards: list<array{up_to: int, medal: string}>}  $values
+     * @param  array{name: string, status: string, game_id: int|null, measure: string, min_rounds: int, period: string, starts_on: string|null, ends_on: string|null, countries: list<string>|null, personas_until: int, awards: list<array{up_to: int, medal: string}>}  $values
      *
      * @throws CannotManageEngagementException
      */
@@ -156,6 +160,12 @@ final class SaveEngagementBoardAction
             }
         }
 
+        $personas = (int) ($values['personas_until'] ?? 0);
+
+        if ($personas < 0 || $personas > 10_000) {
+            throw new InvalidArgumentException('Personas fill a board until 0 to 10,000 members play.');
+        }
+
         $awards = [];
 
         if (count($values['awards'] ?? []) > self::MOST_AWARDS) {
@@ -188,6 +198,7 @@ final class SaveEngagementBoardAction
             'starts_on' => $from,
             'ends_on' => $to,
             'countries' => $countries === [] ? null : $countries,
+            'personas_until' => $personas,
             'awards' => $awards === [] ? null : $awards,
         ];
     }

@@ -22,8 +22,9 @@ use Livewire\Attributes\On;
 /**
  * One leaderboard (docs/admin/engagement.md, "Leaderboards"): its name and
  * status, what it ranks by — a game or all, the measure, the least rounds of
- * accuracy — its period and countries, the medals its first places are given
- * at a close; and its running standings and the periods closed. One draft,
+ * accuracy — its period and countries, until how many members play Personas
+ * fill it, the medals its first places are given at a close; and its running
+ * standings and the periods closed. One draft,
  * saved from the top bar (SaveEngagementBoardAction). A board switched on
  * keeps what its scores are made of: Duplicate makes a draft to change it.
  */
@@ -122,6 +123,7 @@ final class EngagementBoardPage extends Page
                 'starts_on' => $data['starts_on'] === '' ? null : $data['starts_on'],
                 'ends_on' => $data['ends_on'] === '' ? null : $data['ends_on'],
                 'countries' => array_values(array_filter(array_map(trim(...), explode(',', (string) $data['countries'])))),
+                'personas_until' => (int) $data['personas_until'],
                 'awards' => array_map(fn (array $award): array => ['up_to' => (int) $award['up_to'], 'medal' => (string) $award['medal']], $data['awards']),
             ]);
         } catch (CannotManageEngagementException $exception) {
@@ -196,6 +198,7 @@ final class EngagementBoardPage extends Page
             'starts_on' => $board->starts_on?->format('Y-m-d') ?? '',
             'ends_on' => $board->ends_on?->format('Y-m-d') ?? '',
             'countries' => implode(', ', $board->countries ?? []),
+            'personas_until' => $board->personas_until,
             'awards' => array_map(fn (array $award): array => ['up_to' => (int) ($award['up_to'] ?? 1), 'medal' => (string) ($award['medal'] ?? '')], $board->awards ?? []),
         ];
     }

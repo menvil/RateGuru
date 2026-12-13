@@ -121,7 +121,8 @@ class EngagementBoard extends Model
 
     /**
      * The accounts a board ranks, on a query of users — `users.` its columns where `$table` says: active members with a
-     * handle to name them by. A close places them, the site shows them, the overtaken push names them: one rule.
+     * handle to name them by, and the Personas a board is filled with, who have a score only while it is
+     * (FillBoardsWithPersonasAction). A close places them, the site shows them, the overtaken push names them: one rule.
      *
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *
@@ -130,10 +131,24 @@ class EngagementBoard extends Model
      */
     public static function ranked(Builder $query, string $table = 'users'): Builder
     {
-        return $query->where("{$table}.role", UserRole::User->value)
+        return $query->whereIn("{$table}.role", [UserRole::User->value, UserRole::Persona->value])
             ->whereNull("{$table}.anonymized_at")
             ->where("{$table}.status", UserStatus::Active->value)
             ->whereNotNull("{$table}.username");
+    }
+
+    /**
+     * A period's scores of the accounts a board ranks (ranked()) — or of its members alone, the Personas filling it
+     * left out: what its standings, its close and its count of who plays read.
+     *
+     * @return Builder<EngagementBoardScore>
+     */
+    public static function rankedScores(self|int $board, string $period, bool $membersOnly = false): Builder
+    {
+        return self::ranked(EngagementBoardScore::query()->join('users', 'users.id', '=', 'engagement_board_scores.user_id'))
+            ->where('engagement_board_scores.board_id', $board instanceof self ? $board->id : $board)
+            ->where('engagement_board_scores.period', $period)
+            ->when($membersOnly, fn (Builder $query) => $query->where('engagement_board_scores.persona', false)->where('users.role', UserRole::User->value));
     }
 
     /** The period running at a moment, by its key — or null for a season not running then. */

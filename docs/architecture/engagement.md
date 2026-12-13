@@ -401,9 +401,10 @@ A board (`engagement_boards`) ranks members by one measure over a period.
 - **Periods are UTC days**, the same for everyone on a board: a week from Monday (`2026-w50`), a month (`2026-12`), a
   season between two dates (named by its first day), or all time, which never closes
   (`EngagementBoard::currentPeriod()`, `bounds()`).
-- **Who**: members only, of the board's countries (`signup_country`, else `visit_country`; none for every country).
-  A board ranks — places at a close, shows on its page, names in the overtaken push — by one rule
-  (`EngagementBoard::ranked()`): active members with a handle; a member sanctioned since is not named as a past winner.
+- **Who**: members of the board's countries (`signup_country`, else `visit_country`; none for every country), and the
+  Personas filling it (below). A board ranks — places at a close, shows on its page, names in the overtaken push — by
+  one rule (`EngagementBoard::ranked()`): active members and Personas with a handle; a member sanctioned since is not
+  named as a past winner.
 - **Scores** (`engagement_board_scores`) are read again as a member's facts are evaluated
   (`UpdateBoardScoresAction`, in `EvaluateEngagementJob` after quests) — an active member's, where something the board
   counts came since the score was kept — for the running period and, until it closes, the one just over, so a fact of
@@ -425,13 +426,31 @@ A board (`engagement_boards`) ranks members by one measure over a period.
   14 days.
 - **On the site** (`SiteBoards`, while members see Engagement): `/boards` (`boards.index`) lists the boards running
   now — the game, the period and how long it has left, how many play, the viewer's place — and `/boards/{key}`
-  (`boards.show`) a board's first 50 places, active members only, ties sharing a place, the viewer's own row marked or
-  their place under the list, and the winners of the six periods closed before. My Guru Journey links to the list.
+  (`boards.show`) a board's first 50 places, active members and the Personas filling it, ties sharing a place, the
+  viewer's own row marked or their place under the list, and the winners of the six periods closed before. My Guru
+  Journey links to the list.
   Board names are translated in Translation Center (Leaderboards) while members see Engagement, active boards only.
 - **A board switched on** keeps what its scores are made of — its game, measure, least rounds, period and countries —
   and moves only between active and archived; its name and awards change. Duplicate copies it into a new draft.
-- Personas never hold a place. Filling a board's page with them until a number of members play (`personas_until`) is
-  not drawn yet: personas do not play games, so what their scores would be is still to be decided.
+- **Personas fill a board** until as many members play a period as its `personas_until` (50 for a new board; 0 never),
+  so a period starts full of them and members push them down (`FillBoardsWithPersonasAction`, hourly in
+  `engagement:boards` before periods close). A board of countries is filled too: Personas have none.
+  - Their scores come from their Duel targets (`PersonaBoardScores`). A Persona on a rung of a live game's Duel ladder
+    plays that game as well as it matched on its rung's set — 7 of 10, 70 % of every game.
+  - It has one game played as a period starts, and plays on at the pace of its habits: five games a week for a regular
+    one, two for an occasional one, its games falling on its own days of each period. They are counted from when its
+    game went live, where that is later.
+  - Points are its games so far, each its share of the game's best score. Accuracy is its right answers among all the
+    rounds it played, as a member's is, once its games answered the least rounds. XP is what the rules give its
+    finished games, the first in full and the rest a replay's share. A board of every game counts the average of its
+    games.
+  - Their scores sit with the members', marked as theirs (`engagement_board_scores.persona`), and
+    `EngagementBoard::ranked()` takes Personas too. So a member's place counts the Personas above, on the page, at a
+    close and in the overtaken push.
+  - A close places them, and a Persona can be a period's winner, but no fact, medal or title is ever theirs. A period's
+    record counts members only, and a member passing one records nothing.
+  - The period just over keeps their scores as they stood at its end, from the first hour's run after it. An account no
+    longer a Persona's leaves the boards it filled at the next run.
 - Deleting an account deletes its scores, places and overtakes, either side.
 
 ## Names and plural forms

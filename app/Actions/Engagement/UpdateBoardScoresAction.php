@@ -90,7 +90,8 @@ final class UpdateBoardScoresAction
                 return;
             }
 
-            $row->forceFill(['score' => $score])->save();
+            // A member's own: a row kept while they were a Persona filling the board is theirs from now.
+            $row->forceFill(['score' => $score, 'persona' => false])->save();
 
             if ($score > $old) {
                 $this->passes($board, $userId, $period, $old, $score, $now);
@@ -98,10 +99,14 @@ final class UpdateBoardScoresAction
         });
     }
 
-    /** The members a rise passed: at or above the old score and below the new, the nearest first. */
+    /**
+     * The members a rise passed: at or above the old score and below the new, the nearest first. Members only: a Persona
+     * filling the board has nobody to tell.
+     */
     private function passes(EngagementBoard $board, int $userId, string $period, ?int $old, int $score, CarbonImmutable $now): void
     {
         $passed = EngagementBoardScore::query()->where('board_id', $board->id)->where('period', $period)->where('user_id', '!=', $userId)
+            ->where('persona', false)
             ->where('score', '<', $score)
             ->when($old !== null, fn ($query) => $query->where('score', '>=', $old))
             ->orderByDesc('score')->limit(self::MOST_PASSED)->pluck('user_id');

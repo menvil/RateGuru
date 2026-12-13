@@ -181,6 +181,25 @@ it('saves a board whose award’s medal was archived since, and gives no more th
         ->and(fn () => app(SaveEngagementBoardAction::class)->handle($admin, $this->board, [...$values, 'awards' => array_fill(0, 6, ['up_to' => 1, 'medal' => $medal->key])]))->toThrow(CannotManageEngagementException::class);
 });
 
+it('starts a board filled with Personas until a page of members play, changed on a board switched on too, and marks them in its standings', function () {
+    $this->actingAs($admin = User::factory()->admin()->create());
+    $persona = User::factory()->persona()->create();
+    EngagementBoardScore::query()->create(['board_id' => $this->board->id, 'period' => $this->board->currentPeriod(CarbonImmutable::now()), 'user_id' => $persona->id, 'score' => 40]);
+
+    expect(app(SaveEngagementBoardAction::class)->create($admin)->personas_until)->toBe(SaveEngagementBoardAction::PERSONAS_UNTIL);
+
+    Livewire::test(EngagementBoardPage::class, ['board' => 'weekly-points'])
+        ->assertSeeInOrder(['@'.$persona->username, 'Persona'])
+        ->set('data.personas_until', 10)
+        ->dispatch('save-engagement-board')
+        ->assertHasNoErrors();
+
+    $values = ['name' => 'Weekly points', 'status' => 'active', 'game_id' => null, 'measure' => 'points', 'min_rounds' => 50, 'period' => 'week', 'starts_on' => null, 'ends_on' => null, 'countries' => null, 'personas_until' => -1, 'awards' => []];
+
+    expect($this->board->fresh()->personas_until)->toBe(10)
+        ->and(fn () => app(SaveEngagementBoardAction::class)->handle($admin, $this->board, $values))->toThrow(CannotManageEngagementException::class);
+});
+
 it('says where a draft’s name is translated rather than linking to nothing', function () {
     $this->actingAs($admin = User::factory()->admin()->create());
     $draft = app(SaveEngagementBoardAction::class)->create($admin);

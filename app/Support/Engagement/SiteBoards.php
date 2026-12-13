@@ -15,8 +15,9 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * The leaderboards as members see them (docs/architecture/engagement.md,
  * "Leaderboards"): a board's name in their language, its running period and
- * how long it has left, its standings — active members only, ties sharing a
- * place — the viewer's own place, and the periods closed before.
+ * how long it has left, its standings — active members and the Personas
+ * filling it, ties sharing a place — the viewer's own place, and the periods
+ * closed before.
  */
 final class SiteBoards
 {
@@ -57,9 +58,10 @@ final class SiteBoards
     }
 
     /**
-     * The running period's first places, and the viewer's own where they are further down.
+     * The running period's first places, and the viewer's own where they are further down; how many play it, the
+     * Personas filling it counted, and how many of them are members.
      *
-     * @return array{rows: list<array{place: int, user: User, score: string, mine: bool}>, mine: array{place: int, score: string}|null, players: int}
+     * @return array{rows: list<array{place: int, user: User, score: string, mine: bool}>, mine: array{place: int, score: string}|null, players: int, members: int}
      */
     public function standings(EngagementBoard $board, string $period, ?User $viewer, bool $avatars = true): array
     {
@@ -82,7 +84,7 @@ final class SiteBoards
 
         $own = collect($rows)->contains('mine', true) ? null : $this->own($board, $period, $viewer);
 
-        return ['rows' => $rows, 'mine' => $own, 'players' => (clone $scores)->count()];
+        return ['rows' => $rows, 'mine' => $own, 'players' => (clone $scores)->count(), 'members' => EngagementBoard::rankedScores($board, $period, membersOnly: true)->count()];
     }
 
     /**
@@ -131,10 +133,9 @@ final class SiteBoards
         ])->values()->all();
     }
 
-    /** @return Builder<EngagementBoardScore> a period's scores of the members the board ranks (EngagementBoard::ranked()) */
+    /** @return Builder<EngagementBoardScore> a period's scores of the accounts the board ranks (EngagementBoard::ranked()) */
     private static function ranked(EngagementBoard $board, string $period): Builder
     {
-        return EngagementBoard::ranked(EngagementBoardScore::query()->join('users', 'users.id', '=', 'engagement_board_scores.user_id'))
-            ->where('engagement_board_scores.board_id', $board->id)->where('engagement_board_scores.period', $period);
+        return EngagementBoard::rankedScores($board, $period);
     }
 }

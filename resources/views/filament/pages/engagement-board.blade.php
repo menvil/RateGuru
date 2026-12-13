@@ -37,8 +37,8 @@
         </div>
         <dl class="rg-admin-stats">
             <div class="rg-admin-stat">
-                <dt class="rg-admin-stat__label">Playing now</dt>
-                <dd class="rg-admin-stat__value">{{ $standings === null ? '—' : number_format($standings['players']) }}</dd>
+                <dt class="rg-admin-stat__label">Members playing now</dt>
+                <dd class="rg-admin-stat__value">{{ $standings === null ? '—' : number_format($standings['members']) }}</dd>
             </div>
             <div class="rg-admin-stat">
                 <dt class="rg-admin-stat__label">Periods closed</dt>
@@ -70,6 +70,9 @@
                         <x-admin.ui.segmented label="Status" :value="$data['status']" :options="$locked ? ['active' => 'Active', 'archived' => 'Archived'] : ['draft' => 'Draft', 'active' => 'Active', 'archived' => 'Archived']" wire:model.live="data.status" />
                         <p class="rg-admin-hint">Active: members are ranked, and its periods close. Archived: no longer ranked; its closed periods stay.</p>
                     </div>
+                    <x-admin.ui.number-stepper label="Personas" id="rg-admin-engagement-board-personas" :value="$data['personas_until']" :min="0" :max="10000" hint="A period starts full of Personas, scored from their Duel targets and playing at their habits' pace; members push them down as they play. They leave once this many members play the period. 0: never." wire:model.live.debounce.400ms="data.personas_until">
+                        <x-slot:unit>{{ (int) $data['personas_until'] === 0 ? 'never' : 'until this many members play' }}</x-slot:unit>
+                    </x-admin.ui.number-stepper>
                 </div>
                 <x-slot:footer class="rg-admin-settings__translations">
                     <x-admin.ui.icon name="languages" :size="16" />
@@ -142,7 +145,7 @@
         <div class="rg-admin-table">
             <div class="rg-admin-card__header">
                 <h2 class="rg-admin-card__title">Standings</h2>
-                <p class="rg-admin-card__description">{{ $period === null ? 'Not running now.' : 'The running period, '.$period.': active members only.' }}</p>
+                <p class="rg-admin-card__description">{{ $period === null ? 'Not running now.' : 'The running period, '.$period.': active members, and the Personas filling it.' }}</p>
             </div>
             <div class="rg-admin-table__scroll">
                 <div class="rg-admin-table__grid" role="table" aria-label="Standings" style="{{ $columns }}">
@@ -154,7 +157,12 @@
                     @forelse ($standings['rows'] ?? [] as $row)
                         <div class="rg-admin-table__row" role="row">
                             <div class="rg-admin-table__cell rg-admin-tabular" role="cell">{{ number_format($row['place']) }}</div>
-                            <div class="rg-admin-table__cell" role="cell">{{ '@'.$row['user']->username }}</div>
+                            <div class="rg-admin-table__cell" role="cell">
+                                {{ '@'.$row['user']->username }}
+                                @if ($row['user']->role === App\Enums\UserRole::Persona)
+                                    <x-admin.ui.badge tone="outline">Persona</x-admin.ui.badge>
+                                @endif
+                            </div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--end rg-admin-tabular" role="cell">{{ $row['score'] }}</div>
                         </div>
                     @empty

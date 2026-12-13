@@ -7,7 +7,6 @@ use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Pages\Concerns\ChangesEngagement;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Models\EngagementBoard;
-use App\Models\EngagementBoardScore;
 use App\Models\EngagementMedal;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
@@ -83,7 +82,8 @@ final class EngagementBoardsPage extends Page
                     'scope' => ($board->game->internal_name ?? 'All games').' · '.($board->countries === null ? 'Every country' : implode(', ', $board->countries)),
                     'measure' => self::measure($board),
                     'period' => self::period($board),
-                    'players' => $period === null ? null : EngagementBoardScore::query()->where('board_id', $board->id)->where('period', $period)->count(),
+                    // Members: the Personas filling a board are not counted.
+                    'players' => $period === null ? null : EngagementBoard::rankedScores($board, $period, membersOnly: true)->count(),
                     'awards' => self::awards($board, $medals->all()),
                     'status' => $board->status,
                 ];

@@ -93,9 +93,8 @@ final class OvertakesQuery
 
         foreach (collect($rows)->groupBy('board_id') as $boardId => $onBoard) {
             $mine = $onBoard->map(fn (EngagementBoardOvertake $row): int => $scores[$boardId.'|'.$row->user_id])->all();
-            // The ranked members' scores, as a close places them.
-            $above = EngagementBoard::ranked(EngagementBoardScore::query()->join('users', 'users.id', '=', 'engagement_board_scores.user_id'))
-                ->where('engagement_board_scores.board_id', $boardId)->where('engagement_board_scores.period', $boards[$boardId]['period'])
+            // The ranked accounts' scores — the Personas filling the board too — as a close places them.
+            $above = EngagementBoard::rankedScores((int) $boardId, $boards[$boardId]['period'])
                 ->where('engagement_board_scores.score', '>', min($mine))
                 ->pluck('engagement_board_scores.score')->map(fn (mixed $score): int => (int) $score)->all();
 
