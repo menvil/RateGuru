@@ -2214,8 +2214,8 @@ character of its own to edit.
   pagination boundary).
 - **Table (TBL-01):** the avatar or initials, the display name — which opens the editor — and the username; the codes
   of its languages, its own first (their names as a tooltip); the status (STS-01); its posts, its comments and the
-  votes it cast on posts and comments; Last active, to the minute — the newest of its posts, comments and votes — or
-  “—”; Edit and the row menu — Edit persona,
+  votes it cast — on posts and comments, and its answers to the questions asked on posts; Last active, to the
+  minute — the newest of its posts, comments, votes and answers — or “—”; Edit and the row menu — Edit persona,
   View public profile, and Moderate in Users (Limit, ban or restore access). Status is changed only there: Content
   Studio has no moderation of its own and no Deactivate.
 - **Empty states (TBL-05):** “No personas yet” with Create persona; “No personas match” with Clear filters.
