@@ -46,6 +46,11 @@ it('counts the installed app\'s start, and the page a notification opened, as ch
     session()->put(OpenPushController::SESSION_KEY, ['delivery' => 2, 'kind' => 'come_back', 'at' => now()->subMinutes(5)->getTimestamp()]);
 
     expect(arrivalOn('/about')['channel'] ?? null)->not->toBe('push');
+
+    // A notification opened in the installed app, on the app's own start page: the notification is what brought them.
+    session()->put(OpenPushController::SESSION_KEY, ['delivery' => 3, 'kind' => 'new_duel', 'at' => now()->getTimestamp()]);
+
+    expect(arrivalOn('/?source=app'))->toMatchArray(['channel' => 'push', 'origin' => 'new_duel']);
 });
 
 it('keeps a notification\'s mark through a redirect for the page after, and reads the app only on the feed', function () {
