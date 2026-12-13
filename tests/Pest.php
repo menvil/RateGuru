@@ -9,6 +9,7 @@ use App\Actions\Games\ChangeGameStatusAction;
 use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\PublishGameVersionAction;
 use App\Actions\Push\CreatePushKeysAction;
+use App\Actions\Push\PlanDailyPushesAction;
 use App\Actions\Push\SetPushModeAction;
 use App\Actions\Settings\UpdateProjectLocaleSettingsAction;
 use App\Actions\Studio\ApplyStudioDiscussionGenerationAction;
@@ -104,6 +105,7 @@ use App\Models\ProjectSettings;
 use App\Models\ProjectTranslationSource;
 use App\Models\PushMessage;
 use App\Models\PushSetting;
+use App\Models\PushSubscription;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Report;
@@ -9573,6 +9575,20 @@ function pushReady(PushMode $mode = PushMode::On): PushSetting
 function browserPushSubscription(string $endpoint = 'https://fcm.googleapis.com/fcm/send/site-browser'): array
 {
     return ['endpoint' => $endpoint, 'expirationTime' => null, 'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))]];
+}
+
+/** The daily push planned at this moment, in UTC (docs/architecture/push.md, "The daily push"): the pushes queued. */
+function planDailyPushesAt(string $utc): int
+{
+    test()->travelTo(CarbonImmutable::parse($utc, 'UTC'));
+
+    return app(PlanDailyPushesAction::class)->handle(CarbonImmutable::now());
+}
+
+/** A guest's device subscribed in the browser holding this visitor token, in UTC and seen on the morning the tests plan. */
+function guestPushDevice(string $browser, array $attributes = []): PushSubscription
+{
+    return PushSubscription::factory()->create(['visitor_hash' => browserHashOf($browser), 'timezone' => 'UTC', 'last_seen_at' => CarbonImmutable::parse('2026-12-12 10:00', 'UTC'), ...$attributes]);
 }
 
 /**
