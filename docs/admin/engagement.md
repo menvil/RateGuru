@@ -234,6 +234,57 @@ reward stay as they were, and its status moves only between Active and
 Archived: **Duplicate** copies it into a new draft to change. A task asks for
 at least one of something — never "at most", never none.
 
+## Challenges
+
+Engagement → **Challenges** (`/admin/engagement/challenges`) lists every
+challenge: when it runs and the days each member has, its prize, how many
+joined against its seats, did it, and the prizes given out or waiting, and its
+status — Draft, Scheduled (live, not open yet), Live, Paused, Closed (live, past
+its closing) or Finished. **Create challenge** in the top bar makes a draft and
+opens it. The header counts the challenges running and the prizes waiting for a
+check.
+
+A challenge's page edits, saved together from the top bar:
+
+- **Challenge**: its name and description (the English; Translation Center has
+  the others once it is out of draft) and its status — Live (members join it
+  between its dates), Paused (no one new joins; those in it go on) or Finished
+  (over for everyone).
+- **When and for whom**: the day it opens and the day it closes (UTC; empty for
+  open), the days each member has from joining, who it is for — every member,
+  members who signed up since it opened, or members with nothing done on the
+  site for a number of days — and the countries of sign-up (two-letter codes;
+  empty for every country). Only members with a confirmed address take part.
+  A prize for another country is a challenge of its own.
+- **Tasks**: built in the condition editor, every one to be done, counted from
+  the moment a member joins to the moment they are due.
+- **Reward**: as a quest's — XP, a medal, streak freezes — for everyone who does
+  its tasks, prize or not.
+- **Prize**: what it is, as members read it ("A $5 Amazon gift card"), how many
+  there are, and how much the entries are overbooked: more members may join than
+  there are prizes, as an airline sells seats, since not everyone does the tasks
+  in time. The page says how many can be in it at once. The first members to do
+  it get the prizes, checked by an administrator before they are given; those
+  after get the reward.
+- **Control group**: the share of the members it is for who never see it, to
+  measure what it changes.
+- **Rules**: what members accept as they join, saying they are 18 or older.
+  Needed before a challenge with a prize goes live, with what the prize is.
+
+Once members were shown a challenge — or kept out — who it is for, its days,
+tasks, reward, control group, opening and prize stay, and once one joined, its
+rules: **Duplicate** copies it into a new draft. Its name, description,
+closing, overbooking and status still change, its prizes only grow, and it
+never goes back to a draft; a finished one stays finished.
+
+Its **Report** shows who was shown it and who was kept out, who joined and
+how many seats are taken, who is doing it, did it or ran out of time, its
+prizes waiting, given and refused and the members who did it once they ran
+out, and, of those whose time is up, the share who did it — with the
+overbooking that share leaves room for. With a control group, it sets the
+share of members shown it who did its tasks in its days against the share of
+those kept out who did the same anyway.
+
 ## Leaderboards
 
 Engagement → **Leaderboards** (`/admin/engagement/boards`) lists every board —

@@ -38,6 +38,7 @@ final class EngagementOverviewPage extends Page
         ProjectContentSection::EngagementLevels,
         ProjectContentSection::EngagementCollections,
         ProjectContentSection::EngagementQuests,
+        ProjectContentSection::EngagementChallenges,
         ProjectContentSection::EngagementBoards,
         ProjectContentSection::EngagementTitles,
     ];

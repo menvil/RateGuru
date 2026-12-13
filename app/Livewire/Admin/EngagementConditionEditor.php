@@ -13,6 +13,7 @@ use App\Models\EngagementBoard;
 use App\Models\EngagementCollection;
 use App\Models\Game;
 use App\Queries\Engagement\EngagementConditionPreviewQuery;
+use App\Support\Engagement\Conditions\ConditionPeriod;
 use App\Support\Engagement\Conditions\ConditionRow;
 use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\QuestTasks;
@@ -80,6 +81,12 @@ class EngagementConditionEditor extends Component
         'signup' => 'The first days after sign-up',
         'season' => 'Between two dates',
     ];
+
+    /** Whether the screen sets every row to count the member's days in a challenge: a challenge's tasks alone may. */
+    private function inChallenge(): bool
+    {
+        return ($this->period['type'] ?? null) === ConditionPeriod::JOINED;
+    }
 
     public function mount(): void
     {
@@ -225,7 +232,7 @@ class EngagementConditionEditor extends Component
 
         foreach ($this->condition['rows'] as $index => $row) {
             try {
-                ConditionRow::fromArray($row);
+                ConditionRow::fromArray($row, $this->inChallenge());
             } catch (InvalidArgumentException $exception) {
                 $errors[$index] = $exception->getMessage();
             }
@@ -237,7 +244,7 @@ class EngagementConditionEditor extends Component
 
         if ($errors === []) {
             try {
-                $parsed = EngagementCondition::fromArray($this->condition);
+                $parsed = EngagementCondition::fromArray($this->condition, $this->inChallenge());
             } catch (InvalidArgumentException $exception) {
                 $errors[-1] = $exception->getMessage();
             }

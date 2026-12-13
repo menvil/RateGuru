@@ -7,6 +7,7 @@ use App\Models\EngagementChallengeEntry;
 use App\Models\User;
 use App\Support\Engagement\ChallengeAudience;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The challenges a member is shown (docs/architecture/engagement.md,
@@ -48,24 +49,32 @@ final class OfferChallengesAction
             ?? $this->enter($member, $challenge, $now);
     }
 
-    /** A member entered in a challenge taking entries that is for them — shown it, or kept out — and none otherwise. */
+    /**
+     * A member entered in a challenge taking entries that is for them — shown it, or kept out — and none otherwise. The
+     * challenge is read again under a shared lock while they are entered, so an administrator's save of what members
+     * are entered on (SaveEngagementChallengeAction) and an entry never cross: one waits for the other.
+     */
     private function enter(User $member, EngagementChallenge $challenge, CarbonImmutable $now): ?EngagementChallengeEntry
     {
-        if (! $challenge->takesEntries($now) || ! ChallengeAudience::includes($challenge, $member, $now)) {
-            return null;
-        }
+        return DB::transaction(function () use ($member, $challenge, $now): ?EngagementChallengeEntry {
+            $current = EngagementChallenge::query()->whereKey($challenge->id)->sharedLock()->first();
 
-        // Entered once: a second page shown at the same moment finds it made.
-        EngagementChallengeEntry::query()->insertOrIgnore([
-            'challenge_id' => $challenge->id,
-            'user_id' => $member->id,
-            'group' => $challenge->keepsOut((int) $member->id) ? EngagementChallengeEntry::CONTROL : EngagementChallengeEntry::SHOWN,
-            'seen_at' => $now->utc(),
-            'prize' => EngagementChallengeEntry::NO_PRIZE,
-            'created_at' => $now->utc(),
-            'updated_at' => $now->utc(),
-        ]);
+            if ($current === null || ! $current->takesEntries($now) || ! ChallengeAudience::includes($current, $member, $now)) {
+                return null;
+            }
 
-        return EngagementChallengeEntry::query()->where('challenge_id', $challenge->id)->where('user_id', $member->id)->first();
+            // Entered once: a second page shown at the same moment finds it made.
+            EngagementChallengeEntry::query()->insertOrIgnore([
+                'challenge_id' => $current->id,
+                'user_id' => $member->id,
+                'group' => $current->keepsOut((int) $member->id) ? EngagementChallengeEntry::CONTROL : EngagementChallengeEntry::SHOWN,
+                'seen_at' => $now->utc(),
+                'prize' => EngagementChallengeEntry::NO_PRIZE,
+                'created_at' => $now->utc(),
+                'updated_at' => $now->utc(),
+            ]);
+
+            return EngagementChallengeEntry::query()->where('challenge_id', $current->id)->where('user_id', $member->id)->first();
+        });
     }
 }

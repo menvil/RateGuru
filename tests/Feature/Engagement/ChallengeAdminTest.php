@@ -1,0 +1,191 @@
+<?php
+
+use App\Actions\Engagement\JoinChallengeAction;
+use App\Actions\Engagement\OfferChallengesAction;
+use App\Filament\Pages\EngagementChallengePage;
+use App\Filament\Pages\EngagementChallengesPage;
+use App\Models\EngagementChallenge;
+use App\Models\EngagementChallengeEntry;
+use App\Models\ProjectSettings;
+use App\Models\User;
+use App\Queries\Engagement\ChallengeReportQuery;
+use App\Support\Translations\ProjectContentSection;
+use App\Support\Translations\ProjectTranslationCatalog;
+use Carbon\CarbonImmutable;
+use Livewire\Livewire;
+
+/**
+ * Engagement → Challenges (docs/admin/engagement.md, "Challenges"): a draft made
+ * and saved, what it asks before it goes live, what stays once members were
+ * shown it, its copy, its report and its texts in Translation Center.
+ */
+beforeEach(function () {
+    ProjectSettings::factory()->create();
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00'));
+    $this->actingAs(User::factory()->admin()->create());
+});
+
+/** The editor of a challenge, its draft changed and saved from the top bar. */
+function savedChallenge(EngagementChallenge $challenge, array $changes): mixed
+{
+    $page = Livewire::test(EngagementChallengePage::class, ['challenge' => $challenge->key]);
+
+    foreach ($changes as $field => $value) {
+        $page->set("data.{$field}", $value);
+    }
+
+    return $page->dispatch('save-engagement-challenge');
+}
+
+function draftChallenge(): EngagementChallenge
+{
+    Livewire::test(EngagementChallengesPage::class)->dispatch('create-challenge');
+
+    return EngagementChallenge::query()->latest('id')->firstOrFail();
+}
+
+it('makes a draft from Create challenge and lists it, then saves its texts, dates, audience, tasks and prize', function () {
+    $challenge = draftChallenge();
+
+    expect($challenge)->status->toBe('draft')->name->toBe('New challenge')
+        ->and($challenge->tasks['rows'][0]['period'])->toBe(['type' => 'joined']);
+
+    Livewire::test(EngagementChallengesPage::class)->assertSee('New challenge')->assertSee('Draft');
+
+    savedChallenge($challenge, [
+        'name' => 'US Welcome', 'description' => 'Five votes in your first week.', 'opens_on' => '2026-12-12', 'closes_on' => '2027-01-12',
+        'days' => 5, 'who' => 'new', 'countries' => 'us, CA', 'has_prize' => true, 'prize' => 'A $5 gift card', 'prizes' => 40, 'overbooking' => 50, 'control' => 10,
+        'rules' => 'Open to members 18 and over who signed up in the US or Canada. One prize a person.',
+    ])->assertHasNoErrors();
+
+    expect($challenge->fresh())->name->toBe('US Welcome')->days->toBe(5)->prizes->toBe(40)->overbooking->toBe(50)->control->toBe(10)
+        ->audience->toBe(['who' => 'new', 'away_days' => 30, 'countries' => ['US', 'CA']])
+        ->opens_at->toDateTimeString()->toBe('2026-12-12 00:00:00')
+        ->and($challenge->fresh()->seats())->toBe(60);
+});
+
+it('refuses a country that is none, and a prize going live without saying what it is or rules to accept', function () {
+    $challenge = draftChallenge();
+
+    savedChallenge($challenge, ['countries' => 'XX'])->assertHasErrors('data');
+    savedChallenge($challenge, ['status' => 'live', 'has_prize' => true, 'prize' => '', 'rules' => ''])->assertHasErrors('data');
+
+    expect($challenge->fresh()->status)->toBe('draft');
+
+    savedChallenge($challenge, ['status' => 'live', 'has_prize' => true, 'prize' => 'A $5 gift card', 'rules' => 'One prize a person.'])->assertHasNoErrors();
+
+    expect($challenge->fresh()->status)->toBe('live');
+});
+
+it('keeps what members were shown it on, its rules once one joined, grows its prizes only, and never goes back to a draft', function () {
+    $challenge = draftChallenge();
+    savedChallenge($challenge, ['status' => 'live', 'opens_on' => '2026-12-01', 'has_prize' => true, 'prize' => 'A $5 gift card', 'prizes' => 10, 'rules' => 'One prize a person.']);
+    $member = User::factory()->create();
+    app(OfferChallengesAction::class)->handle($member, CarbonImmutable::now());
+
+    savedChallenge($challenge, ['days' => 9])->assertHasErrors('data');
+    savedChallenge($challenge, ['prize' => 'A $10 gift card'])->assertHasErrors('data');
+    savedChallenge($challenge, ['status' => 'draft'])->assertHasErrors('data');
+    savedChallenge($challenge, ['name' => 'Renamed', 'prizes' => 20, 'overbooking' => 30, 'status' => 'paused'])->assertHasNoErrors();
+
+    expect($challenge->fresh())->name->toBe('Renamed')->prizes->toBe(20)->overbooking->toBe(30)->status->toBe('paused');
+
+    savedChallenge($challenge, ['status' => 'live', 'rules' => 'New rules.'])->assertHasNoErrors();
+    app(JoinChallengeAction::class)->handle($member, $challenge->fresh(), true, CarbonImmutable::now());
+
+    savedChallenge($challenge, ['rules' => 'Other rules.'])->assertHasErrors('data');
+    savedChallenge($challenge, ['status' => 'finished'])->assertHasNoErrors();
+    savedChallenge($challenge, ['status' => 'live'])->assertHasErrors('data');
+});
+
+it('duplicates a challenge into a draft to run it again', function () {
+    $challenge = draftChallenge();
+    savedChallenge($challenge, ['name' => 'Winter', 'status' => 'live']);
+
+    Livewire::test(EngagementChallengePage::class, ['challenge' => $challenge->key])->call('duplicate')
+        ->assertRedirect(EngagementChallengePage::getUrl(['challenge' => 'winter-copy']));
+
+    expect(EngagementChallenge::query()->where('key', 'winter-copy')->sole())->status->toBe('draft')->tasks->toBe($challenge->fresh()->tasks);
+});
+
+it('reports who was shown it, kept out, joined and did it, the share who did it, the overbooking it leaves room for, and its effect', function () {
+    $challenge = EngagementChallenge::query()->create([
+        'key' => 'report', 'name' => 'Report', 'status' => 'live', 'opens_at' => '2026-12-01 00:00:00', 'days' => 2, 'control' => 50,
+        'audience' => ['who' => 'everyone', 'countries' => []], 'tasks' => ['match' => 'all', 'rows' => [taskRow('vote.cast', 1, ['type' => 'joined'])]],
+        'rewards' => [['type' => 'xp', 'xp' => 10]], 'prize' => 'A code', 'prizes' => 10,
+    ]);
+    $members = User::factory()->count(12)->create();
+
+    foreach ($members as $member) {
+        app(OfferChallengesAction::class)->handle($member, CarbonImmutable::now());
+    }
+
+    $shown = $members->filter(fn (User $member): bool => ! $challenge->keepsOut($member->id))->values();
+    $kept = $members->filter(fn (User $member): bool => $challenge->keepsOut($member->id))->values();
+    // Two join; one votes and does it, the other runs out of time. One kept out votes anyway.
+    app(JoinChallengeAction::class)->handle($shown[0], $challenge, true, CarbonImmutable::now());
+    app(JoinChallengeAction::class)->handle($shown[1], $challenge, true, CarbonImmutable::now());
+    voteFor($shown[0], 1, '2026-12-10 13:00:00');
+    voteFor($kept[0], 2, '2026-12-10 13:00:00');
+    $this->travelTo(CarbonImmutable::parse('2026-12-13 12:00:00'));
+    EngagementChallengeEntry::query()->inPlay()->update(['expired_at' => now()]);
+
+    $figures = app(ChallengeReportQuery::class)->figures($challenge);
+    $effect = app(ChallengeReportQuery::class)->effect($challenge, CarbonImmutable::now());
+
+    expect($figures)->toMatchArray([
+        'shown' => $shown->count(), 'control' => $kept->count(), 'joined' => 2, 'doing' => 0, 'completed' => 1, 'expired' => 1,
+        'review' => 1, 'seats' => 10, 'finishing' => 0.5, 'overbooking' => 100,
+    ])
+        ->and($effect['shown'])->toBe(1 / $shown->count())
+        ->and($effect['control'])->toBe(1 / $kept->count());
+
+    Livewire::test(EngagementChallengePage::class, ['challenge' => 'report'])->assertSee('Of those whose time is up, did it')->assertSee('50 %');
+});
+
+it('lists a challenge’s texts in Translation Center once it is out of draft and members see Engagement', function () {
+    $challenge = draftChallenge();
+    savedChallenge($challenge, ['description' => 'About it.', 'has_prize' => true, 'prize' => 'A $5 gift card', 'rules' => 'One prize a person.']);
+    $units = fn (): array => array_map(fn ($unit): string => $unit->id, app(ProjectTranslationCatalog::class)->unitsIn(ProjectContentSection::EngagementChallenges));
+    allowEngagementOnSite();
+
+    expect($units())->toBe([]);
+
+    savedChallenge($challenge, ['status' => 'live']);
+
+    expect($units())->toBe([
+        "engagement_challenges:{$challenge->id}:name", "engagement_challenges:{$challenge->id}:description",
+        "engagement_challenges:{$challenge->id}:prize", "engagement_challenges:{$challenge->id}:rules",
+    ]);
+
+    allowEngagementOnSite(false);
+
+    expect($units())->toBe([]);
+});
+
+it('never lowers the prizes members were shown, and renames or finishes a challenge stored in any shape', function () {
+    // Stored outside the editor: no days away, opening mid-morning.
+    $challenge = EngagementChallenge::query()->create([
+        'key' => 'odd', 'name' => 'Odd', 'status' => 'live', 'opens_at' => '2026-12-01 09:30:00', 'days' => 3,
+        'audience' => ['who' => 'everyone', 'countries' => ['us']], 'tasks' => ['match' => 'all', 'rows' => [taskRow('vote.cast', 1, ['type' => 'joined'])]],
+        'rewards' => [['type' => 'xp', 'xp' => 10]], 'prize' => 'A code', 'prizes' => 10, 'rules' => 'One a person.',
+    ]);
+    app(OfferChallengesAction::class)->handle(User::factory()->create(['signup_country' => 'US']), CarbonImmutable::now());
+
+    savedChallenge($challenge, ['prizes' => 5])->assertHasErrors('data');
+    savedChallenge($challenge, ['name' => 'Renamed'])->assertHasNoErrors();
+    savedChallenge($challenge, ['status' => 'finished'])->assertHasNoErrors();
+
+    expect($challenge->fresh())->name->toBe('Renamed')->status->toBe('finished')->prizes->toBe(10)
+        ->opens_at->toDateTimeString()->toBe('2026-12-01 09:30:00');
+});
+
+it('copies a challenge’s translations with it', function () {
+    $challenge = draftChallenge();
+    $challenge->update(['rules' => 'One a person.', 'rules_translations' => ['de' => 'Einer pro Person.'], 'prize' => 'A code', 'prize_translations' => ['de' => 'Ein Code'], 'prizes' => 5]);
+
+    Livewire::test(EngagementChallengePage::class, ['challenge' => $challenge->key])->call('duplicate');
+
+    expect(EngagementChallenge::query()->where('key', 'new-challenge-copy')->sole())
+        ->rules_translations->toBe(['de' => 'Einer pro Person.'])->prize_translations->toBe(['de' => 'Ein Code']);
+});

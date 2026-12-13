@@ -139,7 +139,9 @@ class EngagementChallenge extends Model
     /** @return list<string> the countries of sign-up it is for, ISO codes; none for every country */
     public function countries(): array
     {
-        return array_values(array_filter($this->audience['countries'] ?? [], fn (mixed $code): bool => is_string($code) && preg_match('/\A[A-Z]{2}\z/', $code) === 1));
+        $codes = array_map(fn (mixed $code): string => is_string($code) ? strtoupper(trim($code)) : '', $this->audience['countries'] ?? []);
+
+        return array_values(array_unique(array_filter($codes, fn (string $code): bool => preg_match('/\A[A-Z]{2}\z/', $code) === 1)));
     }
 
     /** How many days away a member is to be one it is for, when it is for members away. */
