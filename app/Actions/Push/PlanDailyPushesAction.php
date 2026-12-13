@@ -16,6 +16,7 @@ use App\Support\Push\DailySlot;
 use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Queues each person's push for the day (docs/architecture/push.md, "The
@@ -159,22 +160,31 @@ final class PlanDailyPushesAction
             }
         }
 
-        $queued = 0;
-
-        foreach (array_chunk($rows, self::INSERT_ROWS) as $chunk) {
-            // A day a device's push ended on before it was ever tried — cancelled, out of time or gone at the hour — is
-            // free again: it reached no push service, so the one planned now takes its place. One that was tried keeps
-            // its day, so a push the service refused or answered too late is never sent again that evening.
-            PushDelivery::query()
-                ->whereIn('subscription_id', array_column($chunk, 'subscription_id'))
-                ->whereIn('local_day', array_values(array_unique(array_column($chunk, 'local_day'))))
-                ->whereNotIn('status', [PushDeliveryStatus::Pending->value, PushDeliveryStatus::Sending->value, PushDeliveryStatus::Sent->value])
-                ->where('attempts', 0)
-                ->update(['local_day' => null]);
-            $queued += PushDelivery::query()->insertOrIgnore($chunk);
+        if ($rows === []) {
+            return 0;
         }
 
-        return $queued;
+        // The batch's chunks go in together or not at all: a person's devices can fall into two, and one left out
+        // while another went in would never be planned that evening, as the person's day is then taken. Tried again
+        // when it meets a renewal's locks the other way round: both steps can simply run again.
+        return DB::transaction(function () use ($rows): int {
+            $queued = 0;
+
+            foreach (array_chunk($rows, self::INSERT_ROWS) as $chunk) {
+                // A day a device's push ended on before it was ever tried — cancelled, out of time or gone at the hour — is
+                // free again: it reached no push service, so the one planned now takes its place. One that was tried keeps
+                // its day, so a push the service refused or answered too late is never sent again that evening.
+                PushDelivery::query()
+                    ->whereIn('subscription_id', array_column($chunk, 'subscription_id'))
+                    ->whereIn('local_day', array_values(array_unique(array_column($chunk, 'local_day'))))
+                    ->whereNotIn('status', [PushDeliveryStatus::Pending->value, PushDeliveryStatus::Sending->value, PushDeliveryStatus::Sent->value])
+                    ->where('attempts', 0)
+                    ->update(['local_day' => null]);
+                $queued += PushDelivery::query()->insertOrIgnore($chunk);
+            }
+
+            return $queued;
+        }, 3);
     }
 
     public static function personKey(PushSubscription $device): string
