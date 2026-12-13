@@ -374,6 +374,7 @@ it('leaves the page\'s own subscription its member, choices and nobody else\'s p
     $page = PushSubscription::factory()->create(['user_id' => $second->id, 'kinds_off' => ['come_back'], 'endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
     $sent = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
     $queued = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'status' => PushDeliveryStatus::Pending]);
+    $sending = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'status' => PushDeliveryStatus::Sending, 'claimed_at' => now()]);
 
     $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
 
@@ -381,13 +382,16 @@ it('leaves the page\'s own subscription its member, choices and nobody else\'s p
         ->and($page->kinds_off)->toBe(['come_back'])
         ->and($page->unopened_in_row)->toBe(3)
         ->and($kept->refresh()->replaced_by_id)->toBe($page->id)
-        // The first member's pushes stay theirs, and go when their account does.
+        // The first member's pushes stay theirs, and go when their account does; one queued or being sent ends there and then.
         ->and($sent->refresh()->subscription_id)->toBe($kept->id)
-        ->and($queued->refresh()->subscription_id)->toBe($kept->id);
+        ->and($queued->refresh()->subscription_id)->toBe($kept->id)
+        ->and($queued->status)->toBe(PushDeliveryStatus::Gone)
+        ->and($sending->refresh()->status)->toBe(PushDeliveryStatus::Gone)
+        ->and($sent->status)->toBe(PushDeliveryStatus::Sent);
 
     app(AnonymizeUserAccountAction::class)->execute($first);
 
-    expect(PushDelivery::query()->whereKey([$sent->id, $queued->id])->exists())->toBeFalse();
+    expect(PushDelivery::query()->whereKey([$sent->id, $queued->id, $sending->id])->exists())->toBeFalse();
 });
 
 it('keeps an account within its devices when a browser it signed in on says it was seen', function () {
@@ -592,6 +596,62 @@ it('follows on sign-in and sign-out every renewal since the row the session reme
     app(LinkPushSubscriptionsToAccountAction::class)->unlink(null, [$a->id], $member);
 
     expect($c->refresh()->user_id)->toBeNull();
+});
+
+it('ties on sign-in the row a renewal moved the device to while the session\'s rows were being read', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $a = PushSubscription::factory()->create();
+    $b = PushSubscription::factory()->create();
+    $renewed = false;
+    // The renewal commits right after the session's rows were followed, before the rows to tie are read.
+    DB::listen(function (QueryExecuted $query) use ($a, $b, &$renewed): void {
+        if (! $renewed && preg_match('/^select [`"]?replaced_by_id/i', $query->sql) === 1) {
+            $renewed = true;
+            PushSubscription::query()->whereKey($a->id)->update(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $b->id]);
+        }
+    });
+
+    app(LinkPushSubscriptionsToAccountAction::class)->link(null, [$a->id], $member);
+
+    expect($renewed)->toBeTrue()
+        ->and($b->refresh()->user_id)->toBe($member->id)
+        ->and($a->refresh()->user_id)->toBeNull();
+});
+
+it('ties on sign-in the row a renewal moved the device to after it was found, before it was locked', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $model = PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['rematch'], 'choices_set_at' => now()]);
+    $a = PushSubscription::factory()->create();
+    $b = PushSubscription::factory()->create();
+    $renewed = false;
+    PushSubscription::retrieved(function (PushSubscription $found) use ($a, $b, &$renewed): void {
+        if (! $renewed && $found->is($a)) {
+            $renewed = true;
+            PushSubscription::query()->whereKey($a->id)->update(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $b->id]);
+        }
+    });
+
+    app(LinkPushSubscriptionsToAccountAction::class)->link(null, [$a->id], $member);
+
+    expect($renewed)->toBeTrue()
+        ->and($b->refresh()->user_id)->toBe($member->id)
+        ->and($b->kinds_off)->toBe(['rematch'])
+        ->and($a->refresh()->user_id)->toBeNull()
+        ->and($model->refresh()->gone_at)->toBeNull();
+});
+
+it('ties nothing on sign-in for a row ended other than by a renewal', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $retired = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced]);
+    $off = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Unsubscribed]);
+
+    app(LinkPushSubscriptionsToAccountAction::class)->link(null, [$retired->id, $off->id], $member);
+
+    expect($retired->refresh()->user_id)->toBeNull()
+        ->and($off->refresh()->user_id)->toBeNull();
 });
 
 it('never follows on sign-out a link from a row brought back into use since', function () {

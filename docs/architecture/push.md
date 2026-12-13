@@ -302,17 +302,19 @@ so it is never cached forever. Its scope is the whole site.
   - When the page had already subscribed the new address with the same keys,
     that row is the device: it takes the old one's choices and every push —
     queued, being sent or sent; never onto another member's row, where a
-    member's pushes stay with their account and the queued ones end as
-    gone — and the old one ends as replaced, pointing
+    member's pushes stay with their account and the ones queued or being
+    sent end as gone there and then — and the old one ends as replaced, pointing
     at it (`replaced_by_id`), so a session that remembers the old one finds
-    the new one on sign-out. The link holds only while that renewal is what
+    the new one on sign-in and sign-out. The link holds only while that renewal is what
     ended the row: a row brought back into use loses it.
   - Opening a push resets the unopened run of the row its device has now, in
     the same transaction: the push's row, or — when a renewal ended it — the
     row that replaced it, however many renewals on and never in a circle,
     each locked after the one before. A push still moving after three tries
-    is reset right after. Sign-out follows the same links from every row the
-    session remembers.
+    is reset right after. Sign-in and sign-out follow the same links from
+    every row the session remembers, and tying a device to a member follows
+    them under its locks, so a renewal at the moment of signing in ties the
+    row that took the old one's place.
   - An address known by other keys is never taken over.
   - Until the site answers, each renewal is kept in the worker's cache, in
     order, and told again — on the next push, when a new version of the

@@ -2,6 +2,7 @@
 
 namespace App\Actions\Push;
 
+use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
 use App\Exceptions\Push\PushRenewalContendedException;
 use App\Models\PushDelivery;
@@ -130,6 +131,10 @@ final class RenewPushSubscriptionAction
             // onto another member's row: one member's pushes stay theirs, and go with their account; queued, they end.
             if ($old->user_id === null || (int) $taken->user_id === (int) $old->user_id) {
                 PushDelivery::query()->where('subscription_id', $old->id)->update(['subscription_id' => $taken->id]);
+            } else {
+                // Now, not at the sender's claim: the old address brought back by then would send them on. One being sent
+                // ends too, so a try-again answer or a dead claim never puts it back in the queue.
+                PushDelivery::query()->where('subscription_id', $old->id)->whereIn('status', [PushDeliveryStatus::Pending, PushDeliveryStatus::Sending])->update(['status' => PushDeliveryStatus::Gone]);
             }
 
             if ($taken->user_id !== null) {

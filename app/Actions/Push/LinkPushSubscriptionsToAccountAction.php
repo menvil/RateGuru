@@ -31,7 +31,13 @@ final class LinkPushSubscriptionsToAccountAction
     {
         $now = CarbonImmutable::now();
 
-        foreach ($this->found($visitorHash, $sessionSubscriptions)->where(fn ($query) => $query->whereNull('user_id')->orWhere('user_id', '!=', $user->getKey()))->get() as $device) {
+        // A row renewed since its id was read is found ended, and the tie takes the row that took its place under
+        // their locks: a renewal at the moment of signing in never leaves the device behind.
+        $devices = $this->found($visitorHash, $sessionSubscriptions, leading: true)
+            ->where(fn ($query) => $query->whereNotNull('gone_at')->orWhereNull('user_id')->orWhere('user_id', '!=', $user->getKey()))
+            ->get();
+
+        foreach ($devices as $device) {
             $this->tie->handle($device, $user, $now);
         }
     }
@@ -51,10 +57,15 @@ final class LinkPushSubscriptionsToAccountAction
      * @param  list<int>  $sessionSubscriptions
      * @return Builder<PushSubscription>
      */
-    private function found(?string $visitorHash, array $sessionSubscriptions, bool $renewable = false)
+    private function found(?string $visitorHash, array $sessionSubscriptions, bool $renewable = false, bool $leading = false)
     {
         $remembered = self::withReplacements($sessionSubscriptions);
-        $query = $renewable ? PushSubscription::query()->renewable() : PushSubscription::query()->active();
+        $query = match (true) {
+            $renewable => PushSubscription::query()->renewable(),
+            // In use, or ended by the renewal that leads on from it.
+            $leading => PushSubscription::query()->where(fn ($query) => $query->whereNull('gone_at')->orWhereNotNull('replaced_by_id')),
+            default => PushSubscription::query()->active(),
+        };
 
         return $query->where(function ($query) use ($visitorHash, $remembered): void {
             $query->whereKey($remembered === [] ? [0] : $remembered);
