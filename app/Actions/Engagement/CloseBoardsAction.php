@@ -185,8 +185,13 @@ final class CloseBoardsAction
                 }
             });
 
-        // The titles its places unlock: a holder title passing to the period's winners.
-        $this->titles->forPlaces($board, $period, $now);
+        // The titles its places unlock: a holder title passing to the period's winners. Titles that cannot be given are
+        // reported, and the period still told: its facts and medals never wait on them.
+        try {
+            $this->titles->forPlaces($board, $period, $now);
+        } catch (Throwable $exception) {
+            report($exception);
+        }
 
         EngagementBoardPeriod::query()->where('board_id', $board->id)->where('period', $period)->update(['told_at' => $now->utc()]);
     }

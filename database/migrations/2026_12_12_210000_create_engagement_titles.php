@@ -43,6 +43,9 @@ return new class extends Migration
 
         Schema::table('users', function (Blueprint $table) {
             $table->foreignId('shown_title_id')->nullable()->after('show_level')->constrained('engagement_titles')->nullOnDelete();
+            // Who shows a title, counted on the admin's pages: an index of its own, as not every engine makes one for a
+            // foreign key.
+            $table->index('shown_title_id');
         });
     }
 

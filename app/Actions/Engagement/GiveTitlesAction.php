@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Models\EngagementBoard;
 use App\Models\EngagementBoardPeriod;
 use App\Models\EngagementBoardPlace;
+use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\EngagementProfile;
 use App\Models\EngagementTitle;
@@ -82,13 +83,17 @@ final class GiveTitlesAction
             ->filter(fn (EngagementTitle $title): bool => ($title->unlock['type'] ?? null) === EngagementTitle::BY_PLACE && ($title->unlock['board'] ?? null) === $board->key);
 
         foreach ($titles as $title) {
-            $winners = EngagementBoardPlace::query()->where('board_id', $board->id)->where('period', $period)
-                ->where('place', '<=', max(1, (int) ($title->unlock['place'] ?? 1)))->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all();
             if ($title->kind === EngagementTitle::HOLDER && ! $latest) {
                 continue;
             }
 
-            $users = User::query()->whereKey($winners)->get();
+            // Members only — a Persona filling the board holds its place, never a title. A holder title none of them
+            // won stays with whoever held it: a Persona's first place takes it from nobody.
+            $users = User::query()->where('role', UserRole::User->value)->whereNull('anonymized_at')
+                ->whereIn('id', EngagementBoardPlace::query()->where('board_id', $board->id)->where('period', $period)
+                    ->where('place', '<=', max(1, (int) ($title->unlock['place'] ?? 1)))->select('user_id'))
+                ->get();
+            $winners = $users->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
 
             foreach ($users as $user) {
                 $this->give($user, $title, $now);
@@ -118,30 +123,56 @@ final class GiveTitlesAction
             default => null,
         };
 
-        $members?->toBase()->orderBy('user_id')->chunk(1000, function ($rows) use ($title, $now): void {
+        // A thousand at a time, each run past the last member read, never paging further and further in.
+        $members?->toBase()->chunkById(1000, function ($rows) use ($title, $now): void {
             $ids = User::query()->whereKey($rows->pluck('user_id'))->where('role', UserRole::User->value)->whereNull('anonymized_at')->pluck('id');
             EngagementTitleHolder::query()->insertOrIgnore($ids->map(fn (int $id): array => [
                 'title_id' => $title->id, 'user_id' => $id, 'unlocked_at' => $now->utc(), 'created_at' => $now->utc(), 'updated_at' => $now->utc(),
             ])->all());
-        });
+        }, 'user_id');
+    }
+
+    /**
+     * The titles a medal unlocks taken back from a member who no longer has it at their tier — it was taken back — and
+     * off their name.
+     */
+    public function takeBackFor(int $userId, EngagementMedal $medal, CarbonImmutable $now): void
+    {
+        $tier = (int) (EngagementMedalAward::query()->where('user_id', $userId)->where('medal_id', $medal->id)->whereNull('revoked_at')->max('tier') ?? -1);
+        $titles = EngagementTitle::query()->get()
+            ->filter(fn (EngagementTitle $title): bool => ($title->unlock['type'] ?? null) === EngagementTitle::BY_MEDAL && ($title->unlock['medal'] ?? null) === $medal->key
+                && $tier < (int) ($title->unlock['tier'] ?? 0))
+            ->pluck('id');
+
+        if ($titles->isEmpty()) {
+            return;
+        }
+
+        EngagementTitleHolder::query()->where('user_id', $userId)->whereIn('title_id', $titles)->delete();
+        User::query()->whereKey($userId)->whereIn('shown_title_id', $titles)->update(['shown_title_id' => null]);
     }
 
     /** A title given a member — again, for a holder title they had lost — and told. */
     private function give(User $user, EngagementTitle $title, CarbonImmutable $now): bool
     {
-        if ($user->role !== UserRole::User || $user->anonymized_at !== null) {
-            return false;
-        }
+        return DB::transaction(function () use ($user, $title, $now): bool {
+            // The member as they are now, held while the title is given: an account deleted meanwhile gets none.
+            $holder = User::query()->whereKey($user->id)->sharedLock()->first();
 
-        $given = EngagementTitleHolder::query()->insertOrIgnore([
-            'title_id' => $title->id, 'user_id' => $user->id, 'unlocked_at' => $now->utc(), 'created_at' => $now->utc(), 'updated_at' => $now->utc(),
-        ]) === 1 || EngagementTitleHolder::query()->where('title_id', $title->id)->where('user_id', $user->id)->whereNotNull('lost_at')
-            ->update(['lost_at' => null, 'unlocked_at' => $now->utc(), 'updated_at' => $now->utc()]) === 1;
+            if ($holder === null || $holder->role !== UserRole::User || $holder->anonymized_at !== null) {
+                return false;
+            }
 
-        if ($given && app(EngagementOnSite::class)->isOn()) {
-            $user->notify(new TitleUnlockedNotification((int) $title->id));
-        }
+            $given = EngagementTitleHolder::query()->insertOrIgnore([
+                'title_id' => $title->id, 'user_id' => $holder->id, 'unlocked_at' => $now->utc(), 'created_at' => $now->utc(), 'updated_at' => $now->utc(),
+            ]) === 1 || EngagementTitleHolder::query()->where('title_id', $title->id)->where('user_id', $holder->id)->whereNotNull('lost_at')
+                ->update(['lost_at' => null, 'unlocked_at' => $now->utc(), 'updated_at' => $now->utc()]) === 1;
 
-        return $given;
+            if ($given && app(EngagementOnSite::class)->isOn()) {
+                DB::afterCommit(fn () => $holder->notify(new TitleUnlockedNotification((int) $title->id)));
+            }
+
+            return $given;
+        });
     }
 }

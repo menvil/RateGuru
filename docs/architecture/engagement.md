@@ -468,12 +468,18 @@ A title is status, not points — no XP, no money — a word by a member's nickn
   (`CloseBoardsAction`).
 - **Kept or held** (`kind`): kept once unlocked, or held by one at a time — only a place unlocks such a title — which
   passes to the next period's winners: whoever held it and is not among them loses it (`lost_at`) and it leaves their
-  name. Unlocked again, a lost title is held again.
+  name. Unlocked again, a lost title is held again. Members only: a Persona filling a board holds its place, never a
+  title, and a holder title no member won that period stays with whoever held it. Archived, a holder title is held by
+  nobody, so switched on again it goes to the next winners.
 - **Holders** (`engagement_title_holders`) and the one a member **chose to show** (`users.shown_title_id`,
   `ChooseTitleAction`, on My Guru Journey: one they hold, active, or none). It is drawn beside their level wherever a
   name carries one (`x-user.level`), read with it (`Post`/`Comment::scopeWithAuthorLevels()`, the board's standings);
   an archived title is shown by nobody.
-- A title unlocked is told in the bell (`TitleUnlockedNotification`) while members see Engagement.
+- A title unlocked is told in the bell (`TitleUnlockedNotification`) while members see Engagement — given with the
+  member held as they are now, so an account deleted meanwhile gets none. A medal taken back takes back the titles it
+  unlocked, where the member no longer has it at their tier. A medal a title, a quest or a leaderboard names keeps its
+  key; a place's title needs a board whose periods close, not archived. Titles that cannot be given at a close are
+  reported, and the period is told all the same.
 - Titles are creative names in Translation Center (Titles): AI offers three versions; active titles only, while
   members see Engagement.
 - A title switched on keeps what unlocks it and its kind — never checked again, so a medal archived since does not stop

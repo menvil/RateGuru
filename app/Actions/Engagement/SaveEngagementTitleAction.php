@@ -9,6 +9,7 @@ use App\Models\EngagementBoard;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementMedal;
 use App\Models\EngagementTitle;
+use App\Models\EngagementTitleHolder;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -71,7 +72,15 @@ final class SaveEngagementTitleAction
             }
 
             $switchedOn = $current->status !== EngagementTitle::ACTIVE && $checked['status'] === EngagementTitle::ACTIVE;
+            $archived = $current->status === EngagementTitle::ACTIVE && $checked['status'] === EngagementTitle::ARCHIVED;
             $current->fill($checked)->save();
+
+            // A holder title archived is held by nobody: switched on again, it goes to the next winners, never back to
+            // who held it before.
+            if ($archived && $current->kind === EngagementTitle::HOLDER) {
+                EngagementTitleHolder::query()->where('title_id', $current->id)->whereNull('lost_at')->update(['lost_at' => now(), 'updated_at' => now()]);
+                User::query()->where('shown_title_id', $current->id)->update(['shown_title_id' => null]);
+            }
 
             // Switched on: the members who already meet it hold it now, without a word each.
             if ($switchedOn) {
@@ -179,8 +188,9 @@ final class SaveEngagementTitleAction
         $board = EngagementBoard::query()->where('key', (string) ($unlock['board'] ?? ''))->first();
         $place = (int) ($unlock['place'] ?? 0);
 
-        if ($board === null || $board->period === EngagementBoard::ALL) {
-            throw new InvalidArgumentException('Choose a leaderboard whose periods close.');
+        // One whose periods close, and not archived: an archived board closes none.
+        if ($board === null || $board->period === EngagementBoard::ALL || $board->status === EngagementBoard::ARCHIVED) {
+            throw new InvalidArgumentException('Choose a leaderboard whose periods close, not archived.');
         }
 
         if ($place < 1 || $place > 100) {

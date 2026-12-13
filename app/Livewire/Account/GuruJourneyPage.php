@@ -36,7 +36,8 @@ final class GuruJourneyPage extends Component
     public function chooseTitle(mixed $title = null): void
     {
         $user = auth()->user();
-        abort_unless($user instanceof User, 403);
+        // A member's, while members see Engagement: a tab left open after it was switched off changes nothing.
+        abort_unless($user instanceof User && app(EngagementOnSite::class)->isForMember($user), 403);
 
         try {
             app(ChooseTitleAction::class)->handle($user, is_numeric($title) ? (int) $title : null);
