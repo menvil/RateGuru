@@ -9,6 +9,7 @@ use App\Notifications\MedalsSummaryNotification;
 use App\Support\Engagement\EngagementOnSite;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * The medals members were given without a word each, told together
@@ -37,12 +38,19 @@ final class TellMedalSummariesAction
 
         $told = 0;
         $settled = $now->subMinutes(self::SETTLE_MINUTES)->utc();
+        // Members' awards only: one of an account that is no longer a member's is never told, nor read again.
         $userIds = EngagementMedalAward::query()->whereNull('notified_at')->whereNull('revoked_at')
+            ->whereIn('user_id', User::query()->select('id')->where('role', UserRole::User->value)->whereNull('anonymized_at'))
             ->distinct()->orderBy('user_id')->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all();
 
         foreach (array_chunk($userIds, self::MEMBERS_AT_A_TIME) as $batch) {
             foreach (User::query()->whereKey($batch)->where('role', UserRole::User->value)->whereNull('anonymized_at')->get() as $user) {
-                $told += $this->tell($user, $settled, $now) ? 1 : 0;
+                // A member whose notice cannot be written is reported and told on a later run; the others are told now.
+                try {
+                    $told += $this->tell($user, $settled, $now) ? 1 : 0;
+                } catch (Throwable $exception) {
+                    report($exception);
+                }
             }
         }
 
@@ -58,17 +66,17 @@ final class TellMedalSummariesAction
     private function tell(User $user, CarbonImmutable $settled, CarbonImmutable $now): bool
     {
         return DB::transaction(function () use ($user, $settled, $now): bool {
-            $awards = EngagementMedalAward::query()->where('user_id', $user->id)->whereNull('notified_at')->whereNull('revoked_at')->lockForUpdate()->get(['id', 'awarded_at']);
+            $awards = EngagementMedalAward::query()->where('user_id', $user->id)->whereNull('notified_at')->whereNull('revoked_at')->lockForUpdate()->get(['id', 'medal_id', 'awarded_at']);
 
             // Still coming in: told on a later run, all together.
             if ($awards->isEmpty() || $awards->max('awarded_at')?->greaterThan($settled)) {
                 return false;
             }
 
-            // Worked out before anything is written: their medals on their profile, or their journey without a name.
-            $notice = new MedalsSummaryNotification($awards->count(), self::medalsUrl($user));
+            // Medals, not awards: a medal's tiers or weeks given together are one of them. The notice is written with the
+            // awards marked told, so one that cannot be written leaves them to be told again.
+            $user->notify(new MedalsSummaryNotification($awards->pluck('medal_id')->unique()->count(), self::medalsUrl($user)));
             EngagementMedalAward::query()->whereKey($awards->pluck('id'))->update(['notified_at' => $now->utc()]);
-            DB::afterCommit(fn () => $user->notify($notice));
 
             return true;
         });

@@ -44,6 +44,10 @@
             <div class="rg-admin-field">
                 <label class="rg-admin-label" for="rg-admin-engagement-medal-collection">Collection</label>
                 <select id="rg-admin-engagement-medal-collection" class="rg-admin-condition__select" wire:model="data.collection">
+                    {{-- A medal in none yet says so, rather than showing the first collection as chosen. --}}
+                    @if (($data['collection'] ?? '') === '')
+                        <option value="" disabled>Choose a collection</option>
+                    @endif
                     @foreach ($collections as $key => $name)
                         <option value="{{ $key }}">{{ $name }}</option>
                     @endforeach

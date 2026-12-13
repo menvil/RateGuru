@@ -1,8 +1,10 @@
 <?php
 
+use App\Actions\Engagement\AwardMedalsAction;
 use App\Actions\Engagement\ManageMedalsAction;
 use App\Actions\Engagement\TellMedalSummariesAction;
 use App\Enums\EngagementSignal;
+use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Livewire\Account\GuruJourneyPage;
 use App\Livewire\Engagement\EngagementMoment;
 use App\Livewire\Engagement\MedalPage;
@@ -16,6 +18,7 @@ use App\Notifications\MedalsSummaryNotification;
 use App\Support\Engagement\EngagementSubject;
 use App\Support\Engagement\SiteMedals;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Bus;
 use Livewire\Livewire;
 
 /*
@@ -157,4 +160,76 @@ it('shows the medals a member is closest to on their journey', function () {
         ->assertSee('Your next achievements')
         ->assertSee('The Voter · Silver')
         ->assertSee('12 of 50');
+});
+
+it('never shows a draft, nor an archived medal but to who has it, on a profile or at its page', function () {
+    allowEngagementOnSite();
+    castVotes($this->member, 10);
+    $voter = EngagementMedal::query()->where('key', 'voter')->sole();
+    $stranger = User::factory()->create();
+
+    // Archived: on its holder's profile, and its page theirs alone.
+    $voter->update(['status' => EngagementMedal::ARCHIVED]);
+    $shown = fn (User $owner): array => collect(app(SiteMedals::class)->showcase($owner))->flatMap(fn (array $collection): array => array_column($collection['medals'], 'key'))->all();
+
+    expect($shown($this->member))->toContain('voter')
+        ->and($shown($stranger))->not->toContain('voter')
+        ->and(SiteMedals::visibleTo($voter->fresh(), $this->member))->toBeTrue()
+        ->and(SiteMedals::visibleTo($voter->fresh(), $stranger))->toBeFalse()
+        ->and(SiteMedals::visibleTo($voter->fresh(), null))->toBeFalse();
+
+    // Back to a draft: nowhere, had or not.
+    $voter->update(['status' => EngagementMedal::DRAFT]);
+
+    expect($shown($this->member))->not->toContain('voter')
+        ->and(SiteMedals::visibleTo($voter->fresh(), $this->member))->toBeFalse();
+});
+
+it('takes back a medal’s notice with it, and never says it in a moment', function () {
+    allowEngagementOnSite();
+    castVotes($this->member, 10);
+
+    app(ManageMedalsAction::class)->revoke(User::factory()->admin()->create(), EngagementMedalAward::query()->sole(), 'Given by mistake.');
+
+    $this->actingAs($this->member);
+
+    expect($this->member->notifications()->where('type', MedalEarnedNotification::class)->exists())->toBeFalse();
+    Livewire::test(EngagementMoment::class)->assertSet('kind', '');
+});
+
+it('counts the medals of a summary, not their tiers, and says every summary not read in one moment', function () {
+    allowEngagementOnSite();
+    $voter = EngagementMedal::query()->where('key', 'voter')->sole();
+    // Bronze and Silver of one medal, given without a word.
+    foreach ([1, 2] as $tier) {
+        EngagementMedalAward::query()->create(['user_id' => $this->member->id, 'medal_id' => $voter->id, 'tier' => $tier, 'source' => EngagementMedalAward::FROM_HISTORY, 'awarded_at' => now()->subHour()]);
+    }
+
+    app(TellMedalSummariesAction::class)->handle(CarbonImmutable::now());
+
+    expect($this->member->notifications()->sole()->data['count'])->toBe(1);
+
+    EngagementMedalAward::query()->create(['user_id' => $this->member->id, 'medal_id' => EngagementMedal::query()->where('key', 'game-on')->value('id'), 'tier' => 0, 'source' => EngagementMedalAward::FROM_HISTORY, 'awarded_at' => now()->subHour()]);
+    app(TellMedalSummariesAction::class)->handle(CarbonImmutable::now());
+    $this->actingAs($this->member);
+
+    Livewire::test(EngagementMoment::class)->assertSet('kind', 'medals')->assertSet('what.count', 2)->assertCount('notices', 2);
+});
+
+it('gives quietly a medal a member’s facts earn while its history is still being read', function () {
+    allowEngagementOnSite();
+    $firstImpression = EngagementMedal::query()->where('key', 'first-impression')->sole();
+    $firstImpression->update(['status' => EngagementMedal::DRAFT]);
+    // A first vote, cast before the medal was switched on.
+    castVotes($this->member, 1);
+    Bus::fake();
+    app(ManageMedalsAction::class)->activate(User::factory()->admin()->create(), $firstImpression);
+
+    // Another medal's history, say, sends the member to be looked at before this one's run reaches them.
+    expect(AwardMedalFromHistoryJob::running($firstImpression->id))->toBeTrue();
+
+    app(AwardMedalsAction::class)->handle($this->member->fresh(), CarbonImmutable::now(), EngagementMedalAward::BY_RULE, $firstImpression->id);
+
+    expect(EngagementMedalAward::query()->where('medal_id', $firstImpression->id)->pluck('source')->all())->toBe([EngagementMedalAward::FROM_HISTORY])
+        ->and($this->member->notifications()->exists())->toBeFalse();
 });

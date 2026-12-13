@@ -4,6 +4,7 @@ namespace App\Livewire\Engagement;
 
 use App\Actions\Engagement\TellMedalSummariesAction;
 use App\Models\EngagementMedal;
+use App\Models\EngagementMedalAward;
 use App\Models\User;
 use App\Notifications\LevelReachedNotification;
 use App\Notifications\MedalEarnedNotification;
@@ -48,20 +49,25 @@ final class EngagementMoment extends Component
         /** @var Collection<int, DatabaseNotification> $unread */
         $unread = $user->unreadNotifications()->whereIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class])->latest()->orderByDesc('id')->get();
         $levels = $unread->where('type', LevelReachedNotification::class);
-        // The newest medal, at the highest tier one count gave — its tiers earned together are one moment.
-        $medalNotices = $unread->where('type', MedalEarnedNotification::class);
+        // The newest medal still had — one taken back since is never said — at the highest tier one count gave: its
+        // tiers earned together are one moment.
+        $held = EngagementMedalAward::query()->where('user_id', $user->id)->whereNull('revoked_at')->get(['medal_id', 'tier'])
+            ->map(fn (EngagementMedalAward $award): string => $award->medal_id.'|'.$award->tier)->flip();
+        $medalNotices = $unread->where('type', MedalEarnedNotification::class)
+            ->filter(fn (DatabaseNotification $notice): bool => $held->has(($notice->data['medal_id'] ?? 0).'|'.($notice->data['tier'] ?? 0)));
         $newest = $medalNotices->first();
         $sameMedal = $newest === null ? collect() : $medalNotices->filter(fn (DatabaseNotification $notice): bool => ($notice->data['medal_id'] ?? null) === ($newest->data['medal_id'] ?? null));
         $medal = $sameMedal->sortByDesc(fn (DatabaseNotification $notice): int => (int) ($notice->data['tier'] ?? 0))->first();
-        $summary = $unread->firstWhere('type', MedalsSummaryNotification::class);
+        // The summaries not read yet are one moment, of all their medals.
+        $summaries = $unread->where('type', MedalsSummaryNotification::class)->values();
 
         // Two levels reached before a page was opened are one moment, of the highest — never a step back.
         if ($levels->isNotEmpty()) {
             $this->say('level', $levels, ['level' => (int) $levels->max(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0))]);
         } elseif ($medal instanceof DatabaseNotification) {
             $this->say('medal', $sameMedal->values(), ['medal' => (int) ($medal->data['medal_id'] ?? 0), 'tier' => (int) ($medal->data['tier'] ?? 0)]);
-        } elseif ($summary instanceof DatabaseNotification) {
-            $this->say('medals', collect([$summary]), ['count' => (int) ($summary->data['count'] ?? 0)]);
+        } elseif ($summaries->isNotEmpty()) {
+            $this->say('medals', $summaries, ['count' => (int) $summaries->sum(fn (DatabaseNotification $notice): int => (int) ($notice->data['count'] ?? 0))]);
         }
     }
 

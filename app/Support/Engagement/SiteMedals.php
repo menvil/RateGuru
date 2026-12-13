@@ -22,7 +22,8 @@ use InvalidArgumentException;
  * threshold in place of `{count}` — its picture, and how rare it is; a
  * member's showcase, collection by collection, the medals they have in colour,
  * those they have not yet greyed, and a hidden one they have not earned a
- * silhouette. Only medals members can see: switched on, or archived and had.
+ * silhouette. Only medals members can see: switched on, or archived and had —
+ * never a draft.
  */
 final class SiteMedals
 {
@@ -63,11 +64,14 @@ final class SiteMedals
         ];
     }
 
+    /** How long the members who have each medal, and how many members there are, are held: a share moves slowly. */
+    private const int RARITY_HELD_FOR = 300;
+
     /** The share of members who have a medal, any tier of it, to one decimal. */
     public function rarity(int $medalId): float
     {
-        $this->members ??= $this->awards->membersByMedal();
-        $this->memberCount ??= User::query()->where('role', UserRole::User->value)->whereNull('anonymized_at')->count();
+        $this->members ??= Cache::remember('engagement.medal_holders', self::RARITY_HELD_FOR, fn (): array => $this->awards->membersByMedal());
+        $this->memberCount ??= (int) Cache::remember('engagement.medal_members', self::RARITY_HELD_FOR, fn (): int => User::query()->where('role', UserRole::User->value)->whereNull('anonymized_at')->count());
 
         return $this->memberCount === 0 ? 0.0 : round(($this->members[$medalId] ?? 0) * 100 / $this->memberCount, 1);
     }
@@ -83,11 +87,20 @@ final class SiteMedals
         $had = EngagementMedalAward::query()->where('user_id', $user->id)->whereNull('revoked_at')->get(['medal_id', 'tier'])
             ->groupBy('medal_id')
             ->map(fn (Collection $awards): array => ['tier' => (int) $awards->max('tier')]);
+        // Switched on, or archived and had — never a draft, had or not.
         $medals = EngagementMedal::query()->with(['artAsset.variants', 'tiers.artAsset.variants'])
-            ->where(fn ($query) => $query->where('status', EngagementMedal::ACTIVE)->orWhereIn('id', $had->keys()))
+            ->where(fn ($query) => $query->where('status', EngagementMedal::ACTIVE)
+                ->orWhere(fn ($archived) => $archived->where('status', EngagementMedal::ARCHIVED)->whereIn('id', $had->keys())))
             ->orderBy('id')
             ->get()
             ->groupBy(fn (EngagementMedal $medal): int => (int) $medal->collection_id);
+        // What the viewer has of them, read once: whose pages they may open.
+        $viewerHas = match (true) {
+            $viewer === null => [],
+            $viewer->id === $user->id => array_fill_keys($had->keys()->all(), true),
+            default => array_fill_keys(EngagementMedalAward::query()->where('user_id', $viewer->id)->whereNull('revoked_at')
+                ->whereIn('medal_id', $medals->flatten()->pluck('id'))->pluck('medal_id')->map(fn (mixed $id): int => (int) $id)->all(), true),
+        };
         $showcase = [];
 
         foreach (EngagementCollection::query()->orderBy('position')->orderBy('id')->get() as $collection) {
@@ -101,7 +114,7 @@ final class SiteMedals
                 'name' => TranslatableField::resolve($collection->name_translations, $collection->name),
                 'earned' => $inIt->filter(fn (EngagementMedal $medal): bool => $had->has($medal->id))->count(),
                 'total' => $inIt->count(),
-                'medals' => $inIt->map(function (EngagementMedal $medal) use ($had, $viewer): array {
+                'medals' => $inIt->map(function (EngagementMedal $medal) use ($had, $viewer, $viewerHas): array {
                     $mine = $had->get($medal->id);
 
                     return [
@@ -110,7 +123,7 @@ final class SiteMedals
                         // A hidden medal not earned shows nothing of itself.
                         'silhouette' => $mine === null && $medal->hidden,
                         // Its page, where the viewer may open it.
-                        'linked' => self::visibleTo($medal, $viewer),
+                        'linked' => self::visibleTo($medal, $viewer, isset($viewerHas[$medal->id])),
                     ];
                 })->values()->all(),
             ];
@@ -168,7 +181,9 @@ final class SiteMedals
 
             return $next;
         });
-        $medals = EngagementMedal::query()->with(['artAsset.variants', 'tiers.artAsset.variants'])->whereKey(array_column($rows, 'medal'))->get()->keyBy('id');
+        // As they are now: one switched off or hidden since the list was held is not shown.
+        $medals = EngagementMedal::query()->active()->where('hidden', false)->with(['artAsset.variants', 'tiers.artAsset.variants'])
+            ->whereKey(array_column($rows, 'medal'))->get()->keyBy('id');
 
         return collect($rows)->filter(fn (array $row): bool => $medals->has($row['medal']) && $row['share'] < 1)->take($most)
             ->map(fn (array $row): array => [...$this->present($medals[$row['medal']], $row['tier'], 48), 'counted' => $row['counted'], 'needed' => $row['needed'], 'progress' => (int) floor($row['share'] * 100)])
@@ -176,17 +191,23 @@ final class SiteMedals
     }
 
     /**
-     * Whether a viewer may open a medal's page: one switched on, or archived and still on profiles — and a hidden one
-     * only by who has it.
+     * Whether a viewer may open a medal's page: one switched on and not hidden by anyone; a hidden one, or one archived,
+     * only by who has it; a draft by nobody.
+     *
+     * @param  bool|null  $viewerHasIt  whether the viewer has it, where the caller read it already
      */
-    public static function visibleTo(EngagementMedal $medal, ?User $viewer): bool
+    public static function visibleTo(EngagementMedal $medal, ?User $viewer, ?bool $viewerHasIt = null): bool
     {
-        if (! $medal->hidden && $medal->status !== EngagementMedal::DRAFT) {
+        if ($medal->status === EngagementMedal::DRAFT) {
+            return false;
+        }
+
+        if ($medal->status === EngagementMedal::ACTIVE && ! $medal->hidden) {
             return true;
         }
 
-        return $viewer !== null && $medal->status !== EngagementMedal::DRAFT
-            && EngagementMedalAward::query()->where('user_id', $viewer->id)->where('medal_id', $medal->id)->whereNull('revoked_at')->exists();
+        return $viewer !== null && ($viewerHasIt
+            ?? EngagementMedalAward::query()->where('user_id', $viewer->id)->where('medal_id', $medal->id)->whereNull('revoked_at')->exists());
     }
 
     /** The medals a member is closest to are read again: a medal or a tier earned leaves the list. */

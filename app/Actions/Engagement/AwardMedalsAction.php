@@ -5,6 +5,7 @@ namespace App\Actions\Engagement;
 use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
+use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
@@ -59,11 +60,15 @@ final class AwardMedalsAction
 
         foreach ($medals as $medal) {
             // A medal the engine cannot read is reported, and the member's other medals still looked at.
+            // While a medal's history is being read, one it gives a member by their facts is as quiet as that run's: a
+            // member reached before it is not told of it alone (TellMedalSummariesAction tells them together).
+            $as = $source === EngagementMedalAward::BY_RULE && AwardMedalFromHistoryJob::running((int) $medal->id) ? EngagementMedalAward::FROM_HISTORY : $source;
+
             try {
                 $given += match ($medal->type) {
-                    EngagementMedal::TIERS => $this->tiers($user, $medal, $now, $source),
-                    EngagementMedal::REPEAT => $this->repeat($user, $medal, $now, $source),
-                    default => $this->once($user, $medal, $now, $source),
+                    EngagementMedal::TIERS => $this->tiers($user, $medal, $now, $as),
+                    EngagementMedal::REPEAT => $this->repeat($user, $medal, $now, $as),
+                    default => $this->once($user, $medal, $now, $as),
                 };
             } catch (InvalidArgumentException $exception) {
                 report($exception);

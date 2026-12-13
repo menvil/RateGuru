@@ -38,12 +38,21 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
 
     public function __construct(public readonly int $medalId, public readonly int $afterUserId = 0, public readonly string $run = '') {}
 
+    /** How long a run is taken as running past its latest batch: one that died lets go of its medal after it. */
+    private const int RUN_HELD_FOR = 3600;
+
     /** Asks for a medal's history from the first member, once what asks commits: a run asked for before stops. */
     public static function start(int $medalId): void
     {
         $run = (string) Str::uuid();
-        Cache::put(self::RUN_KEY.$medalId, $run, now()->addDay());
+        Cache::put(self::RUN_KEY.$medalId, $run, self::RUN_HELD_FOR);
         self::dispatch($medalId, 0, $run)->afterCommit();
+    }
+
+    /** Whether a run of the medal's history is under way: from when it is asked for until its last batch. */
+    public static function running(int $medalId): bool
+    {
+        return Cache::has(self::RUN_KEY.$medalId);
     }
 
     public function handle(AwardMedalsAction $medals): void
@@ -52,7 +61,13 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
         $latest = Cache::get(self::RUN_KEY.$this->medalId);
 
         // A save since asked again: this run gives way to that one.
-        if ($medal === null || $medal->status !== EngagementMedal::ACTIVE || $medal->byHand() || ($this->run !== '' && $latest !== null && $latest !== $this->run)) {
+        if ($this->run !== '' && $latest !== null && $latest !== $this->run) {
+            return;
+        }
+
+        if ($medal === null || $medal->status !== EngagementMedal::ACTIVE || $medal->byHand()) {
+            $this->finish();
+
             return;
         }
 
@@ -73,7 +88,24 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
             ->each(fn (User $user) => $medals->handle($user, $now, EngagementMedalAward::FROM_HISTORY, $medal->id));
 
         if (count($users) === self::BATCH) {
+            // Still running: held past this batch for the next.
+            if ($this->run !== '') {
+                Cache::put(self::RUN_KEY.$this->medalId, $this->run, self::RUN_HELD_FOR);
+            }
+
             self::dispatch($this->medalId, (int) end($users), $this->run);
+
+            return;
+        }
+
+        $this->finish();
+    }
+
+    /** The run is over: the medal's own rule tells members of it again. */
+    private function finish(): void
+    {
+        if ($this->run !== '' && Cache::get(self::RUN_KEY.$this->medalId) === $this->run) {
+            Cache::forget(self::RUN_KEY.$this->medalId);
         }
     }
 }

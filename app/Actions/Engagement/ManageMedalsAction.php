@@ -13,9 +13,11 @@ use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
+use App\Notifications\MedalEarnedNotification;
 use App\Support\Engagement\EngagementDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -69,7 +71,9 @@ final class ManageMedalsAction
 
         return EngagementMedal::query()->create([
             'key' => $key,
-            'collection_id' => EngagementCollection::query()->where('key', 'special')->value('id'),
+            // In Special, or the first collection where Special is gone: a medal is always in one.
+            'collection_id' => EngagementCollection::query()->where('key', 'special')->value('id')
+                ?? EngagementCollection::query()->orderBy('position')->orderBy('id')->value('id'),
             'name' => 'New medal',
             'type' => EngagementMedal::ONCE,
             'status' => EngagementMedal::DRAFT,
@@ -134,6 +138,12 @@ final class ManageMedalsAction
 
             EngagementFact::query()->where('user_id', $current->user_id)->where('signal', EngagementSignal::MedalEarned->value)
                 ->where('subject', AwardMedalsAction::subject($current->medal, $current->tier, $current->period)->key)->delete();
+
+            // Its notice goes too, read or not: the bell never says, nor links to, a medal the member no longer has.
+            DatabaseNotification::query()->where('notifiable_type', $current->user()->getRelated()->getMorphClass())->where('notifiable_id', $current->user_id)
+                ->where('type', MedalEarnedNotification::class)->get()
+                ->filter(fn (DatabaseNotification $notice): bool => (int) ($notice->data['medal_id'] ?? 0) === (int) $current->medal_id && (int) ($notice->data['tier'] ?? 0) === (int) $current->tier)
+                ->each(fn (DatabaseNotification $notice) => $notice->delete());
 
             EvaluateEngagementJob::dispatch((int) $current->user_id)->afterCommit();
         });

@@ -4,6 +4,7 @@ namespace App\Livewire\Engagement;
 
 use App\Actions\Engagement\SaveEngagementMedalAction;
 use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
@@ -43,7 +44,8 @@ final class MedalPage extends Component
         $medal = EngagementMedal::query()->with(['artAsset.variants', 'tiers.artAsset.variants'])->findOrFail($this->medalId);
         $viewer = auth()->user();
         $mine = $viewer instanceof User
-            ? EngagementMedalAward::query()->where('user_id', $viewer->id)->where('medal_id', $medal->id)->whereNull('revoked_at')->orderByDesc('tier')->first()
+            // The highest tier, and the latest of a medal given again each week or month.
+            ? EngagementMedalAward::query()->where('user_id', $viewer->id)->where('medal_id', $medal->id)->whereNull('revoked_at')->orderByDesc('tier')->orderByDesc('awarded_at')->orderByDesc('id')->first()
             : null;
         $presented = $medals->present($medal, $mine->tier ?? 0);
 
@@ -53,7 +55,7 @@ final class MedalPage extends Component
             'tiers' => $medal->tiers->map(fn ($tier): array => $medals->present($medal, (int) $tier->position, 48))->values()->all(),
             // Members, each once — a member climbing tiers is one of them — newest first.
             'recent' => EngagementMedalAward::query()->where('medal_id', $medal->id)->whereNull('revoked_at')
-                ->whereHas('user', fn ($user) => $user->where('role', UserRole::User->value)->whereNull('anonymized_at')->whereNotNull('username'))
+                ->whereHas('user', fn ($user) => $user->where('role', UserRole::User->value)->where('status', UserStatus::Active->value)->whereNull('anonymized_at')->whereNotNull('username'))
                 ->with('user.avatarAsset.variants')
                 ->latest('awarded_at')->orderByDesc('id')
                 ->limit(self::RECENT * SaveEngagementMedalAction::TIER_COUNT)->get()
