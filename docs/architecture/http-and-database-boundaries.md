@@ -120,6 +120,8 @@ The reviewed boundaries are:
 - `CommentListQuery` for arithmetic comment ranking and the viewer's language first (one `CASE` of bound values).
 - `ComparisonPeriodsQuery` for literal LIKE searches over the titles, internal
   names and slugs of the games whose traffic periods Growth → Experiments lists.
+- `EngagementLevelMembersQuery` for how many members with XP are at each site level: a `COUNT` aggregate
+  grouped by level.
 - `FeedQuery` for arithmetic vote ordering, the viewer's language first (one `CASE` of bound values) and literal LIKE searches.
 - `GameMetricsQuery` for a game's figures: conditional and distinct counts of
   its attempts, answers, emails and events, per version, flow or content set,

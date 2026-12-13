@@ -11,6 +11,7 @@ use App\Http\Middleware\RequireSignInWhileGuestViewingIsOff;
 use App\Models\Category;
 use App\Models\Tag;
 use App\Models\TrafficSetting;
+use App\Policies\EngagementPolicy;
 use App\Policies\GamePolicy;
 use App\Policies\MediaDiagnosticsPolicy;
 use App\Policies\ModerationPolicy;
@@ -237,6 +238,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-personas', [PersonaPolicy::class, 'manage']);
         Gate::define('manage-studio-plans', [StudioPlanPolicy::class, 'manage']);
         Gate::define('manage-games', [GamePolicy::class, 'manage']);
+        Gate::define('manage-engagement', [EngagementPolicy::class, 'manage']);
         Gate::define('manage-traffic-sources', [TrafficSourcePolicy::class, 'manage']);
         Gate::define('manage-push-notifications', [PushNotificationPolicy::class, 'manage']);
 

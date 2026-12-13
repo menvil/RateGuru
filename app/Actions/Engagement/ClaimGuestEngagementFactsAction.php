@@ -3,6 +3,7 @@
 namespace App\Actions\Engagement;
 
 use App\Enums\UserRole;
+use App\Jobs\Engagement\EvaluateEngagementJob;
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\EngagementFact;
 use App\Models\User;
@@ -86,6 +87,11 @@ final class ClaimGuestEngagementFactsAction
                 ])->values()->all());
 
                 EngagementFact::query()->whereKey($chunk->modelKeys())->delete();
+            }
+
+            // The facts the account now has are looked at for XP and the level, once the claim commits.
+            if ($claimed > 0) {
+                EvaluateEngagementJob::dispatch((int) $locked->id)->afterCommit();
             }
 
             return $claimed;

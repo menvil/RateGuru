@@ -11,11 +11,13 @@
     'tag' => null,
     'disabled' => false,
     'icon' => null,
+    'hideLabel' => false,
 ])
 
 @php
     // required: true shows "Required", false shows "Optional", null shows neither;
     // tag, when given, is a note of its own beside the label instead ("English · reference").
+    // hide-label keeps the label for assistive technology only, where a column header says it on screen.
     $id ??= 'rg-admin-field-'.\Illuminate\Support\Str::slug($name ?? $label);
     // The caller's own descriptions come first; the field adds its hint or error.
     $describedBy = collect([
@@ -25,7 +27,7 @@
 @endphp
 
 <div {{ $attributes->only(['class', 'style'])->class(['rg-admin-field']) }}>
-    <div class="rg-admin-field__head">
+    <div @class(['rg-admin-field__head', 'rg-admin-sr-only' => $hideLabel])>
         <label for="{{ $id }}" class="rg-admin-label">{{ $label }}</label>
         @if ($tag !== null)
             <span class="rg-admin-field__tag">{{ $tag }}</span>

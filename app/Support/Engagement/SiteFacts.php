@@ -2,6 +2,7 @@
 
 namespace App\Support\Engagement;
 
+use App\Actions\Engagement\EvaluateEngagementAction;
 use App\Actions\Engagement\RecordEngagementFactAction;
 use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
@@ -10,9 +11,11 @@ use App\Enums\GameRoundMode;
 use App\Enums\ReportStatus;
 use App\Enums\SocialProvider;
 use App\Enums\UserRole;
+use App\Jobs\Engagement\EvaluateEngagementJob;
 use App\Models\Comment;
 use App\Models\EngagementFact;
 use App\Models\GameAttempt;
+use App\Models\GameVersionPost;
 use App\Models\Post;
 use App\Models\Report;
 use App\Models\User;
@@ -37,6 +40,9 @@ use Throwable;
  */
 final class SiteFacts
 {
+    /** The days away a return is filtered by: it counts as the longest it reached. */
+    public const array AWAY_DAYS = [14, 30, 60];
+
     public function __construct(private readonly RecordEngagementFactAction $facts) {}
 
     /** A new account: signed up, and, for one made with Google or Facebook, confirmed and linked at once. */
@@ -191,10 +197,25 @@ final class SiteFacts
      */
     public function reportReopened(Report $report): void
     {
-        EngagementFact::query()
+        $deleted = EngagementFact::query()
             ->where('signal', EngagementSignal::ReportUpheld->value)
             ->where('subject', EngagementSubject::of('report', (int) $report->id)->key)
             ->delete();
+
+        // Its XP went with it: the reporter's total is counted again once the reopening commits — at once where the
+        // queue cannot be reached, the failure reported, never the reopening's.
+        if ($deleted > 0) {
+            $reporter = (int) $report->reporter_id;
+
+            DB::afterCommit(function () use ($reporter): void {
+                try {
+                    EvaluateEngagementJob::dispatch($reporter);
+                } catch (Throwable $exception) {
+                    report($exception);
+                    $this->quietly(fn () => app(EvaluateEngagementAction::class)->settle($reporter));
+                }
+            });
+        }
     }
 
     /**
@@ -205,6 +226,8 @@ final class SiteFacts
     {
         $this->quietly(function () use ($user, $at): void {
             $this->facts->record($user, EngagementSignal::AccountRegistered, EngagementSubject::once(), $at);
+            // The creator's XP went with their facts: the total is counted again.
+            EvaluateEngagementJob::dispatch((int) $user->id);
         });
     }
 
@@ -213,6 +236,98 @@ final class SiteFacts
     {
         $this->quietly(function () use ($user, $at): void {
             $this->facts->record($user, EngagementSignal::DayActive, EngagementSubject::theDay(), $at);
+        });
+    }
+
+    /** A profile saved: once it has an avatar, a display name and a few words about the member, completed — once. */
+    public function profileSaved(User $user, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($user, $at): void {
+            if ($user->avatar_asset_id !== null && $user->avatarAsset()->exists() && filled($user->display_name) && filled($user->bio)) {
+                $this->facts->record($user, EngagementSignal::AccountProfileCompleted, EngagementSubject::once(), $at);
+            }
+        });
+    }
+
+    /**
+     * A member back after days away, as their new visit starts: once a visit, with how long they were gone — the
+     * longest of 14, 30 and 60 days it reached — to filter by.
+     */
+    public function cameBack(User $user, CarbonImmutable $lastSeen, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($user, $lastSeen, $at): void {
+            $away = (int) floor($lastSeen->diffInDays($at, true));
+            $reached = collect(self::AWAY_DAYS)->filter(fn (int $days): bool => $away >= $days)->last();
+
+            if ($reached !== null) {
+                $this->facts->record($user, EngagementSignal::AccountReturned, EngagementSubject::of('visit', $at->getTimestamp()), $at, $away, [EngagementFilter::DaysAway->value => (string) $reached]);
+            }
+        });
+    }
+
+    /** A top-level comment that stayed up through moderation for 48 hours, for its author: once a comment. */
+    /**
+     * A comment kept, for its author: written at once, outside any transaction — the scheduled scan's.
+     *
+     * @return bool whether its fact is there now — written, there already, or not one to write; false where it could
+     *              not be written, so the scan does not move past it
+     */
+    public function commentKept(Comment $comment, CarbonImmutable $at): bool
+    {
+        $author = $comment->user;
+        $post = $comment->post;
+
+        if (! $author instanceof User || ! $post instanceof Post) {
+            return true;
+        }
+
+        try {
+            $this->facts->forMember($author, EngagementSignal::CommentKept, EngagementSubject::comment((int) $comment->id), $at, null, $this->category($post));
+
+            return true;
+        } catch (Throwable $exception) {
+            report($exception);
+
+            return false;
+        }
+    }
+
+    /** A post on the first page of Hot for the first time, for its author: once a post. */
+    public function postWentHot(Post $post, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($post, $at): void {
+            $author = $post->user;
+
+            if ($author instanceof User) {
+                $this->facts->record($author, EngagementSignal::MyPostHot, EngagementSubject::post((int) $post->id), $at, null, $this->category($post));
+            }
+        });
+    }
+
+    /**
+     * The pictures of members' posts a published game version uses, for each post's author: once a post and game,
+     * however many versions use it.
+     */
+    public function picturesInGame(int $gameId, int $versionId, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($gameId, $versionId, $at): void {
+            $postIds = GameVersionPost::query()->where('version_id', $versionId)->pluck('post_id')->map(fn (mixed $id): int => (int) $id)->all();
+
+            foreach (array_chunk($postIds, 200) as $chunk) {
+                foreach (Post::query()->whereKey($chunk)->with('user')->get() as $post) {
+                    if ($post->user instanceof User) {
+                        $this->facts->record($post->user, EngagementSignal::MyPostInGame, EngagementSubject::of('post', (int) $post->id, 'game', $gameId), $at, null, [EngagementFilter::Game->value => (string) $gameId]);
+                    }
+                }
+            }
+        });
+    }
+
+    /** A year since signing up, every year: the year it is to filter by and to count. */
+    public function anniversary(User $user, int $years, CarbonImmutable $at): void
+    {
+        $this->quietly(function () use ($user, $years, $at): void {
+            $this->facts->record($user, EngagementSignal::AccountAnniversary, EngagementSubject::of('year', $years), $at, $years);
         });
     }
 

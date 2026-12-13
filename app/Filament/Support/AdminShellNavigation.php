@@ -3,6 +3,8 @@
 namespace App\Filament\Support;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\EngagementLevelsPage;
+use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\LanguagesPage;
@@ -66,6 +68,8 @@ final class AdminShellNavigation
         GrowthAnalyticsPage::class => 'chart-no-axes-column',
         TrafficSourcesPage::class => 'megaphone',
         PushNotificationsPage::class => 'bell-ring',
+        EngagementLevelsPage::class => 'trophy',
+        EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',
         TranslationAiPage::class => 'bot',

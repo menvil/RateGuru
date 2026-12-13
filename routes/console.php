@@ -35,7 +35,9 @@ Schedule::command('import:check-ytdlp-sites')->dailyAt('04:20')->withoutOverlapp
 // post is recalculated under its own lock, the one votes and comments take.
 // Its overlap lock lasts an hour, not the default day: a scheduler killed in
 // the middle of a sweep would otherwise stop the decay for a day.
-Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(60);
+Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(60)
+    // The posts on the first page of Hot for Engagement, read from the scores just recounted.
+    ->onSuccess(fn () => Artisan::call('engagement:record-hot-posts'));
 
 // Retention purge for author-deleted posts (docs/architecture/
 // post-lifecycle.md): eligibility is re-verified per post under lock by
@@ -81,6 +83,16 @@ Schedule::command('votes:purge-waiting')->daily()->withoutOverlapping();
 // (docs/architecture/engagement.md, "Guests"): kept as long as a guest's
 // waiting votes are.
 Schedule::command('engagement:purge-guest-facts')->daily()->withoutOverlapping();
+
+// What Engagement learns from the site over time rather than from one action
+// (docs/architecture/engagement.md, "What the site records"): comments kept
+// through moderation for 48 hours, from where the last run stopped, a week
+// back at most; and sign-up anniversaries at noon UTC, the one moment every
+// member's own date is the day it is for them. The posts on the first page of
+// Hot are recorded after the recount of hot scores, above. Each records a fact
+// once, however often it runs.
+Schedule::command('engagement:record-kept-comments')->hourly()->withoutOverlapping(60);
+Schedule::command('engagement:record-anniversaries')->dailyAt('12:00')->withoutOverlapping(60);
 
 // What the tracker recorded (docs/architecture/traffic.md, "Retention"):
 // visits after traffic.retention_days.visits (400) with their conversions,

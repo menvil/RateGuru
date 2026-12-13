@@ -1594,6 +1594,11 @@
         background: var(--rg-admin-surface-card);
     }
 
+    /* A table whose toolbar opens a menu: the menu may reach past the card, the table itself still scrolling in its own row. */
+    .rg-admin-table--menus {
+        overflow: visible;
+    }
+
     /*
      * Never hide a column the moderator needs: the card scrolls instead. It is
      * positioned so that screen-reader-only text in the cells, absolutely
@@ -22823,6 +22828,63 @@
         text-decoration: underline;
         text-decoration-color: var(--rg-admin-border-strong);
         text-underline-offset: 3px;
+    }
+
+    /* Engagement → Signals: a reference table whose sentences wrap inside their cells. */
+    .rg-admin-engagement-signals__row {
+        align-items: start;
+    }
+
+    .rg-admin-engagement-signals__row > .rg-admin-table__cell {
+        padding-block: var(--rg-admin-space-3);
+    }
+
+    /* A signal's name and key wrap rather than run under the next column. */
+    .rg-admin-engagement-signals__row .rg-admin-table__primary {
+        white-space: normal;
+    }
+
+    .rg-admin-engagement-signals__key {
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-engagement-signals__text {
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        color: var(--rg-admin-text-secondary);
+        overflow-wrap: anywhere;
+    }
+
+    /* Engagement → Levels and XP: tables whose rows hold a stepper or a field, and what an action is wraps. */
+    .rg-admin-engagement-levels__row > .rg-admin-table__cell {
+        padding-block: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-engagement-levels__row .rg-admin-table__primary {
+        white-space: normal;
+    }
+
+    .rg-admin-engagement-levels__once {
+        font-weight: var(--rg-admin-weight-regular);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    /* The settings of a tab in flush cards side by side, one above the other where two would not fit. */
+    .rg-admin-engagement-levels__cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+        align-items: start;
+        gap: var(--rg-admin-space-6);
+    }
+
+    /* A settings row whose control is a stepper: it goes under the text where both would not fit beside it. */
+    .rg-admin-engagement-levels__setting {
+        flex-wrap: wrap;
+        row-gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-engagement-levels__setting > .rg-admin-switch-row__text {
+        flex-basis: 220px;
     }
 }
 

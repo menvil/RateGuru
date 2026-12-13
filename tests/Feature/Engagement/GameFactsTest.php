@@ -117,7 +117,7 @@ it('keeps a guest game under their browser, and counts no active day for it', fu
 
     expect(engagementSignalsOf($owner))->toContain('game.started', 'round.answered', 'game.completed')
         ->not->toContain('day.active')
-        ->and(EngagementFact::query()->whereNotNull('user_id')->exists())->toBeFalse();
+        ->and(EngagementFact::query()->whereNotNull('user_id')->whereIn('signal', ['game.started', 'round.answered', 'game.completed', 'day.active'])->exists())->toBeFalse();
 });
 
 it('records a finished game result shared, once a play', function () {
