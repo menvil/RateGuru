@@ -5,6 +5,7 @@ namespace App\Livewire\Engagement;
 use App\Actions\Engagement\TellMedalSummariesAction;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
+use App\Models\EngagementProfile;
 use App\Models\User;
 use App\Notifications\LevelReachedNotification;
 use App\Notifications\MedalEarnedNotification;
@@ -21,8 +22,9 @@ use Livewire\Component;
  * The moment a member reaches a new level or earns a medal
  * (docs/architecture/engagement.md, "On the site"): over the next page they
  * open, once — a new level first, the highest; else the newest medal; else
- * the medals told together. Read from the bell's own notices still unread;
- * closing it, or following its link, marks the notices it said read.
+ * the medals told together. Read from the bell's own notices still unread,
+ * which it marks read as it shows them; never a level below the member's
+ * now.
  */
 final class EngagementMoment extends Component
 {
@@ -49,6 +51,14 @@ final class EngagementMoment extends Component
         /** @var Collection<int, DatabaseNotification> $unread */
         $unread = $user->unreadNotifications()->whereIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class])->latest()->orderByDesc('id')->get();
         $levels = $unread->where('type', LevelReachedNotification::class);
+
+        // A level below the member's now — its notice left unread while a higher one was read in the bell, or one from
+        // before Engagement was switched off and on — says nothing new: let go without a word.
+        if ($levels->isNotEmpty() && (int) $levels->max(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0)) < (int) EngagementProfile::query()->whereKey($user->id)->value('level')) {
+            $this->read($levels);
+            $levels = collect();
+        }
+
         // The newest medal still had — one taken back since is never said — at the highest tier one count gave: its
         // tiers earned together are one moment.
         $held = EngagementMedalAward::query()->where('user_id', $user->id)->whereNull('revoked_at')->get(['medal_id', 'tier'])
@@ -71,16 +81,9 @@ final class EngagementMoment extends Component
         }
     }
 
-    /** Seen: the notices it said are read, here and in the bell. */
+    /** Closed: its notices were read as it was shown. */
     public function seen(): void
     {
-        $user = auth()->user();
-
-        if ($user instanceof User && $this->notices !== []) {
-            // As the bell marks one: each of the member's own notices, read.
-            $user->unreadNotifications()->whereKey($this->notices)->get()->each(fn (DatabaseNotification $notice) => $notice->markAsRead());
-        }
-
         $this->notices = [];
     }
 
@@ -113,6 +116,19 @@ final class EngagementMoment extends Component
         $this->kind = $kind;
         $this->what = $what;
         $this->notices = $notices->map(fn (DatabaseNotification $notice): string => (string) $notice->id)->values()->all();
+        // Shown once, over the next page alone: read as it is shown, here and in the bell.
+        $this->read($notices);
+    }
+
+    /**
+     * Notices read, the bell drawn again with its count.
+     *
+     * @param  Collection<int, DatabaseNotification>  $notices
+     */
+    private function read(Collection $notices): void
+    {
+        $notices->each(fn (DatabaseNotification $notice) => $notice->markAsRead());
+        $this->dispatch('engagement-notices-read');
     }
 
     private function url(): ?string

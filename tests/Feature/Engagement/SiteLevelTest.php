@@ -141,8 +141,9 @@ it('shows a new level moment on the next page alone, closed or not, and never a 
     allowEngagementOnSite();
     $this->member->notify(new LevelReachedNotification(4));
 
-    // Fetched ahead and never shown: nothing read.
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertDontSee('New level!');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertSee('New level!')->assertDispatched('engagement-notices-read');
+    // Not closed: the page after says nothing again.
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertDontSee('New level!');
 
     expect($this->member->unreadNotifications()->count())->toBe(1);
 
@@ -163,7 +164,7 @@ it('shows a new level moment on the next page alone, closed or not, and never a 
 
     expect($this->member->unreadNotifications()->count())->toBe(1);
 
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->call('claim')->assertDontSee('New level!');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertDontSee('New level!');
 
     expect($this->member->unreadNotifications()->count())->toBe(0);
 });
