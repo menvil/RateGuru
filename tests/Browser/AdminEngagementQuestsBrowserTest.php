@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\EngagementMedal;
 use App\Models\EngagementQuest;
 use App\Models\User;
 
@@ -28,7 +29,11 @@ it('fits every width without the page scrolling sideways', function (string $url
 })->with(['/admin/engagement/quests', '/admin/engagement/quests?kind=personal', '/admin/engagement/quests/daily-set', '/admin/engagement/quests/try-the-games']);
 
 it('saves a quest’s tasks, weekdays and reward, the task counted over the quest’s day', function () {
+    // A medal members can earn, for the reward: a quest gives none switched off.
+    EngagementMedal::query()->where('key', 'getting-warm')->update(['status' => EngagementMedal::ACTIVE]);
     $page = visitAdminEditor('/admin/engagement/quests/daily-set');
+    // At a desktop's width, whatever width a test before it left the browser at.
+    resizeAndSettle($page, 1440, 900);
 
     waitForScript($page, "document.querySelector('[data-condition-editor] .rg-admin-condition__summary')?.textContent.includes('Done when: Voted on a post')");
     // A daily quest's tasks count its day: no period to choose, no row of what must not be.
@@ -37,6 +42,8 @@ it('saves a quest’s tasks, weekdays and reward, the task counted over the ques
 
     $page->select('#rg-admin-condition-0-signal', 'game.completed');
     waitForScript($page, "document.querySelector('[data-condition-editor] .rg-admin-condition__summary')?.textContent.includes('Game completed')");
+    // The page's own copy of the tasks has it too, before anything else asks the server: the editor hands it over.
+    waitForScript($page, "Livewire.all().some((component) => component.\$wire.data?.tasks?.rows?.[0]?.signal === 'game.completed')");
     $page->click('button.rg-admin-quests__day:nth-child(7)');
     waitForScript($page, "document.querySelector('button.rg-admin-quests__day:nth-child(7)').getAttribute('aria-pressed')", 'false');
     $page->click('Add reward');
