@@ -41,7 +41,8 @@ final class CreatePushKeysAction
             }
 
             if ($settings->hasKeys()) {
-                PushSubscription::query()->active()->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::KeysReplaced]);
+                // Every one a renewal could still bring back too: made with these keys, no push service takes a push for it.
+                PushSubscription::query()->renewable()->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::KeysReplaced]);
                 // Forgotten as it was read: the save compares the old value with the new, and an unreadable one can't be compared.
                 $settings->setRawAttributes(['vapid_private_key' => null] + $settings->getAttributes(), true);
             }

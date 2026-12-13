@@ -8,6 +8,8 @@ use App\Actions\Games\ApplyGameTrafficAction;
 use App\Actions\Games\ChangeGameStatusAction;
 use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\PublishGameVersionAction;
+use App\Actions\Push\CreatePushKeysAction;
+use App\Actions\Push\SetPushModeAction;
 use App\Actions\Settings\UpdateProjectLocaleSettingsAction;
 use App\Actions\Studio\ApplyStudioDiscussionGenerationAction;
 use App\Actions\Studio\ApproveStudioPlanAction;
@@ -46,6 +48,7 @@ use App\Enums\MediaTool;
 use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
 use App\Enums\PostStatus;
+use App\Enums\PushMode;
 use App\Enums\ReportStatus;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
@@ -100,6 +103,7 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\ProjectTranslationSource;
 use App\Models\PushMessage;
+use App\Models\PushSetting;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Report;
@@ -165,6 +169,8 @@ use App\Support\Import\ImportTransportResponse;
 use App\Support\Import\ResolvedImportTarget;
 use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
+use App\Support\Push\Base64Url;
+use App\Support\Push\P256;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
@@ -9544,6 +9550,29 @@ function unsupportedLocale(): string
 function withoutShippedPushTexts(): void
 {
     PushMessage::query()->delete();
+}
+
+/**
+ * Web push with keys made and the mode set, as an administrator saves them
+ * (docs/architecture/push.md) — On by default.
+ */
+function pushReady(PushMode $mode = PushMode::On): PushSetting
+{
+    $admin = User::factory()->admin()->create();
+    $settings = app(CreatePushKeysAction::class)->handle($admin, PushSetting::current()->lock_version);
+
+    return app(SetPushModeAction::class)->handle($admin, $mode, $settings->lock_version);
+}
+
+/**
+ * A subscription as a browser's push manager hands it to the page: a push
+ * service's address, a real P-256 key and an auth secret.
+ *
+ * @return array{endpoint: string, expirationTime: null, keys: array{p256dh: string, auth: string}}
+ */
+function browserPushSubscription(string $endpoint = 'https://fcm.googleapis.com/fcm/send/site-browser'): array
+{
+    return ['endpoint' => $endpoint, 'expirationTime' => null, 'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))]];
 }
 
 /**

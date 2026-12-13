@@ -1,6 +1,7 @@
 <?php
 
 use App\Actions\Push\CreatePushKeysAction;
+use App\Actions\Push\MarkPushOpenedAction;
 use App\Actions\Push\SavePushSubscriptionAction;
 use App\Actions\Push\SendQueuedPushesAction;
 use App\Actions\Push\SetPushModeAction;
@@ -18,7 +19,9 @@ use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Push\PushSubscriptionInput;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
 
@@ -37,15 +40,6 @@ beforeEach(function () {
     ]);
     Http::preventStrayRequests();
 });
-
-/** The settings with keys, in this mode, as an administrator saves them. */
-function pushReady(PushMode $mode = PushMode::On): PushSetting
-{
-    $admin = User::factory()->admin()->create();
-    $settings = app(CreatePushKeysAction::class)->handle($admin, PushSetting::current()->lock_version);
-
-    return app(SetPushModeAction::class)->handle($admin, $mode, $settings->lock_version);
-}
 
 /** The public key a browser subscribes with now, as the page hands it over. */
 function pushKey(): string
@@ -123,6 +117,22 @@ it('marks the subscription gone when its push service says it no longer exists',
         ->and($push->subscription->gone_reason)->toBe(PushGoneReason::Service);
 })->with([404, 410]);
 
+it('tries a push again, and keeps the subscription, when its old address went because the browser renewed it meanwhile', function () {
+    pushReady();
+    $push = queuedPush();
+    Http::fake(['https://fcm.googleapis.com/*' => function () use ($push) {
+        // The worker's renewal lands while the push is on its way to the old address.
+        PushSubscription::query()->whereKey($push->subscription_id)->update(['endpoint' => 'https://fcm.googleapis.com/fcm/send/renewed-meanwhile', 'endpoint_hash' => PushSubscription::hashOf('https://fcm.googleapis.com/fcm/send/renewed-meanwhile')]);
+
+        return Http::response('', 410);
+    }]);
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($push->refresh()->status)->toBe(PushDeliveryStatus::Pending)
+        ->and($push->subscription->refresh()->gone_at)->toBeNull();
+});
+
 it('tries again when the service asks, as long as it asks for, then gives up after four tries', function () {
     pushReady();
     $push = queuedPush(delivery: ['expires_at' => now()->addHours(4)]);
@@ -199,7 +209,7 @@ it('takes up a claim that died with its process, and leaves a fresh one alone', 
 });
 
 it('counts a push shown once, at its signed address, without a session or a visit', function () {
-    $push = queuedPush(delivery: ['status' => PushDeliveryStatus::Sent]);
+    $push = queuedPush(delivery: ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
     $address = URL::temporarySignedRoute('push.receipts.shown', now()->addHour(), ['delivery' => $push->id], absolute: false);
 
     $this->post('/push/receipts/'.$push->id.'/shown')->assertForbidden();
@@ -438,10 +448,10 @@ it('never shows a subscription\'s address or auth secret in its array form', fun
 });
 
 it('refuses a receipt or an open whose signature was tampered with or has run out', function () {
-    $push = queuedPush(delivery: ['status' => PushDeliveryStatus::Sent]);
+    $push = queuedPush(delivery: ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
     $shown = URL::temporarySignedRoute('push.receipts.shown', now()->addHour(), ['delivery' => $push->id], absolute: false);
     $open = URL::temporarySignedRoute('push.open', now()->addHour(), ['delivery' => $push->id], absolute: false);
-    $other = queuedPush(delivery: ['status' => PushDeliveryStatus::Sent]);
+    $other = queuedPush(delivery: ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
 
     $this->post(str_replace('/'.$push->id.'/', '/'.$other->id.'/', $shown))->assertForbidden();
     $this->get(str_replace('/'.$push->id.'?', '/'.$other->id.'?', $open))->assertForbidden();
@@ -493,4 +503,155 @@ it('refuses a subscription made with keys other than the site\'s own now, so a p
     expect(fn () => app(SavePushSubscriptionAction::class)->handle(User::factory()->admin()->create(), $input, 'en', '', false, Base64Url::encode(P256::generate()['public_raw'])))
         ->toThrow(PushSubscriptionRefusedException::class, 'The keys changed after this page was opened. Reload it and subscribe again.')
         ->and(PushSubscription::query()->count())->toBe(0);
+});
+
+it('writes a push\'s answer to the row a renewal moved it to while the answer was on its way', function () {
+    pushReady();
+    $push = queuedPush();
+    $renewed = PushSubscription::factory()->create();
+    $answered = false;
+    $moved = false;
+    Http::fake(['https://fcm.googleapis.com/*' => function () use (&$answered) {
+        $answered = true;
+
+        return Http::response('', 201);
+    }]);
+    $commits = 0;
+    $commitsAtLocks = [];
+    Event::listen(TransactionCommitted::class, function () use (&$commits): void {
+        $commits++;
+    });
+    // The renewal lands between the answer's read of the push and its locks.
+    PushSubscription::retrieved(function () use (&$answered, &$moved, &$commits, &$commitsAtLocks, $push, $renewed): void {
+        if (! $answered) {
+            return;
+        }
+
+        $commitsAtLocks[] = $commits;
+
+        if (! $moved) {
+            $moved = true;
+            PushDelivery::query()->whereKey($push->id)->update(['subscription_id' => $renewed->id]);
+        }
+    });
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    // The first try ended in its own transaction before the second asked for the new row's lock.
+    expect($commitsAtLocks[1] ?? null)->toBeGreaterThan($commitsAtLocks[0])
+        ->and($moved)->toBeTrue()
+        ->and($push->refresh()->status)->toBe(PushDeliveryStatus::Sent)
+        ->and($push->subscription_id)->toBe($renewed->id)
+        ->and($renewed->refresh()->last_sent_at)->not->toBeNull();
+});
+
+it('resets the unopened run of the row a renewal moved a waiting push to while it was opened', function () {
+    pushReady();
+    $push = queuedPush([], ['status' => PushDeliveryStatus::Sending]);
+    $renewed = PushSubscription::factory()->create(['unopened_in_row' => 3]);
+    $moved = false;
+    PushSubscription::retrieved(function () use (&$moved, $push, $renewed): void {
+        if (! $moved) {
+            $moved = true;
+            PushDelivery::query()->whereKey($push->id)->update(['subscription_id' => $renewed->id]);
+        }
+    });
+
+    app(MarkPushOpenedAction::class)->handle($push->id);
+
+    expect($moved)->toBeTrue()
+        ->and($push->refresh()->opened_at)->not->toBeNull()
+        ->and($renewed->refresh()->unopened_in_row)->toBe(0);
+});
+
+it('resets the unopened run of the device\'s row of now when a push sent to a row since replaced is opened', function () {
+    pushReady();
+    $renewed = PushSubscription::factory()->create(['unopened_in_row' => 4]);
+    $push = queuedPush(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $renewed->id, 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+
+    app(MarkPushOpenedAction::class)->handle($push->id);
+
+    expect($renewed->refresh()->unopened_in_row)->toBe(0)
+        ->and($push->refresh()->opened_at)->not->toBeNull();
+});
+
+it('follows renewals all the way to the device\'s row of now when a push to a long-replaced row opens, and never from a row in use', function () {
+    pushReady();
+    $now = PushSubscription::factory()->create(['unopened_in_row' => 4]);
+    $between = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $now->id, 'unopened_in_row' => 3]);
+    $push = queuedPush(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $between->id, 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+
+    app(MarkPushOpenedAction::class)->handle($push->id);
+
+    expect($now->refresh()->unopened_in_row)->toBe(0)
+        ->and($between->refresh()->unopened_in_row)->toBe(3);
+
+    // A row in use is the device's own, whatever link a bug left on it.
+    $inUse = queuedPush(['replaced_by_id' => $between->id, 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    $between->forceFill(['unopened_in_row' => 3])->save();
+
+    app(MarkPushOpenedAction::class)->handle($inUse->id);
+
+    expect($inUse->subscription->refresh()->unopened_in_row)->toBe(0)
+        ->and($between->refresh()->unopened_in_row)->toBe(3);
+});
+
+it('still resets the device when its push kept moving through every try of the open', function () {
+    pushReady();
+    $push = queuedPush([], ['status' => PushDeliveryStatus::Sending, 'sent_at' => now()]);
+    $rows = PushSubscription::factory()->count(3)->create(['unopened_in_row' => 2])->all();
+    // The last row it moved to was itself replaced by a renewal since: the device is the fourth.
+    $fourth = PushSubscription::factory()->create(['unopened_in_row' => 2]);
+    $rows[2]->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $fourth->id])->save();
+    $moves = 0;
+    PushSubscription::retrieved(function () use (&$moves, $push, $rows): void {
+        if ($moves < 3) {
+            PushDelivery::query()->whereKey($push->id)->update(['subscription_id' => $rows[$moves]->id]);
+            $moves++;
+        }
+    });
+
+    $opened = app(MarkPushOpenedAction::class)->handle($push->id);
+
+    expect($opened['first'])->toBeTrue()
+        ->and($push->refresh()->opened_at)->not->toBeNull()
+        ->and($fourth->refresh()->unopened_in_row)->toBe(0)
+        ->and($rows[2]->refresh()->unopened_in_row)->toBe(2);
+});
+
+it('follows a chain of renewals of any length to the device\'s row of now, without going round in a circle', function () {
+    pushReady();
+    $rows = PushSubscription::factory()->count(7)->create(['unopened_in_row' => 2])->all();
+
+    foreach (array_slice($rows, 0, 6) as $index => $row) {
+        $row->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $rows[$index + 1]->id])->save();
+    }
+
+    $push = PushDelivery::factory()->create(['subscription_id' => $rows[0]->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    app(MarkPushOpenedAction::class)->handle($push->id);
+
+    expect($rows[6]->refresh()->unopened_in_row)->toBe(0)
+        ->and($rows[5]->refresh()->unopened_in_row)->toBe(2);
+
+    // A circle a bug could leave behind ends where it closes, on the last row it reached.
+    $rows[6]->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $rows[5]->id, 'unopened_in_row' => 2])->save();
+    $again = PushDelivery::factory()->create(['subscription_id' => $rows[5]->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+
+    expect(app(MarkPushOpenedAction::class)->handle($again->id)['first'])->toBeTrue()
+        ->and($rows[6]->refresh()->unopened_in_row)->toBe(0)
+        ->and($rows[5]->refresh()->unopened_in_row)->toBe(2);
+});
+
+it('stays on a row in use, whatever link it carries', function () {
+    pushReady();
+    // Y is in use, with a link a bug left behind; X was replaced by Y.
+    $z = PushSubscription::factory()->create(['unopened_in_row' => 5]);
+    $y = PushSubscription::factory()->create(['unopened_in_row' => 2, 'replaced_by_id' => $z->id]);
+    $x = PushSubscription::factory()->create(['gone_at' => now()->subHour(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $y->id]);
+    $push = PushDelivery::factory()->create(['subscription_id' => $x->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()->subDays(3)]);
+
+    app(MarkPushOpenedAction::class)->handle($push->id);
+
+    expect($y->refresh()->unopened_in_row)->toBe(0)
+        ->and($z->refresh()->unopened_in_row)->toBe(5);
 });

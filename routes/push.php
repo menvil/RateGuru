@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Push\PushShownReceiptController;
+use App\Http\Controllers\Push\RenewPushSubscriptionController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -15,3 +16,9 @@ Route::post('/push/receipts/{delivery}/shown', PushShownReceiptController::class
     ->whereNumber('delivery')
     ->middleware(['signed:relative', 'throttle:push-receipt'])
     ->name('push.receipts.shown');
+
+// The browser replaced its subscription on its own (pushsubscriptionchange): the
+// worker tells the site, the old subscription's auth secret standing for a session.
+Route::post('/push/subscriptions/renew', RenewPushSubscriptionController::class)
+    ->middleware('throttle:push-subscription')
+    ->name('push.subscriptions.renew');

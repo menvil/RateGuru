@@ -75,6 +75,9 @@
     <a href="{{ route('pages.terms') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.terms') }}</a>
     <a href="{{ route('pages.privacy') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.privacy') }}</a>
     <a href="{{ route('pages.cookies') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.cookies') }}</a>
+    @if(\App\Models\PushSetting::offeredTo(auth()->user()))
+        <a href="{{ route('push.settings') }}" data-testid="sidebar-push-settings" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('push.menu') }}</a>
+    @endif
     <a href="{{ route('pages.guidelines') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.guidelines') }}</a>
     <a href="{{ route('pages.copyright') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.copyright') }}</a>
     <a href="{{ route('pages.contact') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.contact') }}</a>

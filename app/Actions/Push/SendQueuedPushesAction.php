@@ -118,13 +118,13 @@ final class SendQueuedPushesAction
             } catch (Throwable $exception) {
                 // A subscription whose keys can't be used — never sent, whatever the rest of the batch does.
                 report($exception);
-                $outcomes[$id] = $this->record($id, $delivery->attempts, new PushAttempt(PushSendOutcome::Refused, null));
+                $outcomes[$id] = $this->record($id, $delivery->attempts, new PushAttempt(PushSendOutcome::Refused, null), $delivery->subscription->endpoint_hash);
             }
         }
 
         foreach ($this->deliverer->send($pushes, (int) config('push.concurrency')) as $id => $attempt) {
             try {
-                $outcomes[(int) $id] = $this->record((int) $id, $claimed['sending'][$id]->attempts, $attempt);
+                $outcomes[(int) $id] = $this->record((int) $id, $claimed['sending'][$id]->attempts, $attempt, $claimed['sending'][$id]->subscription->endpoint_hash);
             } catch (Throwable $exception) {
                 report($exception);
 
@@ -204,15 +204,42 @@ final class SendQueuedPushesAction
         };
     }
 
-    /** The answer written back, if the claim still stands, with what follows from it. */
-    private function record(int $id, int $attempts, PushAttempt $attempt): PushDeliveryStatus
+    /**
+     * The answer written back, if the claim still stands, with what follows
+     * from it. The address it was sent to ends only if the subscription still
+     * has it: its browser may have renewed it meanwhile.
+     */
+    private function record(int $id, int $attempts, PushAttempt $attempt, string $sentTo): PushDeliveryStatus
     {
-        return DB::transaction(function () use ($id, $attempts, $attempt): PushDeliveryStatus {
+        // A renewal may move the push to the device's new row between the read and the locks: the whole answer is
+        // tried again then, in a fresh transaction holding nothing, never while still holding the push.
+        for ($try = 1; ; $try++) {
+            $status = $this->recordOnce($id, $attempts, $attempt, $sentTo, $try >= 3);
+
+            if ($status !== null) {
+                return $status;
+            }
+        }
+    }
+
+    /** One try at writing the answer back; null when the push moved to another subscription meanwhile and it may be tried again. */
+    private function recordOnce(int $id, int $attempts, PushAttempt $attempt, string $sentTo, bool $last): ?PushDeliveryStatus
+    {
+        return DB::transaction(function () use ($id, $attempts, $attempt, $sentTo, $last): ?PushDeliveryStatus {
             $now = CarbonImmutable::now();
+            // The subscription first, then the push — the order a renewal takes them in — so whether the address changed
+            // and what becomes of the push are decided together, never between a renewal's reads and writes.
+            $subscriptionId = PushDelivery::query()->whereKey($id)->value('subscription_id');
+            $subscription = $subscriptionId === null ? null : PushSubscription::query()->whereKey($subscriptionId)->lockForUpdate()->first();
             $delivery = PushDelivery::query()->whereKey($id)->lockForUpdate()->first();
 
             if ($delivery === null) {
                 return PushDeliveryStatus::Failed;
+            }
+
+            if ($subscription === null || (int) $delivery->subscription_id !== (int) $subscription->id) {
+                // Left as it is after the last try: the stale-claim recovery sends it again.
+                return $last ? $delivery->status : null;
             }
 
             if ($delivery->status !== PushDeliveryStatus::Sending || $delivery->attempts !== $attempts) {
@@ -220,9 +247,11 @@ final class SendQueuedPushesAction
             }
 
             $retryAt = $now->addSeconds(max($attempt->retryAfter ?? 0, self::BACKOFF_SECONDS[$attempts] ?? 0));
+            // The old address gone because its browser renewed it meanwhile: tried again at the new one.
+            $renewed = $attempt->outcome === PushSendOutcome::Gone && $subscription->gone_at === null && $subscription->endpoint_hash !== $sentTo;
             $status = match ($attempt->outcome) {
                 PushSendOutcome::Accepted => PushDeliveryStatus::Sent,
-                PushSendOutcome::Gone => PushDeliveryStatus::Gone,
+                PushSendOutcome::Gone => $renewed && $attempts < self::MAX_ATTEMPTS ? PushDeliveryStatus::Pending : PushDeliveryStatus::Gone,
                 PushSendOutcome::TryAgain => match (true) {
                     $attempts >= self::MAX_ATTEMPTS => PushDeliveryStatus::Failed,
                     $retryAt->greaterThanOrEqualTo($delivery->expires_at) => PushDeliveryStatus::Expired,
@@ -241,13 +270,14 @@ final class SendQueuedPushesAction
             if ($status === PushDeliveryStatus::Sent) {
                 $subscription = PushSubscription::query()->whereKey($delivery->subscription_id);
 
-                $delivery->kind->countsWhenUnopened()
+                // One its person opened before its answer was written back counts as the open it was.
+                $delivery->kind->countsWhenUnopened() && $delivery->opened_at === null
                     ? $subscription->increment('unopened_in_row', 1, ['last_sent_at' => $now])
                     : $subscription->update(['last_sent_at' => $now]);
             }
 
             if ($status === PushDeliveryStatus::Gone) {
-                PushSubscription::query()->whereKey($delivery->subscription_id)->whereNull('gone_at')
+                PushSubscription::query()->whereKey($delivery->subscription_id)->where('endpoint_hash', $sentTo)->whereNull('gone_at')
                     ->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::Service]);
             }
 

@@ -129,15 +129,84 @@ allowed notifications (`SavePushSubscriptionAction`).
     still says `Asia/Calcutta`), otherwise `default_timezone`;
   - the system and browser, from the User-Agent (`PushDevice`);
   - whether it was made in an installed app.
-- **Limits.** An account keeps ten active subscriptions. A new one past that
-  retires the one seen longest ago.
+- **Limits.** An account keeps ten active subscriptions. A device tied to it
+  past that — subscribed, seen or signed in on — retires the one seen
+  longest ago, never itself (`TiePushDeviceToMemberAction`, which also gives
+  it the member's choices, all in one transaction). Ties, renewals, seen and
+  a member's choice changes take the member's row lock first, then the
+  devices', so two devices tied or brought back at once both count, the
+  choices copied are the member's of now, and nothing deadlocks. A member's
+  choices reach their devices a renewal could still bring back too.
 - **Ending.** A subscription the push service says no longer exists, or that
   its person turned off, is kept with `gone_at` and the reason. It is never
-  sent to again unless the browser subscribes anew.
+  sent to again unless the browser subscribes anew — untied, when nobody is
+  signed in, since whoever was has signed out — or, for one its push
+  service ended, its worker tells a renewal it couldn't tell before (see
+  "Service worker"). A sign-out unties those too, and new keys end them with
+  the active ones.
 
 Administrators subscribe their own browsers from Growth → Notifications
-("Subscribe this browser"). Guests and members subscribe from the site, which
-comes with asking.
+("Subscribe this browser").
+
+### From the site
+
+Guests and members subscribe from the site's own pages (`resources/js/push.js`,
+imported by `app.js`). `window.rgPush` asks the browser — from the click
+itself, as Safari requires — subscribes with the site's key and sends the
+subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
+
+- **Who.** Everyone while the mode is On, administrators while it is Test,
+  nobody while it is Off.
+- **The browser.** It is kept with the subscription (`visitor_hash`, its
+  visitor cookie) only while it lets the site measure. Pushes about a guest's
+  own plays and votes need it. With measurement off the subscription carries
+  no browser.
+- **Seen.** A subscribed browser says it was seen once a day, again when the
+  site is shown to it in another language, and in every new session of the
+  site's — a new CSRF token, kept in the browser only as a short fingerprint
+  — so a session always knows the browser's subscription and a sign-out
+  unties it (`POST /push/subscriptions/seen`). The answer says whether the
+  subscription was found — still at that address, under its lock; the page
+  remembers having said it only then, so a renewal still on its way is said
+  again on the next page. A browser that
+  can't store what it said says it on every page, one at a time. This brings its language, account,
+  browser, time zone and app flag up to date, and its `last_seen_at`, which
+  "come back" pushes are timed by.
+- **Off.** `DELETE /push/subscriptions` turns notifications off on the device.
+- **Proof.** Both calls name the subscription by its address *and* its auth
+  secret (`PushSubscription::identified`); knowing an address alone does
+  nothing.
+- **Routes.** All three sit outside the guest-viewing check and are limited
+  per address (`push-subscription`).
+- **Accounts.** A browser's subscriptions follow who is signed in on it
+  (`LinkPushSubscriptionsOnSignIn`). On sign-up and sign-in they are tied to
+  the account, and on sign-out untied, so a shared computer stops getting its
+  last person's pushes.
+
+### The Notifications page
+
+`/notifications` (`NotificationSettingsPage`) is open to guests and outside the
+guest-viewing check: notifications can always be turned off — while the mode
+is Off, or Test for someone who isn't an administrator, nobody new subscribes
+there, but a device that has notifications on still chooses, rests or turns
+them off. It is linked from
+the user menu and the sidebar wherever notifications are offered
+(`PushSetting::offeredTo`, read from the cache, so a page costs no query).
+
+The browser says which subscription is its own, and the page shows that
+device's choices:
+
+- the kinds it gets, among those an administrator left on;
+- Pause for 7 days;
+- Turn off on this device.
+
+The browser's own state comes first: a browser that can't receive
+notifications, an iPhone outside its Home Screen app, notifications blocked,
+or off, with Turn on notifications.
+
+A guest's choices are the device's (`kinds_off`, `paused_until`). A member's
+follow them to every device they are signed in on, all but turning one device
+off.
 
 ## Sending
 
@@ -221,6 +290,53 @@ so it is never cached forever. Its scope is the whole site.
   a generic title, because Safari takes the permission back from a site whose
   pushes show nothing. Only then does it say "shown".
 - **Opening a push** goes through the push's own open address.
+- **A subscription the browser replaced on its own** (`pushsubscriptionchange`,
+  a push service renewing it) is told to `POST /push/subscriptions/renew`
+  (`routes/push.php`, no session or CSRF token — a worker has neither). The old
+  subscription's address and auth secret stand for both.
+  - The device keeps its row with the new address and keys: its id — what a
+    session remembers — account, choices, and pushes queued or being sent
+    stay. A push that was on its way to the old address and finds it gone is
+    tried again at the new one; the old address ends a subscription only
+    while the subscription still has it.
+  - When the page had already subscribed the new address with the same keys,
+    that row is the device: it takes the old one's choices and every push —
+    queued, being sent or sent; never onto another member's row, where a
+    member's pushes stay with their account and the ones queued or being
+    sent end as gone there and then — and the old one ends as replaced, pointing
+    at it (`replaced_by_id`), so a session that remembers the old one finds
+    the new one on sign-in and sign-out. The link holds only while that renewal is what
+    ended the row: a row brought back into use loses it.
+  - Opening a push resets the unopened run of the row its device has now, in
+    the same transaction: the push's row, or — when a renewal ended it — the
+    row that replaced it, however many renewals on and never in a circle,
+    each locked after the one before. A push still moving after three tries
+    is reset right after. Sign-in and sign-out follow the same links from
+    every row the session remembers, and tying a device to a member follows
+    them under its locks, so a renewal at the moment of signing in ties the
+    row that took the old one's place.
+  - An address known by other keys is never taken over.
+  - Until the site answers, each renewal is kept in the worker's cache, in
+    order, and told again — on the next push, when a new version of the
+    worker takes over, and when a page asks it to with its seen — one run at
+    a time. Told in order, a renewal the site already took changes nothing
+    and the next goes on from it, so the site ends at the browser's newest
+    address even when an earlier answer was lost. A network error, 429 or a
+    server error is tried again; any other answer settles that renewal.
+  - A renewal still being told when its push service already said the old
+    address was gone is taken all the same, and the subscription works again
+    (`PushSubscription::renewable`); one its person turned off, or made with
+    keys since replaced, never.
+  - A push's answer is decided under the subscription's lock, taken before
+    the push's, as a renewal takes them: a Gone from an address renewed
+    meanwhile is tried again at the new one.
+  - Two reports of the same renewal at once take turns: the second finds the
+    row renewed and changes nothing. One whose rows kept changing under it
+    — their member tied elsewhere three times over — writes nothing and
+    answers 503 with Retry-After, so the worker keeps it.
+  - The page's row keeps choices of its own — a member's, or ones made there,
+    all on again included (`choices_set_at`) — and takes the old one's
+    otherwise.
 
 ## Receipts
 
@@ -250,5 +366,7 @@ so it is never cached forever. Its scope is the whole site.
   `SentryPrivacy` and `NightwatchPrivacy`).
 - **Deleting an account** (`AnonymizeUserAccountAction`) deletes its
   subscriptions and the pushes they were sent.
+  A guest subscription made in the same browser is kept, its browser
+  re-hashed with every other table's (`ForgetAccountBrowsersAction`).
 - **Purging an unconfirmed account** (`PurgeUnconfirmedAccountAction`) keeps
   a subscription as the browser it is and drops only its tie to the account.
