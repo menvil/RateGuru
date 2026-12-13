@@ -24,6 +24,7 @@ final class EngagementEvaluateCommand extends Command
     public function handle(EvaluateEngagementAction $evaluate): int
     {
         $members = 0;
+        $failed = 0;
         $query = EngagementFact::query()
             ->whereNotNull('user_id')
             // Only facts worth XP: the rest — a round answered, a level reached — are never looked at, so a member with
@@ -45,6 +46,7 @@ final class EngagementEvaluateCommand extends Command
                 }
             } catch (Throwable $exception) {
                 report($exception);
+                $failed++;
 
                 continue;
             }
@@ -53,6 +55,12 @@ final class EngagementEvaluateCommand extends Command
         }
 
         $this->info("Looked at {$members} ".($members === 1 ? 'member' : 'members').'.');
+
+        if ($failed > 0) {
+            $this->error("Could not look at {$failed} ".($failed === 1 ? 'member' : 'members').'; their facts wait for the next run.');
+
+            return self::FAILURE;
+        }
 
         return self::SUCCESS;
     }

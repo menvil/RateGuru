@@ -17,6 +17,7 @@ use Illuminate\Cache\Lock;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Gives a member XP for the facts not looked at yet, and sets their level
@@ -84,10 +85,15 @@ final class EvaluateEngagementAction
             ->get();
 
         // The batch's entries and the total they make are written together: a settlement that fails takes the entries
-        // with it, so the next run — a job's retry, the command's — looks at those facts again.
-        $stopped = DB::transaction(function () use ($facts, $rules, $userId, $lock): bool {
+        // with it, so the next run — a job's retry, the command's — looks at those facts again. So does a run that
+        // loses the member part way: what it wrote is undone, and the facts are left for the run that holds them now.
+        DB::beginTransaction();
+
+        try {
             foreach ($facts->take(self::BATCH) as $fact) {
                 if (! $lock->isOwnedByCurrentProcess()) {
+                    DB::rollBack();
+
                     return true;
                 }
 
@@ -105,16 +111,20 @@ final class EvaluateEngagementAction
             }
 
             if (! $lock->isOwnedByCurrentProcess()) {
+                DB::rollBack();
+
                 return true;
             }
 
             $this->settle($userId);
+            DB::commit();
+        } catch (Throwable $exception) {
+            DB::rollBack();
 
-            return false;
-        });
+            throw $exception;
+        }
 
-        return $stopped || $facts->count() > self::BATCH;
-
+        return $facts->count() > self::BATCH;
     }
 
     /**

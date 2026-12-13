@@ -9,6 +9,7 @@ use App\Models\GameAttempt;
 use App\Models\User;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /*
@@ -180,4 +181,54 @@ it('looks again at a batch whose settlement failed, its entries gone with it, on
 
     expect(EngagementXpEntry::query()->where('user_id', $member->id)->count())->toBe(1)
         ->and(EngagementProfile::query()->findOrFail($member->id)->level)->toBe(2);
+});
+
+it('undoes a batch whose run lost the member to another part way, leaving its facts to the run that holds them now', function () {
+    $member = User::factory()->create();
+
+    foreach ([1, 2] as $post) {
+        EngagementFact::query()->forceCreate(['owner' => 'u:'.$member->id, 'user_id' => $member->id, 'signal' => 'vote.cast', 'subject' => "post:{$post}", 'occurred_at' => now(), 'local_day' => '2026-12-10', 'created_at' => now()]);
+    }
+
+    $other = null;
+    // The run's lease runs out once its first entry is written, and another run takes the member.
+    DB::listen(function ($query) use ($member, &$other): void {
+        if ($other === null && str_contains($query->sql, 'insert') && str_contains($query->sql, 'engagement_xp_entries')) {
+            Cache::lock('engagement-evaluate:'.$member->id)->forceRelease();
+            $other = Cache::lock('engagement-evaluate:'.$member->id, 120);
+            $other->get();
+        }
+    });
+
+    expect(app(EvaluateEngagementAction::class)->handle($member->id))->toBeTrue()
+        ->and(EngagementXpEntry::query()->where('user_id', $member->id)->exists())->toBeFalse()
+        ->and(EngagementProfile::query()->find($member->id))->toBeNull();
+
+    $other->release();
+
+    expect(app(EvaluateEngagementAction::class)->handle($member->id))->toBeFalse()
+        ->and(EngagementXpEntry::query()->where('user_id', $member->id)->count())->toBe(2)
+        ->and(xpOf($member))->toBe(2);
+});
+
+it('looks at the other members when one run fails, and says the run failed', function () {
+    [$failing, $member] = User::factory()->count(2)->create()->all();
+
+    foreach ([$failing, $member] as $user) {
+        EngagementFact::query()->forceCreate(['owner' => 'u:'.$user->id, 'user_id' => $user->id, 'signal' => 'vote.cast', 'subject' => 'post:1', 'occurred_at' => now(), 'local_day' => '2026-12-10', 'created_at' => now()]);
+    }
+
+    DB::listen(function ($query) use ($failing): void {
+        if (str_contains($query->sql, 'insert') && str_contains($query->sql, 'engagement_xp_entries') && ($query->bindings[0] ?? null) === $failing->id) {
+            throw new RuntimeException('The journal is away.');
+        }
+    });
+
+    $this->artisan('engagement:evaluate')
+        ->expectsOutput('Looked at 1 member.')
+        ->expectsOutput('Could not look at 1 member; their facts wait for the next run.')
+        ->assertFailed();
+
+    expect(xpOf($member))->toBe(1)
+        ->and(EngagementXpEntry::query()->where('user_id', $failing->id)->exists())->toBeFalse();
 });
