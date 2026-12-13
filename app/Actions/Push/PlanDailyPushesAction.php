@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Queries\Push\DailyPushFactsQuery;
 use App\Support\Push\DailyPushChooser;
 use App\Support\Push\DailySlot;
+use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 
@@ -38,7 +39,10 @@ final class PlanDailyPushesAction
     /** People whose facts are read together. */
     private const int BATCH = 500;
 
-    public function __construct(private readonly DailyPushFactsQuery $facts) {}
+    public function __construct(
+        private readonly DailyPushFactsQuery $facts,
+        private readonly ProjectSettingsManager $settings,
+    ) {}
 
     /** @return int the pushes queued */
     public function handle(CarbonImmutable $now): int
@@ -74,8 +78,10 @@ final class PlanDailyPushesAction
 
         $queued = 0;
 
+        $votesWait = $this->settings->current()->guestVotes()->enabled;
+
         foreach ($open->chunk(self::BATCH) as $batch) {
-            $queued += $this->planBatch($batch, $offered, $messages, $now);
+            $queued += $this->planBatch($batch, $offered, $messages, $votesWait, $now);
         }
 
         return $queued;
@@ -86,12 +92,13 @@ final class PlanDailyPushesAction
      * @param  list<PushKind>  $offered
      * @param  Collection<string, PushMessage>  $messages
      */
-    private function planBatch(Collection $batch, array $offered, Collection $messages, CarbonImmutable $now): int
+    private function planBatch(Collection $batch, array $offered, Collection $messages, bool $votesWait, CarbonImmutable $now): int
     {
         $deviceIds = $batch->flatMap(fn (array $person): Collection => $person['devices']->pluck('id'))->map(intval(...))->values()->all();
         $history = $this->facts->history($deviceIds, $now)->groupBy('subscription_id');
         $accountsSeen = $this->facts->accountsLastSeen($batch->keys()->filter(fn (string $key): bool => str_starts_with($key, 'u:'))->map(fn (string $key): int => (int) substr($key, 2))->values()->all());
-        $waiting = $this->facts->newestWaitingVotes($batch->map(fn (array $person, string $key): array => $this->owners($key, $person['devices']))->flatten()->unique()->values()->all());
+        // Votes wait only while the site lets them: with guest votes switched off, none is told about.
+        $waiting = $votesWait ? $this->facts->newestWaitingVotes($batch->map(fn (array $person, string $key): array => $this->owners($key, $person['devices']))->flatten()->unique()->values()->all()) : [];
         $stopAfter = (int) config('push.stop_after_unopened');
         $rows = [];
 
@@ -111,12 +118,14 @@ final class PlanDailyPushesAction
             $lastSeen = self::lastSeen((string) $key, $devices, $accountsSeen);
             $ofKind = fn (PushKind $kind): Collection => $sent->filter(fn (PushDelivery $push): bool => $push->kind === $kind);
             $newestVote = collect($this->owners((string) $key, $devices))->map(fn (string $owner): ?CarbonImmutable => $waiting[$owner] ?? null)->filter()->max();
+            $comeBacks = $lastSeen === null ? collect() : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen));
 
             $kind = DailyPushChooser::choose($wanted, [
                 'newestWaitingVote' => $newestVote,
                 'lastVotesWaiting' => $ofKind(PushKind::VotesWaiting)->max('due_at'),
                 'lastSeen' => $lastSeen,
-                'comeBacksSinceSeen' => $lastSeen === null ? 0 : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen))->count(),
+                'comeBacksSinceSeen' => $comeBacks->count(),
+                'lastComeBack' => $comeBacks->max('due_at'),
             ], $now);
 
             if ($kind === null) {

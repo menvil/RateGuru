@@ -20,9 +20,11 @@ use App\Support\Push\P256;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
+use PDOException;
 
 /*
  * Subscribing from the site (docs/architecture/push.md, "Subscriptions"):
@@ -350,29 +352,36 @@ it('changes nothing for the same renewal told twice', function () {
         ->and($kept->endpoint_hash)->toBe(PushSubscription::hashOf($fresh['endpoint']));
 });
 
-it('moves a renewed device\'s pushes to the page\'s row but one for a day that row already has', function () {
+it('moves a renewed device\'s pushes to the page\'s row, keeping for a day both have the one further on its way', function () {
     pushReady();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-same-day');
     $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
     $page = PushSubscription::factory()->create(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
-    $yesterday = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'local_day' => '2026-12-11', 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
-    $today = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'local_day' => '2026-12-12', 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
-    $pagesToday = PushDelivery::factory()->create(['subscription_id' => $page->id, 'local_day' => '2026-12-12', 'status' => PushDeliveryStatus::Pending]);
-    $tomorrow = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'local_day' => '2026-12-13', 'status' => PushDeliveryStatus::Pending]);
-    $pagesTomorrow = PushDelivery::factory()->create(['subscription_id' => $page->id, 'local_day' => '2026-12-13', 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    $push = fn (PushSubscription $row, string $day, PushDeliveryStatus $status): PushDelivery => PushDelivery::factory()->create(['subscription_id' => $row->id, 'local_day' => $day, 'status' => $status, 'sent_at' => $status === PushDeliveryStatus::Sent ? now() : null, 'claimed_at' => $status === PushDeliveryStatus::Sending ? now() : null]);
+    $yesterday = $push($kept, '2026-12-11', PushDeliveryStatus::Sent);
+    // The old row's went out: the page's queued one for that day ends.
+    $today = $push($kept, '2026-12-12', PushDeliveryStatus::Sent);
+    $pagesToday = $push($page, '2026-12-12', PushDeliveryStatus::Pending);
+    // The old row's is still queued: it ends, the page's stays.
+    $tomorrow = $push($kept, '2026-12-13', PushDeliveryStatus::Pending);
+    $pagesTomorrow = $push($page, '2026-12-13', PushDeliveryStatus::Sent);
+    // The old row's is being sent: it is left to finish, and the page's queued one ends.
+    $later = $push($kept, '2026-12-14', PushDeliveryStatus::Sending);
+    $pagesLater = $push($page, '2026-12-14', PushDeliveryStatus::Pending);
 
     $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
 
     expect($yesterday->refresh()->subscription_id)->toBe($page->id)
         ->and($today->refresh()->subscription_id)->toBe($kept->id)
         ->and($today->status)->toBe(PushDeliveryStatus::Sent)
-        ->and($pagesToday->refresh()->subscription_id)->toBe($page->id)
-        ->and($pagesToday->status)->toBe(PushDeliveryStatus::Pending)
-        // Queued behind on the old row, it ends: the old address brought back must not send a second push that day.
+        ->and($pagesToday->refresh()->status)->toBe(PushDeliveryStatus::Gone)
         ->and($tomorrow->refresh()->subscription_id)->toBe($kept->id)
         ->and($tomorrow->status)->toBe(PushDeliveryStatus::Gone)
-        ->and($pagesTomorrow->refresh()->subscription_id)->toBe($page->id)
+        ->and($pagesTomorrow->refresh()->status)->toBe(PushDeliveryStatus::Sent)
+        ->and($later->refresh()->subscription_id)->toBe($kept->id)
+        ->and($later->status)->toBe(PushDeliveryStatus::Sending)
+        ->and($pagesLater->refresh()->status)->toBe(PushDeliveryStatus::Gone)
         ->and($kept->refresh()->replaced_by_id)->toBe($page->id);
 });
 
@@ -509,6 +518,27 @@ it('gives a member\'s choices to their devices a renewal could still bring back,
 
     expect($here->refresh()->paused_until)->not->toBeNull()
         ->and($ended->refresh()->paused_until)->toBeNull();
+});
+
+it('tells the worker to try a renewal again later when it deadlocks on every try', function () {
+    pushReady();
+    $old = browserPushSubscription();
+    $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $reads = 0;
+    // Found once to be renewed; every try's read of it under its lock then meets a deadlock.
+    PushSubscription::retrieved(function (PushSubscription $found) use ($kept, &$reads): void {
+        if ($found->is($kept) && ++$reads > 1) {
+            throw new QueryException((string) config('database.default'), 'select * from push_subscriptions for update', [], new PDOException('deadlock detected'));
+        }
+    });
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => browserPushSubscription('https://fcm.googleapis.com/fcm/send/deadlocked')])
+        ->assertStatus(503)
+        ->assertHeader('Retry-After', '60');
+
+    // A test's transaction holds the renewal's, so the database's own retries don't run here: the first deadlock answers.
+    expect($reads)->toBeGreaterThan(1)
+        ->and(PushSubscription::query()->whereKey($kept->id)->value('endpoint_hash'))->toBe(PushSubscription::hashOf($old['endpoint']));
 });
 
 it('tells the worker to try a renewal again later when its rows kept changing', function () {

@@ -4,6 +4,7 @@ namespace App\Queries\Push;
 
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushKind;
+use App\Enums\UserStatus;
 use App\Models\Post;
 use App\Models\PushDelivery;
 use App\Models\PushMessage;
@@ -34,13 +35,16 @@ final class DailyPushFactsQuery
     }
 
     /**
-     * Every active subscription, only the columns planning reads.
+     * Every active subscription of a guest or of a member in good standing —
+     * an account limited, banned or closed gets no pushes — only the columns
+     * planning reads.
      *
      * @return Collection<int, PushSubscription>
      */
     public function devices(): Collection
     {
         return PushSubscription::query()->active()
+            ->where(fn ($query) => $query->whereNull('user_id')->orWhereIn('user_id', User::query()->where('status', UserStatus::Active)->select('id')))
             ->get(['id', 'user_id', 'visitor_hash', 'locale', 'timezone', 'kinds_off', 'paused_until', 'unopened_in_row', 'last_seen_at'])
             ->toBase();
     }

@@ -277,6 +277,8 @@ person's push for the day.
   the evening, never in the night. The push is due at the hour, or at once
   when the slot opened late; it expires four hours after the hour, however
   late it was queued.
+- **Who.** A guest's devices, and a member's while the account is in good
+  standing: a limited, banned or closed account gets no pushes.
 - **One a day.** A person whose devices had a push on that day of theirs, or
   one due within the last 18 hours, gets none. The 18 hours cover someone
   who moves across time zones. The database keeps it too: a device has one
@@ -293,8 +295,10 @@ person's push for the day.
   takes the permission back. A visit to the site starts that run again.
   - **Votes waiting** — a guest's (or an unconfirmed account's) votes still
     wait for an account, on posts anyone can see. It goes once the newest
-    vote is a day old, and only if they haven't been told since it was cast.
-  - **Come back** — not seen for 3 days, then once more at 7, then never.
+    vote is a day old, and only if they haven't been told since it was cast;
+    never while guest votes are switched off.
+  - **Come back** — not seen for 3 days, then once more at 7 and at least 4
+    days after the first, then never; nobody away 30 days or more is asked.
     Seen means on any of their devices, or — a member — in their account.
   - **Top of the day** — every day it is switched on, which it isn't by
     default.
@@ -401,9 +405,14 @@ so it is never cached forever. Its scope is the whole site.
   - When the page had already subscribed the new address with the same keys,
     that row is the device: it takes the old one's choices and every push —
     queued, being sent or sent; never onto another member's row, where a
-    member's pushes stay with their account; a day the new row already has
-    a push for keeps that one, the old row's staying behind its link; what
-    stays behind ends as gone there and then if it is queued or being sent —
+    member's pushes stay with their account, and the ones queued or being
+    sent end as gone there and then. A day both rows have a push for keeps
+    the one further on its way — the old row's once it has gone out or is
+    going, the new row's queued one then ending; otherwise the new row's,
+    the old row's queued one ending — and what stays behind is opened through
+    its link. A push the planner queues for the new row meanwhile meets the
+    move at the one-a-day index; on PostgreSQL one of the two may be stopped,
+    and the renewal is tried again —
     and the old one ends as replaced, pointing
     at it (`replaced_by_id`), so a session that remembers the old one finds
     the new one on sign-in and sign-out. The link holds only while that renewal is what
