@@ -42,8 +42,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable|null $gone_at
  * @property PushGoneReason|null $gone_reason
  * @property CarbonImmutable|null $choices_set_at when its person last chose here, all on included
- * @property CarbonImmutable|null $replaced_at when it was replaced: pushes sent to it before then are its replacement's to open
- * @property int|null $replaced_by_id the subscription that took its place, when its browser renewed it to one the page had already subscribed
+ * @property int|null $replaced_by_id the subscription that took its place, when its browser renewed it to one the page had already subscribed; only while that is what ended it
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
  */
@@ -73,7 +72,6 @@ class PushSubscription extends Model
             'kinds_off' => 'array',
             'paused_until' => 'immutable_datetime',
             'choices_set_at' => 'immutable_datetime',
-            'replaced_at' => 'immutable_datetime',
             'unopened_in_row' => 'integer',
             'last_seen_at' => 'immutable_datetime',
             'last_sent_at' => 'immutable_datetime',

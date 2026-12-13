@@ -2,7 +2,6 @@
 
 namespace App\Actions\Push;
 
-use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
 use App\Exceptions\Push\PushRenewalContendedException;
 use App\Models\PushDelivery;
@@ -23,8 +22,9 @@ use SensitiveParameter;
  * session remembers of it — its account, browser, choices and every push
  * queued or being sent stay as they were. When the page had already
  * subscribed the new address with the same keys, that row is the device:
- * it takes the old one's choices and pushes, and the old one ends, pointing
- * at it. An address known by other keys is never taken over.
+ * it takes the old one's choices and every push — unless it is another
+ * member's — and the old one ends, pointing at it. An address known by
+ * other keys is never taken over.
  */
 final class RenewPushSubscriptionAction
 {
@@ -97,8 +97,8 @@ final class RenewPushSubscriptionAction
             }
 
             if ($taken === null) {
-                // Back to work if the old address had already come back gone.
-                $old->forceFill(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => $hash, 'p256dh' => $fresh['p256dh'], 'auth' => $fresh['auth'], 'gone_at' => null, 'gone_reason' => null])->save();
+                // Back to work if the old address had already come back gone, leading nowhere else.
+                $old->forceFill(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => $hash, 'p256dh' => $fresh['p256dh'], 'auth' => $fresh['auth'], 'gone_at' => null, 'gone_reason' => null, 'replaced_by_id' => null])->save();
 
                 // A member's device brought back counts against their devices again.
                 if ($old->user_id !== null) {
@@ -124,9 +124,13 @@ final class RenewPushSubscriptionAction
                 'last_sent_at' => $taken->last_sent_at === null || ($old->last_sent_at !== null && $old->last_sent_at->greaterThan($taken->last_sent_at)) ? $old->last_sent_at : $taken->last_sent_at,
             ])->save();
             $now = CarbonImmutable::now();
-            PushSubscription::query()->whereKey($old->id)->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $taken->id, 'replaced_at' => $now]);
-            // Queued or being sent: a send that fails and is tried again goes to the address that works.
-            PushDelivery::query()->where('subscription_id', $old->id)->whereIn('status', [PushDeliveryStatus::Pending, PushDeliveryStatus::Sending])->update(['subscription_id' => $taken->id]);
+            PushSubscription::query()->whereKey($old->id)->update(['gone_at' => $now, 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $taken->id]);
+            // Every push goes with the device: one queued, or tried again after a failed send, goes to the address that
+            // works, and one sent is opened on the row the device has now, whatever becomes of the old one later. Never
+            // onto another member's row: one member's pushes stay theirs, and go with their account; queued, they end.
+            if ($old->user_id === null || (int) $taken->user_id === (int) $old->user_id) {
+                PushDelivery::query()->where('subscription_id', $old->id)->update(['subscription_id' => $taken->id]);
+            }
 
             if ($taken->user_id !== null) {
                 $this->tie->keepWithinLimit((int) $taken->user_id, (int) $taken->id, CarbonImmutable::now());

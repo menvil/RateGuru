@@ -20,10 +20,8 @@ return new class extends Migration
             // are told apart from none made at all.
             $table->dateTime('choices_set_at')->nullable()->after('paused_until');
             // The subscription that took this one's place when its browser renewed it to an address the page had
-            // already subscribed: what a session remembers of this one leads there.
+            // already subscribed, while that renewal is what ended it: what a session remembers of this one leads there.
             $table->foreignId('replaced_by_id')->nullable()->after('gone_reason')->constrained('push_subscriptions')->nullOnDelete();
-            // When it was replaced: pushes sent to it before then are the replacement's to open, any after are its own.
-            $table->dateTime('replaced_at')->nullable()->after('replaced_by_id');
 
             $table->index('visitor_hash', 'push_subscriptions_visitor_index');
         });
@@ -34,7 +32,7 @@ return new class extends Migration
         Schema::table('push_subscriptions', function (Blueprint $table) {
             $table->dropForeign(['replaced_by_id']);
             $table->dropIndex('push_subscriptions_visitor_index');
-            $table->dropColumn(['visitor_hash', 'kinds_off', 'paused_until', 'choices_set_at', 'replaced_by_id', 'replaced_at']);
+            $table->dropColumn(['visitor_hash', 'kinds_off', 'paused_until', 'choices_set_at', 'replaced_by_id']);
         });
     }
 };

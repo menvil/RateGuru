@@ -298,19 +298,21 @@ so it is never cached forever. Its scope is the whole site.
     session remembers — account, choices, and pushes queued or being sent
     stay. A push that was on its way to the old address and finds it gone is
     tried again at the new one; the old address ends a subscription only
-    while the subscription still has it. Opening a push resets the unopened
-    run of the row its device has now, in the same transaction: from the
-    push's sending, a row replaced after the device was on it leads on to the
-    row that replaced it (`replaced_by_id`, `replaced_at`), judged at each
-    row by when the device reached it, however many renewals on and never in
-    a circle; a row the device reached after it came back into use stays its
-    own. A push still moving after three tries is reset right after. Sign-out
-    follows a remembered row's link only while that replacement is what
-    ended it.
+    while the subscription still has it.
   - When the page had already subscribed the new address with the same keys,
-    that row is the device: it takes the old one's choices and pushes, and
-    the old one ends as replaced, pointing at it (`replaced_by_id`), so a
-    session that remembers the old one finds the new one on sign-out.
+    that row is the device: it takes the old one's choices and every push —
+    queued, being sent or sent; never onto another member's row, where a
+    member's pushes stay with their account and the queued ones end as
+    gone — and the old one ends as replaced, pointing
+    at it (`replaced_by_id`), so a session that remembers the old one finds
+    the new one on sign-out. The link holds only while that renewal is what
+    ended the row: a row brought back into use loses it.
+  - Opening a push resets the unopened run of the row its device has now, in
+    the same transaction: the push's row, or — when a renewal ended it — the
+    row that replaced it, however many renewals on and never in a circle,
+    each locked after the one before. A push still moving after three tries
+    is reset right after. Sign-out follows the same links from every row the
+    session remembers.
   - An address known by other keys is never taken over.
   - Until the site answers, each renewal is kept in the worker's cache, in
     order, and told again — on the next push, when a new version of the

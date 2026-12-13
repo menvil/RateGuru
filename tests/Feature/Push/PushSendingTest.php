@@ -576,7 +576,7 @@ it('resets the unopened run of the row a renewal moved a waiting push to while i
 it('resets the unopened run of the device\'s row of now when a push sent to a row since replaced is opened', function () {
     pushReady();
     $renewed = PushSubscription::factory()->create(['unopened_in_row' => 4]);
-    $push = queuedPush(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $renewed->id, 'replaced_at' => now()->addMinute(), 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    $push = queuedPush(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $renewed->id, 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
 
     app(MarkPushOpenedAction::class)->handle($push->id);
 
@@ -584,19 +584,19 @@ it('resets the unopened run of the device\'s row of now when a push sent to a ro
         ->and($push->refresh()->opened_at)->not->toBeNull();
 });
 
-it('follows renewals all the way to the device\'s row of now when a push to a long-replaced row opens, and never from a row in use again', function () {
+it('follows renewals all the way to the device\'s row of now when a push to a long-replaced row opens, and never from a row in use', function () {
     pushReady();
     $now = PushSubscription::factory()->create(['unopened_in_row' => 4]);
-    $between = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $now->id, 'replaced_at' => now()->addMinutes(2), 'unopened_in_row' => 3]);
-    $push = queuedPush(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $between->id, 'replaced_at' => now()->addMinute(), 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    $between = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $now->id, 'unopened_in_row' => 3]);
+    $push = queuedPush(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $between->id, 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
 
     app(MarkPushOpenedAction::class)->handle($push->id);
 
     expect($now->refresh()->unopened_in_row)->toBe(0)
         ->and($between->refresh()->unopened_in_row)->toBe(3);
 
-    // Replaced an hour ago, in use again since: a push sent to it now is its own.
-    $inUse = queuedPush(['replaced_by_id' => $between->id, 'replaced_at' => now()->subHour(), 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    // A row in use is the device's own, whatever link a bug left on it.
+    $inUse = queuedPush(['replaced_by_id' => $between->id, 'unopened_in_row' => 2], ['status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
     $between->forceFill(['unopened_in_row' => 3])->save();
 
     app(MarkPushOpenedAction::class)->handle($inUse->id);
@@ -611,7 +611,7 @@ it('still resets the device when its push kept moving through every try of the o
     $rows = PushSubscription::factory()->count(3)->create(['unopened_in_row' => 2])->all();
     // The last row it moved to was itself replaced by a renewal since: the device is the fourth.
     $fourth = PushSubscription::factory()->create(['unopened_in_row' => 2]);
-    $rows[2]->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $fourth->id, 'replaced_at' => now()->addMinute()])->save();
+    $rows[2]->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $fourth->id])->save();
     $moves = 0;
     PushSubscription::retrieved(function () use (&$moves, $push, $rows): void {
         if ($moves < 3) {
@@ -633,7 +633,7 @@ it('follows a chain of renewals of any length to the device\'s row of now, witho
     $rows = PushSubscription::factory()->count(7)->create(['unopened_in_row' => 2])->all();
 
     foreach (array_slice($rows, 0, 6) as $index => $row) {
-        $row->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $rows[$index + 1]->id, 'replaced_at' => now()->addMinute()])->save();
+        $row->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $rows[$index + 1]->id])->save();
     }
 
     $push = PushDelivery::factory()->create(['subscription_id' => $rows[0]->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
@@ -642,19 +642,21 @@ it('follows a chain of renewals of any length to the device\'s row of now, witho
     expect($rows[6]->refresh()->unopened_in_row)->toBe(0)
         ->and($rows[5]->refresh()->unopened_in_row)->toBe(2);
 
-    // A circle a bug could leave behind ends where it closes.
-    $rows[6]->forceFill(['replaced_by_id' => $rows[5]->id, 'replaced_at' => now()->addMinute()])->save();
+    // A circle a bug could leave behind ends where it closes, on the last row it reached.
+    $rows[6]->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $rows[5]->id, 'unopened_in_row' => 2])->save();
     $again = PushDelivery::factory()->create(['subscription_id' => $rows[5]->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
 
-    expect(app(MarkPushOpenedAction::class)->handle($again->id)['first'])->toBeTrue();
+    expect(app(MarkPushOpenedAction::class)->handle($again->id)['first'])->toBeTrue()
+        ->and($rows[6]->refresh()->unopened_in_row)->toBe(0)
+        ->and($rows[5]->refresh()->unopened_in_row)->toBe(2);
 });
 
-it('stays on a row the device reached after it came back into use, wherever that row once led', function () {
+it('stays on a row in use, whatever link it carries', function () {
     pushReady();
-    // Y was replaced by Z long ago, then came back into use; later X was replaced by Y.
+    // Y is in use, with a link a bug left behind; X was replaced by Y.
     $z = PushSubscription::factory()->create(['unopened_in_row' => 5]);
-    $y = PushSubscription::factory()->create(['unopened_in_row' => 2, 'replaced_by_id' => $z->id, 'replaced_at' => now()->subDays(2)]);
-    $x = PushSubscription::factory()->create(['gone_at' => now()->subHour(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $y->id, 'replaced_at' => now()->subHour()]);
+    $y = PushSubscription::factory()->create(['unopened_in_row' => 2, 'replaced_by_id' => $z->id]);
+    $x = PushSubscription::factory()->create(['gone_at' => now()->subHour(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $y->id]);
     $push = PushDelivery::factory()->create(['subscription_id' => $x->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()->subDays(3)]);
 
     app(MarkPushOpenedAction::class)->handle($push->id);

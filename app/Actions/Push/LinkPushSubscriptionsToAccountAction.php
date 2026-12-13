@@ -53,19 +53,38 @@ final class LinkPushSubscriptionsToAccountAction
      */
     private function found(?string $visitorHash, array $sessionSubscriptions, bool $renewable = false)
     {
-        $remembered = $sessionSubscriptions === [] ? [0] : $sessionSubscriptions;
+        $remembered = self::withReplacements($sessionSubscriptions);
         $query = $renewable ? PushSubscription::query()->renewable() : PushSubscription::query()->active();
 
         return $query->where(function ($query) use ($visitorHash, $remembered): void {
-            // What the session remembers, and what took its place when its browser renewed it.
-            $query->whereKey($remembered)
-                ->orWhereIn('id', PushSubscription::query()->whereKey($remembered)->whereNotNull('gone_at')->whereNotNull('replaced_by_id')
-                    // Ended by that replacement — a renewal writes both at once — not by something since.
-                    ->whereColumn('replaced_at', '>=', 'gone_at')->select('replaced_by_id'));
+            $query->whereKey($remembered === [] ? [0] : $remembered);
 
             if ($visitorHash !== null) {
                 $query->orWhere('visitor_hash', $visitorHash);
             }
         });
+    }
+
+    /**
+     * What the session remembers, and what took each one's place when its
+     * browser renewed it, however many renewals on and never round in a
+     * circle: a row leads on only while that renewal is what ended it.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    private static function withReplacements(array $ids): array
+    {
+        $found = array_fill_keys($ids, true);
+
+        for ($next = $ids; $next !== [];) {
+            $next = array_values(array_filter(
+                PushSubscription::query()->whereKey($next)->whereNotNull('gone_at')->whereNotNull('replaced_by_id')->pluck('replaced_by_id')->map(intval(...))->all(),
+                fn (int $id): bool => ! isset($found[$id]),
+            ));
+            $found += array_fill_keys($next, true);
+        }
+
+        return array_keys($found);
     }
 }

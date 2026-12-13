@@ -105,6 +105,8 @@ final class SavePushSubscriptionAction
                 'last_seen_at' => $now,
                 'gone_at' => null,
                 'gone_reason' => null,
+                // Back in use, it is the device's row again, leading nowhere else.
+                'replaced_by_id' => null,
             ])->save();
 
             // A device newly tied to a member takes the member's choices; either way the account keeps within its devices.

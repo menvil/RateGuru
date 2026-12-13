@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\LinkPushSubscriptionsToAccountAction;
 use App\Actions\Push\MarkPushOpenedAction;
@@ -264,6 +265,7 @@ it('hands a renewed subscription\'s choices and pushes to the page\'s own subscr
     $kept = PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['rematch'], 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
     $page = PushSubscription::factory()->create(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
     $queued = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'status' => PushDeliveryStatus::Sending]);
+    $sent = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
 
     $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
 
@@ -271,7 +273,8 @@ it('hands a renewed subscription\'s choices and pushes to the page\'s own subscr
         ->and($page->user_id)->toBe($member->id)
         ->and($kept->refresh()->gone_reason)->toBe(PushGoneReason::Replaced)
         ->and($kept->replaced_by_id)->toBe($page->id)
-        ->and($queued->refresh()->subscription_id)->toBe($page->id);
+        ->and($queued->refresh()->subscription_id)->toBe($page->id)
+        ->and($sent->refresh()->subscription_id)->toBe($page->id);
 
     // A sign-out in the session that remembered the old one unties the new one.
     app(LinkPushSubscriptionsToAccountAction::class)->unlink(null, [$kept->id], $member);
@@ -362,20 +365,29 @@ it('changes nothing for the same renewal told twice', function () {
         ->and($kept->endpoint_hash)->toBe(PushSubscription::hashOf($fresh['endpoint']));
 });
 
-it('leaves the page\'s own subscription its member and choices when a renewal reaches it', function () {
+it('leaves the page\'s own subscription its member, choices and nobody else\'s pushes when a renewal reaches it', function () {
     sitePush();
     [$first, $second] = User::factory()->count(2)->create()->all();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-to-a-member');
     $kept = PushSubscription::factory()->create(['user_id' => $first->id, 'kinds_off' => ['rematch'], 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth'], 'unopened_in_row' => 3]);
     $page = PushSubscription::factory()->create(['user_id' => $second->id, 'kinds_off' => ['come_back'], 'endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
+    $sent = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    $queued = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'status' => PushDeliveryStatus::Pending]);
 
     $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
 
     expect($page->refresh()->user_id)->toBe($second->id)
         ->and($page->kinds_off)->toBe(['come_back'])
         ->and($page->unopened_in_row)->toBe(3)
-        ->and($kept->refresh()->replaced_by_id)->toBe($page->id);
+        ->and($kept->refresh()->replaced_by_id)->toBe($page->id)
+        // The first member's pushes stay theirs, and go when their account does.
+        ->and($sent->refresh()->subscription_id)->toBe($kept->id)
+        ->and($queued->refresh()->subscription_id)->toBe($kept->id);
+
+    app(AnonymizeUserAccountAction::class)->execute($first);
+
+    expect(PushDelivery::query()->whereKey([$sent->id, $queued->id])->exists())->toBeFalse();
 });
 
 it('keeps an account within its devices when a browser it signed in on says it was seen', function () {
@@ -518,37 +530,83 @@ it('brings a device back untied when a guest subscribes on it after its member s
         ->and($kept->refresh()->gone_at)->toBeNull();
 });
 
-it('opens a push sent before a device was replaced on its replacement, and one sent after it came back on itself', function () {
+it('keeps every push with the row its device had, however the old row is used again', function () {
     sitePush();
-    $sent = browserPushSubscription();
-    $replacement = PushSubscription::factory()->create(['unopened_in_row' => 3]);
-    $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth'], 'p256dh' => $sent['keys']['p256dh'], 'unopened_in_row' => 1]);
-    $before = PushDelivery::factory()->create(['subscription_id' => $device->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()->subHour()]);
-    $device->forceFill(['gone_at' => now()->subMinutes(30), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $replacement->id, 'replaced_at' => now()->subMinutes(30)])->save();
+    $old = browserPushSubscription();
+    $first = browserPushSubscription('https://fcm.googleapis.com/fcm/send/first-renewal');
+    $second = browserPushSubscription('https://fcm.googleapis.com/fcm/send/second-renewal');
+    $device = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth'], 'p256dh' => $old['keys']['p256dh']]);
+    $pageRow = fn (array $fresh) => PushSubscription::factory()->create(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
+    $renew = fn (array $fresh) => $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
+    $before = PushDelivery::factory()->create(['subscription_id' => $device->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    $b = $pageRow($first);
 
-    subscribeFromSite($sent)->assertOk();
+    $renew($first);
+
+    expect($before->refresh()->subscription_id)->toBe($b->id)
+        ->and($device->refresh()->replaced_by_id)->toBe($b->id);
+
+    // The old address comes back into use, with a link to nowhere, and is renewed again elsewhere in the same second.
+    subscribeFromSite($old)->assertOk();
+
+    expect($device->refresh()->gone_at)->toBeNull()
+        ->and($device->replaced_by_id)->toBeNull();
+
     $after = PushDelivery::factory()->create(['subscription_id' => $device->id, 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
-    $device->refresh()->forceFill(['unopened_in_row' => 1])->save();
+    $c = $pageRow($second);
+    $renew($second);
+    $b->refresh()->forceFill(['unopened_in_row' => 3])->save();
+    $c->refresh()->forceFill(['unopened_in_row' => 2])->save();
+
+    expect($before->refresh()->subscription_id)->toBe($b->id)
+        ->and($after->refresh()->subscription_id)->toBe($c->id);
 
     app(MarkPushOpenedAction::class)->handle($before->id);
 
-    expect($replacement->refresh()->unopened_in_row)->toBe(0)
-        ->and($device->refresh()->unopened_in_row)->toBe(1);
+    expect($b->refresh()->unopened_in_row)->toBe(0)
+        ->and($c->refresh()->unopened_in_row)->toBe(2);
 
     app(MarkPushOpenedAction::class)->handle($after->id);
 
-    expect($device->refresh()->unopened_in_row)->toBe(0)
-        ->and($device->gone_at)->toBeNull();
+    expect($c->refresh()->unopened_in_row)->toBe(0);
 });
 
-it('never follows on sign-out a link from a row ended by something other than its replacement', function () {
+it('follows on sign-in and sign-out every renewal since the row the session remembers, never round in a circle', function () {
+    sitePush();
+    $member = User::factory()->create();
+    $c = PushSubscription::factory()->create();
+    $b = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $c->id]);
+    $a = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $b->id]);
+
+    app(LinkPushSubscriptionsToAccountAction::class)->link(null, [$a->id], $member);
+
+    expect($c->refresh()->user_id)->toBe($member->id);
+
+    app(LinkPushSubscriptionsToAccountAction::class)->unlink(null, [$a->id], $member);
+
+    expect($c->refresh()->user_id)->toBeNull();
+
+    // A circle a bug could leave behind ends where it closes, and still reaches every row on it.
+    $c->forceFill(['user_id' => $member->id, 'gone_at' => now(), 'gone_reason' => PushGoneReason::Service, 'replaced_by_id' => $a->id])->save();
+
+    app(LinkPushSubscriptionsToAccountAction::class)->unlink(null, [$a->id], $member);
+
+    expect($c->refresh()->user_id)->toBeNull();
+});
+
+it('never follows on sign-out a link from a row brought back into use since', function () {
     sitePush();
     $member = User::factory()->create();
     $stale = PushSubscription::factory()->create(['user_id' => $member->id]);
-    // Replaced, back in use, then turned off: its old link leads nowhere now.
-    $row = PushSubscription::factory()->create(['replaced_by_id' => $stale->id, 'replaced_at' => now()->subDay(), 'gone_at' => now(), 'gone_reason' => PushGoneReason::Unsubscribed]);
+    $sent = browserPushSubscription();
+    $row = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth'], 'p256dh' => $sent['keys']['p256dh'], 'gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $stale->id]);
+
+    // Replaced, back in use, then turned off within the same second: its old link leads nowhere now.
+    subscribeFromSite($sent)->assertOk();
+    $row->refresh()->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Unsubscribed])->save();
 
     app(LinkPushSubscriptionsToAccountAction::class)->unlink(null, [$row->id], $member);
 
-    expect($stale->refresh()->user_id)->toBe($member->id);
+    expect($row->replaced_by_id)->toBeNull()
+        ->and($stale->refresh()->user_id)->toBe($member->id);
 });
