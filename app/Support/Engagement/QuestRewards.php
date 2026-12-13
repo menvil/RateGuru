@@ -34,7 +34,7 @@ final class QuestRewards
      *
      * @throws InvalidArgumentException
      */
-    public static function checked(array $given): array
+    public static function checked(array $given, array $keptMedals = []): array
     {
         $rewards = [];
         $seen = [];
@@ -49,7 +49,7 @@ final class QuestRewards
             $seen[$type] = true;
             $rewards[] = match ($type) {
                 self::XP => ['type' => $type, 'xp' => self::within($reward['xp'] ?? null, 5, self::MOST_XP, 'XP is 5 to '.number_format(self::MOST_XP).'.')],
-                self::MEDAL => ['type' => $type, 'medal' => self::medal($reward['medal'] ?? null)],
+                self::MEDAL => ['type' => $type, 'medal' => self::medal($reward['medal'] ?? null, $keptMedals)],
                 default => ['type' => $type, 'count' => self::within($reward['count'] ?? null, 1, self::MOST_FREEZES, 'Freezes are 1 to '.self::MOST_FREEZES.'.')],
             };
         }
@@ -95,12 +95,18 @@ final class QuestRewards
         return (int) $value;
     }
 
-    private static function medal(mixed $key): string
+    /** @param  list<string>  $kept  the medal the quest gives already: kept as it is, whatever it became since */
+    private static function medal(mixed $key, array $kept): string
     {
+        if (is_string($key) && in_array($key, $kept, true)) {
+            return $key;
+        }
+
         $medal = is_string($key) ? EngagementMedal::query()->where('key', $key)->first() : null;
 
-        if ($medal === null || $medal->status === EngagementMedal::ARCHIVED) {
-            throw new InvalidArgumentException('Choose a medal that is not archived.');
+        // One members can see and earn: switched on, not hidden — a quest's reward is said on the journey.
+        if ($medal === null || $medal->status !== EngagementMedal::ACTIVE || $medal->hidden) {
+            throw new InvalidArgumentException('Choose a medal that is switched on and not hidden.');
         }
 
         if ($medal->type === EngagementMedal::TIERS) {

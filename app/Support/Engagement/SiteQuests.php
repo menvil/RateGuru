@@ -94,14 +94,15 @@ final readonly class SiteQuests
         return collect($rewards)->map(fn (array $reward): string => match ($reward['type'] ?? null) {
             QuestRewards::XP => __('engagement.journey.quest_reward_xp', ['xp' => number_format((int) ($reward['xp'] ?? 0))]),
             QuestRewards::FREEZES => __('engagement.journey.quest_reward_freezes', ['count' => (int) ($reward['count'] ?? 0)]),
-            QuestRewards::MEDAL => __('engagement.journey.quest_reward_medal', ['name' => self::medalName((string) ($reward['medal'] ?? ''))]),
+            QuestRewards::MEDAL => ($name = self::medalName((string) ($reward['medal'] ?? ''))) === '' ? '' : __('engagement.journey.quest_reward_medal', ['name' => $name]),
             default => '',
         })->filter()->implode(' · ');
     }
 
     private static function medalName(string $key): string
     {
-        $medal = EngagementMedal::query()->where('key', $key)->first();
+        // A medal switched off or hidden since is not said: it is not given either.
+        $medal = EngagementMedal::query()->where('key', $key)->active()->where('hidden', false)->first();
 
         return $medal === null ? '' : TranslatableField::resolve($medal->name_translations, $medal->name);
     }

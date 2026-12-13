@@ -47,7 +47,7 @@ return new class extends Migration
             $table->foreignId('user_id')->constrained()->cascadeOnDelete();
             // The quest's day, week (its Monday), season (its first day), or `once` for a personal quest.
             $table->string('period', 16);
-            $table->timestamp('offered_at');
+            $table->dateTime('offered_at');
             $table->timestamp('completed_at')->nullable();
             $table->timestamps();
 
@@ -72,7 +72,7 @@ return new class extends Migration
                 $row('comment.posted', 'count', 'gte', 1, ['type' => 'today']),
             ], [['type' => 'xp', 'xp' => 50]]],
             ['weekly-set', 'weekly', 'Weekly set', null, null, [
-                $row('day.active', 'distinct_days', 'gte', 5, ['type' => 'week']),
+                $row('day.active', 'count', 'gte', 5, ['type' => 'week']),
                 $row('game.completed', 'count', 'gte', 10, ['type' => 'week']),
                 $row('medal.earned', 'count', 'gte', 1, ['type' => 'week']),
             ], [['type' => 'xp', 'xp' => 250], ['type' => 'freezes', 'count' => 1]]],

@@ -222,7 +222,12 @@ final class EngagementQuestPage extends Page
             'completed' => (clone $offers)->whereNotNull('completed_at')->count(),
             'completedLately' => (clone $offers)->where('completed_at', '>=', $since)->count(),
             'offered' => (clone $offers)->count(),
-            'medals' => EngagementMedal::query()->where('status', '!=', EngagementMedal::ARCHIVED)->where('type', '!=', EngagementMedal::TIERS)->orderBy('name')->pluck('name', 'key')->all(),
+            // The medals a quest can give — switched on, not hidden, not in tiers — and the one it gives already, said so.
+            'medals' => EngagementMedal::query()->where('type', '!=', EngagementMedal::TIERS)
+                ->where(fn ($query) => $query->where(fn ($givable) => $givable->where('status', EngagementMedal::ACTIVE)->where('hidden', false))
+                    ->orWhereIn('key', array_column(array_filter($this->saved['rewards'] ?? [], fn (mixed $reward): bool => is_array($reward) && ($reward['type'] ?? null) === 'medal'), 'medal')))
+                ->orderBy('name')->get(['key', 'name', 'status', 'hidden'])
+                ->mapWithKeys(fn (EngagementMedal $medal): array => [$medal->key => $medal->name.($medal->status !== EngagementMedal::ACTIVE || $medal->hidden ? ' (not given now)' : '')])->all(),
             'savedTasks' => self::rowsIn($this->saved['tasks']),
             'savedAudience' => $this->saved['everyone'] ? [] : self::rowsIn($this->saved['audience']),
             'savedReward' => QuestRewards::describe($this->saved['rewards']),
@@ -258,7 +263,7 @@ final class EngagementQuestPage extends Page
     /** @return array{type: string, xp: int, medal: string, count: int} */
     private static function reward(string $type): array
     {
-        return ['type' => $type, 'xp' => 50, 'medal' => (string) EngagementMedal::query()->where('status', '!=', EngagementMedal::ARCHIVED)->where('type', '!=', EngagementMedal::TIERS)->orderBy('name')->value('key'), 'count' => 1];
+        return ['type' => $type, 'xp' => 50, 'medal' => (string) EngagementMedal::query()->active()->where('hidden', false)->where('type', '!=', EngagementMedal::TIERS)->orderBy('name')->value('key'), 'count' => 1];
     }
 
     /** @return array<string, mixed> */

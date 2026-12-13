@@ -366,8 +366,9 @@ A quest asks a member to do something specific, offered in advance, for a reward
   signal a member can be asked to do (`QuestTasks::SIGNALS`), counted over the quest's day, week or season — a
   personal quest's rows each over their own period. Members read each task from `engagement.quest_tasks.*`, its
   threshold beside it as progress, never in the words.
-- **Rewards** (`QuestRewards`): XP, a medal given once or each week or month (never one in tiers), streak freezes up
-  to the most a member holds — each kind once.
+- **Rewards** (`QuestRewards`): XP, a medal given once or each week or month (never one in tiers; switched on and
+  not hidden when chosen, and given only while it is switched on — the medal a quest gives already stays on its
+  saves, whatever became of it), streak freezes up to the most a member holds — each kind once.
 - **Offers** (`engagement_quest_offers`): a quest offered to a member for a period — the day, the week's Monday, the
   season's first day, `once` — and when they completed it. A personal quest is offered when its audience matches as
   the member's facts are evaluated, or when it is shown to them on their journey, and stays offered: doing its tasks
@@ -375,10 +376,12 @@ A quest asks a member to do something specific, offered in advance, for a reward
   quest's tasks before it was ever offered to them — its audience no longer matching by then — is not offered it:
   it is there to steer a member to what they have not done.
 - **Completing** (`CompleteQuestsAction`, in `EvaluateEngagementJob` after XP and medals): each active quest of the
-  member's period whose tasks are met is completed once — the offer's `completed_at` set under a guard — with a
-  `quest.completed` fact carrying the quest's XP (its own uncapped XP group, `from_value`), the medal and the
-  freezes, and a notice in the bell (`QuestCompletedNotification`) while members see Engagement. A fact of a signal
-  an active quest reads queues the evaluation.
+  member's period whose tasks are met is completed once — the offer's `completed_at` set under a guard, the member
+  held — with a `quest.completed` fact carrying the quest's XP (its own uncapped XP group, `from_value`), written in
+  the completion's transaction, the medal and the freezes, and a notice in the bell (`QuestCompletedNotification`)
+  while members see Engagement. The member's day just over is judged too for half an hour past their midnight
+  (`LATE_MINUTES`), so a fact of its last moments looked at late completes its quest. A fact of a signal an active
+  quest reads queues the evaluation. A quest's key is short enough for its facts to name it.
 - **A quest members were offered** — active or archived — keeps its kind, schedule, audience, tasks and reward; its
   name changes, and its status between active and archived, never back to a draft. Duplicate copies it into a new draft to change the rest.
 - **On the journey** (`SiteQuests`): today's, this week's, the season's and the member's own quests, each with its

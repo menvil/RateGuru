@@ -9,6 +9,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
 /**
@@ -75,8 +76,9 @@ class EngagementQuest extends Model
 
     protected static function booted(): void
     {
-        static::saved(fn () => Cache::forget(self::SIGNALS_KEY));
-        static::deleted(fn () => Cache::forget(self::SIGNALS_KEY));
+        // Once what saved it commits: a fact read meanwhile would hold the signals as they were before it.
+        static::saved(fn () => DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)));
+        static::deleted(fn () => DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)));
     }
 
     /** @param  Builder<self>  $query */

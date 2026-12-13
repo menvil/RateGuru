@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Engagement\CompleteQuestsAction;
 use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Engagement\SaveEngagementQuestAction;
 use App\Enums\EngagementSignal;
@@ -126,7 +127,7 @@ it('offers a personal quest once its audience matches, and keeps it offered as d
 });
 
 it('gives a quest’s medal and streak freezes, freezes up to the most a member holds', function () {
-    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal = tap(EngagementMedal::query()->where('key', 'getting-warm')->sole())->update(['status' => EngagementMedal::ACTIVE]);
     activeQuest(EngagementQuest::DAILY, [taskRow('vote.cast', 1)], [['type' => 'medal', 'medal' => $medal->key], ['type' => 'freezes', 'count' => 3]]);
 
     voteFor($this->member, 1);
@@ -210,6 +211,8 @@ it('makes a quest of the kind shown as a draft and opens it', function () {
 
 it('saves a draft quest, its tasks over its kind’s period and its reward each kind once', function () {
     $this->actingAs(User::factory()->admin()->create());
+    // A medal members can earn, for the reward.
+    EngagementMedal::query()->where('key', 'getting-warm')->update(['status' => EngagementMedal::ACTIVE]);
 
     Livewire::test(EngagementQuestPage::class, ['quest' => 'daily-set'])
         ->set('data.name', 'Busy day')
@@ -293,4 +296,31 @@ it('keeps an active quest’s tasks and reward, renames it, and duplicates it in
         'name' => $quest->name, 'status' => 'active', 'kind' => 'daily', 'days' => [1], 'starts_on' => null, 'ends_on' => null,
         'audience' => null, 'tasks' => $quest->tasks, 'rewards' => $quest->rewards,
     ]))->toThrow(CannotManageEngagementException::class);
+});
+
+it('completes a day’s quest by a fact of its last moments looked at after the member’s midnight', function () {
+    $member = User::factory()->create();
+    $quest = activeQuest(EngagementQuest::DAILY, [taskRow('vote.cast', 1)]);
+    // The vote of 23:59:58, its evaluation waiting in the queue past midnight.
+    EngagementFact::query()->forceCreate(['owner' => 'u:'.$member->id, 'user_id' => $member->id, 'signal' => 'vote.cast', 'subject' => 'post:1', 'occurred_at' => '2026-12-10 23:59:58', 'local_day' => '2026-12-10', 'created_at' => now()]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-11 00:00:03'));
+
+    expect(app(CompleteQuestsAction::class)->handle($member, CarbonImmutable::now()))->toBe(1)
+        ->and(EngagementQuestOffer::query()->where('quest_id', $quest->id)->sole())->period->toBe('2026-12-10')->completed_at->not->toBeNull();
+});
+
+it('keys a duplicate of a quest of a long name short enough for its facts to name it', function () {
+    $admin = User::factory()->admin()->create();
+    $quest = EngagementQuest::query()->where('key', 'daily-set')->sole();
+    $quest->update(['name' => 'Finish three games and comment twice on the posts you like']);
+
+    $copy = app(SaveEngagementQuestAction::class)->duplicate($admin, $quest->fresh());
+
+    expect(mb_strlen($copy->key))->toBeLessThanOrEqual(40)
+        ->and(EngagementSubject::of('quest', $copy->key, 'period', '2026-12-10')->key)->toStartWith('quest:');
+});
+
+it('starts with four quests the engine can read, every one', function () {
+    expect(EngagementQuest::query()->get()->map(fn (EngagementQuest $quest): bool => rescue(fn (): bool => $quest->parsedTasks() !== null, false, report: false))->unique()->all())->toBe([true])
+        ->and(EngagementQuest::query()->count())->toBe(4);
 });

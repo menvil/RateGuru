@@ -72,7 +72,8 @@ final class SaveEngagementQuestAction
             $current = EngagementQuest::query()->lockForUpdate()->find($quest->id) ?? throw CannotManageEngagementException::because('The quest is no longer there.');
 
             try {
-                $checked = self::checked($values);
+                // The medal it gives already stays, whatever became of it since: a quest can still be renamed or archived.
+                $checked = self::checked($values, array_values(array_map(fn (array $reward): string => (string) ($reward['medal'] ?? ''), array_filter($current->rewards ?? [], fn (array $reward): bool => ($reward['type'] ?? null) === QuestRewards::MEDAL))));
             } catch (InvalidArgumentException $exception) {
                 throw CannotManageEngagementException::because($exception->getMessage());
             }
@@ -131,11 +132,12 @@ final class SaveEngagementQuestAction
 
     /**
      * @param  array<string, mixed>  $values
+     * @param  list<string>  $keptMedals  the medal the quest gives already
      * @return array<string, mixed>
      *
      * @throws InvalidArgumentException
      */
-    private static function checked(array $values): array
+    private static function checked(array $values, array $keptMedals = []): array
     {
         $kind = (string) $values['kind'];
         $name = trim((string) $values['name']);
@@ -194,7 +196,7 @@ final class SaveEngagementQuestAction
             'ends_on' => $to,
             'audience' => $audience,
             'tasks' => (new EngagementCondition(EngagementCondition::ALL, array_map(ConditionRow::fromArray(...), $rows)))->toArray(),
-            'rewards' => QuestRewards::checked(is_array($values['rewards'] ?? null) ? $values['rewards'] : []),
+            'rewards' => QuestRewards::checked(is_array($values['rewards'] ?? null) ? $values['rewards'] : [], $keptMedals),
         ];
     }
 
@@ -237,7 +239,8 @@ final class SaveEngagementQuestAction
 
     private static function freeKey(string $name): string
     {
-        $base = Str::limit(Str::slug($name), 56, '') ?: 'quest';
+        // Short enough, with a number after it, for a fact to name it by (EngagementSubject: 40 characters a part).
+        $base = Str::limit(Str::slug($name), 36, '') ?: 'quest';
         // Never only digits: a quest's page opens by its id too, as Translation Center links it.
         $base = ctype_digit($base) ? "quest-{$base}" : $base;
         $key = $base;

@@ -38,6 +38,9 @@ final class CompleteQuestsAction
         private readonly StreakTracker $streaks,
     ) {}
 
+    /** How long after a member's day or week is over a fact of its last moments, looked at late, still counts for it. */
+    public const int LATE_MINUTES = 30;
+
     /** @return int the quests completed now */
     public function handle(User $user, CarbonImmutable $now): int
     {
@@ -45,9 +48,28 @@ final class CompleteQuestsAction
             return 0;
         }
 
-        $today = EngagementDay::forUser($user, $now);
         $quests = EngagementQuest::query()->active()->orderBy('position')->orderBy('id')->get();
-        $offers = $this->offersOf($user, $quests->all(), $today);
+        $completed = $this->completeOn($user, $quests->all(), $now, $now);
+        // The member's day just over, while a fact of its last moments may still be waiting to be looked at: its
+        // quests are judged on it too, by the moment before its midnight.
+        $before = $now->subMinutes(self::LATE_MINUTES);
+
+        if (EngagementDay::forUser($user, $before) !== EngagementDay::forUser($user, $now)) {
+            $completed += $this->completeOn($user, $quests->all(), $before, $now);
+        }
+
+        return $completed;
+    }
+
+    /**
+     * The quests a member's facts meet on the periods a moment of theirs falls in, completed.
+     *
+     * @param  list<EngagementQuest>  $quests
+     */
+    private function completeOn(User $user, array $quests, CarbonImmutable $at, CarbonImmutable $now): int
+    {
+        $today = EngagementDay::forUser($user, $at);
+        $offers = $this->offersOf($user, $quests, $today);
         $completed = 0;
 
         foreach ($quests as $quest) {
@@ -61,7 +83,7 @@ final class CompleteQuestsAction
             try {
                 $tasks = $quest->parsedTasks();
 
-                if ($offer === null && ! $this->offer($user, $quest, $now)) {
+                if ($offer === null && ! $this->offer($user, $quest, $at)) {
                     continue;
                 }
             } catch (InvalidArgumentException $exception) {
@@ -71,8 +93,8 @@ final class CompleteQuestsAction
                 continue;
             }
 
-            if ($this->conditions->met($user, $tasks, $now)) {
-                $completed += $this->complete($user, $quest, $period, $now, $today) ? 1 : 0;
+            if ($this->conditions->met($user, $tasks, $at)) {
+                $completed += $this->complete($user, $quest, $period, $at, $today) ? 1 : 0;
             }
         }
 
@@ -132,6 +154,13 @@ final class CompleteQuestsAction
     private function complete(User $user, EngagementQuest $quest, string $period, CarbonImmutable $now, string $today): bool
     {
         return DB::transaction(function () use ($user, $quest, $period, $now, $today): bool {
+            // The member as they are now, held while the quest is completed: an account deleted meanwhile gets nothing.
+            $holder = User::query()->whereKey($user->id)->sharedLock()->first();
+
+            if ($holder === null || $holder->role !== UserRole::User || $holder->anonymized_at !== null) {
+                return false;
+            }
+
             EngagementQuestOffer::query()->insertOrIgnore([
                 'quest_id' => $quest->id,
                 'user_id' => $user->id,
@@ -150,7 +179,9 @@ final class CompleteQuestsAction
             }
 
             $rewards = $quest->rewards;
-            $this->facts->record($user, EngagementSignal::QuestCompleted, EngagementSubject::of('quest', $quest->key, 'period', $period), $now, QuestRewards::xp($rewards));
+            // In the completion's transaction: a fact that cannot be written takes the completion back with it, so a
+            // later look completes it and gives its XP.
+            $this->facts->forMember($holder, EngagementSignal::QuestCompleted, EngagementSubject::of('quest', $quest->key, 'period', $period), $now, QuestRewards::xp($rewards));
 
             foreach ($rewards as $reward) {
                 match ($reward['type'] ?? null) {
@@ -173,7 +204,8 @@ final class CompleteQuestsAction
     {
         $medal = EngagementMedal::query()->where('key', $key)->first();
 
-        if ($medal === null || $medal->status === EngagementMedal::ARCHIVED || $medal->type === EngagementMedal::TIERS) {
+        // Never one switched off since — a draft, or archived — nor one in tiers.
+        if ($medal === null || $medal->status !== EngagementMedal::ACTIVE || $medal->type === EngagementMedal::TIERS) {
             return;
         }
 
