@@ -2,6 +2,7 @@
 
 use App\Enums\EngagementSignal;
 use App\Models\User;
+use App\Queries\Engagement\EngagementConditionPreviewQuery;
 use App\Queries\Engagement\EngagementConditionQuery;
 use App\Support\Engagement\Conditions\ConditionPeriod;
 use App\Support\Engagement\Conditions\ConditionRow;
@@ -9,6 +10,7 @@ use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\Carbon;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
 
 /*
  * Conditions (docs/architecture/engagement.md, "Conditions"): rows of a signal
@@ -88,6 +90,36 @@ it('counts within one play at a time, the best play counting', function () {
         ->and(conditionMet($this->member, $inOnePlay(7)))->toBeFalse()
         // At most 4 wrong in one play: the second play is that play.
         ->and(conditionMet($this->member, engagementCondition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'lte', 'value' => 4, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong'], 'per_play' => true]])))->toBeTrue();
+});
+
+it('counts none only for a play of the row’s kind: no wrong crowd round needs crowd rounds', function () {
+    $noWrongCrowd = engagementCondition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'lte', 'value' => 0, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong', 'round_type' => 'crowd'], 'per_play' => true]]);
+    // A play of rounds with a right answer only, one of them wrong.
+    engagementFact($this->member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', 1), filters: ['game' => '7', 'round_type' => 'objective', 'outcome' => 'wrong']);
+
+    expect(conditionMet($this->member, $noWrongCrowd))->toBeFalse();
+
+    engagementFact($this->member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 2, 'round', 1), filters: ['game' => '7', 'round_type' => 'crowd', 'outcome' => 'right']);
+
+    expect(conditionMet($this->member, $noWrongCrowd))->toBeTrue();
+});
+
+it('counts a play none of whose rounds match the row as a play counting none: a game with no wrong answer', function () {
+    $noneWrong = engagementCondition([['signal' => 'round.answered', 'count' => 'count', 'op' => 'lte', 'value' => 0, 'period' => ['type' => 'all'], 'filters' => ['outcome' => 'wrong'], 'per_play' => true]]);
+    engagementFact($this->member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', 1), filters: ['game' => '7', 'round_type' => 'crowd', 'outcome' => 'wrong']);
+
+    expect(conditionMet($this->member, $noneWrong))->toBeFalse()
+        ->and(app(EngagementConditionPreviewQuery::class)->matching($noneWrong, CarbonImmutable::now()))->toBe(0);
+
+    // A second play, every round right.
+    foreach ([1, 2] as $round) {
+        engagementFact($this->member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 2, 'round', $round), filters: ['game' => '7', 'round_type' => 'crowd', 'outcome' => 'right']);
+    }
+
+    Cache::flush();
+
+    expect(conditionMet($this->member, $noneWrong))->toBeTrue()
+        ->and(app(EngagementConditionPreviewQuery::class)->matching($noneWrong, CarbonImmutable::now()))->toBe(1);
 });
 
 it('holds a condition back on a row of what must not be true that cannot be judged yet', function () {

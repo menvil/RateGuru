@@ -4,6 +4,7 @@ namespace App\Actions\Engagement;
 
 use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
 use App\Enums\EngagementCount;
+use App\Enums\EngagementFilter;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementCollection;
@@ -26,10 +27,9 @@ use InvalidArgumentException;
  * read again under lock and the medal locked while it is written.
  *
  * What a given medal is cannot change under the members who have it: its key,
- * which their awards and facts name it by, and how it is given. Switching one
- * on gives it, quietly, to the members whose history earns it; so does
- * changing the condition or the tiers of one already on, for the members it
- * now takes in — nobody loses one. A medal waiting for a signal the site does
+ * which their awards and facts name it by, and how it is given. Saving one
+ * that is on — switching it on, changing its condition or tiers — gives it,
+ * quietly, to the members whose history earns it — nobody loses one. A medal waiting for a signal the site does
  * not record yet stays a draft.
  */
 final class SaveEngagementMedalAction
@@ -49,10 +49,7 @@ final class SaveEngagementMedalAction
      */
     public function handle(User $admin, EngagementMedal $medal, array $data): EngagementMedal
     {
-        $switchedOn = false;
-        $changed = false;
-
-        $saved = DB::transaction(function () use ($admin, $medal, $data, &$switchedOn, &$changed): EngagementMedal {
+        $saved = DB::transaction(function () use ($admin, $medal, $data): EngagementMedal {
             $this->lockAdministrator($admin);
 
             $current = EngagementMedal::query()->whereKey($medal->id)->lockForUpdate()->first() ?? throw CannotManageEngagementException::because('This medal was deleted meanwhile.');
@@ -72,12 +69,24 @@ final class SaveEngagementMedalAction
                 throw ValidationException::withMessages(['data.key' => 'Another medal has this key.']);
             }
 
+            // A collection a row comes to count is one there is, held while the medal is saved: one deleted meanwhile is
+            // refused, and none is deleted under it. One it counted before is not asked about again.
+            $before = collect($current->condition['rows'] ?? [])->map(fn (mixed $row): ?string => is_array($row) ? ($row['filters'][EngagementFilter::Collection->value] ?? null) : null)->filter();
+            $collections = collect($condition === null ? [] : $condition->rows)
+                ->map(fn (ConditionRow $row): ?string => $row->filters[EngagementFilter::Collection->value] ?? null)->filter()->unique()->diff($before)->values();
+
+            // Read under a shared lock, so counted here: no database counts rows it locks.
+            $held = $collections->isEmpty() ? [] : EngagementCollection::query()->whereIn('key', $collections->all())->sharedLock()->pluck('key')->all();
+
+            if (count($held) !== $collections->count()) {
+                throw ValidationException::withMessages(['data.condition' => 'A collection its condition counts is no longer there: choose another.']);
+            }
+
             if ($data['status'] === EngagementMedal::ACTIVE && $condition !== null && $condition->readsUnrecorded()) {
                 throw ValidationException::withMessages(['data.status' => 'Its condition reads a signal the site does not record yet: it stays a draft until the site does.']);
             }
 
             $tiers = $data['type'] === EngagementMedal::TIERS ? $this->tiers($data['tiers'], $condition) : [];
-            $before = [$current->condition, $current->tiers()->get(['position', 'threshold'])->map(fn ($tier): array => [(int) $tier->position, (int) $tier->threshold])->all()];
 
             $current->forceFill([
                 'key' => $data['key'],
@@ -92,7 +101,6 @@ final class SaveEngagementMedalAction
                 'available_to' => $data['to'] === null ? null : CarbonImmutable::parse($data['to'], 'UTC')->endOfDay(),
                 'condition' => $condition?->toArray(),
             ]);
-            $switchedOn = $data['status'] === EngagementMedal::ACTIVE && $current->status !== EngagementMedal::ACTIVE;
             $current->status = $data['status'];
 
             try {
@@ -110,15 +118,14 @@ final class SaveEngagementMedalAction
             $pictures = $gone()->whereNotNull('art_asset_id')->pluck('art_asset_id')->map(fn (mixed $id): int => (int) $id);
             $gone()->delete();
             $this->lifecycle->releaseUnreferenced($pictures);
-            $after = [$current->condition, array_map(fn (array $tier, int $index): array => [$index + 1, $tier['threshold']], $tiers, array_keys($tiers))];
-            $changed = $before !== $after;
 
             return $current;
         });
 
-        // On now, and taking in members it did not before: those whose history earns it get it, without a word each.
-        if ($saved->status === EngagementMedal::ACTIVE && ($switchedOn || $changed)) {
-            AwardMedalFromHistoryJob::dispatch((int) $saved->id)->afterCommit();
+        // On: the members whose history earns it get it, without a word each — on every save, so a save that changed
+        // nothing still asks again where asking failed before; a member who has it is passed over.
+        if ($saved->status === EngagementMedal::ACTIVE) {
+            AwardMedalFromHistoryJob::start((int) $saved->id);
         }
 
         return $saved->refresh();

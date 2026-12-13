@@ -5,6 +5,7 @@ use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Engagement\ManageMedalsAction;
 use App\Enums\EngagementSignal;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementCollection;
 use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
@@ -14,6 +15,9 @@ use App\Models\EngagementXpGroup;
 use App\Models\User;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 
 /*
  * Medals (docs/architecture/engagement.md, "Medals"): given when a member's
@@ -190,8 +194,92 @@ it('refuses a medal the engine cannot give, and still gives the others when one 
     'tiers of any one row' => [['type' => EngagementMedal::TIERS, 'condition' => ['match' => 'any', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 2]]]]],
     'tiers given by hand' => [['type' => EngagementMedal::TIERS, 'condition' => null]],
     'tiers of whether there is one' => [['type' => EngagementMedal::TIERS, 'condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1]]]]],
+    'tiers of at most a threshold' => [['type' => EngagementMedal::TIERS, 'condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'lte', 'value' => 2]]]]],
     'a condition it cannot read' => [['condition' => ['rows' => [['signal' => 'vote.cast', 'count' => 'sum', 'op' => 'gte', 'value' => 2]]]]],
 ]);
+
+it('writes a medal’s fact with its award, the award going back where the fact cannot be written', function () {
+    $medal = voterMedal();
+    votes($this->member, 2);
+    EngagementMedalAward::query()->delete();
+    EngagementFact::query()->where('signal', 'medal.earned')->delete();
+    DB::listen(function ($query): void {
+        if (str_contains($query->sql, 'insert') && str_contains($query->sql, 'engagement_facts') && in_array('medal.earned', $query->bindings, true)) {
+            throw new RuntimeException('The journal is away.');
+        }
+    });
+
+    expect(fn () => app(AwardMedalsAction::class)->give($this->member, $medal, 0, '', CarbonImmutable::now(), EngagementMedalAward::BY_RULE))->toThrow(RuntimeException::class)
+        ->and(EngagementMedalAward::query()->exists())->toBeFalse();
+});
+
+it('gives a medal earned by its condition only as it was judged, and never to an account deleted meanwhile', function () {
+    $judged = voterMedal();
+    // Changed after the member was judged against it: judged again on the next look.
+    EngagementMedal::query()->whereKey($judged->id)->update(['condition' => json_encode(['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 50, 'period' => ['type' => 'all']]]])]);
+    $give = fn (User $member, string $source): bool => app(AwardMedalsAction::class)->give($member, $judged, 0, '', CarbonImmutable::now(), $source);
+    // Deleted after it was read: the copy in hand still looks a member's.
+    $gone = User::factory()->create();
+    User::query()->whereKey($gone->id)->update(['anonymized_at' => now()]);
+
+    expect($give($this->member, EngagementMedalAward::BY_RULE))->toBeFalse()
+        ->and($give($this->member, EngagementMedalAward::FROM_HISTORY))->toBeFalse()
+        // By hand, it is given as the administrator chose.
+        ->and($give($this->member, EngagementMedalAward::BY_HAND))->toBeTrue()
+        ->and($give($gone, EngagementMedalAward::BY_HAND))->toBeFalse();
+});
+
+it('gives a medal by hand as it is now, its tier refused where it no longer has tiers', function () {
+    $admin = User::factory()->admin()->create();
+    $medal = voterMedal(['type' => EngagementMedal::TIERS, 'xp' => 0], [2, 5]);
+    // Made a medal given once meanwhile, its tiers gone.
+    $medal->tiers()->delete();
+    EngagementMedal::query()->whereKey($medal->id)->update(['type' => EngagementMedal::ONCE]);
+
+    expect(fn () => app(ManageMedalsAction::class)->give($admin, $this->member, $medal, 1, 'For the record.'))->toThrow(InvalidArgumentException::class)
+        ->and(EngagementMedalAward::query()->exists())->toBeFalse();
+});
+
+it('gives a medal a member with no facts meets to every member, from history', function () {
+    $admin = User::factory()->admin()->create();
+    $medal = voterMedal(['status' => EngagementMedal::DRAFT, 'condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'lte', 'value' => 1, 'period' => ['type' => 'all']]]]]);
+    $voter = User::factory()->create();
+    votes($voter, 3);
+    User::factory()->persona()->create();
+
+    app(ManageMedalsAction::class)->activate($admin, $medal);
+
+    expect(EngagementMedalAward::query()->pluck('user_id')->all())->toBe([$this->member->id]);
+});
+
+it('stops a history run asked for before at its next batch, the one asked for since giving the medal', function () {
+    $medal = voterMedal();
+    votes($this->member, 2);
+    EngagementMedalAward::query()->delete();
+    EngagementFact::query()->where('signal', 'medal.earned')->delete();
+    Bus::fake();
+
+    AwardMedalFromHistoryJob::start($medal->id);
+    AwardMedalFromHistoryJob::start($medal->id);
+    [$earlier, $later] = Bus::dispatched(AwardMedalFromHistoryJob::class)->values()->all();
+
+    $earlier->handle(app(AwardMedalsAction::class));
+
+    expect(EngagementMedalAward::query()->exists())->toBeFalse();
+
+    $later->handle(app(AwardMedalsAction::class));
+
+    expect(EngagementMedalAward::query()->sole()->source)->toBe(EngagementMedalAward::FROM_HISTORY);
+});
+
+it('reads the signals of the medals it can, past one it cannot', function () {
+    voterMedal(['key' => 'kept-voter', 'condition' => ['match' => 'all', 'rows' => [['signal' => 'comment.kept', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']]]]]);
+    $broken = voterMedal(['key' => 'broken']);
+    EngagementMedal::query()->whereKey($broken->id)->update(['condition' => json_encode(['rows' => [['signal' => 'vote.cast', 'count' => 'sum', 'op' => 'gte', 'value' => 2]]])]);
+    Cache::forget(EngagementMedal::SIGNALS_KEY);
+
+    expect(EngagementMedal::signals())->toBe(['comment.kept']);
+});
 
 it('looks at the member other medals past one that cannot be read', function () {
     voterMedal(['key' => 'first-voter', 'condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'first', 'op' => 'gte', 'value' => 1]]]]);

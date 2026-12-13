@@ -93,6 +93,36 @@ it('keeps the row tiers climb to a way of counting that can climb', function () 
         ->assertSet('condition.rows.0.count', 'first');
 });
 
+it('keeps the row tiers climb at least each tier’s threshold, and a signal counted only whether there is one said why it cannot be that row', function () {
+    // A row that said "exactly" before tiers were chosen.
+    Livewire::test(EngagementConditionEditor::class, ['tiers' => true, 'condition' => ['match' => 'all', 'rows' => [['signal' => 'level.reached', 'count' => 'best', 'op' => 'eq', 'value' => 3]]]])
+        ->assertSet('condition.rows.0.op', 'gte')
+        // Counted only whether there is one: it keeps that, and says why tiers cannot climb it.
+        ->call('pickSignal', 0, 'account.registered')
+        ->assertSet('condition.rows.0.count', 'first')
+        ->assertSee('Tiers climb this row’s threshold: count it a way that can climb', false)
+        // Another signal climbs again, as it can be counted.
+        ->call('pickSignal', 0, 'level.reached')
+        ->assertSet('condition.rows.0.count', 'best');
+});
+
+it('says a stored row of whether there is one as it reads: never, where it counts none', function () {
+    Livewire::test(EngagementConditionEditor::class, ['condition' => ['match' => 'all', 'rows' => [
+        ['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 1],
+        ['signal' => 'post.saved', 'count' => 'first', 'op' => 'lte', 'value' => 0],
+    ]]])->assertSeeHtml('<span class="rg-admin-condition__fixed">never</span>');
+
+    expect(EngagementConditionEditor::firstSays(['op' => 'lte', 'value' => 1, 'not' => false]))->toBe('either way')
+        ->and(EngagementConditionEditor::firstSays(['op' => 'eq', 'value' => 1, 'not' => true]))->toBe('happened');
+});
+
+it('stops reading members for an administrator who lost the right meanwhile', function () {
+    $editor = Livewire::test(EngagementConditionEditor::class);
+    auth()->user()->forceFill(['role' => 'moderator'])->save();
+
+    $editor->call('addRow')->assertForbidden();
+});
+
 it('is for administrators', function () {
     $this->actingAs(User::factory()->moderator()->create());
 

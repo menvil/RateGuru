@@ -321,6 +321,13 @@ final class EngagementMedalPage extends Page
         $query = app(EngagementConditionPreviewQuery::class);
         $now = CarbonImmutable::now();
 
+        // Out of its window, it gives nobody: who would have it is read once it opens.
+        if (! $medal->openAt($now)) {
+            return ['byHand' => false, 'rows' => [], 'error' => $medal->available_from !== null && $now->lessThan($medal->available_from)
+                ? 'Its window opens on '.$medal->available_from->format('j M Y').': switched on, it gives nobody until then.'
+                : 'Its window closed on '.$medal->available_to?->format('j M Y').': it gives nobody any more.'];
+        }
+
         // Held a minute for the medal as saved: a toast or an error drawing the tab again reads nothing again.
         return Cache::remember('engagement.medal_preview.'.$medal->id.'.'.md5(json_encode([$medal->condition, $medal->type, $medal->tiers->pluck('threshold')], JSON_THROW_ON_ERROR)), 60, fn (): array => $this->previewRows($medal, $query, $now));
     }
@@ -411,7 +418,9 @@ final class EngagementMedalPage extends Page
         $tiers = $this->data['type'] === EngagementMedal::TIERS;
         $rules = [
             'data.name' => ['required', 'string', 'max:40'],
-            'data.key' => ['required', 'string', 'max:40', 'regex:/\A[a-z0-9_-]+\z/'],
+            // A new key is never a number alone: a medal's address by its id, as Translation Center links it, would read
+            // as its key. One kept as it was stays, as a medal members have keeps its key.
+            'data.key' => ['required', 'string', 'max:40', 'regex:/\A[a-z0-9_-]+\z/', ...($this->data['key'] === $this->saved['key'] ? [] : ['not_regex:/\A[0-9]+\z/'])],
             'data.description' => ['nullable', 'string', 'max:160'],
             'data.collection' => ['nullable', 'string', 'in:'.implode(',', [...EngagementCollection::query()->pluck('key')->all(), ''])],
             'data.type' => ['required', 'in:once,tiers,repeat'],
@@ -432,6 +441,7 @@ final class EngagementMedalPage extends Page
             'data.name.required' => 'Give the medal a name.',
             'data.name.max' => 'A name is 40 characters at most.',
             'data.key.regex' => 'A key is a-z, 0-9, _ and -.',
+            'data.key.not_regex' => 'A key is not a number alone: it would read as another medal’s id.',
             'data.key.max' => 'A key is 40 characters at most.',
             'data.description.max' => 'A description is 160 characters at most.',
             'data.xp.*' => 'Enter a whole number from 0 to '.number_format(SaveEngagementMedalAction::MOST_XP).'.',

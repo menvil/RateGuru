@@ -165,14 +165,16 @@ final class EngagementMedalsPage extends Page
      * The collections in order, each with how many medals are in it and the medals that are earned by collecting it:
      * how many of its medals they ask for, against how many there are besides them.
      *
-     * @return list<array{id: int, key: string, medals: int, collectedBy: list<array{name: string, needs: int|null}>}>
+     * @return list<array{id: int, key: string, medals: int, collectedBy: list<array{name: string, excludes: bool, needs: int|null}>}>
      */
     private function collections(): array
     {
-        $medals = EngagementMedal::query()->get(['id', 'collection_id']);
+        $medals = EngagementMedal::query()->get(['id', 'collection_id', 'name', 'condition']);
+        // The medals with a condition, for every collection at once.
+        $conditioned = $medals->filter(fn (EngagementMedal $medal): bool => $medal->condition !== null);
 
-        return EngagementCollection::query()->orderBy('position')->orderBy('id')->get()->map(function (EngagementCollection $collection) use ($medals): array {
-            $counting = ManageCollectionsAction::countedBy($collection->key);
+        return EngagementCollection::query()->orderBy('position')->orderBy('id')->get()->map(function (EngagementCollection $collection) use ($medals, $conditioned): array {
+            $counting = ManageCollectionsAction::countedBy($collection->key, $conditioned);
             $inIt = $medals->where('collection_id', $collection->id)->whereNotIn('id', array_map(fn (array $each): int => $each['medal']->id, $counting))->count();
 
             return [
@@ -181,8 +183,10 @@ final class EngagementMedalsPage extends Page
                 'medals' => $inIt,
                 'collectedBy' => array_map(fn (array $each): array => [
                     'name' => $each['medal']->name,
+                    // A row of what must not be true keeps a member who collected it from the medal.
+                    'excludes' => (bool) ($each['row']['not'] ?? false),
                     // "Collecting N of them" only where the row asks for at least N, and the condition for all its rows.
-                    'needs' => ($each['row']['op'] ?? 'gte') === 'gte' && ($each['match'] === 'all' || count($each['medal']->condition['rows'] ?? []) === 1) ? (int) ($each['row']['value'] ?? 0) : null,
+                    'needs' => ! ($each['row']['not'] ?? false) && ($each['row']['op'] ?? 'gte') === 'gte' && ($each['match'] === 'all' || count($each['medal']->condition['rows'] ?? []) === 1) ? (int) ($each['row']['value'] ?? 0) : null,
                 ], $counting),
             ];
         })->all();

@@ -85,6 +85,30 @@ it('never deletes a collection a medal is earned by collecting, nor gives a new 
     expect($manage->create($admin, 'Summer')->key)->toBe('summer-2');
 });
 
+it('says a medal a collection keeps a member from is not given for collecting it, and refuses a condition counting one deleted meanwhile', function () {
+    $seasonal = app(ManageCollectionsAction::class)->create($this->admin, 'Seasonal');
+    $exclusion = ['match' => 'all', 'rows' => [
+        ['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']],
+        ['signal' => 'medal.earned', 'count' => 'count', 'op' => 'gte', 'value' => 2, 'period' => ['type' => 'all'], 'filters' => ['collection' => 'seasonal'], 'not' => true],
+    ]];
+    EngagementMedal::query()->where('key', 'game-on')->sole()->forceFill(['condition' => $exclusion])->save();
+
+    Livewire::test(EngagementMedalsPage::class)->call('openCollections')
+        ->assertSee('Game On is not given to a member who collected its medals.')
+        ->assertDontSee('Game On is earned by collecting');
+
+    // Its editor opened while Seasonal was there; deleted before it saves.
+    $editor = editMedal('first-words')->set('data.condition', $exclusion);
+    EngagementMedal::query()->where('key', 'game-on')->sole()->forceFill(['condition' => null])->save();
+    $seasonal->delete();
+
+    $editor->dispatch('save-engagement-medal')->assertHasErrors(['data.condition']);
+});
+
+it('refuses a medal key that is a number alone, read as another medal’s id', function () {
+    editMedal('game-on')->set('data.key', '42')->dispatch('save-engagement-medal')->assertHasErrors(['data.key' => 'not_regex']);
+});
+
 it('refuses a collection with no name', function () {
     Livewire::test(EngagementMedalsPage::class)->call('openCollections')->set('collectionName', '  ')->call('addCollection')->assertHasErrors(['collectionName']);
 });
@@ -216,6 +240,13 @@ it('previews who would have a medal switched on now, each tier of one in tiers',
         ->and($preview['rows'][0]['label'])->toBe('Bronze · 10');
 
     expect(Livewire::test(EngagementMedalPage::class, ['medal' => 'bug-hunter'])->set('tab', 'preview')->viewData('preview')['byHand'])->toBeTrue();
+
+    // Its window not open yet: it gives nobody until it is.
+    EngagementMedal::query()->where('key', 'voter')->update(['available_from' => now()->addDay()->startOfDay()]);
+    $closed = Livewire::test(EngagementMedalPage::class, ['medal' => 'voter'])->set('tab', 'preview')->viewData('preview');
+
+    expect($closed['rows'])->toBe([])
+        ->and($closed['error'])->toBe('Its window opens on '.now()->addDay()->format('j M Y').': switched on, it gives nobody until then.');
 });
 
 it('stores a medal picture the moment it is chosen, a tier its own, and releases one removed', function () {

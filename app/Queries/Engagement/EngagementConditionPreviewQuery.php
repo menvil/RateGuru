@@ -156,7 +156,7 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
             ->when($from !== null, fn (Builder $query) => $query->where('local_day', '>=', $from))
             ->when($to !== null, fn (Builder $query) => $query->where('local_day', '<=', $to))
             ->where(function (Builder $query) use ($row): void {
-                foreach ($row->filters as $key => $value) {
+                foreach (EngagementConditionQuery::filtersInDatabase($row) as $key => $value) {
                     $query->where('filters->'.$key, $value);
                 }
             });

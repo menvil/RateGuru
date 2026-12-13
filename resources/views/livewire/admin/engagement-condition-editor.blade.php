@@ -40,7 +40,8 @@
                 $path = 'condition.rows.'.$index;
                 $id = 'rg-admin-condition-'.$index;
             @endphp
-            <li class="rg-admin-condition__row {{ $row['not'] ? 'rg-admin-condition__row--not' : '' }}" wire:key="condition-row-{{ $index }}">
+            {{-- Keyed by whether it counts a share too: its threshold's bounds are drawn anew when that changes. --}}
+            <li class="rg-admin-condition__row {{ $row['not'] ? 'rg-admin-condition__row--not' : '' }}" wire:key="condition-row-{{ $index }}-{{ $share ? 'share' : 'count' }}">
                 <span class="rg-admin-condition__index" aria-hidden="true">{{ $row['not'] ? 'Not' : $index + 1 }}</span>
 
                 <div class="rg-admin-condition__line">
@@ -64,7 +65,10 @@
                     </select>
 
                     @if ($first)
-                        <span class="rg-admin-condition__fixed">{{ $row['not'] ? 'happened' : 'at least once' }}</span>
+                        <span class="rg-admin-condition__fixed">{{ EngagementConditionEditor::firstSays($row) }}</span>
+                    @elseif ($isTierRow)
+                        {{-- Tiers climb: a member past Silver's threshold is past Bronze's. --}}
+                        <span class="rg-admin-condition__fixed">at least each tier’s threshold</span>
                     @else
                         <label class="rg-admin-sr-only" for="{{ $id }}-op">Comparison of row {{ $index + 1 }}</label>
                         <select id="{{ $id }}-op" class="rg-admin-condition__select rg-admin-condition__select--narrow" wire:model.live="{{ $path }}.op">
@@ -73,15 +77,11 @@
                             <option value="lte">at most</option>
                         </select>
 
-                        @if ($isTierRow)
-                            <span class="rg-admin-condition__fixed">each tier’s threshold</span>
-                        @else
-                            <x-admin.ui.number-stepper hide-label :label="'Threshold of row '.($index + 1)" :id="$id.'-value'" :value="$row['value']" :min="0" :max="$share ? 100 : 1000000" wire:model.live.debounce.400ms="{{ $path }}.value">
-                                @if ($share)
-                                    <x-slot:unit>%</x-slot:unit>
-                                @endif
-                            </x-admin.ui.number-stepper>
-                        @endif
+                        <x-admin.ui.number-stepper hide-label :label="'Threshold of row '.($index + 1)" :id="$id.'-value'" :value="$row['value']" :min="0" :max="$share ? 100 : 1000000" wire:model.live.debounce.400ms="{{ $path }}.value">
+                            @if ($share)
+                                <x-slot:unit>%</x-slot:unit>
+                            @endif
+                        </x-admin.ui.number-stepper>
                     @endif
 
                     <label class="rg-admin-sr-only" for="{{ $id }}-period">Period of row {{ $index + 1 }}</label>

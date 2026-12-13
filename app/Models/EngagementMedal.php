@@ -112,7 +112,7 @@ class EngagementMedal extends Model
         }
 
         if ($this->type === self::TIERS && ! self::takesTiers($condition)) {
-            throw new InvalidArgumentException('A medal in tiers counts its first row a way a threshold can climb: not whether there is one at all.');
+            throw new InvalidArgumentException('A medal in tiers counts its first row a way a threshold can climb — not whether there is one at all — and at least its threshold.');
         }
     }
 
@@ -124,7 +124,17 @@ class EngagementMedal extends Model
     public static function signals(): array
     {
         return Cache::remember(self::SIGNALS_KEY, 300, fn (): array => self::query()->where('status', self::ACTIVE)->get()
-            ->flatMap(fn (self $medal): array => $medal->readsSignals())->unique()->values()->all());
+            ->flatMap(function (self $medal): array {
+                // A medal the engine cannot read is reported and passed over: the others' signals still count, and no
+                // member's fact waits on it.
+                try {
+                    return $medal->readsSignals();
+                } catch (InvalidArgumentException $exception) {
+                    report($exception);
+
+                    return [];
+                }
+            })->unique()->values()->all());
     }
 
     private function onlyTextsOrPictureChanged(): bool
@@ -193,12 +203,15 @@ class EngagementMedal extends Model
         return new EngagementCondition($condition->match, $rows);
     }
 
-    /** Whether the first row of what must be true counts a way tiers can climb: anything but whether there is one. */
+    /**
+     * Whether the first row of what must be true counts a way tiers can climb: anything but whether there is one, at
+     * least its threshold — a member who reached Silver's has reached Bronze's.
+     */
     public static function takesTiers(EngagementCondition $condition): bool
     {
         foreach ($condition->rows as $row) {
             if (! $row->not) {
-                return $row->count !== EngagementCount::First;
+                return $row->count !== EngagementCount::First && $row->op === 'gte';
             }
         }
 

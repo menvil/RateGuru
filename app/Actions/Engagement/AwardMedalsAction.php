@@ -74,26 +74,58 @@ final class AwardMedalsAction
     private array $had = [];
 
     /**
-     * Gives a member a medal, a tier or a period of it, unless they have it — taken back or not — and records the
-     * fact of it.
+     * Gives a member a medal, a tier or a period of it, unless they have it — taken back or not — and writes the fact
+     * of it with the award: one is never there without the other.
      *
      * @return bool whether it was given now
      */
     public function give(User $user, EngagementMedal $medal, int $tier, string $period, CarbonImmutable $now, string $source, ?User $by = null, ?string $reason = null): bool
     {
         return DB::transaction(function () use ($user, $medal, $tier, $period, $now, $source, $by, $reason): bool {
-            // The medal as it is now, held while it is given: its key — which the fact names it by — cannot change
-            // under the award, as its editor changes it only while nobody has it.
-            $current = EngagementMedal::query()->whereKey($medal->id)->sharedLock()->first();
+            // The member as they are now, held while the medal is given: an account deleted meanwhile gets none back.
+            $holder = User::query()->whereKey($user->id)->sharedLock()->first();
 
-            if ($current === null) {
+            if ($holder === null || $holder->role !== UserRole::User || $holder->anonymized_at !== null) {
                 return false;
             }
 
-            $current->setRelation('tiers', $medal->tiers)->setRelation('collection', $medal->collection);
+            // The medal as it is now, held while it is given: its key — which the fact names it by — cannot change
+            // under the award, as its editor changes it only while nobody has it.
+            $current = EngagementMedal::query()->with(['tiers', 'collection'])->whereKey($medal->id)->sharedLock()->first();
 
-            return $this->giveLocked($user, $current, $tier, $period, $now, $source, $by, $reason);
+            if ($current === null || ! self::fits($current, $tier, $period)) {
+                return false;
+            }
+
+            // A medal earned by its condition is given as it was judged: one whose condition, tiers or way of being
+            // given changed since, switched off or out of its window, is judged again on the next look.
+            if (in_array($source, [EngagementMedalAward::BY_RULE, EngagementMedalAward::FROM_HISTORY], true)
+                && ($current->status !== EngagementMedal::ACTIVE || ! $current->openAt($now) || ! self::judgedAlike($medal, $current))) {
+                return false;
+            }
+
+            return $this->giveLocked($holder, $current, $tier, $period, $now, $source, $by, $reason);
         });
+    }
+
+    /** Whether a slot is one of the medal's: a tier of one in tiers, a week or month of a repeated one, or the one award. */
+    private static function fits(EngagementMedal $medal, int $tier, string $period): bool
+    {
+        return match ($medal->type) {
+            EngagementMedal::TIERS => $period === '' && $medal->tiers->contains('position', $tier),
+            EngagementMedal::REPEAT => $tier === 0 && $period !== '',
+            default => $tier === 0 && $period === '',
+        };
+    }
+
+    /** Whether a medal is still what it was when a member was judged against it: its condition, tiers and way of being given. */
+    private static function judgedAlike(EngagementMedal $judged, EngagementMedal $current): bool
+    {
+        $thresholds = fn (EngagementMedal $medal): array => $medal->tiers->map(fn ($tier): array => [(int) $tier->position, (int) $tier->threshold])->sortBy(0)->values()->all();
+
+        return $judged->type === $current->type && $judged->repeat === $current->repeat
+            && $judged->condition == $current->condition
+            && $thresholds($judged) === $thresholds($current);
     }
 
     private function giveLocked(User $user, EngagementMedal $medal, int $tier, string $period, CarbonImmutable $now, string $source, ?User $by, ?string $reason): bool
@@ -117,7 +149,9 @@ final class AwardMedalsAction
             $xp = $tier > 0 ? ($medal->tiers->firstWhere('position', $tier)->xp ?? $medal->xp) : $medal->xp;
             $filters = $medal->collection === null ? [] : [EngagementFilter::Collection->value => $medal->collection->key];
 
-            $this->facts->record($user, EngagementSignal::MedalEarned, $subject, $now, $xp, $filters);
+            // In the award's transaction: a fact that cannot be written takes the award back with it, so a later look
+            // gives both.
+            $this->facts->forMember($user, EngagementSignal::MedalEarned, $subject, $now, $xp, $filters);
             $this->had[self::slot($medal->id, $tier, $period)] = true;
         }
 

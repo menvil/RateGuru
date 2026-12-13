@@ -235,7 +235,9 @@ JSON shape:
   the row names (`sample`): 85% of 100 rounds is not met by 9 of 10.
 - **One play at a time** (`per_play`): a game's signals can be counted within one play, the play that decides the
   row counting — the most for "at least", the fewest for "at most", one that matches for "exactly". Ten times
-  against the crowd in one game is a crowd round that came out wrong, ten times in one play.
+  against the crowd in one game is a crowd round that came out wrong, ten times in one play. Every play of the row's
+  kind counts — its game and days, and its other details but the outcome — one none of whose rounds came out so
+  counting none: "no wrong answer in a game" is met by a game played all right, and never without a game played.
 - **All or any** (`match`), and rows of what must not be true (`not`): a condition is met when all its other rows
   are, or any one, and none of these — one that cannot be judged yet holds the condition back. A condition has 1 to
   10 rows, one of what must be true at least.
@@ -258,12 +260,13 @@ A medal is a memory: a condition on the member's facts (see Conditions), given w
 happens after, unless an administrator takes it back by hand.
 
 - **Kinds** (`engagement_medals.type`): given **once**; in **tiers** (`engagement_medal_tiers`), each reached at its
-  own threshold of the condition's first row of what must be true, lowest first — a tier not reached leaves the
-  ones above it, and a medal in tiers needs all its rows; or **again** each week (`2026-w50`) or month (`2026-12`)
-  of the member's own.
+  own threshold of the condition's first row of what must be true, at least it, lowest first — a tier not reached
+  leaves the ones above it, and a medal in tiers needs all its rows; or **again** each week (`2026-w50`) or month
+  (`2026-12`) of the member's own.
 - **Kept valid:** a medal is saved only with a key a fact can name it by (a-z, 0-9, `_`, `-`; never changed once
-  given), a kind and period the engine knows and a condition it can read. One that cannot be read all the same —
-  an older or hand-edited row — is reported, and the member's other medals still looked at.
+  given, and never a number alone, which an address would read as an id), a kind and period the engine knows, and a
+  condition it can read whose collections there are. One that cannot be read all the same — an older or hand-edited
+  row — is reported, and the member's other medals still looked at, and the signals the others read still counted.
 - **Availability:** only an active medal is given, and one with a window (`available_from`, `available_to`) only
   within it. A hidden medal is given as any other; it is the showcase that hides it until earned.
 - **Collections** (`engagement_collections`) group medals for a profile; the collection is the detail
@@ -271,14 +274,17 @@ happens after, unless an administrator takes it back by hand.
 - **Awards** (`engagement_medal_awards`): one row a member and medal, tier or period, saying how it came —
   `rule`, `history` or `manual` — who gave it by hand and why, when the member was told, and when, by whom and why
   it was taken back. Each award is a fact, `medal.earned`, whose value is the medal's XP (a tier's own where it has
-  one), so the XP rule for it gives that — in an XP group of its own, `medals`, never capped and never taking from
-  the day's actions.
+  one), written with the award — neither is there without the other — so the XP rule for it gives that, in an XP
+  group of its own, `medals`, never capped and never taking from the day's actions. An award is given with the member
+  and the medal held as they are now: never to an account deleted meanwhile, only a tier or period the medal has,
+  and — by its condition — only while the medal is as the member was judged against.
 - **When:** a member's new fact of a signal an active medal reads queues the same job as XP
   (`EvaluateEngagementJob`); once their facts are all looked at for XP, their medals are checked
   (`AwardMedalsAction`): what they have is read once, and only what they do not have yet is checked.
 - **From history:** switching a medal on (`ManageMedalsAction::activate()`) gives it in the background to the
-  members whose facts already earn it (`AwardMedalFromHistoryJob`, a few hundred members a run), marked `history`
-  and not told one by one.
+  members whose facts already earn it (`AwardMedalFromHistoryJob`, a few hundred members a run) — every member, where
+  one with no fact of its signals meets it; after that, a member is looked at as a fact of theirs comes — marked
+  `history` and not told one by one. A run asked for again stops the one before at its next batch.
 - **Given by hand only:** a medal with no condition is never given by the engine nor from history; an
   administrator gives it. Not a medal in tiers, which climbs a condition.
 - **Texts:** a medal's name and description are English; their translations (`name_translations`,
@@ -291,8 +297,9 @@ happens after, unless an administrator takes it back by hand.
   as drafts, for an administrator to read and switch on. The ones that need leaderboards, quests or referrals come
   with those.
 - **Editing** (`SaveEngagementMedalAction`, from Engagement → Medals): a medal members have keeps its key and how it
-  is given. Saving one as active, or changing the condition or the tiers of one already active, gives it from history
-  in the background; nobody loses a medal. One whose condition reads a signal not recorded yet stays a draft.
+  is given. Every save of an active one gives it from history in the background, so a save that changed nothing asks
+  again where asking failed before; nobody loses a medal. One whose condition reads a signal not recorded yet stays a
+  draft.
 - **By hand:** an administrator can give a member a medal, or a tier of one — a repeated one in the member's own
   week or month — and take one back, each with why, five characters at least. Never to staff, a Persona or a
   deleted account. Taken back, its fact goes and its XP with it, and its condition never gives it again.

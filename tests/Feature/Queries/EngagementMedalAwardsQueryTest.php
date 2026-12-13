@@ -35,3 +35,19 @@ it('counts the members who have each medal and each tier, in one read each, a me
         ->and($byMedal)->toEqualCanonicalizing([$voter->id => 2, $once->id => 1])
         ->and(app(EngagementMedalAwardsQuery::class)->membersByTier($voter->id))->toBe([1 => 2, 2 => 1]);
 });
+
+it('counts only the accounts still members’, as the share of members is of them', function () {
+    $voter = EngagementMedal::query()->where('key', 'voter')->sole();
+    [$member, $promoted, $deleted] = User::factory()->count(3)->create()->all();
+
+    foreach ([$member, $promoted, $deleted] as $holder) {
+        medalAward($holder, $voter, 1);
+    }
+
+    $promoted->forceFill(['role' => 'moderator'])->save();
+    $deleted->forceFill(['anonymized_at' => now()])->save();
+
+    expect(app(EngagementMedalAwardsQuery::class)->membersByMedal())->toBe([$voter->id => 1])
+        ->and(app(EngagementMedalAwardsQuery::class)->membersOf($voter->id))->toBe(1)
+        ->and(app(EngagementMedalAwardsQuery::class)->membersByTier($voter->id))->toBe([1 => 1]);
+});

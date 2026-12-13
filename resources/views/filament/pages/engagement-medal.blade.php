@@ -23,8 +23,8 @@
 <div
     class="rg-admin rg-admin-screen"
     x-data
-    x-effect="$store.adminEditor.changes = rgAdminEditorChanges($wire.data, $wire.saved)"
-    x-on:beforeunload.window="if (rgAdminEditorChanges($wire.data, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
+    x-effect="$store.adminEditor.changes = rgAdminEditorListChanges($wire.data, $wire.saved)"
+    x-on:beforeunload.window="if (rgAdminEditorListChanges($wire.data, $wire.saved) > 0) { $event.preventDefault(); $event.returnValue = '' }"
 >
     @include('filament.pages.editor.script')
 

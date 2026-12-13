@@ -2,6 +2,7 @@
 
 namespace App\Support\Engagement\Conditions;
 
+use App\Enums\EngagementCount;
 use App\Enums\EngagementSignalStatus;
 use InvalidArgumentException;
 
@@ -69,6 +70,20 @@ final readonly class EngagementCondition
         }
 
         return false;
+    }
+
+    /**
+     * Whether a member with no fact of its signals meets it: every row of what must be true — or one, of any — met by
+     * nothing counted, as "at most 1 vote" is. A share is judged on facts only, and a row of one play needs a play.
+     */
+    public function metWithoutFacts(): bool
+    {
+        $nothing = fn (ConditionRow $row): bool => ! $row->perPlay && $row->count !== EngagementCount::Accuracy && $row->meets(0);
+        $positive = array_values(array_filter($this->rows, fn (ConditionRow $row): bool => ! $row->not));
+
+        return $this->match === self::ANY
+            ? array_filter($positive, $nothing) !== []
+            : $positive !== [] && array_filter($positive, $nothing) === $positive;
     }
 
     /** @return array{match: string, rows: list<array<string, mixed>>} */

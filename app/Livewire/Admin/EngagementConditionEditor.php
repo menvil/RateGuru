@@ -73,9 +73,13 @@ class EngagementConditionEditor extends Component
         $this->condition = self::normalized($this->condition);
     }
 
-    /** The screen's condition as the editor holds it, whatever the screen handed over. */
+    /**
+     * The screen's condition as the editor holds it, whatever the screen handed over — for an administrator still
+     * allowed to: what members it takes in is read on every request.
+     */
     public function hydrate(): void
     {
+        Gate::authorize('manage-engagement');
         $this->condition = self::normalized($this->condition);
     }
 
@@ -172,6 +176,12 @@ class EngagementConditionEditor extends Component
     {
         $errors = [];
         $parsed = null;
+        $tierRow = $this->tiers ? $this->tierRow() : null;
+
+        // The row tiers climb counts at least each tier's threshold, whatever it said before tiers were chosen.
+        if ($tierRow !== null) {
+            $this->condition['rows'][$tierRow] = self::counting($this->condition['rows'][$tierRow], true);
+        }
 
         foreach ($this->condition['rows'] as $index => $row) {
             try {
@@ -180,8 +190,6 @@ class EngagementConditionEditor extends Component
                 $errors[$index] = $exception->getMessage();
             }
         }
-
-        $tierRow = $this->tiers ? $this->tierRow() : null;
 
         if ($tierRow !== null && $this->condition['rows'][$tierRow]['count'] === EngagementCount::First->value) {
             $errors[$tierRow] = 'Tiers climb this row’s threshold: count it a way that can climb, not whether there is one at all.';
@@ -320,9 +328,16 @@ class EngagementConditionEditor extends Component
      */
     private static function counting(array $row, bool $tierRow = false): array
     {
-        // The row tiers climb: a threshold to climb, never whether there is one at all.
-        if ($tierRow && $row['count'] === EngagementCount::First->value) {
-            $row['count'] = EngagementCount::Count->value;
+        // The row tiers climb: at least a threshold, counted a way the signal can climb — never whether there is one at
+        // all. A signal counted no other way keeps it, and the row says why it cannot be the one tiers climb.
+        if ($tierRow) {
+            $climbing = array_values(array_filter(EngagementSignal::tryFrom((string) $row['signal'])?->counts() ?? [], fn (EngagementCount $count): bool => $count !== EngagementCount::First));
+
+            if ($row['count'] === EngagementCount::First->value && $climbing !== []) {
+                $row['count'] = $climbing[0]->value;
+            }
+
+            $row['op'] = 'gte';
         }
 
         if ($row['count'] === EngagementCount::First->value) {
@@ -338,6 +353,28 @@ class EngagementConditionEditor extends Component
         }
 
         return $row;
+    }
+
+    /**
+     * What a row of whether there is one says, as its comparison reads: at least once, never — as a stored row may
+     * say — or either way.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    public static function firstSays(array $row): string
+    {
+        $value = (int) $row['value'];
+        $meets = fn (int $counted): bool => match ((string) $row['op']) {
+            'eq' => $counted === $value,
+            'lte' => $counted <= $value,
+            default => $counted >= $value,
+        };
+
+        return match (true) {
+            $meets(1) && ! $meets(0) => $row['not'] ? 'happened' : 'at least once',
+            $meets(0) && ! $meets(1) => $row['not'] ? 'never happened' : 'never',
+            default => 'either way',
+        };
     }
 
     /** The index of the row tiers climb: the first of what must be true. */

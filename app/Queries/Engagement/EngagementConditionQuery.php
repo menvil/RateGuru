@@ -3,6 +3,7 @@
 namespace App\Queries\Engagement;
 
 use App\Enums\EngagementCount;
+use App\Enums\EngagementFilter;
 use App\Models\EngagementFact;
 use App\Models\User;
 use App\Support\Engagement\Conditions\ConditionRow;
@@ -98,7 +99,7 @@ final class EngagementConditionQuery
             ->when($from !== null, fn ($query) => $query->where('local_day', '>=', $from))
             ->when($to !== null, fn ($query) => $query->where('local_day', '<=', $to));
 
-        foreach ($row->filters as $key => $value) {
+        foreach (self::filtersInDatabase($row) as $key => $value) {
             $query->where('filters->'.$key, $value);
         }
 
@@ -127,10 +128,22 @@ final class EngagementConditionQuery
     }
 
     /**
+     * The details a row is narrowed by in the database: all of them — or, counted within one play at a time, only its
+     * game, so a play of the row's kind whose facts none came out as the row asks is still a play, counting none ("a
+     * game with no wrong answer"). The preview narrows by the same.
+     *
+     * @return array<string, string>
+     */
+    public static function filtersInDatabase(ConditionRow $row): array
+    {
+        return $row->perPlay ? array_intersect_key($row->filters, [EngagementFilter::Game->value => true]) : $row->filters;
+    }
+
+    /**
      * What a row counts from one member's facts of its signal over its days, narrowed by its details: null where it
      * cannot be judged yet — accuracy on too few facts.
      *
-     * @param  Collection<int, EngagementFact>  $facts
+     * @param  Collection<int, EngagementFact>  $facts  narrowed as filtersInDatabase() says
      */
     public static function fromFacts(ConditionRow $row, Collection $facts): ?int
     {
@@ -139,15 +152,19 @@ final class EngagementConditionQuery
         }
 
         // Within one play at a time: the play that decides the row counts — the most for "at least", the fewest for
-        // "at most", one that matches for "exactly".
+        // "at most", one that matches for "exactly" — each counting its facts of the row's details. A play with facts of
+        // all of them but the outcome — crowd rounds, for "no wrong crowd round" — counts none where none came out so.
         $counts = $facts
             ->groupBy(fn (EngagementFact $fact): string => preg_match('/\A((?:attempt|duel):\d+)/', $fact->subject, $match) === 1 ? $match[1] : $fact->subject)
-            ->map(fn (Collection $play): ?int => self::counted($row, $play))
+            ->filter(fn (Collection $play): bool => $play->contains(fn (EngagementFact $fact): bool => self::narrowed($row, $fact, except: EngagementFilter::Outcome->value)))
+            ->map(fn (Collection $play): ?int => self::counted($row, $play->filter(fn (EngagementFact $fact): bool => self::narrowed($row, $fact))->values()))
             ->filter(fn (?int $count): bool => $count !== null)
             ->values();
 
+        // No play of the row's kind: no play meets it, "at most" and "exactly" included — a figure the row's comparison
+        // never meets, so a row of what must not be true is not either.
         if ($counts->isEmpty()) {
-            return $row->count === EngagementCount::Accuracy ? null : 0;
+            return $row->count === EngagementCount::Accuracy ? null : ($row->op === 'gte' ? $row->value - 1 : $row->value + 1);
         }
 
         return match ($row->op) {
@@ -155,6 +172,18 @@ final class EngagementConditionQuery
             'eq' => $counts->contains($row->value) ? $row->value : (int) $counts->max(),
             default => (int) $counts->max(),
         };
+    }
+
+    /** Whether a fact carries every detail the row is narrowed by, but the one left out. */
+    private static function narrowed(ConditionRow $row, EngagementFact $fact, ?string $except = null): bool
+    {
+        foreach ($row->filters as $key => $value) {
+            if ($key !== $except && (string) ($fact->filters[$key] ?? '') !== $value) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /** @param  Collection<int, EngagementFact>  $facts */

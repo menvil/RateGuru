@@ -41,12 +41,15 @@ final class ManageMedalsAction
      */
     public function create(User $admin): EngagementMedal
     {
-        DB::transaction(fn () => $this->lockAdministrator($admin));
-
-        // Two made at once take the next number each: a key taken meanwhile is tried past.
+        // Two made at once take the next number each: a key taken meanwhile is tried past, the administrator read again
+        // under lock each time, in the transaction that writes it.
         for ($attempt = 0; ; $attempt++) {
             try {
-                return DB::transaction(fn (): EngagementMedal => $this->createDraft($attempt));
+                return DB::transaction(function () use ($admin, $attempt): EngagementMedal {
+                    $this->lockAdministrator($admin);
+
+                    return $this->createDraft($attempt);
+                });
             } catch (UniqueConstraintViolationException $exception) {
                 if ($attempt >= 5) {
                     throw $exception;
@@ -83,7 +86,7 @@ final class ManageMedalsAction
             $medal->forceFill(['status' => EngagementMedal::ACTIVE])->save();
         });
 
-        AwardMedalFromHistoryJob::dispatch((int) $medal->id)->afterCommit();
+        AwardMedalFromHistoryJob::start((int) $medal->id);
     }
 
     /** Gives a member a medal, or a tier of one, by hand, with why: a member, not staff nor a deleted account. */
@@ -99,15 +102,18 @@ final class ManageMedalsAction
                 throw CannotManageEngagementException::because('Medals are given to members.');
             }
 
-            if ($medal->type === EngagementMedal::TIERS ? $medal->tiers()->where('position', $tier)->doesntExist() : $tier !== 0) {
+            // The medal as it is now, held while it is given: how it is given decides the tier or period it goes as.
+            $current = EngagementMedal::query()->whereKey($medal->id)->sharedLock()->first() ?? throw CannotManageEngagementException::because('This medal was deleted meanwhile.');
+
+            if ($current->type === EngagementMedal::TIERS ? $current->tiers()->where('position', $tier)->doesntExist() : $tier !== 0) {
                 throw new InvalidArgumentException('That tier is not the medal\'s.');
             }
 
             $now = CarbonImmutable::now();
             // The member's own week or month, as their condition would give it.
-            $period = $medal->type === EngagementMedal::REPEAT ? AwardMedalsAction::period($medal, EngagementDay::forUser($recipient, $now)) : '';
+            $period = $current->type === EngagementMedal::REPEAT ? AwardMedalsAction::period($current, EngagementDay::forUser($recipient, $now)) : '';
 
-            return $this->medals->give($recipient, $medal, $tier, $period, $now, EngagementMedalAward::BY_HAND, $locked, trim($reason));
+            return $this->medals->give($recipient, $current, $tier, $period, $now, EngagementMedalAward::BY_HAND, $locked, trim($reason));
         });
     }
 
