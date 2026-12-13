@@ -41,15 +41,6 @@ beforeEach(function () {
     Http::preventStrayRequests();
 });
 
-/** The settings with keys, in this mode, as an administrator saves them. */
-function pushReady(PushMode $mode = PushMode::On): PushSetting
-{
-    $admin = User::factory()->admin()->create();
-    $settings = app(CreatePushKeysAction::class)->handle($admin, PushSetting::current()->lock_version);
-
-    return app(SetPushModeAction::class)->handle($admin, $mode, $settings->lock_version);
-}
-
 /** The public key a browser subscribes with now, as the page hands it over. */
 function pushKey(): string
 {

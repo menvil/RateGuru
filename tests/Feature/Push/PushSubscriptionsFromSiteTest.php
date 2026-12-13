@@ -5,7 +5,6 @@ use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\LinkPushSubscriptionsToAccountAction;
 use App\Actions\Push\MarkPushOpenedAction;
 use App\Actions\Push\SetPushChoicesAction;
-use App\Actions\Push\SetPushModeAction;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
 use App\Enums\PushKind;
@@ -34,20 +33,6 @@ use Livewire\Livewire;
  * chooses what this device gets.
  */
 
-function sitePush(PushMode $mode = PushMode::On): PushSetting
-{
-    $admin = User::factory()->admin()->create();
-    $settings = app(CreatePushKeysAction::class)->handle($admin, PushSetting::current()->lock_version);
-
-    return app(SetPushModeAction::class)->handle($admin, $mode, $settings->lock_version);
-}
-
-/** @return array{endpoint: string, keys: array{p256dh: string, auth: string}} */
-function browserPushSubscription(string $endpoint = 'https://fcm.googleapis.com/fcm/send/site-browser'): array
-{
-    return ['endpoint' => $endpoint, 'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))]];
-}
-
 function subscribeFromSite(array $subscription, array $extra = []): TestResponse
 {
     // A page's script sends the browser's cookies with it.
@@ -61,7 +46,7 @@ function subscribeFromSite(array $subscription, array $extra = []): TestResponse
 }
 
 it('keeps a guest\'s subscription with the browser it was made in, while web push is on', function () {
-    sitePush();
+    pushReady();
     $hash = asGuestBrowser();
     $sent = browserPushSubscription();
 
@@ -77,7 +62,7 @@ it('keeps a guest\'s subscription with the browser it was made in, while web pus
 });
 
 it('keeps no browser with a subscription when it doesn\'t let the site measure', function () {
-    sitePush();
+    pushReady();
     $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off');
 
     subscribeFromSite(browserPushSubscription())->assertOk();
@@ -88,10 +73,10 @@ it('keeps no browser with a subscription when it doesn\'t let the site measure',
 it('keeps nothing while web push is off, from a guest in the Test mode, with other keys, or at an unknown service', function () {
     subscribeFromSite(browserPushSubscription())->assertStatus(409);
 
-    sitePush(PushMode::Test);
+    pushReady(PushMode::Test);
     subscribeFromSite(browserPushSubscription())->assertStatus(409);
 
-    sitePush();
+    pushReady();
     subscribeFromSite(browserPushSubscription(), ['key' => Base64Url::encode(P256::generate()['public_raw'])])->assertStatus(409);
     subscribeFromSite(browserPushSubscription('https://push.example.com/abc'))->assertStatus(422);
     subscribeFromSite(['endpoint' => 'https://fcm.googleapis.com/x'])->assertStatus(422);
@@ -100,7 +85,7 @@ it('keeps nothing while web push is off, from a guest in the Test mode, with oth
 });
 
 it('hears a browser say it was seen, and turned notifications off, only with its own auth secret', function () {
-    sitePush();
+    pushReady();
     $sent = browserPushSubscription();
     subscribeFromSite($sent)->assertOk();
     $kept = PushSubscription::query()->sole();
@@ -145,7 +130,7 @@ it('ties a browser\'s subscriptions to the account signed in on it, and unties t
 });
 
 it('lets a device turn notifications off while nobody new may subscribe', function () {
-    sitePush();
+    pushReady();
     $sent = browserPushSubscription();
     $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
     PushSetting::query()->whereKey(1)->update(['mode' => PushMode::Off]);
@@ -161,7 +146,7 @@ it('lets a device turn notifications off while nobody new may subscribe', functi
 });
 
 it('shows a guest this device\'s choices once the browser says which subscription is its own, and keeps them', function () {
-    sitePush();
+    pushReady();
     $sent = browserPushSubscription();
     $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
 
@@ -194,7 +179,7 @@ it('shows a guest this device\'s choices once the browser says which subscriptio
 });
 
 it('carries a member\'s choice to every device they are signed in on, keeping each device\'s other choices', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $sent = browserPushSubscription();
     $phone = PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['rematch'], 'endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
@@ -210,7 +195,7 @@ it('carries a member\'s choice to every device they are signed in on, keeping ea
 });
 
 it('gives a device newly tied to a member the member\'s choices', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['rematch'], 'last_seen_at' => now()->subHour()]);
     $hash = asGuestBrowser();
@@ -226,7 +211,7 @@ it('offers the Notifications page in the menus only where notifications are offe
     $this->get('/notifications')->assertOk()->assertSee(__('push.settings.unavailable'));
     $this->get('/about')->assertOk()->assertDontSee('data-testid="sidebar-push-settings"', false);
 
-    sitePush();
+    pushReady();
 
     $this->get('/about')->assertOk()->assertSee('data-testid="sidebar-push-settings"', false);
     $this->get('/notifications')->assertOk()->assertDontSee(__('push.settings.unavailable'))->assertSee(__('push.settings.turn_on'));
@@ -234,7 +219,7 @@ it('offers the Notifications page in the menus only where notifications are offe
 });
 
 it('renews a subscription in place when its browser replaces it, on the old one\'s auth secret alone', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed');
@@ -258,7 +243,7 @@ it('renews a subscription in place when its browser replaces it, on the old one\
 });
 
 it('hands a renewed subscription\'s choices and pushes to the page\'s own subscription of the new address, and leads the session there', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-by-page');
@@ -283,7 +268,7 @@ it('hands a renewed subscription\'s choices and pushes to the page\'s own subscr
 });
 
 it('keeps an account within its devices when a browser\'s are tied to it on sign-in', function () {
-    sitePush();
+    pushReady();
     config(['push.subscriptions_per_account' => 2]);
     $member = User::factory()->create();
     $older = PushSubscription::factory()->create(['user_id' => $member->id, 'last_seen_at' => now()->subDays(3)]);
@@ -299,7 +284,7 @@ it('keeps an account within its devices when a browser\'s are tied to it on sign
 });
 
 it('unties a shared computer that lets the site measure nothing from its last person on sign-out, by what the session saw', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off');
     subscribeFromSite(browserPushSubscription())->assertOk();
@@ -318,7 +303,7 @@ it('unties a shared computer that lets the site measure nothing from its last pe
 });
 
 it('drops the browser from its subscriptions the moment it stops letting the site measure', function () {
-    sitePush();
+    pushReady();
     $hash = asGuestBrowser();
     $device = PushSubscription::factory()->create(['visitor_hash' => $hash]);
     $other = PushSubscription::factory()->create(['visitor_hash' => browserHashOf('AnotherBrowserToken000000000000000000001')]);
@@ -331,7 +316,7 @@ it('drops the browser from its subscriptions the moment it stops letting the sit
 });
 
 it('moves what was queued for a renewed subscription, and how many went unopened, to the new one', function () {
-    sitePush();
+    pushReady();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-again');
     $kept = PushSubscription::factory()->create(['unopened_in_row' => 3, 'last_sent_at' => now()->subDay(), 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
@@ -351,7 +336,7 @@ it('moves what was queued for a renewed subscription, and how many went unopened
 });
 
 it('changes nothing for the same renewal told twice', function () {
-    sitePush();
+    pushReady();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-twice');
     $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
@@ -366,7 +351,7 @@ it('changes nothing for the same renewal told twice', function () {
 });
 
 it('leaves the page\'s own subscription its member, choices and nobody else\'s pushes when a renewal reaches it', function () {
-    sitePush();
+    pushReady();
     [$first, $second] = User::factory()->count(2)->create()->all();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-to-a-member');
@@ -395,7 +380,7 @@ it('leaves the page\'s own subscription its member, choices and nobody else\'s p
 });
 
 it('keeps an account within its devices when a browser it signed in on says it was seen', function () {
-    sitePush();
+    pushReady();
     config(['push.subscriptions_per_account' => 1]);
     $member = User::factory()->create();
     $other = PushSubscription::factory()->create(['user_id' => $member->id, 'last_seen_at' => now()->subDay()]);
@@ -410,7 +395,7 @@ it('keeps an account within its devices when a browser it signed in on says it w
 });
 
 it('takes a renewal still being told for a subscription its push service already ended at the old address', function () {
-    sitePush();
+    pushReady();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-after-gone');
     $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth'], 'gone_at' => now(), 'gone_reason' => PushGoneReason::Service]);
@@ -425,7 +410,7 @@ it('takes a renewal still being told for a subscription its push service already
 });
 
 it('keeps a guest\'s choices made back to all on when a renewal reaches their page\'s subscription', function () {
-    sitePush();
+    pushReady();
     $old = browserPushSubscription();
     $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-to-all-on');
     $kept = PushSubscription::factory()->create(['kinds_off' => ['rematch'], 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
@@ -442,7 +427,7 @@ it('keeps a guest\'s choices made back to all on when a renewal reaches their pa
 });
 
 it('says a subscription seen is not found when its browser renewed it between being found and being locked', function () {
-    sitePush();
+    pushReady();
     $sent = browserPushSubscription();
     $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth'], 'last_seen_at' => now()->subDays(3)]);
     $moved = false;
@@ -461,7 +446,7 @@ it('says a subscription seen is not found when its browser renewed it between be
 });
 
 it('unties an ended subscription on sign-out, so a renewal brings it back to nobody, and ends it with new keys', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $old = browserPushSubscription();
     $kept = PushSubscription::factory()->create(['user_id' => $member->id, 'endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth'], 'gone_at' => now(), 'gone_reason' => PushGoneReason::Service]);
@@ -482,7 +467,7 @@ it('unties an ended subscription on sign-out, so a renewal brings it back to nob
 });
 
 it('gives a member\'s choices to their devices a renewal could still bring back, and pauses only this device once it is untied', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $here = PushSubscription::factory()->create(['user_id' => $member->id]);
     $ended = PushSubscription::factory()->create(['user_id' => $member->id, 'gone_at' => now(), 'gone_reason' => PushGoneReason::Service]);
@@ -501,7 +486,7 @@ it('gives a member\'s choices to their devices a renewal could still bring back,
 });
 
 it('tells the worker to try a renewal again later when its rows kept changing', function () {
-    sitePush();
+    pushReady();
     $old = browserPushSubscription();
     $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
     $members = User::factory()->count(3)->create()->modelKeys();
@@ -521,7 +506,7 @@ it('tells the worker to try a renewal again later when its rows kept changing', 
 });
 
 it('brings a device back untied when a guest subscribes on it after its member signed out', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $kept = PushSubscription::factory()->create(['user_id' => $member->id, 'last_seen_at' => now()]);
     $sent = browserPushSubscription();
@@ -535,7 +520,7 @@ it('brings a device back untied when a guest subscribes on it after its member s
 });
 
 it('keeps every push with the row its device had, however the old row is used again', function () {
-    sitePush();
+    pushReady();
     $old = browserPushSubscription();
     $first = browserPushSubscription('https://fcm.googleapis.com/fcm/send/first-renewal');
     $second = browserPushSubscription('https://fcm.googleapis.com/fcm/send/second-renewal');
@@ -576,7 +561,7 @@ it('keeps every push with the row its device had, however the old row is used ag
 });
 
 it('follows on sign-in and sign-out every renewal since the row the session remembers, never round in a circle', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $c = PushSubscription::factory()->create();
     $b = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $c->id]);
@@ -599,7 +584,7 @@ it('follows on sign-in and sign-out every renewal since the row the session reme
 });
 
 it('ties on sign-in the row a renewal moved the device to while the session\'s rows were being read', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $a = PushSubscription::factory()->create();
     $b = PushSubscription::factory()->create();
@@ -620,7 +605,7 @@ it('ties on sign-in the row a renewal moved the device to while the session\'s r
 });
 
 it('ties on sign-in the row a renewal moved the device to after it was found, before it was locked', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $model = PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['rematch'], 'choices_set_at' => now()]);
     $a = PushSubscription::factory()->create();
@@ -643,7 +628,7 @@ it('ties on sign-in the row a renewal moved the device to after it was found, be
 });
 
 it('ties nothing on sign-in for a row ended other than by a renewal', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $retired = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced]);
     $off = PushSubscription::factory()->create(['gone_at' => now(), 'gone_reason' => PushGoneReason::Unsubscribed]);
@@ -655,7 +640,7 @@ it('ties nothing on sign-in for a row ended other than by a renewal', function (
 });
 
 it('never follows on sign-out a link from a row brought back into use since', function () {
-    sitePush();
+    pushReady();
     $member = User::factory()->create();
     $stale = PushSubscription::factory()->create(['user_id' => $member->id]);
     $sent = browserPushSubscription();

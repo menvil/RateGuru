@@ -8,8 +8,6 @@ use App\Models\PushDelivery;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
-use App\Support\Push\Base64Url;
-use App\Support\Push\P256;
 use Illuminate\Support\Facades\Http;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -24,15 +22,6 @@ beforeEach(function () {
     bindFakeHostResolver(['fcm.googleapis.com' => ['142.250.74.42']]);
     Http::preventStrayRequests();
 });
-
-function browserSubscription(): array
-{
-    return [
-        'endpoint' => 'https://fcm.googleapis.com/fcm/send/admin:'.str_repeat('a', 120),
-        'expirationTime' => null,
-        'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))],
-    ];
-}
 
 it('opens for an active administrator only', function () {
     $this->actingAs(User::factory()->admin()->create())->get(PushNotificationsPage::getUrl())->assertOk()->assertSee('Create keys');
@@ -59,7 +48,7 @@ it('subscribes this browser and sends a test to every device of the administrato
     $page = Livewire::actingAs($admin)->test(PushNotificationsPage::class)->call('createKeys')->call('setMode', 'test');
     Http::fake(['https://fcm.googleapis.com/*' => Http::response('', 201)]);
 
-    $page->call('subscribeBrowser', browserSubscription(), 'Europe/Kiev', false, PushSetting::current()->vapid_public_key)->assertDispatched('rg-admin-toast', message: 'This browser is subscribed');
+    $page->call('subscribeBrowser', browserPushSubscription('https://fcm.googleapis.com/fcm/send/admin:'.str_repeat('a', 120)), 'Europe/Kiev', false, PushSetting::current()->vapid_public_key)->assertDispatched('rg-admin-toast', message: 'This browser is subscribed');
 
     $subscription = PushSubscription::query()->sole();
 
@@ -80,7 +69,7 @@ it('subscribes this browser and sends a test to every device of the administrato
 it('refuses a browser whose push service is not one notifications are sent to', function () {
     $page = Livewire::actingAs(User::factory()->admin()->create())->test(PushNotificationsPage::class)->call('createKeys')->call('setMode', 'test');
 
-    $page->call('subscribeBrowser', [...browserSubscription(), 'endpoint' => 'https://push.example.com/abc'], 'UTC', false, PushSetting::current()->vapid_public_key)
+    $page->call('subscribeBrowser', [...browserPushSubscription('https://fcm.googleapis.com/fcm/send/admin:'.str_repeat('a', 120)), 'endpoint' => 'https://push.example.com/abc'], 'UTC', false, PushSetting::current()->vapid_public_key)
         ->assertDispatched('rg-admin-toast', tone: 'danger');
 
     expect(PushSubscription::query()->count())->toBe(0);
