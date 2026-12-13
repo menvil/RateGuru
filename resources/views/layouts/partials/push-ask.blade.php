@@ -49,7 +49,7 @@
         </div>
         <div class="mt-3 flex justify-end gap-2" x-show="! done">
             <template x-if="! how">
-                <x-ui.button variant="secondary" size="sm" x-on:click="notNow()">{{ __('push.ask.not_now') }}</x-ui.button>
+                <x-ui.button variant="secondary" size="sm" x-on:click="notNow()" data-testid="push-ask-not-now">{{ __('push.ask.not_now') }}</x-ui.button>
             </template>
             <template x-if="variant !== 'ios'">
                 <x-ui.button size="sm" x-on:click="notify()" x-bind:disabled="busy" data-testid="push-ask-notify">{{ __('push.ask.notify') }}</x-ui.button>
