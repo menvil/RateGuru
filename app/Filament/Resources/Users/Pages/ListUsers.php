@@ -220,6 +220,7 @@ final class ListUsers extends Page
             'trust' => ModerationListFormat::trust($person),
             'posts' => (int) $person->posts_count,
             'postVotes' => (int) $person->getAttribute('post_votes_count'),
+            'answers' => (int) $person->getAttribute('rating_votes_count'),
             'comments' => (int) $person->getAttribute('comments_count'),
             'commentVotes' => (int) $person->getAttribute('comment_votes_count'),
             'reportsFiled' => (int) $person->getAttribute('reports_filed_count'),

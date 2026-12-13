@@ -61,7 +61,7 @@ final class ModerationUsersQuery implements RawSqlPersistenceBoundary, StablePag
                 'credited_visit_country' => $credited('country'),
                 'credited_visit_city' => $credited('city'),
             ])
-            ->withCount(['posts', 'comments', 'postVotes', 'commentVotes', 'filedReports as reports_filed_count'])
+            ->withCount(['posts', 'comments', 'postVotes', 'ratingVotes', 'commentVotes', 'filedReports as reports_filed_count'])
             // Accounts made at the same moment keep their place across pages.
             ->orderByDesc('users.created_at')
             ->orderByDesc('users.id')

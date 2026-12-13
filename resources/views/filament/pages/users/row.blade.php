@@ -68,8 +68,9 @@
         </span>
     </div>
 
-    {{-- What they wrote, each beside the votes they cast on its kind, and the reports they filed. --}}
-    @foreach (['posts' => 'posts', 'postVotes' => 'post-votes', 'comments' => 'comments', 'commentVotes' => 'comment-votes', 'reportsFiled' => 'reports-filed'] as $count => $column)
+    {{-- What they wrote, each beside the votes they cast on its kind — on posts, the arrows and their answers to the
+         questions asked on posts — and the reports they filed. --}}
+    @foreach (['posts' => 'posts', 'postVotes' => 'post-votes', 'answers' => 'answers', 'comments' => 'comments', 'commentVotes' => 'comment-votes', 'reportsFiled' => 'reports-filed'] as $count => $column)
         <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-users__col--{{ $column }}" role="cell" data-testid="user-row-{{ $column }}">{{ number_format($row[$count]) }}</div>
     @endforeach
 

@@ -2154,9 +2154,10 @@ editor — or the list on them where they are not the viewer's to edit.
   confirmed” under an address nobody confirmed; Location — the flag, city and country the
   account was made from, and under it “Last visit: …” with its day when the latest visit started somewhere else; the
   role, staff as an outline badge; the status (STS-01); trust as a two-step bar and its word (Trusted, Not trusted); posts,
-  post votes, comments, comment votes and reports filed; the reports on their posts and comments (STS-02, “Reports
-  received”); Edit and the row menu. As the card narrows the less needed columns give way — reports filed, role,
-  comment votes, trust, post votes, comments, posts, then Location — before the card scrolls sideways.
+  post votes, answers (to the questions asked on posts, one for each question answered), comments, comment votes and
+  reports filed; the reports on their posts and comments (STS-02, “Reports received”); Edit and the row menu. As the
+  card narrows the less needed columns give way — reports filed, role, comment votes, trust, post votes, comments,
+  answers, posts, then Location — before the card scrolls sideways.
 - **Row menu (TBL-04):** the person, their status and trust as its caption; Edit user, View posts (the Posts list
   on them), then Mark trusted, Restore access, Limit, Shadowban and Ban as their status allows — each unavailable
   one kept with why: “This is your account”, “Administrators can’t be sanctioned”, “Administrators only”, “Already
@@ -2169,8 +2170,9 @@ editor — or the list on them where they are not the viewer's to edit.
   in its row and in the drawer.
 - **A person's editor (OVL-02, 680):** a row's Edit or username opens it, the address saying on whom
   (`?user=12`); titled with the username, the name and when they joined under it, then stats Posts, Post votes,
-  Comments, Comment votes (the votes they cast, up and down), Reports filed (by them) and Reports received (on
-  their content) — on a phone two to a row.
+  Answers, Comments, Comment votes, Reports filed and Reports received — the votes they cast up and down, the
+  questions asked on posts they answered, the reports filed by them and those on their content — on a phone three
+  to a row: posts with their votes and answers, comments with their votes, then the reports.
 - **The draft (NAV-02):** Profile — Name, Username (“Public as @name”), Email (a new address has to be confirmed
   again); Role & trust — Role as a segmented control (FRM-08) with what it allows, Trust as radio cards (FRM-09):
   Not trusted, Trusted; Password — a new one, shown or hidden, empty to keep the current one. The drawer's footer
