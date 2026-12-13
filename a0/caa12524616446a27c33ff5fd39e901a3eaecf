@@ -1,0 +1,9 @@
+tests/Feature/Push/PushDailyPlanTest.php
+  ai_agent 239,241-244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a0caa12524616446a27c33ff5fd39e901a3eaecf",
+  "prompts": {}
+}

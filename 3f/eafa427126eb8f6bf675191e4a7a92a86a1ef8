@@ -1,0 +1,28 @@
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_e93d28dea7ea9c 303,312-316
+app/Actions/Push/SendQueuedPushesAction.php
+  s_4b9dc6ab6b25d3::t_f34cd1f45ed798 24,58,178-182,228-233,237-243,246,250-251
+app/Actions/Push/PlanDailyPushesAction.php
+  s_4b9dc6ab6b25d3::t_55e2f22fbdc9cb 121,127,197-220
+tests/Feature/Push/PushDailyPlanTest.php
+  s_4b9dc6ab6b25d3::t_af1fbd3dcfaeb0 287-331
+app/Actions/Push/RenewPushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_346854b563c654 156-163
+  s_4b9dc6ab6b25d3::t_5080545da5ea45 152-155,166-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3feafa427126eb8f6bf675191e4a7a92a86a1ef8",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
