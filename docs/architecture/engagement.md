@@ -360,8 +360,10 @@ happens after, unless an administrator takes it back by hand.
   choose from, the glossary's terms kept (docs/architecture/translation-engine.md). A change to the English marks
   every translation of it outdated, as for any text.
 - A tiered medal's description may give a form for each number, separated by `|` as Laravel's plural lines are —
-  `Cast one vote|Cast {count} votes` — in English or any language: the site picks the form for the tier's threshold
-  by the reader's language (`SiteMedals::counted()`), then fills in `{count}`.
+  `Cast {count} vote|Cast {count} votes` — in English or any language, `{count}` in every form, as one form stands
+  for many numbers in many languages: the site picks the form for the tier's threshold by the reader's language and
+  the site's own plural rules (`SiteMedals::counted()`, `PluralSelector`: Montenegrin as Serbian), then fills in
+  `{count}`.
 
 ## Streaks
 

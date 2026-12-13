@@ -6,7 +6,7 @@ use App\Models\TranslationGlossaryTerm;
 use Illuminate\Support\Facades\Cache;
 
 /**
- * The translation glossary (docs/admin/translation-center.md, "Glossary"), as
+ * The translation glossary (docs/architecture/translation-engine.md, "The request"), as
  * a machine translation reads it: for one language, each term the English uses
  * and the form the translation must give it — the language's own entry over
  * one for every language. Only the terms the texts use go along, so a request
@@ -36,7 +36,7 @@ final class TranslationGlossary
         $terms = [];
 
         foreach ($this->terms() as $row) {
-            $key = mb_strtolower($row['term']);
+            $key = TranslationGlossaryTerm::keyOf($row['term']);
 
             if (($row['locale'] === self::EVERY_LANGUAGE && ! isset($terms[$key])) || $row['locale'] === $locale) {
                 $terms[$key] = [$row['term'], $row['form']];
@@ -79,10 +79,11 @@ final class TranslationGlossary
      */
     public static function used(string $term, array $texts): bool
     {
-        $pattern = '/(?<![\p{L}\p{N}])'.preg_quote($term, '/').'(?![\p{L}\p{N}])/iu';
+        // Both composed: a text whose "é" was typed in two characters still uses "Café".
+        $pattern = '/(?<![\p{L}\p{N}])'.preg_quote(TranslationGlossaryTerm::composed($term), '/').'(?![\p{L}\p{N}])/iu';
 
         foreach ($texts as $text) {
-            if (preg_match($pattern, $text) === 1) {
+            if (preg_match($pattern, TranslationGlossaryTerm::composed($text)) === 1) {
                 return true;
             }
         }

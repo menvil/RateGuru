@@ -7,12 +7,13 @@ use App\Models\User;
 use App\Support\TranslationEngine\Data\TranslationBatchRequest;
 use App\Support\Translations\TranslationGlossary;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
 
 /**
  * Adds, changes and removes the translation glossary's terms (Localization →
- * Glossary, docs/admin/translation-center.md "Glossary"), for an administrator
+ * Glossary, docs/architecture/translation-engine.md "The request"), for an administrator
  * who manages the project's translations. A term is one per language, whatever
  * its case: "XP" and "xp" are the same term.
  */
@@ -23,34 +24,44 @@ final class ManageTranslationGlossaryAction
     {
         Gate::forUser($actor)->authorize('manage-project-settings');
 
-        // A language's terms are a few dozen: compared here, in any case, rather than in SQL.
-        $taken = TranslationGlossaryTerm::query()->where('locale', $locale)->when($id !== null, fn ($query) => $query->whereKeyNot($id))
-            ->pluck('term')->contains(fn (string $each): bool => mb_strtolower($each) === mb_strtolower($term));
+        return DB::transaction(function () use ($id, $locale, $term, $form, $note): TranslationGlossaryTerm {
+            // The glossary's few hundred rows held while one is written: two saved at once are counted one after the
+            // other, so neither passes the most because the other was not there yet.
+            $rows = TranslationGlossaryTerm::query()->lockForUpdate()->get(['id', 'locale', 'term_key']);
+            $others = $rows->when($id !== null, fn ($all) => $all->where('id', '!=', $id));
 
-        if ($taken) {
-            throw new InvalidArgumentException('This term is in the glossary already for that language.');
-        }
+            if ($others->where('locale', $locale)->contains('term_key', TranslationGlossaryTerm::keyOf($term))) {
+                throw new InvalidArgumentException('This term is in the glossary already for that language.');
+            }
 
-        // A language's own terms and those for every language go together: no more than one request takes.
-        if ($id === null && $this->reach($locale) >= TranslationBatchRequest::MAX_GLOSSARY_TERMS) {
-            throw new InvalidArgumentException('The glossary is full for that language: '.TranslationBatchRequest::MAX_GLOSSARY_TERMS.' terms with those for every language. Remove one first.');
-        }
+            // A language's own terms and those for every language go together: no more than one request takes. A term
+            // moved to another language counts there, as a new one does.
+            $current = $id === null ? null : ($rows->firstWhere('id', $id) ?? throw new InvalidArgumentException('This term was removed meanwhile.'));
 
-        $entry = $id === null ? new TranslationGlossaryTerm : TranslationGlossaryTerm::query()->findOrFail($id);
+            if (($current === null || $current->locale !== $locale) && self::reach($others->pluck('locale')->all(), $locale) >= TranslationBatchRequest::MAX_GLOSSARY_TERMS) {
+                throw new InvalidArgumentException('The glossary is full for that language: '.TranslationBatchRequest::MAX_GLOSSARY_TERMS.' terms with those for every language. Remove one first.');
+            }
 
-        try {
-            $entry->fill(['locale' => $locale, 'term' => $term, 'form' => $form, 'note' => $note === '' ? null : $note])->save();
-        } catch (UniqueConstraintViolationException) {
-            throw new InvalidArgumentException('This term is in the glossary already for that language.');
-        }
+            $entry = $id === null ? new TranslationGlossaryTerm : TranslationGlossaryTerm::query()->findOrFail($id);
 
-        return $entry;
+            try {
+                $entry->fill(['locale' => $locale, 'term' => $term, 'form' => $form, 'note' => $note === '' ? null : $note])->save();
+            } catch (UniqueConstraintViolationException) {
+                throw new InvalidArgumentException('This term is in the glossary already for that language.');
+            }
+
+            return $entry;
+        });
     }
 
-    /** The most terms one language reads: its own and every language's — for every language, the fullest language's. */
-    private function reach(string $locale): int
+    /**
+     * The most terms one language reads: its own and every language's — for every language, the fullest language's.
+     *
+     * @param  list<string>  $locales  the language of each term there is
+     */
+    private static function reach(array $locales, string $locale): int
     {
-        $counts = TranslationGlossaryTerm::query()->pluck('locale')->countBy();
+        $counts = collect($locales)->countBy();
         $everywhere = (int) $counts->get(TranslationGlossary::EVERY_LANGUAGE, 0);
         $own = $locale === TranslationGlossary::EVERY_LANGUAGE
             ? (int) ($counts->except(TranslationGlossary::EVERY_LANGUAGE)->max() ?? 0)

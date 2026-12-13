@@ -201,7 +201,7 @@ short and playful — the first in the field and the others under it: one click
 puts one in the field, and nothing is saved until **Save**. Terms in the
 glossary (Localization → **Glossary**) keep their set form in every
 suggestion. A tiered medal's description can give a form for each number,
-separated by `|`: `Cast one vote|Cast {count} votes`.
+separated by `|`, each with `{count}`: `Cast {count} vote|Cast {count} votes`.
 
 ## Streaks
 

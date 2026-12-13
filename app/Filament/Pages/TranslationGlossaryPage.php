@@ -13,11 +13,12 @@ use Filament\Support\Enums\Width;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Validation\Rule;
 use InvalidArgumentException;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
 use UnitEnum;
 
 /**
- * Localization → Glossary (docs/admin/translation-center.md, "Glossary"): the
+ * Localization → Glossary (docs/architecture/translation-engine.md, "The request"): the
  * terms a machine translation must give a set form — a name every language
  * keeps as it is, a word one language always says one way — added, changed and
  * removed one at a time (ManageTranslationGlossaryAction). `draft` is the term
@@ -44,12 +45,22 @@ final class TranslationGlossaryPage extends Page
     #[Url]
     public mixed $language = '';
 
-    /** @var array{id: int|null, locale: string, term: string, form: string, note: string} */
-    public array $draft = ['id' => null, 'locale' => TranslationGlossary::EVERY_LANGUAGE, 'term' => '', 'form' => '', 'note' => ''];
+    /** The term being changed, or null for a new one: the server's, never the browser's to change. */
+    #[Locked]
+    public ?int $editing = null;
+
+    /** @var array{locale: string, term: string, form: string, note: string} */
+    public array $draft = ['locale' => TranslationGlossary::EVERY_LANGUAGE, 'term' => '', 'form' => '', 'note' => ''];
 
     public static function canAccess(): bool
     {
         return Gate::allows('manage-project-settings');
+    }
+
+    /** Every request, for an administrator still allowed: the terms are read on each. */
+    public function hydrate(): void
+    {
+        abort_unless(self::canAccess(), 403);
     }
 
     public function mount(): void
@@ -64,7 +75,7 @@ final class TranslationGlossaryPage extends Page
         }
 
         // A new term starts in the language looked at.
-        if ($this->draft['id'] === null && $this->language !== '') {
+        if ($this->editing === null && $this->language !== '') {
             $this->draft['locale'] = $this->language;
         }
     }
@@ -77,13 +88,15 @@ final class TranslationGlossaryPage extends Page
             return;
         }
 
-        $this->draft = ['id' => $term->id, 'locale' => $term->locale, 'term' => $term->term, 'form' => $term->form, 'note' => (string) $term->note];
+        $this->editing = (int) $term->id;
+        $this->draft = ['locale' => $term->locale, 'term' => $term->term, 'form' => $term->form, 'note' => (string) $term->note];
         $this->resetErrorBag();
     }
 
     public function cancel(): void
     {
-        $this->draft = ['id' => null, 'locale' => is_string($this->language) && $this->language !== '' ? $this->language : TranslationGlossary::EVERY_LANGUAGE, 'term' => '', 'form' => '', 'note' => ''];
+        $this->editing = null;
+        $this->draft = ['locale' => is_string($this->language) && $this->language !== '' ? $this->language : TranslationGlossary::EVERY_LANGUAGE, 'term' => '', 'form' => '', 'note' => ''];
         $this->resetErrorBag();
     }
 
@@ -102,10 +115,10 @@ final class TranslationGlossaryPage extends Page
             'draft.form.max' => 'A form is '.TranslationBatchRequest::MAX_GLOSSARY_ENTRY_LENGTH.' characters at most.',
             'draft.note.max' => 'A note is 300 characters at most.',
         ])['draft'];
-        $changing = $this->draft['id'] !== null;
+        $changing = $this->editing !== null;
 
         try {
-            app(ManageTranslationGlossaryAction::class)->save($this->admin(), $changing ? (int) $this->draft['id'] : null, $draft['locale'], trim($draft['term']), trim($draft['form']), trim((string) ($draft['note'] ?? '')));
+            app(ManageTranslationGlossaryAction::class)->save($this->admin(), $this->editing, $draft['locale'], trim($draft['term']), trim($draft['form']), trim((string) ($draft['note'] ?? '')));
         } catch (InvalidArgumentException $exception) {
             $this->addError('draft.term', $exception->getMessage());
 
@@ -124,7 +137,7 @@ final class TranslationGlossaryPage extends Page
 
         app(ManageTranslationGlossaryAction::class)->remove($this->admin(), (int) $id);
 
-        if ($this->draft['id'] === (int) $id) {
+        if ($this->editing === (int) $id) {
             $this->cancel();
         }
 

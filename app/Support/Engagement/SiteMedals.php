@@ -9,12 +9,12 @@ use App\Models\EngagementMedalAward;
 use App\Models\User;
 use App\Queries\Engagement\EngagementConditionQuery;
 use App\Queries\Engagement\EngagementMedalAwardsQuery;
+use App\Support\Locale\PluralSelector;
 use App\Support\Media\MedalArtPresenter;
 use App\Support\Translations\TranslatableField;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
-use Illuminate\Translation\MessageSelector;
 use InvalidArgumentException;
 
 /**
@@ -72,13 +72,15 @@ final class SiteMedals
 
     /**
      * A tier's description with its threshold: the form for the number where the text gives several, separated by |
-     * as Laravel's own plural lines are — "Cast one vote|Cast {count} votes" — by the rules of the language the text
+     * as Laravel's own plural lines are — "Cast {count} vote|Cast {count} votes" — by the rules of the language the text
      * is in, then `{count}` filled in.
      */
     public static function counted(string $text, int $count, string $locale): string
     {
+        // By the site's own plural rules (PluralSelector), which know the languages Laravel's do not — Montenegrin as
+        // Serbian — and the form chosen without the spaces around a `|`.
         if (str_contains($text, '|')) {
-            $text = (new MessageSelector)->choose($text, $count, $locale);
+            $text = trim((new PluralSelector)->choose($text, $count, $locale));
         }
 
         return str_replace('{count}', number_format($count), $text);

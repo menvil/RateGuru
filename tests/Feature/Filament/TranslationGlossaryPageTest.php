@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Translations\ManageTranslationGlossaryAction;
 use App\Filament\Pages\TranslationGlossaryPage;
 use App\Models\ProjectSettings;
 use App\Models\TranslationGlossaryTerm;
@@ -67,7 +68,7 @@ it('keeps a term and its form within what the translation engine takes', functio
 
 it('takes no more terms for a language than one request carries, those for every language counted', function () {
     [$target] = twoTranslatedLocales();
-    TranslationGlossaryTerm::query()->insert(array_map(fn (int $n): array => ['locale' => $n % 2 === 0 ? '*' : $target, 'term' => "term{$n}", 'form' => "form{$n}", 'created_at' => now(), 'updated_at' => now()], range(1, TranslationBatchRequest::MAX_GLOSSARY_TERMS)));
+    TranslationGlossaryTerm::query()->insert(array_map(fn (int $n): array => ['locale' => $n % 2 === 0 ? '*' : $target, 'term' => "term{$n}", 'term_key' => "term{$n}", 'form' => "form{$n}", 'created_at' => now(), 'updated_at' => now()], range(1, TranslationBatchRequest::MAX_GLOSSARY_TERMS)));
 
     Livewire::test(TranslationGlossaryPage::class)
         ->set('draft.term', 'One more')
@@ -76,6 +77,26 @@ it('takes no more terms for a language than one request carries, those for every
         ->assertHasErrors(['draft.term']);
 
     expect(TranslationGlossaryTerm::query()->count())->toBe(TranslationBatchRequest::MAX_GLOSSARY_TERMS);
+});
+
+it('counts a term moved to another language there, as a new one, and takes a term typed in either Unicode form as one', function () {
+    [$target, $other] = twoTranslatedLocales();
+    TranslationGlossaryTerm::query()->insert(array_map(fn (int $n): array => ['locale' => $target, 'term' => "term{$n}", 'term_key' => "term{$n}", 'form' => "form{$n}", 'created_at' => now(), 'updated_at' => now()], range(1, TranslationBatchRequest::MAX_GLOSSARY_TERMS)));
+    $elsewhere = TranslationGlossaryTerm::query()->create(['locale' => $other, 'term' => 'Elsewhere', 'form' => 'Elsewhere']);
+    $admin = User::factory()->admin()->create();
+
+    // Moved into a language that is full: refused, as a new term there would be.
+    expect(fn () => app(ManageTranslationGlossaryAction::class)->save($admin, $elsewhere->id, $target, 'Elsewhere', 'Elsewhere', null))->toThrow(InvalidArgumentException::class)
+        ->and($elsewhere->fresh()->locale)->toBe($other);
+
+    // "Café" composed, then decomposed: one term, kept composed, found in either form of the English.
+    $composed = "Caf\u{00E9}";
+    $decomposed = "Cafe\u{0301}";
+    $cafe = app(ManageTranslationGlossaryAction::class)->save($admin, null, $other, $decomposed, 'Kafe', null);
+
+    expect($cafe->term)->toBe($composed)
+        ->and(fn () => app(ManageTranslationGlossaryAction::class)->save($admin, null, $other, $composed, 'Kafe', null))->toThrow(InvalidArgumentException::class)
+        ->and(app(TranslationGlossary::class)->for($other, ["Meet me at the {$decomposed}."]))->toBe([$composed => 'Kafe']);
 });
 
 it('opens on the language in its address, a new term starting in it', function () {

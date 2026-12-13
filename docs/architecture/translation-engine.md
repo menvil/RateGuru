@@ -337,8 +337,11 @@ The batch's `glossary` maps a source term to the form it must take in the transl
 mapped to itself (`RateGuru => RateGuru`) stays untranslated. Project content takes it from the glossary
 (`translation_glossary_terms`, Localization → Glossary): each term is for one language or for every language
 (`*`), a language's own over one for every language, and only the terms a request's English uses go along — as a
-word of its own, in any case (`TranslationGlossary`). Translation Center's suggestions, Generate missing and the
-context drawer all read it through `ProjectTranslationRequestFactory`.
+word of its own, in any case (`TranslationGlossary`). A term is one a language whatever its case or however its
+accents were typed: kept composed (NFC) and compared by `term_key`, a plain unique index every engine keeps. A
+language reads no more terms than one request carries, a term moved to it counted as a new one, the glossary held
+while one is saved. Translation Center's suggestions, Generate missing and the context drawer all read it through
+`ProjectTranslationRequestFactory`.
 
 ### Data classification
 

@@ -377,6 +377,9 @@ it('gives a tier’s description the form for its number, by the rules of the la
         ->and(SiteMedals::counted($russian, 25, 'ru'))->toBe('Отдайте 25 голосов')
         ->and(SiteMedals::counted('Cast one vote|Cast {count} votes', 1, 'en'))->toBe('Cast one vote')
         ->and(SiteMedals::counted('Cast one vote|Cast {count} votes', 1000, 'en'))->toBe('Cast 1,000 votes')
+        // By the site's own rules: Montenegrin as Serbian, its few form for 2 to 4; the spaces around a | let go.
+        ->and(SiteMedals::counted('Daj {count} glas|Daj {count} glasa|Daj {count} glasova', 3, 'cnr'))->toBe('Daj 3 glasa')
+        ->and(SiteMedals::counted('Cast {count} vote | Cast {count} votes', 5, 'en'))->toBe('Cast 5 votes')
         ->and(SiteMedals::counted('Cast {count} votes', 10, 'en'))->toBe('Cast 10 votes');
 });
 

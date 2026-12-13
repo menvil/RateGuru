@@ -7,7 +7,7 @@
     use App\Support\Translations\TranslationGlossary;
 
     $columns = '--rg-admin-table-columns: minmax(140px, 1fr) minmax(150px, 1fr) minmax(140px, 1fr) minmax(160px, 1.4fr) 88px; --rg-admin-table-min-width: 760px';
-    $changing = $draft['id'] !== null;
+    $changing = $editing !== null;
 @endphp
 
 <div class="rg-admin rg-admin-screen">
