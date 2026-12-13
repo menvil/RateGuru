@@ -151,7 +151,8 @@ it('shows a new level moment on the next page alone, closed or not, and never a 
     $first = Livewire::actingAs($this->member)->test(LevelMoment::class);
     $second = Livewire::actingAs($this->member)->test(LevelMoment::class);
     $first->call('claim')->assertSee('New level!')->assertDispatched('engagement-notices-read');
-    $second->call('claim')->assertDontSee('New level!');
+    // The other draws its bell again all the same: the notice it counted unread is read now.
+    $second->call('claim')->assertDontSee('New level!')->assertDispatched('engagement-notices-read');
     // Not closed: the page after says nothing again.
     Livewire::actingAs($this->member)->test(LevelMoment::class)->call('claim')->assertDontSee('New level!');
 

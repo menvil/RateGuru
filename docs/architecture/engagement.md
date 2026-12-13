@@ -230,9 +230,11 @@ settings → Show Engagement on the site), off on every installation until an ad
   count gives (the member had no profile before), nor for those a batch of history reaches (no fact of it from the
   last day: a backfill's, however many batches it takes), nor while Engagement is off. The site shows the highest
   unread one over the next page alone (`LevelMoment`, not on a game's own page), claiming it as the page is shown
-  (`ClaimEngagementNoticeAction`) — never as a page is fetched ahead of a click, never on two devices at once, never
-  again from history — and drawing the bell again; one below the member's level now is let go without a word. The
-  bell leaves level notices out while Engagement is off.
+  (`ClaimEngagementMomentAction`: its notices held in the order of their ids and read in one write, so two claims at
+  once wait for each other and none is lost half claimed) — never as a page is fetched ahead of a click, never on two
+  devices at once, never again from history — and drawing the bell again on every device that counted it unread; one
+  below the member's level now is let go without a word. The bell leaves level notices out while
+  Engagement is off.
 - **Members only:** the journey, its menu link, the moment and Show my level are a member's
   (`EngagementOnSite::isForMember()`); staff and a Persona have no level. Lists read the authors' levels through one
   scope (`withAuthorLevels()` on posts and comments), and the site's levels once a request (`SiteLevels`, scoped).

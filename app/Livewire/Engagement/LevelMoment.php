@@ -2,14 +2,12 @@
 
 namespace App\Livewire\Engagement;
 
-use App\Actions\Engagement\ClaimEngagementNoticeAction;
-use App\Models\EngagementProfile;
+use App\Actions\Engagement\ClaimEngagementMomentAction;
 use App\Models\User;
 use App\Notifications\LevelReachedNotification;
 use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\SiteLevels;
 use Illuminate\Contracts\View\View;
-use Illuminate\Notifications\DatabaseNotification;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -42,11 +40,10 @@ final class LevelMoment extends Component
     }
 
     /**
-     * The page is shown: the highest level not yet seen chosen now — two reached before, or one reached since the page
-     * was read, are one moment of the highest, never a step back — its notice claimed (read by this request alone, so
-     * a second device or tab showing it at once does not) and the lower levels' read along.
+     * The page is shown: its moment claimed now (ClaimEngagementMomentAction), and the bell drawn again — what was
+     * unread as the page was read is read now, here or on another device that claimed it first.
      */
-    public function claim(ClaimEngagementNoticeAction $claim, EngagementOnSite $onSite): void
+    public function claim(ClaimEngagementMomentAction $claim, EngagementOnSite $onSite): void
     {
         $user = auth()->user();
         $due = $this->due;
@@ -57,32 +54,13 @@ final class LevelMoment extends Component
             return;
         }
 
-        $unread = $user->unreadNotifications()->where('type', LevelReachedNotification::class)->get()
-            ->sortByDesc(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0))->values();
-        $notice = $unread->first();
-
-        if (! $notice instanceof DatabaseNotification) {
-            return;
-        }
-
-        $ids = $unread->map(fn (DatabaseNotification $each): string => (string) $each->id)->all();
-
-        // A level below the member's now says nothing new: let go without a word, the bell drawn again.
-        if ((int) ($notice->data['level'] ?? 0) < (int) EngagementProfile::query()->whereKey($user->id)->value('level')) {
-            $claim->readAlong($user, $ids);
-            $this->dispatch('engagement-notices-read');
-
-            return;
-        }
-
-        if ($claim->handle($user, (string) $notice->id) === null) {
-            return;
-        }
-
-        $claim->readAlong($user, array_slice($ids, 1));
+        $claimed = $claim->handle($user);
         $this->dispatch('engagement-notices-read');
-        $this->notificationId = (string) $notice->id;
-        $this->level = (int) ($notice->data['level'] ?? 0);
+
+        if ($claimed->shows()) {
+            $this->notificationId = $claimed->notice;
+            $this->level = $claimed->level();
+        }
     }
 
     /** Closed: its notices were read as it was shown. */
