@@ -24,9 +24,9 @@ use Livewire\Component;
  */
 final class LevelMoment extends Component
 {
-    /** The notice the page may show, once it is shown: claimed then, not as the page is read. */
+    /** Whether the page may say a new level: which one is chosen and claimed once it is shown (claim()). */
     #[Locked]
-    public ?string $pending = null;
+    public bool $due = false;
 
     #[Locked]
     public ?string $notificationId = null;
@@ -34,63 +34,54 @@ final class LevelMoment extends Component
     #[Locked]
     public int $level = 0;
 
+    /** Nothing read nor chosen here: a page fetched ahead of a click and never opened changes nothing. */
     public function mount(): void
     {
         $user = auth()->user();
+        $this->due = $user instanceof User && $user->unreadNotifications()->where('type', LevelReachedNotification::class)->exists();
+    }
 
-        if (! $user instanceof User) {
+    /**
+     * The page is shown: the highest level not yet seen chosen now — two reached before, or one reached since the page
+     * was read, are one moment of the highest, never a step back — its notice claimed (read by this request alone, so
+     * a second device or tab showing it at once does not) and the lower levels' read along.
+     */
+    public function claim(ClaimEngagementNoticeAction $claim, EngagementOnSite $onSite): void
+    {
+        $user = auth()->user();
+        $due = $this->due;
+        $this->due = false;
+
+        // A member's, while members see Engagement: switched off since the page was read, nothing is shown.
+        if (! $due || ! $user instanceof User || ! $onSite->isForMember($user)) {
             return;
         }
 
-        // The highest level not yet seen: two reached before a page was opened are one moment, never a step back.
-        $unread = $user->unreadNotifications()->where('type', LevelReachedNotification::class)->get();
-        $notice = $unread->sortByDesc(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0))->first();
+        $unread = $user->unreadNotifications()->where('type', LevelReachedNotification::class)->get()
+            ->sortByDesc(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0))->values();
+        $notice = $unread->first();
 
         if (! $notice instanceof DatabaseNotification) {
             return;
         }
 
+        $ids = $unread->map(fn (DatabaseNotification $each): string => (string) $each->id)->all();
+
         // A level below the member's now says nothing new: let go without a word, the bell drawn again.
         if ((int) ($notice->data['level'] ?? 0) < (int) EngagementProfile::query()->whereKey($user->id)->value('level')) {
-            app(ClaimEngagementNoticeAction::class)->readAlong($user, $unread->map(fn (DatabaseNotification $each): string => (string) $each->id)->values()->all());
+            $claim->readAlong($user, $ids);
             $this->dispatch('engagement-notices-read');
 
             return;
         }
 
-        // Claimed only once the page is shown (claim()): a page fetched ahead and never opened reads nothing.
-        $this->pending = (string) $notice->id;
-    }
-
-    /**
-     * The page is shown: its notice claimed — read by this request alone, so a second device or tab showing the same
-     * notice at once does not — and the moment shown, the lower levels' notices read with it.
-     */
-    public function claim(): void
-    {
-        $user = auth()->user();
-
-        // A member's, while members see Engagement: switched off since the page was read, nothing is shown.
-        if (! $user instanceof User || $this->pending === null || ! app(EngagementOnSite::class)->isForMember($user)) {
-            $this->pending = null;
-
+        if ($claim->handle($user, (string) $notice->id) === null) {
             return;
         }
 
-        $pending = $this->pending;
-        $this->pending = null;
-        $notice = app(ClaimEngagementNoticeAction::class)->handle($user, $pending);
-
-        if ($notice === null) {
-            return;
-        }
-
-        // The lower levels' notices said with it.
-        app(ClaimEngagementNoticeAction::class)->readAlong($user, $user->unreadNotifications()->where('type', LevelReachedNotification::class)->get()
-            ->filter(fn (DatabaseNotification $each): bool => (int) ($each->data['level'] ?? 0) <= (int) ($notice->data['level'] ?? 0))
-            ->map(fn (DatabaseNotification $each): string => (string) $each->id)->values()->all());
+        $claim->readAlong($user, array_slice($ids, 1));
         $this->dispatch('engagement-notices-read');
-        $this->notificationId = $pending;
+        $this->notificationId = (string) $notice->id;
         $this->level = (int) ($notice->data['level'] ?? 0);
     }
 

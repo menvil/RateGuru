@@ -4,7 +4,7 @@
 --}}
 <div>
     {{-- Shown: the notice is claimed now, not when the page was fetched ahead of a click. --}}
-    @if ($pending !== null)
+    @if ($due)
         <div x-init="$wire.claim()" hidden></div>
     @endif
 

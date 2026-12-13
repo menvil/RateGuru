@@ -221,8 +221,8 @@ settings → Show Engagement on the site), off on every installation until an ad
 
 - **The level by the name** (`x-user.level`): the member's level number, its name in the reader's language
   (`SiteLevels`, from `engagement_ladder_steps.name_translations`, Translation Center's Levels section — the section
-  and its names offered while Engagement is on, as every Engagement section is), for a member with XP who shows it
-  (`users.show_level`, on by default). Lists load the authors' profiles only while it is on.
+  and its names offered while Engagement is on; Medals' stay whatever the switch says), for a member with XP who
+  shows it (`users.show_level`, on by default). Lists load the authors' profiles only while it is on.
 - **My Guru Journey** (`/account/journey`, `GuruJourneyPage`): level, XP and the way to the next, active days and
   games played, from the member's own facts. Not found while Engagement is off.
 - **A new level** (`LevelReachedNotification`): told once, of the highest level a count reaches — written with the

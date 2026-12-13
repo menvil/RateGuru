@@ -155,9 +155,13 @@ it('shows a new level moment on the next page alone, closed or not, and never a 
     // Not closed: the page after says nothing again.
     Livewire::actingAs($this->member)->test(LevelMoment::class)->call('claim')->assertDontSee('New level!');
 
-    // A notice of level 3 left unread while level 5 was read in the bell: no step back.
+    // A notice of level 3 left unread while level 5 was read in the bell: no step back — and a page fetched ahead
+    // reads nothing of it either.
     EngagementProfile::query()->updateOrCreate(['user_id' => $this->member->id], ['xp' => 0, 'level' => 5]);
     $this->member->notify(new LevelReachedNotification(3));
+    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertNotDispatched('engagement-notices-read');
+
+    expect($this->member->unreadNotifications()->count())->toBe(1);
 
     Livewire::actingAs($this->member)->test(LevelMoment::class)->call('claim')->assertDontSee('New level!');
 
@@ -247,4 +251,17 @@ it('stops an open journey once Engagement is switched off', function () {
     allowEngagementOnSite(false);
 
     $journey->call('$refresh')->assertNotFound();
+});
+
+it('shows the level reached between the page being read and shown, the highest, and reads the lower with it', function () {
+    allowEngagementOnSite();
+    $this->member->notify(new LevelReachedNotification(3));
+    $page = Livewire::actingAs($this->member)->test(LevelMoment::class);
+
+    // Level 4 comes before the page is shown.
+    $this->member->notify(new LevelReachedNotification(4));
+
+    $page->call('claim')->assertSee('You are now level 4 · Connoisseur.');
+
+    expect($this->member->unreadNotifications()->count())->toBe(0);
 });
