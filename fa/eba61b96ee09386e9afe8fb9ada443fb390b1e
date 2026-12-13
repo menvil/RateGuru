@@ -1,0 +1,21 @@
+app/Actions/Push/PlanDailyPushesAction.php
+  ai_agent 168-169,187
+  s_4b9dc6ab6b25d3::t_aabe1586d02fbd 163-164
+  s_4b9dc6ab6b25d3::t_f800d9d522f304 19,167,170-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "faeba61b96ee09386e9afe8fb9ada443fb390b1e",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
