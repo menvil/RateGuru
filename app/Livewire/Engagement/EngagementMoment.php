@@ -40,11 +40,19 @@ final class EngagementMoment extends Component
     #[Locked]
     public array $what = [];
 
-    /** Nothing read nor chosen here: a page fetched ahead of a click and never opened changes nothing. */
+    /** How long after one of its notices was read elsewhere a page shown still draws its bell again. */
+    public const int READ_LATELY_MINUTES = 5;
+
+    /**
+     * Nothing read nor chosen here: a page fetched ahead of a click and never opened changes nothing. Due where one of
+     * its notices is unread — or was read in the last minutes, maybe on another device as this page was drawn, so its
+     * bell, drawn before it, still counts it: the claim draws it again.
+     */
     public function mount(): void
     {
         $user = auth()->user();
-        $this->due = $user instanceof User && $user->unreadNotifications()->whereIn('type', ClaimEngagementMomentAction::TYPES)->exists();
+        $this->due = $user instanceof User && $user->notifications()->whereIn('type', ClaimEngagementMomentAction::TYPES)
+            ->where(fn ($recent) => $recent->whereNull('read_at')->orWhere('read_at', '>=', now()->subMinutes(self::READ_LATELY_MINUTES)))->exists();
     }
 
     /**

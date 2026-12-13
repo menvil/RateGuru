@@ -273,8 +273,8 @@ it('draws the bell again when another device claimed the moment as this page was
     // This page's bell, drawn first, counts the notice unread.
     $bell = Livewire::actingAs($this->member)->test(NotificationBell::class)->assertSeeHtml('data-testid="notification-unread-count"');
     // Another device claims it before this page's moment is drawn.
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->call('claim');
-    $moment = Livewire::actingAs($this->member)->test(LevelMoment::class)->assertSet('due', true);
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->call('claim');
+    $moment = Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertSet('due', true);
 
     $moment->call('claim')->assertDontSee('New level!')->assertDispatched('engagement-notices-read');
     // The bell, told, counts it read.
