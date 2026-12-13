@@ -4,7 +4,6 @@ namespace App\Actions\Engagement;
 
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
-use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\EngagementQuest;
 use App\Models\EngagementQuestOffer;
@@ -15,7 +14,6 @@ use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\EngagementSubject;
 use App\Support\Engagement\QuestRewards;
-use App\Support\Engagement\StreakTracker;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -34,8 +32,7 @@ final class CompleteQuestsAction
     public function __construct(
         private readonly EngagementConditionQuery $conditions,
         private readonly RecordEngagementFactAction $facts,
-        private readonly AwardMedalsAction $medals,
-        private readonly StreakTracker $streaks,
+        private readonly GiveEngagementRewardsAction $rewards,
     ) {}
 
     /** How long after a member's day or week is over a fact of its last moments, looked at late, still counts for it. */
@@ -193,13 +190,7 @@ final class CompleteQuestsAction
             // later look completes it and gives its XP.
             $this->facts->forMember($holder, EngagementSignal::QuestCompleted, EngagementSubject::of('quest', $quest->key, 'period', $period), $now, QuestRewards::xp($rewards));
 
-            foreach ($rewards as $reward) {
-                match ($reward['type'] ?? null) {
-                    QuestRewards::MEDAL => $this->giveMedal($user, (string) ($reward['medal'] ?? ''), $now, $today),
-                    QuestRewards::FREEZES => $this->streaks->giveFreezes((int) $user->id, (int) ($reward['count'] ?? 0), $today),
-                    default => null,
-                };
-            }
+            $this->rewards->handle($holder, $rewards, $now, $today, EngagementMedalAward::FROM_QUEST);
 
             if (app(EngagementOnSite::class)->isOn()) {
                 DB::afterCommit(fn () => $user->notify(new QuestCompletedNotification((int) $quest->id)));
@@ -207,19 +198,5 @@ final class CompleteQuestsAction
 
             return true;
         });
-    }
-
-    /** A medal a quest gives: one given once, or the member's week or month of a repeated one — never one archived or in tiers. */
-    private function giveMedal(User $user, string $key, CarbonImmutable $now, string $today): void
-    {
-        $medal = EngagementMedal::query()->where('key', $key)->first();
-
-        // Never one switched off since — a draft, or archived — nor one in tiers.
-        if ($medal === null || $medal->status !== EngagementMedal::ACTIVE || $medal->type === EngagementMedal::TIERS) {
-            return;
-        }
-
-        $period = $medal->type === EngagementMedal::REPEAT ? AwardMedalsAction::period($medal, $today) : '';
-        $this->medals->give($user, $medal, 0, $period, $now, EngagementMedalAward::FROM_QUEST);
     }
 }

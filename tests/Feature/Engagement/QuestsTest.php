@@ -58,16 +58,6 @@ function activeQuest(string $kind, array $rows, array $rewards = [['type' => 'xp
     ]);
 }
 
-function taskRow(string $signal, int $value, array $period = ['type' => 'today'], string $count = 'count', string $op = 'gte'): array
-{
-    return ['signal' => $signal, 'count' => $count, 'op' => $op, 'value' => $value, 'period' => $period];
-}
-
-function voteFor(User $member, int $post, string $at = '2026-12-10 10:00:00'): void
-{
-    engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post($post), $at);
-}
-
 it('completes a daily quest once every task is done today, once a day, its XP on the fact of it', function () {
     $quest = activeQuest(EngagementQuest::DAILY, [taskRow('vote.cast', 2)]);
 

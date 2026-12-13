@@ -250,6 +250,21 @@ final class AwardMedalsAction
         return $this->give($user, $medal, 0, $period, $now, $source) ? 1 : 0;
     }
 
+    /**
+     * A medal given as a reward — a quest's or a challenge's — by its key: one given once, or the member's week or month
+     * of a repeated one; never one switched off since (a draft, archived) nor one in tiers, which counts its own.
+     */
+    public function reward(User $user, string $key, CarbonImmutable $now, string $localDay, string $source): void
+    {
+        $medal = EngagementMedal::query()->where('key', $key)->first();
+
+        if ($medal === null || $medal->status !== EngagementMedal::ACTIVE || $medal->type === EngagementMedal::TIERS) {
+            return;
+        }
+
+        $this->give($user, $medal, 0, $medal->type === EngagementMedal::REPEAT ? self::period($medal, $localDay) : '', $now, $source);
+    }
+
     /** The member's week (`2026-w50`) or month (`2026-12`) a repeated medal is given once in. */
     public static function period(EngagementMedal $medal, string $localDay): string
     {

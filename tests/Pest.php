@@ -17288,3 +17288,15 @@ function engagementCondition(array $rows, string $match = 'all'): EngagementCond
 {
     return EngagementCondition::fromArray(['match' => $match, 'rows' => $rows]);
 }
+
+/** A task row of a quest's or a challenge's condition, as stored. */
+function taskRow(string $signal, int $value, array $period = ['type' => 'today'], string $count = 'count', string $op = 'gte'): array
+{
+    return ['signal' => $signal, 'count' => $count, 'op' => $op, 'value' => $value, 'period' => $period];
+}
+
+/** A member's vote on a post, as an Engagement fact. */
+function voteFor(User $member, int $post, string $at = '2026-12-10 10:00:00'): void
+{
+    engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post($post), $at);
+}
