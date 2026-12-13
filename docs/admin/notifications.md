@@ -115,25 +115,45 @@ What people did next is in **Analytics**: a visit a notification opened
 shows as the source **Notifications**, and one the installed app started as
 **Installed app**, never as Direct.
 
-## For the privacy page
+## The privacy and cookies pages
 
-Turning notifications on stores, per device, until it is turned off or stops
-working:
+**Privacy** and **Cookies** (Project settings → Static pages) say what
+notifications and the installed app keep, why, who else receives it, for how
+long, and what they leave in the browser. The release that brings this guide
+adds those lines to the project's English pages on deploy, next to the lines
+they extend. Where a page was rewritten and the line is no longer there, the
+new text is left out. Each page that changed loses its translations, and
+Translation Center then shows them as missing.
 
-- the address the browser's push service gave the site, encrypted;
-- the browser's public key for encrypting notifications;
-- the language, time zone and kind of device;
-- the account, for someone signed in;
-- the browser's visitor cookie, only while it lets the site measure;
-- what it chose to get, and the notifications sent to it, when, and whether
-  they were shown and opened.
+Before switching notifications **On**, read both pages. Check that every
+line below is there:
 
-Counts of the asking and install windows — how often they were shown,
-accepted or dismissed — are kept without anything about who, for 400 days.
-The installed app records one line a day that it was opened, by the account
-or the browser, kept 400 days; not at all for a browser that turned
-measurement off.
+- **Privacy**, under *What we collect*: *Notifications* and *The installed
+  app*. Under *Why*: sending the notifications you turned on. Under *Who else
+  receives it*: *Push services*. Under *How long*: *Notifications* and *The
+  installed app*. Under *Deleting your account*: subscriptions and the app's
+  opens.
+- **Cookies**, under *Storage in your browser*: the `rg.push.*` and
+  `rg.app.*` keys and the service worker. After the cookie table: the
+  one-time code that gives the app Safari adds its cookies.
 
-Nothing is sent to anyone but the browser's own push service: Google's,
-Mozilla's, Apple's or Microsoft's. Update the privacy page before switching
-notifications On.
+What is kept, in short:
+
+- per device that turned notifications on: the address its push service
+  gave, encrypted, and its key for encrypting notifications; the language,
+  time zone and kind of device and browser; the account, for someone signed
+  in; the browser's visitor cookie, only while it lets the site measure; what
+  it chose to get. This is kept while notifications are on, and for 400 days
+  after they are turned off or stop working;
+- per notification: what it said and when it was due, sent, shown and opened,
+  for 400 days;
+- counts of the asking and install windows (how often they were shown,
+  accepted or dismissed), by kind of device and browser only, nothing about
+  who, for 400 days;
+- one line a day that the installed app opened, by the account, or by the
+  browser while it lets the site measure, for 400 days;
+- a hand-over code, as a hash only, for a day after it ran out.
+
+Nothing is sent to anyone but the browser's own push service (Google's,
+Mozilla's, Apple's or Microsoft's), and then encrypted so that only the
+browser can read it.

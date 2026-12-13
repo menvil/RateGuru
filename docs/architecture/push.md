@@ -753,5 +753,6 @@ tab.
 
 `push:purge` runs daily (`PurgePushRecordsAction`). It deletes the counts of
 asks (`push_asks`), the pushes sent (`push_deliveries`) and the app's daily
-opens (`app_opens`) after 400 days, and hand-over codes (`app_handovers`) a
-day after they ran out. Stats and the daily push read far less than that.
+opens (`app_opens`) after 400 days, a subscription 400 days after it ended,
+and hand-over codes (`app_handovers`) a day after they ran out. Stats and the
+daily push read far less than that. The privacy policy states these periods.

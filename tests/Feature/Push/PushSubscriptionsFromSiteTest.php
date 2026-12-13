@@ -4,6 +4,7 @@ use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\LinkPushSubscriptionsToAccountAction;
 use App\Actions\Push\MarkPushOpenedAction;
+use App\Actions\Push\PurgePushRecordsAction;
 use App\Actions\Push\SetPushChoicesAction;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
@@ -17,6 +18,7 @@ use App\Models\User;
 use App\Support\Privacy\MeasurementChoice;
 use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Database\Events\QueryExecuted;
@@ -790,4 +792,16 @@ it('never follows on sign-out a link from a row brought back into use since', fu
 
     expect($row->replaced_by_id)->toBeNull()
         ->and($stale->refresh()->user_id)->toBe($member->id);
+});
+
+it('deletes a device\'s subscription 400 days after it ended, and keeps every other', function () {
+    $now = CarbonImmutable::parse('2026-12-13 12:00', 'UTC');
+    $newer = PushSubscription::factory()->create(['gone_at' => $now->subDays(401), 'gone_reason' => PushGoneReason::Unsubscribed]);
+    // An older row a renewal ended, leading to the one above: both go.
+    PushSubscription::factory()->create(['gone_at' => $now->subDays(410), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $newer->id]);
+    $recent = PushSubscription::factory()->create(['gone_at' => $now->subDays(399), 'gone_reason' => PushGoneReason::Service]);
+    $quiet = PushSubscription::factory()->create(['last_seen_at' => $now->subDays(500)]);
+
+    expect(app(PurgePushRecordsAction::class)->handle($now))->toBe(2)
+        ->and(PushSubscription::query()->orderBy('id')->pluck('id')->all())->toBe([$recent->id, $quiet->id]);
 });

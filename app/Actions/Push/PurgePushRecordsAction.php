@@ -7,6 +7,7 @@ use App\Models\AppHandover;
 use App\Models\AppOpen;
 use App\Models\PushAsk;
 use App\Models\PushDelivery;
+use App\Models\PushSubscription;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
@@ -27,7 +28,10 @@ final class PurgePushRecordsAction
             // By kind and time, as their index runs.
             + self::inBatches(PushDelivery::query()->whereIn('kind', array_map(fn (PushKind $kind): string => $kind->value, PushKind::cases()))->where('created_at', '<', $now->subDays(self::KEEP_DAYS)))
             + self::inBatches(AppOpen::query()->where('day', '<', $now->subDays(self::KEEP_DAYS)->toDateString()))
-            + self::inBatches(AppHandover::query()->where('expires_at', '<', $now->subDay()));
+            + self::inBatches(AppHandover::query()->where('expires_at', '<', $now->subDay()))
+            // A device's subscription once it ended that long ago — turned off, gone at its push service or replaced:
+            // what it was sent went before it, and nothing brings it back.
+            + self::inBatches(PushSubscription::query()->whereNotNull('gone_at')->where('gone_at', '<', $now->subDays(self::KEEP_DAYS)));
     }
 
     /**
