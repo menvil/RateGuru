@@ -39,6 +39,9 @@ final class PlanDailyPushesAction
     /** People whose facts are read together. */
     private const int BATCH = 500;
 
+    /** Pushes inserted in one statement: a batch's people on all their devices would pass the parameters a statement may bind. */
+    private const int INSERT_ROWS = 1000;
+
     public function __construct(
         private readonly DailyPushFactsQuery $facts,
         private readonly ProjectSettingsManager $settings,
@@ -156,7 +159,22 @@ final class PlanDailyPushesAction
             }
         }
 
-        return $rows === [] ? 0 : PushDelivery::query()->insertOrIgnore($rows);
+        $queued = 0;
+
+        foreach (array_chunk($rows, self::INSERT_ROWS) as $chunk) {
+            // A day a device's push ended on before it was ever tried — cancelled, out of time or gone at the hour — is
+            // free again: it reached no push service, so the one planned now takes its place. One that was tried keeps
+            // its day, so a push the service refused or answered too late is never sent again that evening.
+            PushDelivery::query()
+                ->whereIn('subscription_id', array_column($chunk, 'subscription_id'))
+                ->whereIn('local_day', array_values(array_unique(array_column($chunk, 'local_day'))))
+                ->whereNotIn('status', [PushDeliveryStatus::Pending->value, PushDeliveryStatus::Sending->value, PushDeliveryStatus::Sent->value])
+                ->where('attempts', 0)
+                ->update(['local_day' => null]);
+            $queued += PushDelivery::query()->insertOrIgnore($chunk);
+        }
+
+        return $queued;
     }
 
     public static function personKey(PushSubscription $device): string

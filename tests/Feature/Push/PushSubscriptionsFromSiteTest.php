@@ -374,6 +374,9 @@ it('moves every push of a renewed device to the page\'s row, a day both have kee
     // The page's went and the old row's is still being sent: the old row's ends, never to be sent again.
     $last = $push($kept, '2026-12-16', PushDeliveryStatus::Sending);
     $pagesLast = $push($page, '2026-12-16', PushDeliveryStatus::Sent);
+    // The old row's is queued and the page's ended without reaching anyone: the old row's keeps the day.
+    $queued = $push($kept, '2026-12-17', PushDeliveryStatus::Pending);
+    $pagesCancelled = $push($page, '2026-12-17', PushDeliveryStatus::Cancelled);
 
     $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
 
@@ -389,6 +392,8 @@ it('moves every push of a renewed device to the page\'s row, a day both have kee
         ->and($pagesBoth->refresh()->local_day)->toBe('2026-12-15')
         ->and($last->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => null, 'status' => PushDeliveryStatus::Gone])
         ->and($pagesLast->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-16', 'status' => PushDeliveryStatus::Sent])
+        ->and($queued->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => '2026-12-17', 'status' => PushDeliveryStatus::Pending])
+        ->and($pagesCancelled->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Cancelled])
         ->and($kept->refresh()->replaced_by_id)->toBe($page->id);
 });
 

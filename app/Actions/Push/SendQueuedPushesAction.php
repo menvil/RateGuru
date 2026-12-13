@@ -176,6 +176,10 @@ final class SendQueuedPushesAction
             $enabled = PushMessage::query()->where('enabled', true)->pluck('kind')->map(fn (PushKind $kind): string => $kind->value)->flip();
 
             // Votes wait only while the site lets them, as at planning: none is told about once guest votes are switched off.
+            // Read afresh for each batch, as push:send goes on batch after batch and an administrator's save made
+            // meanwhile reaches no other process.
+            $this->settings->flush();
+
             if (! $this->settings->current()->guestVotes()->enabled) {
                 $enabled->forget(PushKind::VotesWaiting->value);
             }

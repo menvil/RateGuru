@@ -6,11 +6,14 @@ use App\Enums\PushKind;
 use App\Enums\PushMode;
 use App\Enums\UserStatus;
 use App\Models\Post;
+use App\Models\ProjectSettings;
 use App\Models\PushDelivery;
 use App\Models\PushMessage;
 use App\Models\PushSubscription;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 
 /*
@@ -188,9 +191,17 @@ it('drops "come back" on every device once its person came back on any of them',
 it('queues one push a device a day whatever runs overlap, and lets a late one expire with the evening', function () {
     pushReady();
     $device = guestPushDevice('GuestLateRunToken0000000000000000000001', ['last_seen_at' => CarbonImmutable::parse('2026-12-01 10:00', 'UTC')]);
-    PushDelivery::query()->forceCreate(['subscription_id' => $device->id, 'local_day' => '2026-12-12', 'kind' => PushKind::ComeBack, 'title' => 't', 'body' => 'b', 'url' => '/', 'locale' => 'en', 'status' => PushDeliveryStatus::Cancelled, 'due_at' => CarbonImmutable::parse('2026-12-12 19:00', 'UTC'), 'expires_at' => CarbonImmutable::parse('2026-12-12 23:00', 'UTC')]);
+    // Another run queues the device's push for the day right after this one read the device's history.
+    $raced = false;
+    DB::listen(function (QueryExecuted $query) use (&$raced, $device): void {
+        if (! $raced && str_starts_with(strtolower($query->sql), 'select') && str_contains($query->sql, 'push_deliveries') && str_contains($query->sql, 'local_day')) {
+            $raced = true;
+            PushDelivery::query()->forceCreate(['subscription_id' => $device->id, 'local_day' => '2026-12-12', 'kind' => PushKind::ComeBack, 'title' => 't', 'body' => 'b', 'url' => '/', 'locale' => 'en', 'status' => PushDeliveryStatus::Pending, 'due_at' => CarbonImmutable::parse('2026-12-12 19:00', 'UTC'), 'expires_at' => CarbonImmutable::parse('2026-12-12 23:00', 'UTC')]);
+        }
+    });
 
     expect(planDailyPushesAt('2026-12-12 18:30'))->toBe(0)
+        ->and($raced)->toBeTrue()
         ->and(PushDelivery::query()->count())->toBe(1);
 
     PushDelivery::query()->delete();
@@ -328,4 +339,45 @@ it('drops "come back" once its device is seen again, though the guest\'s browser
 
     expect(PushDelivery::query()->sole())->kind->toBe(PushKind::ComeBack)->status->toBe(PushDeliveryStatus::Cancelled);
     Http::assertNothingSent();
+});
+
+it('gives the evening of a push that ended before it was tried to the one planned next, never of one tried', function () {
+    pushReady();
+    $device = guestPushDevice('GuestCancelledDayToken000000000000000001', ['last_seen_at' => CarbonImmutable::parse('2026-12-01 10:00', 'UTC')]);
+    $cancelled = PushDelivery::query()->forceCreate(['subscription_id' => $device->id, 'local_day' => '2026-12-12', 'kind' => PushKind::TopOfDay, 'title' => 't', 'body' => 'b', 'url' => '/', 'locale' => 'en', 'status' => PushDeliveryStatus::Cancelled, 'due_at' => CarbonImmutable::parse('2026-12-12 19:00', 'UTC'), 'expires_at' => CarbonImmutable::parse('2026-12-12 23:00', 'UTC')]);
+
+    expect(planDailyPushesAt('2026-12-12 19:10'))->toBe(1)
+        ->and($cancelled->fresh()->local_day)->toBeNull()
+        ->and($cancelled->fresh()->status)->toBe(PushDeliveryStatus::Cancelled)
+        ->and(PushDelivery::query()->where('local_day', '2026-12-12')->sole())->kind->toBe(PushKind::ComeBack)->status->toBe(PushDeliveryStatus::Pending);
+
+    // The push service refused that one after its tries: nothing goes again that evening.
+    PushDelivery::query()->where('local_day', '2026-12-12')->update(['status' => PushDeliveryStatus::Failed, 'attempts' => 4]);
+
+    expect(planDailyPushesAt('2026-12-12 19:20'))->toBe(0)
+        ->and(PushDelivery::query()->where('local_day', '2026-12-12')->sole()->status)->toBe(PushDeliveryStatus::Failed);
+});
+
+it('reads guest votes afresh for each batch it sends', function () {
+    turnGuestVotesOn();
+    pushReady();
+    Http::fake();
+    $pushes = collect(['GuestVotesFirstToken00000000000000000001', 'GuestVotesSecondToken0000000000000000001'])->map(function (string $browser): PushDelivery {
+        $device = guestPushDevice($browser);
+        makeWaitingVote('b:'.$device->visitor_hash, Post::factory()->published()->create(), ['created_at' => CarbonImmutable::parse('2026-12-10 12:00', 'UTC')]);
+
+        return new PushDelivery(['subscription_id' => $device->id]);
+    });
+    planDailyPushesAt('2026-12-12 18:30');
+    [$first, $second] = $pushes->map(fn (PushDelivery $push): PushDelivery => PushDelivery::query()->where('subscription_id', $push->subscription_id)->sole())->all();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+    $sender = app(SendQueuedPushesAction::class);
+
+    $sender->handle([$first->id]);
+    // Switched off from another process: nothing here forgets what was read before.
+    ProjectSettings::query()->whereKey(1)->update(['guest_votes' => json_encode(['enabled' => false])]);
+    $sender->handle([$second->id]);
+
+    expect($first->fresh()->status)->toBe(PushDeliveryStatus::Sent)
+        ->and($second->fresh()->status)->toBe(PushDeliveryStatus::Cancelled);
 });

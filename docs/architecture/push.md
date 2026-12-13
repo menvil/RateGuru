@@ -287,7 +287,11 @@ person's push for the day.
 - **History is the devices'.** What a person was sent is what their devices
   were sent, so a device that moves from a guest to an account, or back,
   brings it along. A push that reached nobody — cancelled, dropped, failed —
-  doesn't count.
+  doesn't count. One that ended before it was ever tried gives its day back
+  to the next one planned that evening; one that was tried keeps it, so a
+  push the service refused is never sent again that evening.
+  Pushes are inserted a thousand at a time, inside every database's limit on
+  a statement's parameters.
 - **What goes** (`DailyPushChooser`): the first kind due, in priority order,
   among the kinds an administrator left on that at least one device still
   wants. A device stops wanting a kind when the kind is turned off, while it
