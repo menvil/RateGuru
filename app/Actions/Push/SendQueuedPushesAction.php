@@ -21,6 +21,7 @@ use App\Support\Push\Base64Url;
 use App\Support\Push\PushPayload;
 use App\Support\Push\VapidToken;
 use App\Support\Push\WebPushEncryption;
+use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
@@ -54,6 +55,7 @@ final class SendQueuedPushesAction
         private readonly PushDeliverer $deliverer,
         private readonly LocaleManager $locales,
         private readonly DomainLogger $log,
+        private readonly ProjectSettingsManager $settings,
     ) {}
 
     /** Claims that died with their process, queued again. */
@@ -173,6 +175,11 @@ final class SendQueuedPushesAction
             // The kinds an administrator still has on: one switched off after it was queued goes no further.
             $enabled = PushMessage::query()->where('enabled', true)->pluck('kind')->map(fn (PushKind $kind): string => $kind->value)->flip();
 
+            // Votes wait only while the site lets them, as at planning: none is told about once guest votes are switched off.
+            if (! $this->settings->current()->guestVotes()->enabled) {
+                $enabled->forget(PushKind::VotesWaiting->value);
+            }
+
             foreach ($deliveries as $delivery) {
                 if ($delivery->status !== PushDeliveryStatus::Pending || $delivery->due_at->greaterThan($now)) {
                     continue;
@@ -218,20 +225,30 @@ final class SendQueuedPushesAction
             && ! ($delivery->kind === PushKind::ComeBack && $this->cameBack($delivery));
     }
 
-    /** Whether the person a "come back" was for was on the site since it was queued: on any of their devices, or in their account. */
+    /**
+     * Whether the person a "come back" was for was on the site since it was
+     * queued: on the device it is for — whatever it is tied to now, as a guest
+     * who stopped measurement no longer carries their browser — on any other
+     * of their devices, or in their account.
+     */
     private function cameBack(PushDelivery $delivery): bool
     {
         $key = (string) $delivery->person_key;
-        $subscription = $delivery->subscription;
-        $devices = match (true) {
+        $since = $delivery->created_at;
+
+        if ($delivery->subscription->last_seen_at->greaterThan($since)) {
+            return true;
+        }
+
+        $others = match (true) {
             str_starts_with($key, 'u:') => PushSubscription::query()->active()->where('user_id', (int) substr($key, 2)),
             str_starts_with($key, 'b:') => PushSubscription::query()->active()->where('visitor_hash', substr($key, 2)),
-            default => PushSubscription::query()->whereKey($subscription->id),
+            default => null,
         };
         $accountSeen = str_starts_with($key, 'u:') ? User::query()->whereKey((int) substr($key, 2))->value('last_seen_at') : null;
 
-        return $devices->where('last_seen_at', '>', $delivery->created_at)->exists()
-            || ($accountSeen !== null && CarbonImmutable::parse((string) $accountSeen)->greaterThan($delivery->created_at));
+        return ($others !== null && $others->where('last_seen_at', '>', $since)->exists())
+            || ($accountSeen !== null && CarbonImmutable::parse((string) $accountSeen)->greaterThan($since));
     }
 
     /** Whether the mode lets a push other than a test reach this subscription. */

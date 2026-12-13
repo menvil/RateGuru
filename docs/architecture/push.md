@@ -300,7 +300,7 @@ person's push for the day.
   - **Come back** — not seen for 3 days, then once more at 7 and at least 4
     days after the first, then never; nobody away 30 days or more is asked.
     Each evening counts once, however many of the person's devices it went
-    to.
+    to: pushes due within twelve hours of each other are one evening's.
     Seen means on any of their devices, or — a member — in their account.
   - **Top of the day** — every day it is switched on, which it isn't by
     default.
@@ -309,10 +309,11 @@ person's push for the day.
 - **Fan-out.** The chosen kind is queued for each device that wants it, in
   that device's language.
 - **Checked again at the hour** (`SendQueuedPushesAction`). A push is
-  cancelled if an administrator switched its kind off, if its person's
-  account is no longer in good standing, if they turned the kind off or rest,
-  if their unopened run reached five, or — for "come back" — if they came
-  back since it was queued, on any of their devices or in their account.
+  cancelled if an administrator switched its kind off — or, for "votes
+  waiting", guest votes — if its person's account is no longer in good
+  standing, if they turned the kind off or rest, if their unopened run reached
+  five, or — for "come back" — if they came back since it was queued: on the
+  device it is for, on any other of their devices, or in their account.
 
 ## Sending
 

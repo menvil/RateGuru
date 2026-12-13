@@ -284,3 +284,48 @@ it('counts a come-back to a person\'s two devices as one evening, and still send
     expect(planDailyPushesAt('2026-12-15 18:30'))->toBe(0)
         ->and(planDailyPushesAt('2026-12-16 18:30'))->toBe(2);
 });
+
+it('counts a come-back that gave up its day to a renewal on the evening it went, west of UTC too', function () {
+    pushReady();
+    $device = PushSubscription::factory()->create(['timezone' => 'America/Los_Angeles', 'last_seen_at' => CarbonImmutable::parse('2026-12-04 20:00', 'UTC')]);
+    // 19:00 on the 8th in Los Angeles, the 9th in UTC: one evening's come-back on both rows of a device, one of
+    // which gave up its day when a renewal brought them together.
+    $evening = ['subscription_id' => $device->id, 'kind' => PushKind::ComeBack, 'status' => PushDeliveryStatus::Sent, 'due_at' => CarbonImmutable::parse('2026-12-09 03:00', 'UTC')];
+    PushDelivery::factory()->create([...$evening, 'local_day' => '2026-12-08']);
+    PushDelivery::factory()->create([...$evening, 'local_day' => null]);
+
+    // 18:30 on the 12th in Los Angeles: four evenings on, and a week away.
+    expect(planDailyPushesAt('2026-12-13 02:30'))->toBe(1)
+        ->and(PushDelivery::query()->latest('id')->first()->kind)->toBe(PushKind::ComeBack);
+});
+
+it('cancels a queued "votes waiting" once guest votes are switched off before it went', function () {
+    turnGuestVotesOn();
+    pushReady();
+    Http::fake();
+    $device = guestPushDevice('GuestVotesLaterOffToken00000000000000001');
+    makeWaitingVote('b:'.$device->visitor_hash, Post::factory()->published()->create(), ['created_at' => CarbonImmutable::parse('2026-12-10 12:00', 'UTC')]);
+    planDailyPushesAt('2026-12-12 18:30');
+    turnGuestVotesOn(['enabled' => false]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect(PushDelivery::query()->sole())->kind->toBe(PushKind::VotesWaiting)->status->toBe(PushDeliveryStatus::Cancelled);
+    Http::assertNothingSent();
+});
+
+it('drops "come back" once its device is seen again, though the guest\'s browser was forgotten meanwhile', function () {
+    pushReady();
+    Http::fake();
+    $device = guestPushDevice('GuestForgottenToken000000000000000000001', ['last_seen_at' => CarbonImmutable::parse('2026-12-08 10:00', 'UTC')]);
+    planDailyPushesAt('2026-12-12 18:30');
+    // Measurement stopped, then the device came back: it no longer carries the browser the push was planned for.
+    $device->forceFill(['visitor_hash' => null, 'last_seen_at' => CarbonImmutable::parse('2026-12-12 18:45', 'UTC')])->save();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect(PushDelivery::query()->sole())->kind->toBe(PushKind::ComeBack)->status->toBe(PushDeliveryStatus::Cancelled);
+    Http::assertNothingSent();
+});

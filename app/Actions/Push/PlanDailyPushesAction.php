@@ -118,16 +118,13 @@ final class PlanDailyPushesAction
             $lastSeen = self::lastSeen((string) $key, $devices, $accountsSeen);
             $ofKind = fn (PushKind $kind): Collection => $sent->filter(fn (PushDelivery $push): bool => $push->kind === $kind);
             $newestVote = collect($this->owners((string) $key, $devices))->map(fn (string $owner): ?CarbonImmutable => $waiting[$owner] ?? null)->filter()->max();
-            // Each evening once, however many of the person's devices it went to — by its day, which a retried push
-            // keeps though its due time moves; one that gave up its day to a renewal by the day it was due.
-            $comeBacks = $lastSeen === null ? collect() : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen))
-                ->unique(fn (PushDelivery $push): string => $push->local_day ?? $push->due_at->toDateString());
+            $comeBacks = $lastSeen === null ? collect() : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen));
 
             $kind = DailyPushChooser::choose($wanted, [
                 'newestWaitingVote' => $newestVote,
                 'lastVotesWaiting' => $ofKind(PushKind::VotesWaiting)->max('due_at'),
                 'lastSeen' => $lastSeen,
-                'comeBacksSinceSeen' => $comeBacks->count(),
+                'comeBacksSinceSeen' => self::evenings($comeBacks),
                 'lastComeBack' => $comeBacks->max('due_at'),
             ], $now);
 
@@ -195,6 +192,32 @@ final class PlanDailyPushesAction
         return User::query()->whereIn('id', PushSubscription::query()->active()->whereNotNull('user_id')->select('user_id'))->get()
             ->filter(fn (User $user): bool => $user->can('manage-push-notifications'))
             ->map(fn (User $user): int => (int) $user->id)->values()->all();
+    }
+
+    /**
+     * The evenings these pushes went on, each once however many of the
+     * person's devices it went to. One evening's pushes are due within hours
+     * of each other — to each device in one run, a retried one minutes later —
+     * and two evenings' at least GAP_HOURS apart, so one due twelve hours or
+     * more after the first of an evening starts the next. Counted by the time
+     * due, not the day: one that gave up its day to a renewal has none, and
+     * its time due, read in UTC, can fall on the next date.
+     *
+     * @param  Collection<int, PushDelivery>  $pushes
+     */
+    private static function evenings(Collection $pushes): int
+    {
+        $starts = [];
+
+        foreach ($pushes->sortBy('due_at') as $push) {
+            $last = end($starts);
+
+            if ($last === false || $push->due_at->greaterThanOrEqualTo($last->addHours(12))) {
+                $starts[] = $push->due_at;
+            }
+        }
+
+        return count($starts);
     }
 
     /**
