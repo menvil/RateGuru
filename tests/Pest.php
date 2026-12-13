@@ -153,6 +153,7 @@ use App\Support\Analytics\CampaignKey;
 use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
+use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\EngagementSubject;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\FlowStepDraft;
@@ -17145,4 +17146,10 @@ function siteLevelStep(int $position): EngagementLadderStep
 function xpRule(string $signal): EngagementXpRule
 {
     return EngagementXpRule::query()->where('signal', $signal)->sole();
+}
+
+/** A condition of the given rows, as an editor or a medal stores it. */
+function engagementCondition(array $rows, string $match = 'all'): EngagementCondition
+{
+    return EngagementCondition::fromArray(['match' => $match, 'rows' => $rows]);
 }

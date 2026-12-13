@@ -20,6 +20,9 @@ class EngagementXpGroup extends Model
     /** Games and duels, capped together. */
     public const string GAMES = 'games';
 
+    /** Medals' XP, each the medal's own: never capped, nor counted against the day's actions. */
+    public const string MEDALS = 'medals';
+
     protected $guarded = ['id'];
 
     protected function casts(): array

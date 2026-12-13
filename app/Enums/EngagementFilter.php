@@ -17,6 +17,7 @@ enum EngagementFilter: string
     case Outcome = 'outcome';
     case Tag = 'tag';
     case DaysAway = 'days_away';
+    case Collection = 'collection';
 
     public function label(): string
     {
@@ -27,6 +28,7 @@ enum EngagementFilter: string
             self::Outcome => 'Outcome',
             self::Tag => 'Tag',
             self::DaysAway => 'Days away',
+            self::Collection => 'Collection',
         };
     }
 }

@@ -171,7 +171,9 @@ one, the line says so.
   Guest votes keeps a guest's waiting votes (7 by default) are deleted
   (`engagement:purge-guest-facts`, daily). The XP each fact gave
   (`engagement_xp_entries`) goes with the fact, and a member's XP total and
-  level (`engagement_profiles`) with the account. An account's are kept
+  level (`engagement_profiles`) with the account, as do the medals it was
+  given (`engagement_medal_awards`, with who gave or took one back by hand and
+  why). An account's are kept
   while the account is, and deleted when it is deleted or purged unconfirmed;
   a guest browser's go when the browser's hash is replaced.
 - **Postbacks to ad networks** (`app/Support/Traffic/Postbacks/PostbackTemplate.php`;

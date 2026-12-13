@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\EngagementMedal;
+use App\Models\EngagementMedalTier;
 use App\Models\Game;
 use App\Models\GameResultProfile;
 use App\Models\GameRoundOption;
@@ -123,15 +125,21 @@ it('batches reference checks across every source in one query each, regardless o
     $referencedByVersion = MediaAsset::factory()->postImage()->create();
     GameVersion::factory()->create()->assets()->attach($referencedByVersion->id);
 
+    $referencedByMedal = MediaAsset::factory()->postImage()->create();
+    EngagementMedal::query()->where('key', 'game-on')->update(['art_asset_id' => $referencedByMedal->id]);
+
+    $referencedByTier = MediaAsset::factory()->postImage()->create();
+    EngagementMedalTier::query()->where('position', 1)->limit(1)->update(['art_asset_id' => $referencedByTier->id]);
+
     $unreferenced = MediaAsset::factory()->postImage()->count(20)->create();
 
-    $assetIds = collect([$referencedByPost->id, $referencedByTrashedPost->id, $referencedByAvatar->id, $referencedByGame->id, $referencedByVersion->id])
+    $assetIds = collect([$referencedByPost->id, $referencedByTrashedPost->id, $referencedByAvatar->id, $referencedByGame->id, $referencedByVersion->id, $referencedByMedal->id, $referencedByTier->id])
         ->merge($referencedByPlans->modelKeys())
         ->merge($unreferenced->modelKeys());
 
-    // Posts, avatars, plans, game covers, round uploads, profile share images
-    // and published game versions.
-    $this->expectsDatabaseQueryCount(7);
+    // Posts, avatars, plans, game covers, round uploads, profile share images,
+    // medals' and tiers' pictures, and published game versions.
+    $this->expectsDatabaseQueryCount(9);
 
     $referenced = app(MediaReferenceChecker::class)->referencedAssetIds($assetIds);
 
@@ -140,6 +148,8 @@ it('batches reference checks across every source in one query each, regardless o
         ->and($referenced->has($referencedByAvatar->id))->toBeTrue()
         ->and($referenced->has($referencedByGame->id))->toBeTrue()
         ->and($referenced->has($referencedByVersion->id))->toBeTrue()
+        ->and($referenced->has($referencedByMedal->id))->toBeTrue()
+        ->and($referenced->has($referencedByTier->id))->toBeTrue()
         ->and($referencedByPlans->every(fn (MediaAsset $asset): bool => $referenced->has($asset->id)))->toBeTrue()
         ->and($unreferenced->contains(fn (MediaAsset $asset): bool => $referenced->has($asset->id)))->toBeFalse();
 });

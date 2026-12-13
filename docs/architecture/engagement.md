@@ -214,6 +214,98 @@ the site's ladder (`EvaluateEngagementAction`).
   are written. A change applies from now on: entries already written keep their XP, and a level is looked at again
   only when the member is next given XP.
 
+## Conditions
+
+Medals, quests, challenges and leaderboards decide by one kind of condition (`EngagementCondition`), kept as one
+JSON shape:
+
+```json
+{"match": "all", "rows": [{"signal": "comment.kept", "count": "count", "op": "gte", "value": 25,
+  "period": {"type": "all"}, "filters": {"category": "3"}}]}
+```
+
+- **A row** (`ConditionRow`) is a signal counted one of the ways it may be (`EngagementSignal::counts()`) — how
+  many, on how many distinct days, posts, games or categories, the longest run of days, the sum or the best of its
+  values, the share that came out right, or whether there is one at all — compared `at least`, `exactly` or
+  `at most` to a threshold, over a period, narrowed by the details its facts carry. A signal is never counted a way
+  it cannot be, nor filtered by a detail it does not carry: a condition that asks is refused as it is read.
+- **Periods** (`ConditionPeriod`) are the member's own days: all time, today, this week (Monday on), this month,
+  the last N days, the first N days after signing up, or a season between two dates.
+- **Accuracy** — the share of a game's rounds that came out right — is judged only on at least the number of facts
+  the row names (`sample`): 85% of 100 rounds is not met by 9 of 10.
+- **One play at a time** (`per_play`): a game's signals can be counted within one play, the play that decides the
+  row counting — the most for "at least", the fewest for "at most", one that matches for "exactly". Ten times
+  against the crowd in one game is a crowd round that came out wrong, ten times in one play. Every play of the row's
+  kind counts — its game and days, and its other details but the outcome — one none of whose rounds came out so
+  counting none: "no wrong answer in a game" is met by a game played all right, and never without a game played.
+- **All or any** (`match`), and rows of what must not be true (`not`): a condition is met when all its other rows
+  are, or any one, and none of these — one that cannot be judged yet holds the condition back. A condition has 1 to
+  10 rows, one of what must be true at least.
+- **Days in a row** is the longest run of the member's days in the period: a medal remembers a run once reached.
+  The run going on now is the streaks' own (see Streaks, when they come).
+- **Whether there is one at all** is 0 or 1: "at least once" or "never".
+- **In words:** `describe()` says a condition as an administrator reads it, as the editor shows it.
+- **Checking** (`EngagementConditionQuery`): each row reads the member's facts of its signal over its days, narrowed
+  by its details in the database — a count, whether there is one, distinct days, a sum or a best are counted there,
+  the rest from the facts — and what each row counts is its progress towards its threshold. Checking whether a
+  condition is met reads no further than decides it.
+- **Editing:** the admin builds a condition in the condition editor (`EngagementConditionEditor`, see
+  docs/admin/engagement.md); its preview (`EngagementConditionPreviewQuery`) counts every member at once — a grouped
+  `COUNT`, `SUM` or `MAX` where one figure will do, the facts a few hundred members at a time otherwise — reading
+  each member's days as UTC days.
+
+## Medals
+
+A medal is a memory: a condition on the member's facts (see Conditions), given when it is met and kept, whatever
+happens after, unless an administrator takes it back by hand.
+
+- **Kinds** (`engagement_medals.type`): given **once**; in **tiers** (`engagement_medal_tiers`), each reached at its
+  own threshold of the condition's first row of what must be true, at least it, lowest first — a tier not reached
+  leaves the ones above it, and a medal in tiers needs all its rows; or **again** each week (`2026-w50`) or month
+  (`2026-12`) of the member's own.
+- **Kept valid:** a medal is saved only with a key a fact can name it by (a-z, 0-9, `_`, `-`; never changed once
+  given, and never a number alone, which an address would read as an id), a kind and period the engine knows, and a
+  condition it can read whose collections there are. One that cannot be read all the same — an older or hand-edited
+  row — is reported, and the member's other medals still looked at, and the signals the others read still counted.
+- **Availability:** only an active medal is given, and one with a window (`available_from`, `available_to`) only
+  within it. A hidden medal is given as any other; it is the showcase that hides it until earned.
+- **Collections** (`engagement_collections`) group medals for a profile; the collection is the detail
+  `medal.earned` carries, so a condition can count the medals of one.
+- **Awards** (`engagement_medal_awards`): one row a member and medal, tier or period, saying how it came —
+  `rule`, `history` or `manual` — who gave it by hand and why, when the member was told, and when, by whom and why
+  it was taken back. Each award is a fact, `medal.earned`, whose value is the medal's XP (a tier's own where it has
+  one), written with the award — neither is there without the other — so the XP rule for it gives that, in an XP
+  group of its own, `medals`, never capped and never taking from the day's actions. An award is given with the member
+  and the medal held as they are now: never to an account deleted meanwhile, only a tier or period the medal has,
+  and — by its condition — only while the medal is as the member was judged against.
+- **When:** a member's new fact of a signal an active medal reads queues the same job as XP
+  (`EvaluateEngagementJob`); once their facts are all looked at for XP, their medals are checked
+  (`AwardMedalsAction`): what they have is read once, and only what they do not have yet is checked.
+- **From history:** switching a medal on (`ManageMedalsAction::activate()`) gives it in the background to the
+  members whose facts already earn it (`AwardMedalFromHistoryJob`, a few hundred members a run) — every member, where
+  one with no fact of its signals meets it; after that, a member is looked at as a fact of theirs comes — marked
+  `history` and not told one by one. A run asked for again stops the one before at its next batch.
+- **Given by hand only:** a medal with no condition is never given by the engine nor from history; an
+  administrator gives it. Not a medal in tiers, which climbs a condition.
+- **Texts:** a medal's name and description are English; their translations (`name_translations`,
+  `description_translations`) are Translation Center's, in its Medals section (`ProjectContentSection::
+  EngagementMedals`), which lists the medals members can see — active ones, and archived ones members still have,
+  never a draft. Saving a translation writes only the texts: the engine's checks and caches are not touched.
+- **Pictures:** a medal's (`art_asset_id`) or each tier's own, a `medal` media asset in `media/medals`
+  (`SetMedalArtAction`), drawn at 192 and 96; none draws the placeholder.
+- **Starting set:** the site starts with the brief's five collections and the medals in them it can already count,
+  as drafts, for an administrator to read and switch on. The ones that need leaderboards, quests or referrals come
+  with those.
+- **Editing** (`SaveEngagementMedalAction`, from Engagement → Medals): a medal members have keeps its key and how it
+  is given. Every save of an active one gives it from history in the background, so a save that changed nothing asks
+  again where asking failed before; nobody loses a medal. One whose condition reads a signal not recorded yet stays a
+  draft.
+- **By hand:** an administrator can give a member a medal, or a tier of one — a repeated one in the member's own
+  week or month — and take one back, each with why, five characters at least. Never to staff, a Persona or a
+  deleted account. Taken back, its fact goes and its XP with it, and its condition never gives it again.
+- An account deleted, never confirmed, or taken back by the owner of its address from whoever created it loses
+  what it gathered for Engagement — facts, XP and level, medals (`ForgetAccountEngagementAction`).
+
 ## Days
 
 Streaks, daily limits and "today" are counted in the member's own day

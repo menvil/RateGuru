@@ -3,14 +3,13 @@
 namespace App\Actions\Profile;
 
 use App\Actions\Analytics\MarkAnalyticsPeriodHourAction;
+use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Languages\MarkAuthorPostsLanguageStaleAction;
 use App\Enums\ProfileActivityVisibility;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
-use App\Models\EngagementFact;
-use App\Models\EngagementProfile;
 use App\Models\Follow;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -164,8 +163,7 @@ final class AnonymizeUserAccountAction
             PushSubscription::query()->where('user_id', $locked->id)->delete();
             // What the account gathered for Engagement — its facts, and so its XP and medals — is about the
             // person, and goes with them.
-            EngagementFact::query()->where('user_id', $locked->id)->delete();
-            EngagementProfile::query()->where('user_id', $locked->id)->delete();
+            app(ForgetAccountEngagementAction::class)->handle((int) $locked->id);
 
             // What Content Studio kept about a Persona — its character, how it
             // speaks, what it never writes about — is internal to the account

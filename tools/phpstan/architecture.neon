@@ -257,6 +257,20 @@ parameters:
                 bindings: literal_only
                 behaviorTests: [tests/Feature/Queries/EngagementLevelMembersQueryTest.php]
                 status: approved
+            -
+                class: App\Queries\Engagement\EngagementConditionPreviewQuery
+                methods: [selectRaw]
+                reason: 'What a condition row counts for every member at once, for the condition editor''s preview: one COUNT, COUNT DISTINCT, SUM or MAX grouped by member, the aggregate chosen from a fixed list, without hydrating the facts.'
+                bindings: literal_only
+                behaviorTests: [tests/Feature/Queries/EngagementConditionPreviewQueryTest.php]
+                status: approved
+            -
+                class: App\Queries\Engagement\EngagementMedalAwardsQuery
+                methods: [selectRaw]
+                reason: 'How many members have each medal, or each tier of one: a COUNT of distinct members grouped by medal or tier, in one read, without hydrating the awards.'
+                bindings: literal_only
+                behaviorTests: [tests/Feature/Queries/EngagementMedalAwardsQueryTest.php]
+                status: approved
         paginationBoundaries:
             -
                 class: App\Queries\Traffic\TrafficLogsQuery

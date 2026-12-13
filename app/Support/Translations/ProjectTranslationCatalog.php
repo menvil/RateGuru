@@ -5,6 +5,7 @@ namespace App\Support\Translations;
 use App\Enums\GameStatus;
 use App\Enums\PushKind;
 use App\Models\Category;
+use App\Models\EngagementMedal;
 use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameFlow;
@@ -139,6 +140,10 @@ final class ProjectTranslationCatalog
             'title' => [60, false],
             'body' => [160, true],
         ],
+        'engagement_medals' => [
+            'name' => [40, false],
+            'description' => [160, true],
+        ],
     ];
 
     /** Where a visitor meets each project setting, for whoever translates it. */
@@ -162,9 +167,10 @@ final class ProjectTranslationCatalog
      * per section: the settings row once, then one query for categories, one
      * for rating groups, one for options with their groups, one for tags, and
      * one for each kind of game content with the set or flow and the game it
-     * belongs to, and one for the pushes' texts. A game's content is in the
-     * order its editor shows it: game by game, set by set, round by round; the
-     * pushes' in the order of their priority.
+     * belongs to, one for the pushes' texts and one for the medals. A game's
+     * content is in the order its editor shows it: game by game, set by set,
+     * round by round; the pushes' in the order of their priority; the medals as
+     * they were made.
      *
      * @return list<ProjectTranslationUnit>
      */
@@ -194,6 +200,7 @@ final class ProjectTranslationCatalog
             ...$this->pushMessages()->get()
                 ->sortBy(fn (PushMessage $message): int => (int) array_search($message->kind, PushKind::messages(), true))
                 ->flatMap(fn (PushMessage $message): array => $this->pushMessageUnits($message))->all(),
+            ...$this->medals()->orderBy('id')->get()->flatMap(fn (EngagementMedal $medal): array => $this->medalUnits($medal))->all(),
         ];
     }
 
@@ -453,6 +460,7 @@ final class ProjectTranslationCatalog
             $row instanceof GameResultProfile => $this->gameResultProfileUnits($row),
             $row instanceof GameFlowStep => $this->gameFlowStepUnits($row),
             $row instanceof PushMessage => $this->pushMessageUnits($row),
+            $row instanceof EngagementMedal => $this->medalUnits($row),
             default => [],
         };
     }
@@ -460,7 +468,7 @@ final class ProjectTranslationCatalog
     /**
      * The records of a model section that the catalog lists.
      *
-     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>
+     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>|Builder<EngagementMedal>
      */
     private function records(ProjectContentSection $section): Builder
     {
@@ -475,6 +483,7 @@ final class ProjectTranslationCatalog
             ProjectContentSection::GameResultProfiles => $this->gameResultProfiles(),
             ProjectContentSection::GameFlowSteps => $this->gameFlowSteps(),
             ProjectContentSection::PushMessages => $this->pushMessages(),
+            ProjectContentSection::EngagementMedals => $this->medals(),
             default => throw new InvalidArgumentException("[{$section->value}] is not stored on records of its own."),
         };
     }
@@ -505,6 +514,19 @@ final class ProjectTranslationCatalog
     private function pushMessages(): Builder
     {
         return PushMessage::query()->whereIn('kind', array_map(fn (PushKind $kind): string => $kind->value, PushKind::messages()));
+    }
+
+    /**
+     * The medals members can see: switched on, or archived and still on the profiles of those who have one. A draft
+     * is seen by nobody, and is listed once it is switched on; one archived without ever being given, never.
+     *
+     * @return Builder<EngagementMedal>
+     */
+    private function medals(): Builder
+    {
+        return EngagementMedal::query()->where(fn (Builder $query) => $query
+            ->where('status', EngagementMedal::ACTIVE)
+            ->orWhere(fn (Builder $archived) => $archived->where('status', EngagementMedal::ARCHIVED)->whereHas('awards', fn (Builder $awards) => $awards->whereNull('revoked_at'))));
     }
 
     /** @return Builder<Tag> */
@@ -675,6 +697,17 @@ final class ProjectTranslationCatalog
     {
         return [
             $this->unit(ProjectContentSection::Tags, "tags:{$tag->id}:name", $tag->id, null, (string) $tag->slug, (string) $tag->name, 'name', $tag->name, $tag->name_translations, 'The tag’s name on posts and in the feed’s tag tabs.'),
+        ];
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function medalUnits(EngagementMedal $medal): array
+    {
+        $tiers = $medal->type === EngagementMedal::TIERS ? ' {count} is the tier’s threshold, filled in for each tier: keep it.' : '';
+
+        return [
+            $this->unit(ProjectContentSection::EngagementMedals, "engagement_medals:{$medal->id}:name", $medal->id, null, $medal->key, $medal->name, 'name', $medal->name, $medal->name_translations, 'The medal’s name on a member’s profile, in the notification that they earned it, and next to their nickname. Short: it sits beside a name.'),
+            $this->unit(ProjectContentSection::EngagementMedals, "engagement_medals:{$medal->id}:description", $medal->id, null, $medal->key, $medal->name, 'description', $medal->description, $medal->description_translations, 'What it takes to earn the medal, under its name on its page and in the showcase.'.$tiers),
         ];
     }
 

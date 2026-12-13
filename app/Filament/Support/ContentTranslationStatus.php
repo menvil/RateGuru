@@ -27,6 +27,9 @@ use App\Support\Translations\TranslatableField;
  */
 final class ContentTranslationStatus
 {
+    /** How many languages a translation summary names in one group before counting the rest. */
+    private const int LISTED_LANGUAGES = 3;
+
     /** @var array<string, array{label: string, native: string, flag: string, direction: 'ltr'|'rtl'}>|null */
     private ?array $languages = null;
 
@@ -168,6 +171,83 @@ final class ContentTranslationStatus
         $locale = array_key_first($outdated);
 
         return $locale === null ? null : TranslationCenterPage::getUrl(['locale' => $locale, 'section' => $section->value, 'mode' => 'outdated', 'unit' => $outdated[$locale][0]]);
+    }
+
+    /**
+     * “Translations: Русский and Deutsch complete · Български missing the
+     * description · to update in Українська.” — the offered languages that
+     * have every unit current, each that misses some (naming the one it misses
+     * or counting them), and those with a translation made from English since
+     * changed. One line however many languages are offered: past
+     * LISTED_LANGUAGES, the languages missing some or to update are named
+     * three at most and the rest counted, and the complete ones only counted.
+     *
+     * @param  array<string, list<array{code: string, native: string, value: ?string}>>  $units
+     * @param  callable(string): string  $name
+     * @param  array<string, list<string>>  $outdated  the units to update in each language (ContentTranslationStatus::outdatedUnits())
+     */
+    public function summary(array $units, callable $name, array $outdated = []): string
+    {
+        if ($this->languages() === []) {
+            return 'English is the only language visitors are offered.';
+        }
+
+        if ($units === []) {
+            return 'Nothing to translate yet.';
+        }
+
+        $complete = [];
+        $missing = [];
+        $toUpdate = [];
+
+        foreach ($this->languages() as $code => $language) {
+            $absent = array_keys(array_filter($units, fn (array $chips): bool => collect($chips)->firstWhere('code', $code)['value'] === null));
+
+            if (isset($outdated[$code])) {
+                $toUpdate[] = $language['native'];
+            }
+
+            if ($absent !== []) {
+                $missing[$language['native']] = count($absent) === 1 ? 'the '.$name($absent[0]) : (string) count($absent);
+            } elseif (! isset($outdated[$code])) {
+                $complete[] = $language['native'];
+            }
+        }
+
+        $parts = array_filter([
+            match (true) {
+                $complete === [] => null,
+                count($complete) > self::LISTED_LANGUAGES => count($complete).' languages complete',
+                default => self::inWords($complete).' complete',
+            },
+            ...(count($missing) > self::LISTED_LANGUAGES
+                ? ['missing in '.self::inWords(array_keys($missing))]
+                : array_map(fn (string $language, string $what): string => "{$language} missing {$what}", array_keys($missing), $missing)),
+            $toUpdate === [] ? null : 'to update in '.self::inWords($toUpdate),
+        ]);
+
+        return 'Translations: '.implode(' · ', $parts).'.';
+    }
+
+    /**
+     * “A”, “A and B”, “A, B and C” — or past LISTED_LANGUAGES, “A, B, C and 17 more”; nothing for none.
+     *
+     * @param  list<string>  $names
+     */
+    public static function inWords(array $names): string
+    {
+        if ($names === []) {
+            return '';
+        }
+
+        $named = array_slice($names, 0, self::LISTED_LANGUAGES);
+        $more = count($names) - count($named);
+
+        if ($more > 0) {
+            return implode(', ', $named)." and {$more} more";
+        }
+
+        return count($named) === 1 ? $named[0] : implode(', ', array_slice($named, 0, -1)).' and '.end($named);
     }
 
     /** Whether the signed-in user may open Translation Center at all. */

@@ -37,6 +37,7 @@ final class MediaPathGenerator
             // for the same file).
             MediaKind::PostImage => "{$directory}/".now()->format('Y/m')."/{$filename}",
             MediaKind::Avatar => "{$directory}/{$request->ownerUserId}/{$filename}",
+            MediaKind::Medal => "{$directory}/{$filename}",
         };
     }
 
