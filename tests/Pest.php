@@ -9593,6 +9593,19 @@ function guestPushDevice(string $browser, array $attributes = []): PushSubscript
 }
 
 /**
+ * Installing the site offered in this mode, on these kinds of device — every
+ * kind when none are named (docs/architecture/push.md, "Installing the app").
+ *
+ * @param  list<string>|null  $platforms
+ */
+function offerInstalling(PushMode $mode = PushMode::On, ?array $platforms = null): void
+{
+    // The one row is row 1, whatever the sequence says.
+    (PushSetting::query()->find(1) ?? (new PushSetting)->forceFill(['id' => 1, 'mode' => PushMode::Off, 'lock_version' => 1]))
+        ->forceFill(['install_mode' => $mode, 'install_platforms' => $platforms])->save();
+}
+
+/**
  * Two installed languages other than English, for tests that need distinct
  * roles — one offered, one withheld; a project default that is not the
  * technical fallback. Taken from config/locales.php like everything else, so

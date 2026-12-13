@@ -24,13 +24,6 @@ use Livewire\Livewire;
 
 const INSTALL_BROWSER = 'installbrowsertoken000000000000000000001';
 
-function offerInstalling(PushMode $mode = PushMode::On, ?array $platforms = null): void
-{
-    // The one row is row 1, whatever the sequence says.
-    (PushSetting::query()->find(1) ?? (new PushSetting)->forceFill(['id' => 1, 'mode' => PushMode::Off, 'lock_version' => 1]))
-        ->forceFill(['install_mode' => $mode, 'install_platforms' => $platforms])->save();
-}
-
 it('draws the install offer only where installing is offered, for the devices chosen', function () {
     $this->get('/about')->assertOk()->assertDontSee('data-testid="app-install"', false);
 
