@@ -1,0 +1,43 @@
+app/Actions/Push/SendQueuedPushesAction.php
+  s_4b9dc6ab6b25d3::t_22d765fdb7d0c0 7,179-180,197-201,204-209
+  s_4b9dc6ab6b25d3::t_a1791af2db8d22 13,212-227
+app/Actions/Push/MarkPushSubscriptionSeenAction.php
+  s_4b9dc6ab6b25d3::t_a1791af2db8d22 60-61
+app/Queries/Push/DailyPushFactsQuery.php
+  s_4b9dc6ab6b25d3::t_0cd88a49ca5aa6 1-4,6,8-9,15-16,23-24,31-32,34,47,56,20-21
+  s_4b9dc6ab6b25d3::t_a1791af2db8d22 14,17-19,22,26-28,36-41,43-45,48-55,57-59,61-64,66,69-75,77-82,85-92,95,98-102
+database/migrations/2026_12_12_130000_add_person_and_day_to_push_deliveries_table.php
+  s_4b9dc6ab6b25d3::t_d118bdd9235d81 1-19,22-27,29-30
+  s_4b9dc6ab6b25d3::t_a1791af2db8d22 20-21,28
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_2c9b37415f028c 149-163,173-188,193-209
+  s_4b9dc6ab6b25d3::t_6b0688fa59570b 211-222,232-234,236-253,261-264
+  s_4b9dc6ab6b25d3::t_d6f934429cab5c 265,453-455,462-466,474,476,267,270,292,300-301,309,293
+  s_4b9dc6ab6b25d3::t_5bb0642b98f416 374-376,383-385
+  ai_agent 266,268-269,271-277,290-291,297,278-288,295-296,298,307-308,404-407
+tests/Feature/Push/PushSubscriptionsFromSiteTest.php
+  s_4b9dc6ab6b25d3::t_a1791af2db8d22 353-361,364-368,370,376-378
+  s_4b9dc6ab6b25d3::t_9054461e865dce 362-363,369,371-375
+tests/Feature/Push/PushDailyPlanTest.php
+  s_4b9dc6ab6b25d3::t_51378a9ed3e5eb 1-2,5,7-12,14-30,50,54,57-65,67-69,71-73,75,77-80,82-84,86,88,93-95,97-106,108,110,112-116,118-120,122-124,126,128,130-132,134-138,140,143-148
+  s_4b9dc6ab6b25d3::t_a1791af2db8d22 149-152,155-156,158-160,162,164,166-168,170-173,176,178-180,182-185,187-189,191-193,195-197,199-208,211-212,214-217,219-223,226-230
+app/Actions/Push/PlanDailyPushesAction.php
+  s_4b9dc6ab6b25d3::t_cd84532d75451a 1-11,13-16,18-21,32-33,35-37,43-54,57-59,76,125,132-133,138,141,147,149,153-159,28-29,31,38-39,95,102-103,107,110,115,118-119,124,134,139-140
+  s_4b9dc6ab6b25d3::t_a1791af2db8d22 42,108,160-161,30,40,60-74,77,85,91-93,96,98-101,105-106,109,111-112,114,116-117,120-123,126-127,130,142-146,148,150,162-187
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "296da563266acf4727498d1157a043cab3d0634f",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
