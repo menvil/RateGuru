@@ -1,0 +1,37 @@
+lang/bs/push.php
+  s_4b9dc6ab6b25d3::t_8f77a7d3f2323e 39
+tests/Feature/Push/PushAskingTest.php
+  s_4b9dc6ab6b25d3::t_1773ac1e526a54 3,9,77-106
+tests/Browser/PushNotificationsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_9d3cb57e075352 123,147-151,160-166
+lang/bn/push.php
+  s_4b9dc6ab6b25d3::t_8f77a7d3f2323e 39
+resources/js/push.js
+  s_4b9dc6ab6b25d3::t_8c93fbb25b2449 293,296-304,308,312,315,318-319,321,368-370,376,394
+lang/hu/push.php
+  s_4b9dc6ab6b25d3::t_8f77a7d3f2323e 28
+lang/sv/push.php
+  s_4b9dc6ab6b25d3::t_8f77a7d3f2323e 39
+lang/fr/push.php
+  s_4b9dc6ab6b25d3::t_8f77a7d3f2323e 28
+app/Filament/Pages/PushNotificationsPage.php
+  s_4b9dc6ab6b25d3::t_1773ac1e526a54 119,310-321,328,330
+lang/hi/push.php
+  s_4b9dc6ab6b25d3::t_8f77a7d3f2323e 39
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "23f54711e965d0c2c6d4e0c6df8e8f67676100cf",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
