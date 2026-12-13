@@ -1,0 +1,19 @@
+tests/Feature/Push/PushAskingTest.php
+  s_4b9dc6ab6b25d3::t_a8b000d4b098a9 24,30,39,55,80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "844e20e9aaef7a96fa9a32bedd4f758f583039e0",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
