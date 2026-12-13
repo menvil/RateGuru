@@ -290,28 +290,35 @@ document.addEventListener('alpine:init', () => {
         observer: null,
         timer: null,
         onVote: null,
+        destroyed: false,
 
         init() {
+            if (this.eligible()) {
+                this.watch()
+            }
+        },
+
+        // Whether this browser may be asked now: it can get notifications — or could, from the Home Screen — it hasn't
+        // answered the browser's own question, and its quiet days are over. Read again as the window is about to open:
+        // another tab may have been answered, or told Not now, meanwhile.
+        eligible() {
             const push = window.rgPush
 
-            // A browser that can't get notifications at all — not even from the Home Screen — is never asked.
             if (! push.supported() && ! push.needsHomeScreen()) {
-                return
+                return false
             }
 
             if (push.supported() && Notification.permission !== 'default') {
-                return
+                return false
             }
 
-            if (Number(stored(QUIET_KEY) ?? 0) > Date.now()) {
-                return
-            }
-
-            this.watch()
+            return Number(stored(QUIET_KEY) ?? 0) <= Date.now()
         },
 
-        // A page swapped by wire:navigate takes the window with it: nothing it set up outlives it.
+        // A page swapped by wire:navigate takes the window with it: nothing it set up outlives it, nor does an ask
+        // still waiting on the browser.
         destroy() {
+            this.destroyed = true
             this.observer?.disconnect()
             clearTimeout(this.timer)
 
@@ -358,14 +365,15 @@ document.addEventListener('alpine:init', () => {
                 window.addEventListener('post-voted', this.onVote)
             }
 
-            // A visit on another day, asked away from a game: a game's screens are the game's.
-            if (moments.includes('visit') && ! present('[data-testid="game-page"]')) {
+            // A visit on another day, asked away from a game: a game's screens are the game's. The first day is kept
+            // wherever it came, a game's screen too.
+            if (moments.includes('visit')) {
                 const today = new Date().toISOString().slice(0, 10)
                 const first = stored(FIRST_DAY_KEY)
 
                 if (first === null) {
                     store(FIRST_DAY_KEY, today)
-                } else if (first < today) {
+                } else if (first < today && ! present('[data-testid="game-page"]')) {
                     this.timer = setTimeout(() => this.ask('visit'), 8000)
                 }
             }
@@ -380,6 +388,10 @@ document.addEventListener('alpine:init', () => {
 
             // Already subscribed in this browser: nothing to ask.
             if (window.rgPush.supported() && (await window.rgPush.current().catch(() => null)) !== null) {
+                return
+            }
+
+            if (this.destroyed || ! this.eligible()) {
                 return
             }
 

@@ -1,10 +1,12 @@
 <?php
 
+use App\Actions\Push\SavePushAskingAction;
 use App\Enums\PushAskMoment;
 use App\Enums\PushAskStep;
 use App\Enums\PushBrowser;
 use App\Enums\PushMode;
 use App\Enums\PushPlatform;
+use App\Exceptions\Push\CannotManagePushException;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Models\PushAsk;
 use App\Models\PushSetting;
@@ -70,6 +72,38 @@ it('asks at every moment until an administrator chooses, and saves the moments a
 
     expect(PushSetting::current()->askMoments())->toBe([PushAskMoment::Result, PushAskMoment::Duel, PushAskMoment::Votes])
         ->and(PushSetting::askingFor(null))->toMatchArray(['moments' => ['result', 'duel', 'votes'], 'againDays' => 30]);
+});
+
+it('shows what another administrator saved meanwhile instead of saving over it on a second try', function () {
+    pushReady();
+    [$first, $second] = User::factory()->admin()->count(2)->create()->all();
+    $page = Livewire::actingAs($first)->withQueryParams(['tab' => 'asking'])->test(PushNotificationsPage::class)
+        ->set('askMoments.votes', false)
+        ->set('askAgainDays', 30);
+
+    app(SavePushAskingAction::class)->handle($second, [PushAskMoment::Duel], 7, PushSetting::current()->lock_version);
+
+    $page->call('saveAsking')->assertNotDispatched('rg-admin-toast', message: 'Asking saved')
+        ->assertSet('askAgainDays', 7)
+        ->assertSet('askMoments.duel', true)
+        ->assertSet('askMoments.result', false)
+        ->call('saveAsking')
+        ->assertDispatched('rg-admin-toast', message: 'Asking saved');
+
+    expect(PushSetting::current()->askMoments())->toBe([PushAskMoment::Duel])
+        ->and(PushSetting::current()->ask_again_days)->toBe(7);
+});
+
+it('lets only someone who manages notifications save how the site asks', function () {
+    $settings = pushReady();
+    $member = User::factory()->create();
+
+    expect(fn () => app(SavePushAskingAction::class)->handle($member, [PushAskMoment::Duel], 7, $settings->lock_version))
+        ->toThrow(CannotManagePushException::class);
+
+    expect(PushSetting::current()->askMoments())->toBe(PushAskMoment::cases())
+        ->and(PushSetting::current()->ask_again_days)->toBe(14)
+        ->and(PushSetting::current()->lock_version)->toBe($settings->lock_version);
 });
 
 it('counts nothing where the site doesn\'t ask, and forgets the counts after 400 days', function () {

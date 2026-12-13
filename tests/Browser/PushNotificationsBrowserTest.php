@@ -120,7 +120,7 @@ const PUSH_ASK_ON_SCREEN = <<<'JS'
     })()
 JS;
 
-/** @return list<string> the steps counted for this moment, in order */
+/** @return list<string> the steps counted for this moment, in the order they landed */
 function pushAskSteps(PushAskMoment $moment): array
 {
     return PushAsk::query()->where('moment', $moment)->orderBy('id')->pluck('step')->map(fn (PushAskStep $step): string => $step->value)->all();
@@ -144,7 +144,11 @@ it('asks at the fifth vote, on the screen, and keeps quiet after Not now', funct
     $page->click('[data-testid="push-ask-not-now"]');
     waitForScript($page, shownOnPage('push-ask'), false);
 
-    eventually(fn () => expect(pushAskSteps(PushAskMoment::Votes))->toBe(['shown', 'dismissed']));
+    // Each step is counted by a request of its own, not waited for: they may land in either order.
+    eventually(fn () => expect(pushAskSteps(PushAskMoment::Votes))->toEqualCanonicalizing(['shown', 'dismissed']));
+
+    // Not now keeps quiet for the days an administrator chose — 14 here — not the one day a window shown and left gets.
+    expect($page->script("Number(localStorage.getItem('rg.push.quiet-until')) - Date.now()"))->toBeGreaterThan(13 * 86400000);
 
     // Another visit in the quiet days — its votes counted from none again — and a fifth vote: the window doesn't come.
     $page->script("() => { sessionStorage.removeItem('rg.push.votes'); return true; }");
@@ -153,7 +157,13 @@ it('asks at the fifth vote, on the screen, and keeps quiet after Not now', funct
     proveNothingHappensFor($page, 0.5, 'the window asking again in its quiet days');
 
     expect($page->script(shownOnPage('push-ask')))->toBeFalse()
-        ->and(pushAskSteps(PushAskMoment::Votes))->toBe(['shown', 'dismissed']);
+        ->and(pushAskSteps(PushAskMoment::Votes))->toEqualCanonicalizing(['shown', 'dismissed']);
+
+    // The quiet days over, the next visit is asked again.
+    $page->script("() => { localStorage.setItem('rg.push.quiet-until', String(Date.now() - 1000)); sessionStorage.removeItem('rg.push.votes'); return true; }");
+    navigateKeepingStandIns($page, '/');
+    castVotesOnPage($page, 5);
+    waitForScript($page, shownOnPage('push-ask'));
 
     $page->assertNoJavaScriptErrors();
 })->with([

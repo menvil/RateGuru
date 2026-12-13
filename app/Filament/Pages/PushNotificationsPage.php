@@ -114,13 +114,9 @@ final class PushNotificationsPage extends Page
 
     public function mount(): void
     {
-        $settings = PushSetting::current();
-        $this->lockVersion = $settings->lock_version;
         $this->normalize();
         $this->loadDrafts();
-        $chosen = $settings->askMoments();
-        $this->askMoments = collect(PushAskMoment::cases())->mapWithKeys(fn (PushAskMoment $moment): array => [$moment->value => in_array($moment, $chosen, true)])->all();
-        $this->askAgainDays = $settings->ask_again_days;
+        $this->loadSettings(PushSetting::current());
     }
 
     public function saveAsking(): void
@@ -311,14 +307,27 @@ final class PushNotificationsPage extends Page
         return $user;
     }
 
+    /**
+     * The settings' version with the values it holds, never one without the
+     * other: a Save after someone else's sends what this page now shows.
+     */
+    private function loadSettings(PushSetting $settings): void
+    {
+        $this->lockVersion = $settings->lock_version;
+        $chosen = $settings->askMoments();
+        $this->askMoments = collect(PushAskMoment::cases())->mapWithKeys(fn (PushAskMoment $moment): array => [$moment->value => in_array($moment, $chosen, true)])->all();
+        $this->askAgainDays = $settings->ask_again_days;
+    }
+
     /** @param  callable(): void  $change */
     private function attempt(callable $change): void
     {
         try {
             $change();
         } catch (CannotManagePushException $exception) {
+            // Changed by someone else meanwhile: what they saved replaces this page's draft, for a fresh look first.
             if ($exception->isStale()) {
-                $this->lockVersion = PushSetting::current()->lock_version;
+                $this->loadSettings(PushSetting::current());
             }
 
             $this->toast($exception->getMessage(), 'danger');

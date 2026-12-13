@@ -25,7 +25,7 @@ return [
         'failed' => 'Un problème est survenu. Réessaie.',
     ],
     'ask' => [
-        'game' => ['title' => 'Tu veux savoir quand un nouveau duel t’attend ?', 'body' => 'Et quand un rival est prêt à prendre sa revanche. Une notification par jour maximum, jamais de photos.'],
+        'game' => ['title' => 'Tu veux savoir quand un nouveau duel t’attend ?', 'body' => 'Et quand un rival est prêt pour une revanche. Une notification par jour maximum, jamais de photos.'],
         'feed' => ['title' => 'Tu veux un petit rappel quand il y a du nouveau ?', 'body' => 'Nouveaux duels, revanches et les votes que tu as déjà donnés mais qui ne sont pas encore comptabilisés. Une notification par jour maximum, jamais de photos.'],
         'any' => ['title' => 'Activer les notifications ?', 'body' => 'Nouveaux duels, revanches et les votes que tu as déjà donnés mais qui ne sont pas encore comptabilisés. Une notification par jour maximum.'],
         'ios' => ['title' => 'Reçois les nouveaux duels sur ton iPhone', 'body' => 'Sur iPhone et iPad, les notifications viennent du site ajouté à l’écran d’accueil. Ça prend dix secondes.'],

@@ -36,7 +36,7 @@ return [
         'close' => 'Stäng',
         'ios_share' => 'I Safari trycker du på Dela (i iOS 26 finns det under ⋯) och väljer sedan Lägg till på hemskärmen.',
         'ios_open' => 'Öppna webbplatsen från hemskärmen och slå på aviseringar där.',
-        'done' => 'Klart. Högst en avisering om dagen. Du kan ändra det när som helst under Aviseringar.',
+        'done' => 'Klart. Högst en avisering om dagen. Du kan ändra det när som helst under Notiser.',
     ],
     'kinds' => [
         'new_duel' => ['title' => 'Nya dueller', 'description' => 'När en ny duell dyker upp.'],

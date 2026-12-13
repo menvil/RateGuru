@@ -25,7 +25,7 @@ return [
         'failed' => 'Hiba történt. Próbáld újra.',
     ],
     'ask' => [
-        'game' => ['title' => 'Szólnál, ha új párbaj van?', 'body' => 'És akkor is, ha egy ellenfél visszavágóra készül. Naponta legfeljebb egy értesítés, képek nélkül.'],
+        'game' => ['title' => 'Szeretnél értesítést kapni, ha új párbaj van?', 'body' => 'És akkor is, ha egy ellenfél visszavágóra készül. Naponta legfeljebb egy értesítés, képek nélkül.'],
         'feed' => ['title' => 'Jól jönne egy jelzés, ha újdonság van?', 'body' => 'Új párbajok, visszavágók és az eddig leadott, de még be nem számított szavazataid. Naponta legfeljebb egy értesítés, képek nélkül.'],
         'any' => ['title' => 'Bekapcsolod az értesítéseket?', 'body' => 'Új párbajok, visszavágók és az eddig leadott, de még be nem számított szavazataid. Naponta legfeljebb egy értesítés.'],
         'ios' => ['title' => 'Kapj értesítést az új párbajokról iPhone-on', 'body' => 'iPhone-on és iPaden a Főképernyőhöz adott webhely küldi az értesítéseket. Tíz másodperc az egész.'],

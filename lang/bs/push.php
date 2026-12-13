@@ -36,7 +36,7 @@ return [
         'close' => 'Zatvori',
         'ios_share' => 'U Safariju dodirni Podijeli (u iOS-u 26 nalazi se pod ⋯), pa odaberi Dodaj na početni ekran.',
         'ios_open' => 'Otvori stranicu s početnog ekrana i tamo uključi obavještenja.',
-        'done' => 'Gotovo. Najviše jedno obavještenje dnevno; promijeni to bilo kad u postavkama obavještenja.',
+        'done' => 'Gotovo. Najviše jedno obavještenje dnevno; promijeni to bilo kad pod „Obavijesti“.',
     ],
     'kinds' => [
         'new_duel' => ['title' => 'Novi dueli', 'description' => 'Kad bude dostupan novi duel.'],
