@@ -38,6 +38,10 @@ final class MediaVariantSpecificationRegistry
                 new MediaVariantSpecification(MediaVariantName::Avatar128, 128, 128, MediaResizeMode::CoverSquare, self::QUALITY, outputMimeType: self::DISPLAY_MIME_TYPE),
                 new MediaVariantSpecification(MediaVariantName::Avatar256, 256, 256, MediaResizeMode::CoverSquare, self::QUALITY, outputMimeType: self::DISPLAY_MIME_TYPE),
             ],
+            MediaKind::Medal => [
+                new MediaVariantSpecification(MediaVariantName::Medal96, 96, 96, MediaResizeMode::CoverSquare, self::QUALITY, outputMimeType: self::DISPLAY_MIME_TYPE),
+                new MediaVariantSpecification(MediaVariantName::Medal192, 192, 192, MediaResizeMode::CoverSquare, self::QUALITY, outputMimeType: self::DISPLAY_MIME_TYPE),
+            ],
         };
     }
 }

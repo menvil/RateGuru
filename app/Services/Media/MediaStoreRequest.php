@@ -47,6 +47,18 @@ final readonly class MediaStoreRequest
         );
     }
 
+    /** A medal's picture, uploaded by the administrator who sets it: public, as every member sees it. */
+    public static function forMedal(int $ownerUserId): self
+    {
+        return new self(
+            disk: (string) config('media.disks.public'),
+            directory: (string) config('media.directories.medals'),
+            kind: MediaKind::Medal,
+            visibility: MediaVisibility::Public,
+            ownerUserId: $ownerUserId,
+        );
+    }
+
     public static function forAvatar(int $ownerUserId, ?string $explicitPath = null): self
     {
         return new self(

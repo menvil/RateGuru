@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Levels and XP · Signals |
+  | Engagement | Levels and XP · Medals · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1864,6 +1864,72 @@ the database and nothing to edit.
   Arrives with friend duels and Not planned · no referrals outline). In the enum's order; the grid scrolls inside its
   card below 1440. Empty: “No signal matches these filters” with Clear filters. The footer says what Guests means.
 - **Access:** an active administrator's (`manage-engagement`): the navigation item and the page.
+
+`EngagementMedalsPage` (`/admin/engagement/medals`, `award`), drawn in Admin v2 from the start: every medal, a few
+dozen at most, so the tabs, search and filter run in the browser.
+
+- **Top bar:** Create medal (a draft, opened at once).
+- **Header band:** “Medals” and “A medal remembers what a member did. Changing a threshold later never takes back a
+  medal already given.”, with Active and Drafts as its figures.
+- **Tabs (NAV-03, toggles):** All · Active · Draft · Archived, each with its count.
+- **Toolbar (TBL-02):** the search over the name and the key (“Search medal name or key”); Collection (FRM-10, All
+  collections and each); Collections (BTN secondary sm, opens the collections drawer); the count of medals shown. All three kept in the address (`?status=`, `?q=`, `?collection=`)
+  with replaceState.
+- **Table (TBL-01):** Medal — its name, a link to its page, and its key in mono; Collection; Given (Once, 5 tiers,
+  Each week or Each month); Condition — its first row in words, a medal in tiers' thresholds under it, and “Waits for
+  a signal not recorded yet” in the warning tone where it does; Members have it, with the share of members; Status
+  (STS-01: Active success, Draft neutral, Archived outline). By collection, then as made; the grid scrolls inside
+  its card below 960. Empty: “No medal matches these filters” with Clear filters.
+
+- **Collections drawer (OVL-02, wide):** a row a collection in order — FRM-01 name, saved on leaving it, its key in
+  mono, Up, Down and Delete (icon buttons; Delete off while a medal is in it), and under them how many medals are in
+  it and each medal earned by awards from it with how many it asks for, in the warning tone where that is not the
+  number of medals in it, and each medal whose exclusion counts them;
+  then New collection with Add collection. Closing draws the list again where anything changed.
+
+`EngagementMedalPage` (`/admin/engagement/medals/{key}`), one medal, the Medals item active in the navigation and
+the breadcrumb:
+
+- **Top bar:** the unsaved state, Discard and Save (`save-engagement-medal`).
+- **Header band:** the name and its status badge, the description; Have it now (Have a tier of it, for tiers) and
+  Of members.
+- **Tabs (NAV-03, links):** General · Condition (Condition and tiers for a medal in tiers) · Artwork · Preview, kept
+  in `?tab=`.
+- **General:** two cards side by side — Medal (FRM-01 Name, 40; FRM-04 Key, locked with “Fixed: members have it”
+  once given; textarea Description, 160; Collection; its footer the translations status line, as Project settings
+  has it, with Translate → and Update →, or that a draft's texts are translated once it is switched on) and How it
+  is given (FRM-09 Once · Tiers · Again, with Each
+  week / Each month FRM-08 for Again, read-only once given; XP for earning it as a settings row, not for tiers;
+  FRM-06 Hidden until earned; Can be earned FRM-08 Always / Only in a period with the two days) — and Status
+  (FRM-08 Draft · Active · Archived, with what switching it on or archiving it does).
+- **Condition:** Given by hand only (FRM-06, not for tiers), the condition editor; for tiers, a table of Bronze to
+  Diamond — FRM-05 threshold and XP, members now — with what reaching a tier at once does in its footer.
+- **Artwork:** a slot a picture — the medal's, or Bronze to Diamond — each the picture at 88 or the placeholder (a
+  medal on a ribbon in the tier's metal), its name or “Placeholder”, Upload or Replace (BTN secondary sm over a
+  hidden file input, stored on choosing) and Remove (icon button); then Sizes on the site: 96 Showcase, 48
+  Notification, 20 Next to a nickname.
+- **Preview:** a bar a tier (or Would have it), members and their share, with what switching it on does.
+- **Access:** an active administrator's (`manage-engagement`).
+
+**Condition editor** (`EngagementConditionEditor`, a Livewire component bound to its screen's condition with
+`wire:model`, taking it as it holds one on every request, and following the screen's tiers; the screen saves it):
+
+- **Summary:** the condition in words on the sunken surface (“Earned for: …”), or “Not complete yet.” with what is
+  wrong where a row or the whole is.
+- **Match:** FRM-08 compact, All conditions / Any condition, where there are two rows or more of what must be true.
+- **Rows:** a numbered card each (“Not” for a row of what must not be true, edged in the danger tone): the signal
+  (grouped by part of the site, a signal not recorded yet marked so), how it is counted, the comparison and FRM-05
+  threshold (a share in %, “at least once” for whether there is one, “each tier’s threshold” for a medal in tiers),
+  the period, and Remove — off for the last row of what must be true. The row tiers climb is never counted as
+  whether there is one. Under them the period's days (FRM-05) or
+  dates, the least number of answers for a share, In one play for a game's signals, the details as chips with a
+  remove button and a “+ Detail” choice of the signal's own, the signal's meaning, and the row's problem in the
+  danger tone.
+- **Add:** Add condition and Exclude members who… (BTN ghost sm), off at 10 rows.
+- **Preview:** “Matches about N members now · x% of M · each member’s days read as UTC days”
+  (`EngagementConditionPreviewQuery`, held a minute), none for a medal in tiers; and how the first row's values
+  spread, a bar a step among the members who have any.
+- **Access:** an active administrator's (`manage-engagement`).
 
 ## Moderation
 

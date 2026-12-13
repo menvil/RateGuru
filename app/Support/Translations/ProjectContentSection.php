@@ -21,6 +21,7 @@ enum ProjectContentSection: string
     case GameResultProfiles = 'game_result_profiles';
     case GameFlowSteps = 'game_flow_steps';
     case PushMessages = 'push_messages';
+    case EngagementMedals = 'engagement_medals';
 
     public function label(): string
     {
@@ -37,6 +38,7 @@ enum ProjectContentSection: string
             self::GameResultProfiles => 'Game Results',
             self::GameFlowSteps => 'Game Flow Steps',
             self::PushMessages => 'Push Notifications',
+            self::EngagementMedals => 'Medals',
         };
     }
 

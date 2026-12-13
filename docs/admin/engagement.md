@@ -89,6 +89,122 @@ Search finds a signal by its name, key or meaning. **Group** narrows the list
 to one part of the site. Both are kept in the page's address, so a link opens
 the same list.
 
+## Medals
+
+Engagement → **Medals** (`/admin/engagement/medals`) lists every medal by
+collection: its name and key, the collection, how it is given, its condition in
+words (a medal in tiers lists its thresholds under it), how many members have
+it now and what share of members that is, and its status. **All**, **Active**,
+**Draft** and **Archived** narrow the list; search finds a medal by its name or
+key, and **Collection** keeps one collection. All three are kept in the page's
+address. A medal that waits for a signal the site does not record yet says so.
+
+The site starts with the medals of the brief's five collections — Welcome,
+Loyalty, Activity, Expertise and Special — as **drafts**: read each, change what
+you like, and switch it on. The ones that need leaderboards, quests or
+referrals come with those.
+
+**Create medal** makes a draft — once, for ten votes, in Special — and opens it.
+
+**Collections** opens the collections a profile groups medals by, in their
+order: rename one (saved as you leave the field), move it up or down, add one,
+or delete one no medal is in and no medal's condition counts. Each says how many medals are in it, and which
+medal is earned by awards from it and how many it asks for — an award each,
+a tier or a week's medal counting as one — in the warning colour when that is
+not the number of medals in it, as when a medal was added to the collection
+after. A medal in tiers climbing its awards lists each tier's threshold, in
+the warning colour where the highest is past the medals in it. A medal whose
+exclusion counts its awards says so. A collection's key is made from its first name and
+never changes: a medal earned records it, so a collection made later under the
+name of one deleted gets a key of its own.
+
+A medal's page has two tabs, saved together from the top bar:
+
+- **General**
+  - **Name** and **Description**: the English text members read. Other
+    languages are Translation Center's, in its **Medals** section, which lists
+    the medals members can see — active ones, and archived ones members still
+    have — so a draft's texts are translated once it is switched on. The card's footer says which offered
+    languages miss which text, or have one to update since the English
+    changed, with **Translate** and **Update** to Translation Center. In a
+    medal in tiers, `{count}` in the description is the tier's threshold, and
+    a translation keeps it.
+  - **Key**: what awards name the medal by. It is fixed once a member has the
+    medal, so renaming the medal never touches them.
+  - **Collection**: where the medal is shown on a profile.
+  - **How it is given**: **Once**; in **Tiers**, one medal that grows from
+    Bronze to Diamond; or **Again** each week or month the member meets it,
+    counted in their own week or month. Fixed once a member has the medal.
+  - **XP for earning it** — for a medal in tiers, each tier's own, on the
+    Condition tab.
+  - **Hidden until earned**: members see a silhouette and no condition.
+  - **Can be earned**: always, or only between two days (UTC).
+  - **Status**: a **draft** is given to nobody. **Active** gives it: saving a
+    medal as Active gives it in the background to the members who already earn
+    it, with its XP, without telling each of them on their own. Changing the
+    condition or the tiers of an active medal does the same for the members it
+    now takes in; nobody loses a medal. **Archived** stays on the profiles of
+    the members who have it, and nobody new earns it. A medal whose condition
+    reads a signal the site does not record yet cannot be switched on.
+- **Condition** (**Condition and tiers** for a medal in tiers)
+  - **Given by hand only**: no condition; an administrator gives it to a
+    member with a reason. Not for a medal in tiers.
+  - The condition, built in the condition editor (below).
+  - **Tiers**: Bronze, Silver, Gold, Platinum and Diamond, each with its
+    threshold — higher than the one before — and its XP, and how many members
+    have each now. A member who reaches Gold at once gets Bronze, Silver and
+    Gold together, with the XP of all three.
+
+- **Artwork**: a picture for the medal — or one for each tier of a medal in
+  tiers — PNG, JPG or WebP, at least 256 × 256; one that is not square is cut
+  to its centre square. A tier the medal no longer has takes its picture with
+  it. It is saved as soon as
+  it is chosen, and can be replaced or removed. Without one, members see the
+  placeholder: a medal on a ribbon in the tier's metal. The tab shows the first
+  picture at the sizes the site uses: the showcase (96), a notification (48)
+  and next to a nickname (20).
+- **Preview**: who would have the medal were it switched on now, as it is
+  saved — each tier for a medal in tiers — and what share of members that is.
+  An estimate, as the condition editor's is.
+
+## Condition editor
+
+Medals — and later quests and challenges — say who earns them with a
+**condition**, built in the condition editor, on a medal's Condition tab.
+
+- **The condition in words** heads the editor and follows every change:
+  “Comment kept after moderation (48 h): count at least 25, all time.” Until
+  every row is complete it says “Not complete yet”, and the row says what to
+  change.
+- **A row** is a signal, how it is counted, a comparison and a threshold, and a
+  period. Pick the signal first: the ways to count and the details to narrow by
+  follow it, and the line under the row says what one fact of it is. A signal
+  not recorded yet can be chosen, and counts nothing until the site records it.
+  - **Whether there is one at all** has no threshold: at least once.
+  - **Accuracy** is a share of the answers that came out right, judged only on
+    at least the number of answers the row names (20 to start with).
+  - **In one play** (games and duels) counts within a single play, the play that
+    decides the row counting.
+  - **Periods** are the member's own days: all time, today, this week from
+    Monday, this month, the last N days, the first N days after sign-up, or
+    between two dates.
+  - **+ Detail** narrows a row to a category, a game, a kind of round, how a
+    round came out, the days away a return counts, or a collection of medals.
+- **All or Any** appears with two rows or more of what must be true.
+- **Exclude members who…** adds a row of what must not be true. A member a row
+  like this cannot be judged for yet — accuracy on too few answers — is left
+  out too.
+- A condition has 1 to 10 rows, at least one of them of what must be true.
+- **For a medal in tiers**, the first row's threshold is each tier's own, set
+  with the tiers, so that row counts a way a threshold can climb — never
+  whether there is one at all.
+
+Under the rows, **Matches about N members now** estimates how many members meet
+the condition, reading every member's days as UTC days — one member's today
+may be a day off. A chart shows how the first row's values spread among the
+members who have any, to choose a threshold by. Both are recounted at most once
+a minute.
+
 ## A member's day
 
 Streaks, daily limits and "today" are counted in each member's own time zone,

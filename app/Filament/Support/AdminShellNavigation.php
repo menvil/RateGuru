@@ -4,6 +4,7 @@ namespace App\Filament\Support;
 
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EngagementLevelsPage;
+use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
@@ -69,6 +70,7 @@ final class AdminShellNavigation
         TrafficSourcesPage::class => 'megaphone',
         PushNotificationsPage::class => 'bell-ring',
         EngagementLevelsPage::class => 'trophy',
+        EngagementMedalsPage::class => 'award',
         EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',
