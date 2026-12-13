@@ -112,7 +112,9 @@ or delete one no medal is in and no medal's condition counts. Each says how many
 medal is earned by awards from it and how many it asks for — an award each,
 a tier or a week's medal counting as one — in the warning colour when that is
 not the number of medals in it, as when a medal was added to the collection
-after. A medal whose exclusion counts its awards says so. A collection's key is made from its first name and
+after. A medal in tiers climbing its awards lists each tier's threshold, in
+the warning colour where the highest is past the medals in it. A medal whose
+exclusion counts its awards says so. A collection's key is made from its first name and
 never changes: a medal earned records it, so a collection made later under the
 name of one deleted gets a key of its own.
 

@@ -191,13 +191,11 @@ class EngagementMedal extends Model
     {
         $condition = $this->parsedCondition() ?? throw new LogicException('A medal given by hand only has no tiers to climb.');
         $rows = $condition->rows;
+        $climbed = self::tierRow($condition);
 
-        foreach ($rows as $index => $row) {
-            if (! $row->not) {
-                $rows[$index] = new ConditionRow($row->signal, $row->count, $row->op, $threshold, $row->period, $row->filters, false, $row->sample, $row->perPlay);
-
-                break;
-            }
+        if ($climbed !== null) {
+            $row = $rows[$climbed];
+            $rows[$climbed] = new ConditionRow($row->signal, $row->count, $row->op, $threshold, $row->period, $row->filters, false, $row->sample, $row->perPlay);
         }
 
         return new EngagementCondition($condition->match, $rows);
@@ -209,13 +207,21 @@ class EngagementMedal extends Model
      */
     public static function takesTiers(EngagementCondition $condition): bool
     {
-        foreach ($condition->rows as $row) {
+        $climbed = self::tierRow($condition);
+
+        return $climbed !== null && $condition->rows[$climbed]->count !== EngagementCount::First && $condition->rows[$climbed]->op === 'gte';
+    }
+
+    /** The index of the row tiers climb: the first of what must be true — the one place that says which it is. */
+    public static function tierRow(EngagementCondition $condition): ?int
+    {
+        foreach ($condition->rows as $index => $row) {
             if (! $row->not) {
-                return $row->count !== EngagementCount::First && $row->op === 'gte';
+                return $index;
             }
         }
 
-        return false;
+        return null;
     }
 
     /** @return list<string> */

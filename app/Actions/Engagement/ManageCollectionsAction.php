@@ -123,16 +123,16 @@ final class ManageCollectionsAction
      * medals given, where a caller asking about every collection read them once.
      *
      * @param  iterable<EngagementMedal>|null  $medals  the medals with a condition
-     * @return list<array{medal: EngagementMedal, row: array<string, mixed>, match: string}>
+     * @return list<array{medal: EngagementMedal, row: array<string, mixed>, index: int, match: string}>
      */
     public static function countedBy(string $key, ?iterable $medals = null): array
     {
         $counting = [];
 
         foreach ($medals ?? EngagementMedal::query()->whereNotNull('condition')->get() as $medal) {
-            foreach ($medal->condition['rows'] ?? [] as $row) {
+            foreach ($medal->condition['rows'] ?? [] as $index => $row) {
                 if (is_array($row) && ($row['signal'] ?? null) === EngagementSignal::MedalEarned->value && ($row['filters'][EngagementFilter::Collection->value] ?? null) === $key) {
-                    $counting[] = ['medal' => $medal, 'row' => $row, 'match' => (string) ($medal->condition['match'] ?? 'all')];
+                    $counting[] = ['medal' => $medal, 'row' => $row, 'index' => (int) $index, 'match' => (string) ($medal->condition['match'] ?? 'all')];
                 }
             }
         }

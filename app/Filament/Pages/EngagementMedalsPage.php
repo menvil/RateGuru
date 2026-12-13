@@ -163,14 +163,14 @@ final class EngagementMedalsPage extends Page
 
     /**
      * The collections in order, each with how many medals are in it and the medals whose condition counts the awards
-     * earned in it: how many awards they ask for — a tier or a week's medal each one — against how many medals there
-     * are besides them, or that it is an exclusion.
+     * earned in it: how many awards of all time they ask for — a tier or a week's medal each one — against how many
+     * medals there are besides them; a medal in tiers, the threshold of each; or that it is an exclusion.
      *
-     * @return list<array{id: int, key: string, medals: int, collectedBy: list<array{name: string, excludes: bool, needs: int|null}>}>
+     * @return list<array{id: int, key: string, medals: int, collectedBy: list<array{name: string, excludes: bool, tiers: list<int>|null, own: bool, needs: int|null}>}>
      */
     private function collections(): array
     {
-        $medals = EngagementMedal::query()->get(['id', 'collection_id', 'name', 'condition']);
+        $medals = EngagementMedal::query()->with('tiers')->get(['id', 'collection_id', 'name', 'type', 'condition']);
         // The medals with a condition, for every collection at once.
         $conditioned = $medals->filter(fn (EngagementMedal $medal): bool => $medal->condition !== null);
 
@@ -182,13 +182,28 @@ final class EngagementMedalsPage extends Page
                 'id' => $collection->id,
                 'key' => $collection->key,
                 'medals' => $inIt,
-                'collectedBy' => array_map(fn (array $each): array => [
-                    'name' => $each['medal']->name,
-                    // A row of what must not be true: an exclusion, whatever it compares.
-                    'excludes' => ConditionRow::flagOf($each['row']['not'] ?? false) ?? false,
-                    // "Earned by N awards" only where the row asks for at least N, and the condition for all its rows.
-                    'needs' => ! (ConditionRow::flagOf($each['row']['not'] ?? false) ?? false) && ($each['row']['op'] ?? 'gte') === 'gte' && ($each['match'] === 'all' || count($each['medal']->condition['rows'] ?? []) === 1) ? (int) ($each['row']['value'] ?? 0) : null,
-                ], $counting),
+                'collectedBy' => array_map(function (array $each) use ($collection): array {
+                    $medal = $each['medal'];
+                    $row = $each['row'];
+                    $excludes = ConditionRow::flagOf($row['not'] ?? false) ?? false;
+                    // The row a medal in tiers climbs, as the engine says which: each tier's threshold stands for its value.
+                    $parsed = rescue(fn () => $medal->parsedCondition(), report: false);
+                    $tiered = $medal->type === EngagementMedal::TIERS && $parsed !== null && EngagementMedal::tierRow($parsed) === $each['index'];
+
+                    return [
+                        'name' => $medal->name,
+                        // A row of what must not be true: an exclusion, whatever it compares.
+                        'excludes' => $excludes,
+                        'tiers' => $tiered ? $medal->tiers->pluck('threshold')->map(fn (mixed $threshold): int => (int) $threshold)->all() : null,
+                        // Its own tiers' awards count too, where it is in the collection it climbs.
+                        'own' => $tiered && $medal->collection_id === $collection->id,
+                        // "Earned by N awards" only where the row asks for at least N of all time, and the condition for
+                        // all its rows.
+                        'needs' => ! $excludes && ! $tiered && ($row['count'] ?? 'count') === 'count' && ($row['op'] ?? 'gte') === 'gte'
+                            && ($row['period']['type'] ?? 'all') === 'all'
+                            && ($each['match'] === 'all' || count($medal->condition['rows'] ?? []) === 1) ? (int) ($row['value'] ?? 0) : null,
+                    ];
+                }, $counting),
             ];
         })->all();
     }

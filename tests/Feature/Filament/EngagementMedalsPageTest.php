@@ -94,10 +94,23 @@ it('says a medal a collection keeps a member from is not given for collecting it
         ['signal' => 'medal.earned', 'count' => 'count', 'op' => 'gte', 'value' => 2, 'period' => ['type' => 'all'], 'filters' => ['collection' => 'seasonal'], 'not' => true],
     ]];
     EngagementMedal::query()->where('key', 'game-on')->sole()->forceFill(['condition' => $exclusion])->save();
+    // A medal in tiers climbing the awards: each tier's threshold, not the row's own value.
+    EngagementMedal::query()->where('key', 'voter')->sole()->forceFill(['condition' => ['match' => 'all', 'rows' => [
+        ['signal' => 'medal.earned', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all'], 'filters' => ['collection' => 'seasonal']],
+    ]]])->save();
+    // One whose tiers climb another row: the awards are a fixed number of it.
+    EngagementMedal::query()->where('key', 'commentator')->sole()->forceFill(['condition' => ['match' => 'all', 'rows' => [
+        ['signal' => 'comment.kept', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']],
+        ['signal' => 'medal.earned', 'count' => 'count', 'op' => 'gte', 'value' => 3, 'period' => ['type' => 'all'], 'filters' => ['collection' => 'seasonal']],
+    ]]])->save();
+    $voter = EngagementMedal::query()->where('key', 'voter')->sole();
 
     Livewire::test(EngagementMedalsPage::class)->call('openCollections')
         ->assertSee('Game On has an exclusion counting the awards earned in it.')
-        ->assertDontSee('Game On is earned by');
+        ->assertDontSee('Game On is earned by')
+        ->assertSee('The Voter climbs its tiers by awards from it: '.$voter->tiers->pluck('threshold')->map(fn (int $threshold): string => number_format($threshold))->implode(' · ').', against 0 medals in it.')
+        ->assertDontSee('The Voter is earned by')
+        ->assertSee('The Commentator is earned by 3 awards from it, against 0 medals in it.');
 
     // Its editor opened while Seasonal was there; deleted before it saves.
     $editor = editMedal('first-words')->set('data.condition', $exclusion);

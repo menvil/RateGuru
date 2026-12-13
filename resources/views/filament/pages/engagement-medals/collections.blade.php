@@ -1,8 +1,9 @@
 {{--
     The collections drawer (OVL-02, wide): each collection in order — its name
     renamed as it is left, Up and Down, how many medals are in it and the
-    medals earned by awards from it, with how many each asks for, and those
-    whose exclusion counts them;
+    medals earned by awards from it, with how many of all time each asks
+    for, a medal in tiers with each tier's threshold, and those whose
+    exclusion counts them;
     Delete while it is empty. A new collection at the foot. Each change is
     saved as it is made; closing draws the list again if anything changed.
 --}}
@@ -34,6 +35,11 @@
                     @foreach ($collection['collectedBy'] as $meta)
                         @if ($meta['excludes'])
                             <span>{{ $meta['name'] }} has an exclusion counting the awards earned in it.</span>
+                        @elseif ($meta['tiers'] !== null)
+                            {{-- A tier past what the collection's medals can give is flagged, as a count past them is. --}}
+                            <span @class(['rg-admin-engagement-medals__waiting' => $meta['tiers'] !== [] && max($meta['tiers']) > $collection['medals']])>
+                                {{ $meta['name'] }} climbs its tiers by awards from it: {{ implode(' · ', array_map('number_format', $meta['tiers'])) }}, against {{ $collection['medals'] }} {{ $collection['medals'] === 1 ? 'medal' : 'medals' }} in it{{ $meta['own'] ? ', its own tiers counting too' : '' }}.
+                            </span>
                         @elseif ($meta['needs'] === null)
                             <span>{{ $meta['name'] }} counts the awards earned in it.</span>
                         @else
