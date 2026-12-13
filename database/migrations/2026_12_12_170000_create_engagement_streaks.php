@@ -27,9 +27,16 @@ return new class extends Migration
             $table->string('last_day', 10)->nullable();
             $table->unsignedSmallInteger('freezes')->default(0);
             $table->string('reminded_day', 10)->nullable();
+            // The week its freezes were last given for (`2026-w50`): a run asked again that week gives none.
+            $table->string('freezes_week', 10)->nullable();
             $table->timestamps();
 
             $table->index(['last_day', 'current'], 'engagement_streaks_last_day_current_index');
+        });
+
+        // The days frozen across members lately, for Engagement → Streaks: by signal and day.
+        Schema::table('engagement_facts', function (Blueprint $table) {
+            $table->index(['signal', 'local_day'], 'engagement_facts_signal_local_day_index');
         });
 
         $now = CarbonImmutable::now();
@@ -67,6 +74,9 @@ return new class extends Migration
             }
         }
 
+        Schema::table('engagement_facts', function (Blueprint $table) {
+            $table->dropIndex('engagement_facts_signal_local_day_index');
+        });
         Schema::dropIfExists('engagement_streaks');
         Schema::dropIfExists('engagement_settings');
     }

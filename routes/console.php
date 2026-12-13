@@ -100,7 +100,7 @@ Schedule::command('engagement:tell-medal-summaries')->everyTenMinutes()->without
 
 // Streaks (docs/architecture/engagement.md, "Streaks"): the week's freezes each Monday, and the evening reminders, in
 // each member's own time, every quarter of an hour.
-Schedule::command('engagement:streaks --freezes')->weeklyOn(1, '00:05')->withoutOverlapping(60);
+Schedule::command('engagement:streaks --freezes')->dailyAt('00:05')->withoutOverlapping(60);
 Schedule::command('engagement:streaks')->everyFifteenMinutes()->withoutOverlapping(15);
 
 // What the tracker recorded (docs/architecture/traffic.md, "Retention"):

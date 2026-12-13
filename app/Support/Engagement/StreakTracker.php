@@ -32,9 +32,10 @@ final readonly class StreakTracker
         }
 
         // The row made first if there is none — from the member's streak days so far, the history's included — so two
-        // first actions at once wait for each other on it rather than both making it.
+        // first actions at once wait for each other on it rather than both making it. An upsert: a second one meets the
+        // row with its own lock, never two shared locks each waiting to be the one that writes.
         if ($known === null && EngagementStreak::query()->whereKey($userId)->doesntExist()) {
-            EngagementStreak::query()->insertOrIgnore(['user_id' => $userId, ...self::fromHistory($userId, $localDay), 'created_at' => now(), 'updated_at' => now()]);
+            EngagementStreak::query()->upsert([['user_id' => $userId, ...self::fromHistory($userId, $localDay), 'created_at' => now(), 'updated_at' => now()]], ['user_id'], ['user_id']);
         }
 
         $streak = EngagementStreak::query()->lockForUpdate()->findOrFail($userId);
@@ -74,6 +75,28 @@ final readonly class StreakTracker
         $streak->save();
 
         $this->facts->writeForMember($userId, EngagementSignal::StreakDay, EngagementSubject::day($localDay), $at, $localDay, 1);
+    }
+
+    /**
+     * A member's streak read again from all their streak days — a history brought in, or a guest's days claimed, after
+     * the row was made: the run ending on their latest, its best kept where it was higher. A member with no row yet
+     * gets one from these days on their next counted action.
+     */
+    public static function rebuild(int $userId): void
+    {
+        $streak = EngagementStreak::query()->lockForUpdate()->find($userId);
+
+        if ($streak === null) {
+            return;
+        }
+
+        $read = self::fromHistory($userId, '9999-12-31');
+
+        if ($read['last_day'] === null) {
+            return;
+        }
+
+        $streak->forceFill(['current' => $read['current'], 'best' => max($streak->best, $read['best']), 'last_day' => $read['last_day']])->save();
     }
 
     /**

@@ -14,6 +14,7 @@ use App\Support\Engagement\StreakSettings;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -72,7 +73,8 @@ final class EngagementStreaksPage extends Page
     public function save(): void
     {
         $validated = $this->validate([
-            'data.acts' => ['required', 'array'],
+            // Only the acts there are: a key of none would pass "at least one" and leave none counted.
+            'data.acts' => ['required', 'array:'.implode(',', array_keys(StreakSettings::ACTS))],
             'data.acts.*' => ['boolean'],
             'data.free_each_week' => ['required', 'integer', 'between:0,7'],
             'data.most_freezes' => ['required', 'integer', 'between:0,10'],
@@ -109,10 +111,13 @@ final class EngagementStreaksPage extends Page
     {
         $byMedal = app(EngagementMedalAwardsQuery::class)->membersByMedal();
 
+        $standing = $this->standing(CarbonImmutable::now()->utc());
+
         return [
-            'onStreak' => EngagementStreak::query()->where('current', '>', 0)->where('last_day', '>=', CarbonImmutable::now()->utc()->subDays(2)->format('Y-m-d'))->count(),
-            'longest' => (int) EngagementStreak::query()->where('last_day', '>=', CarbonImmutable::now()->utc()->subDays(2)->format('Y-m-d'))->max('current'),
-            'frozenThisWeek' => EngagementFact::query()->where('signal', 'day.frozen')->where('local_day', '>=', CarbonImmutable::now()->utc()->subDays(7)->format('Y-m-d'))->count(),
+            'onStreak' => (clone $standing)->count(),
+            'longest' => (int) (clone $standing)->max('current'),
+            // The last seven days, today one of them.
+            'frozenThisWeek' => EngagementFact::query()->where('signal', 'day.frozen')->where('local_day', '>=', CarbonImmutable::now()->utc()->subDays(6)->format('Y-m-d'))->count(),
             'milestones' => EngagementMedal::query()->get()
                 ->filter(fn (EngagementMedal $medal): bool => ($medal->condition['rows'][0]['signal'] ?? null) === 'streak.day' && ($medal->condition['rows'][0]['count'] ?? null) === 'streak')
                 ->sortBy(fn (EngagementMedal $medal): int => (int) ($medal->condition['rows'][0]['value'] ?? 0))
@@ -138,5 +143,22 @@ final class EngagementStreaksPage extends Page
             'remind' => $settings->remind,
             'remind_at' => $settings->remindAt,
         ];
+    }
+
+    /**
+     * The streaks standing today, as a member's journey reads one (StreakTracker::standing()): the days missed since
+     * the last counted one no more than the freezes held — counted in the database, a freezes held a condition each.
+     *
+     * @return Builder<EngagementStreak>
+     */
+    private function standing(CarbonImmutable $today): Builder
+    {
+        $most = (int) EngagementStreak::query()->max('freezes');
+
+        return EngagementStreak::query()->where('current', '>', 0)->where(function (Builder $query) use ($most, $today): void {
+            foreach (range(0, $most) as $freezes) {
+                $query->orWhere(fn (Builder $held) => $held->where('freezes', $freezes)->where('last_day', '>=', $today->subDays($freezes + 1)->format('Y-m-d')));
+            }
+        });
     }
 }

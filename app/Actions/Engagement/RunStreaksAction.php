@@ -24,10 +24,16 @@ final class RunStreaksAction
 {
     private const int AT_A_TIME = 500;
 
-    /** @return int the members given freezes */
-    public function giveWeeklyFreezes(): int
+    /**
+     * The week's freezes, once a week a member: run every day, it gives them on its first run of the week — a run
+     * missed is made up the day after — and a run asked again that week gives none.
+     *
+     * @return int the members given freezes
+     */
+    public function giveWeeklyFreezes(?CarbonImmutable $now = null): int
     {
         $settings = StreakSettings::current();
+        $week = ($now ?? CarbonImmutable::now())->utc()->format('o-\\wW');
 
         if ($settings->freeEachWeek === 0) {
             return 0;
@@ -35,11 +41,19 @@ final class RunStreaksAction
 
         // Two statements, each on the freezes as they are when it runs, so a freeze spent meanwhile is never given
         // back: first those within the week's freezes of the most are filled to it, then the rest are given the week's
-        // — in that order, or a member just given them would be filled again.
+        // — in that order, or a member just given them would be filled again. Each marks the week given.
         $room = $settings->mostFreezes - $settings->freeEachWeek;
+        $notThisWeek = fn ($query) => $query->whereNull('freezes_week')->orWhere('freezes_week', '!=', $week);
 
-        return EngagementStreak::query()->where('freezes', '>', $room)->where('freezes', '<', $settings->mostFreezes)->update(['freezes' => $settings->mostFreezes, 'updated_at' => now()])
-            + EngagementStreak::query()->where('freezes', '<=', $room)->increment('freezes', $settings->freeEachWeek);
+        $given = EngagementStreak::query()->where($notThisWeek)->where('freezes', '>', $room)->where('freezes', '<', $settings->mostFreezes)
+            ->update(['freezes' => $settings->mostFreezes, 'freezes_week' => $week, 'updated_at' => now()])
+            + EngagementStreak::query()->where($notThisWeek)->where('freezes', '<=', $room)
+                ->increment('freezes', $settings->freeEachWeek, ['freezes_week' => $week, 'updated_at' => now()]);
+
+        // Those holding the most already had their week too: one spent later this week is not given back by a run again.
+        EngagementStreak::query()->where($notThisWeek)->update(['freezes_week' => $week]);
+
+        return $given;
     }
 
     /** @return int the members reminded */
@@ -52,8 +66,10 @@ final class RunStreaksAction
         }
 
         $reminded = 0;
-        // A streak still standing: its last day within the most freezes a member can hold, and a day either side.
-        $since = $now->utc()->subDays($settings->mostFreezes + 2)->format('Y-m-d');
+        // A streak still standing: its last day within the most freezes a member holds — held past the most when it was
+        // lowered — and a day either side.
+        $most = max($settings->mostFreezes, (int) EngagementStreak::query()->max('freezes'));
+        $since = $now->utc()->subDays($most + 2)->format('Y-m-d');
 
         EngagementStreak::query()->where('current', '>', 0)->where('last_day', '>=', $since)->orderBy('user_id')->chunkById(self::AT_A_TIME, function ($streaks) use ($now, $settings, &$reminded): void {
             $users = User::query()->whereKey($streaks->pluck('user_id'))->where('role', UserRole::User->value)->whereNull('anonymized_at')->get()->keyBy('id');
@@ -90,7 +106,9 @@ final class RunStreaksAction
         $today = EngagementDay::forUser($user, $now);
 
         return DB::transaction(function () use ($streak, $user, $today): bool {
-            $told = EngagementStreak::query()->whereKey($streak->user_id)->where(fn ($query) => $query->whereNull('reminded_day')->orWhere('reminded_day', '!=', $today))
+            // Not told today, and not acted since it was read: a member who acted meanwhile is not told the streak ends.
+            $told = EngagementStreak::query()->whereKey($streak->user_id)->where('last_day', $streak->last_day)
+                ->where(fn ($query) => $query->whereNull('reminded_day')->orWhere('reminded_day', '!=', $today))
                 ->update(['reminded_day' => $today, 'updated_at' => now()]) === 1;
 
             if ($told) {

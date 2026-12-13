@@ -67,18 +67,46 @@ it('keeps a streak over a missed day with a freeze, and starts it again past the
     expect(streakOf($this->member))->current->toBe(1)->best->toBe(3);
 });
 
-it('makes a member’s streak from the days the history brought in, as they next act', function () {
+it('makes a member’s streak from the days the history brought in, as they next act — the days its rules count only', function () {
     $writer = new BackfillWriter;
 
-    foreach (['2026-12-06', '2026-12-07', '2026-12-08'] as $day) {
+    foreach (['2026-12-06', '2026-12-07', '2026-12-08'] as $index => $day) {
+        $writer->add($this->member->id, EngagementSignal::VoteCast, EngagementSubject::post(100 + $index), CarbonImmutable::parse("{$day} 10:00:00"));
         $writer->add($this->member->id, EngagementSignal::DayActive, EngagementSubject::theDay(), CarbonImmutable::parse("{$day} 10:00:00"));
     }
 
+    // A day the site was only opened: no streak day while opening it does not count.
+    $writer->add($this->member->id, EngagementSignal::DayActive, EngagementSubject::theDay(), CarbonImmutable::parse('2026-12-04 10:00:00'));
     $writer->flush();
     voteOn($this->member, '2026-12-09 10:00:00', 1);
 
     expect(EngagementFact::query()->where('signal', 'streak.day')->count())->toBe(4)
         ->and(streakOf($this->member))->current->toBe(4)->best->toBe(4);
+});
+
+it('reads a streak already kept again from a history brought in after it, and from a guest’s days claimed', function () {
+    // The site live before the history: a vote today makes the row.
+    voteOn($this->member, '2026-12-10 10:00:00', 1);
+
+    expect(streakOf($this->member))->current->toBe(1);
+
+    $writer = new BackfillWriter;
+
+    foreach (['2026-12-06', '2026-12-07', '2026-12-09'] as $index => $day) {
+        $writer->add($this->member->id, EngagementSignal::VoteCast, EngagementSubject::post(200 + $index), CarbonImmutable::parse("{$day} 10:00:00"));
+    }
+
+    $writer->flush();
+
+    // The 9th and 10th in a row; the 6th and 7th the best before them.
+    expect(streakOf($this->member))->current->toBe(2)->best->toBe(2)->last_day->toBe('2026-12-10');
+
+    // A game on the 8th as a guest, claimed: the gap filled, five days in a row.
+    $browser = browserHashOf('GuestBrowserToken00000000000000000000009');
+    guestFact($browser, EngagementSignal::GameCompleted, EngagementSubject::of('attempt', 9), '2026-12-08 10:00:00');
+    app(ClaimGuestEngagementFactsAction::class)->handle($this->member, $browser);
+
+    expect(streakOf($this->member))->current->toBe(5)->best->toBe(5)->last_day->toBe('2026-12-10');
 });
 
 it('counts the days a guest played on for the account that claims them', function () {
@@ -143,6 +171,30 @@ it('gives each member the week’s freezes once, filling to the most a member ho
 
     expect(app(RunStreaksAction::class)->giveWeeklyFreezes())->toBe(2)
         ->and(EngagementStreak::query()->orderBy('user_id')->pluck('freezes')->all())->toBe([4, 5, 5]);
+
+    // Spent meanwhile, then asked again the same week — a second scheduler, a run by hand: nothing more.
+    EngagementStreak::query()->update(['freezes' => 0]);
+
+    expect(app(RunStreaksAction::class)->giveWeeklyFreezes())->toBe(0)
+        ->and(EngagementStreak::query()->pluck('freezes')->unique()->all())->toBe([0])
+        // The next week's first run gives them again.
+        ->and(app(RunStreaksAction::class)->giveWeeklyFreezes(CarbonImmutable::now()->addWeek()))->toBe(3);
+});
+
+it('counts the streaks standing today on Engagement → Streaks as a member’s journey reads one, and refuses rules of no act', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 12:00:00'));
+    $this->actingAs(User::factory()->admin()->create());
+    // Today, yesterday; two days ago with no freeze, broken; four days ago kept by three freezes.
+    foreach ([['2026-12-10', 0, 3], ['2026-12-09', 0, 9], ['2026-12-08', 0, 20], ['2026-12-06', 3, 6]] as [$day, $freezes, $current]) {
+        EngagementStreak::query()->create(['user_id' => User::factory()->create()->id, 'current' => $current, 'best' => $current, 'last_day' => $day, 'freezes' => $freezes]);
+    }
+
+    Livewire::test(EngagementStreaksPage::class)
+        ->assertViewHas('onStreak', 3)
+        ->assertViewHas('longest', 9)
+        ->set('data.acts', ['bogus' => true])
+        ->dispatch('save-engagement-streaks')
+        ->assertHasErrors(['data.acts']);
 });
 
 it('reminds a member kept by a freeze on the day their last one runs out, not while freezes still cover today', function () {

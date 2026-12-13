@@ -30,14 +30,24 @@ final class BackfillWriter
 
     private int $written = 0;
 
+    private ?StreakSettings $settings = null;
+
+    /** @var array<int, true> the members a streak day was brought in for: their streak is read again from them */
+    private array $streakUsers = [];
+
     /** @param  array<string, string|int>  $filters */
     public function add(int $userId, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, ?int $value = null, array $filters = []): void
     {
         $this->pending[] = ['user' => $userId, 'signal' => $signal, 'subject' => $subject, 'at' => $at, 'value' => $value, 'filters' => $filters];
 
-        // A day active in the history is a day of the member's streak too: the Loyalty medals count its days in a row.
-        if ($signal === EngagementSignal::DayActive) {
-            $this->pending[] = ['user' => $userId, 'signal' => EngagementSignal::StreakDay, 'subject' => $subject, 'at' => $at, 'value' => 1, 'filters' => []];
+        // A day of the history the streak rules count — a vote, a comment, a game finished, as the site counts them now;
+        // a day the site was only opened, where opening it counts — is a day of the member's streak too: the Loyalty
+        // medals count its days in a row.
+        $settings = $this->settings ??= StreakSettings::current();
+
+        if ($settings->counts($signal) || ($signal === EngagementSignal::DayActive && in_array('visit', $settings->acts, true))) {
+            $this->pending[] = ['user' => $userId, 'signal' => EngagementSignal::StreakDay, 'subject' => EngagementSubject::theDay(), 'at' => $at, 'value' => 1, 'filters' => []];
+            $this->streakUsers[$userId] = true;
         }
 
         if (count($this->pending) >= self::BATCH) {
@@ -83,6 +93,13 @@ final class BackfillWriter
 
             return $rows === [] ? 0 : EngagementFact::query()->insertOrIgnore($rows);
         });
+
+        // A streak already kept is read again from the days brought in: a run of the history it did not see counts.
+        foreach (array_keys($this->streakUsers) as $userId) {
+            DB::transaction(fn () => StreakTracker::rebuild($userId));
+        }
+
+        $this->streakUsers = [];
 
         return $this->written;
     }

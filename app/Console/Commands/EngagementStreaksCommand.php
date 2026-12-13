@@ -8,8 +8,8 @@ use Illuminate\Console\Command;
 
 /**
  * The streaks' own times (RunStreaksAction): `--freezes` gives the week's
- * freezes, scheduled each Monday; without it, the evening reminders due now,
- * scheduled every quarter of an hour.
+ * freezes, scheduled every day and giving them once a week; without it, the
+ * evening reminders due now, scheduled every quarter of an hour.
  */
 final class EngagementStreaksCommand extends Command
 {
