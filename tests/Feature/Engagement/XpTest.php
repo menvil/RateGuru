@@ -9,6 +9,7 @@ use App\Models\GameAttempt;
 use App\Models\User;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 
 /*
  * XP and levels (docs/architecture/engagement.md, "XP and levels"): each fact
@@ -153,4 +154,30 @@ it('runs again only members with facts worth XP not looked at yet', function () 
     engagementFact($member, EngagementSignal::RoundAnswered, EngagementSubject::of('attempt', 1, 'round', 0), '2026-12-10 10:00:00', null, ['game' => '1', 'outcome' => 'right', 'round_type' => 'objective']);
 
     $this->artisan('engagement:evaluate')->expectsOutput('Looked at 0 members.')->assertSuccessful();
+});
+
+it('looks again at a batch whose settlement failed, its entries gone with it, on the next run', function () {
+    $member = User::factory()->create();
+    siteLevelStep(2)->update(['threshold' => 1]);
+    $fail = true;
+    // The level's fact cannot be written once.
+    DB::listen(function ($query) use (&$fail): void {
+        if ($fail && str_contains($query->sql, 'insert') && str_contains($query->sql, 'engagement_facts') && in_array('level.reached', $query->bindings, true)) {
+            throw new RuntimeException('The journal is away.');
+        }
+    });
+
+    try {
+        engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post(1), '2026-12-10 10:00:00');
+    } catch (RuntimeException) {
+        // The run failed with it.
+    }
+
+    expect(EngagementXpEntry::query()->where('user_id', $member->id)->exists())->toBeFalse();
+
+    $fail = false;
+    $this->artisan('engagement:evaluate')->expectsOutput('Looked at 1 member.')->assertSuccessful();
+
+    expect(EngagementXpEntry::query()->where('user_id', $member->id)->count())->toBe(1)
+        ->and(EngagementProfile::query()->findOrFail($member->id)->level)->toBe(2);
 });

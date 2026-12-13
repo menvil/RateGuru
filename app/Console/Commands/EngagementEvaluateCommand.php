@@ -7,6 +7,7 @@ use App\Enums\UserRole;
 use App\Models\EngagementFact;
 use App\Models\EngagementXpRule;
 use Illuminate\Console\Command;
+use Throwable;
 
 /**
  * Gives every member XP for the facts not looked at yet, and sets their level
@@ -36,8 +37,16 @@ final class EngagementEvaluateCommand extends Command
             ->orderBy('user_id');
 
         foreach ($query->pluck('user_id') as $userId) {
-            while ($evaluate->handle((int) $userId)) {
-                // Another batch of the member's facts.
+            // A member whose run fails is reported and left for the next run — their facts stay without entries — and
+            // the others are looked at.
+            try {
+                while ($evaluate->handle((int) $userId)) {
+                    // Another batch of the member's facts.
+                }
+            } catch (Throwable $exception) {
+                report($exception);
+
+                continue;
             }
 
             $members++;

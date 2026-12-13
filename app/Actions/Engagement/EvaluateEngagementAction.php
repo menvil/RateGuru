@@ -83,31 +83,37 @@ final class EvaluateEngagementAction
             ->limit(self::BATCH + 1)
             ->get();
 
-        foreach ($facts->take(self::BATCH) as $fact) {
+        // The batch's entries and the total they make are written together: a settlement that fails takes the entries
+        // with it, so the next run — a job's retry, the command's — looks at those facts again.
+        $stopped = DB::transaction(function () use ($facts, $rules, $userId, $lock): bool {
+            foreach ($facts->take(self::BATCH) as $fact) {
+                if (! $lock->isOwnedByCurrentProcess()) {
+                    return true;
+                }
+
+                $rule = $rules->get($fact->signal->value);
+
+                EngagementXpEntry::query()->insertOrIgnore([
+                    'user_id' => $userId,
+                    'fact_id' => $fact->id,
+                    'signal' => $fact->signal->value,
+                    'group_id' => $rule?->group_id,
+                    'xp' => $rule === null ? 0 : $this->xpFor($fact, $rule, $rules, $userId),
+                    'local_day' => $fact->local_day,
+                    'created_at' => CarbonImmutable::now()->utc(),
+                ]);
+            }
+
             if (! $lock->isOwnedByCurrentProcess()) {
                 return true;
             }
 
-            $rule = $rules->get($fact->signal->value);
+            $this->settle($userId);
 
-            EngagementXpEntry::query()->insertOrIgnore([
-                'user_id' => $userId,
-                'fact_id' => $fact->id,
-                'signal' => $fact->signal->value,
-                'group_id' => $rule?->group_id,
-                'xp' => $rule === null ? 0 : $this->xpFor($fact, $rule, $rules, $userId),
-                'local_day' => $fact->local_day,
-                'created_at' => CarbonImmutable::now()->utc(),
-            ]);
-        }
+            return false;
+        });
 
-        if (! $lock->isOwnedByCurrentProcess()) {
-            return true;
-        }
-
-        $this->settle($userId);
-
-        return $facts->count() > self::BATCH;
+        return $stopped || $facts->count() > self::BATCH;
 
     }
 

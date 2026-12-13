@@ -269,13 +269,14 @@ final class BackfillEngagementFactsAction
             $facts->add((int) $row->reporter_id, EngagementSignal::ReportUpheld, EngagementSubject::of('report', (int) $row->id), self::at($row->resolved_at ?? $row->updated_at) ?? CarbonImmutable::now());
         }, 'reports.id');
 
-        // A decision taken back while the history was read — reopened as its fact was on its way — takes its fact with it,
-        // as a reopening does.
+        // A decision taken back while the history was read — a report reopened as its fact was on its way — takes its fact
+        // with it, as a reopening does. Only a report there and no longer resolved: one deleted since, with the post it
+        // was about, was decided all the same, and its fact stays.
         $facts->flush();
         $upheld = EngagementFact::query()->where('signal', EngagementSignal::ReportUpheld->value)->pluck('subject', 'id');
-        $resolved = Report::query()->whereIn('id', $upheld->map(fn (string $subject): int => (int) substr($subject, strlen('report:')))->values())
-            ->where('status', ReportStatus::Resolved->value)->pluck('id')->map(fn (mixed $id): string => 'report:'.$id)->all();
-        EngagementFact::query()->whereKey($upheld->reject(fn (string $subject): bool => in_array($subject, $resolved, true))->keys())->delete();
+        $reopened = Report::query()->whereIn('id', $upheld->map(fn (string $subject): int => (int) substr($subject, strlen('report:')))->values())
+            ->where('status', '!=', ReportStatus::Resolved->value)->pluck('id')->map(fn (mixed $id): string => 'report:'.$id)->all();
+        EngagementFact::query()->whereKey($upheld->filter(fn (string $subject): bool => in_array($subject, $reopened, true))->keys())->delete();
     }
 
     /**

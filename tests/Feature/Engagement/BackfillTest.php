@@ -3,6 +3,7 @@
 use App\Actions\Engagement\BackfillEngagementFactsAction;
 use App\Actions\Games\RecordGameAnswerAction;
 use App\Enums\CommentStatus;
+use App\Enums\EngagementSignal;
 use App\Enums\GameAudience;
 use App\Enums\ReportStatus;
 use App\Enums\SocialProvider;
@@ -20,6 +21,7 @@ use App\Models\ProjectSettings;
 use App\Models\Report;
 use App\Models\User;
 use App\Models\UserActivityDay;
+use App\Support\Engagement\EngagementSubject;
 use App\Support\Games\Play\GameVisitor;
 use Carbon\CarbonImmutable;
 use Livewire\Livewire;
@@ -129,4 +131,16 @@ it('keeps a leap-day sign-up anniversary on 28 February in other years', functio
 
     expect(EngagementFact::query()->where('signal', 'account.anniversary')->orderBy('subject')->get()->map(fn (EngagementFact $fact): array => [$fact->subject, $fact->local_day])->all())
         ->toBe([['year:1', '2025-02-28'], ['year:2', '2026-02-28']]);
+});
+
+it('takes back a report’s fact from history only once reopened, never for a report deleted since with its post', function () {
+    $reporter = User::factory()->create();
+    $reopened = Report::factory()->create(['reporter_id' => $reporter->id, 'status' => ReportStatus::Open, 'resolved_at' => null]);
+    engagementFact($reporter, EngagementSignal::ReportUpheld, EngagementSubject::of('report', $reopened->id), '2026-03-06 10:00:00');
+    // A report purged with the post it was about: its decision stands.
+    engagementFact($reporter, EngagementSignal::ReportUpheld, EngagementSubject::of('report', 999_999), '2026-03-06 10:00:00');
+
+    app(BackfillEngagementFactsAction::class)->handle(CarbonImmutable::now(), ['reports']);
+
+    expect(EngagementFact::query()->where('signal', 'report.upheld')->pluck('subject')->all())->toBe(['report:999999']);
 });
