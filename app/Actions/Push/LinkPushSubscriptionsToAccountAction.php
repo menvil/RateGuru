@@ -59,7 +59,7 @@ final class LinkPushSubscriptionsToAccountAction
         return $query->where(function ($query) use ($visitorHash, $remembered): void {
             // What the session remembers, and what took its place when its browser renewed it.
             $query->whereKey($remembered)
-                ->orWhereIn('id', PushSubscription::query()->whereKey($remembered)->whereNotNull('replaced_by_id')->select('replaced_by_id'));
+                ->orWhereIn('id', PushSubscription::query()->whereKey($remembered)->whereNotNull('gone_at')->whereNotNull('replaced_by_id')->select('replaced_by_id'));
 
             if ($visitorHash !== null) {
                 $query->orWhere('visitor_hash', $visitorHash);

@@ -40,7 +40,12 @@ final class MarkPushOpenedAction
         // Still moving after the last try: the open is kept, and the device it now belongs to is reset after the
         // transaction, holding no lock, rather than the open going without it.
         if ($opened['resetLater'] !== null) {
-            PushSubscription::query()->whereKey(self::current($opened['resetLater']))->update(['unopened_in_row' => 0]);
+            // Only a row still in use: one a renewal ended meanwhile hands its run on, so it is followed again.
+            for ($hop = 0; $hop < self::HOPS; $hop++) {
+                if (PushSubscription::query()->whereKey(self::current($opened['resetLater']))->whereNull('gone_at')->update(['unopened_in_row' => 0]) > 0) {
+                    break;
+                }
+            }
         }
 
         return ['path' => $opened['path'], 'first' => $opened['first']];
@@ -64,7 +69,13 @@ final class MarkPushOpenedAction
 
             // Only an ended row leads on: a row in use again keeps its own run, whatever it once pointed at.
             for ($hop = 0; $device !== null && $device->gone_at !== null && $device->replaced_by_id !== null && $hop < self::HOPS; $hop++) {
-                $device = PushSubscription::query()->whereKey($device->replaced_by_id)->lockForUpdate()->first() ?? $device;
+                $next = PushSubscription::query()->whereKey($device->replaced_by_id)->lockForUpdate()->first();
+
+                if ($next === null) {
+                    break;
+                }
+
+                $device = $next;
             }
 
             $delivery = PushDelivery::query()->whereKey($deliveryId)->lockForUpdate()->first();
@@ -91,7 +102,8 @@ final class MarkPushOpenedAction
             }
 
             return ['path' => $delivery->url, 'first' => $first, 'resetLater' => $first && $moved ? (int) $delivery->subscription_id : null];
-        });
+            // An account deleted meanwhile takes its rows in its own order: a deadlock with it is tried again.
+        }, 3);
     }
 
     /** The row a device has now, following ended rows to their replacements, read without locks. */

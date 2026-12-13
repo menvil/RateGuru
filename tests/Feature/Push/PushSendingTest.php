@@ -608,6 +608,9 @@ it('still resets the device when its push kept moving through every try of the o
     pushReady();
     $push = queuedPush([], ['status' => PushDeliveryStatus::Sending]);
     $rows = PushSubscription::factory()->count(3)->create(['unopened_in_row' => 2])->all();
+    // The last row it moved to was itself replaced by a renewal since: the device is the fourth.
+    $fourth = PushSubscription::factory()->create(['unopened_in_row' => 2]);
+    $rows[2]->forceFill(['gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $fourth->id])->save();
     $moves = 0;
     PushSubscription::retrieved(function () use (&$moves, $push, $rows): void {
         if ($moves < 3) {
@@ -620,5 +623,6 @@ it('still resets the device when its push kept moving through every try of the o
 
     expect($opened['first'])->toBeTrue()
         ->and($push->refresh()->opened_at)->not->toBeNull()
-        ->and($rows[2]->refresh()->unopened_in_row)->toBe(0);
+        ->and($fourth->refresh()->unopened_in_row)->toBe(0)
+        ->and($rows[2]->refresh()->unopened_in_row)->toBe(2);
 });

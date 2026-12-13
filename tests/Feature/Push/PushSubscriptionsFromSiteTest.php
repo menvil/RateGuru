@@ -516,3 +516,15 @@ it('brings a device back untied when a guest subscribes on it after its member s
         ->and($retired->user_id)->toBeNull()
         ->and($kept->refresh()->gone_at)->toBeNull();
 });
+
+it('forgets what replaced a device once subscribing brings it back into use', function () {
+    sitePush();
+    $sent = browserPushSubscription();
+    $replacement = PushSubscription::factory()->create();
+    $device = PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth'], 'p256dh' => $sent['keys']['p256dh'], 'gone_at' => now(), 'gone_reason' => PushGoneReason::Replaced, 'replaced_by_id' => $replacement->id]);
+
+    subscribeFromSite($sent)->assertOk();
+
+    expect($device->refresh()->gone_at)->toBeNull()
+        ->and($device->replaced_by_id)->toBeNull();
+});
