@@ -266,3 +266,17 @@ it('shows the level reached between the page being read and shown, the highest, 
 
     expect($this->member->unreadNotifications()->count())->toBe(0);
 });
+
+it('draws the bell again when another device claimed the moment as this page was drawn', function () {
+    allowEngagementOnSite();
+    $this->member->notify(new LevelReachedNotification(4));
+    // This page's bell, drawn first, counts the notice unread.
+    $bell = Livewire::actingAs($this->member)->test(NotificationBell::class)->assertSeeHtml('data-testid="notification-unread-count"');
+    // Another device claims it before this page's moment is drawn.
+    Livewire::actingAs($this->member)->test(LevelMoment::class)->call('claim');
+    $moment = Livewire::actingAs($this->member)->test(LevelMoment::class)->assertSet('due', true);
+
+    $moment->call('claim')->assertDontSee('New level!')->assertDispatched('engagement-notices-read');
+    // The bell, told, counts it read.
+    $bell->dispatch('engagement-notices-read')->assertDontSeeHtml('data-testid="notification-unread-count"');
+});
