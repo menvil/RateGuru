@@ -52,7 +52,7 @@ it('lists every medal by collection, with how it is given, its condition in word
 it('makes, renames, orders and deletes collections in their drawer, and says what collecting one asks for', function () {
     $page = Livewire::test(EngagementMedalsPage::class)->call('openCollections')
         ->assertSee('The Initiation is earned by 7 awards from it.')
-        ->set('collectionName', 'Seasonal')->call('addCollection')->assertHasNoErrors();
+        ->set('collectionName', 'Seasonal')->call('addCollection')->assertHasNoErrors()->assertSet('collectionName', '');
 
     $seasonal = EngagementCollection::query()->where('key', 'seasonal')->sole();
     $page->set("collectionNames.{$seasonal->id}", 'Seasons')->call('renameCollection', $seasonal->id)
@@ -132,8 +132,18 @@ it('refuses a medal key that is a number alone, read as another medal’s id', f
     editMedal('game-on')->set('data.key', '42')->dispatch('save-engagement-medal')->assertHasErrors(['data.key' => 'not_regex']);
 });
 
-it('refuses a collection with no name', function () {
+it('refuses a collection with no name, or one too long, keeping what was typed to put right', function () {
     Livewire::test(EngagementMedalsPage::class)->call('openCollections')->set('collectionName', '  ')->call('addCollection')->assertHasErrors(['collectionName']);
+
+    // One past the most: refused, and kept to be put right; the most itself is made.
+    $long = str_repeat('é', ManageCollectionsAction::MOST_NAME + 1);
+
+    Livewire::test(EngagementMedalsPage::class)->call('openCollections')->set('collectionName', $long)->call('addCollection')
+        ->assertHasErrors(['collectionName'])
+        ->assertSet('collectionName', $long)
+        ->set('collectionName', mb_substr($long, 1))->call('addCollection')
+        ->assertHasNoErrors()
+        ->assertSet('collectionName', '');
 });
 
 it('makes a new draft medal and opens it', function () {

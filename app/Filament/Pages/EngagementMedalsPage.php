@@ -110,8 +110,10 @@ final class EngagementMedalsPage extends Page
 
     public function addCollection(): void
     {
-        $this->collecting(fn (User $admin) => app(ManageCollectionsAction::class)->create($admin, $this->collectionName));
-        $this->collectionName = '';
+        // Emptied once it is made: a name refused stays to be put right.
+        if ($this->collecting(fn (User $admin) => app(ManageCollectionsAction::class)->create($admin, $this->collectionName))) {
+            $this->collectionName = '';
+        }
     }
 
     public function renameCollection(int $id): void
@@ -141,24 +143,32 @@ final class EngagementMedalsPage extends Page
         }
     }
 
-    /** A change to the collections, refused in a toast or on the field it came from. */
-    private function collecting(callable $change, string $field = 'collectionName'): void
+    /**
+     * A change to the collections, refused in a toast or on the field it came from — what an earlier try said cleared
+     * first.
+     *
+     * @return bool whether the change was made
+     */
+    private function collecting(callable $change, string $field = 'collectionName'): bool
     {
+        $this->resetErrorBag();
+
         try {
             $change($this->engagementAdmin());
         } catch (ValidationException $exception) {
             $this->addError($field, (string) collect($exception->errors())->flatten()->first());
 
-            return;
+            return false;
         } catch (CannotManageEngagementException $exception) {
             $this->refused($exception);
 
-            return;
+            return false;
         }
 
-        $this->resetErrorBag();
         $this->collectionsChanged = true;
         $this->collectionNames = EngagementCollection::query()->pluck('name', 'id')->all();
+
+        return true;
     }
 
     /**

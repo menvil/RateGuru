@@ -2,7 +2,9 @@
 
 use App\Actions\Engagement\AwardMedalsAction;
 use App\Actions\Engagement\ForgetAccountEngagementAction;
+use App\Actions\Engagement\ManageCollectionsAction;
 use App\Actions\Engagement\ManageMedalsAction;
+use App\Actions\Engagement\SaveEngagementMedalAction;
 use App\Enums\EngagementSignal;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
@@ -325,4 +327,35 @@ it('forgets the medals of an account taken back by the owner of its address', fu
 
     expect(EngagementMedalAward::query()->exists())->toBeFalse()
         ->and(EngagementProfile::query()->find($this->member->id))->toBeNull();
+});
+
+it('refuses an administrator demoted meanwhile at the collection and medal actions themselves, changing nothing', function () {
+    $stale = User::factory()->admin()->create();
+    // Demoted after the screen read them: the copy in hand still says administrator.
+    User::query()->whereKey($stale->id)->update(['role' => 'moderator']);
+    $special = EngagementCollection::query()->where('key', 'special')->sole();
+    $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
+    $data = ['name' => 'Renamed', 'key' => 'game-on', 'description' => null, 'collection' => 'welcome', 'type' => 'once', 'repeat' => null, 'xp' => 15, 'hidden' => false, 'from' => null, 'to' => null, 'status' => 'draft', 'condition' => $medal->condition, 'tiers' => []];
+    // Refused because they may not, not for another reason a change can be refused.
+    $notAllowed = function (callable $call): bool {
+        try {
+            $call();
+        } catch (CannotManageEngagementException $exception) {
+            return $exception->isNotAllowed();
+        }
+
+        return false;
+    };
+    $collections = app(ManageCollectionsAction::class);
+    $order = EngagementCollection::query()->orderBy('position')->pluck('key')->all();
+
+    expect($notAllowed(fn () => $collections->create($stale, 'Seasonal')))->toBeTrue()
+        ->and($notAllowed(fn () => $collections->rename($stale, $special, 'Specials')))->toBeTrue()
+        ->and($notAllowed(fn () => $collections->move($stale, $special, -1)))->toBeTrue()
+        ->and($notAllowed(fn () => $collections->delete($stale, $special)))->toBeTrue()
+        ->and($notAllowed(fn () => app(SaveEngagementMedalAction::class)->handle($stale, $medal, $data)))->toBeTrue()
+        ->and(EngagementCollection::query()->orderBy('position')->pluck('key')->all())->toBe($order)
+        ->and(EngagementCollection::query()->where('key', 'seasonal')->exists())->toBeFalse()
+        ->and($special->fresh()->name)->toBe('Special')
+        ->and($medal->fresh()->name)->toBe('Game On');
 });
