@@ -37,7 +37,7 @@
     <div class="rg-admin-screen__body">
         <x-admin.ui.card
             :title="$changing ? 'Change a term' : 'Add a term'"
-            description="For every language, a term kept as it is takes itself as its form: RateGuru → RateGuru. A language's own term wins over one for every language."
+            description="For every language, a term kept as it is takes itself as its form: Elo → Elo. A language's own term wins over one for every language."
         >
             <form class="rg-admin-glossary__form" wire:submit="saveTerm">
                 <div class="rg-admin-field">
