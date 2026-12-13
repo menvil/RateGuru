@@ -574,8 +574,9 @@
             <livewire:votes.waiting-votes-bar />
         @endif
 
-        {{-- A new level's moment, once, while members see Engagement (LevelMoment). --}}
-        @if (app(\App\Support\Engagement\EngagementOnSite::class)->isForMember(auth()->user()))
+        {{-- A new level's moment, once, while members see Engagement (LevelMoment); a game's own page keeps its steps
+             clear of it. --}}
+        @if (! $focused && app(\App\Support\Engagement\EngagementOnSite::class)->isForMember(auth()->user()))
             <livewire:engagement.level-moment />
         @endif
 

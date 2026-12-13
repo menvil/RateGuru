@@ -8,6 +8,7 @@ use App\Livewire\Engagement\LevelMoment;
 use App\Livewire\Notifications\NotificationBell;
 use App\Livewire\Settings\LevelVisibilityForm;
 use App\Models\Comment;
+use App\Models\EngagementFact;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementProfile;
 use App\Models\EngagementXpEntry;
@@ -134,6 +135,40 @@ it('shows a new level moment once, and marks its notice read when closed', funct
     expect($this->member->unreadNotifications()->count())->toBe(0);
 
     Livewire::actingAs($this->member)->test(LevelMoment::class)->assertDontSee('New level!');
+});
+
+it('shows a new level moment on the next page alone, closed or not, and never a level below the member’s now', function () {
+    allowEngagementOnSite();
+    $this->member->notify(new LevelReachedNotification(4));
+
+    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertSee('New level!')->assertDispatched('engagement-notices-read');
+    // Not closed: the page after says nothing again.
+    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertDontSee('New level!');
+
+    // A notice of level 3 left unread while level 5 was read in the bell: no step back.
+    EngagementProfile::query()->updateOrCreate(['user_id' => $this->member->id], ['xp' => 0, 'level' => 5]);
+    $this->member->notify(new LevelReachedNotification(3));
+
+    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertDontSee('New level!');
+
+    expect($this->member->unreadNotifications()->count())->toBe(0);
+});
+
+it('tells of no level a batch of the member’s history reaches, however many batches it takes', function () {
+    allowEngagementOnSite();
+    siteLevelStep(2)->update(['threshold' => 2]);
+    $member = User::factory()->create();
+    // A profile from a vote of today.
+    engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post(1));
+
+    expect(EngagementProfile::query()->findOrFail($member->id)->level)->toBe(1);
+
+    // A vote brought in from last year: level 2, without a word.
+    EngagementFact::query()->forceCreate(['owner' => 'u:'.$member->id, 'user_id' => $member->id, 'signal' => 'vote.cast', 'subject' => 'post:2', 'occurred_at' => '2025-06-01 10:00:00', 'local_day' => '2025-06-01', 'created_at' => now()]);
+    app(EvaluateEngagementAction::class)->handle($member->id);
+
+    expect(EngagementProfile::query()->findOrFail($member->id)->level)->toBe(2)
+        ->and($member->notifications()->count())->toBe(0);
 });
 
 it('shows the highest of two new levels once, and closing it reads both', function () {

@@ -226,9 +226,11 @@ settings → Show Engagement on the site), off on every installation until an ad
 - **My Guru Journey** (`/account/journey`, `GuruJourneyPage`): level, XP and the way to the next, active days and
   games played, from the member's own facts. Not found while Engagement is off.
 - **A new level** (`LevelReachedNotification`): told once, of the highest level a count reaches, after it commits —
-  never for the levels a first count gives (the member had no profile before: a backfill's), nor while Engagement
-  is off. The site shows the highest unread one once over the next page (`LevelMoment`), and closing it marks every
-  level notice read. The bell leaves level notices out while Engagement is off.
+  never for the levels a first count gives (the member had no profile before), nor for those a batch of history
+  reaches (no fact of it from the last day: a backfill's, however many batches it takes), nor while Engagement is
+  off. The site shows the highest unread one over the next page alone (`LevelMoment`, not on a game's own page),
+  marking the notices read as it shows them and drawing the bell again; one below the member's level now is let go
+  without a word. The bell leaves level notices out while Engagement is off.
 - **Members only:** the journey, its menu link, the moment and Show my level are a member's
   (`EngagementOnSite::isForMember()`); staff and a Persona have no level. Lists read the authors' levels through one
   scope (`withAuthorLevels()` on posts and comments), and the site's levels once a request (`SiteLevels`, scoped).

@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Engagement;
 
+use App\Models\EngagementProfile;
 use App\Models\User;
 use App\Notifications\LevelReachedNotification;
 use App\Support\Engagement\SiteLevels;
@@ -13,8 +14,10 @@ use Livewire\Component;
 /**
  * The moment a member reaches a new level (docs/architecture/engagement.md, "On
  * the site"): over the next page they open, once — the level, its name, and the
- * way to their journey. Read from the bell's own notice of it, still unread;
- * closing it, or going to the journey, marks that notice read.
+ * way to their journey. Read from the bell's own notices still unread, which
+ * it marks read as it shows them: it is never shown twice, nor of a level
+ * below the member's now — a notice read in the bell meanwhile, or one from
+ * before Engagement was switched off and on, is let go without a word.
  */
 final class LevelMoment extends Component
 {
@@ -33,27 +36,29 @@ final class LevelMoment extends Component
         }
 
         // The highest level not yet seen: two reached before a page was opened are one moment, never a step back.
-        $notice = $user->unreadNotifications()->where('type', LevelReachedNotification::class)->get()
-            ->sortByDesc(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0))
-            ->first();
+        $unread = $user->unreadNotifications()->where('type', LevelReachedNotification::class)->get();
+        $notice = $unread->sortByDesc(fn (DatabaseNotification $notice): int => (int) ($notice->data['level'] ?? 0))->first();
 
-        if ($notice instanceof DatabaseNotification) {
-            $this->notificationId = (string) $notice->id;
-            $this->level = (int) ($notice->data['level'] ?? 0);
+        if (! $notice instanceof DatabaseNotification) {
+            return;
         }
+
+        // Shown once: read as it is shown, here and in the bell, which draws its count again.
+        $unread->each(fn (DatabaseNotification $each) => $each->markAsRead());
+        $this->dispatch('engagement-notices-read');
+
+        // A level below the member's now says nothing new.
+        if ((int) ($notice->data['level'] ?? 0) < (int) EngagementProfile::query()->whereKey($user->id)->value('level')) {
+            return;
+        }
+
+        $this->notificationId = (string) $notice->id;
+        $this->level = (int) ($notice->data['level'] ?? 0);
     }
 
-    /** Seen: every new level's notice is read, here and in the bell — the lower ones said with the highest. */
+    /** Closed: its notices were read as it was shown. */
     public function seen(): void
     {
-        $user = auth()->user();
-
-        if ($user instanceof User && $this->notificationId !== null) {
-            // As the bell marks one: each of the member's own notices, read.
-            $user->unreadNotifications()->where('type', LevelReachedNotification::class)->get()
-                ->each(fn (DatabaseNotification $notice) => $notice->markAsRead());
-        }
-
         $this->notificationId = null;
     }
 

@@ -8,6 +8,7 @@ use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Str;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 final class NotificationBell extends Component
@@ -76,6 +77,10 @@ final class NotificationBell extends Component
 
         $notification->markAsRead();
     }
+
+    /** A notice read elsewhere — a moment showing it — draws the bell again, its count with it. */
+    #[On('engagement-notices-read')]
+    public function noticesRead(): void {}
 
     public function render(): View
     {

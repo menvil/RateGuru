@@ -118,7 +118,8 @@ final class EvaluateEngagementAction
                 return true;
             }
 
-            $this->settle($userId);
+            // A batch of what came before — a history brought in, never a new action — tells of no level it reaches.
+            $this->settle($userId, tell: $facts->take(self::BATCH)->contains(fn (EngagementFact $fact): bool => $fact->occurred_at->greaterThan(CarbonImmutable::now()->subDay())));
             DB::commit();
         } catch (Throwable $exception) {
             DB::rollBack();
@@ -132,11 +133,12 @@ final class EvaluateEngagementAction
     /**
      * The total of the member's XP as their entries stand, and their level: the highest they ever reached — a level
      * once reached stays, as its fact does — with a fact for every level newly reached. Under a shared lock on the
-     * member's row, so an account deleted meanwhile gets no profile back.
+     * member's row, so an account deleted meanwhile gets no profile back. A level newly reached is told where `tell`
+     * says so: not for a batch of the member's history.
      */
-    public function settle(int $userId): void
+    public function settle(int $userId, bool $tell = true): void
     {
-        DB::transaction(function () use ($userId): void {
+        DB::transaction(function () use ($userId, $tell): void {
             $user = User::query()->whereKey($userId)->sharedLock()->first();
 
             if ($user === null || $user->role !== UserRole::User || $user->anonymized_at !== null) {
@@ -156,8 +158,9 @@ final class EvaluateEngagementAction
                 $this->facts->forMember($user, EngagementSignal::LevelReached, EngagementSubject::of('level', $reached), CarbonImmutable::now(), $reached);
             }
 
-            // Told once, of the highest, while members see Engagement — never of the levels a first count gives.
-            if ($level > $before && $existed && app(EngagementOnSite::class)->isOn()) {
+            // Told once, of the highest, while members see Engagement — never of the levels a first count gives, nor of
+            // those a history brought in reaches, however many batches it takes.
+            if ($level > $before && $existed && $tell && app(EngagementOnSite::class)->isOn()) {
                 DB::afterCommit(fn () => $user->notify(new LevelReachedNotification($level)));
             }
         });
