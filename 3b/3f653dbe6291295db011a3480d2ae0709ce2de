@@ -1,0 +1,21 @@
+tests/Browser/PushNotificationsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_4d0c55a1cba379 5,14-15,119-120,122,181-230
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_4d0c55a1cba379 9589-9600
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3b3f653dbe6291295db011a3480d2ae0709ce2de",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
