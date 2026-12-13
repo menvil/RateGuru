@@ -1,0 +1,44 @@
+app/Actions/Push/TellPlayersAboutDuelAction.php
+  s_4b9dc6ab6b25d3::t_5d3ebced432743 10,109-110,113-114
+app/Livewire/Games/PlayGame.php
+  s_4b9dc6ab6b25d3::t_d4a0bc0c671e80 553,557-558,561-566
+app/Support/Push/NewDuelRivals.php
+  s_4b9dc6ab6b25d3::t_62b99d8046dcfc 6,45-51,54-59
+tests/Unit/Support/Push/NewDuelRivalsTest.php
+  s_4b9dc6ab6b25d3::t_e0db1d1e8372e0 1-37
+resources/views/filament/pages/games/tell-players.blade.php
+  s_4b9dc6ab6b25d3::t_fdd0f329e3fa15 5-6,18-23
+app/Actions/Push/PlanDailyPushesAction.php
+  s_4b9dc6ab6b25d3::t_a349fc51ffc34f 110,133,258-259,264
+app/Queries/Push/DuelPushFactsQuery.php
+  s_4b9dc6ab6b25d3::t_a349fc51ffc34f 159-182
+app/Actions/Push/SendQueuedPushesAction.php
+  s_4b9dc6ab6b25d3::t_a349fc51ffc34f 16,26,59,223-226,232-259,261-263,271
+app/Support/Games/Play/GameSessionAttempts.php
+  s_4b9dc6ab6b25d3::t_d4a0bc0c671e80 55,58-66
+app/Filament/Resources/Games/Pages/GameVersions.php
+  s_4b9dc6ab6b25d3::t_fdd0f329e3fa15 344,347-350,359
+tests/Feature/Push/PushDuelsTest.php
+  s_4b9dc6ab6b25d3::t_d88246cc925db2 18,21,286-295
+  s_4b9dc6ab6b25d3::t_76e689b5f04580 315-349
+  s_4b9dc6ab6b25d3::t_dea88995e21825 265-285
+  s_4b9dc6ab6b25d3::t_f4edd7b3fc99d2 20,106-119
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_961462e2de73f4 328-330,334-335,341-342,363-365,372-374
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ddb9f2463271abd1c6cb848d8e0fd5746c860340",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
