@@ -3,6 +3,7 @@
 namespace App\Support\Push;
 
 use App\Support\Games\Snapshot\SnapshotDuel;
+use App\Support\Games\Snapshot\SnapshotOption;
 use App\Support\Games\Snapshot\SnapshotRound;
 
 /**
@@ -41,9 +42,20 @@ final class NewDuelRivals
         return $new;
     }
 
-    /** @return list<string> */
+    /**
+     * Each round by the pictures it is played on, not by its row: a post
+     * swapped into a round makes it a new one, a round renumbered or remade
+     * with the same pictures doesn't.
+     *
+     * @return list<string>
+     */
     private static function rounds(SnapshotDuel $duel, string $set): array
     {
-        return array_map(fn (SnapshotRound $round): string => $round->key, $duel->set($set)->rounds ?? []);
+        return array_map(function (SnapshotRound $round): string {
+            $pictures = array_map(fn (SnapshotOption $option): string => $option->postId !== null ? 'p'.$option->postId : 'a'.$option->assetId, $round->options);
+            sort($pictures);
+
+            return implode(',', $pictures);
+        }, $duel->set($set)->rounds ?? []);
     }
 }

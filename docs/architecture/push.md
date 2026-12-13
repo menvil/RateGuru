@@ -333,17 +333,21 @@ game's newest active version in traffic:
 
 - only when its Duel brings a rival players weren't told about
   (`NewDuelRivals`): a persona new to the ladder, or one fought on rounds of
-  posts it wasn't fought on before. "Before" is the last version told about,
+  posts it wasn't fought on before — a round counts by its pictures, so a
+  post swapped into a round makes it new and a round renumbered with the same
+  pictures doesn't. "Before" is the last version told about,
   or — nothing told yet — the game's first version, so a quick fix published
   over an untold version still tells about its rival;
 - only to the audiences — guests, members — the version holds all the
-  traffic of: anyone else might be given another version;
+  traffic of, in their period and in every split a traffic source has of
+  them: anyone else might be given another version;
 - for an audience the administrator picks: those who lost a fight in the
   game, those who played it, or everyone with notifications on;
 - once a version (`push_campaigns.version_id` unique), and only while
   notifications and the New duel push are on — the action checks all of it
   itself. A campaign runs three days; one on a newer version ends the one
-  before, and the tab shows the running one.
+  before. The tab shows the running one, and offers a newer version's rival
+  over it, saying that telling about it ends the running one.
 
 While a campaign runs, each person in its audience is told once, at their
 evening slot, unless they already played its version or a later one, or met
@@ -364,16 +368,18 @@ Each loss is offered once (`subject` `rematch:{fight}`), so a rematch lost
 again is offered again while the rival has rematches left. `{rival}` and
 `{score}` are filled in.
 
-Both are checked again at the hour: a campaign that ended, or a rematch
-played meanwhile, cancels the push.
+Both are checked again at the hour. A campaign that ended, or its version or
+rival met by the person meanwhile, cancels a new-duel push; a rematch played,
+or the game started again since, cancels a rematch push.
 
 The push opens a signed link (`GET /push/rematch/{attempt}`, `push.rematch`,
 seven days). It resumes the lost attempt only in the browser it belongs to:
 the guest's by their visitor cookie, or the signed-in member's. A member's
 attempt in a signed-out browser goes through sign-in first, back to the
 link. The session then remembers the attempt, and may resume it for an hour
-however long ago it was played (`GameSessionAttempts::grantResume`). Anyone
-else's browser starts the game afresh.
+however long ago it was played (`GameSessionAttempts::grantResume`) — ahead
+of a newer attempt, unless that one was started after the link was followed.
+Anyone else's browser starts the game afresh.
 
 ## Sending
 

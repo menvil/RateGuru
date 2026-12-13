@@ -111,7 +111,7 @@ final class PlanDailyPushesAction
         $deviceIds = $batch->flatMap(fn (array $person): Collection => $person['devices']->pluck('id'))->map(intval(...))->values()->all();
         $history = $this->facts->history($deviceIds, $now)->groupBy('subscription_id');
         $accountsSeen = $this->facts->accountsLastSeen($batch->keys()->filter(fn (string $key): bool => str_starts_with($key, 'u:'))->map(fn (string $key): int => (int) substr($key, 2))->values()->all());
-        $allOwners = $batch->map(fn (array $person, string $key): array => $this->owners($key, $person['devices']))->flatten()->unique()->values()->all();
+        $allOwners = $batch->map(fn (array $person, string $key): array => self::owners($key, $person['devices']))->flatten()->unique()->values()->all();
         // Votes wait only while the site lets them: with guest votes switched off, none is told about.
         $waiting = $votesWait ? $this->facts->newestWaitingVotes($allOwners) : [];
         $campaignOwners = $this->duels->campaignOwners($campaigns, $allOwners);
@@ -134,7 +134,7 @@ final class PlanDailyPushesAction
             $wanted = array_values(array_filter($offered, fn (PushKind $kind): bool => $wanting($kind)->isNotEmpty()));
             $lastSeen = self::lastSeen((string) $key, $devices, $accountsSeen);
             $ofKind = fn (PushKind $kind): Collection => $sent->filter(fn (PushDelivery $push): bool => $push->kind === $kind);
-            $owners = $this->owners((string) $key, $devices);
+            $owners = self::owners((string) $key, $devices);
             $newestVote = collect($owners)->map(fn (string $owner): ?CarbonImmutable => $waiting[$owner] ?? null)->filter()->max();
             $comeBacks = $lastSeen === null ? collect() : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen));
             $subjects = $sent->pluck('subject')->filter()->flip();
@@ -309,12 +309,13 @@ final class PlanDailyPushesAction
     }
 
     /**
-     * Whose waiting votes are the person's: the account's own, and each of its browsers'.
+     * Whose votes and games are the person's: the account's own, and each of
+     * its browsers'.
      *
      * @param  Collection<int, PushSubscription>  $devices
      * @return list<string>
      */
-    private function owners(string $key, Collection $devices): array
+    public static function owners(string $key, Collection $devices): array
     {
         $owners = str_starts_with($key, 'u:') ? [$key] : [];
 

@@ -341,15 +341,13 @@ final class GameVersions extends Page
         }
 
         $running = PushCampaign::query()->where('game_id', $game->id)->running(CarbonImmutable::now())->with('version')->latest('id')->first();
-
-        if ($running !== null) {
-            return ['campaign' => ['version' => $running->version->label(), 'rival' => $running->rival, 'audience' => $running->audience->label(), 'until' => $running->ends_at->format('d M Y, H:i')]];
-        }
-
+        $told = $running === null ? null : ['version' => $running->version->label(), 'rival' => $running->rival, 'audience' => $running->audience->label(), 'until' => $running->ends_at->format('d M Y, H:i')];
         $candidate = app(TellPlayersAboutDuelAction::class)->candidate((int) $game->id);
 
-        if ($candidate === null || PushCampaign::query()->where('version_id', $candidate['version']->id)->exists()) {
-            return null;
+        // A newer version's rival is offered while an earlier one is still being told: telling about it ends that campaign.
+        if ($candidate === null || PushCampaign::query()->where('version_id', $candidate['version']->id)->exists()
+            || ($running !== null && $candidate['version']->number <= $running->version->number)) {
+            return $told === null ? null : ['campaign' => $told];
         }
 
         $message = PushMessage::query()->where('kind', PushKind::NewDuel)->first();
@@ -358,6 +356,7 @@ final class GameVersions extends Page
 
         return [
             'campaign' => null,
+            'running' => $told,
             'versionId' => (int) $candidate['version']->id,
             'version' => $label,
             'rivals' => implode(', ', array_column($candidate['rivals'], 'handle')),

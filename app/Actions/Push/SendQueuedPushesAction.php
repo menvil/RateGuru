@@ -15,6 +15,7 @@ use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Queries\Push\DuelPushFactsQuery;
 use App\Services\Push\PushAttempt;
 use App\Services\Push\PushDeliverer;
 use App\Support\Locale\LocaleManager;
@@ -25,6 +26,7 @@ use App\Support\Push\VapidToken;
 use App\Support\Push\WebPushEncryption;
 use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
 use Throwable;
@@ -58,6 +60,7 @@ final class SendQueuedPushesAction
         private readonly LocaleManager $locales,
         private readonly DomainLogger $log,
         private readonly ProjectSettingsManager $settings,
+        private readonly DuelPushFactsQuery $duels,
     ) {}
 
     /** Claims that died with their process, queued again. */
@@ -235,18 +238,47 @@ final class SendQueuedPushesAction
 
     /**
      * Whether what a duel push is about still holds (docs/architecture/push.md,
-     * "Duel pushes"): its campaign still runs, and its loss is still the last
-     * fight of its attempt — no rematch played meanwhile.
+     * "Duel pushes"): its campaign still runs and its person hasn't played the
+     * version or met the rival meanwhile; its loss is still the last fight of
+     * its attempt — no rematch played — and the person hasn't started the
+     * game again since.
      */
     private function stillAbout(PushDelivery $delivery, CarbonImmutable $now): bool
     {
         $subject = (string) $delivery->subject;
 
+        if (str_starts_with($subject, 'new_duel:')) {
+            $campaign = PushCampaign::query()->whereKey((int) substr($subject, 9))->running($now)->with('version')->first();
+
+            return $campaign !== null && ! $this->duels->playedSince($campaign, $this->owners($delivery));
+        }
+
+        if (str_starts_with($subject, 'rematch:')) {
+            $loss = GameDuel::query()->with('attempt:id,game_id')->find((int) substr($subject, 8));
+
+            return $loss !== null
+                && ! GameDuel::query()->where('attempt_id', $loss->attempt_id)->where('id', '>', $loss->id)->exists()
+                && ! $this->duels->startedAgain($this->owners($delivery), (int) $loss->attempt->game_id, (int) $loss->attempt_id);
+        }
+
+        return true;
+    }
+
+    /** @return list<string> whose games are the push's person's: their account, and their devices' browsers */
+    private function owners(PushDelivery $delivery): array
+    {
+        return PlanDailyPushesAction::owners((string) $delivery->person_key, $this->personDevices($delivery)->get(['id', 'visitor_hash']));
+    }
+
+    /** @return Builder<PushSubscription> the active devices of the push's person — just its own device for one that is neither */
+    private function personDevices(PushDelivery $delivery): Builder
+    {
+        $key = (string) $delivery->person_key;
+
         return match (true) {
-            str_starts_with($subject, 'new_duel:') => PushCampaign::query()->whereKey((int) substr($subject, 9))->running($now)->exists(),
-            str_starts_with($subject, 'rematch:') => ($loss = GameDuel::query()->find((int) substr($subject, 8))) !== null
-                && ! GameDuel::query()->where('attempt_id', $loss->attempt_id)->where('id', '>', $loss->id)->exists(),
-            default => true,
+            str_starts_with($key, 'u:') => PushSubscription::query()->active()->where('user_id', (int) substr($key, 2)),
+            str_starts_with($key, 'b:') => PushSubscription::query()->active()->where('visitor_hash', substr($key, 2)),
+            default => PushSubscription::query()->whereKey($delivery->subscription_id),
         };
     }
 
@@ -265,14 +297,9 @@ final class SendQueuedPushesAction
             return true;
         }
 
-        $others = match (true) {
-            str_starts_with($key, 'u:') => PushSubscription::query()->active()->where('user_id', (int) substr($key, 2)),
-            str_starts_with($key, 'b:') => PushSubscription::query()->active()->where('visitor_hash', substr($key, 2)),
-            default => null,
-        };
         $accountSeen = str_starts_with($key, 'u:') ? User::query()->whereKey((int) substr($key, 2))->value('last_seen_at') : null;
 
-        return ($others !== null && $others->where('last_seen_at', '>', $since)->exists())
+        return $this->personDevices($delivery)->where('last_seen_at', '>', $since)->exists()
             || ($accountSeen !== null && CarbonImmutable::parse((string) $accountSeen)->greaterThan($since));
     }
 

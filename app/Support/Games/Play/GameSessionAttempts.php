@@ -52,10 +52,18 @@ final class GameSessionAttempts
         $session->put(self::GRANTS, array_slice($grants, -5, preserve_keys: true));
     }
 
-    /** @return list<string> the attempts this session may resume however long ago they were played */
+    /** @return array<string, CarbonImmutable> the attempts this session may resume however long ago they were played, each with when it was let back in */
     public static function granted(Session $session, CarbonImmutable $now): array
     {
-        return array_map('strval', array_keys(array_filter(self::grants($session), fn (int $until): bool => $until > $now->getTimestamp())));
+        $granted = [];
+
+        foreach (self::grants($session) as $publicId => $until) {
+            if ($until > $now->getTimestamp()) {
+                $granted[(string) $publicId] = CarbonImmutable::createFromTimestamp($until - self::GRANT_MINUTES * 60, $now->getTimezone());
+            }
+        }
+
+        return $granted;
     }
 
     /** @return array<string, int> */

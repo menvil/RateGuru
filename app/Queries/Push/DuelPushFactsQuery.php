@@ -156,6 +156,30 @@ final class DuelPushFactsQuery
         return ['losses' => $found, 'latest' => $latest];
     }
 
+    /**
+     * Whether any of these owners has, by now, played the campaign's version
+     * or a later one, or fought its rival — told about it already.
+     *
+     * @param  list<string>  $owners
+     */
+    public function playedSince(PushCampaign $campaign, array $owners): bool
+    {
+        $played = $this->campaignOwners(collect([$campaign]), $owners)[(int) $campaign->id]['played'] ?? [];
+
+        return array_intersect_key($played, array_flip($owners)) !== [];
+    }
+
+    /**
+     * Whether any of these owners started the game again after this attempt:
+     * a rematch of the older one is no longer what they would play.
+     *
+     * @param  list<string>  $owners
+     */
+    public function startedAgain(array $owners, int $gameId, int $attemptId): bool
+    {
+        return $owners !== [] && GameAttempt::query()->where('game_id', $gameId)->where('id', '>', $attemptId)->where(fn ($attempt) => $this->owned($attempt, $owners))->exists();
+    }
+
     /** A game's title in a language, falling back to its own. */
     public static function title(array $game, string $locale): string
     {

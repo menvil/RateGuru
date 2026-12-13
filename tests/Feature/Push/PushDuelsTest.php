@@ -15,7 +15,10 @@ use App\Models\GameVersion;
 use App\Models\PushCampaign;
 use App\Models\PushDelivery;
 use App\Models\PushSubscription;
+use App\Models\TrafficSource;
 use App\Models\User;
+use App\Support\Games\Play\GameSessionAttempts;
+use App\Support\Games\Traffic\TrafficScope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
@@ -98,6 +101,22 @@ it('resumes the lost attempt from the rematch link for its own browser, long aft
         ->test(PlayGame::class, ['slug' => $this->draft['game']->slug])
         ->assertSeeHtml('data-duel-phase="lost"')
         ->assertSeeHtml('data-testid="game-duel-rematch"');
+});
+
+it('resumes the attempt the rematch link names over a newer one started before the link was followed', function () {
+    $attempt = loseDuelAt('2026-12-11 08:00');
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+    $newer = GameAttempt::factory()->create(['game_id' => $attempt->game_id, 'version_id' => $attempt->version_id, 'visitor_hash' => $attempt->visitor_hash, 'last_activity_at' => now()]);
+    GameSessionAttempts::remember(session()->driver(), $newer->public_id);
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:05', 'UTC'));
+    $link = URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false);
+
+    $this->withCookie((string) config('games.visitor_cookie.name'), DUEL_PUSH_BROWSER)->get($link)
+        ->assertRedirect('/games/'.$this->draft['game']->slug);
+
+    Livewire::withCookie((string) config('games.visitor_cookie.name'), DUEL_PUSH_BROWSER)
+        ->test(PlayGame::class, ['slug' => $this->draft['game']->slug])
+        ->assertSeeHtml('data-duel-phase="lost"');
 });
 
 it('starts the game afresh for a browser the attempt isn\'t, and refuses a link not signed', function () {
@@ -243,6 +262,39 @@ it('tells only the audiences the version holds all the traffic of', function () 
         ->and(PushDelivery::query()->where('subscription_id', $guest->id)->exists())->toBeFalse();
 });
 
+it('offers a newer version\'s rival while an earlier one is still being told, and ends that campaign once told', function () {
+    pushReady();
+    $second = versionWithNewRival();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    $earlier = app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $second, PushAudience::Everyone, CarbonImmutable::now());
+    $omar = User::factory()->persona()->create(['username' => 'omar']);
+    $omarSet = duelSetAnsweredBy($this->draft, 'Duel O', $omar, 2);
+    $this->step->forceFill(['settings' => [...$this->step->settings, 'rungs' => $this->step->settings['rungs'].','.$omar->id.':'.$omarSet->id]])->save();
+    $third = playableVersion($this->draft, frozenDuelVersion($this->draft, 3));
+    $this->actingAs($this->draft['admin']);
+
+    Livewire::test(GameVersions::class, ['record' => $this->draft['game']->id])
+        ->assertSeeHtml('data-testid="game-versions-tell-players-running"')
+        ->assertSee('V3 brings @omar')
+        ->call('tellPlayers', $third->id)
+        ->assertSee('V3 and @omar: telling');
+
+    expect($earlier->refresh()->ends_at->lessThanOrEqualTo(now()))->toBeTrue()
+        ->and(PushCampaign::query()->where('version_id', $third->id)->sole()->rival)->toBe('@omar');
+});
+
+it('leaves guests out while a traffic source still sends them to another version', function () {
+    pushReady();
+    $version = versionWithNewRival();
+    $source = TrafficSource::factory()->create(['name' => 'Ads', 'link_key' => 'ads']);
+    gameSplit(['admin' => $this->draft['admin'], 'game' => $this->draft['game']->fresh()], TrafficScope::source($source->id), [$this->version->id => 100]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+
+    $campaign = app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+
+    expect($campaign->reaches)->toBe(['authenticated']);
+});
+
 it('drops a queued rematch the person already played before it went', function () {
     pushReady();
     Http::fake();
@@ -258,5 +310,40 @@ it('drops a queued rematch the person already played before it went', function (
     expect($push->fresh()->status)->toBe(PushDeliveryStatus::Cancelled)
         ->and($push->subject)->toStartWith('rematch:')
         ->and($device->id)->toBe($push->subscription_id);
+    Http::assertNothingSent();
+});
+
+it('drops a queued new-duel push once its person played the version before it went', function () {
+    pushReady();
+    Http::fake();
+    $version = versionWithNewRival();
+    $device = guestPushDevice('playsbeforeitgoes00000000000000000000001');
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+    planDailyPushesAt('2026-12-12 18:20');
+    $push = PushDelivery::query()->sole();
+    GameAttempt::factory()->create(['game_id' => $this->draft['game']->id, 'version_id' => $version->id, 'visitor_hash' => $device->visitor_hash]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($push->fresh()->status)->toBe(PushDeliveryStatus::Cancelled)
+        ->and($push->subject)->toStartWith('new_duel:');
+    Http::assertNothingSent();
+});
+
+it('drops a queued rematch once its person started the game again before it went', function () {
+    pushReady();
+    Http::fake();
+    $lost = loseDuelAt('2026-12-11 15:00');
+    guestPushDevice(DUEL_PUSH_BROWSER);
+    planDailyPushesAt('2026-12-12 18:20');
+    $push = PushDelivery::query()->sole();
+    GameAttempt::factory()->create(['game_id' => $lost->game_id, 'version_id' => $lost->version_id, 'visitor_hash' => $lost->visitor_hash]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($push->fresh()->status)->toBe(PushDeliveryStatus::Cancelled);
     Http::assertNothingSent();
 });

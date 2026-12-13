@@ -7,6 +7,7 @@ use App\Enums\PushAudience;
 use App\Enums\PushKind;
 use App\Enums\PushMode;
 use App\Models\Game;
+use App\Models\GameTrafficPeriod;
 use App\Models\GameVersion;
 use App\Models\PushCampaign;
 use App\Models\PushMessage;
@@ -105,9 +106,12 @@ final class TellPlayersAboutDuelAction
             return null;
         }
 
+        // All of an audience's traffic: its period, and every split a traffic source has of it, give the version all.
+        $all = [(int) $version->id => 100];
         $reaches = array_values(array_map(fn (GameAudience $audience): string => $audience->value, array_filter(
             GameAudience::cases(),
-            fn (GameAudience $audience): bool => ($this->traffic->currentPeriod($gameId, $audience)?->shares() ?? []) === [(int) $version->id => 100],
+            fn (GameAudience $audience): bool => ($this->traffic->currentPeriod($gameId, $audience)?->shares() ?? []) === $all
+                && $this->traffic->currentSplits($gameId, $audience)->every(fn (GameTrafficPeriod $split): bool => $split->shares() === $all),
         )));
 
         return ['version' => $version, 'rivals' => $rivals, 'reaches' => $reaches];
