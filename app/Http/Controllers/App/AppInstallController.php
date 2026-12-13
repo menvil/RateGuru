@@ -37,7 +37,7 @@ final class AppInstallController extends Controller
     {
         $user = $request->user();
         $now = CarbonImmutable::now();
-        $code = $issue->handle($user instanceof User ? $user : null, AppHandoverPayload::of($request), $now);
+        $code = $issue->handle($user instanceof User ? $user : null, AppHandoverCode::deviceFamily($request->userAgent()), AppHandoverPayload::of($request), $now);
 
         if ($code !== null) {
             AppHandoverCode::remember($request->session(), $code, $now);

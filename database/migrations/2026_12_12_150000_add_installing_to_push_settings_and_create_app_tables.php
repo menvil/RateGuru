@@ -27,6 +27,8 @@ return new class extends Migration
         Schema::create('app_handovers', function (Blueprint $table) {
             $table->id();
             $table->char('code_hash', 64)->unique();
+            // The kind of Apple device it was made on — phone, or tablet and Mac — which alone may take it.
+            $table->string('device', 8);
             $table->text('payload');
             $table->timestamp('expires_at');
             $table->timestamp('used_at')->nullable();

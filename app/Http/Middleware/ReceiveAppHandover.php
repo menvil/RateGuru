@@ -4,6 +4,7 @@ namespace App\Http\Middleware;
 
 use App\Actions\Push\RedeemAppHandoverAction;
 use App\Support\Privacy\MeasurementChoice;
+use App\Support\Push\AppHandoverCode;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -19,8 +20,9 @@ use Symfony\Component\HttpFoundation\Response;
  * the code. Never the session or a sign-in. Only a start the browser made
  * by itself — no other site led there (`Sec-Fetch-Site` none, or not sent)
  * — and only into a browser with no visitor token of its own: a link with
- * someone's code, passed on, plants nothing. A code that is spent, out of
- * time or unknown only goes on without it.
+ * someone's code, passed on, plants nothing. A code is taken only on the
+ * kind of Apple device it was made on. A code that is spent, out of time,
+ * unknown or for another kind of device only goes on without it.
  */
 final class ReceiveAppHandover
 {
@@ -43,7 +45,7 @@ final class ReceiveAppHandover
             return $onward;
         }
 
-        $payload = $this->redeem->handle($code, CarbonImmutable::now());
+        $payload = $this->redeem->handle($code, AppHandoverCode::deviceFamily($request->userAgent()), CarbonImmutable::now());
 
         return $payload === null ? $onward : $this->takeOver($request, $onward, $payload);
     }

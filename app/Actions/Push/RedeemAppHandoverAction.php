@@ -14,13 +14,14 @@ use Carbon\CarbonImmutable;
 final class RedeemAppHandoverAction
 {
     /** @return array{visitor: string|null, measurement: string|null, notice: string|null, locale: string|null}|null */
-    public function handle(string $code, CarbonImmutable $now): ?array
+    public function handle(string $code, ?string $device, CarbonImmutable $now): ?array
     {
-        if (! AppHandoverCode::looksValid($code)) {
+        if (! AppHandoverCode::looksValid($code) || $device === null) {
             return null;
         }
 
-        $handover = AppHandover::query()->where('code_hash', AppHandoverCode::hash($code))->first();
+        // Taken only on the kind of device it was made on: a code passed on to another phone kind, or a computer, plants nothing.
+        $handover = AppHandover::query()->where('code_hash', AppHandoverCode::hash($code))->where('device', $device)->first();
 
         if ($handover === null) {
             return null;

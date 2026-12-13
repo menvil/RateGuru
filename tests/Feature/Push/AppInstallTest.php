@@ -24,6 +24,11 @@ use Livewire\Livewire;
 
 const INSTALL_BROWSER = 'installbrowsertoken000000000000000000001';
 
+/** Safari on an iPhone, and the Home Screen app it adds — the app's address names no Safari. */
+const IPHONE_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
+
+const IPHONE_APP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+
 it('draws the install offer only where installing is offered, for the devices chosen', function () {
     $this->get('/about')->assertOk()->assertDontSee('data-testid="app-install"', false);
 
@@ -55,7 +60,8 @@ it('lets an administrator choose whom and on which devices the app is offered', 
 
 it('hands an iPhone\'s Home Screen app the browser\'s place once, and never its session', function () {
     offerInstalling();
-    $this->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER)
+    $this->withHeader('User-Agent', IPHONE_SAFARI)
+        ->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER)
         ->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off')
         ->withUnencryptedCookie(MeasurementChoice::NOTICE_COOKIE, '1')
         ->withCookie('locale', 'de');
@@ -71,6 +77,7 @@ it('hands an iPhone\'s Home Screen app the browser\'s place once, and never its 
     // The app starts with cookies of its own: none of Safari's.
     $this->defaultCookies = [];
     $this->unencryptedCookies = [];
+    $this->withHeader('User-Agent', IPHONE_APP);
 
     $this->get('/?source=app&handover='.$code)
         ->assertRedirect(url('/').'/?source=app')
@@ -86,6 +93,7 @@ it('hands an iPhone\'s Home Screen app the browser\'s place once, and never its 
 
 it('plants nothing in a browser with a token of its own or led there by another site, nor for a code out of time', function () {
     offerInstalling();
+    $this->withHeader('User-Agent', IPHONE_SAFARI);
     $code = $this->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER)->withCredentials()->postJson('/app/handover')->json('code');
     $this->defaultCookies = [];
 
@@ -104,6 +112,7 @@ it('plants nothing in a browser with a token of its own or led there by another 
     $this->withHeader('Sec-Fetch-Site', 'none')->get('/?source=app&handover='.$code)
         ->assertCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
     $this->flushHeaders();
+    $this->withHeader('User-Agent', IPHONE_SAFARI);
 
     $late = $this->withCredentials()->postJson('/app/handover')->json('code');
     $this->travel(31)->minutes();
@@ -115,6 +124,45 @@ it('plants nothing in a browser with a token of its own or led there by another 
     Cache::flush();
 
     expect($this->withCredentials()->postJson('/app/handover')->json('code'))->toBeNull();
+});
+
+it('makes a code only on an Apple device, and lets only the same kind of device take it', function () {
+    offerInstalling();
+    $code = fn (string $agent): ?string => $this->withHeader('User-Agent', $agent)->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER)->withCredentials()->postJson('/app/handover')->json('code');
+    $start = function (string $agent, ?string $code) {
+        $this->defaultCookies = [];
+
+        return $this->withHeader('User-Agent', $agent)->get('/?source=app&handover='.$code);
+    };
+
+    expect($code('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'))->toBeNull();
+
+    // An iPhone's code, passed on to a computer or an Android phone, plants nothing; the iPhone's app still takes it.
+    $phone = $code(IPHONE_SAFARI);
+    $start('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36', $phone)->assertCookieMissing((string) config('games.visitor_cookie.name'));
+    $start('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36', $phone)->assertCookieMissing((string) config('games.visitor_cookie.name'));
+    $start(IPHONE_APP, $phone)->assertCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+
+    // An iPad's Safari calls itself a Mac; its Home Screen app may call itself an iPad.
+    $tablet = $code('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15');
+    $start(IPHONE_APP, $tablet)->assertCookieMissing((string) config('games.visitor_cookie.name'));
+    $start('Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', $tablet)->assertCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+});
+
+it('takes back the session\'s code once its cookie choices change', function () {
+    offerInstalling();
+    $this->withHeader('User-Agent', IPHONE_SAFARI)->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+    $code = $this->withCredentials()->postJson('/app/handover')->json('code');
+
+    $this->withCredentials()->postJson('/cookies/measurement', ['measuring' => false])->assertNoContent();
+
+    expect(AppHandover::query()->exists())->toBeFalse();
+    $this->get('/about')->assertDontSee('handover='.$code, false);
+
+    // The choice's own cookies stay queued in a test's one application: the app's start is judged without them.
+    app('cookie')->flushQueuedCookies();
+    $this->defaultCookies = [];
+    $this->withHeader('User-Agent', IPHONE_APP)->get('/?source=app&handover='.$code)->assertCookieMissing((string) config('games.visitor_cookie.name'));
 });
 
 it('counts the app\'s opens once a person a day, knows who has it, and counts nothing unmeasured', function () {
@@ -161,7 +209,7 @@ it('forgets the app\'s opens after 400 days and spent codes after a day', functi
         ['day' => '2025-11-01', 'owner_key' => 'b:old', 'platform' => 'ios', 'created_at' => $now],
         ['day' => '2026-12-01', 'owner_key' => 'b:new', 'platform' => 'ios', 'created_at' => $now],
     ]);
-    AppHandover::query()->create(['code_hash' => str_repeat('a', 64), 'payload' => [], 'expires_at' => $now->subDays(2), 'created_at' => $now->subDays(2)]);
+    AppHandover::query()->create(['device' => 'phone', 'code_hash' => str_repeat('a', 64), 'payload' => [], 'expires_at' => $now->subDays(2), 'created_at' => $now->subDays(2)]);
 
     expect(app(PurgePushRecordsAction::class)->handle($now))->toBe(2)
         ->and(AppOpen::query()->pluck('owner_key')->all())->toBe(['b:new'])

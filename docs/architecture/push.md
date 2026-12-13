@@ -322,7 +322,12 @@ a hand-over code (`POST /app/handover`, `IssueAppHandoverAction`):
   it carries encrypted;
 - it carries the browser's own visitor token, its measurement and cookie
   notice choices and its language — never the session or a sign-in;
-- it lives 30 minutes and is taken once.
+- it lives 30 minutes and is taken once;
+- it is made only for a browser on an Apple device, and remembers the kind —
+  a phone, or a tablet: an iPad's Safari calls itself a Mac, and its Home
+  Screen app may say either;
+- a change of the browser's cookie choices takes it back, since the choices
+  it carries are no longer the browser's (`RevokeAppHandoverAction`).
 
 The session keeps the code for its half hour, so every page the browser draws
 meanwhile names the manifest with it, and the page that asked swaps its own
@@ -333,11 +338,17 @@ address without it. It takes a code only:
 
 - on the start address (`source=app`);
 - in a browser with no visitor token of its own;
-- on a start the browser made by itself — `Sec-Fetch-Site` none, or not sent.
+- on a start the browser made by itself — `Sec-Fetch-Site` none, or not sent;
+- on the kind of Apple device it was made on.
 
-So a link with someone's code, passed on, plants nothing. A code that is
-spent, out of time or unknown only goes on without it; signing in brings an
-account along anyway. Whether Safari reads the swapped manifest is for a
+The code is a bearer secret for its half hour: it is never shown — it lives
+in the manifest's link, and the app's start address is left at once — so
+passing it on takes reading the page's source. A site can't plant it, nor
+can a browser that has a token of its own, a computer or another kind of
+phone; another iPhone it was deliberately given to, within the half hour,
+could. What it gives is a guest's place, never a sign-in. A code that is
+spent, out of time, unknown or for another kind of device only goes on
+without it; signing in brings an account along anyway. Whether Safari reads the swapped manifest is for a
 real iPhone to show.
 
 ## The daily push

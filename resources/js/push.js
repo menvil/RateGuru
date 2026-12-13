@@ -592,8 +592,11 @@ window.rgApp = {
     },
 }
 
-// The installed app opened: said once a day.
-const opened = () => {
+// The installed app opened: said once a day — the day kept once the site has it, so a failed report is made again on
+// the next page, one at a time.
+let telling = false
+
+const opened = async () => {
     if (! standalone()) {
         return
     }
@@ -602,9 +605,22 @@ const opened = () => {
 
     const day = new Date().toISOString().slice(0, 10)
 
-    if (stored(OPENED_KEY) !== day) {
-        store(OPENED_KEY, day)
-        post('/app/opens', { platform: platform() }).catch(() => undefined)
+    if (telling || stored(OPENED_KEY) === day) {
+        return
+    }
+
+    telling = true
+
+    try {
+        const response = await post('/app/opens', { platform: platform() })
+
+        if (response.ok) {
+            store(OPENED_KEY, day)
+        }
+    } catch {
+        // Offline, say: told again on the next page.
+    } finally {
+        telling = false
     }
 }
 

@@ -22,6 +22,11 @@ final class AppHandoverCode
     }
 
     /** The browser's own fresh code, for its pages' manifest link; none once it ran out. */
+    public static function forget(Session $session): void
+    {
+        $session->forget(self::SESSION_KEY);
+    }
+
     public static function current(Session $session, CarbonImmutable $now): ?string
     {
         $kept = $session->get(self::SESSION_KEY);
@@ -29,6 +34,23 @@ final class AppHandoverCode
         return is_array($kept) && is_string($kept['code'] ?? null) && is_int($kept['until'] ?? null) && $kept['until'] > $now->getTimestamp() && self::looksValid($kept['code'])
             ? $kept['code']
             : null;
+    }
+
+    /**
+     * The kind of Apple device a browser runs on, as far as its address
+     * tells: a phone, or a tablet — an iPad in Safari says it is a Mac, and
+     * its Home Screen app may say either. Null for anything else, which
+     * neither gets a code nor takes one.
+     */
+    public static function deviceFamily(?string $userAgent): ?string
+    {
+        $agent = (string) $userAgent;
+
+        return match (true) {
+            preg_match('/\b(iPhone|iPod)\b/', $agent) === 1 => 'phone',
+            preg_match('/\biPad\b/', $agent) === 1, str_contains($agent, 'Macintosh') && ! preg_match('/Windows|Android|Linux/', $agent) => 'tablet',
+            default => null,
+        };
     }
 
     public static function make(): string
