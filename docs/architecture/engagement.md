@@ -433,6 +433,16 @@ does them gets and, for the first ones, a prize: a gift card's code.
   time (`expired_at`), as is one still doing a finished challenge's tasks; a live challenge past its closing with
   nobody left doing its tasks is finished. Paused takes no
   entries but still counts the tasks of those who joined; finished counts nothing more.
+- **On the journey** (`SiteChallenges`, `GuruJourneyPage`): the challenges taking entries a member is shown, and
+  those they joined — still doing, or done or out of time in the last 14 days — each a card with its name,
+  description, prize and the prizes left, its reward, its tasks' progress in the member's days in it, the days each
+  member has or the time left, and where their prize stands: waiting for a check, given, refused, or gone before
+  they finished. Join opens its rules with a box to tick — 18 or older, and the rules accepted — and the page says
+  why a member could not join. Its texts are in the member's language: the challenge's own through Translation
+  Center, the rest from `engagement.challenges.*`.
+- **Done** (`ChallengeCompletedNotification`): told in the bell once it commits, while members see Engagement — its
+  reward theirs, and their prize waiting for a check or gone before they finished. The bell leaves it out while
+  Engagement is off, as every Engagement notice.
 - Deleting an account deletes its entries.
 
 ## Leaderboards

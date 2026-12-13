@@ -3,6 +3,7 @@
 namespace App\Livewire\Notifications;
 
 use App\Actions\Engagement\TellMedalSummariesAction;
+use App\Notifications\ChallengeCompletedNotification;
 use App\Notifications\LevelReachedNotification;
 use App\Notifications\MedalEarnedNotification;
 use App\Notifications\MedalsSummaryNotification;
@@ -68,7 +69,7 @@ final class NotificationBell extends Component
      */
     private function shown(mixed $notices): mixed
     {
-        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->whereNotIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class, StreakAtRiskNotification::class, QuestCompletedNotification::class, TitleUnlockedNotification::class]);
+        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->whereNotIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class, StreakAtRiskNotification::class, QuestCompletedNotification::class, ChallengeCompletedNotification::class, TitleUnlockedNotification::class]);
     }
 
     public function markAsRead(string $notificationId): void

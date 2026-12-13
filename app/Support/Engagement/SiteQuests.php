@@ -10,7 +10,6 @@ use App\Models\User;
 use App\Queries\Engagement\EngagementConditionQuery;
 use App\Support\Translations\TranslatableField;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterval;
 use InvalidArgumentException;
 
 /**
@@ -70,12 +69,7 @@ final readonly class SiteQuests
                 'done' => $done,
                 'reward' => self::reward($quest->rewards),
                 'endsIn' => $quest->kind === EngagementQuest::SEASONAL ? $this->until($user, (string) $quest->nextPeriodOn($today), $now) : null,
-                'tasks' => array_map(fn (array $task): array => [
-                    'text' => QuestTasks::phrase($task['row']),
-                    'counted' => $done ? max($task['row']->value, 1) : min((int) ($task['counted'] ?? 0), max($task['row']->value, 1)),
-                    'needed' => max($task['row']->value, 1),
-                    'done' => $done || $task['met'],
-                ], $progress),
+                'tasks' => QuestTasks::progress($progress, $done),
             ];
         }
 
@@ -88,8 +82,12 @@ final readonly class SiteQuests
             ])->values()->all();
     }
 
-    /** A reward in the reader's words: "+50 XP · Streak freezes: 1 · Medal: Voter". */
-    private static function reward(array $rewards): string
+    /**
+     * A quest's or a challenge's reward in the reader's words: "+50 XP · Streak freezes: 1 · Medal: Voter".
+     *
+     * @param  list<array<string, mixed>>  $rewards
+     */
+    public static function reward(array $rewards): string
     {
         return collect($rewards)->map(fn (array $reward): string => match ($reward['type'] ?? null) {
             QuestRewards::XP => __('engagement.journey.quest_reward_xp', ['xp' => number_format((int) ($reward['xp'] ?? 0))]),
@@ -110,12 +108,6 @@ final readonly class SiteQuests
     /** How long until the member's own midnight of a day, in their language: "5 hours 12 minutes". */
     private function until(User $user, string $day, CarbonImmutable $now): string
     {
-        $midnight = CarbonImmutable::parse($day, EngagementDay::zoneOf($user));
-
-        // Montenegrin as Carbon knows it: Serbian Latin as written in Montenegro.
-        $locale = app()->getLocale() === 'cnr' ? 'sr_Latn_ME' : app()->getLocale();
-
-        return CarbonInterval::seconds(max(60, $midnight->getTimestamp() - $now->getTimestamp()))->cascade()
-            ->locale($locale)->forHumans(['parts' => 2, 'join' => true]);
+        return EngagementDuration::until(CarbonImmutable::parse($day, EngagementDay::zoneOf($user)), $now);
     }
 }

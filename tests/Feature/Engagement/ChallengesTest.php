@@ -39,27 +39,6 @@ beforeEach(function () {
     $this->member = User::factory()->create(['signup_country' => 'US', 'created_at' => '2026-11-01 10:00:00']);
 });
 
-/** A live challenge taking entries this December: two votes in a member's days in it, for 100 XP. */
-function liveChallenge(array $more = []): EngagementChallenge
-{
-    static $made = 0;
-    $made++;
-
-    return EngagementChallenge::query()->create([
-        'key' => "challenge-{$made}",
-        'name' => "Challenge {$made}",
-        'status' => EngagementChallenge::LIVE,
-        'opens_at' => '2026-12-01 00:00:00',
-        'closes_at' => '2026-12-31 00:00:00',
-        'days' => 7,
-        'audience' => ['who' => EngagementChallenge::EVERYONE, 'countries' => []],
-        'tasks' => ['match' => 'all', 'rows' => [taskRow('vote.cast', 2, ['type' => 'joined'])]],
-        'rewards' => [['type' => 'xp', 'xp' => 100]],
-        'prizes' => 0,
-        ...$more,
-    ]);
-}
-
 /** A member joins a challenge now, its rules accepted. */
 function joinChallenge(User $member, EngagementChallenge $challenge): EngagementChallengeEntry
 {

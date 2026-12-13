@@ -3,13 +3,17 @@
 namespace App\Livewire\Account;
 
 use App\Actions\Engagement\ChooseTitleAction;
+use App\Actions\Engagement\JoinChallengeAction;
 use App\Enums\EngagementSignal;
+use App\Exceptions\Engagement\CannotJoinChallengeException;
+use App\Models\EngagementChallenge;
 use App\Models\EngagementFact;
 use App\Models\EngagementStreak;
 use App\Models\EngagementTitleHolder;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementOnSite;
+use App\Support\Engagement\SiteChallenges;
 use App\Support\Engagement\SiteLevels;
 use App\Support\Engagement\SiteMedals;
 use App\Support\Engagement\SiteQuests;
@@ -26,8 +30,8 @@ use Livewire\Component;
  * My Guru Journey (docs/architecture/engagement.md, "On the site"): the
  * member's own level and XP, how far they are towards the next level, their
  * active days and the games they have played, the medals they are closest
- * to, their quests and streak, and the titles they hold — one to show by their
- * name. Theirs alone; there only while
+ * to, their quests and streak, the challenges they can join or are doing, and the titles they hold — one to show
+ * by their name. Theirs alone; there only while
  * Engagement is on the site.
  */
 final class GuruJourneyPage extends Component
@@ -44,6 +48,33 @@ final class GuruJourneyPage extends Component
         } catch (InvalidArgumentException) {
             return;
         }
+    }
+
+    /**
+     * The member joins a challenge shown on their journey, its rules accepted and their age said (JoinChallengeAction):
+     * told why not where it cannot be — in their language.
+     */
+    public function joinChallenge(mixed $key = null, mixed $accepted = false): void
+    {
+        $user = auth()->user();
+        // A member's, while members see Engagement: a tab left open after it was switched off changes nothing.
+        abort_unless($user instanceof User && app(EngagementOnSite::class)->isForMember($user), 403);
+
+        $challenge = is_string($key) ? EngagementChallenge::query()->where('key', $key)->first() : null;
+
+        if ($challenge === null) {
+            return;
+        }
+
+        try {
+            app(JoinChallengeAction::class)->handle($user, $challenge, $accepted === true, CarbonImmutable::now());
+        } catch (CannotJoinChallengeException $exception) {
+            $this->dispatch('toast', message: __('engagement.challenges.cannot.'.$exception->reason));
+
+            return;
+        }
+
+        $this->dispatch('toast', message: __('engagement.challenges.joined'));
     }
 
     public function render(SiteLevels $levels, EngagementOnSite $onSite): View
@@ -63,6 +94,7 @@ final class GuruJourneyPage extends Component
             'next' => app(SiteMedals::class)->nextFor($user, CarbonImmutable::now()),
             'streak' => $streak,
             'quests' => app(SiteQuests::class)->for($user, CarbonImmutable::now()),
+            'challenges' => app(SiteChallenges::class)->for($user, CarbonImmutable::now()),
             // The titles they hold, to choose the one shown by their name.
             'titles' => EngagementTitleHolder::query()->held()->where('user_id', $user->id)->with('title')->orderBy('unlocked_at')->get()
                 ->map(fn (EngagementTitleHolder $held): array => ['id' => (int) $held->title_id, 'name' => TranslatableField::resolve($held->title->name_translations, $held->title->name)])->all(),

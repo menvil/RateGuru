@@ -8,8 +8,10 @@ use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
+use App\Notifications\ChallengeCompletedNotification;
 use App\Queries\Engagement\EngagementConditionQuery;
 use App\Support\Engagement\EngagementDay;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\EngagementSubject;
 use App\Support\Engagement\QuestRewards;
 use Carbon\CarbonImmutable;
@@ -124,6 +126,11 @@ final class CompleteChallengesAction
             $this->facts->forMember($holder, EngagementSignal::ChallengeCompleted, EngagementSubject::of('challenge', (int) $challenge->id), $now, QuestRewards::xp($challenge->rewards));
 
             $this->rewards->handle($holder, $challenge->rewards, $now, $today, EngagementMedalAward::FROM_CHALLENGE);
+
+            // Told in the bell once it commits, while members see Engagement.
+            if (app(EngagementOnSite::class)->isOn()) {
+                DB::afterCommit(fn () => $holder->notify(new ChallengeCompletedNotification((int) $challenge->id, $prize)));
+            }
 
             return true;
         });

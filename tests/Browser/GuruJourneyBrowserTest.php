@@ -1,5 +1,7 @@
 <?php
 
+use App\Models\EngagementChallenge;
+use App\Models\EngagementChallengeEntry;
 use App\Models\EngagementProfile;
 use App\Models\ProjectSettings;
 use App\Models\User;
@@ -45,3 +47,29 @@ it('shows a new level moment once, and closes it', function () {
 
     $page->assertNoJavaScriptErrors();
 });
+
+it('joins a challenge from the journey once its rules are accepted, on a phone and a desktop', function (int $width) {
+    EngagementChallenge::query()->create([
+        'key' => 'us-welcome', 'name' => 'US Welcome', 'status' => 'live', 'opens_at' => now()->subDay(), 'days' => 7,
+        'audience' => ['who' => 'everyone', 'countries' => []],
+        'tasks' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'gte', 'value' => 5, 'period' => ['type' => 'joined']]]],
+        'rewards' => [['type' => 'xp', 'xp' => 100]], 'prize' => 'A $5 gift card', 'prizes' => 40, 'rules' => 'One prize a person. Prizes are checked before they are sent.',
+    ]);
+    $page = visit('/account/journey');
+    resizeAndSettle($page, $width, 900);
+
+    $page->assertSee('US Welcome')->assertSee('Prize: A $5 gift card');
+    expect($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse("the journey scrolls sideways at {$width}");
+
+    $page->click('[data-testid="journey-challenge-join"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"journey-challenge-confirm\"]')?.disabled", true);
+    $page->click('[data-testid="journey-challenge-accept"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"journey-challenge-confirm\"]')?.disabled", false);
+    $page->click('[data-testid="journey-challenge-confirm"]');
+    waitForScript($page, "document.body.textContent.includes('Time left:')", true);
+
+    expect(EngagementChallengeEntry::query()->sole()->joined_at)->not->toBeNull()
+        ->and($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse();
+
+    $page->assertNoJavaScriptErrors();
+})->with([390, 1440]);

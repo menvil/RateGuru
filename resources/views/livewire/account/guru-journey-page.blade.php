@@ -88,6 +88,107 @@
         @endif
     </section>
 
+    @if ($challenges !== [])
+        {{-- The challenges the member can join or is in: a card each, its rules read and accepted in a dialog as they join. --}}
+        <section class="mt-4 rounded-xl border border-rg-border bg-rg-card p-5" aria-labelledby="journey-challenges" data-testid="journey-challenges">
+            <h2 id="journey-challenges" class="text-base font-semibold text-rg-text">{{ __('engagement.challenges.title') }}</h2>
+            @foreach ($challenges as $challenge)
+                <article
+                    class="mt-3 rounded-lg border border-rg-border p-3 {{ $challenge['state'] === 'done' ? 'bg-rg-accentSoft' : '' }}"
+                    data-testid="journey-challenge"
+                    wire:key="challenge-{{ $challenge['key'] }}"
+                    x-data="{ rules: false, joining: false, accepted: false }"
+                >
+                    <div class="flex items-start justify-between gap-2">
+                        <h3 class="min-w-0 break-words text-sm font-semibold text-rg-text">{{ $challenge['name'] }}</h3>
+                        @if ($challenge['state'] === 'done')
+                            <span class="shrink-0 rounded-full border border-rg-accentBorder px-2 py-0.5 text-xs font-semibold text-rg-accent">{{ __('engagement.challenges.done') }}</span>
+                        @elseif ($challenge['state'] === 'out')
+                            <span class="shrink-0 rounded-full border border-rg-border px-2 py-0.5 text-xs font-semibold text-rg-muted">{{ __('engagement.challenges.out') }}</span>
+                        @endif
+                    </div>
+                    @if ($challenge['description'] !== null)
+                        <p class="mt-1 text-sm text-rg-text2">{{ $challenge['description'] }}</p>
+                    @endif
+                    @if ($challenge['prize'] !== null)
+                        <p class="mt-2 text-sm font-semibold text-rg-text">{{ __('engagement.challenges.prize', ['prize' => $challenge['prize']]) }}</p>
+                        @if ($challenge['prizesLeft'] !== null)
+                            <p class="text-xs text-rg-muted">{{ __('engagement.challenges.prizes_left', ['count' => number_format($challenge['prizesLeft'])]) }}</p>
+                        @endif
+                    @endif
+                    @php
+                        // Its reward, if it gives one still, and how long is left: each said only when there is something to say.
+                        $facts = array_values(array_filter([
+                            $challenge['reward'] !== '' ? __('engagement.journey.quest_reward', ['reward' => $challenge['reward']]) : null,
+                            $challenge['state'] === 'doing' && $challenge['timeLeft'] !== null ? __('engagement.challenges.time_left', ['time' => $challenge['timeLeft']]) : null,
+                            in_array($challenge['state'], ['open', 'full'], true) ? __('engagement.challenges.days', ['count' => $challenge['days']]) : null,
+                            $challenge['state'] === 'open' && $challenge['timeLeft'] !== null ? __('engagement.challenges.open_for', ['time' => $challenge['timeLeft']]) : null,
+                        ]));
+                    @endphp
+                    @if ($facts !== [])
+                        <p class="mt-1 text-xs text-rg-muted">{{ implode(' · ', $facts) }}</p>
+                    @endif
+                    <ul class="mt-2 space-y-2">
+                        @foreach ($challenge['tasks'] as $task)
+                            <li>
+                                <div class="flex items-baseline justify-between gap-2 text-xs">
+                                    <span class="min-w-0 {{ $task['done'] ? 'text-rg-text2 line-through' : 'text-rg-text' }}">{{ $task['text'] }}</span>
+                                    <span class="shrink-0 tabular-nums text-rg-muted">{{ __('engagement.medals.progress', ['counted' => number_format($task['counted']), 'needed' => number_format($task['needed'])]) }}</span>
+                                </div>
+                                <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-rg-card2" aria-hidden="true">
+                                    <div class="h-full rounded-full bg-rg-accent" style="inline-size: {{ (int) floor($task['counted'] * 100 / max(1, $task['needed'])) }}%"></div>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul>
+                    @if ($challenge['state'] === 'done' && $challenge['prizeState'] !== 'none')
+                        <p class="mt-2 text-sm text-rg-text" data-testid="journey-challenge-prize">{{ __('engagement.challenges.prize_'.$challenge['prizeState']) }}</p>
+                    @endif
+                    <div class="mt-3 flex flex-wrap items-center gap-2">
+                        @if ($challenge['rules'] !== null)
+                            <x-ui.button variant="secondary" size="sm" x-on:click="rules = true">{{ __('engagement.challenges.rules') }}</x-ui.button>
+                        @endif
+                        @if ($challenge['state'] === 'open')
+                            <x-ui.button size="sm" x-on:click="joining = true; accepted = false" data-testid="journey-challenge-join">{{ __('engagement.challenges.join') }}</x-ui.button>
+                        @elseif ($challenge['state'] === 'full')
+                            <span class="text-xs text-rg-muted">{{ __('engagement.challenges.full') }}</span>
+                        @endif
+                    </div>
+
+                    {{-- Its rules, to read; and, as the member joins, to accept with their age. --}}
+                    <div
+                        x-cloak
+                        x-show="rules || joining"
+                        x-on:keydown.escape.window="rules = false; joining = false"
+                        class="fixed inset-0 z-50 flex items-end justify-center bg-black/40 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
+                        role="dialog"
+                        aria-modal="true"
+                        aria-labelledby="journey-challenge-rules-{{ $loop->index }}"
+                    >
+                        <div class="w-full max-w-md rounded-rgCard border border-rg-border bg-rg-card p-5 shadow-rgPopover" x-on:click.outside="rules = false; joining = false">
+                            <h3 id="journey-challenge-rules-{{ $loop->index }}" class="text-base font-semibold text-rg-text">{{ $challenge['name'] }}</h3>
+                            @if ($challenge['rules'] !== null)
+                                <p class="mt-2 max-h-64 overflow-y-auto whitespace-pre-line break-words text-sm text-rg-text2">{{ $challenge['rules'] }}</p>
+                            @endif
+                            <template x-if="joining">
+                                <label class="mt-4 flex items-start gap-2 text-sm text-rg-text">
+                                    <input type="checkbox" class="mt-0.5" x-model="accepted" data-testid="journey-challenge-accept">
+                                    <span>{{ __('engagement.challenges.accept') }}</span>
+                                </label>
+                            </template>
+                            <div class="mt-4 flex flex-wrap justify-end gap-2">
+                                <x-ui.button variant="secondary" size="sm" x-on:click="rules = false; joining = false">{{ __('engagement.challenges.close') }}</x-ui.button>
+                                <template x-if="joining">
+                                    <x-ui.button size="sm" x-bind:disabled="! accepted" x-on:click="$wire.joinChallenge({{ \Illuminate\Support\Js::from($challenge['key']) }}, accepted); joining = false" data-testid="journey-challenge-confirm">{{ __('engagement.challenges.join') }}</x-ui.button>
+                                </template>
+                            </div>
+                        </div>
+                    </div>
+                </article>
+            @endforeach
+        </section>
+    @endif
+
     <section class="mt-4 rounded-xl border border-rg-border bg-rg-card p-5" aria-labelledby="journey-titles" data-testid="journey-titles">
         <h2 id="journey-titles" class="text-base font-semibold text-rg-text">{{ __('engagement.journey.titles') }}</h2>
         @if ($titles === [])
