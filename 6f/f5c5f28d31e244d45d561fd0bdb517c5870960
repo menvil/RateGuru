@@ -1,0 +1,9 @@
+resources/views/filament/pages/engagement-board.blade.php
+  ai_agent 20-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6ff5c5f28d31e244d45d561fd0bdb517c5870960",
+  "prompts": {}
+}
