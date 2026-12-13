@@ -130,12 +130,17 @@ final class RenewPushSubscriptionAction
             // works, and one sent is opened on the row the device has now, whatever becomes of the old one later. Never
             // onto another member's row: one member's pushes stay theirs, and go with their account; queued, they end.
             if ($old->user_id === null || (int) $taken->user_id === (int) $old->user_id) {
-                PushDelivery::query()->where('subscription_id', $old->id)->update(['subscription_id' => $taken->id]);
-            } else {
-                // Now, not at the sender's claim: the old address brought back by then would send them on. One being sent
-                // ends too, so a try-again answer or a dead claim never puts it back in the queue.
-                PushDelivery::query()->where('subscription_id', $old->id)->whereIn('status', [PushDeliveryStatus::Pending, PushDeliveryStatus::Sending])->update(['status' => PushDeliveryStatus::Gone]);
+                // A day the new row already has a push for keeps that one — a device takes one push a day — and the old
+                // row's stays where it is, opened through its link. The new row's lock holds back new pushes for it.
+                $days = PushDelivery::query()->where('subscription_id', $taken->id)->whereNotNull('local_day')->pluck('local_day')->all();
+                PushDelivery::query()->where('subscription_id', $old->id)
+                    ->where(fn ($query) => $query->whereNull('local_day')->orWhereNotIn('local_day', $days))
+                    ->update(['subscription_id' => $taken->id]);
             }
+
+            // What stays behind and hasn't gone out ends now, not at the sender's claim: the old address brought back by
+            // then would send it on. One being sent ends too, so a try-again answer or a dead claim never puts it back.
+            PushDelivery::query()->where('subscription_id', $old->id)->whereIn('status', [PushDeliveryStatus::Pending, PushDeliveryStatus::Sending])->update(['status' => PushDeliveryStatus::Gone]);
 
             if ($taken->user_id !== null) {
                 $this->tie->keepWithinLimit((int) $taken->user_id, (int) $taken->id, CarbonImmutable::now());

@@ -350,6 +350,32 @@ it('changes nothing for the same renewal told twice', function () {
         ->and($kept->endpoint_hash)->toBe(PushSubscription::hashOf($fresh['endpoint']));
 });
 
+it('moves a renewed device\'s pushes to the page\'s row but one for a day that row already has', function () {
+    pushReady();
+    $old = browserPushSubscription();
+    $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-same-day');
+    $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $page = PushSubscription::factory()->create(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
+    $yesterday = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'local_day' => '2026-12-11', 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    $today = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'local_day' => '2026-12-12', 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+    $pagesToday = PushDelivery::factory()->create(['subscription_id' => $page->id, 'local_day' => '2026-12-12', 'status' => PushDeliveryStatus::Pending]);
+    $tomorrow = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'local_day' => '2026-12-13', 'status' => PushDeliveryStatus::Pending]);
+    $pagesTomorrow = PushDelivery::factory()->create(['subscription_id' => $page->id, 'local_day' => '2026-12-13', 'status' => PushDeliveryStatus::Sent, 'sent_at' => now()]);
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
+
+    expect($yesterday->refresh()->subscription_id)->toBe($page->id)
+        ->and($today->refresh()->subscription_id)->toBe($kept->id)
+        ->and($today->status)->toBe(PushDeliveryStatus::Sent)
+        ->and($pagesToday->refresh()->subscription_id)->toBe($page->id)
+        ->and($pagesToday->status)->toBe(PushDeliveryStatus::Pending)
+        // Queued behind on the old row, it ends: the old address brought back must not send a second push that day.
+        ->and($tomorrow->refresh()->subscription_id)->toBe($kept->id)
+        ->and($tomorrow->status)->toBe(PushDeliveryStatus::Gone)
+        ->and($pagesTomorrow->refresh()->subscription_id)->toBe($page->id)
+        ->and($kept->refresh()->replaced_by_id)->toBe($page->id);
+});
+
 it('leaves the page\'s own subscription its member, choices and nobody else\'s pushes when a renewal reaches it', function () {
     pushReady();
     [$first, $second] = User::factory()->count(2)->create()->all();

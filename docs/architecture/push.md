@@ -275,19 +275,27 @@ person's push for the day.
   zone of their device seen last. It is open from an hour before until two
   after (`DailySlot`), so a scheduler that was down at 19:00 still sends in
   the evening, never in the night. The push is due at the hour, or at once
-  when the slot opened late.
-- **One a day.** A person who had a push on that day of theirs, or within the
-  last 18 hours, gets none. The 18 hours cover someone who moves across time
-  zones.
+  when the slot opened late; it expires four hours after the hour, however
+  late it was queued.
+- **One a day.** A person whose devices had a push on that day of theirs, or
+  one due within the last 18 hours, gets none. The 18 hours cover someone
+  who moves across time zones. The database keeps it too: a device has one
+  daily push a day (`subscription_id`, `local_day` unique), so overlapping
+  runs queue nothing twice.
+- **History is the devices'.** What a person was sent is what their devices
+  were sent, so a device that moves from a guest to an account, or back,
+  brings it along. A push that reached nobody — cancelled, dropped, failed —
+  doesn't count.
 - **What goes** (`DailyPushChooser`): the first kind due, in priority order,
   among the kinds an administrator left on that at least one device still
   wants. A device stops wanting a kind when the kind is turned off, while it
   rests, and after five pushes in a row left unopened, so the browser never
-  takes the permission back.
+  takes the permission back. A visit to the site starts that run again.
   - **Votes waiting** — a guest's (or an unconfirmed account's) votes still
-    wait for an account. It goes once the newest vote is a day old, and only
-    if they haven't been told since it was cast.
+    wait for an account, on posts anyone can see. It goes once the newest
+    vote is a day old, and only if they haven't been told since it was cast.
   - **Come back** — not seen for 3 days, then once more at 7, then never.
+    Seen means on any of their devices, or — a member — in their account.
   - **Top of the day** — every day it is switched on, which it isn't by
     default.
 
@@ -296,7 +304,8 @@ person's push for the day.
   that device's language.
 - **Checked again at the hour** (`SendQueuedPushesAction`). A push is
   cancelled if its person turned the kind off or rests, if their unopened run
-  reached five, or — for "come back" — if they came back since it was queued.
+  reached five, or — for "come back" — if they came back since it was queued,
+  on any of their devices or in their account.
 
 ## Sending
 
@@ -392,8 +401,10 @@ so it is never cached forever. Its scope is the whole site.
   - When the page had already subscribed the new address with the same keys,
     that row is the device: it takes the old one's choices and every push —
     queued, being sent or sent; never onto another member's row, where a
-    member's pushes stay with their account and the ones queued or being
-    sent end as gone there and then — and the old one ends as replaced, pointing
+    member's pushes stay with their account; a day the new row already has
+    a push for keeps that one, the old row's staying behind its link; what
+    stays behind ends as gone there and then if it is queued or being sent —
+    and the old one ends as replaced, pointing
     at it (`replaced_by_id`), so a session that remembers the old one finds
     the new one on sign-in and sign-out. The link holds only while that renewal is what
     ended the row: a row brought back into use loses it.

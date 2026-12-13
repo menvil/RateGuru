@@ -50,7 +50,7 @@ function guestDevice(string $browser, array $attributes = []): PushSubscription
 it('tells a guest about their waiting votes at 19:00 their time, in their language, once that day', function () {
     dailyPush();
     $device = guestDevice('GuestDailyToken0000000000000000000000001', ['locale' => 'ru', 'timezone' => 'Europe/Berlin']);
-    makeWaitingVote('b:'.$device->visitor_hash, Post::factory()->create(), ['created_at' => CarbonImmutable::parse('2026-12-10 12:00', 'UTC')]);
+    makeWaitingVote('b:'.$device->visitor_hash, Post::factory()->published()->create(), ['created_at' => CarbonImmutable::parse('2026-12-10 12:00', 'UTC')]);
 
     expect(planAt('2026-12-12 16:30'))->toBe(0)
         ->and(planAt('2026-12-12 17:10'))->toBe(1);
@@ -147,4 +147,84 @@ it('cancels a queued push whose kind its person turned off before it went', func
 
     expect(PushDelivery::query()->sole()->status)->toBe(PushDeliveryStatus::Cancelled);
     Http::assertNothingSent();
+});
+
+it('says nothing about votes on posts nobody can see', function () {
+    dailyPush();
+    $device = guestDevice('GuestHiddenVotesToken000000000000000001');
+    makeWaitingVote('b:'.$device->visitor_hash, Post::factory()->hidden()->create(), ['created_at' => CarbonImmutable::parse('2026-12-10 12:00', 'UTC')]);
+
+    expect(planAt('2026-12-12 18:30'))->toBe(0);
+});
+
+it('keeps a device\'s history when it moves from a guest to an account', function () {
+    dailyPush();
+    PushMessage::query()->where('kind', 'top_of_day')->update(['enabled' => true]);
+    $device = guestDevice('GuestSignsInToken000000000000000000000001');
+
+    expect(planAt('2026-12-12 18:30'))->toBe(1);
+
+    $device->forceFill(['user_id' => User::factory()->create()->id])->save();
+
+    expect(planAt('2026-12-12 18:40'))->toBe(0)
+        ->and(PushDelivery::query()->count())->toBe(1);
+});
+
+it('does not count a push that reached nobody', function () {
+    dailyPush();
+    $device = guestDevice('GuestCancelledToken0000000000000000000001', ['last_seen_at' => CarbonImmutable::parse('2026-12-09 12:00', 'UTC')]);
+
+    expect(planAt('2026-12-12 18:30'))->toBe(1);
+
+    PushDelivery::query()->update(['status' => PushDeliveryStatus::Cancelled]);
+
+    expect(planAt('2026-12-13 18:30'))->toBe(1)
+        ->and(PushDelivery::query()->latest('id')->first()->kind)->toBe(PushKind::ComeBack);
+});
+
+it('reads a member\'s last visit from their account as well as their devices', function () {
+    dailyPush();
+    $member = User::factory()->create(['last_seen_at' => CarbonImmutable::parse('2026-12-12 17:00', 'UTC')]);
+    PushSubscription::factory()->create(['user_id' => $member->id, 'timezone' => 'UTC', 'last_seen_at' => CarbonImmutable::parse('2026-12-01 10:00', 'UTC')]);
+
+    expect(planAt('2026-12-12 18:30'))->toBe(0);
+});
+
+it('drops "come back" on every device once its person came back on any of them', function () {
+    dailyPush();
+    Http::fake();
+    $member = User::factory()->create();
+    [$phone, $laptop] = PushSubscription::factory()->count(2)->create(['user_id' => $member->id, 'timezone' => 'UTC', 'last_seen_at' => CarbonImmutable::parse('2026-12-01 10:00', 'UTC')])->all();
+    planAt('2026-12-12 18:30');
+    $phone->forceFill(['last_seen_at' => CarbonImmutable::parse('2026-12-12 18:45', 'UTC')])->save();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect(PushDelivery::query()->pluck('status')->unique()->values()->all())->toBe([PushDeliveryStatus::Cancelled]);
+    Http::assertNothingSent();
+});
+
+it('queues one push a device a day whatever runs overlap, and lets a late one expire with the evening', function () {
+    dailyPush();
+    $device = guestDevice('GuestLateRunToken0000000000000000000001', ['last_seen_at' => CarbonImmutable::parse('2026-12-01 10:00', 'UTC')]);
+    PushDelivery::query()->forceCreate(['subscription_id' => $device->id, 'local_day' => '2026-12-12', 'kind' => PushKind::ComeBack, 'title' => 't', 'body' => 'b', 'url' => '/', 'locale' => 'en', 'status' => PushDeliveryStatus::Cancelled, 'due_at' => CarbonImmutable::parse('2026-12-12 19:00', 'UTC'), 'expires_at' => CarbonImmutable::parse('2026-12-12 23:00', 'UTC')]);
+
+    expect(planAt('2026-12-12 18:30'))->toBe(0)
+        ->and(PushDelivery::query()->count())->toBe(1);
+
+    PushDelivery::query()->delete();
+
+    expect(planAt('2026-12-12 20:50'))->toBe(1)
+        ->and(PushDelivery::query()->sole()->due_at->format('H:i'))->toBe('20:50')
+        ->and(PushDelivery::query()->sole()->expires_at->format('H:i'))->toBe('23:00');
+});
+
+it('counts a device\'s unopened run again from zero once its person is back on the site', function () {
+    dailyPush();
+    $device = guestDevice('GuestBackAgainToken0000000000000000000001', ['unopened_in_row' => 5]);
+
+    $this->withCredentials()->postJson('/push/subscriptions/seen', ['endpoint' => $device->endpoint, 'auth' => $device->auth])->assertSuccessful();
+
+    expect($device->fresh()->unopened_in_row)->toBe(0);
 });

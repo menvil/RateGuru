@@ -9,27 +9,34 @@ use App\Models\PushDelivery;
 use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
+use App\Models\User;
 use App\Queries\Push\DailyPushFactsQuery;
 use App\Support\Push\DailyPushChooser;
 use App\Support\Push\DailySlot;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Queues each person's push for the day (docs/architecture/push.md, "The
  * daily push"). A person is an account, or else a browser, or else a device
- * that is neither; their slot is 19:00 in their own time zone — the one of
- * their device seen last. While the slot is open and they had no push that
- * day of theirs, nor one in the last 18 hours, the first kind due for them
- * in the order of priority is queued once for each of their devices that
- * still wants it: not turned off, not resting, not left unopened five times
- * in a row. push:send sends it at the hour.
+ * that is neither; their slot is 19:00 in the time zone of their device seen
+ * last. While the slot is open and none of their devices had a push that day
+ * of theirs, nor one due in the last 18 hours, the first kind due for them in
+ * the order of priority is queued once for each device that still wants it:
+ * not turned off, not resting, not left unopened five times in a row.
+ *
+ * The facts are read for many people at once, a few queries a batch, and
+ * only for people whose slot is open; the pushes are inserted together, and
+ * a device's one push a day is the database's to keep (subscription and
+ * local day unique), so a run that overlaps another queues nothing twice.
  */
 final class PlanDailyPushesAction
 {
     /** Hours between two pushes to one person, whatever their days say: someone who moves time zones gets no second one. */
     public const int GAP_HOURS = 18;
+
+    /** People whose facts are read together. */
+    private const int BATCH = 500;
 
     public function __construct(private readonly DailyPushFactsQuery $facts) {}
 
@@ -50,85 +57,97 @@ final class PlanDailyPushesAction
 
         $messages = PushMessage::query()->whereIn('kind', array_map(fn (PushKind $kind): string => $kind->value, $offered))->get()
             ->keyBy(fn (PushMessage $message): string => $message->kind->value);
+        $admins = $settings->mode === PushMode::Test ? $this->administrators() : null;
+        $hour = (string) config('push.send_at');
+        $fallback = (string) config('push.default_timezone');
+
+        $open = $this->facts->devices()
+            ->filter(fn (PushSubscription $device): bool => $admins === null || in_array($device->user_id, $admins, true))
+            ->groupBy(fn (PushSubscription $device): string => self::personKey($device))
+            ->map(function (Collection $devices) use ($hour, $now, $fallback): array {
+                /** @var PushSubscription $latest */
+                $latest = $devices->sortByDesc(fn (PushSubscription $device): int => $device->last_seen_at->getTimestamp())->first();
+
+                return ['devices' => $devices, 'slot' => DailySlot::at($latest->timezone, $hour, $now, $fallback)];
+            })
+            ->filter(fn (array $person): bool => $person['slot']->open);
+
         $queued = 0;
 
-        foreach ($this->people($settings->mode) as $key => $devices) {
-            $queued += $this->plan((string) $key, $devices, $offered, $messages, $now);
+        foreach ($open->chunk(self::BATCH) as $batch) {
+            $queued += $this->planBatch($batch, $offered, $messages, $now);
         }
 
         return $queued;
     }
 
     /**
-     * @param  Collection<int, PushSubscription>  $devices
+     * @param  Collection<string, array{devices: Collection<int, PushSubscription>, slot: DailySlot}>  $batch
      * @param  list<PushKind>  $offered
      * @param  Collection<string, PushMessage>  $messages
      */
-    private function plan(string $key, Collection $devices, array $offered, Collection $messages, CarbonImmutable $now): int
+    private function planBatch(Collection $batch, array $offered, Collection $messages, CarbonImmutable $now): int
     {
-        /** @var PushSubscription $latest */
-        $latest = $devices->sortByDesc(fn (PushSubscription $device): int => $device->last_seen_at->getTimestamp())->first();
-        $slot = DailySlot::at($latest->timezone, (string) config('push.send_at'), $now, (string) config('push.default_timezone'));
-
-        if (! $slot->open || $this->facts->sentLately($key, $slot->localDay, $now->subHours(self::GAP_HOURS))) {
-            return 0;
-        }
-
+        $deviceIds = $batch->flatMap(fn (array $person): Collection => $person['devices']->pluck('id'))->map(intval(...))->values()->all();
+        $history = $this->facts->history($deviceIds, $now)->groupBy('subscription_id');
+        $accountsSeen = $this->facts->accountsLastSeen($batch->keys()->filter(fn (string $key): bool => str_starts_with($key, 'u:'))->map(fn (string $key): int => (int) substr($key, 2))->values()->all());
+        $waiting = $this->facts->newestWaitingVotes($batch->map(fn (array $person, string $key): array => $this->owners($key, $person['devices']))->flatten()->unique()->values()->all());
         $stopAfter = (int) config('push.stop_after_unopened');
-        $wanting = fn (PushKind $kind): Collection => $devices->filter(fn (PushSubscription $device): bool => $device->wants($kind, $now) && $device->unopened_in_row < $stopAfter);
-        $wanted = array_values(array_filter($offered, fn (PushKind $kind): bool => $wanting($kind)->isNotEmpty()));
-        $lastSeen = $latest->last_seen_at;
+        $rows = [];
 
-        $kind = DailyPushChooser::choose($wanted, [
-            'newestWaitingVote' => $this->facts->newestWaitingVote($this->owners($key, $devices)),
-            'lastVotesWaiting' => $this->facts->lastOfKind($key, PushKind::VotesWaiting),
-            'lastSeen' => $lastSeen,
-            'comeBacksSinceSeen' => $this->facts->countOfKindSince($key, PushKind::ComeBack, $lastSeen),
-        ], $now);
+        foreach ($batch as $key => $person) {
+            /** @var Collection<int, PushSubscription> $devices */
+            $devices = $person['devices'];
+            $slot = $person['slot'];
+            /** @var Collection<int, PushDelivery> $sent */
+            $sent = $devices->flatMap(fn (PushSubscription $device): Collection => $history->get($device->id, collect()));
 
-        if ($kind === null) {
-            return 0;
-        }
+            if ($sent->contains(fn (PushDelivery $push): bool => $push->local_day === $slot->localDay || $push->due_at->greaterThan($now->subHours(self::GAP_HOURS)))) {
+                continue;
+            }
 
-        $message = $messages->get($kind->value);
-        $due = $slot->dueAt($now);
+            $wanting = fn (PushKind $kind): Collection => $devices->filter(fn (PushSubscription $device): bool => $device->wants($kind, $now) && $device->unopened_in_row < $stopAfter);
+            $wanted = array_values(array_filter($offered, fn (PushKind $kind): bool => $wanting($kind)->isNotEmpty()));
+            $lastSeen = self::lastSeen((string) $key, $devices, $accountsSeen);
+            $ofKind = fn (PushKind $kind): Collection => $sent->filter(fn (PushDelivery $push): bool => $push->kind === $kind);
+            $newestVote = collect($this->owners((string) $key, $devices))->map(fn (string $owner): ?CarbonImmutable => $waiting[$owner] ?? null)->filter()->max();
 
-        return DB::transaction(function () use ($wanting, $kind, $message, $key, $slot, $due): int {
-            $count = 0;
+            $kind = DailyPushChooser::choose($wanted, [
+                'newestWaitingVote' => $newestVote,
+                'lastVotesWaiting' => $ofKind(PushKind::VotesWaiting)->max('due_at'),
+                'lastSeen' => $lastSeen,
+                'comeBacksSinceSeen' => $lastSeen === null ? 0 : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen))->count(),
+            ], $now);
+
+            if ($kind === null) {
+                continue;
+            }
+
+            $message = $messages->get($kind->value);
+            $due = $slot->dueAt($now);
 
             foreach ($wanting($kind) as $device) {
-                PushDelivery::query()->create([
+                $rows[] = [
                     'subscription_id' => $device->id,
                     'person_key' => $key,
                     'local_day' => $slot->localDay,
-                    'kind' => $kind,
+                    'kind' => $kind->value,
                     'title' => mb_substr($message?->textIn('title', $device->locale) ?? '', 0, 120),
                     'body' => mb_substr($message?->textIn('body', $device->locale) ?? '', 0, 300),
                     'url' => self::url($kind),
                     'locale' => $device->locale,
-                    'status' => PushDeliveryStatus::Pending,
+                    'status' => PushDeliveryStatus::Pending->value,
+                    'attempts' => 0,
                     'due_at' => $due,
-                    'expires_at' => $due->addSeconds((int) config('push.ttl_seconds')),
-                ]);
-                $count++;
+                    // Out of time with the evening, however late the slot was planned: never in the night.
+                    'expires_at' => $slot->sendAt->addSeconds((int) config('push.ttl_seconds')),
+                    'created_at' => $now,
+                    'updated_at' => $now,
+                ];
             }
+        }
 
-            return $count;
-        });
-    }
-
-    /**
-     * Every active subscription, grouped by the person it belongs to — in
-     * the Test mode only administrators'.
-     *
-     * @return Collection<string, Collection<int, PushSubscription>>
-     */
-    private function people(PushMode $mode): Collection
-    {
-        return PushSubscription::query()->active()->with('user')->get()
-            ->filter(fn (PushSubscription $device): bool => $mode === PushMode::On || ($device->user !== null && $device->user->can('manage-push-notifications')))
-            ->toBase()
-            ->groupBy(fn (PushSubscription $device): string => self::personKey($device));
+        return $rows === [] ? 0 : PushDelivery::query()->insertOrIgnore($rows);
     }
 
     public static function personKey(PushSubscription $device): string
@@ -138,6 +157,32 @@ final class PlanDailyPushesAction
             $device->visitor_hash !== null => 'b:'.$device->visitor_hash,
             default => 's:'.$device->id,
         };
+    }
+
+    /**
+     * When the person was last on the site: on any of their devices, or — a
+     * member — anywhere in their account.
+     *
+     * @param  Collection<int, PushSubscription>  $devices
+     * @param  array<int, CarbonImmutable>  $accountsSeen
+     */
+    public static function lastSeen(string $key, Collection $devices, array $accountsSeen): ?CarbonImmutable
+    {
+        $seen = $devices->map(fn (PushSubscription $device): CarbonImmutable => $device->last_seen_at)->all();
+
+        if (str_starts_with($key, 'u:') && isset($accountsSeen[(int) substr($key, 2)])) {
+            $seen[] = $accountsSeen[(int) substr($key, 2)];
+        }
+
+        return collect($seen)->max();
+    }
+
+    /** @return list<int> the administrators the Test mode reaches */
+    private function administrators(): array
+    {
+        return User::query()->whereIn('id', PushSubscription::query()->active()->whereNotNull('user_id')->select('user_id'))->get()
+            ->filter(fn (User $user): bool => $user->can('manage-push-notifications'))
+            ->map(fn (User $user): int => (int) $user->id)->values()->all();
     }
 
     /**

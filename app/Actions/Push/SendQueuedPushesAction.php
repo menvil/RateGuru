@@ -10,6 +10,7 @@ use App\Enums\PushSendOutcome;
 use App\Models\PushDelivery;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
+use App\Models\User;
 use App\Services\Push\PushAttempt;
 use App\Services\Push\PushDeliverer;
 use App\Support\Locale\LocaleManager;
@@ -207,7 +208,23 @@ final class SendQueuedPushesAction
 
         return $subscription->wants($delivery->kind, $now)
             && $subscription->unopened_in_row < (int) config('push.stop_after_unopened')
-            && ! ($delivery->kind === PushKind::ComeBack && $subscription->last_seen_at->greaterThan($delivery->created_at));
+            && ! ($delivery->kind === PushKind::ComeBack && $this->cameBack($delivery));
+    }
+
+    /** Whether the person a "come back" was for was on the site since it was queued: on any of their devices, or in their account. */
+    private function cameBack(PushDelivery $delivery): bool
+    {
+        $key = (string) $delivery->person_key;
+        $subscription = $delivery->subscription;
+        $devices = match (true) {
+            str_starts_with($key, 'u:') => PushSubscription::query()->active()->where('user_id', (int) substr($key, 2)),
+            str_starts_with($key, 'b:') => PushSubscription::query()->active()->where('visitor_hash', substr($key, 2)),
+            default => PushSubscription::query()->whereKey($subscription->id),
+        };
+        $accountSeen = str_starts_with($key, 'u:') ? User::query()->whereKey((int) substr($key, 2))->value('last_seen_at') : null;
+
+        return $devices->where('last_seen_at', '>', $delivery->created_at)->exists()
+            || ($accountSeen !== null && CarbonImmutable::parse((string) $accountSeen)->greaterThan($delivery->created_at));
     }
 
     /** Whether the mode lets a push other than a test reach this subscription. */

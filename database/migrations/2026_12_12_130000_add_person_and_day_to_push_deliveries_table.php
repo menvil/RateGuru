@@ -17,12 +17,15 @@ return new class extends Migration
             $table->char('local_day', 10)->nullable()->after('person_key');
 
             $table->index(['person_key', 'created_at'], 'push_deliveries_person_index');
+            // One daily push a device a day of its person's, whatever runs queue it.
+            $table->unique(['subscription_id', 'local_day'], 'push_deliveries_device_day_unique');
         });
     }
 
     public function down(): void
     {
         Schema::table('push_deliveries', function (Blueprint $table) {
+            $table->dropUnique('push_deliveries_device_day_unique');
             $table->dropIndex('push_deliveries_person_index');
             $table->dropColumn(['person_key', 'local_day']);
         });

@@ -2,19 +2,30 @@
 
 namespace App\Queries\Push;
 
+use App\Enums\PushDeliveryStatus;
 use App\Enums\PushKind;
+use App\Models\Post;
 use App\Models\PushDelivery;
 use App\Models\PushMessage;
+use App\Models\PushSubscription;
+use App\Models\User;
 use App\Models\WaitingVote;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 
 /**
- * What the daily push decides by, for one person (docs/architecture/push.md,
- * "The daily push"): what they were already sent, and their votes still
- * waiting for an account. Read-only.
+ * What the daily push decides by (docs/architecture/push.md, "The daily
+ * push"), read for many people at once: their devices, what those devices
+ * were already sent, when their accounts were last seen, and their votes
+ * still waiting for an account. A person's history is their devices' — so a
+ * device that moves from a guest to an account brings what it was sent
+ * with it. Read-only.
  */
 final class DailyPushFactsQuery
 {
+    /** How far back a device's pushes matter: a come-back run is a week, a waiting vote's notice longer. */
+    public const int HISTORY_DAYS = 60;
+
     /** @return list<PushKind> the kinds an administrator left on */
     public function enabledKinds(): array
     {
@@ -22,35 +33,72 @@ final class DailyPushFactsQuery
             ->filter(fn (PushKind $kind): bool => in_array($kind, PushKind::messages(), true))->values()->all();
     }
 
-    /** Whether the person was sent a push for this day of theirs already, or one less than the gap ago. */
-    public function sentLately(string $personKey, string $localDay, CarbonImmutable $since): bool
+    /**
+     * Every active subscription, only the columns planning reads.
+     *
+     * @return Collection<int, PushSubscription>
+     */
+    public function devices(): Collection
     {
-        return PushDelivery::query()->where('person_key', $personKey)
-            ->where(fn ($query) => $query->where('local_day', $localDay)->orWhere('created_at', '>', $since))
-            ->exists();
+        return PushSubscription::query()->active()
+            ->get(['id', 'user_id', 'visitor_hash', 'locale', 'timezone', 'kinds_off', 'paused_until', 'unopened_in_row', 'last_seen_at'])
+            ->toBase();
     }
 
-    public function lastOfKind(string $personKey, PushKind $kind): ?CarbonImmutable
+    /**
+     * The pushes these devices were queued since the history began — not
+     * cancelled, dropped or failed ones, which reached nobody.
+     *
+     * @param  list<int>  $deviceIds
+     * @return Collection<int, PushDelivery>
+     */
+    public function history(array $deviceIds, CarbonImmutable $now): Collection
     {
-        $at = PushDelivery::query()->where('person_key', $personKey)->where('kind', $kind)->max('created_at');
-
-        return $at === null ? null : CarbonImmutable::parse((string) $at);
-    }
-
-    public function countOfKindSince(string $personKey, PushKind $kind, CarbonImmutable $since): int
-    {
-        return PushDelivery::query()->where('person_key', $personKey)->where('kind', $kind)->where('created_at', '>', $since)->count();
-    }
-
-    /** @param  list<string>  $owners  WaitingVote owners: b:{browser}, u:{user} */
-    public function newestWaitingVote(array $owners): ?CarbonImmutable
-    {
-        if ($owners === []) {
-            return null;
+        if ($deviceIds === []) {
+            return collect();
         }
 
-        $at = WaitingVote::query()->whereIn('owner', $owners)->max('created_at');
+        return PushDelivery::query()->whereIn('subscription_id', $deviceIds)
+            ->where('kind', '!=', PushKind::Test->value)
+            ->whereIn('status', [PushDeliveryStatus::Pending->value, PushDeliveryStatus::Sending->value, PushDeliveryStatus::Sent->value])
+            ->where('due_at', '>', $now->subDays(self::HISTORY_DAYS))
+            ->get(['subscription_id', 'kind', 'local_day', 'due_at'])
+            ->toBase();
+    }
 
-        return $at === null ? null : CarbonImmutable::parse((string) $at);
+    /**
+     * When each of these accounts was last seen on the site, by id.
+     *
+     * @param  list<int>  $userIds
+     * @return array<int, CarbonImmutable>
+     */
+    public function accountsLastSeen(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        return User::query()->whereKey($userIds)->whereNotNull('last_seen_at')->get(['id', 'last_seen_at'])
+            ->mapWithKeys(fn (User $user): array => [(int) $user->id => CarbonImmutable::parse($user->last_seen_at)])->all();
+    }
+
+    /**
+     * The newest vote still waiting for an account on a post anyone can see,
+     * by owner — the votes the site's own bar shows.
+     *
+     * @param  list<string>  $owners  b:{browser}, u:{user}
+     * @return array<string, CarbonImmutable>
+     */
+    public function newestWaitingVotes(array $owners): array
+    {
+        if ($owners === []) {
+            return [];
+        }
+
+        return WaitingVote::query()->whereIn('owner', $owners)->whereIn('post_id', Post::query()->published()->select('id'))
+            ->get(['owner', 'created_at'])
+            ->groupBy('owner')
+            ->map(fn (Collection $votes): CarbonImmutable => CarbonImmutable::parse($votes->max('created_at')))
+            ->all();
     }
 }

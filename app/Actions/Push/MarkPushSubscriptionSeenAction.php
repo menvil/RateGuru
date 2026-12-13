@@ -57,6 +57,8 @@ final class MarkPushSubscriptionSeenAction
                 'installed_app' => $subscription->installed_app || $standalone,
                 'timezone' => PushSubscriptionInput::timezone($timezone, $subscription->timezone),
                 'last_seen_at' => $now,
+                // Back on the site: the pushes it left unopened stop counting against it.
+                'unopened_in_row' => 0,
             ])->save();
 
             if ($user !== null && $subscription->user_id !== (int) $user->getKey()) {
