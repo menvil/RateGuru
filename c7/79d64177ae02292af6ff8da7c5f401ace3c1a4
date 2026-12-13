@@ -1,0 +1,35 @@
+tests/Feature/Push/PushDailyPlanTest.php
+  s_4b9dc6ab6b25d3::t_aaf08c72c359e0 15-16,194-201,204,343,345-352,359-382
+  s_4b9dc6ab6b25d3::t_554b3a0baa7fc8 9
+  s_4b9dc6ab6b25d3::t_c8709bd16d52f6 344,353-358
+app/Actions/Push/PlanDailyPushesAction.php
+  s_4b9dc6ab6b25d3::t_afacca9513dbaa 172
+  s_4b9dc6ab6b25d3::t_c8709bd16d52f6 165-167
+  s_4b9dc6ab6b25d3::t_8ec7d455e2df39 42-44,162-164,168-171,173-177
+app/Actions/Push/RenewPushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_c8709bd16d52f6 148-150,164-168,180
+  s_4b9dc6ab6b25d3::t_8ec7d455e2df39 169-170,182-195
+app/Actions/Push/SendQueuedPushesAction.php
+  s_4b9dc6ab6b25d3::t_8ec7d455e2df39 179-182
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_c8709bd16d52f6 290-292
+  s_4b9dc6ab6b25d3::t_5638cbef379699 293-294
+tests/Feature/Push/PushSubscriptionsFromSiteTest.php
+  s_4b9dc6ab6b25d3::t_c8709bd16d52f6 377-379,395-396
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c779d64177ae02292af6ff8da7c5f401ace3c1a4",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
