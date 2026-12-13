@@ -5,6 +5,7 @@ namespace App\Actions\Engagement\Concerns;
 use Closure;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 /**
@@ -28,7 +29,9 @@ trait MakesEngagementRecords
     {
         for ($attempt = 1; ; $attempt++) {
             try {
-                return $make(self::freeKey($model, $name, $fallback));
+                // In a savepoint of the caller's transaction: a key taken meanwhile rolls back only this try, so the next
+                // can run — PostgreSQL stops a whole transaction at a failed statement otherwise.
+                return DB::transaction(fn (): Model => $make(self::freeKey($model, $name, $fallback)));
             } catch (UniqueConstraintViolationException $exception) {
                 if ($attempt >= 3) {
                     throw $exception;
@@ -37,10 +40,14 @@ trait MakesEngagementRecords
         }
     }
 
-    /** @param  class-string<Model>  $model */
+    /**
+     * Short enough, with a number after it, for a fact to name the record by (EngagementSubject: 40 characters a part).
+     *
+     * @param  class-string<Model>  $model
+     */
     private static function freeKey(string $model, string $name, string $fallback): string
     {
-        $base = Str::limit(Str::slug($name), 56, '') ?: $fallback;
+        $base = Str::limit(Str::slug($name), 36, '') ?: $fallback;
         $base = ctype_digit($base) ? "{$fallback}-{$base}" : $base;
         $key = $base;
 

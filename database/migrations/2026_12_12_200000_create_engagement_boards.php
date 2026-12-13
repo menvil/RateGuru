@@ -70,6 +70,8 @@ return new class extends Migration
             $table->unique(['board_id', 'period', 'user_id', 'by_user_id', 'day'], 'engagement_board_overtakes_pair_day_unique');
             $table->index(['user_id', 'at']);
             $table->index('by_user_id');
+            // What is let go each hour: older than the days a push may still read.
+            $table->index('at');
         });
 
         Schema::create('engagement_board_places', function (Blueprint $table) {

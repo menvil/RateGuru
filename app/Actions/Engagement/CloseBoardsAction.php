@@ -54,6 +54,11 @@ final class CloseBoardsAction
         foreach (EngagementBoard::query()->where('status', '!=', EngagementBoard::DRAFT)->where('period', '!=', EngagementBoard::ALL)->get() as $board) {
             // A board that fails is reported and passed over: the others close, and it is tried again next hour.
             try {
+                // Archived: no longer ranked — what it had not closed is let go, never placed by scores it stopped keeping.
+                if ($board->status === EngagementBoard::ARCHIVED) {
+                    EngagementBoardScore::query()->where('board_id', $board->id)->delete();
+                }
+
                 foreach (EngagementBoardScore::query()->where('board_id', $board->id)->distinct()->pluck('period') as $period) {
                     if ($board->isOver((string) $period, $now) && $this->close($board, (string) $period, $now)) {
                         $closed++;
@@ -84,30 +89,40 @@ final class CloseBoardsAction
 
             // The accounts a board ranks only (EngagementBoard::ranked()): a sanctioned or deleted account holds no place;
             // the Personas filling it hold theirs, so a member's place is the one they saw.
+            // Read a row at a time and written five hundred at a time: a board of many is never held in memory whole.
             $scores = EngagementBoard::rankedScores($board, $period)
                 ->orderByDesc('engagement_board_scores.score')
                 ->orderBy('engagement_board_scores.user_id')
-                ->get(['engagement_board_scores.user_id', 'engagement_board_scores.score', 'engagement_board_scores.persona', 'users.role']);
+                ->select(['engagement_board_scores.user_id', 'engagement_board_scores.score', 'engagement_board_scores.persona', 'users.role'])
+                ->cursor();
             $places = [];
             $place = 0;
+            $index = 0;
             $previous = null;
+            // How many members it placed: the Personas filling it are not counted.
+            $members = 0;
 
-            foreach ($scores->values() as $index => $row) {
+            foreach ($scores as $row) {
                 // Ties share a place, and the next after them is counted past them: 1, 2, 2, 4.
                 if ($row->score !== $previous) {
                     $place = $index + 1;
                     $previous = $row->score;
                 }
 
+                $index++;
+                $members += ! $row->persona && $row->getAttribute('role') === UserRole::User->value ? 1 : 0;
                 $places[] = ['board_id' => $board->id, 'period' => $period, 'user_id' => (int) $row->user_id, 'place' => $place, 'score' => (int) $row->score, 'created_at' => $now->utc()];
+
+                if (count($places) === 500) {
+                    EngagementBoardPlace::query()->insertOrIgnore($places);
+                    $places = [];
+                }
             }
 
-            foreach (array_chunk($places, 500) as $chunk) {
-                EngagementBoardPlace::query()->insertOrIgnore($chunk);
+            if ($places !== []) {
+                EngagementBoardPlace::query()->insertOrIgnore($places);
             }
 
-            // How many members it placed: the Personas filling it are not counted.
-            $members = $scores->filter(fn (EngagementBoardScore $row): bool => ! $row->persona && $row->getAttribute('role') === UserRole::User->value)->count();
             EngagementBoardPeriod::query()->where('board_id', $board->id)->where('period', $period)->update(['members' => $members]);
             EngagementBoardScore::query()->where('board_id', $board->id)->where('period', $period)->delete();
 

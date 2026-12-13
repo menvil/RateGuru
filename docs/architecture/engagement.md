@@ -407,16 +407,21 @@ A board (`engagement_boards`) ranks members by one measure over a period.
   named as a past winner.
 - **Scores** (`engagement_board_scores`) are read again as a member's facts are evaluated
   (`UpdateBoardScoresAction`, in `EvaluateEngagementJob` after quests) — an active member's, where something the board
-  counts came since the score was kept — for the running period and, until it closes, the one just over, so a fact of
-  its last moments still counts. A fact of a signal an active board reads queues the evaluation. A place is one more
-  than the active members' scores above it.
-- **Overtakes** (`engagement_board_overtakes`): when a score rises, every member whose score was at or above the old
-  one and below the new is recorded as passed by them — the nearest 1,000 at most, a pair once a day. The
+  counts came since the score was kept, read under the row's lock so two runs keep the later count — for the running
+  period and, until it closes (two hours at most), the one just over, so a fact of its last moments still counts. A
+  member no longer of a board's countries holds no score on it. A guest's facts claimed are dated as written then. A
+  fact of a signal an active board reads queues the evaluation. A place is one more than the active members' scores
+  above it.
+- **Overtakes** (`engagement_board_overtakes`): when a score rises on the running period, every member whose score
+  was at or above the old one and below the new is recorded as passed by them — the nearest 1,000 at most, a pair
+  once a day; a member's place in the push is counted in the database, never the board read whole. The
   "overtaken" push reads them through `OvertakesQuery::since()`: on active boards' running periods, by someone still
   ahead, between active members only, with the member's place now and the board's address once it has a page.
-- **Closing** (`engagement:boards`, hourly, `CloseBoardsAction`): a period is closed half an hour past its end, once —
-  its record kept (`engagement_board_periods`, with how many it placed), active members' places fixed
-  (`engagement_board_places`), ties sharing a place (1, 2, 2, 4), its scores let go. Then the first 100 places are told
+- **Closing** (`engagement:boards`, hourly, `CloseBoardsAction`): a period of an active board is closed half an hour
+  past its end, once — its record kept (`engagement_board_periods`, with how many members it placed), active members'
+  places fixed (`engagement_board_places`, written a few hundred at a time), ties sharing a place (1, 2, 2, 4), its
+  scores let go. An archived board closes nothing more: what it had not closed is let go. A board's key is short
+  enough for its facts to name it. Then the first 100 places are told
   as facts dated at the period's last moment: `board.placed` (its value the place, filtered by board) and `board.top`
   for each of 1st, top 3, top 10 and top 100 a place is within (filtered by board and top) — what medals' conditions
   count; and the board's awards give places 1 to N a medal (given once, or each week or month — the period's own, by

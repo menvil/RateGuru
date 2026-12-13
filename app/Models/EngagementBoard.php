@@ -60,6 +60,9 @@ class EngagementBoard extends Model
     /** How long after a period ends it is closed: a fact of its last moments is evaluated meanwhile. */
     public const int CLOSE_AFTER = 30;
 
+    /** How long after a period ends a late fact may still count for it, while it is not closed: past the hourly close. */
+    public const int LATE_HOURS = 2;
+
     public const string DRAFT = 'draft';
 
     public const string ACTIVE = 'active';
@@ -195,12 +198,16 @@ class EngagementBoard extends Model
         return [null, null];
     }
 
-    /** The period just before the running one, while it may still take a late fact: unclosed, and over less than CLOSE_AFTER ago. */
+    /**
+     * The period just before the running one, while it may still take a late fact: until it is closed — CLOSE_AFTER
+     * past its end, at the hourly run after — and over less than LATE_HOURS ago.
+     */
     public function closingPeriod(CarbonImmutable $now): ?string
     {
-        $before = $this->currentPeriod($now->subMinutes(self::CLOSE_AFTER));
+        $before = $this->currentPeriod($now->subHours(self::LATE_HOURS));
 
-        return $before !== null && $before !== $this->currentPeriod($now) ? $before : null;
+        return $before !== null && $before !== $this->currentPeriod($now)
+            && EngagementBoardPeriod::query()->where('board_id', $this->id)->where('period', $before)->doesntExist() ? $before : null;
     }
 
     /**

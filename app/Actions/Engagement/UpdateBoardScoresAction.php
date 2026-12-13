@@ -38,7 +38,11 @@ final class UpdateBoardScoresAction
         $country = $user->signup_country ?? $user->visit_country;
 
         foreach (EngagementBoard::query()->active()->get() as $board) {
+            // Not of its countries — or no longer, their country read again since — a member holds no score on it.
             if ($board->countries !== null && $board->countries !== [] && ! in_array($country, $board->countries, true)) {
+                EngagementBoardScore::query()->where('board_id', $board->id)->where('user_id', $user->id)
+                    ->whereIn('period', array_values(array_filter([$board->currentPeriod($now), $board->closingPeriod($now)])))->delete();
+
                 continue;
             }
 
@@ -58,23 +62,21 @@ final class UpdateBoardScoresAction
             return;
         }
 
-        $score = $this->scores->score($board, $userId, $period);
+        // The score read under the row's lock, as of a moment before the read: two runs for one member keep the later
+        // count, and a fact written after that moment is read again next time.
+        $readAt = CarbonImmutable::now()->utc();
+        // Who was passed, on the running period alone: the push reads no other.
+        $tellPassed = $period === $board->currentPeriod($now);
 
-        if ($score === ($known === null ? null : (int) $known->score)) {
-            if ($known !== null) {
-                $known->touch();
-            }
-
-            return;
-        }
-
-        DB::transaction(function () use ($board, $userId, $period, $score, $now): void {
+        DB::transaction(function () use ($board, $userId, $period, $now, $readAt, $tellPassed): void {
             $row = EngagementBoardScore::query()->where('board_id', $board->id)->where('period', $period)->where('user_id', $userId)->lockForUpdate()->first();
 
             if ($row === null) {
+                $score = $this->scores->score($board, $userId, $period);
+
                 // Made once, whichever of two runs gets there first; the other reads it then.
-                if ($score === null || EngagementBoardScore::query()->insertOrIgnore(['board_id' => $board->id, 'period' => $period, 'user_id' => $userId, 'score' => $score, 'created_at' => $now->utc(), 'updated_at' => $now->utc()]) === 1) {
-                    $score === null || $this->passes($board, $userId, $period, null, $score, $now);
+                if ($score === null || EngagementBoardScore::query()->insertOrIgnore(['board_id' => $board->id, 'period' => $period, 'user_id' => $userId, 'score' => $score, 'created_at' => $readAt, 'updated_at' => $readAt]) === 1) {
+                    $score === null || ! $tellPassed || $this->passes($board, $userId, $period, null, $score, $now);
 
                     return;
                 }
@@ -82,6 +84,7 @@ final class UpdateBoardScoresAction
                 $row = EngagementBoardScore::query()->where('board_id', $board->id)->where('period', $period)->where('user_id', $userId)->lockForUpdate()->firstOrFail();
             }
 
+            $score = $this->scores->score($board, $userId, $period);
             $old = (int) $row->score;
 
             if ($score === null) {
@@ -91,9 +94,9 @@ final class UpdateBoardScoresAction
             }
 
             // A member's own: a row kept while they were a Persona filling the board is theirs from now.
-            $row->forceFill(['score' => $score, 'persona' => false])->save();
+            $row->forceFill(['score' => $score, 'persona' => false, 'updated_at' => $readAt])->save();
 
-            if ($score > $old) {
+            if ($tellPassed && $score > $old) {
                 $this->passes($board, $userId, $period, $old, $score, $now);
             }
         });

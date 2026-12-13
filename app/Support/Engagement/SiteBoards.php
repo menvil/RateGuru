@@ -68,7 +68,8 @@ final class SiteBoards
         $scores = self::ranked($board, $period);
         $top = (clone $scores)->orderByDesc('engagement_board_scores.score')->orderBy('engagement_board_scores.user_id')->limit(self::SHOWN)
             ->get(['engagement_board_scores.user_id', 'engagement_board_scores.score']);
-        $users = User::query()->whereKey($top->pluck('user_id'))->when($avatars, fn ($query) => $query->with('avatarAsset.variants'))->get()->keyBy('id');
+        // Their levels with them, as the pill by each name reads one.
+        $users = User::query()->whereKey($top->pluck('user_id'))->with('engagementProfile')->when($avatars, fn ($query) => $query->with('avatarAsset.variants'))->get()->keyBy('id');
         $rows = [];
         $place = 0;
         $previous = null;
@@ -116,7 +117,7 @@ final class SiteBoards
      * The periods closed before, newest first: each with its winners — every member in first place — and how many it
      * placed.
      *
-     * @return list<array{period: string, winners: list<User>, score: string|null, members: int}>
+     * @return list<array{period: string, winners: list<User>, score: string|null, members: int, players: int}>
      */
     public function closed(EngagementBoard $board): array
     {
@@ -130,6 +131,8 @@ final class SiteBoards
             'winners' => $firsts->get($closed->period, collect())->map(fn (EngagementBoardPlace $place): ?User => $users->get($place->user_id))->filter()->values()->all(),
             'score' => ($first = $firsts->get($closed->period)?->first()) === null ? null : self::score($board, (int) $first->score),
             'members' => (int) $closed->members,
+            // Everyone it placed, the Personas filling it too: as a running period's players are counted on its page.
+            'players' => EngagementBoardPlace::query()->where('board_id', $board->id)->where('period', $closed->period)->count(),
         ])->values()->all();
     }
 

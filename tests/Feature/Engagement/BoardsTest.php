@@ -83,6 +83,12 @@ it('keeps a member’s points of the week on a weekly board, and who they passed
     pointsFor($cid, 1);
 
     expect(EngagementBoardOvertake::query()->where('by_user_id', $cid->id)->orderBy('user_id')->pluck('user_id')->all())->toBe([$ann->id, $bob->id]);
+
+    // Ann goes ahead again, and Cid passes her again the same day: still one of that pair.
+    pointsFor($ann, 500);
+    pointsFor($cid, 1000);
+
+    expect(EngagementBoardOvertake::query()->where('user_id', $ann->id)->where('by_user_id', $cid->id)->count())->toBe(1);
 });
 
 it('ranks a game’s accuracy once a member answered enough rounds, and XP', function () {
@@ -153,10 +159,29 @@ it('counts a fact of a week’s last moments evaluated after it ended, the week 
     $this->travelTo(CarbonImmutable::parse('2026-12-14 00:00:10'));
     pointsFor($member, 5, '2026-12-13 23:59:50');
 
-    expect(scoreOf($board, $member))->toBe(15)
+    // Looked at forty minutes past the end, before the hourly close: it still counts.
+    $this->travelTo(CarbonImmutable::parse('2026-12-14 00:40:00'));
+    pointsFor($member, 3, '2026-12-13 23:59:55');
+
+    expect(scoreOf($board, $member))->toBe(18)
         ->and(app(CloseBoardsAction::class)->handle(CarbonImmutable::parse('2026-12-14 00:20:00')))->toBe(0)
-        ->and(app(CloseBoardsAction::class)->handle(CarbonImmutable::parse('2026-12-14 00:35:00')))->toBe(1)
-        ->and(EngagementBoardPlace::query()->sole()->score)->toBe(15);
+        ->and(app(CloseBoardsAction::class)->handle(CarbonImmutable::parse('2026-12-14 01:05:00')))->toBe(1)
+        ->and(EngagementBoardPlace::query()->sole()->score)->toBe(18);
+
+    // Closed: a later fact of it changes nothing.
+    pointsFor($member, 4, '2026-12-13 23:59:58');
+
+    expect(EngagementBoardScore::query()->where('period', '2026-w50')->exists())->toBeFalse();
+});
+
+it('lets an archived board’s unclosed scores go, placing nobody by scores it no longer kept', function () {
+    $board = activeBoard();
+    pointsFor(User::factory()->create(), 10);
+    $board->update(['status' => EngagementBoard::ARCHIVED]);
+
+    expect(app(CloseBoardsAction::class)->handle(CarbonImmutable::parse('2026-12-14 01:05:00')))->toBe(0)
+        ->and(EngagementBoardScore::query()->where('board_id', $board->id)->exists())->toBeFalse()
+        ->and(EngagementBoardPlace::query()->where('board_id', $board->id)->exists())->toBeFalse();
 });
 
 it('takes up a closed period’s telling where it stopped, its medals given past the first hundred places', function () {
@@ -330,7 +355,8 @@ it('starts a period full of Personas, each with a game played, a game gone live 
     $this->travelTo(CarbonImmutable::parse('2026-12-14 00:05:00'));
     app(FillBoardsWithPersonasAction::class)->handle(CarbonImmutable::now());
 
-    expect(scoreOf($board, $ace, '2026-w51'))->toBe($best);
+    // Five minutes into the week, a game more only for a Persona whose own days fall at its very start.
+    expect(scoreOf($board, $ace, '2026-w51'))->toBeIn([$best, 2 * $best]);
 });
 
 it('closes a period with its Personas in their places, the members below counting them, and no fact or medal theirs', function () {

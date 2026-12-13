@@ -79,8 +79,8 @@ final class OvertakesQuery
     }
 
     /**
-     * Each member's place now on each board they were passed on: one more than the scores above theirs — one query a
-     * board, of the scores at or above the lowest of the members asked about.
+     * Each member's place now on each board they were passed on: one more than the scores above theirs, counted in the
+     * database — once a score, however many members asked about share it — never the board read whole.
      *
      * @param  list<EngagementBoardOvertake>  $rows
      * @param  array<int, array{board: EngagementBoard, period: string}>  $boards
@@ -90,18 +90,15 @@ final class OvertakesQuery
     private function places(array $rows, array $boards, array $scores): array
     {
         $places = [];
+        $counted = [];
 
-        foreach (collect($rows)->groupBy('board_id') as $boardId => $onBoard) {
-            $mine = $onBoard->map(fn (EngagementBoardOvertake $row): int => $scores[$boardId.'|'.$row->user_id])->all();
-            // The ranked accounts' scores — the Personas filling the board too — as a close places them.
-            $above = EngagementBoard::rankedScores((int) $boardId, $boards[$boardId]['period'])
-                ->where('engagement_board_scores.score', '>', min($mine))
-                ->pluck('engagement_board_scores.score')->map(fn (mixed $score): int => (int) $score)->all();
-
-            foreach ($onBoard as $row) {
-                $score = $scores[$boardId.'|'.$row->user_id];
-                $places[$boardId.'|'.$row->user_id] = 1 + count(array_filter($above, fn (int $other): bool => $other > $score));
-            }
+        foreach ($rows as $row) {
+            $boardId = (int) $row->board_id;
+            $score = $scores[$boardId.'|'.$row->user_id];
+            // The ranked accounts' scores above — the Personas filling the board too — as a close places them.
+            $counted[$boardId.'|'.$score] ??= EngagementBoard::rankedScores($boardId, $boards[$boardId]['period'])
+                ->where('engagement_board_scores.score', '>', $score)->count();
+            $places[$boardId.'|'.$row->user_id] = 1 + $counted[$boardId.'|'.$score];
         }
 
         return $places;

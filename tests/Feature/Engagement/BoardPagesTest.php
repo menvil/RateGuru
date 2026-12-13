@@ -109,9 +109,10 @@ it('lists the winners of the periods closed before', function () {
     EngagementBoardPeriod::query()->create(['board_id' => $this->board->id, 'period' => '2026-w49', 'closed_at' => CarbonImmutable::now(), 'members' => 12]);
     EngagementBoardPlace::query()->create(['board_id' => $this->board->id, 'period' => '2026-w49', 'user_id' => $winner->id, 'place' => 1, 'score' => 420]);
 
+    // Players: everyone it placed — as a running period's are counted, the Personas filling it too.
     Livewire::test(BoardPage::class, ['board' => 'weekly-points'])
         ->assertSee('Winner: @'.$winner->username)
-        ->assertSee('Players: 12');
+        ->assertSee('Players: 1');
 });
 
 it('gives the overtaken push the board’s page', function () {

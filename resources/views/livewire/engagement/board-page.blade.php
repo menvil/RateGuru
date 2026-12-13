@@ -60,7 +60,7 @@
                                 {{ __('engagement.boards.winner', ['name' => collect($past['winners'])->map(fn ($winner) => '@'.$winner->username)->implode(', ')]) }}
                             @endif
                         </span>
-                        <span class="shrink-0 text-xs text-rg-muted">{{ $past['score'] }} · {{ __('engagement.boards.players', ['count' => number_format($past['members'])]) }}</span>
+                        <span class="shrink-0 text-xs text-rg-muted">{{ $past['score'] }} · {{ __('engagement.boards.players', ['count' => number_format($past['players'])]) }}</span>
                     </li>
                 @endforeach
             </ul>

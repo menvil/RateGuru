@@ -3,6 +3,7 @@
 namespace App\Support\Engagement;
 
 use App\Enums\EngagementSignal;
+use App\Enums\GameStatus;
 use App\Enums\GameVersionStatus;
 use App\Enums\PersonaActivity;
 use App\Enums\UserRole;
@@ -112,9 +113,11 @@ final class PersonaBoardScores
             return $this->personas[$key];
         }
 
+        // Live games only: a game paused or archived has no Duel anyone plays, nor Personas playing it.
         $versions = GameVersion::query()
             ->with('game:id,first_published_at')
             ->where('status', GameVersionStatus::Active->value)
+            ->whereHas('game', fn ($game) => $game->where('status', GameStatus::Live->value))
             ->when($board->game_id !== null, fn ($query) => $query->where('game_id', $board->game_id))
             ->orderByDesc('published_at')->orderByDesc('id')
             ->get()
