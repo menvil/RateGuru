@@ -1,0 +1,33 @@
+docs/architecture/engagement.md
+  s_b888557d4d545d::t_c9878ac2e16ce5 385-388,416-417
+  s_b888557d4d545d::t_3a9587b7f2cf42 410-412
+  s_b888557d4d545d::t_396276a951df1f 418-434
+app/Actions/Engagement/CloseBoardsAction.php
+  s_b888557d4d545d::t_be791e02298fee 7
+  s_b888557d4d545d::t_de968ff0b728f7 24-29
+  s_b888557d4d545d::t_3a9587b7f2cf42 79
+  s_b888557d4d545d::t_b9e7d89aefecca 87-88
+  s_b888557d4d545d::t_86977ddd3d920a 89,92,111-113
+  s_b888557d4d545d::t_02216458857575 142-143
+app/Support/Engagement/SiteBoards.php
+  s_b888557d4d545d::t_eff09424662853 18-20,61-62,64
+  s_b888557d4d545d::t_86977ddd3d920a 88,137,140
+docs/admin/engagement.md
+  s_b888557d4d545d::t_c9878ac2e16ce5 224-225,231-235,243-244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "217852cf2f0dc2b0c241356864888257976f1980",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
