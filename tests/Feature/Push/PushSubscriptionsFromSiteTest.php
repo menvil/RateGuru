@@ -24,7 +24,6 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
-use PDOException;
 
 /*
  * Subscribing from the site (docs/architecture/push.md, "Subscriptions"):
