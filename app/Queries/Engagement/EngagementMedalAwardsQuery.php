@@ -4,9 +4,11 @@ namespace App\Queries\Engagement;
 
 use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * How many members have each medal now (Engagement → Medals): a medal taken
@@ -57,6 +59,27 @@ final class EngagementMedalAwardsQuery implements RawSqlPersistenceBoundary
             ->get()
             ->mapWithKeys(fn (EngagementMedalAward $row): array => [(int) $row->tier => (int) $row->getAttribute('members')])
             ->all();
+    }
+
+    /**
+     * The members who earned a medal lately, as its page shows them: each once — one climbing its tiers, or given it
+     * each week, is one member — newest first by their latest award of it, then by that award's id; only members with a
+     * name, active, whose profile can be opened.
+     *
+     * @return Collection<int, User>
+     */
+    public function recentHolders(int $medalId, int $limit): Collection
+    {
+        $latest = fn (string $column): Builder => EngagementMedalAward::query()->select($column)->whereColumn('user_id', 'users.id')
+            ->where('medal_id', $medalId)->whereNull('revoked_at')->orderByDesc('awarded_at')->orderByDesc('id')->limit(1);
+
+        return User::query()
+            ->where('role', UserRole::User->value)->where('status', UserStatus::Active->value)->whereNull('anonymized_at')->whereNotNull('username')
+            ->whereIn('id', EngagementMedalAward::query()->select('user_id')->where('medal_id', $medalId)->whereNull('revoked_at'))
+            ->with('avatarAsset.variants')
+            ->orderByDesc($latest('awarded_at'))->orderByDesc($latest('id'))
+            ->limit($limit)
+            ->get();
     }
 
     /** @return Builder<EngagementMedalAward> the awards members hold: not taken back, of accounts still members' */

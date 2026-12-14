@@ -6,6 +6,7 @@ use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
 use App\Enums\EngagementCount;
 use App\Enums\EngagementFilter;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Exceptions\Engagement\MedalHistoryNotAskedException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementCollection;
 use App\Models\EngagementMedal;
@@ -41,11 +42,16 @@ final class SaveEngagementMedalAction
     /** A tiered medal's steps, lowest first. */
     public const array TIERS = ['Bronze', 'Silver', 'Gold', 'Platinum', 'Diamond'];
 
+    /** How many tiers a medal in tiers has. */
+    public const int TIER_COUNT = 5;
+
     /** The most XP one award, or one tier, gives. */
     public const int MOST_XP = 10_000;
 
     /**
      * @param  array{name: string, key: string, description: string|null, collection: string|null, type: string, repeat: string|null, xp: int, hidden: bool, from: string|null, to: string|null, status: string, condition: array<string, mixed>|null, tiers: list<array{threshold: int, xp: int}>}  $data
+     *
+     * @throws MedalHistoryNotAskedException once saved, where an active medal's history could not be asked for
      */
     public function handle(User $admin, EngagementMedal $medal, array $data): EngagementMedal
     {

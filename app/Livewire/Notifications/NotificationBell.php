@@ -2,7 +2,10 @@
 
 namespace App\Livewire\Notifications;
 
+use App\Actions\Engagement\TellMedalSummariesAction;
 use App\Notifications\LevelReachedNotification;
+use App\Notifications\MedalEarnedNotification;
+use App\Notifications\MedalsSummaryNotification;
 use App\Support\Engagement\EngagementOnSite;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -38,17 +41,22 @@ final class NotificationBell extends Component
         // a tie in time, so the same ones are shown on every render.
         $user = auth()->user();
         $unread = $this->shown($user->unreadNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN)->get();
+        $notices = $unread->count() >= self::SHOWN
+            ? $unread
+            : $unread->concat($this->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN - $unread->count())->get());
 
-        if ($unread->count() >= self::SHOWN) {
-            return $unread;
-        }
-
-        return $unread->concat($this->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN - $unread->count())->get());
+        // A summary of medals leads to where the member's medals are now: their profile under the name they have today,
+        // not the one they had when it was written.
+        return $notices->each(function (DatabaseNotification $notice) use ($user): void {
+            if ($notice->type === MedalsSummaryNotification::class) {
+                $notice->data = [...$notice->data, 'url' => TellMedalSummariesAction::medalsUrl($user)];
+            }
+        });
     }
 
     /**
-     * The notices the bell shows: a new level's only while members see Engagement (EngagementOnSite) — switched off,
-     * it says nothing of it, and its link would lead nowhere.
+     * The notices the bell shows: a new level's or a medal's only while members see Engagement (EngagementOnSite) —
+     * switched off, it says nothing of them, and their links would lead nowhere.
      *
      * @template TRelation of \Illuminate\Database\Eloquent\Relations\Relation
      *
@@ -57,7 +65,7 @@ final class NotificationBell extends Component
      */
     private function shown(mixed $notices): mixed
     {
-        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->where('type', '!=', LevelReachedNotification::class);
+        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->whereNotIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class]);
     }
 
     public function markAsRead(string $notificationId): void

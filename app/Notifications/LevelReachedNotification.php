@@ -7,7 +7,7 @@ use Illuminate\Notifications\Notification;
 /**
  * A member's new site level, in the bell (docs/architecture/engagement.md, "On
  * the site"): its number, the sentence decided when it is read, and the way to
- * their journey. The site's moment (LevelMoment) shows it once over the page.
+ * their journey. The site’s moment (EngagementMoment) shows it once over the page.
  */
 final class LevelReachedNotification extends Notification
 {

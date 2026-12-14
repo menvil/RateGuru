@@ -82,3 +82,9 @@ systems intentionally share no visual tokens:
 so `text-rg-*` utilities do not belong in `resources/views/filament/**`; admin
 views use the Admin v2 components and tokens instead. Only the Inter typeface
 is shared.
+
+### Medal metals (`resources/views/engagement/medal-art.blade.php`)
+
+A medal without a picture is drawn as a medal on a ribbon in its tier's metal — bronze, silver, gold, platinum,
+diamond, or a plain grey for one without tiers. The metals are the medals' own colours, the same in both themes, so
+they are literal hex values in that one partial rather than `--rg-*` tokens; the ribbon takes the text tokens.
