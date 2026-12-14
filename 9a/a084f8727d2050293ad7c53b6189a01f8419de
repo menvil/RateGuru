@@ -1,0 +1,26 @@
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_5005bf5cda9435 279-281,352-360,364,368-371,728-729
+  s_4b9dc6ab6b25d3::t_786b023c53e655 388-390,392-395,398-399,401-408,434-436,448-453,455-462,464-472,475-486,489,493-498,500-503,690
+  s_4b9dc6ab6b25d3::t_c4f07c038d219a 400,463,499
+  ai_agent 726-727
+database/migrations/2026_12_13_100000_describe_notifications_and_the_installed_app_on_the_privacy_and_cookies_pages.php
+  s_4b9dc6ab6b25d3::t_18a3156f150383 87
+tests/Feature/Database/NotificationsLegalPagesMigrationTest.php
+  s_4b9dc6ab6b25d3::t_18a3156f150383 89-100
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9aa084f8727d2050293ad7c53b6189a01f8419de",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
