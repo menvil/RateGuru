@@ -1,0 +1,33 @@
+app/Actions/Push/PlanDailyPushesAction.php
+  s_4b9dc6ab6b25d3::t_dc3ab5930713a4 118-119
+app/Queries/Push/DuelPushFactsQuery.php
+  s_4b9dc6ab6b25d3::t_74ba89ea91f966 165,167-168,172-173,181-182,184,186,188-191,193-197,202,205,207,210,212-214
+  s_4b9dc6ab6b25d3::t_dc3ab5930713a4 145-151,155,158,166,169-171,174-180,183,185,187,192,206,208-209
+app/Actions/Push/SendQueuedPushesAction.php
+  s_4b9dc6ab6b25d3::t_dc3ab5930713a4 262-267,269-270,272
+  s_4b9dc6ab6b25d3::t_74ba89ea91f966 257-261,268,271
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_6f6424a7680fb5 379
+  s_4b9dc6ab6b25d3::t_13c9d5ad39136c 378,380
+tests/Feature/Push/PushDuelsTest.php
+  s_4b9dc6ab6b25d3::t_9121bee8607b56 638-650,652,655-657,704
+  s_4b9dc6ab6b25d3::t_13c9d5ad39136c 596-598,600-637
+  s_4b9dc6ab6b25d3::t_6f6424a7680fb5 651,653-654,658-703
+  s_4b9dc6ab6b25d3::t_c7154f173fd1c8 599
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "562d1b8e25b5a963833a89596bda7ec24ad87650",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
