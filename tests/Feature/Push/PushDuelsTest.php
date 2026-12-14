@@ -702,3 +702,22 @@ it('tells a member about a campaign though another member was told in the browse
     expect(planDailyPushesAt('2026-12-13 18:30'))->toBe(1)
         ->and(PushDelivery::query()->latest('id')->first()->person_key)->toBe('u:'.$next->id);
 });
+
+it('tells a member about a campaign though a guest planned with them in the browser they share was told there', function () {
+    pushReady();
+    $before = User::factory()->create();
+    $shared = guestPushDevice('familycomputerbrowser0000000000000000001', ['user_id' => $before->id]);
+    $version = versionWithNewRival();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+    planDailyPushesAt('2026-12-12 18:30');
+    PushDelivery::query()->update(['status' => PushDeliveryStatus::Sent->value]);
+    $shared->forceFill(['gone_at' => now()])->save();
+    $next = User::factory()->create();
+    guestPushDevice('familycomputerbrowser0000000000000000001', ['user_id' => $next->id, 'last_seen_at' => CarbonImmutable::parse('2026-12-13 10:00', 'UTC')]);
+    // A guest's subscription in that browser too, planned in the same batch: the browser it stands for was told.
+    guestPushDevice('familycomputerbrowser0000000000000000001', ['last_seen_at' => CarbonImmutable::parse('2026-12-13 10:00', 'UTC')]);
+
+    expect(planDailyPushesAt('2026-12-13 18:30'))->toBe(1)
+        ->and(PushDelivery::query()->latest('id')->first()->person_key)->toBe('u:'.$next->id);
+});

@@ -116,7 +116,10 @@ final class PlanDailyPushesAction
         $waiting = $votesWait ? $this->facts->newestWaitingVotes($allOwners) : [];
         $campaignOwners = $this->duels->campaignOwners($campaigns, $allOwners);
         $keys = $batch->keys()->map(fn (int|string $key): string => (string) $key)->all();
-        $told = $this->duels->told($campaigns, [...$keys, ...$allOwners], array_values(array_filter($keys, fn (string $key): bool => str_starts_with($key, 'b:'))));
+        $guests = array_values(array_filter($keys, fn (string $key): bool => str_starts_with($key, 'b:')));
+        // Read apart: a guest browser stands for every device in it, which a member sharing that browser must not inherit.
+        $told = $this->duels->told($campaigns, [...$keys, ...$allOwners]);
+        $toldGuests = $this->duels->told($campaigns, $guests, $guests);
         $rematches = in_array(PushKind::Rematch, $offered, true) ? $this->duels->rematches($allOwners, $now) : ['losses' => [], 'latest' => []];
         $stopAfter = (int) config('push.stop_after_unopened');
         $rows = [];
@@ -141,7 +144,8 @@ final class PlanDailyPushesAction
             $comeBacks = $lastSeen === null ? collect() : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen));
             $subjects = $sent->pluck('subject')->filter()->flip();
             // A campaign is told once a person, whichever device it went to, one removed since too.
-            $toldThem = collect([(string) $key, ...$owners])->flatMap(fn (string $who): array => array_keys($told[$who] ?? []))->flip();
+            $toldThem = collect(str_starts_with((string) $key, 'b:') ? array_keys($toldGuests[(string) $key] ?? []) : [])
+                ->merge(collect([(string) $key, ...$owners])->flatMap(fn (string $who): array => array_keys($told[$who] ?? [])))->flip();
             $member = str_starts_with((string) $key, 'u:');
             $campaign = $campaigns->first(fn (PushCampaign $campaign): bool => ! $subjects->has($campaign->subject()) && ! $toldThem->has($campaign->subject())
                 && in_array(($member ? GameAudience::Authenticated : GameAudience::Anonymous)->value, $campaign->reaches, true)
