@@ -151,8 +151,11 @@ final class PlanDailyPushesAction
                 }
             }
 
+            // A guest's loss goes only to the devices of the browser it was played in, where its link resumes it.
+            $playedOn = fn (array $loss): Collection => $wanting(PushKind::Rematch)->filter(fn (PushSubscription $device): bool => $loss['browser'] === null || $device->visitor_hash === $loss['browser']);
             $rematch = collect($owners)->flatMap(fn (string $owner): array => $rematches['losses'][$owner] ?? [])
-                ->filter(fn (array $loss): bool => ($latest[$loss['gameId']] ?? 0) === $loss['attemptId'] && ! $subjects->has($loss['subject']) && $loss['lostAt']->greaterThanOrEqualTo($slot->yesterdayStart) && $loss['lostAt']->lessThan($slot->dayStart))
+                ->filter(fn (array $loss): bool => ($latest[$loss['gameId']] ?? 0) === $loss['attemptId'] && ! $subjects->has($loss['subject']) && $loss['lostAt']->greaterThanOrEqualTo($slot->yesterdayStart) && $loss['lostAt']->lessThan($slot->dayStart)
+                    && $playedOn($loss)->isNotEmpty())
                 ->sortByDesc(fn (array $loss): int => $loss['lostAt']->getTimestamp())->first();
 
             $kind = DailyPushChooser::choose($wanted, [
@@ -177,7 +180,7 @@ final class PlanDailyPushesAction
                 default => null,
             };
 
-            foreach ($wanting($kind) as $device) {
+            foreach ($kind === PushKind::Rematch && $rematch !== null ? $playedOn($rematch) : $wanting($kind) as $device) {
                 $fill = $about === null ? [] : ['{game}' => DuelPushFactsQuery::title($about['game'], $device->locale), '{rival}' => $about['rival'], '{score}' => $about['score']];
                 $rows[] = [
                     'subscription_id' => $device->id,

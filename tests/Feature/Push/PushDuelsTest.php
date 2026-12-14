@@ -119,18 +119,56 @@ it('resumes the attempt the rematch link names over a newer one started before t
         ->assertSeeHtml('data-duel-phase="lost"');
 });
 
-it('starts the game afresh for a browser the attempt isn\'t, and refuses a link not signed', function () {
+it('starts the game afresh for a browser the attempt isn\'t, and from a link not signed or out of time', function () {
     $attempt = loseDuelAt('2026-12-11 08:00');
     $this->travelTo(CarbonImmutable::parse('2026-12-12 19:05', 'UTC'));
     session()->flush();
     $link = URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false);
+    $browser = (string) config('games.visitor_cookie.name');
 
-    $this->withCookie((string) config('games.visitor_cookie.name'), 'anotherbrowser00000000000000000000000001')->get($link)
+    $this->withCookie($browser, 'anotherbrowser00000000000000000000000001')->get($link)
         ->assertRedirect('/games/'.$this->draft['game']->slug);
 
     expect(session('games.resume_grants'))->toBeNull();
 
-    $this->get('/push/rematch/'.$attempt->public_id)->assertForbidden();
+    $this->withCookie($browser, DUEL_PUSH_BROWSER)->get('/push/rematch/'.$attempt->public_id)
+        ->assertRedirect('/games/'.$this->draft['game']->slug);
+
+    expect(session('games.resume_grants'))->toBeNull();
+
+    // The push that opens the link outlives it: a late tap still reaches the game, not an error.
+    $this->travelTo(CarbonImmutable::parse('2026-12-19 19:06', 'UTC'));
+
+    $this->withCookie($browser, DUEL_PUSH_BROWSER)->get($link)
+        ->assertRedirect('/games/'.$this->draft['game']->slug);
+
+    expect(session('games.resume_grants'))->toBeNull()
+        ->and($this->get('/push/rematch/nosuchattempt')->assertRedirect('/'))->not->toBeNull();
+});
+
+it('resumes nothing from the rematch link once its rematch is no longer on offer', function () {
+    $attempt = loseDuelAt('2026-12-11 08:00');
+    // The rematch was fought since, and won: the loss is no longer the attempt's last fight.
+    GameDuel::query()->sole()->replicate()->forceFill(['status' => 'won', 'is_rematch' => true])->save();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:05', 'UTC'));
+    session()->flush();
+    $link = URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false);
+
+    $this->withCookie((string) config('games.visitor_cookie.name'), DUEL_PUSH_BROWSER)->get($link)
+        ->assertRedirect('/games/'.$this->draft['game']->slug);
+
+    expect(session('games.resume_grants'))->toBeNull();
+});
+
+it('sends a rematch of a loss played as a guest only to that browser\'s devices, though its member has more', function () {
+    pushReady();
+    loseDuelAt('2026-12-11 15:00');
+    $member = User::factory()->create();
+    $there = guestPushDevice(DUEL_PUSH_BROWSER, ['user_id' => $member->id]);
+    guestPushDevice('phonebrowser0000000000000000000000000001', ['user_id' => $member->id]);
+
+    expect(planDailyPushesAt('2026-12-12 18:30'))->toBe(1)
+        ->and(PushDelivery::query()->sole()->only(['subscription_id', 'kind']))->toBe(['subscription_id' => $there->id, 'kind' => PushKind::Rematch]);
 });
 
 /** A second version whose Duel brings a new rival, in traffic. */
@@ -310,6 +348,27 @@ it('drops a queued rematch the person already played before it went', function (
     expect($push->fresh()->status)->toBe(PushDeliveryStatus::Cancelled)
         ->and($push->subject)->toStartWith('rematch:')
         ->and($device->id)->toBe($push->subscription_id);
+    Http::assertNothingSent();
+});
+
+it('tells nobody more, and drops a queued new-duel push, once the version no longer gets the audience\'s traffic', function () {
+    pushReady();
+    Http::fake();
+    $version = versionWithNewRival();
+    guestPushDevice('rolledbackbrowser00000000000000000000001');
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    $campaign = app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+    planDailyPushesAt('2026-12-12 18:20');
+    $push = PushDelivery::query()->sole();
+    app(ApplyGameTrafficAction::class)->handle($this->draft['admin'], $this->draft['game']->fresh(), GameAudience::Anonymous, [$this->version->id => 100]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($campaign->reaches)->toContain('anonymous')
+        ->and($push->fresh()->status)->toBe(PushDeliveryStatus::Cancelled)
+        ->and($push->subject)->toBe($campaign->subject())
+        ->and(planDailyPushesAt('2026-12-13 18:30'))->toBe(0);
     Http::assertNothingSent();
 });
 

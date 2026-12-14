@@ -2,6 +2,7 @@
 
 namespace App\Actions\Push;
 
+use App\Enums\GameAudience;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
 use App\Enums\PushKind;
@@ -238,7 +239,8 @@ final class SendQueuedPushesAction
 
     /**
      * Whether what a duel push is about still holds (docs/architecture/push.md,
-     * "Duel pushes"): its campaign still runs and its person hasn't played the
+     * "Duel pushes"): its campaign still runs, its game live and its version
+     * still given to the person's audience, and its person hasn't played the
      * version or met the rival meanwhile; its loss is still the last fight of
      * its attempt — no rematch played — and the person hasn't started the
      * game again since.
@@ -250,7 +252,11 @@ final class SendQueuedPushesAction
         if (str_starts_with($subject, 'new_duel:')) {
             $campaign = PushCampaign::query()->whereKey((int) substr($subject, 9))->running($now)->with('version')->first();
 
-            return $campaign !== null && ! $this->duels->playedSince($campaign, $this->owners($delivery));
+            $audience = str_starts_with((string) $delivery->person_key, 'u:') ? GameAudience::Authenticated : GameAudience::Anonymous;
+
+            return $campaign !== null
+                && $this->duels->stillReaches($campaign, $audience)
+                && ! $this->duels->playedSince($campaign, $this->owners($delivery));
         }
 
         if (str_starts_with($subject, 'rematch:')) {

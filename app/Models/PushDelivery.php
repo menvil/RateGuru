@@ -19,7 +19,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property int $subscription_id
  * @property string|null $person_key u:{user}, b:{browser} or s:{subscription}: whom a daily push was for
  * @property string|null $local_day that person's own date, Y-m-d
- * @property string|null $subject what a duel push was about: new_duel:{campaign}, rematch:{attempt}:{rung}
+ * @property string|null $subject what a duel push was about: new_duel:{campaign}, rematch:{fight}
  * @property PushKind $kind
  * @property string $title
  * @property string $body

@@ -2,6 +2,7 @@
 
 namespace App\Queries\Push;
 
+use App\Enums\GameAudience;
 use App\Enums\GameDuelPhase;
 use App\Enums\GameDuelStatus;
 use App\Enums\GameFlowStepType;
@@ -9,8 +10,10 @@ use App\Enums\GameStatus;
 use App\Enums\PushAudience;
 use App\Models\GameAttempt;
 use App\Models\GameDuel;
+use App\Models\GameTrafficPeriod;
 use App\Models\GameVersion;
 use App\Models\PushCampaign;
+use App\Queries\Games\GameTrafficQuery;
 use App\Support\Games\Duel\DuelLadderState;
 use App\Support\Games\Flow\DuelStepSettings;
 use App\Support\Games\Flow\GameFlowRunner;
@@ -29,7 +32,8 @@ use Illuminate\Support\Collection;
  *
  * - The campaigns running, each with the owners it may tell: its audience,
  *   less anyone who already played its version or a later one, or fought
- *   its rival on its set.
+ *   its rival on its set — and only while its version is active and still
+ *   holds all the traffic of the audiences it was made for.
  * - The rematches waiting: an attempt of a live game whose last fight, lost
  *   lately, left the rival rematches — with each owner's latest attempt of
  *   each game, so a person's newer game, under another owner, wins.
@@ -42,14 +46,54 @@ final class DuelPushFactsQuery
     /** @var array<int, GameVersionSnapshot|null> */
     private array $snapshots = [];
 
-    /** @return Collection<int, PushCampaign> the campaigns running on live games, the newest first */
+    public function __construct(private readonly GameTrafficQuery $traffic) {}
+
+    /**
+     * The campaigns running on live games, the newest first, each with
+     * `reaches` narrowed — in memory, never saved — to the audiences its
+     * version still holds all the traffic of; none whose version lost them
+     * all, or was archived.
+     *
+     * @return Collection<int, PushCampaign>
+     */
     public function running(CarbonImmutable $now): Collection
     {
         return PushCampaign::query()->running($now)
             ->whereHas('game', fn ($game) => $game->where('status', GameStatus::Live))
-            ->with(['game:id,slug,title,title_translations', 'version:id,number'])
+            ->with(['game:id,slug,title,title_translations', 'version:id,number,status'])
             ->orderByDesc('id')
-            ->get();
+            ->get()
+            ->each(fn (PushCampaign $campaign) => $campaign->reaches = $this->reachesNow($campaign))
+            ->filter(fn (PushCampaign $campaign): bool => $campaign->reaches !== [])
+            ->values();
+    }
+
+    /**
+     * Whether a campaign still tells this audience: its game live, its
+     * version active and still holding all the audience's traffic.
+     */
+    public function stillReaches(PushCampaign $campaign, GameAudience $audience): bool
+    {
+        return $campaign->game()->where('status', GameStatus::Live)->exists()
+            && in_array($audience->value, $this->reachesNow($campaign), true);
+    }
+
+    /**
+     * The audiences — guests, members — a version holds all the traffic of,
+     * in their period and in every split a traffic source has of them: who
+     * would be given it. Anyone else might be given another version.
+     *
+     * @return list<string>
+     */
+    public function audiencesHeldBy(int $gameId, int $versionId): array
+    {
+        $all = [$versionId => 100];
+
+        return array_values(array_map(fn (GameAudience $audience): string => $audience->value, array_filter(
+            GameAudience::cases(),
+            fn (GameAudience $audience): bool => ($this->traffic->currentPeriod($gameId, $audience)?->shares() ?? []) === $all
+                && $this->traffic->currentSplits($gameId, $audience)->every(fn (GameTrafficPeriod $split): bool => $split->shares() === $all),
+        )));
     }
 
     /**
@@ -96,7 +140,7 @@ final class DuelPushFactsQuery
      * each game, for the person to keep only a loss on their latest.
      *
      * @param  list<string>  $owners
-     * @return array{losses: array<string, list<array{subject: string, attemptId: int, gameId: int, lostAt: CarbonImmutable, publicId: string, slug: string, game: array{title: string, translations: array<string, string>|null}, rival: string, score: string}>>, latest: array<string, array<int, int>>}
+     * @return array{losses: array<string, list<array{subject: string, attemptId: int, browser: string|null, gameId: int, lostAt: CarbonImmutable, publicId: string, slug: string, game: array{title: string, translations: array<string, string>|null}, rival: string, score: string}>>, latest: array<string, array<int, int>>}
      */
     public function rematches(array $owners, CarbonImmutable $now): array
     {
@@ -143,6 +187,8 @@ final class DuelPushFactsQuery
                 // Each loss once: a rematch lost again is offered again while the rival has rematches left.
                 'subject' => 'rematch:'.$loss->id,
                 'attemptId' => (int) $attempt->id,
+                // A guest's attempt is that browser's: only there does the link resume it.
+                'browser' => $attempt->user_id === null ? $attempt->visitor_hash : null,
                 'gameId' => (int) $attempt->game_id,
                 'lostAt' => $loss->completed_at ?? $now,
                 'publicId' => $attempt->public_id,
@@ -170,6 +216,18 @@ final class DuelPushFactsQuery
     }
 
     /**
+     * Whether a rematch push's link may still resume its attempt: the
+     * attempt's last fight lost, the rival left with rematches. A newer
+     * attempt doesn't close it — the person tapped the rematch.
+     */
+    public function rematchOpen(GameAttempt $attempt): bool
+    {
+        $fights = GameDuel::query()->where('attempt_id', $attempt->id)->orderBy('id')->get();
+
+        return $fights->last()?->status === GameDuelStatus::Lost && $this->rivalLeft($attempt, $fights) !== null;
+    }
+
+    /**
      * Whether any of these owners started the game again after this attempt:
      * a rematch of the older one is no longer what they would play.
      *
@@ -184,6 +242,16 @@ final class DuelPushFactsQuery
     public static function title(array $game, string $locale): string
     {
         return TranslatableField::resolve($game['translations'] ?? null, (string) $game['title'], $locale);
+    }
+
+    /** @return list<string> the audiences a campaign was made for that its version, still active, holds all the traffic of now */
+    private function reachesNow(PushCampaign $campaign): array
+    {
+        if (! $campaign->version->isActive()) {
+            return [];
+        }
+
+        return array_values(array_intersect($campaign->reaches, $this->audiencesHeldBy((int) $campaign->game_id, (int) $campaign->version_id)));
     }
 
     /**

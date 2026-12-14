@@ -351,7 +351,9 @@ game's newest active version in traffic:
 
 While a campaign runs, each person in its audience is told once, at their
 evening slot, unless they already played its version or a later one, or met
-its rival on its set. The push is in their language: `{game}` translated,
+its rival on its set — and only while the version is active and still holds
+all the traffic of the person's audience: a version rolled back from an
+audience tells it nothing more. The push is in their language: `{game}` translated,
 `{rival}` the rival's handle. It opens the game: the duel is a step of it,
 and a newcomer starts at the beginning.
 
@@ -366,20 +368,27 @@ rematch when:
 
 Each loss is offered once (`subject` `rematch:{fight}`), so a rematch lost
 again is offered again while the rival has rematches left. `{rival}` and
-`{score}` are filled in.
+`{score}` are filled in. A loss played as a guest goes only to the devices of
+that browser, the one place its link resumes it; a member's, to all their
+devices.
 
-Both are checked again at the hour. A campaign that ended, or its version or
-rival met by the person meanwhile, cancels a new-duel push; a rematch played,
-or the game started again since, cancels a rematch push.
+Both are checked again at the hour. A campaign that ended, its game paused,
+its version archived or no longer given all of the person's audience, or its
+version or rival met by the person meanwhile, cancels a new-duel push; a
+rematch played, or the game started again since, cancels a rematch push.
 
 The push opens a signed link (`GET /push/rematch/{attempt}`, `push.rematch`,
-seven days). It resumes the lost attempt only in the browser it belongs to:
-the guest's by their visitor cookie, or the signed-in member's. A member's
-attempt in a signed-out browser goes through sign-in first, back to the
-link. The session then remembers the attempt, and may resume it for an hour
-however long ago it was played (`GameSessionAttempts::grantResume`) — ahead
-of a newer attempt, unless that one was started after the link was followed.
-Anyone else's browser starts the game afresh.
+seven days). It resumes the lost attempt only while the rematch is still on
+offer — the loss still the attempt's last fight, the rival left with
+rematches — and only in the browser it belongs to: the guest's by their visitor cookie,
+or the signed-in member's. A member's attempt in a signed-out browser goes
+through sign-in first, back to the link. The session then remembers the
+attempt, and may resume it for an hour however long ago it was played
+(`GameSessionAttempts::grantResume`) — ahead of a newer attempt, unless that
+one was started after the link was followed. Anyone else's browser starts the
+game afresh, and so does a link out of time: the controller checks the
+signature itself, as the push that opens it outlives the link, so a late tap
+still reaches the game rather than an error.
 
 ## Sending
 

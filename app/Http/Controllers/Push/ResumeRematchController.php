@@ -10,16 +10,18 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
- * A rematch push's signed link: on to the game, the lost attempt resumed when
- * it is this browser's, or to sign in first when it is a member's
- * (docs/architecture/push.md, "Duel pushes").
+ * A rematch push's link: on to the game, the lost attempt resumed when the
+ * link is signed and in time and the attempt this browser's, or to sign in
+ * first when it is a member's (docs/architecture/push.md, "Duel pushes"). A
+ * link out of time still leads to the game: the push that opens it outlives
+ * it.
  */
 final class ResumeRematchController extends Controller
 {
     public function __invoke(Request $request, string $attempt, ResumeRematchAction $resume): RedirectResponse
     {
         $userId = $request->user()?->getAuthIdentifier();
-        $game = $resume->handle($attempt, is_numeric($userId) ? (int) $userId : null, (new GameVisitorResolver($request))->browserHash(), $request->session(), CarbonImmutable::now());
+        $game = $resume->handle($attempt, $request->hasValidRelativeSignature(), is_numeric($userId) ? (int) $userId : null, (new GameVisitorResolver($request))->browserHash(), $request->session(), CarbonImmutable::now());
 
         return match (true) {
             $game === null => redirect('/'),

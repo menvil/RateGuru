@@ -2,18 +2,17 @@
 
 namespace App\Actions\Push;
 
-use App\Enums\GameAudience;
 use App\Enums\PushAudience;
 use App\Enums\PushKind;
 use App\Enums\PushMode;
 use App\Models\Game;
-use App\Models\GameTrafficPeriod;
 use App\Models\GameVersion;
 use App\Models\PushCampaign;
 use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\User;
 use App\Queries\Games\GameTrafficQuery;
+use App\Queries\Push\DuelPushFactsQuery;
 use App\Support\Push\NewDuelRivals;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -32,7 +31,10 @@ use Illuminate\Validation\ValidationException;
  */
 final class TellPlayersAboutDuelAction
 {
-    public function __construct(private readonly GameTrafficQuery $traffic) {}
+    public function __construct(
+        private readonly GameTrafficQuery $traffic,
+        private readonly DuelPushFactsQuery $duels,
+    ) {}
 
     /** @throws AuthorizationException|ValidationException */
     public function handle(User $by, GameVersion $version, PushAudience $audience, CarbonImmutable $now): PushCampaign
@@ -106,15 +108,7 @@ final class TellPlayersAboutDuelAction
             return null;
         }
 
-        // All of an audience's traffic: its period, and every split a traffic source has of it, give the version all.
-        $all = [(int) $version->id => 100];
-        $reaches = array_values(array_map(fn (GameAudience $audience): string => $audience->value, array_filter(
-            GameAudience::cases(),
-            fn (GameAudience $audience): bool => ($this->traffic->currentPeriod($gameId, $audience)?->shares() ?? []) === $all
-                && $this->traffic->currentSplits($gameId, $audience)->every(fn (GameTrafficPeriod $split): bool => $split->shares() === $all),
-        )));
-
-        return ['version' => $version, 'rivals' => $rivals, 'reaches' => $reaches];
+        return ['version' => $version, 'rivals' => $rivals, 'reaches' => $this->duels->audiencesHeldBy($gameId, (int) $version->id)];
     }
 
     /**

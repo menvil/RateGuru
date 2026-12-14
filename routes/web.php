@@ -56,11 +56,12 @@ Route::get('/push/open/{delivery}', OpenPushController::class)
     ->middleware(['signed:relative', 'throttle:push-receipt'])
     ->name('push.open');
 
-// Where a rematch push leads (docs/architecture/push.md, "Duel pushes"):
-// signed, it resumes the lost attempt when it is this browser's.
+// Where a rematch push leads (docs/architecture/push.md, "Duel pushes"): the
+// game, the lost attempt resumed only when the link is signed and in time —
+// the controller checks it, so a link out of time still leads to the game.
 Route::get('/push/rematch/{attempt}', ResumeRematchController::class)
     ->where('attempt', '[A-Za-z0-9_-]+')
-    ->middleware(['signed:relative', 'throttle:push-receipt'])
+    ->middleware('throttle:push-receipt')
     ->name('push.rematch');
 
 // What the site's script says about this browser's subscription, and the page
