@@ -17,9 +17,11 @@ use Illuminate\Support\Facades\Cookie;
  * applies it at once: turned off, the visitor cookie the browser already
  * holds is given back for the session alone, and the browser's push
  * subscriptions forget it; turned on again, the cookie is given back for its
- * usual year. Either way a Home Screen app hand-over code the session made
- * is taken back. Nothing is stored about the visitor — the choice lives in
- * the browser's own cookie.
+ * usual year. Either way the Home Screen app hand-over codes made for the
+ * browser are taken back. The choice lives in the browser's own cookie;
+ * nothing is kept about the visitor but, for two minutes, which way the switch
+ * went under the browser's hash, so a code asked for a moment before can't
+ * carry the old choice.
  */
 final class MeasurementChoiceController extends Controller
 {
@@ -39,7 +41,7 @@ final class MeasurementChoiceController extends Controller
         }
 
         // A hand-over code made before carries the choice as it was: taken back, either way.
-        app(RevokeAppHandoverAction::class)->handle($request->session(), CarbonImmutable::now());
+        app(RevokeAppHandoverAction::class)->handle($request->session(), $visitors->browserHash(), $measuring, CarbonImmutable::now());
 
         return response()->noContent();
     }

@@ -452,11 +452,12 @@ document.addEventListener('alpine:init', () => {
             this.open = false
         },
 
-        showHow() {
+        async showHow() {
             this.how = true
+            // The Home Screen app this is about to add starts with this browser's place. The code first: a request
+            // beside it would save the session it is kept in without it.
+            await window.rgApp.handover()
             this.record('how_to')
-            // The Home Screen app this is about to add starts with this browser's place.
-            window.rgApp.handover()
         },
 
         async notify() {
@@ -592,9 +593,12 @@ window.rgApp = {
     },
 }
 
-// The installed app opened: said once a day — the day kept once the site has it, so a failed report is made again on
-// the next page, one at a time.
+// The installed app opened: said once a day — the day kept once the site has it, so a report it didn't keep is made
+// again on the next page, one at a time. Where measurement is off the site keeps nothing, and the page waits until it is
+// turned back on (resources/views/components/cookie-settings.blade.php) to tell it again.
 let telling = false
+let tellAgain = false
+let unmeasured = null
 
 const opened = async () => {
     if (! standalone()) {
@@ -605,7 +609,7 @@ const opened = async () => {
 
     const day = new Date().toISOString().slice(0, 10)
 
-    if (telling || stored(OPENED_KEY) === day) {
+    if (telling || unmeasured === day || stored(OPENED_KEY) === day) {
         return
     }
 
@@ -613,18 +617,36 @@ const opened = async () => {
 
     try {
         const response = await post('/app/opens', { platform: platform() })
+        const answer = response.ok ? await response.json() : null
 
-        if (response.ok) {
+        if (answer?.recorded) {
             store(OPENED_KEY, day)
+        } else if (answer?.measured === false) {
+            unmeasured = day
         }
     } catch {
         // Offline, say: told again on the next page.
     } finally {
         telling = false
     }
+
+    // The switch turned while this report was on its way, with the cookies from before it.
+    if (tellAgain) {
+        tellAgain = false
+        opened()
+    }
 }
 
 document.addEventListener('livewire:navigated', opened)
+window.addEventListener('rg:measurement-changed', () => {
+    unmeasured = null
+
+    if (telling) {
+        tellAgain = true
+    } else {
+        opened()
+    }
+})
 
 // The offer to install the site (resources/views/layouts/partials/app-install.blade.php), at the asking window's good
 // moments and on the devices the administrator chose: the browser's own Install where it has one, how to add the site
@@ -737,13 +759,15 @@ document.addEventListener('alpine:init', () => {
             this.open = false
         },
 
-        showHow() {
+        async showHow() {
             this.how = true
-            this.record('how_to')
 
+            // The code first: a request beside it would save the session it is kept in without it.
             if (this.variant === 'ios') {
-                window.rgApp.handover()
+                await window.rgApp.handover()
             }
+
+            this.record('how_to')
         },
 
         notNow() {

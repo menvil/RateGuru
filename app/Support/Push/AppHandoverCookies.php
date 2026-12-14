@@ -10,15 +10,17 @@ use Illuminate\Support\Facades\Cookie;
 /**
  * What a taken hand-over code sets in the Home Screen app
  * (docs/architecture/push.md, "Installing the app"): Safari's visitor token —
- * for the session alone when measurement is off, as the browser kept it —
- * its cookie choices and its language, never a choice the app already made.
+ * for the session alone when measurement is off in Safari or in the app —
+ * its cookie choices and its language, never over a choice the app already
+ * made.
  */
 final class AppHandoverCookies
 {
     /** @param  array{visitor: string|null, measurement: string|null, notice: string|null, locale: string|null}  $payload */
     public static function onto(RedirectResponse $onward, Request $request, array $payload): RedirectResponse
     {
-        $off = $payload['measurement'] === 'off';
+        // Either side's opt-out holds: Safari's, or one the app already made before it held a token.
+        $off = $payload['measurement'] === 'off' || MeasurementChoice::isOff($request);
         $token = $payload['visitor'];
 
         if (is_string($token) && preg_match('/\A[A-Za-z0-9]{40}\z/', $token) === 1) {

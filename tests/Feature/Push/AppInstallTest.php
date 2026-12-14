@@ -2,15 +2,22 @@
 
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Actions\Push\ForgetPushBrowserAction;
+use App\Actions\Push\IssueAppHandoverAction;
 use App\Actions\Push\PurgePushRecordsAction;
+use App\Actions\Push\RecordAppOpenAction;
+use App\Actions\Push\RevokeAppHandoverAction;
+use App\Actions\Users\PurgeUnconfirmedAccountAction;
+use App\Enums\InstallPlatform;
 use App\Enums\PushMode;
 use App\Enums\PushOffer;
+use App\Enums\UnconfirmedAccountPurgeOutcome;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Models\AppHandover;
 use App\Models\AppOpen;
 use App\Models\PushAsk;
 use App\Models\PushSetting;
 use App\Models\User;
+use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Privacy\MeasurementChoice;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
@@ -199,8 +206,8 @@ it('counts the app\'s opens once a person a day, knows who has it, and counts no
 
     expect($this->withCredentials()->getJson('/app/installed?platform=ios')->json('installed'))->toBeFalse();
 
-    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertNoContent();
-    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertNoContent();
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertExactJson(['recorded' => true, 'measured' => true]);
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertExactJson(['recorded' => true, 'measured' => true]);
     $this->withCredentials()->postJson('/app/opens', ['platform' => 'pager'])->assertUnprocessable();
 
     expect(AppOpen::query()->sole()->owner_key)->toBe('b:'.hash('sha256', INSTALL_BROWSER))
@@ -209,12 +216,18 @@ it('counts the app\'s opens once a person a day, knows who has it, and counts no
         // An app on an iPhone is no app on a computer.
         ->and($this->withCredentials()->getJson('/app/installed?platform=desktop')->json('installed'))->toBeFalse();
 
-    $this->actingAs($member)->withCredentials()->postJson('/app/opens', ['platform' => 'desktop'])->assertNoContent();
+    $this->actingAs($member)->withCredentials()->postJson('/app/opens', ['platform' => 'desktop'])->assertExactJson(['recorded' => true, 'measured' => true]);
 
     expect(AppOpen::query()->where('owner_key', 'u:'.$member->id)->exists())->toBeTrue();
 
     AppOpen::query()->delete();
-    $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off')->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertNoContent();
+    // Unrecorded, and said so: the page tells it again once measurement is back on.
+    $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off')->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertExactJson(['recorded' => false, 'measured' => false]);
+
+    // A guest with no token yet: measured, but nothing to keep the open by — told again on the next page.
+    auth()->logout();
+    $this->defaultCookies = [];
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertExactJson(['recorded' => false, 'measured' => true]);
 
     expect(AppOpen::query()->count())->toBe(0);
 });
@@ -267,4 +280,121 @@ it('forgets the app\'s opens with the account, and with a browser that stops let
     app(AnonymizeUserAccountAction::class)->execute($member);
 
     expect(AppOpen::query()->count())->toBe(0);
+});
+
+it('takes back every code made for the browser once its measurement changes, whichever session asked', function () {
+    offerInstalling();
+    $this->withHeader('User-Agent', IPHONE_SAFARI)->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+    $first = $this->withCredentials()->postJson('/app/handover')->json('code');
+    $second = $this->withCredentials()->postJson('/app/handover')->json('code');
+    // Asked for in another session of the same browser: a sign-in or a cleared session since.
+    $elsewhere = app(IssueAppHandoverAction::class)->handle(null, 'phone', ['visitor' => INSTALL_BROWSER, 'measurement' => null, 'notice' => null, 'locale' => null], CarbonImmutable::now());
+
+    // The latest names the manifest.
+    $this->get('/about')->assertSee('handover='.$second, false);
+
+    $this->withCredentials()->postJson('/cookies/measurement', ['measuring' => false])->assertNoContent();
+
+    expect(AppHandover::query()->exists())->toBeFalse();
+
+    app('cookie')->flushQueuedCookies();
+    $this->defaultCookies = [];
+    $this->withHeader('User-Agent', IPHONE_APP);
+
+    foreach ([$first, $second, $elsewhere] as $code) {
+        startInstalledApp($code)->assertCookieMissing((string) config('games.visitor_cookie.name'))->assertCookieMissing(MeasurementChoice::MEASUREMENT_COOKIE);
+    }
+});
+
+it('takes back every code a browser without a token asked for once its measurement changes', function () {
+    offerInstalling();
+    $this->withHeader('User-Agent', IPHONE_SAFARI)->withCookie('locale', 'de');
+    $codes = [$this->withCredentials()->postJson('/app/handover')->json('code'), $this->withCredentials()->postJson('/app/handover')->json('code')];
+
+    expect(AppHandover::query()->count())->toBe(2);
+
+    $this->withCredentials()->postJson('/cookies/measurement', ['measuring' => false])->assertNoContent();
+
+    expect(AppHandover::query()->exists())->toBeFalse();
+
+    app('cookie')->flushQueuedCookies();
+    $this->defaultCookies = [];
+    $this->withHeader('User-Agent', IPHONE_APP);
+
+    foreach ($codes as $code) {
+        startInstalledApp($code)->assertCookieMissing('locale');
+    }
+});
+
+it('makes no code from a request that carries the measurement choice the browser has just changed', function () {
+    offerInstalling();
+    $this->withHeader('User-Agent', IPHONE_SAFARI)->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+
+    $this->withCredentials()->postJson('/cookies/measurement', ['measuring' => false])->assertNoContent();
+
+    // On its way while the switch was saved: it still carries measurement on.
+    app('cookie')->flushQueuedCookies();
+
+    expect($this->withCredentials()->postJson('/app/handover')->assertOk()->json('code'))->toBeNull()
+        ->and(AppHandover::query()->exists())->toBeFalse();
+
+    // Asked for with the choice the browser holds now, it is made — carrying it.
+    $code = $this->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off')->withCredentials()->postJson('/app/handover')->json('code');
+
+    expect($code)->not->toBeNull();
+
+    $this->defaultCookies = [];
+    $this->withHeader('User-Agent', IPHONE_APP);
+    $taken = startInstalledApp($code)->assertCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off');
+
+    expect($taken->getCookie((string) config('games.visitor_cookie.name'))->getExpiresTime())->toBe(0);
+
+    // The note outlives only a request on its way: a switch the browser never heard back about blocks no code for long.
+    $this->travel(RevokeAppHandoverAction::NOTE_SECONDS + 1)->seconds();
+    $this->defaultCookies = [];
+    $this->withHeader('User-Agent', IPHONE_SAFARI)->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+
+    expect($this->withCredentials()->postJson('/app/handover')->json('code'))->not->toBeNull();
+});
+
+it('keeps the app\'s own measurement opt-out when it takes a code made with measurement on', function () {
+    offerInstalling();
+    $this->withHeader('User-Agent', IPHONE_SAFARI)->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+    $code = $this->withCredentials()->postJson('/app/handover')->json('code');
+
+    $this->defaultCookies = [];
+    $this->withHeader('User-Agent', IPHONE_APP)->withCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off');
+    $taken = startInstalledApp($code)->assertCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+
+    // The token for the app's session alone, as a browser that turned measurement off keeps it.
+    expect($taken->getCookie((string) config('games.visitor_cookie.name'))->getExpiresTime())->toBe(0);
+});
+
+it('offers to install the site only with a moment to offer it at, leaving the browser\'s own Install alone otherwise', function () {
+    offerInstalling();
+    PushSetting::query()->findOrFail(1)->forceFill(['ask_moments' => []])->save();
+    Cache::flush();
+
+    expect(PushSetting::installingFor(null))->toBeNull();
+
+    $this->get('/about')->assertOk()->assertDontSee('data-testid="app-install"', false);
+});
+
+it('records no open for an account being deleted, and none stays for a purged account', function () {
+    $deleted = User::factory()->create();
+    app(AnonymizeUserAccountAction::class)->execute($deleted);
+
+    expect(app(RecordAppOpenAction::class)->handle((int) $deleted->id, null, InstallPlatform::Iphone, CarbonImmutable::now()))->toBeFalse()
+        ->and(app(RecordAppOpenAction::class)->handle(999999, null, InstallPlatform::Iphone, CarbonImmutable::now()))->toBeFalse()
+        ->and(AppOpen::query()->exists())->toBeFalse();
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-01 10:00:00'));
+    $unconfirmed = User::factory()->unverified()->create();
+
+    expect(app(RecordAppOpenAction::class)->handle((int) $unconfirmed->id, null, InstallPlatform::Iphone, CarbonImmutable::now()))->toBeTrue();
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00'));
+
+    expect(app(PurgeUnconfirmedAccountAction::class)->handle((int) $unconfirmed->id, UnconfirmedAccountsQuery::cutoff()))->toBe(UnconfirmedAccountPurgeOutcome::Purged)
+        ->and(AppOpen::query()->exists())->toBeFalse();
 });

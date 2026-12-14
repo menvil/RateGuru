@@ -29,6 +29,9 @@ return new class extends Migration
             $table->char('code_hash', 64)->unique();
             // The kind of Apple device it was made on — phone, or tablet and Mac — which alone may take it.
             $table->string('device', 8);
+            // The SHA-256 of the visitor token it carries, if any: a change of that browser's measurement takes back
+            // every code carrying the token, whichever session asked for it.
+            $table->char('browser_hash', 64)->nullable()->index();
             $table->text('payload');
             $table->timestamp('expires_at');
             $table->timestamp('used_at')->nullable();

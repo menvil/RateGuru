@@ -26,6 +26,8 @@
                 body: JSON.stringify({ measuring: wanted }),
             }).then((response) => {
                 if (! response.ok) { throw new Error(response.status); }
+                {{-- The installed app tells today's open again once it may be measured (resources/js/push.js). --}}
+                window.dispatchEvent(new CustomEvent('rg:measurement-changed', { detail: { measuring: wanted } }));
             }).catch(() => {
                 this.measuring = ! wanted;
                 this.failed = true;

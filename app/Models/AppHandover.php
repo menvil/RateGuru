@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int $id
  * @property string $code_hash
  * @property string $device phone, or tablet (an iPad, or a Mac)
+ * @property string|null $browser_hash the SHA-256 of the visitor token it carries
  * @property array{visitor: string|null, measurement: string|null, notice: string|null, locale: string|null} $payload
  * @property CarbonImmutable $expires_at
  * @property CarbonImmutable|null $used_at

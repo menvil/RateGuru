@@ -288,7 +288,8 @@ one of the two shows on a page — the asking window first. It is offered:
   devices) or On — and on the kinds of device chosen: Android, iPhone and
   iPad, computers (Growth → Notifications, Asking; `SaveAppInstallingAction`,
   `PushSetting::installingFor`, read from the same cache as the asking
-  window);
+  window), and with at least one moment chosen: without one the offer could
+  never show, and Chrome's own Install is left alone;
 - never in the app itself, never to someone who has it, never in the quiet
   days after Not now, nor the day after it was shown and left;
 - on an iPhone the asking window already asks about, never: it asks to add
@@ -308,8 +309,12 @@ then installed or cancelled.
 (`POST /app/opens`, `RecordAppOpenAction`) and on which kind of device, as
 its script tells it — the server can't, an iPad reading as a Mac. That
 writes one row in `app_opens` per person per day per kind of device — the
-account's, else the browser's — and nothing for a browser that doesn't let
-the site measure. A person with an open on this kind of device in the last
+account's, under its lock so an account being deleted gets none, else the
+browser's — and nothing for a browser that doesn't let the site measure. The
+answer says whether the site has the day's open and whether the browser
+lets it measure: the script keeps the day only once the site has it, and
+tells it again on the next page, or, with measurement off, once it is turned
+back on. A person with an open on this kind of device in the last
 90 days has the app here (`AppInstallQuery`, `GET /app/installed`): an app
 on a computer is no app on a phone. The offer asks before it shows, and stays
 quiet for the quiet days when the answer is yes. The opens also count how
@@ -328,11 +333,21 @@ a hand-over code (`POST /app/handover`, `IssueAppHandoverAction`):
 - it is made only for a browser on an Apple device, and remembers the kind —
   a phone, or a tablet: an iPad's Safari calls itself a Mac, and its Home
   Screen app may say either;
-- a change of the browser's cookie choices takes it back, since the choices
-  it carries are no longer the browser's (`RevokeAppHandoverAction`).
+- a change of the browser's measurement switch takes it back, since the
+  choice it carries is no longer the browser's (`RevokeAppHandoverAction`):
+  every code carrying the browser's visitor token — `app_handovers` knows it
+  by the token's hash — and every code the session asked for. The switch
+  notes, for two minutes, which way it went under that hash before the codes
+  go, and a code made after reads it and goes if it carries the other choice:
+  a request on its way while the switch was saved carries no stale choice
+  either. The page asks for the code before it records the step, since a
+  request beside it would save the session without it. A code with no visitor token links the app to nothing in
+  Safari; at worst its app starts with the choices of a moment before.
+- the cookie notice is carried as it was when the code was made: seen after
+  that, it shows once more in the app.
 
-The session keeps the code for its half hour, so every page the browser draws
-meanwhile names the manifest with it, and the page that asked swaps its own
+The session keeps its codes for their half hour, so every page the browser
+draws meanwhile names the manifest with the latest, and the page that asked swaps its own
 link at once; the manifest puts the code in the app's start address. On the
 app's first start, the start address draws a page (`ReceiveAppHandover`)
 that hands the code in (`POST /app/handover/take`,
@@ -355,7 +370,9 @@ nor a browser that has a token of its own, a computer or another kind of
 phone; another iPhone's Home Screen app it was deliberately started with,
 within the half hour, could. What it gives is a guest's place, never a sign-in. A code that is
 spent, out of time, unknown or for another kind of device only goes on
-without it; signing in brings an account along anyway. Whether Safari reads the swapped manifest is for a
+without it; signing in brings an account along anyway. Measurement off on
+either side — in Safari, or in the app before it held a token — gives the
+token for the app's session alone. Whether Safari reads the swapped manifest is for a
 real iPhone to show.
 
 ## The daily push

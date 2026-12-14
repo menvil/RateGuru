@@ -10,7 +10,8 @@ use Illuminate\Contracts\Session\Session;
  * A hand-over code (docs/architecture/push.md, "Installing the app"): 128
  * random bits, base64url — 22 characters — kept only as their hash in the
  * database, and in the session of the browser it was made for while it is
- * fresh, so every page that browser draws names the manifest with it.
+ * fresh, so every page that browser draws names the manifest with the latest,
+ * and a change of its cookie choices finds every one it asked for.
  */
 final class AppHandoverCode
 {
@@ -18,22 +19,30 @@ final class AppHandoverCode
 
     public static function remember(Session $session, string $code, CarbonImmutable $now): void
     {
-        $session->put(self::SESSION_KEY, ['code' => $code, 'until' => $now->addMinutes(AppHandover::MINUTES)->getTimestamp()]);
+        $session->put(self::SESSION_KEY, [...self::entries($session, $now), ['code' => $code, 'until' => $now->addMinutes(AppHandover::MINUTES)->getTimestamp()]]);
     }
 
-    /** The browser's own fresh code, for its pages' manifest link; none once it ran out. */
     public static function forget(Session $session): void
     {
         $session->forget(self::SESSION_KEY);
     }
 
+    /** The browser's latest fresh code, for its pages' manifest link; none once they all ran out. */
     public static function current(Session $session, CarbonImmutable $now): ?string
     {
-        $kept = $session->get(self::SESSION_KEY);
+        $fresh = self::fresh($session, $now);
 
-        return is_array($kept) && is_string($kept['code'] ?? null) && is_int($kept['until'] ?? null) && $kept['until'] > $now->getTimestamp() && self::looksValid($kept['code'])
-            ? $kept['code']
-            : null;
+        return $fresh === [] ? null : $fresh[array_key_last($fresh)];
+    }
+
+    /**
+     * Every code this session asked for that is still fresh, the latest last.
+     *
+     * @return list<string>
+     */
+    public static function fresh(Session $session, CarbonImmutable $now): array
+    {
+        return array_map(fn (array $entry): string => $entry['code'], self::entries($session, $now));
     }
 
     /**
@@ -66,5 +75,26 @@ final class AppHandoverCode
     public static function hash(string $code): string
     {
         return hash('sha256', $code);
+    }
+
+    /** Where the way a browser's measurement switch last went is noted, for a request on its way meanwhile (RevokeAppHandoverAction). */
+    public static function choiceKey(string $browserHash): string
+    {
+        return 'app-handover:choice:'.$browserHash;
+    }
+
+    /** @return list<array{code: string, until: int}> */
+    private static function entries(Session $session, CarbonImmutable $now): array
+    {
+        $kept = $session->get(self::SESSION_KEY);
+        $entries = [];
+
+        foreach (is_array($kept) ? $kept : [] as $entry) {
+            if (is_array($entry) && is_string($entry['code'] ?? null) && is_int($entry['until'] ?? null) && $entry['until'] > $now->getTimestamp() && self::looksValid($entry['code'])) {
+                $entries[] = ['code' => $entry['code'], 'until' => $entry['until']];
+            }
+        }
+
+        return $entries;
     }
 }

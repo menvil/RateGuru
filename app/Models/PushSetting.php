@@ -125,16 +125,18 @@ class PushSetting extends Model
 
     /**
      * What a page needs to offer this person to install the site, or null
-     * when it isn't offered (docs/architecture/push.md, "Installing the
-     * app"): the devices it is offered on, the moments, and the quiet days
-     * after "Not now" — the asking window's. From the same cache.
+     * when it isn't offered — nor with no moment to offer it at
+     * (docs/architecture/push.md, "Installing the app"): the devices it is
+     * offered on, the moments, and the quiet days after "Not now" — the
+     * asking window's. From the same cache.
      *
      * @return array{platforms: list<string>, moments: list<string>, againDays: int}|null
      */
     public static function installingFor(?User $user): ?array
     {
         $offer = self::offer();
-        $offered = self::reaches($offer['installMode'], $user) && $offer['installPlatforms'] !== [];
+        // Without a moment the offer never shows, and a browser's own Install must not be held back for it.
+        $offered = self::reaches($offer['installMode'], $user) && $offer['installPlatforms'] !== [] && $offer['moments'] !== [];
 
         return $offered ? ['platforms' => $offer['installPlatforms'], 'moments' => $offer['moments'], 'againDays' => $offer['againDays']] : null;
     }

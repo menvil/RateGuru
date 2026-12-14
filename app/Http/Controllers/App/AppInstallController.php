@@ -19,7 +19,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\Response;
 
 /**
  * What the site's script says and asks about installing it
@@ -69,14 +68,18 @@ final class AppInstallController extends Controller
         return $payload === null ? $onward : AppHandoverCookies::onto($onward, $request, $payload);
     }
 
-    public function opened(AppPlatformRequest $request, RecordAppOpenAction $record): Response
+    /**
+     * Whether the site has today's open, and whether this browser lets it
+     * measure: a page tells an open the site didn't keep again on its next
+     * page, or, with measurement off, once it is turned back on.
+     */
+    public function opened(AppPlatformRequest $request, RecordAppOpenAction $record): JsonResponse
     {
         $user = $request->user();
+        $measured = ! MeasurementChoice::isOff($request);
+        $recorded = $measured
+            && $record->handle($user instanceof User ? (int) $user->id : null, (new GameVisitorResolver($request))->browserHash(), $request->platform(), CarbonImmutable::now());
 
-        if (! MeasurementChoice::isOff($request)) {
-            $record->handle($user instanceof User ? (int) $user->id : null, (new GameVisitorResolver($request))->browserHash(), $request->platform(), CarbonImmutable::now());
-        }
-
-        return response()->noContent();
+        return response()->json(['recorded' => $recorded, 'measured' => $measured]);
     }
 }

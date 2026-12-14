@@ -6,24 +6,40 @@ use App\Models\AppHandover;
 use App\Support\Push\AppHandoverCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Support\Facades\Cache;
 
 /**
- * Takes back the hand-over code this session made (docs/architecture/push.md,
- * "Installing the app"), once the browser's cookie choices change: the
- * choices the code carries are no longer the browser's. A Home Screen app
- * added with it meanwhile starts as a browser of its own.
+ * Takes back the hand-over codes made for this browser
+ * (docs/architecture/push.md, "Installing the app") once its measurement
+ * switch changes: the choice they carry is no longer the browser's. Every
+ * code carrying its visitor token goes, whichever session asked for it, and
+ * every code this session asked for. A Home Screen app added with one
+ * meanwhile starts as a browser of its own.
  */
 final class RevokeAppHandoverAction
 {
-    public function handle(Session $session, CarbonImmutable $now): void
-    {
-        $code = AppHandoverCode::current($session, $now);
+    /**
+     * How long the switch's choice is noted: longer than a request already on its way can take, and short, since a
+     * note a browser never got the answer to — or one made in the Home Screen app sharing the token — refuses its
+     * codes meanwhile.
+     */
+    public const int NOTE_SECONDS = 120;
 
-        if ($code === null) {
-            return;
+    public function handle(Session $session, ?string $browserHash, bool $measuring, CarbonImmutable $now): void
+    {
+        if ($browserHash !== null) {
+            // Noted before the codes go: a code asked for with the old choice, on its way meanwhile, finds the new one
+            // once it is made and goes too (IssueAppHandoverAction).
+            Cache::put(AppHandoverCode::choiceKey($browserHash), $measuring ? 'on' : 'off', $now->addSeconds(self::NOTE_SECONDS));
+            AppHandover::query()->where('browser_hash', $browserHash)->delete();
         }
 
-        AppHandover::query()->where('code_hash', AppHandoverCode::hash($code))->delete();
+        $codes = AppHandoverCode::fresh($session, $now);
+
+        if ($codes !== []) {
+            AppHandover::query()->whereIn('code_hash', array_map(AppHandoverCode::hash(...), $codes))->delete();
+        }
+
         AppHandoverCode::forget($session);
     }
 }
