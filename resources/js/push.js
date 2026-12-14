@@ -316,10 +316,15 @@ const quietFor = (milliseconds) => store(QUIET_KEY, String(Date.now() + millisec
 const RESULT = '[data-testid="game-step-full_result"]:not([data-result-locked])'
 const DUEL_WON = '[data-duel-phase="won"], [data-duel-phase="champion"]'
 
-// A visit's votes, counted once whichever offers watch them: each watcher is told the count.
+// A visit's votes, counted once whichever offers watch them: each watcher is told the count. Counted only where the
+// site may ask or offer to install — where neither window is drawn, nothing is kept.
 const voteWatchers = new Set()
 
 window.addEventListener('post-voted', () => {
+    if (document.querySelector('[data-testid="push-ask"], [data-testid="app-install"]') === null) {
+        return
+    }
+
     const votes = Number(stored(VOTES_KEY, 'sessionStorage') ?? 0) + 1
 
     store(VOTES_KEY, String(votes), 'sessionStorage')

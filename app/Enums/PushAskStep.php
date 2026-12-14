@@ -22,6 +22,6 @@ enum PushAskStep: string
     case Allowed = 'allowed';
     // The browser asked and its person blocked notifications, or cancelled the install.
     case Blocked = 'blocked';
-    // Notify me, and the browser answered nothing: its question closed, or never shown — Chrome's quiet mode.
+    // Notify me, and the browser answered nothing: its question closed or never shown (Chrome's quiet mode, say).
     case NoAnswer = 'no_answer';
 }

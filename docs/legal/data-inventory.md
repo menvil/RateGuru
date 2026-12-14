@@ -189,13 +189,18 @@ one, the line says so.
 
 ## Notifications and the installed app
 
-`docs/architecture/push.md`; nothing is kept while both switches are off.
+`docs/architecture/push.md`. While notifications are Off nothing is
+subscribed, no one is asked about notifications, and nothing is sent but an
+administrator's test to their own devices; while installing is Off no one is
+offered the app, and while both are Off no hand-over code is made either; subscriptions made before stay until their keeping below
+ends, and the installed app's daily opens are counted whenever measurement is
+on, whatever the switches.
 
 - **A browser's notifications** (`push_subscriptions`, only once the visitor
   turned them on in the browser's own question): the push service's address
-  (encrypted, with its hash), the browser's public key and auth secret (to
-  encrypt each push), the member it is tied to while signed in, the browser
-  hash while measurement is on, the language, time zone, kind of device and
+  (encrypted, with its hash), the browser's public key and its auth secret
+  (encrypted) to encrypt each push, the member it is tied to while signed
+  in, the browser hash while measurement is on, the language, time zone, kind of device and
   browser, whether it is the installed app, the kinds turned off and a pause,
   the run of pushes left unopened, and when it was last seen and last sent
   to. Kept while it works; ended when the visitor turns it off, the push
@@ -262,8 +267,8 @@ one, the line says so.
 | `rg_measurement` | measurement turned off on the Cookies page | 1 year | first, HttpOnly, encrypted |
 | localStorage `rg.push.seen` | the day the browser last told the site its notifications still work | persistent | first, only with notifications on |
 | localStorage `rg.push.first-day`, `rg.push.quiet-until`, `rg.install.quiet-until` | the first visit's day, and until when the notifications window and the offer to install stay quiet after being closed | persistent | first, only while the site asks or offers |
-| sessionStorage `rg.push.votes` | votes cast in the tab, for the moment to ask | until the tab closes | first, only while the site asks |
-| localStorage `rg.app.installed`, `rg.app.opened` | the site is installed as an app here, and the day the app last said it was opened | persistent | first, only while the site offers to install |
+| sessionStorage `rg.push.votes` | votes cast in the tab, for the moment to ask or offer | until the tab closes | first, only while the site asks or offers |
+| localStorage `rg.app.installed`, `rg.app.opened` | the site is installed as an app here, and the day the app last said it was opened | persistent | first, once the site is installed here |
 | Service worker `/sw.js` and its cache `rg-push` | shows notifications; the cache holds only a subscription renewal waiting to be told to the site, never a page | as the browser keeps them | first, registered when notifications are turned on |
 | localStorage `rateguru.theme.preference` | light, dark or system theme | persistent | first |
 | localStorage `filament:*` | the admin panel's own layout (staff) | persistent | first |

@@ -45,7 +45,8 @@ final class PurgePushRecordsAction
 
         do {
             $ids = (clone $query)->orderBy('id')->limit(1000)->pluck('id')->all();
-            $deleted += $ids === [] ? 0 : $query->getModel()->newQuery()->whereKey($ids)->delete();
+            // Deleted under the same conditions: a row that changed since it was read — a subscription brought back — stays.
+            $deleted += $ids === [] ? 0 : (clone $query)->whereKey($ids)->delete();
         } while ($ids !== []);
 
         return $deleted;

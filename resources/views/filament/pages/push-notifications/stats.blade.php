@@ -51,9 +51,13 @@
         <div class="rg-admin-toolbar">
             <span class="rg-admin-label">{{ $asks['label'] }}</span>
             <span class="rg-admin-toolbar__count">
-                {{ $percent($asks['total']['allowed'], $asks['total']['shown']) }} of those shown said yes
-                @if ($offer === 'push' && $asks['total']['accepted'] > 0)
-                    · {{ $percent($asks['total']['no_answer'], $asks['total']['accepted']) }} of Notify me got no answer from the browser — Chrome’s quiet mode
+                {{-- Yes is the window's own yes: its main button, or Show me how where the browser has no question of its own. --}}
+                {{ $percent($asks['total']['accepted'] + $asks['total']['how_to'], $asks['total']['shown']) }} of those shown said yes
+                @if ($asks['total']['accepted'] > 0)
+                    · {{ $percent($asks['total']['allowed'], $asks['total']['accepted']) }} of {{ $offer === 'push' ? 'Notify me' : 'Install' }} then {{ $offer === 'push' ? 'allowed by the browser' : 'installed' }}
+                    @if ($offer === 'push')
+                        · {{ $percent($asks['total']['no_answer'], $asks['total']['accepted']) }} got no answer from the browser
+                    @endif
                 @endif
             </span>
         </div>
@@ -102,7 +106,7 @@
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ number_format($counts['sent']) }}</div>
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ number_format($counts['shown']) }}</div>
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ number_format($counts['opened']) }}</div>
-                    <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ $percent($counts['opened'], $counts['sent']) }}</div>
+                    <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ $percent($counts['openedSent'], $counts['sent']) }}</div>
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ number_format($counts['waiting']) }}</div>
                     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ number_format($counts['dropped']) }}</div>
                 </div>

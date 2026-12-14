@@ -280,8 +280,9 @@ that offer):
 
 1. **Shown**, then Notify me, Not now or Show me how.
 2. After Notify me, what the browser answered: **Allowed**, **Blocked** or
-   **No answer**. No answer means its question closed, or was never shown at
-   all — Chrome's quiet mode.
+   **No answer**. No answer means its question closed, or was never shown
+   at all — Chrome's quiet mode is one cause. A subscription that fails
+   after Allow is still Allowed: the answer is the browser's.
 
 ## Installing the app
 
@@ -720,8 +721,9 @@ up — is read in Analytics like any source's.
 - **Subscribed now** — devices with notifications on: members' and guests',
   in the installed app, by device and by language;
 - **the asking window and the install offer** — each step by moment, with
-  the share of those shown who said yes, and, for notifications, the share
-  of Notify me the browser never answered: Chrome's quiet mode;
+  the share of those shown who said yes (the main button, or Show me how),
+  the share of Notify me or Install the browser then allowed or installed,
+  and, for notifications, the share of Notify me the browser never answered;
 - **pushes** by kind — sent, shown, opened, opened of sent, waiting, and
   those that didn't go;
 - **the installed app** — the people who opened it and the days they did,

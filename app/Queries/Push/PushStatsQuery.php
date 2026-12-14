@@ -70,7 +70,7 @@ final class PushStatsQuery implements RawSqlPersistenceBoundary
      * Each kind of push queued since a moment, tests aside: how many, by
      * how far they got.
      *
-     * @return array<string, array{queued: int, waiting: int, sent: int, shown: int, opened: int, dropped: int}>
+     * @return array<string, array{queued: int, waiting: int, sent: int, shown: int, opened: int, openedSent: int, dropped: int}>
      */
     public function pushes(CarbonImmutable $since): array
     {
@@ -84,10 +84,15 @@ final class PushStatsQuery implements RawSqlPersistenceBoundary
             $kind = (string) $row->getRawOriginal('kind');
             $status = PushDeliveryStatus::tryFrom((string) $row->getRawOriginal('status'));
             $total = (int) $row->getAttribute('total');
-            $found[$kind] ??= ['queued' => 0, 'waiting' => 0, 'sent' => 0, 'shown' => 0, 'opened' => 0, 'dropped' => 0];
+            $found[$kind] ??= ['queued' => 0, 'waiting' => 0, 'sent' => 0, 'shown' => 0, 'opened' => 0, 'openedSent' => 0, 'dropped' => 0];
             $found[$kind]['queued'] += $total;
             $found[$kind]['shown'] += (int) $row->getAttribute('shown');
             $found[$kind]['opened'] += (int) $row->getAttribute('opened');
+
+            // The open rate's two sides from the same pushes: one opened before its sending was written back is not yet Sent.
+            if ($status === PushDeliveryStatus::Sent) {
+                $found[$kind]['openedSent'] += (int) $row->getAttribute('opened');
+            }
 
             match ($status) {
                 PushDeliveryStatus::Sent => $found[$kind]['sent'] += $total,

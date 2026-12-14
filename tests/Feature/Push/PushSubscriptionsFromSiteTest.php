@@ -805,3 +805,21 @@ it('deletes a device\'s subscription 400 days after it ended, and keeps every ot
     expect(app(PurgePushRecordsAction::class)->handle($now))->toBe(2)
         ->and(PushSubscription::query()->orderBy('id')->pluck('id')->all())->toBe([$recent->id, $quiet->id]);
 });
+
+it('keeps a subscription brought back between the purge reading it and deleting it', function () {
+    $now = CarbonImmutable::parse('2026-12-13 12:00', 'UTC');
+    $ended = PushSubscription::factory()->create(['gone_at' => $now->subDays(401), 'gone_reason' => PushGoneReason::Unsubscribed]);
+    $revived = false;
+
+    // Right after the purge reads which rows to delete, a renewal brings the subscription back.
+    DB::listen(function (QueryExecuted $query) use ($ended, &$revived): void {
+        if (! $revived && preg_match('/^select\W+(?:"|`)?id(?:"|`)?\W+from\W+push_subscriptions\b/i', $query->sql) === 1) {
+            $revived = true;
+            PushSubscription::query()->whereKey($ended->id)->update(['gone_at' => null, 'gone_reason' => null]);
+        }
+    });
+
+    expect(app(PurgePushRecordsAction::class)->handle($now))->toBe(0)
+        ->and($revived)->toBeTrue()
+        ->and(PushSubscription::query()->whereKey($ended->id)->exists())->toBeTrue();
+});

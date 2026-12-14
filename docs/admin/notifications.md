@@ -106,8 +106,9 @@ it off in the browser works as well.
 
 - the devices subscribed now;
 - what became of the asking window and the install offer at each moment —
-  the share that said yes, and how often Chrome's quiet mode swallowed the
-  browser's question;
+  the share that said yes, the share the browser then allowed or installed,
+  and how often the browser gave no answer to Notify me (its question closed,
+  or was never shown — Chrome's quiet mode is one cause);
 - each kind of notification: sent, shown, opened;
 - how many people opened the installed app.
 
