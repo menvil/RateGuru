@@ -1,0 +1,38 @@
+resources/views/filament/pages/site-texts/script.blade.php
+  s_7f3b20ddfe5511::t_14c7579e1c0ead 182
+app/Actions/Translations/MarkSiteTextReviewedAction.php
+  s_7f3b20ddfe5511::t_6eee4c815cb648 1-54,61,64-65
+  s_7f3b20ddfe5511::t_3a51eb78cb7a35 55-60,62-63
+app/Queries/Translations/SiteTextReviewsQuery.php
+  s_7f3b20ddfe5511::t_db06079328a8ca 1-33
+app/Support/Translations/SiteText.php
+  s_7f3b20ddfe5511::t_ccaed5c70b1947 59-67
+tests/Feature/I18n/SiteTextReviewTest.php
+  s_7f3b20ddfe5511::t_7424bb1f32a0a7 1-109
+tests/Browser/AdminSiteTextsBrowserTest.php
+  s_7f3b20ddfe5511::t_eef22f39130256 166-190
+database/migrations/2026_12_14_230000_create_site_text_reviews_table.php
+  s_7f3b20ddfe5511::t_498c873df4edbf 1-42
+app/Models/SiteTextReview.php
+  s_7f3b20ddfe5511::t_eadad7b6818377 1-21,23-41
+app/Exceptions/Translations/CannotReviewSiteTextException.php
+  s_7f3b20ddfe5511::t_5725e9a5f33569 1-52
+app/Support/Translations/SiteTextReviewStatus.php
+  s_7f3b20ddfe5511::t_0a5944e5b6d35c 1-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a34f7e72adcdd3bd89d63fd30a851e42cca7bb9a",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
