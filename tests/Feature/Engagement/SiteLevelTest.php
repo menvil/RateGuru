@@ -4,7 +4,7 @@ use App\Actions\Engagement\EvaluateEngagementAction;
 use App\Enums\CommentStatus;
 use App\Enums\EngagementSignal;
 use App\Livewire\Account\GuruJourneyPage;
-use App\Livewire\Engagement\LevelMoment;
+use App\Livewire\Engagement\EngagementMoment;
 use App\Livewire\Notifications\NotificationBell;
 use App\Livewire\Settings\LevelVisibilityForm;
 use App\Models\Comment;
@@ -126,7 +126,7 @@ it('shows a new level moment once, and marks its notice read when closed', funct
     allowEngagementOnSite();
     $this->member->notify(new LevelReachedNotification(4));
 
-    Livewire::actingAs($this->member)->test(LevelMoment::class)
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)
         ->call('claim')
         ->assertSee('New level!')
         ->assertSee('You are now level 4 · Connoisseur.')
@@ -135,7 +135,7 @@ it('shows a new level moment once, and marks its notice read when closed', funct
 
     expect($this->member->unreadNotifications()->count())->toBe(0);
 
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertDontSee('New level!');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertDontSee('New level!');
 });
 
 it('shows a new level moment on the next page alone, closed or not, and never a level below the member’s now', function () {
@@ -143,28 +143,28 @@ it('shows a new level moment on the next page alone, closed or not, and never a 
     $this->member->notify(new LevelReachedNotification(4));
 
     // Fetched ahead and never shown: nothing read.
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertDontSee('New level!');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertDontSee('New level!');
 
     expect($this->member->unreadNotifications()->count())->toBe(1);
 
     // Two devices at once: the one that claims it shows it, the other nothing.
-    $first = Livewire::actingAs($this->member)->test(LevelMoment::class);
-    $second = Livewire::actingAs($this->member)->test(LevelMoment::class);
+    $first = Livewire::actingAs($this->member)->test(EngagementMoment::class);
+    $second = Livewire::actingAs($this->member)->test(EngagementMoment::class);
     $first->call('claim')->assertSee('New level!')->assertDispatched('engagement-notices-read');
     // The other draws its bell again all the same: the notice it counted unread is read now.
     $second->call('claim')->assertDontSee('New level!')->assertDispatched('engagement-notices-read');
     // Not closed: the page after says nothing again.
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->call('claim')->assertDontSee('New level!');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->call('claim')->assertDontSee('New level!');
 
     // A notice of level 3 left unread while level 5 was read in the bell: no step back — and a page fetched ahead
     // reads nothing of it either.
     EngagementProfile::query()->updateOrCreate(['user_id' => $this->member->id], ['xp' => 0, 'level' => 5]);
     $this->member->notify(new LevelReachedNotification(3));
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->assertNotDispatched('engagement-notices-read');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertNotDispatched('engagement-notices-read');
 
     expect($this->member->unreadNotifications()->count())->toBe(1);
 
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->call('claim')->assertDontSee('New level!');
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->call('claim')->assertDontSee('New level!');
 
     expect($this->member->unreadNotifications()->count())->toBe(0);
 });
@@ -191,7 +191,7 @@ it('shows the highest of two new levels once, and closing it reads both', functi
     $this->member->notify(new LevelReachedNotification(3));
     $this->member->notify(new LevelReachedNotification(4));
 
-    Livewire::actingAs($this->member)->test(LevelMoment::class)
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)
         ->call('claim')
         ->assertSee('You are now level 4 · Connoisseur.')
         ->call('seen');
@@ -257,7 +257,7 @@ it('stops an open journey once Engagement is switched off', function () {
 it('shows the level reached between the page being read and shown, the highest, and reads the lower with it', function () {
     allowEngagementOnSite();
     $this->member->notify(new LevelReachedNotification(3));
-    $page = Livewire::actingAs($this->member)->test(LevelMoment::class);
+    $page = Livewire::actingAs($this->member)->test(EngagementMoment::class);
 
     // Level 4 comes before the page is shown.
     $this->member->notify(new LevelReachedNotification(4));
@@ -273,8 +273,8 @@ it('draws the bell again when another device claimed the moment as this page was
     // This page's bell, drawn first, counts the notice unread.
     $bell = Livewire::actingAs($this->member)->test(NotificationBell::class)->assertSeeHtml('data-testid="notification-unread-count"');
     // Another device claims it before this page's moment is drawn.
-    Livewire::actingAs($this->member)->test(LevelMoment::class)->call('claim');
-    $moment = Livewire::actingAs($this->member)->test(LevelMoment::class)->assertSet('due', true);
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->call('claim');
+    $moment = Livewire::actingAs($this->member)->test(EngagementMoment::class)->assertSet('due', true);
 
     $moment->call('claim')->assertDontSee('New level!')->assertDispatched('engagement-notices-read');
     // The bell, told, counts it read.

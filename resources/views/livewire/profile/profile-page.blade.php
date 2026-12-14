@@ -123,6 +123,16 @@
             </button>
             @endif
 
+            @if($this->offersMedalsTab)
+                <button
+                    wire:click="setTab('medals')"
+                    data-testid="profile-tab-medals"
+                    class="shrink-0 border-b-2 px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none {{ $tab === 'medals' ? 'border-rg-accent text-rg-accent' : 'border-transparent text-rg-muted hover:text-rg-text' }}"
+                >
+                    {{ __('engagement.medals.title') }}
+                </button>
+            @endif
+
             @if($this->offersSavedTab)
                 <button
                     wire:click="setTab('saved')"
@@ -213,6 +223,42 @@
                     @endif
                 </div>
 
+            @elseif($tab === 'medals' && $this->offersMedalsTab)
+                <div data-testid="profile-medals-tab" class="space-y-6">
+                    @foreach($this->medalShowcase as $collection)
+                        <section aria-label="{{ $collection['name'] }}">
+                            <div class="mb-3 flex items-baseline justify-between gap-3">
+                                <h2 class="text-base font-semibold text-rg-text">{{ $collection['name'] }}</h2>
+                                <p class="text-xs text-rg-muted">{{ __('engagement.medals.earned_of', ['earned' => $collection['earned'], 'total' => $collection['total']]) }}</p>
+                            </div>
+                            <ul class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                                @foreach($collection['medals'] as $medal)
+                                    <li data-testid="profile-medal" @class(['opacity-60' => ! $medal['earned'] && ! $medal['silhouette']])>
+                                        @php
+                                            $label = $medal['silhouette'] ? __('engagement.medals.hidden') : $medal['name'];
+                                        @endphp
+                                        @if($medal['silhouette'])
+                                            <div class="flex h-full flex-col items-center gap-2 rounded-xl border border-rg-border bg-rg-card p-3 text-center">
+                                                @include('engagement.medal-art', ['art' => null, 'tier' => 0, 'size' => 56, 'alt' => $label, 'silhouette' => true])
+                                                <p class="text-xs font-semibold text-rg-text2">{{ $label }}</p>
+                                                <p class="text-[11px] text-rg-muted">{{ __('engagement.medals.hidden_hint') }}</p>
+                                            </div>
+                                        @else
+                                            <a @if($medal['linked']) href="{{ route('medals.show', $medal['key']) }}" wire:navigate @endif class="flex h-full flex-col items-center gap-2 rounded-xl border border-rg-border bg-rg-card p-3 text-center {{ $medal['linked'] ? 'hover:bg-rg-card2' : '' }}">
+                                                @include('engagement.medal-art', ['art' => $medal['art'], 'tier' => $medal['tier'], 'size' => 56, 'alt' => $label, 'grey' => ! $medal['earned']])
+                                                <p class="text-xs font-semibold text-rg-text">{{ $label }}</p>
+                                                <p class="text-[11px] text-rg-muted">
+                                                    {{ $medal['earned'] ? ($medal['tierName'] ?? __('engagement.medals.earned')) : __('engagement.medals.not_yet') }}
+                                                    · {{ __('engagement.medals.rarity_short', ['share' => $medal['rarity']]) }}
+                                                </p>
+                                            </a>
+                                        @endif
+                                    </li>
+                                @endforeach
+                            </ul>
+                        </section>
+                    @endforeach
+                </div>
             @elseif($tab === 'saved' && $this->isOwner)
                 <div data-testid="profile-saved-tab">
                     @if($this->savedPosts?->isEmpty())

@@ -7,14 +7,17 @@ use App\Models\EngagementFact;
 use App\Models\User;
 use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\SiteLevels;
+use App\Support\Engagement\SiteMedals;
 use App\Support\View\AppLayoutData;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Livewire\Component;
 
 /**
  * My Guru Journey (docs/architecture/engagement.md, "On the site"): the
  * member's own level and XP, how far they are towards the next level, their
- * active days and the games they have played. Theirs alone; there only while
+ * active days and the games they have played, and the medals they are
+ * closest to. Theirs alone; there only while
  * Engagement is on the site.
  */
 final class GuruJourneyPage extends Component
@@ -31,6 +34,7 @@ final class GuruJourneyPage extends Component
             'level' => $levels->of($user->engagementProfile),
             'activeDays' => $count(EngagementSignal::DayActive),
             'gamesPlayed' => $count(EngagementSignal::GameCompleted),
+            'next' => app(SiteMedals::class)->nextFor($user, CarbonImmutable::now()),
         ])->layout('layouts.app', app(AppLayoutData::class)->toArray())->title(__('engagement.journey.title'));
     }
 }

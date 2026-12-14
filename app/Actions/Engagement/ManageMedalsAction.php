@@ -13,9 +13,12 @@ use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
+use App\Notifications\MedalEarnedNotification;
+use App\Notifications\MedalsSummaryNotification;
 use App\Support\Engagement\EngagementDay;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 
@@ -69,7 +72,9 @@ final class ManageMedalsAction
 
         return EngagementMedal::query()->create([
             'key' => $key,
-            'collection_id' => EngagementCollection::query()->where('key', 'special')->value('id'),
+            // In Special, or the first collection where Special is gone: a medal is always in one.
+            'collection_id' => EngagementCollection::query()->where('key', 'special')->value('id')
+                ?? EngagementCollection::query()->orderBy('position')->orderBy('id')->value('id'),
             'name' => 'New medal',
             'type' => EngagementMedal::ONCE,
             'status' => EngagementMedal::DRAFT,
@@ -135,8 +140,53 @@ final class ManageMedalsAction
             EngagementFact::query()->where('user_id', $current->user_id)->where('signal', EngagementSignal::MedalEarned->value)
                 ->where('subject', AwardMedalsAction::subject($current->medal, $current->tier, $current->period)->key)->delete();
 
+            $this->forgetNotices($current);
+
             EvaluateEngagementJob::dispatch((int) $current->user_id)->afterCommit();
         });
+    }
+
+    /**
+     * A medal taken back leaves the bell, read or not: it never says, nor links to, a medal the member no longer has.
+     * Its own notice goes — that week's or month's only, for a medal given again each one — and a summary tells of
+     * it while the member has it at all: with none of it left, it is left out of each, and a summary left with
+     * nothing goes.
+     *
+     * The member's notices are held, in the order the moment holds them, before they are read: a summary another
+     * medal was taken out of meanwhile is read as it is then, so neither writes back what the other took out.
+     */
+    private function forgetNotices(EngagementMedalAward $award): void
+    {
+        $medalId = (int) $award->medal_id;
+        $notices = DatabaseNotification::query()->where('notifiable_type', $award->user()->getRelated()->getMorphClass())->where('notifiable_id', $award->user_id)
+            ->whereIn('type', [MedalEarnedNotification::class, MedalsSummaryNotification::class])->orderBy('id')->lockForUpdate()->get();
+        $gone = $notices->where('type', MedalEarnedNotification::class)
+            ->filter(fn (DatabaseNotification $notice): bool => (int) ($notice->data['medal_id'] ?? 0) === $medalId
+                && (int) ($notice->data['tier'] ?? 0) === (int) $award->tier
+                && (string) ($notice->data['period'] ?? '') === $award->period)
+            ->modelKeys();
+
+        if (EngagementMedalAward::query()->where('user_id', $award->user_id)->where('medal_id', $medalId)->whereNull('revoked_at')->doesntExist()) {
+            foreach ($notices->where('type', MedalsSummaryNotification::class) as $summary) {
+                $medals = array_map(intval(...), (array) ($summary->data['medals'] ?? []));
+
+                if (! in_array($medalId, $medals, true)) {
+                    continue;
+                }
+
+                $left = array_values(array_diff($medals, [$medalId]));
+
+                if ($left === []) {
+                    $gone[] = $summary->getKey();
+
+                    continue;
+                }
+
+                $summary->forceFill(['data' => [...$summary->data, 'medals' => $left, 'count' => count($left), 'message_params' => ['count' => count($left)]]])->save();
+            }
+        }
+
+        DatabaseNotification::query()->whereKey($gone)->delete();
     }
 
     private static function ensureReason(string $reason): void

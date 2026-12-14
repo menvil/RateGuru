@@ -229,12 +229,32 @@ settings → Show Engagement on the site), off on every installation until an ad
   level, in its transaction, so a run that cannot write it reaches the level again — never for the levels a first
   count gives (the member had no profile before), nor for those a batch of history reaches (no fact of it from the
   last day: a backfill's, however many batches it takes), nor while Engagement is off. The site shows the highest
-  unread one over the next page alone (`LevelMoment`, not on a game's own page), claiming it as the page is shown
-  (`ClaimEngagementMomentAction`: its notices held in the order of their ids and read in one write, so two claims at
-  once wait for each other and none is lost half claimed) — never as a page is fetched ahead of a click, never on two
-  devices at once, never again from history — and drawing the bell again on every device that counted it unread; one
-  below the member's level now is let go without a word. The bell leaves level notices out while
-  Engagement is off.
+  unread one over the next page alone (`EngagementMoment`, which shows a medal's too; not on a game's own page),
+  claiming it as the page is shown (`ClaimEngagementMomentAction`: its notices held in the order of their ids and
+  read in one write, so two claims at once wait for each other and none is lost half claimed) — never as a page is
+  fetched ahead of a click, never on two devices at once, never again from history — and drawing the bell again on
+  every device that counted it unread; one below the member's level now is let go without a word. The bell leaves
+  Engagement's notices out while it is off.
+- **Medals on the site** (`SiteMedals`): a member's showcase, the profile's Medals tab — collection by collection
+  (their names Translation Center's, in its Medal Collections section, listed while Engagement is on), the medals
+  they have in colour at their highest tier, those they have not greyed, a hidden one not earned a silhouette, and how
+  rare each is; a medal's page (`/medals/{key}`, `MedalPage`) — how it is earned, each tier's threshold in place of
+  `{count}`, how rare, when the viewer earned it, who earned it recently (active members) — there for a medal switched
+  on, a hidden or archived one only for who has it, a draft for nobody; and on the journey, the medals a member is
+  closest to, by the first row of their condition (held five minutes a member, each read again as it is now). An
+  archived medal stays on its holders' profiles; a draft is on none.
+- **A medal earned** (`MedalEarnedNotification`) is told at once, after it commits, while Engagement is on — the
+  moment shows it, its picture and the highest tier one count gave. The medals given without a word — for what a member had already done when
+  a medal was switched on, or while Engagement was off — are told together (`MedalsSummaryNotification`,
+  `engagement:tell-medal-summaries` every ten minutes): one notice a member for all of theirs not told yet, once the
+  newest is five minutes old, so a run of medals switched on one after another, or the launch itself, is one notice.
+  A summary names its medals, a medal's tiers or weeks one of them, and is written with the awards marked told; it
+  leads, in the bell, to where the member's medals are under the name they have now. While a medal's history is being
+  read, a member its rule reaches first is given it as quietly — one run at a time, a run asked for again never handed
+  back to the one it replaced. Several summaries not read are one moment, each medal once however many of them name
+  it. A medal taken back takes its notice with it — that week's or month's alone, for a medal given again each one —
+  and leaves every summary once the member has none of it, a summary left with none going too; a moment never says
+  one, nor a medal back to a draft. The bell leaves every Engagement notice out while it is off.
 - **Members only:** the journey, its menu link, the moment and Show my level are a member's
   (`EngagementOnSite::isForMember()`); staff and a Persona have no level. Lists read the authors' levels through one
   scope (`withAuthorLevels()` on posts and comments), and the site's levels once a request (`SiteLevels`, scoped).
@@ -309,7 +329,8 @@ happens after, unless an administrator takes it back by hand.
 - **From history:** switching a medal on (`ManageMedalsAction::activate()`) gives it in the background to the
   members whose facts already earn it (`AwardMedalFromHistoryJob`, a few hundred members a run) — every member, where
   one with no fact of its signals meets it; after that, a member is looked at as a fact of theirs comes — marked
-  `history` and not told one by one. A run asked for again stops the one before at its next batch.
+  `history` and not told one by one. A run asked for again stops the one before at its next batch — even one whose
+  batch comes after the newer run is over, as the run last asked for is kept once it is.
 - **Given by hand only:** a medal with no condition is never given by the engine nor from history; an
   administrator gives it. Not a medal in tiers, which climbs a condition.
 - **Texts:** a medal's name and description are English; their translations (`name_translations`,
@@ -323,8 +344,9 @@ happens after, unless an administrator takes it back by hand.
   with those.
 - **Editing** (`SaveEngagementMedalAction`, from Engagement → Medals): a medal members have keeps its key and how it
   is given. Every save of an active one gives it from history in the background, so a save that changed nothing asks
-  again where asking failed before; nobody loses a medal. One whose condition reads a signal not recorded yet stays a
-  draft.
+  again where asking failed before — a save whose run the cache could not keep stays saved and says to save again,
+  no run sent and none taken as under way; nobody loses a medal. One whose condition reads a signal not recorded yet
+  stays a draft.
 - **By hand:** an administrator can give a member a medal, or a tier of one — a repeated one in the member's own
   week or month — and take one back, each with why, five characters at least. Never to staff, a Persona or a
   deleted account. Taken back, its fact goes and its XP with it, and its condition never gives it again.

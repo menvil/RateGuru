@@ -43,6 +43,7 @@ use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Engagement\ClaimGuestEngagementFactsOnSignIn;
 use App\Support\Engagement\RecordAccountFactsOnSignUp;
 use App\Support\Engagement\SiteLevels;
+use App\Support\Engagement\SiteMedals;
 use App\Support\Feed\FeedAddress;
 use App\Support\Feed\SyncContentModeOnSignIn;
 use App\Support\Games\Play\ClaimGameAttemptsOnSignIn;
@@ -122,6 +123,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(ProjectSettingsManager::class);
         // The site's levels read once a request, however many names by a nickname draw them.
         $this->app->scoped(SiteLevels::class);
+        // How rare each medal is, read once a request however many medals a page draws.
+        $this->app->scoped(SiteMedals::class);
         $this->app->scoped(ThemeManager::class);
         // Whether Analytics reads its own rows of the visits, decided once a request.
         $this->app->scoped(AnalyticsRollupGate::class);
