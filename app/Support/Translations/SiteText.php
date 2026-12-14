@@ -2,6 +2,8 @@
 
 namespace App\Support\Translations;
 
+use App\Support\Locale\PluralForms;
+
 /**
  * One line of the application's own text (lang/{locale}/*.php) in one
  * language: its key — the catalog, then the line's dotted key, as __() takes
@@ -11,8 +13,8 @@ namespace App\Support\Translations;
  * A line with a number is written as its forms joined by "|", in Laravel's
  * positional order; English having them is what makes a line plural, and
  * every language's text of it is read the same way. A form may carry a
- * Laravel range prefix ("{0}", "[2,*]"), which is how the line is matched,
- * not part of its text, so it is left out of the forms.
+ * Laravel condition ("{0}", "[2,*]"), which is how the form is chosen, not
+ * part of its text, so it is left out of the forms (PluralForms::text()).
  */
 final readonly class SiteText
 {
@@ -47,6 +49,12 @@ final readonly class SiteText
         return $this->translation === $this->english;
     }
 
+    /** Whether the language has no such line, so its visitors read the English (Laravel's fallback). */
+    public function isMissing(): bool
+    {
+        return $this->translation === null;
+    }
+
     /**
      * The :placeholders the English carries, which every language has to keep
      * as they are — the ones TranslationCatalogInspector holds them to.
@@ -70,9 +78,6 @@ final readonly class SiteText
             return [$line];
         }
 
-        return array_map(
-            fn (string $form): string => trim((string) preg_replace('/^\s*(\{\d+\}|\[[^\]]*\])\s*/', '', $form)),
-            explode('|', $line),
-        );
+        return array_map(fn (string $form): string => PluralForms::text($form), explode('|', $line));
     }
 }

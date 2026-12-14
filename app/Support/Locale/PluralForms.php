@@ -3,12 +3,18 @@
 namespace App\Support\Locale;
 
 /**
- * The plural forms of an installed language, named the way a translator needs
- * them: how many forms the language's rule has, in Laravel's positional order,
- * and a few of the numbers each form is chosen for — "1, 21, 31…" for the
- * first of Ukrainian's three. The rule is PluralSelector's, so Montenegrin's
- * is Serbian's as everywhere else; it is read by trying numbers, never written
- * out here to drift from what the site does. Pure: no config, no I/O.
+ * The plural forms of a line with a number, named the way a translator needs
+ * them: for each form, a few of the numbers that show it — "1, 21, 31…" for
+ * the first of Ukrainian's three.
+ *
+ * Which form a number shows is Laravel's to say, so it is asked, never worked
+ * out again here: a probe line — each form's condition ("{0}", "[2,*]") kept,
+ * its text replaced by a marker — goes through PluralSelector::choose(), the
+ * very call that picks a form for visitors, with Montenegrin's rule being
+ * Serbian's as everywhere else. So a condition wins over the rule, as it does
+ * on the site, and a line missing a form its language needs shows which
+ * numbers fall back to the first form, which is what visitors then read.
+ * Pure: no config, no I/O.
  */
 final class PluralForms
 {
@@ -18,57 +24,78 @@ final class PluralForms
     /** How many numbers name a form before the list is cut short. */
     private const int SHOWN = 3;
 
-    /** @var array<string, array<int, list<int>>> the numbers each form is chosen for, by language */
-    private array $numbers = [];
+    /** A form's condition as Laravel reads it (MessageSelector::stripConditions()). */
+    private const string CONDITION = '/^\s*[\{\[]\s*[-?\d|*,\.*]*\s*[\}\]]/';
+
+    /** @var array<string, int> how many forms each language's rule has */
+    private array $counts = [];
 
     public function __construct(private readonly PluralSelector $selector = new PluralSelector) {}
 
     /** How many forms the language's rule has. */
     public function count(string $locale): int
     {
-        return count($this->numbers($locale));
+        if (! isset($this->counts[$locale])) {
+            $forms = [];
+
+            for ($number = 0; $number <= self::SAMPLE; $number++) {
+                $forms[$this->selector->getPluralIndex($locale, $number)] = true;
+            }
+
+            $this->counts[$locale] = count($forms);
+        }
+
+        return $this->counts[$locale];
     }
 
     /**
-     * A name for each of a line's forms, in order: the numbers that choose it.
-     * A line written with one form says so, since Laravel then uses it for
-     * every number; a form beyond the language's rule is never chosen.
+     * A name for each of a line's forms, in order: the numbers that show it.
+     * A line written with one form says so, since it is shown for every
+     * number; a form no number reaches says that instead.
      *
      * @return list<string>
      */
-    public function names(string $locale, int $forms): array
+    public function names(string $locale, string $line): array
     {
-        if ($forms <= 1) {
+        $forms = explode('|', $line);
+
+        if (count($forms) === 1) {
             return ['Any number'];
         }
 
-        $numbers = $this->numbers($locale);
+        $probe = implode('|', array_map(
+            fn (string $form, int $index): string => self::condition($form)."#{$index}#",
+            $forms,
+            array_keys($forms),
+        ));
+        $shown = [];
+
+        for ($number = 0; $number <= self::SAMPLE; $number++) {
+            preg_match('/#(\d+)#/', (string) $this->selector->choose($probe, $number, $locale), $match);
+            $shown[(int) ($match[1] ?? 0)][] = $number;
+        }
+
         $names = [];
 
-        for ($form = 0; $form < $forms; $form++) {
-            $chosen = $numbers[$form] ?? [];
-            $names[] = $chosen === []
+        foreach (array_keys($forms) as $form) {
+            $numbers = $shown[$form] ?? [];
+            $names[] = $numbers === []
                 ? 'Never used'
-                : implode(', ', array_slice($chosen, 0, self::SHOWN)).(count($chosen) > self::SHOWN ? '…' : '');
+                : implode(', ', array_slice($numbers, 0, self::SHOWN)).(count($numbers) > self::SHOWN ? '…' : '');
         }
 
         return $names;
     }
 
-    /** @return array<int, list<int>> */
-    private function numbers(string $locale): array
+    /** What a form's text is, its condition left out, as visitors read it. */
+    public static function text(string $form): string
     {
-        if (! isset($this->numbers[$locale])) {
-            $numbers = [];
+        return trim((string) preg_replace(self::CONDITION, '', $form));
+    }
 
-            for ($number = 0; $number <= self::SAMPLE; $number++) {
-                $numbers[$this->selector->getPluralIndex($locale, $number)][] = $number;
-            }
-
-            ksort($numbers);
-            $this->numbers[$locale] = $numbers;
-        }
-
-        return $this->numbers[$locale];
+    /** A form's condition as written, or nothing. */
+    private static function condition(string $form): string
+    {
+        return preg_match(self::CONDITION, $form, $match) === 1 ? $match[0] : '';
     }
 }

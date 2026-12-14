@@ -53,7 +53,7 @@
             </template>
             <template x-if="context.plural">
                 <dl class="rg-admin-translation-row__source rg-admin-site-text__forms">
-                    <template x-for="form in context.english" x-bind:key="form.name">
+                    <template x-for="(form, index) in context.english" x-bind:key="index">
                         <div class="rg-admin-site-text__form">
                             <dt x-text="form.name"></dt>
                             <dd lang="en" x-html="form.html"></dd>
@@ -68,10 +68,11 @@
                 <h3 id="rg-admin-site-texts-context-translation" class="rg-admin-section-label__text">In the target language</h3>
                 <span class="rg-admin-section-label__trailing" x-show="context.sameAsEnglish">Same as English</span>
             </div>
+            <p class="rg-admin-translation-context__explainer" x-show="context.missing">Missing: this language has no such line, so its visitors read the English text.</p>
             <template x-if="context.translation.length === 1 && context.translation[0].name === null">
                 <div class="rg-admin-translation-row__source" x-bind:lang="context.targetCode" x-bind:dir="context.dir" x-html="context.translation[0].html"></div>
             </template>
-            <template x-if="! (context.translation.length === 1 && context.translation[0].name === null)">
+            <template x-if="context.translation.length > 1">
                 <dl class="rg-admin-translation-row__source rg-admin-site-text__forms">
                     <template x-for="(form, index) in context.translation" x-bind:key="index">
                         <div class="rg-admin-site-text__form">

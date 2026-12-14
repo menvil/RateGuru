@@ -12,6 +12,7 @@ use App\Support\Translations\TranslationCatalogInspector;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
 use Illuminate\Support\Str;
+use Livewire\Attributes\Locked;
 use Livewire\Attributes\Renderless;
 use Livewire\Attributes\Url;
 
@@ -54,6 +55,14 @@ final class SiteTextsPage extends Page
     #[Url(keep: true)]
     public mixed $locale = null;
 
+    /**
+     * How many items the first list shows, for its tab: counted once, when the
+     * page opens, as it reads all the project's content — never again on each
+     * language chosen, which does not change it.
+     */
+    #[Locked]
+    public int $projectItems = 0;
+
     public static function canAccess(): bool
     {
         return TranslationCenterPage::canAccess();
@@ -62,6 +71,7 @@ final class SiteTextsPage extends Page
     public function mount(): void
     {
         $this->updatedLocale();
+        $this->projectItems = count(array_filter(app(ProjectTranslationCatalog::class)->units(), fn (ProjectTranslationUnit $unit): bool => $unit->requiresTranslation()));
     }
 
     public function updatedLocale(): void
@@ -115,19 +125,20 @@ final class SiteTextsPage extends Page
             'usages' => $usages,
             'usageNote' => $usages !== [] ? null : (in_array($text->catalog, SiteTextCatalog::READ_BY_LARAVEL, true)
                 ? 'Laravel reads this line itself, so no file of the site names it.'
-                : 'No file writes this key out whole: the code puts it together from parts. Search the code for its last part.'),
+                : 'No file writes this key out whole: the code may put it together from parts, or nothing reads it any more. Search the code for its last part.'),
             'target' => "{$target['label']} — {$target['native']} · {$target['code']}",
             'targetCode' => $target['code'],
             'dir' => $target['direction'],
-            'english' => self::forms($text->englishForms(), $forms->names(TranslationCatalogInspector::REFERENCE_LOCALE, count($text->englishForms()))),
-            'translation' => self::forms($text->translationForms(), $forms->names($target['code'], count($text->translationForms()))),
+            'english' => self::forms($text->englishForms(), $forms->names(TranslationCatalogInspector::REFERENCE_LOCALE, $text->english)),
+            'translation' => self::forms($text->translationForms(), $forms->names($target['code'], (string) $text->translation)),
             'plural' => $text->isPlural(),
             'formCounts' => $text->isPlural()
-                ? 'English '.count($text->englishForms()).' · '.$target['label'].' '.count($text->translationForms()).' of '.$forms->count($target['code'])
+                ? 'English '.count($text->englishForms()).' · '.$target['label'].' '.($text->isMissing() ? 'missing' : count($text->translationForms()).' of '.$forms->count($target['code']))
                 : null,
             'placeholders' => $text->placeholders(),
             'others' => $others,
             'sameAsEnglish' => $text->isSameAsEnglish(),
+            'missing' => $text->isMissing(),
         ];
     }
 
@@ -158,15 +169,14 @@ final class SiteTextsPage extends Page
         }
 
         $target = $targets[$locale];
-        $texts = app(SiteTextCatalog::class)->texts($locale);
+        $catalog = app(SiteTextCatalog::class);
+        $texts = $catalog->texts($locale);
         $forms = app(PluralForms::class);
         $rows = [];
 
         foreach ($texts as $index => $text) {
             $rows[] = self::row($text, $index, $target, $forms);
         }
-
-        $filters = self::requestedFilters();
 
         return [
             'target' => $target,
@@ -176,15 +186,17 @@ final class SiteTextsPage extends Page
                 'total' => count($rows),
                 'plural' => count(array_filter($texts, fn (SiteText $text): bool => $text->isPlural())),
                 'same' => count(array_filter($texts, fn (SiteText $text): bool => $text->isSameAsEnglish())),
+                'missing' => count(array_filter($texts, fn (SiteText $text): bool => $text->isMissing())),
             ],
-            'areas' => self::areaOptions($texts),
-            'filters' => $filters,
-            'tabs' => self::tabs($locale, self::projectItems(), count($rows)),
+            'areas' => self::areaOptions($catalog, $texts),
+            'filters' => self::requestedFilters($catalog),
+            'tabs' => self::tabs($locale, $this->projectItems, count($rows)),
+            // The browser searches the texts the rows draw, so they are not sent twice.
             'client' => [
                 'locale' => $locale,
-                'areas' => app(SiteTextCatalog::class)->catalogs(),
+                'areas' => $catalog->catalogs(),
                 'queryLimit' => self::QUERY_LIMIT,
-                'texts' => array_map(fn (array $row): array => ['key' => $row['key'], 'dom' => $row['dom'], 'area' => $row['catalog'], 'search' => $row['search']], $rows),
+                'texts' => array_map(fn (array $row): array => ['key' => $row['key'], 'dom' => $row['dom'], 'area' => $row['catalog']], $rows),
             ],
         ];
     }
@@ -207,11 +219,10 @@ final class SiteTextsPage extends Page
             'area' => SiteTextCatalog::areaLabel($text->catalog),
             'plural' => $text->isPlural(),
             'placeholders' => $text->placeholders(),
-            'english' => self::forms($english, $forms->names(TranslationCatalogInspector::REFERENCE_LOCALE, count($english))),
-            'translation' => self::forms($translation, $forms->names($target['code'], count($translation))),
+            'english' => self::forms($english, $forms->names(TranslationCatalogInspector::REFERENCE_LOCALE, $text->english)),
+            'translation' => self::forms($translation, $forms->names($target['code'], (string) $text->translation)),
             'same' => $text->isSameAsEnglish(),
-            // What the browser's search looks in: the key, the English and the language's text.
-            'search' => mb_strtolower(implode(' ', [$text->key, $text->english, (string) $text->translation])),
+            'missing' => $text->isMissing(),
         ];
     }
 
@@ -270,26 +281,20 @@ final class SiteTextsPage extends Page
      * @param  list<SiteText>  $texts
      * @return list<array<string, string>>
      */
-    private static function areaOptions(array $texts): array
+    private static function areaOptions(SiteTextCatalog $catalog, array $texts): array
     {
         $options = [['value' => '', 'label' => 'All areas', 'trigger' => 'All']];
         $counts = array_count_values(array_map(fn (SiteText $text): string => $text->catalog, $texts));
 
-        foreach (app(SiteTextCatalog::class)->catalogs() as $catalog) {
+        foreach ($catalog->catalogs() as $name) {
             $options[] = [
-                'value' => $catalog,
-                'label' => SiteTextCatalog::areaLabel($catalog),
-                'count' => number_format($counts[$catalog] ?? 0).' '.Str::plural('text', $counts[$catalog] ?? 0),
+                'value' => $name,
+                'label' => SiteTextCatalog::areaLabel($name),
+                'count' => number_format($counts[$name] ?? 0).' '.Str::plural('text', $counts[$name] ?? 0),
             ];
         }
 
         return $options;
-    }
-
-    /** How many items the first list shows, for its tab. */
-    private static function projectItems(): int
-    {
-        return count(array_filter(app(ProjectTranslationCatalog::class)->units(), fn (ProjectTranslationUnit $unit): bool => $unit->requiresTranslation()));
     }
 
     /**
@@ -298,7 +303,7 @@ final class SiteTextsPage extends Page
      *
      * @return array{query: string, area: string, key: ?string}
      */
-    private static function requestedFilters(): array
+    private static function requestedFilters(SiteTextCatalog $catalog): array
     {
         $query = request()->query('q');
         $area = request()->query('area');
@@ -306,7 +311,7 @@ final class SiteTextsPage extends Page
 
         return [
             'query' => is_string($query) ? Str::limit(trim($query), self::QUERY_LIMIT, '') : '',
-            'area' => is_string($area) && in_array($area, app(SiteTextCatalog::class)->catalogs(), true) ? $area : '',
+            'area' => is_string($area) && in_array($area, $catalog->catalogs(), true) ? $area : '',
             'key' => is_string($key) ? $key : null,
         ];
     }

@@ -3,10 +3,12 @@
 use App\Enums\UserRole;
 use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\TranslationCenterPage;
+use App\Models\Category;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
+use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Facades\File;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -22,6 +24,8 @@ beforeEach(function () {
     ProjectSettings::factory()->create();
     $this->actingAs(User::factory()->admin()->create());
 });
+
+afterEach(fn () => removeCatalogScratchDirectory($this));
 
 function siteTexts(mixed $locale = null, array $query = []): Testable
 {
@@ -188,6 +192,9 @@ it('reads one line\'s context when the drawer opens: where the code names it, it
                 && $context['area'] === 'Emails'
                 && $context['usages'] !== []
                 && collect($context['usages'])->every(fn (string $file): bool => str_contains((string) file_get_contents(base_path($file)), "'mail.verify.action'") || str_contains((string) file_get_contents(base_path($file)), '"mail.verify.action"'))
+                // The reader of the code and the deploy's caches are not where a line appears.
+                && ! in_array('app/Support/Translations/SiteTextUsages.php', $context['usages'], true)
+                && collect($context['usages'])->every(fn (string $file): bool => ! str_starts_with($file, 'bootstrap/'))
                 && $context['usageNote'] === null
                 && $context['english'][0]['text'] === trans('mail.verify.action', [], 'en')
                 && $context['translation'][0]['text'] === trans('mail.verify.action', [], 'bg')
@@ -215,6 +222,50 @@ it('gives a line with a number its forms and how many the language needs', funct
             && array_column($context['translation'], 'name') === ['1, 21, 31…', '2, 3, 4…', '0, 5, 6…']
             && $context['formCounts'] === 'English 2 · Ukrainian 3 of 3'
             && $context['placeholders'] === [':count']);
+});
+
+it('shows a line a language lacks as missing, its visitors reading the English, in the row, the figures and the drawer', function () {
+    app()->instance(TranslationCatalogInspector::class, catalogFixture([
+        'en' => ['ui' => ['nav' => ['hot' => 'Hot', 'new' => 'New'], 'votes' => ':count vote|:count votes']],
+        'bg' => ['ui' => ['nav' => ['hot' => 'Популярни']]],
+    ]));
+
+    $page = siteTexts('bg');
+
+    expect((string) siteTextRow($page, 'ui.nav.new'))->toContain('Missing')->toContain('Visitors read the English text')
+        ->and((string) siteTextRow($page, 'ui.nav.hot'))->not->toContain('Missing')
+        ->and(livewireFragment($page, '//dl[contains(@class, "rg-admin-stats")]'))->toContain('<dt class="rg-admin-stat__label">Missing</dt><dd class="rg-admin-stat__value">2</dd>');
+
+    $page->call('context', 'ui.votes', 'bg')->assertReturned(fn (array $context): bool => $context['missing'] === true
+        && $context['translation'] === []
+        && $context['formCounts'] === 'English 2 · Bulgarian missing');
+});
+
+it('escapes every line, in the row and in the drawer, whatever a release puts in it', function () {
+    app()->instance(TranslationCatalogInspector::class, catalogFixture([
+        'en' => ['ui' => ['nav' => ['hot' => '<img src=x onerror=alert(1)> :count']]],
+        'bg' => ['ui' => ['nav' => ['hot' => '<script>alert(1)</script> :count']]],
+    ]));
+
+    $page = siteTexts('bg');
+
+    expect($page->html())->not->toContain('<script>alert(1)</script>')->not->toContain('<img src=x')
+        ->and($page->html())->toContain('&lt;script&gt;alert(1)&lt;/script&gt; <bdi dir="ltr" class="rg-admin-site-text__placeholder">:count</bdi>');
+
+    $page->call('context', 'ui.nav.hot', 'bg')->assertReturned(fn (array $context): bool => $context['translation'][0]['html'] === '&lt;script&gt;alert(1)&lt;/script&gt; <bdi dir="ltr" class="rg-admin-site-text__placeholder">:count</bdi>'
+        && $context['english'][0]['html'] === '&lt;img src=x onerror=alert(1)&gt; <bdi dir="ltr" class="rg-admin-site-text__placeholder">:count</bdi>');
+});
+
+it('counts the project\'s items for its tab as the first list does', function () {
+    Category::factory()->create(['slug' => 'dogs', 'name' => 'Dogs', 'is_active' => true]);
+
+    $count = fn (string $html): array => array_map(
+        fn (DOMElement $tab): string => trim((string) $tab->textContent),
+        iterator_to_array(livewireDom($html)->query('//*[contains(@class, "rg-admin-tab__count")]')),
+    );
+
+    expect($count($this->get(SiteTextsPage::getUrl(['locale' => 'bg']))->getContent()))
+        ->toBe($count($this->get(TranslationCenterPage::getUrl(['locale' => 'bg']))->getContent()));
 });
 
 it('answers nothing for a key or a language it does not have, whatever is sent', function (mixed $key, mixed $locale) {

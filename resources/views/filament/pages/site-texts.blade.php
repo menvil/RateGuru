@@ -62,6 +62,13 @@
                         <dt class="rg-admin-stat__label">Same as English</dt>
                         <dd class="rg-admin-stat__value">{{ number_format($stats['same']) }}</dd>
                     </div>
+                    {{-- Only a broken release lacks a line, as the tests hold every language to English: drawn only then. --}}
+                    @if ($stats['missing'] > 0)
+                        <div class="rg-admin-stat rg-admin-translation-center__outdated">
+                            <dt class="rg-admin-stat__label">Missing</dt>
+                            <dd class="rg-admin-stat__value">{{ number_format($stats['missing']) }}</dd>
+                        </div>
+                    @endif
                 </dl>
             </section>
 

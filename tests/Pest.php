@@ -9830,6 +9830,32 @@ function removeCatalogScratchDirectory(TestCase $test): void
 }
 
 /**
+ * Language catalogs built for the case — lines by language and catalog, and
+ * the languages given a JSON catalog — and an inspector reading them, so what
+ * a test proves is caught, or shown, comes from exactly what it wrote and not
+ * from today's catalogs. The file that uses it removes them again with
+ * removeCatalogScratchDirectory($this) in its afterEach.
+ */
+function catalogFixture(array $locales, array $json = []): TranslationCatalogInspector
+{
+    $root = catalogScratchDirectory();
+
+    foreach ($locales as $locale => $catalogs) {
+        File::ensureDirectoryExists("{$root}/{$locale}");
+
+        foreach ($catalogs as $catalog => $lines) {
+            File::put("{$root}/{$locale}/{$catalog}.php", '<?php return '.var_export($lines, true).';');
+        }
+    }
+
+    foreach ($json as $locale) {
+        File::put("{$root}/{$locale}.json", '{}');
+    }
+
+    return new TranslationCatalogInspector($root);
+}
+
+/**
  * Points the inspector at a copy of the catalogs with one of this language's
  * files removed — a broken release on a server.
  */

@@ -10,12 +10,15 @@ use SplFileInfo;
 
 /**
  * Where the application's code names each line of its own text: the files
- * that write a key out whole, in quotes — __('ui.nav.hot'), @lang("mail.verify.action")
- * — read from the code itself, so the answer is the release's, never a list
- * kept by hand.
+ * that write a key out whole, in quotes, as __() and @lang take it — read
+ * from the code itself, so the answer is the release's, never a list kept by
+ * hand. Not bootstrap/: what it holds is the framework's start-up and the
+ * caches the deploy writes, whose service and config names would read as
+ * places a line appears.
  *
- * A line is not always named whole. Code that puts a key together from parts
- * ("ui.nav.{$item}") names none of the lines it reads, and Laravel reads the
+ * A line is not always named whole. Code that puts a key together from a
+ * catalog, a group and a variable names none of the lines it reads, and a line
+ * nothing reads any more is named nowhere either; and Laravel reads the
  * lines of some catalogs itself (SiteTextCatalog::READ_BY_LARAVEL); for
  * those, no file is the honest answer, and the page says why.
  *
@@ -27,7 +30,7 @@ use SplFileInfo;
 final class SiteTextUsages
 {
     /** Where code that names lines lives, from the application's root. */
-    public const array DIRECTORIES = ['app', 'bootstrap', 'config', 'resources/views', 'routes'];
+    public const array DIRECTORIES = ['app', 'config', 'resources/views', 'routes'];
 
     /** How long a release's answer is kept; a release replaced before then is simply never read again. */
     private const int KEEP_DAYS = 30;

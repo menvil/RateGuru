@@ -32,8 +32,11 @@
                 this.server = () => wire
                 this.notify = (name, detail) => dispatch(name, detail)
 
+                // What the search looks in: the key, then the English and the language's text as the row draws them.
                 for (const text of config.texts) {
-                    this.texts[text.key] = text
+                    const shown = document.getElementById(text.dom)?.querySelectorAll('div.rg-admin-translation-row__source, .rg-admin-site-text__forms dd') ?? []
+
+                    this.texts[text.key] = { ...text, search: [text.key, ...[...shown].map((element) => element.textContent)].join(' ').toLowerCase() }
                     this.order.push(text.key)
                 }
 
@@ -102,7 +105,8 @@
 
             // A link to one text: shown, scrolled to, and its Context button focused.
             follow(key) {
-                if (! key || ! this.texts[key]) {
+                // Its own keys only: "constructor" is on every object.
+                if (! key || ! Object.hasOwn(this.texts, key)) {
                     return
                 }
 

@@ -1,32 +1,12 @@
 <?php
 
-use App\Support\Translations\TranslationCatalogInspector;
 use App\Support\Translations\TranslationCatalogIssue;
-use Illuminate\Support\Facades\File;
 
-/**
- * The inspector against catalogs built for the case, so each way a language
- * can break the contract is proved to be caught — not just that today's
- * catalogs happen to pass.
+/*
+ * The inspector against catalogs built for the case (catalogFixture()), so
+ * each way a language can break the contract is proved to be caught — not
+ * just that today's catalogs happen to pass.
  */
-function catalogFixture(array $locales, array $json = []): TranslationCatalogInspector
-{
-    $root = catalogScratchDirectory();
-
-    foreach ($locales as $locale => $catalogs) {
-        File::ensureDirectoryExists("{$root}/{$locale}");
-
-        foreach ($catalogs as $catalog => $lines) {
-            File::put("{$root}/{$locale}/{$catalog}.php", '<?php return '.var_export($lines, true).';');
-        }
-    }
-
-    foreach ($json as $locale) {
-        File::put("{$root}/{$locale}.json", '{}');
-    }
-
-    return new TranslationCatalogInspector($root);
-}
 
 afterEach(fn () => removeCatalogScratchDirectory($this));
 
