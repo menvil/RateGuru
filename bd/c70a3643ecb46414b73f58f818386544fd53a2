@@ -1,0 +1,26 @@
+app/Services/Media/VideoAssetProcessor.php
+  s_1f43f39fbe0537::t_2a6be59c87530f 1-66,68-72,85-137,145-228,231,236
+config/media.php
+  s_1f43f39fbe0537::t_cb80352f3dc762 20
+  ai_agent 21-24
+  s_1f43f39fbe0537::t_f53f6b3bbe7ccc 40-43,165-168
+docs/architecture/media.md
+  s_1f43f39fbe0537::t_87584ca9066b70 432-486
+  s_1f43f39fbe0537::t_c1d428b8c73df1 487-516,526-534,1043,1050,1056,1058,1065
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "bdc70a3643ecb46414b73f58f818386544fd53a2",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
