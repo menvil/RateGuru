@@ -379,19 +379,23 @@ A member's streak is the days in a row — their own days — on which they did 
   member's own time, to a member whose streak ends at midnight unless they act today — the days missed by then one
   more than the freezes they hold, however many they hold — once that day, and not once they acted or were given
   freezes since it was read, in the bell (`StreakAtRiskNotification`, written in the transaction that marks the day
-  told, with the day), while members see Engagement. Once the member's midnight has passed it leaves the bell: it
-  said what is no longer so.
+  told, with the day), while members see Engagement. Once the member's midnight has passed it leaves the bell — each
+  run first takes out the reminders whose day is over on their member's own day, whether reminders are on or not,
+  never one told for today: it said what is no longer so.
 - **Brought in**: each day of the history (`engagement:backfill`) on which the member did something the rules count
   now — a comment or a post on the day it was sent, a day the site was only opened where opening it counts — is a
   streak day too, and a guest's counted days are counted for the account that claims them as its own actions are
   (`StreakTracker::countDays()`): after its last day kept over the days between by its freezes, before it counted
-  late. A member's streak row is made from their streak days so far the first time they act, and read again from them
-  all (`StreakTracker::rebuild()`) when a history brings in days after it was made, the row held while the history's
-  days are written, so a streak running in the history goes on; the history gives no freezes, as a row made from it
-  gives none. Engagement → Streaks counts the streaks standing on each member's own day, as the journey does
+  late. A member's streak row is made from all their streak days so far the first time they act — a day older than
+  the history's last then counted late in its place — and read again from them all (`StreakTracker::rebuild()`)
+  when a history brings in days after it was made: the members held first, before a fact is written, as their own
+  action holds them before writing its fact, and the row held while the history's days are written, so a streak
+  running in the history goes on, and a day a freeze kept that the history shows they acted on is theirs, the freeze
+  given back (`StreakTracker::thaw()`); the history gives no other freezes, as a row made from it gives none. Engagement → Streaks counts the streaks standing on each member's own day, as the journey does
   (`StandingStreaksQuery`).
 - **With no rules saved**, a day counts for votes, comments, posts, games and duels, as at first.
-- **Milestones** are Loyalty medals whose condition counts `streak.day` days in a row, in any of its rows; the journey
+- **Milestones** are Loyalty medals whose condition counts `streak.day` days in a row, in any of its rows — a medal in
+  tiers climbing that row by its tiers' days; the journey
   shows the streak as it stands, its best, the freezes left once the days missed since take theirs, and what counts —
   what the reminder, which leads there, asks the member to do.
 - Deleting an account deletes its streak.

@@ -15,7 +15,7 @@ final class EngagementStreaksCommand extends Command
 {
     protected $signature = 'engagement:streaks {--freezes : Give the week\'s freezes instead of the evening reminders}';
 
-    protected $description = 'Give the week\'s streak freezes, or send the evening streak reminders due now';
+    protected $description = 'Give the week\'s streak freezes, or send the evening streak reminders due now and take out those of a day gone by';
 
     public function handle(RunStreaksAction $streaks): int
     {
@@ -25,6 +25,8 @@ final class EngagementStreaksCommand extends Command
             return self::SUCCESS;
         }
 
+        // Yesterday's reminders out of the bell first, whether reminders are on now or not; then today's due.
+        $this->info('Took out '.$streaks->forgetPastReminders(CarbonImmutable::now()).' reminders of a day gone by.');
         $this->info('Reminded '.$streaks->remind(CarbonImmutable::now()).' members.');
 
         return self::SUCCESS;

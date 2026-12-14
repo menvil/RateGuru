@@ -58,6 +58,32 @@ final class RunStreaksAction
         return $given;
     }
 
+    /**
+     * The reminders of a day gone by, out of the bell: each said the streak ends at a midnight that has passed. Each
+     * read against its member's own day — never one told for today — whether reminders are on now or not.
+     *
+     * @return int the reminders taken out
+     */
+    public function forgetPastReminders(CarbonImmutable $now): int
+    {
+        $gone = 0;
+
+        DatabaseNotification::query()->where('type', StreakAtRiskNotification::class)->where('notifiable_type', (new User)->getMorphClass())
+            ->chunkById(self::AT_A_TIME, function ($notices) use ($now, &$gone): void {
+                $users = User::query()->whereKey($notices->pluck('notifiable_id')->unique()->all())->get(['id', 'timezone', 'visit_country', 'signup_country'])->keyBy('id');
+                $past = $notices->filter(function (DatabaseNotification $notice) use ($users, $now): bool {
+                    $user = $users->get($notice->notifiable_id);
+                    $day = $notice->data['day'] ?? null;
+
+                    return $user === null || ! is_string($day) || $day < EngagementDay::forUser($user, $now);
+                })->modelKeys();
+
+                $gone += $past === [] ? 0 : DatabaseNotification::query()->whereKey($past)->delete();
+            });
+
+        return $gone;
+    }
+
     /** @return int the members reminded */
     public function remind(CarbonImmutable $now): int
     {
@@ -75,21 +101,6 @@ final class RunStreaksAction
 
         EngagementStreak::query()->where('current', '>', 0)->where('last_day', '>=', $since)->orderBy('user_id')->chunkById(self::AT_A_TIME, function ($streaks) use ($now, $settings, &$reminded): void {
             $users = User::query()->whereKey($streaks->pluck('user_id'))->where('role', UserRole::User->value)->whereNull('anonymized_at')->get()->keyBy('id');
-            $past = [];
-
-            foreach ($streaks as $streak) {
-                $user = $users->get($streak->user_id);
-
-                // A reminder of a day gone by says what is no longer so — its midnight has passed — and leaves the bell.
-                if ($user !== null && $streak->reminded_day !== null && $streak->reminded_day < EngagementDay::forUser($user, $now)) {
-                    $past[] = (int) $user->id;
-                }
-            }
-
-            if ($past !== []) {
-                DatabaseNotification::query()->where('type', StreakAtRiskNotification::class)->where('notifiable_type', (new User)->getMorphClass())
-                    ->whereIn('notifiable_id', $past)->delete();
-            }
 
             foreach ($streaks as $streak) {
                 $user = $users->get($streak->user_id);

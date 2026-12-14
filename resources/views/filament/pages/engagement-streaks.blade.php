@@ -127,7 +127,7 @@
                     </div>
                     @forelse ($milestones as $milestone)
                         <div class="rg-admin-table__row" role="row">
-                            <div class="rg-admin-table__cell rg-admin-tabular" role="cell">{{ number_format($milestone['days']) }}</div>
+                            <div class="rg-admin-table__cell rg-admin-tabular" role="cell">{{ $milestone['days'] }}</div>
                             <div class="rg-admin-table__cell" role="cell"><a href="{{ $milestone['href'] }}" class="rg-admin-table__name rg-admin-table__name--link">{{ $milestone['name'] }}</a></div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--end rg-admin-tabular" role="cell">+{{ number_format($milestone['xp']) }}</div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--end rg-admin-tabular" role="cell">{{ number_format($milestone['have']) }}</div>

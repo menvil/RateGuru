@@ -32,11 +32,12 @@ final readonly class StreakTracker
             return;
         }
 
-        // The row made first if there is none — from the member's streak days so far, the history's included — so two
-        // first actions at once wait for each other on it rather than both making it. An upsert: a second one meets the
-        // row with its own lock, never two shared locks each waiting to be the one that writes.
+        // The row made first if there is none — from all the member's streak days so far, the history's included, those
+        // after this day too: a day older than the history's last, a guest's claimed, then takes its place in that run —
+        // so two first actions at once wait for each other on it rather than both making it. An upsert: a second one meets
+        // the row with its own lock, never two shared locks each waiting to be the one that writes.
         if ($known === null && EngagementStreak::query()->whereKey($userId)->doesntExist()) {
-            EngagementStreak::query()->upsert([['user_id' => $userId, ...self::fromHistory($userId, $localDay), 'created_at' => now(), 'updated_at' => now()]], ['user_id'], ['user_id']);
+            EngagementStreak::query()->upsert([['user_id' => $userId, ...self::fromHistory($userId, '9999-12-31'), 'created_at' => now(), 'updated_at' => now()]], ['user_id'], ['user_id']);
         }
 
         $streak = EngagementStreak::query()->lockForUpdate()->findOrFail($userId);
@@ -110,12 +111,7 @@ final readonly class StreakTracker
         }
 
         if ($kept !== null) {
-            EngagementFact::query()->where('owner', $owner)->where('signal', EngagementSignal::StreakDay->value)->where('subject', $subject)->update(['value' => 1]);
-            // Its XP, where a frozen day has any, goes with it: the member's level is read again once this commits.
-            EngagementFact::query()->where('owner', $owner)->where('signal', EngagementSignal::DayFrozen->value)->where('subject', $subject)->delete();
-            EvaluateEngagementJob::dispatch($userId)->afterCommit();
-            $streak->freezes++;
-            $streak->save();
+            self::thaw($streak, $day);
 
             return;
         }
@@ -134,6 +130,29 @@ final readonly class StreakTracker
 
         self::giveWeeks($streak, intdiv($joined, 7) - intdiv($before, 7) - intdiv($after, 7), StreakSettings::current());
         $streak->best = max($streak->best, $joined);
+        $streak->save();
+    }
+
+    /**
+     * A day a freeze kept that the member did act on after all — an action of it counted late, or brought in by the
+     * history: a day they acted on, the freeze it took given back and its frozen day gone. The streak held.
+     */
+    public static function thaw(EngagementStreak $streak, string $day): void
+    {
+        $userId = (int) $streak->user_id;
+        $owner = EngagementFact::ownerOfUser($userId);
+        $subject = EngagementSubject::day($day)->key;
+        $thawed = EngagementFact::query()->where('owner', $owner)->where('signal', EngagementSignal::StreakDay->value)->where('subject', $subject)
+            ->where('value', 0)->update(['value' => 1]);
+
+        if ($thawed === 0) {
+            return;
+        }
+
+        // Its XP, where a frozen day has any, goes with it: the member's level is read again once this commits.
+        EngagementFact::query()->where('owner', $owner)->where('signal', EngagementSignal::DayFrozen->value)->where('subject', $subject)->delete();
+        EvaluateEngagementJob::dispatch($userId)->afterCommit();
+        $streak->freezes++;
         $streak->save();
     }
 

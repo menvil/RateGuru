@@ -33,6 +33,7 @@ final class GuruJourneyPage extends Component
         abort_unless($user instanceof User && $onSite->isForMember($user), 404);
         $user->loadMissing('engagementProfile');
         $streak = EngagementStreak::query()->find($user->id);
+        $today = EngagementDay::forUser($user, CarbonImmutable::now());
         $count = fn (EngagementSignal $signal): int => EngagementFact::query()->where('user_id', $user->id)->where('signal', $signal->value)->count();
 
         return view('livewire.account.guru-journey-page', [
@@ -41,8 +42,9 @@ final class GuruJourneyPage extends Component
             'gamesPlayed' => $count(EngagementSignal::GameCompleted),
             'next' => app(SiteMedals::class)->nextFor($user, CarbonImmutable::now()),
             'streak' => $streak,
-            'streakDays' => StreakTracker::standing($streak, EngagementDay::forUser($user, CarbonImmutable::now())),
-            'streakFreezes' => StreakTracker::freezesLeft($streak, EngagementDay::forUser($user, CarbonImmutable::now())),
+            // Both read on one day of the member's: never a midnight between them.
+            'streakDays' => StreakTracker::standing($streak, $today),
+            'streakFreezes' => StreakTracker::freezesLeft($streak, $today),
             // What makes a day count, as the rules say now: what the evening reminder asks them to do.
             'streakActs' => array_map(fn (string $act): string => __('engagement.journey.streak_acts.'.$act), StreakSettings::current()->acts),
         ])->layout('layouts.app', app(AppLayoutData::class)->toArray())->title(__('engagement.journey.title'));

@@ -111,20 +111,33 @@ final class EngagementStreaksPage extends Page
         $byMedal = app(EngagementMedalAwardsQuery::class)->membersByMedal();
 
         $standing = app(StandingStreaksQuery::class)->figures(CarbonImmutable::now());
-        // A medal's streak row wherever it is among its rows: a vote count first and the days in a row second is one too.
-        $streakRow = fn (EngagementMedal $medal): ?array => collect($medal->condition['rows'] ?? [])
-            ->first(fn (mixed $row): bool => is_array($row) && ($row['signal'] ?? null) === 'streak.day' && ($row['count'] ?? null) === 'streak');
+        // The days in a row a medal asks for, its streak row wherever it is among its rows — a vote count first and the
+        // days in a row second is one too. A medal in tiers climbing that row asks for each tier's threshold instead.
+        $days = function (EngagementMedal $medal): ?array {
+            $rows = array_values(array_filter($medal->condition['rows'] ?? [], 'is_array'));
+            $at = collect($rows)->search(fn (array $row): bool => ($row['signal'] ?? null) === 'streak.day' && ($row['count'] ?? null) === 'streak');
+
+            if ($at === false) {
+                return null;
+            }
+
+            $climbed = collect($rows)->search(fn (array $row): bool => ! ($row['not'] ?? false));
+
+            return $medal->type === EngagementMedal::TIERS && $climbed === $at && $medal->tiers->isNotEmpty()
+                ? $medal->tiers->sortBy('position')->map(fn ($tier): int => (int) $tier->threshold)->values()->all()
+                : [(int) ($rows[$at]['value'] ?? 0)];
+        };
 
         return [
             'onStreak' => $standing['count'],
             'longest' => $standing['longest'],
             // The last seven days, today one of them.
             'frozenThisWeek' => EngagementFact::query()->where('signal', 'day.frozen')->where('local_day', '>=', CarbonImmutable::now()->utc()->subDays(6)->format('Y-m-d'))->count(),
-            'milestones' => EngagementMedal::query()->get()
-                ->filter(fn (EngagementMedal $medal): bool => $streakRow($medal) !== null)
-                ->sortBy(fn (EngagementMedal $medal): int => (int) ($streakRow($medal)['value'] ?? 0))
+            'milestones' => EngagementMedal::query()->with('tiers')->get()
+                ->filter(fn (EngagementMedal $medal): bool => $days($medal) !== null)
+                ->sortBy(fn (EngagementMedal $medal): int => $days($medal)[0] ?? 0)
                 ->map(fn (EngagementMedal $medal): array => [
-                    'days' => (int) ($streakRow($medal)['value'] ?? 0),
+                    'days' => implode(' · ', array_map(fn (int $count): string => number_format($count), $days($medal) ?? [])),
                     'name' => $medal->name,
                     'xp' => $medal->xp,
                     'have' => $byMedal[$medal->id] ?? 0,

@@ -70,6 +70,13 @@ final class BackfillWriter
         $this->streakUsers = [];
 
         $this->written += DB::transaction(function () use ($pending, $streakUsers): int {
+            // The members whose streak the batch reads again, held alone before any fact is written: a member's own
+            // action holds them — shared — before it writes its fact and counts its day, so the two never cross, the
+            // action waiting for the history or the history for the action, and neither holding what the other waits on.
+            if ($streakUsers !== []) {
+                User::query()->whereKey($streakUsers)->orderBy('id')->lockForUpdate()->pluck('id');
+            }
+
             $zones = User::query()
                 ->whereKey(array_values(array_unique(array_column($pending, 'user'))))
                 ->where('role', UserRole::User->value)
@@ -82,6 +89,8 @@ final class BackfillWriter
                 ->all();
 
             $rows = [];
+            /** @var array<int, list<string>> $streakDays the days the history brings in as streak days, each member's */
+            $streakDays = [];
 
             foreach ($pending as $fact) {
                 $zone = $zones[$fact['user']] ?? null;
@@ -93,17 +102,29 @@ final class BackfillWriter
                 $day = EngagementDay::of($fact['at'], $zone);
                 $subject = $fact['subject']->isTheDay() ? EngagementSubject::day($day) : $fact['subject'];
                 $rows[] = RecordEngagementFactAction::row(EngagementFact::ownerOfUser($fact['user']), $fact['user'], $fact['signal'], $subject, $fact['at'], $day, $fact['value'], $fact['filters']);
+
+                if ($fact['signal'] === EngagementSignal::StreakDay) {
+                    $streakDays[$fact['user']][] = $day;
+                }
             }
 
-            // A streak already kept, held while its days are brought in and read again from them in the same transaction —
-            // as a counted action holds it while it counts its day: an action meanwhile waits, then sees both, never the
-            // days without the streak read from them.
-            $held = $streakUsers === [] ? [] : EngagementStreak::query()->whereKey($streakUsers)->orderBy('user_id')->lockForUpdate()->pluck('user_id')->all();
+            // A streak already kept, held while its days are brought in and read again from them in the same transaction:
+            // an action meanwhile waits, then sees both, never the days without the streak read from them.
+            $held = $streakUsers === [] ? collect() : EngagementStreak::query()->whereKey($streakUsers)->orderBy('user_id')->lockForUpdate()->get();
             $written = $rows === [] ? 0 : EngagementFact::query()->insertOrIgnore($rows);
 
-            // A run of the history it did not see counts.
-            foreach ($held as $userId) {
-                StreakTracker::rebuild((int) $userId);
+            foreach ($held as $streak) {
+                // A day a freeze kept that the history shows they acted on: theirs, the freeze given back.
+                $days = array_map(fn (string $day): string => EngagementSubject::day($day)->key, array_values(array_unique($streakDays[$streak->user_id] ?? [])));
+                $frozen = $days === [] ? [] : EngagementFact::query()->where('owner', EngagementFact::ownerOfUser((int) $streak->user_id))
+                    ->where('signal', EngagementSignal::StreakDay->value)->whereIn('subject', $days)->where('value', 0)->pluck('local_day')->all();
+
+                foreach ($frozen as $day) {
+                    StreakTracker::thaw($streak, (string) $day);
+                }
+
+                // A run of the history it did not see counts.
+                StreakTracker::rebuild((int) $streak->user_id);
             }
 
             return $written;

@@ -366,17 +366,26 @@ it('tells no member the streak ends when the week’s freezes came after it was 
         ->and($this->member->notifications()->sole()->data)->toMatchArray(['day' => '2026-12-10', 'days' => 1]);
 });
 
-it('takes a reminder out of the bell once its midnight has passed', function () {
+it('takes a reminder out of the bell once its midnight has passed, reminders on or off, never one told for today', function () {
     allowEngagementOnSite();
+    $this->member->forceFill(['timezone' => 'America/Los_Angeles'])->save();
+    $other = User::factory()->create();
     voteOn($this->member, '2026-12-09 10:00:00', 1);
+    voteOn($other, '2026-12-09 10:00:00', 2);
+    // Each told in their own evening of the 10th.
     app(RunStreaksAction::class)->remind(CarbonImmutable::parse('2026-12-10 20:30:00'));
+    app(RunStreaksAction::class)->remind(CarbonImmutable::parse('2026-12-11 04:30:00'));
 
-    expect($this->member->notifications()->count())->toBe(1);
+    expect($this->member->notifications()->count())->toBe(1)->and($other->notifications()->count())->toBe(1);
 
-    // The next morning, the streak gone unless kept: the reminder said a midnight that has passed.
-    app(RunStreaksAction::class)->remind(CarbonImmutable::parse('2026-12-11 08:00:00'));
+    // Reminders switched off since. At 07:00 UTC it is the 11th in UTC, still 23:00 on the 10th in Los Angeles.
+    StreakSettings::fromArray([...StreakSettings::current()->toArray(), 'remind' => false])->save();
 
-    expect($this->member->notifications()->count())->toBe(0);
+    expect(app(RunStreaksAction::class)->forgetPastReminders(CarbonImmutable::parse('2026-12-11 07:00:00')))->toBe(1)
+        ->and($other->notifications()->count())->toBe(0)
+        ->and($this->member->notifications()->count())->toBe(1);
+
+    $this->artisan('engagement:streaks')->assertSuccessful();
 });
 
 it('gives a streak begun while the week’s freezes are given its week on the next run', function () {
@@ -414,7 +423,7 @@ it('counts a streak standing on a member’s own day, west of UTC still yesterda
     Livewire::test(EngagementStreaksPage::class)
         ->assertViewHas('onStreak', 1)
         ->assertViewHas('longest', 4)
-        ->assertViewHas('milestones', fn (array $milestones): bool => collect($milestones)->contains(fn (array $medal): bool => $medal['days'] === 3));
+        ->assertViewHas('milestones', fn (array $milestones): bool => collect($milestones)->contains(fn (array $medal): bool => $medal['days'] === '3'));
 });
 
 it('shows on the journey the freezes left once the days missed take theirs, and what counts for the streak', function () {
@@ -440,4 +449,52 @@ it('refuses the streak rules from an administrator no longer one, and keeps them
     Cache::flush();
 
     expect(StreakSettings::current()->toArray())->toBe($before);
+});
+
+it('shows a medal in tiers climbing the streak by its tiers’ days, not the value its row keeps', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    $medal = EngagementMedal::query()->create([
+        'key' => 'streak-tiers', 'name' => 'Streak tiers', 'type' => EngagementMedal::TIERS, 'status' => EngagementMedal::ACTIVE, 'xp' => 0,
+        'condition' => ['match' => 'all', 'rows' => [['signal' => 'streak.day', 'count' => 'streak', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']]]],
+    ]);
+
+    foreach ([7, 14, 30] as $position => $threshold) {
+        $medal->tiers()->create(['position' => $position + 1, 'threshold' => $threshold, 'xp' => 10]);
+    }
+
+    Livewire::test(EngagementStreaksPage::class)
+        ->assertViewHas('milestones', fn (array $milestones): bool => collect($milestones)->contains(fn (array $row): bool => $row['name'] === 'Streak tiers' && $row['days'] === '7 · 14 · 30'));
+});
+
+it('gives back the freeze of a day the history shows a member acted on', function () {
+    voteOn($this->member, '2026-12-08 10:00:00', 1);
+    EngagementStreak::query()->whereKey($this->member->id)->update(['freezes' => 1]);
+    voteOn($this->member, '2026-12-10 10:00:00', 2);
+
+    expect(streakOf($this->member)->freezes)->toBe(0);
+
+    // The history brings in a vote of the 9th, the day the freeze kept.
+    $writer = new BackfillWriter;
+    $writer->add($this->member->id, EngagementSignal::VoteCast, EngagementSubject::post(300), CarbonImmutable::parse('2026-12-09 10:00:00'));
+    $writer->flush();
+
+    expect(streakOf($this->member))->current->toBe(3)->freezes->toBe(1)
+        ->and(EngagementFact::query()->where('signal', 'day.frozen')->exists())->toBeFalse();
+});
+
+it('makes a first streak from every day the history has, a claimed day older than its last taking its place', function () {
+    // The history up to the 10th, and no streak row yet.
+    $writer = new BackfillWriter;
+
+    foreach (['2026-12-08', '2026-12-09', '2026-12-10'] as $index => $day) {
+        $writer->add($this->member->id, EngagementSignal::VoteCast, EngagementSubject::post(400 + $index), CarbonImmutable::parse("{$day} 10:00:00"));
+    }
+
+    $writer->flush();
+    $browser = browserHashOf('GuestBrowserToken00000000000000000000011');
+    guestFact($browser, EngagementSignal::GameCompleted, EngagementSubject::of('attempt', 11), '2026-12-07 10:00:00');
+
+    app(ClaimGuestEngagementFactsAction::class)->handle($this->member, $browser);
+
+    expect(streakOf($this->member))->current->toBe(4)->best->toBe(4)->last_day->toBe('2026-12-10');
 });
