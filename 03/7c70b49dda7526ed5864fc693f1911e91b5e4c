@@ -1,0 +1,40 @@
+app/Actions/Privacy/SwitchMeasurementAction.php
+  s_4b9dc6ab6b25d3::t_8f08db769e5d09 1-46
+app/Actions/Push/SavePushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 125-126
+app/Actions/Push/RecordAppOpenAction.php
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 32
+app/Actions/Push/ForgetPushBrowserAction.php
+  s_4b9dc6ab6b25d3::t_c189645100540f 38-42
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 7,27-37,43-51
+app/Actions/Push/MarkPushSubscriptionSeenAction.php
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 72-73
+tests/Feature/Push/AppInstallTest.php
+  s_4b9dc6ab6b25d3::t_87493d7c131a91 23
+  s_4b9dc6ab6b25d3::t_c189645100540f 25,452-453,455-468,470-475
+  s_4b9dc6ab6b25d3::t_1c3223bae1b1e2 437-451,454,469,476
+app/Support/Privacy/MeasurementSwitchNote.php
+  s_4b9dc6ab6b25d3::t_c189645100540f 63-64,66,69-74
+  s_4b9dc6ab6b25d3::t_8f08db769e5d09 5-6,49-62,65,67-68,75
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 11-17
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_1c3223bae1b1e2 169-174
+app/Http/Controllers/Privacy/MeasurementChoiceController.php
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 5,20-24,28,37
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "037c70b49dda7526ed5864fc693f1911e91b5e4c",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}

@@ -1,0 +1,29 @@
+app/Http/Controllers/Push/ResumeRematchController.php
+  s_4b9dc6ab6b25d3::t_c61010397db955 13-17,24
+tests/Feature/Push/AppInstallTest.php
+  s_4b9dc6ab6b25d3::t_fe4e2e99c7c011 25,34,36,38-48,78,84-85,93,99,101-108,110,113-115,117-118,122,124,132,136-145,148,167-169,178,181,185,187-188,190,194,197,199-201,204,207,232,235,241,244,251,254,264,267,273,276,283,286
+  s_4b9dc6ab6b25d3::t_7934d93cf375ac 109,116,153
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_5005bf5cda9435 288-290,362-370,374,378-381,738-739
+  s_4b9dc6ab6b25d3::t_786b023c53e655 398-400,402-405,408-409,411-418,444-446,458-463,465-472,474-482,485-496,499,503-508,510-513,700
+  s_4b9dc6ab6b25d3::t_c4f07c038d219a 410,473,509
+  ai_agent 736-737
+tests/Feature/Push/PushStatsTest.php
+  s_4b9dc6ab6b25d3::t_314c464414a644 57,59,62-63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9415aba223d0ae527a0e7252888ae83312c50300",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
