@@ -2,6 +2,7 @@
 
 namespace App\Support\Engagement;
 
+use App\Actions\Engagement\CompleteChallengesAction;
 use App\Actions\Engagement\OfferChallengesAction;
 use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
@@ -38,14 +39,21 @@ final readonly class SiteChallenges
         $since = $now->subDays(self::SHOWN_AFTER_DAYS);
         // Those taking entries the member is shown, and those joined and no longer taking entries besides.
         $shown = collect($this->offers->handle($member, $now))->keyBy('challenge_id');
+        // A challenge done or out of time stays a while, whichever it is: then it leaves the journey — read so, never the
+        // whole of a member's past.
         $joined = EngagementChallengeEntry::query()->with('challenge')->where('user_id', $member->id)->whereNotNull('joined_at')
-            ->whereNotIn('challenge_id', $shown->keys()->all())->orderByDesc('joined_at')->get();
-        // A challenge done or out of time stays a while, whichever it is: then it leaves the journey.
+            ->whereNotIn('challenge_id', $shown->keys()->all())
+            ->where(fn ($recent) => $recent->where('completed_at', '>=', $since->utc())->orWhere('expired_at', '>=', $since->utc())
+                ->orWhere(fn ($open) => $open->whereNull('completed_at')->whereNull('expired_at')))
+            ->orderByDesc('joined_at')->get();
         $entries = $shown->values()->concat($joined)->filter(fn (EngagementChallengeEntry $entry): bool => ! self::settledBefore($entry, $since))->values();
         // Each challenge's seats taken and prizes given out, in one read for all of them.
         $counts = $entries->isEmpty() ? collect() : EngagementChallenge::query()->whereKey($entries->pluck('challenge_id')->unique()->all())
             ->withCount(['entries as seated' => fn ($query) => $query->seated(), 'entries as claimed' => fn ($query) => $query->whereIn('prize', EngagementChallengeEntry::CLAIMED)])
             ->get()->keyBy('id');
+
+        // The names of the medals their rewards give, in one read for every card.
+        $medalNames = QuestRewards::medalNamesFor($entries->map(fn (EngagementChallengeEntry $entry): array => $entry->challenge->rewards ?? [])->all());
 
         return $entries->map(fn (EngagementChallengeEntry $entry): ?array => $this->card(
             $member,
@@ -53,6 +61,7 @@ final readonly class SiteChallenges
             $now,
             (int) $counts->get($entry->challenge_id)?->getAttribute('seated'),
             (int) $counts->get($entry->challenge_id)?->getAttribute('claimed'),
+            $medalNames,
         ))->filter()->values()->all();
     }
 
@@ -64,8 +73,11 @@ final readonly class SiteChallenges
         return $settled !== null && $settled->lt($since);
     }
 
-    /** @return array<string, mixed>|null */
-    private function card(User $member, EngagementChallengeEntry $entry, CarbonImmutable $now, int $seated, int $claimed): ?array
+    /**
+     * @param  array<string, string>  $medalNames  the names of the medals the rewards give, by key
+     * @return array<string, mixed>|null
+     */
+    private function card(User $member, EngagementChallengeEntry $entry, CarbonImmutable $now, int $seated, int $claimed, array $medalNames): ?array
     {
         $challenge = $entry->challenge;
 
@@ -75,16 +87,18 @@ final readonly class SiteChallenges
             return null;
         }
 
-        $seats = $challenge->seats();
+        // Due, a fact of their last moments is still looked at a while (CompleteChallengesAction::LATE_MINUTES): out of
+        // time once that is over, or once it is finished — before the settling run marks it.
+        $over = $entry->due_at === null || $entry->due_at->lte($now->subMinutes(CompleteChallengesAction::LATE_MINUTES));
         $state = match (true) {
             $entry->completed_at !== null => 'done',
-            // Out of time as soon as they are due, or once it is finished — before the settling run marks it.
-            $entry->expired_at !== null, $entry->joined_at !== null && ($entry->due_at === null || $entry->due_at->lte($now) || ! $challenge->counts()) => 'out',
+            $entry->expired_at !== null, $entry->joined_at !== null && ($over || ! $challenge->counts()) => 'out',
             $entry->joined_at !== null => 'doing',
-            $seats === null || ($seated < $seats && $claimed < $challenge->prizes) => 'open',
+            $challenge->hasRoom($seated, $claimed) => 'open',
             default => 'full',
         };
-        $progress = $entry->joined_at !== null && $entry->due_at !== null
+        // Counted only while it is being done, or once it is over unfinished: a challenge done shows every task done.
+        $progress = $entry->joined_at !== null && $entry->due_at !== null && $state !== 'done'
             ? $this->conditions->progress($member, $tasks, $now, [$entry->joined_at, $entry->due_at])
             : array_map(fn ($row): array => ['row' => $row, 'counted' => 0, 'met' => false], $tasks->rows);
 
@@ -95,13 +109,14 @@ final readonly class SiteChallenges
             'prize' => $challenge->prizes > 0 && filled($challenge->prize) ? TranslatableField::resolve($challenge->prize_translations, (string) $challenge->prize) : null,
             // How many are left, while it matters to them: before they join, and while they are doing it.
             'prizesLeft' => $challenge->prizes > 0 && in_array($state, ['open', 'full', 'doing'], true) ? max(0, $challenge->prizes - $claimed) : null,
-            'reward' => SiteQuests::reward($challenge->rewards),
+            'reward' => QuestRewards::forMember($challenge->rewards, $medalNames),
             'rules' => filled($challenge->rules) ? TranslatableField::resolve($challenge->rules_translations, (string) $challenge->rules) : null,
             'state' => $state,
             'prizeState' => $entry->prize,
             'days' => $challenge->days,
             'timeLeft' => match ($state) {
-                'doing' => EngagementDuration::until($entry->due_at, $now),
+                // Due and its last moments still looked at: no time left to say.
+                'doing' => $entry->due_at !== null && $entry->due_at->gt($now) ? EngagementDuration::until($entry->due_at, $now) : null,
                 'open' => $challenge->closes_at === null ? null : EngagementDuration::until($challenge->closes_at, $now),
                 default => null,
             },

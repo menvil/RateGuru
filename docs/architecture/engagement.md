@@ -437,7 +437,8 @@ does them gets and, for the first ones, a prize: a gift card's code.
   those they joined — still doing, or done or out of time in the last 14 days — each a card with its name,
   description, prize and the prizes left, its reward, its tasks' progress in the member's days in it, the days each
   member has or the time left, and where their prize stands: waiting for a check, given, refused, or gone before
-  they finished. Join opens its rules with a box to tick — 18 or older, and the rules accepted — and the page says
+  they finished. Due, it says time is up once a fact of their last moments is no longer looked at, half an hour on —
+  or as soon as it is settled either way. Join opens its rules with a box to tick — 18 or older, and the rules accepted — and the page says
   why a member could not join. Its texts are in the member's language: the challenge's own through Translation
   Center, the rest from `engagement.challenges.*`.
 - **Done** (`ChallengeCompletedNotification`): told in the bell once it commits, while members see Engagement — its

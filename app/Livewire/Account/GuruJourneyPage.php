@@ -62,7 +62,10 @@ final class GuruJourneyPage extends Component
 
         $challenge = is_string($key) ? EngagementChallenge::query()->where('key', $key)->first() : null;
 
+        // One deleted while the page was open: said so, as one that takes no new members.
         if ($challenge === null) {
+            $this->dispatch('toast', message: __('engagement.challenges.cannot.'.CannotJoinChallengeException::CLOSED));
+
             return;
         }
 

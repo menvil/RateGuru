@@ -54,12 +54,10 @@ final class JoinChallengeAction
                 throw CannotJoinChallengeException::joinedAlready();
             }
 
-            $seats = $current->seats();
-
-            if ($seats !== null) {
+            if ($current->seats() !== null) {
                 $entries = fn () => EngagementChallengeEntry::query()->where('challenge_id', $current->id);
 
-                if ($entries()->seated()->count() >= $seats || $entries()->whereIn('prize', EngagementChallengeEntry::CLAIMED)->count() >= $current->prizes) {
+                if (! $current->hasRoom($entries()->seated()->count(), $entries()->whereIn('prize', EngagementChallengeEntry::CLAIMED)->count())) {
                     throw CannotJoinChallengeException::full();
                 }
             }

@@ -198,6 +198,17 @@ class EngagementChallenge extends Model
         return self::seatsFor((int) $this->prizes, (int) $this->overbooking);
     }
 
+    /**
+     * Whether a member can still join it, its seats taken and its prizes given out or waiting so far: a seat left, and a
+     * prize. What joining checks and what a member's journey offers alike.
+     */
+    public function hasRoom(int $seated, int $claimed): bool
+    {
+        $seats = $this->seats();
+
+        return $seats === null || ($seated < $seats && $claimed < $this->prizes);
+    }
+
     /** The seats so many prizes leave, overbooked by a share: what members may join and what an editor says alike. */
     public static function seatsFor(int $prizes, int $overbooking): ?int
     {

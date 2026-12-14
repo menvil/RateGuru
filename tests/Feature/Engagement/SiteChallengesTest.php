@@ -81,19 +81,39 @@ it('says when every place is taken, and tells a member why they could not join',
 
 it('shows nothing of challenges once Engagement is switched off, and joins no one', function () {
     journeyChallenge();
-    $page = Livewire::actingAs($this->member)->test(GuruJourneyPage::class);
+    $page = Livewire::actingAs($this->member)->test(GuruJourneyPage::class)->assertSee('US Welcome');
+    // A challenge done before it was switched off, told in the bell.
+    $this->member->notify(new ChallengeCompletedNotification((int) EngagementChallenge::query()->sole()->id, EngagementChallengeEntry::IN_REVIEW));
+    Livewire::actingAs($this->member)->test(NotificationBell::class)->assertSee('Challenge done: your prize is being checked.');
     allowEngagementOnSite(false);
 
     $page->call('joinChallenge', 'us-welcome', true)->assertForbidden();
 
     expect(EngagementChallengeEntry::query()->whereNotNull('joined_at')->exists())->toBeFalse();
+
+    // Neither its card on the journey, which is not there at all, nor its notice in the bell.
+    $this->actingAs($this->member)->get(route('account.journey'))->assertNotFound();
+    Livewire::actingAs($this->member)->test(NotificationBell::class)->assertDontSee('Challenge done');
 });
 
-it('says time is up as soon as a member is due, and lets a challenge they did leave the journey after two weeks', function () {
+it('tells a member why they could not join a challenge deleted while their page was open', function () {
+    $challenge = journeyChallenge();
+    $page = Livewire::actingAs($this->member)->test(GuruJourneyPage::class);
+    $challenge->delete();
+
+    $page->call('joinChallenge', 'us-welcome', true)->assertDispatched('toast', message: 'This challenge takes no new members now.');
+});
+
+it('says time is up once a member’s last moments were looked at, and lets a challenge they did leave the journey after two weeks', function () {
     journeyChallenge(['closes_at' => null]);
     Livewire::actingAs($this->member)->test(GuruJourneyPage::class)->call('joinChallenge', 'us-welcome', true);
-    // A week on, due and not yet settled.
+    // A week on, just due: a fact of their last moments may still complete it, so it is not over yet.
     $this->travelTo(CarbonImmutable::parse('2026-12-17 12:05:00'));
+
+    expect(app(SiteChallenges::class)->for($this->member, CarbonImmutable::now())[0])->toMatchArray(['state' => 'doing', 'timeLeft' => null]);
+
+    // Half an hour on, not yet settled: out of time.
+    $this->travelTo(CarbonImmutable::parse('2026-12-17 12:31:00'));
 
     expect(app(SiteChallenges::class)->for($this->member, CarbonImmutable::now())[0])->toMatchArray(['state' => 'out', 'timeLeft' => null]);
 
