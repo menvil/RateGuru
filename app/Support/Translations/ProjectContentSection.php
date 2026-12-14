@@ -23,6 +23,7 @@ enum ProjectContentSection: string
     case PushMessages = 'push_messages';
     case EngagementMedals = 'engagement_medals';
     case EngagementLevels = 'engagement_levels';
+    case EngagementCollections = 'engagement_collections';
 
     public function label(): string
     {
@@ -41,6 +42,7 @@ enum ProjectContentSection: string
             self::PushMessages => 'Push Notifications',
             self::EngagementMedals => 'Medals',
             self::EngagementLevels => 'Levels',
+            self::EngagementCollections => 'Medal Collections',
         };
     }
 

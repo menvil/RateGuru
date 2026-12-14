@@ -160,7 +160,25 @@ subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
 - **The browser.** It is kept with the subscription (`visitor_hash`, its
   visitor cookie) only while it lets the site measure. Pushes about a guest's
   own plays and votes need it. With measurement off the subscription carries
-  no browser.
+  no browser. The measurement switch notes which way it went under the
+  browser's hash, for five minutes — longer than php-fpm lets a request run
+  — before it forgets the browser (`MeasurementSwitchNote`). Subscribing or
+  saying seen — from a page's script or the Notifications page — with the
+  cookies from before it, still on its way, looks at the note once it has
+  written the browser down, and forgets it again: one of the two always sees
+  the other. The switch (`SwitchMeasurementAction`) and each such look hold
+  the browser's switch lock, so a look made before the switch went back on
+  can't forget what was written after it. Each holds it for a few
+  statements; one that still can't take it after waiting longer than a lock
+  left behind lasts fails rather than go on unguarded — the switch before the
+  browser's cookies change. An app open is said recorded only once it is
+  there: one the switch forgot by being turned off and on meanwhile is told
+  again. The installed app's opens and its
+  hand-over codes are guarded the same way. An account's opens are not
+  forgotten with a browser's measurement, so one told with the cookies from
+  before the switch is the same as one told a moment before it. On a turn of the switch the page says seen again, and trusts
+  no answer to one sent before. Subscribing gives a browser without a
+  visitor cookie its cookie; the daily seen never does.
 - **Seen.** A subscribed browser says it was seen once a day, again when the
   site is shown to it in another language, and in every new session of the
   site's — a new CSRF token, kept in the browser only as a short fingerprint
@@ -254,14 +272,127 @@ site's interface and shipped translated with the code:
 The window is not modal: it takes no focus, is announced to screen readers,
 closes with Escape, and sits above the cookie notice and an open post's panel.
 
-What became of each ask is counted in `push_asks` by moment, step and device,
-with nothing about who (`RecordPushAskAction`, `POST /push/asks`, limited
-apart from the subscriptions and refused where the site doesn't ask):
+What became of each ask is counted in `push_asks` by offer — this window's,
+or the offer to install the site (see "Installing the app") — moment, step
+and device, with nothing about who (`RecordPushAskAction`, `POST /push/asks`,
+limited apart from the subscriptions and refused where the site doesn't make
+that offer):
 
 1. **Shown**, then Notify me, Not now or Show me how.
 2. After Notify me, what the browser answered: **Allowed**, **Blocked** or
    **No answer**. No answer means its question closed, or was never shown at
    all — Chrome's quiet mode.
+
+## Installing the app
+
+Installed, the site opens on its own, in a window without the browser's
+address bar — from a phone's Home Screen, a computer's apps or a Mac's Dock.
+On an iPhone or iPad that is the only way to get notifications, and an
+installed app keeps a notification permission Chrome might take back from a
+site in a tab.
+
+**The manifest** (`SiteManifestController`) names the app `id` and `scope`
+`/` and starts it on the feed with `source=app`. It is never cached, and the
+page asks for it with its credentials, so an address behind a password
+installs too. It is served without a session (`routes/manifest.php`): asked
+for after every page, it would otherwise pass for the page the person was
+last on, where a form's errors lead back to.
+
+**The offer** (`layouts/partials/app-install.blade.php`, `rgAppInstall` in
+`resources/js/push.js`) comes at the asking window's good moments, and only
+one of the two shows on a page — the asking window first. It is offered:
+
+- only where an administrator turned it on — Off, Test (administrators'
+  devices) or On — and on the kinds of device chosen: Android, iPhone and
+  iPad, computers (Growth → Notifications, Asking; `SaveAppInstallingAction`,
+  `PushSetting::installingFor`, read from the same cache as the asking
+  window), and with at least one moment chosen: without one the offer could
+  never show, and Chrome's own Install is left alone;
+- never in the app itself, never to someone who has it, never in the quiet
+  days after Not now, nor the day after it was shown and left;
+- on an iPhone the asking window already asks about, never: it asks to add
+  the site there itself.
+
+What it shows depends on the browser. Chrome and Edge have their own
+Install: where the page offers it, the site keeps it from
+`beforeinstallprompt` and opens it from the offer's Install; elsewhere the
+browser shows its own as it likes. Safari on an iPhone or iPad shows how to
+add the site to the Home Screen, and Safari 26 or later on a Mac — Sonoma or
+later, which Add to Dock needs — how to add it to the Dock. A
+browser with none of these is never offered. Its steps are counted in
+`push_asks` with the asking window's: shown, Install, Not now, Show me how,
+then installed or cancelled.
+
+**Who has it.** The installed app says once a day that it opened
+(`POST /app/opens`, `RecordAppOpenAction`) and on which kind of device, as
+its script tells it — the server can't, an iPad reading as a Mac. That
+writes one row in `app_opens` per person per day per kind of device — the
+account's, under its lock so an account being deleted gets none, else the
+browser's — and nothing for a browser that doesn't let the site measure. The
+answer says whether the site has the day's open and whether the browser
+lets it measure: the script keeps the day only once the site has it, and
+tells it again on the next page, or, with measurement off, once it is turned
+back on. Any turn of the switch starts the day over, and an answer to a
+report sent before it is not trusted. A person with an open on this kind of device in the last
+90 days has the app here (`AppInstallQuery`, `GET /app/installed`): an app
+on a computer is no app on a phone. The offer asks before it shows, and stays
+quiet for the quiet days when the answer is yes. The opens also count how
+much the app is used.
+
+**The hand-over.** An iPhone's Home Screen app starts with cookies of its
+own: without help it would be a new browser, its games and waiting votes
+left in Safari. So while Safari shows how to add the site, the page asks for
+a hand-over code (`POST /app/handover`, `IssueAppHandoverAction`):
+
+- the code is 128 random bits; `app_handovers` keeps only its hash, with what
+  it carries encrypted;
+- it carries the browser's own visitor token, its measurement and cookie
+  notice choices and its language — never the session or a sign-in;
+- it lives 30 minutes and is taken once;
+- it is made only for a browser on an Apple device, and remembers the kind —
+  a phone, or a tablet: an iPad's Safari calls itself a Mac, and its Home
+  Screen app may say either;
+- a change of the browser's measurement switch takes it back, since the
+  choice it carries is no longer the browser's (`RevokeAppHandoverAction`):
+  every code carrying the browser's visitor token — `app_handovers` knows it
+  by the token's hash — and every code the session asked for. A code made
+  after the switch, by a request that read the cookies from before it, reads
+  the switch's note (see "Subscriptions") and goes if it carries the other
+  choice. The page asks for the code before it records the step, since a
+  request beside it would save the session without it. A code with no
+  visitor token links the app to nothing in Safari; at worst its app starts
+  with the choices of a moment before.
+- the cookie notice is carried as it was when the code was made: seen after
+  that, it shows once more in the app.
+
+The session keeps its codes for their half hour, so every page the browser
+draws meanwhile names the manifest with the latest, and the page that asked swaps its own
+link at once; the manifest puts the code in the app's start address. On the
+app's first start, the start address draws a page (`ReceiveAppHandover`)
+that hands the code in (`POST /app/handover/take`,
+`RedeemAppHandoverAction`) only when it runs as the installed app —
+`navigator.standalone`, or the standalone display mode. A browser tab goes
+on to the same address without it. Handed in, the code sets those cookies
+and the app goes on to its start address. A code is taken only:
+
+- on the start address (`source=app`), from the site's own page;
+- when that page runs as the installed app;
+- in a browser with no visitor token of its own;
+- on a start the browser made by itself — `Sec-Fetch-Site` none, or not sent;
+- on the kind of Apple device it was made on.
+
+The code is a bearer secret for its half hour: it is never shown — it lives
+in the manifest's link, and the app's start address is left at once — so
+passing it on takes reading the page's source. A site can't plant it, nor
+can a link passed on — it opens in a browser tab, which hands nothing in —
+nor a browser that has a token of its own, a computer or another kind of
+phone; another iPhone's Home Screen app it was deliberately started with,
+within the half hour, could. What it gives is a guest's place, never a sign-in. A code that is
+spent, out of time, unknown or for another kind of device only goes on
+without it; signing in brings an account along anyway. Measurement off on
+either side — in Safari, or in the app before it held a token — gives the
+token for the app's session alone. Whether Safari reads the swapped manifest is for a
+real iPhone to show.
 
 ## The daily push
 
@@ -297,6 +428,10 @@ person's push for the day.
   wants. A device stops wanting a kind when the kind is turned off, while it
   rests, and after five pushes in a row left unopened, so the browser never
   takes the permission back. A visit to the site starts that run again.
+  - **New duel** — a "Tell players" campaign that may tell them is running
+    (see "Duel pushes").
+  - **Rematch** — a fight they lost the day before, its rival still there to
+    beat (see "Duel pushes").
   - **Votes waiting** — a guest's (or an unconfirmed account's) votes still
     wait for an account, on posts anyone can see. It goes once the newest
     vote is a day old, and only if they haven't been told since it was cast;
@@ -308,8 +443,6 @@ person's push for the day.
     Seen means on any of their devices, or — a member — in their account.
   - **Top of the day** — every day it is switched on, which it isn't by
     default.
-
-  The new duel and the rematch come with the duel pushes.
 - **Fan-out.** The chosen kind is queued for each device that wants it, in
   that device's language.
 - **Checked again at the hour** (`SendQueuedPushesAction`). A push is
@@ -318,6 +451,81 @@ person's push for the day.
   standing, if they turned the kind off or rest, if their unopened run reached
   five, or — for "come back" — if they came back since it was queued: on the
   device it is for, on any other of their devices, or in their account.
+
+## Duel pushes
+
+Two of the daily push's kinds are about a game's Duel
+(`DuelPushFactsQuery`). A person's attempts are their account's and their
+browsers' — the same browser hash the games keep.
+
+**New duel.** A game's Versions tab offers "Tell players about a new duel"
+(`TellPlayersAboutDuelAction`, gate `manage-push-notifications`) for the
+game's newest active version in traffic:
+
+- only when its Duel brings a rival players weren't told about
+  (`NewDuelRivals`): a persona new to the ladder, or one fought on rounds of
+  posts it wasn't fought on before — a round counts by its pictures, so a
+  post swapped into a round makes it new and a round renumbered with the same
+  pictures doesn't. "Before" is the last version told about,
+  or — nothing told yet — the game's first version, so a quick fix published
+  over an untold version still tells about its rival;
+- only to the audiences — guests, members — the version holds all the
+  traffic of, in their period and in every split a traffic source has of
+  them: anyone else might be given another version;
+- for an audience the administrator picks: those who lost a fight in the
+  game, those who played it, or everyone with notifications on;
+- once a version (`push_campaigns.version_id` unique), and only while
+  notifications and the New duel push are on — the action checks all of it
+  itself. A campaign runs three days; one on a newer version ends the one
+  before. The tab shows the running one, and offers a newer version's rival
+  over it, saying that telling about it ends the running one.
+
+While a campaign runs, each person in its audience is told once, at their
+evening slot — on whichever of their devices, one removed since too — unless they already played its version or a later one, or met
+its rival on its set — and only while the version is active and still holds
+all the traffic of the person's audience: a version rolled back from an
+audience tells it nothing more. The push is in their language: `{game}` translated,
+`{rival}` the rival's handle. It opens the game: the duel is a step of it,
+and a newcomer starts at the beginning.
+
+**Rematch.** The evening after someone lost a fight, they are offered a
+rematch when:
+
+- that fight is still the last of their latest attempt of the game — the
+  latest across their account and their browsers;
+- the attempt stands on the Duel;
+- the game is live and the version not archived;
+- the rival has rematches left (`DuelLadderState`).
+
+Each loss is offered once (`subject` `rematch:{fight}`), so a rematch lost
+again is offered again while the rival has rematches left. `{rival}` and
+`{score}` are filled in. A loss played as a guest goes only to the devices of
+that browser, the one place its link resumes it; a member's, to all their
+devices.
+
+Both are checked again at the hour, for the person as their device is now:
+a guest who signed in on it since is a member, with their account's games. A
+campaign that ended, its game paused, its version archived or no longer given
+all of the person's audience, its version or rival met by the person
+meanwhile, or the campaign told to that person on another evening already,
+cancels a new-duel push; a rematch played or no longer on offer —
+the game no longer live, the version archived — or the game started again
+since, cancels a rematch push.
+
+The push opens a signed link (`GET /push/rematch/{attempt}`, `push.rematch`,
+seven days). It resumes the lost attempt only while the rematch is still on
+offer — the loss still the attempt's last fight, the rival left with
+rematches — and only in the browser it belongs to: the guest's by their visitor cookie,
+or the signed-in member's. A member's attempt in a signed-out browser goes
+through sign-in first, back to the link. The session then remembers the
+attempt, and may resume it for an hour however long ago it was played
+(`GameSessionAttempts::grantResume`) — ahead of a newer attempt, unless that
+one was started after the link was followed; of two such links, the one
+followed last. Anyone else's browser, and a link out of time, reach the game
+as any visit does — their own game still going goes on, the lost attempt
+isn't let back in: the controller checks the signature itself, as the push
+that opens it outlives the link, so a late tap still reaches the game rather
+than an error.
 
 ## Sending
 
@@ -489,14 +697,23 @@ so it is never cached forever. Its scope is the whole site.
   recorded by its host alone (`PushServiceHosts::redacted`, used by both
   `SentryPrivacy` and `NightwatchPrivacy`).
 - **Deleting an account** (`AnonymizeUserAccountAction`) deletes its
-  subscriptions and the pushes they were sent.
-  A guest subscription made in the same browser is kept, its browser
-  re-hashed with every other table's (`ForgetAccountBrowsersAction`).
+  subscriptions, the pushes they were sent and the installed app's opens
+  under the account. A guest subscription made in the same browser is kept,
+  its browser dropped; the app's opens in that browser are re-hashed with
+  every other table's (`ForgetAccountBrowsersAction`).
+- **Measurement turned off** drops the browser from its subscriptions and
+  deletes the app's opens in it (`ForgetPushBrowserAction`).
+- **Hand-over codes** stay out of Sentry and Nightwatch: neither records a
+  request's query or body. The web server's access log keeps every
+  address with its query, a code's too; one found there is spent or out of
+  time within its half hour, and gives a guest's place at most.
 - **Purging an unconfirmed account** (`PurgeUnconfirmedAccountAction`) keeps
   a subscription as the browser it is and drops only its tie to the account.
 
 ## Retention
 
-`push:purge` runs daily and deletes the counts of asks (`push_asks`) after
-400 days (`PurgePushRecordsAction`). Deliveries are kept for the statistics
+`push:purge` runs daily (`PurgePushRecordsAction`). It deletes the counts of
+asks (`push_asks`) and the app's daily opens (`app_opens`) after 400 days,
+and hand-over codes (`app_handovers`) a day after they ran out. Deliveries
+are kept for the statistics
 until those are rolled up by day.

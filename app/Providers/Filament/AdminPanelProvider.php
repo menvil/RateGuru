@@ -6,6 +6,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\EngagementStreaksPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
@@ -127,6 +128,11 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_END,
                 fn (): string => self::editorActions('Save', 'Unsaved medal changes', 'discard-engagement-medal', 'save-engagement-medal'),
                 scopes: EngagementMedalPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', null, 'discard-engagement-streaks', 'save-engagement-streaks'),
+                scopes: EngagementStreaksPage::class,
             )
             // A Persona is made and edited in the drawer over the list.
             ->renderHook(

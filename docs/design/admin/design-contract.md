@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Levels and XP · Medals · Signals |
+  | Engagement | Levels and XP · Medals · Streaks · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1796,8 +1796,12 @@ opened. Messages: Preview in — FRM-11 over every installed language (`?preview
 push in the order of its priority, numbered, each with Send it, its English title and text with their limits, Save,
 a preview of the notification in the chosen language with example values (and a line when it would go in English),
 how many languages it is translated into with the first missing ones, and a link to Translation Center's Push
-Notifications. Asking: When to ask — a checkbox per moment, the days of quiet after Not now (1 to 90) and Save — then
-the window's four texts in English, read only. Every change answers with a toast; a refused one (no keys, a stale save,
+Notifications. Asking: When to ask — a checkbox per moment, the days of quiet after Not now (1 to 90) and Save; Installing
+the app — FRM-08 Off, Test and On for who is offered the app, a checkbox per kind of device (Android, iPhone and iPad,
+computers) and Save — then the window's four texts in English, read only. A game's Versions tab carries Tell players
+about a new duel (`docs/architecture/push.md`, "Duel pushes") for those who may manage notifications: FRM-09 for whom
+it tells, the push's English preview, a warning while it can't be sent, and Tell players — or, while a campaign runs,
+which version and rival it tells about, to whom and until when. Every change answers with a toast; a refused one (no keys, a stale save,
 too many tests) names why.
 
 ## Engagement
@@ -1909,6 +1913,17 @@ the breadcrumb:
   hidden file input, stored on choosing) and Remove (icon button); then Sizes on the site: 96 Showcase, 48
   Notification, 20 Next to a nickname.
 - **Preview:** a bar a tier (or Would have it), members and their share, with what switching it on does.
+- **Access:** an active administrator's (`manage-engagement`).
+
+`EngagementStreaksPage` (`/admin/engagement/streaks`, `flame`): the streaks' rules, one draft saved from the top bar
+(`save-engagement-streaks`).
+
+- **Header band:** “Streaks” with On a streak now, Longest current and Freezes used, 7 days.
+- **Cards side by side (flush):** An active day — an FRM-06 switch row an act; Freezes — Free each week and Most a
+  member holds as FRM-05 settings rows, One more for every week in a row a switch row; Reminder — the switch and At
+  (18:00 to 21:00, the member's own time), off while the reminder is.
+- **Milestones (TBL-01):** Days, Medal (a link to its page), XP, Members have it, Status — the Loyalty medals whose
+  condition counts the streak.
 - **Access:** an active administrator's (`manage-engagement`).
 
 **Condition editor** (`EngagementConditionEditor`, a Livewire component bound to its screen's condition with

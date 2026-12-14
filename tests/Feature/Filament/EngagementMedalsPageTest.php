@@ -128,6 +128,15 @@ it('refuses a collection chosen for a medal and deleted before it saves, rather 
         ->and($medal->fresh()->collection_id)->toBe($medal->collection_id);
 });
 
+it('says beside its field that a medal in no collection needs one', function () {
+    EngagementMedal::query()->where('key', 'game-on')->update(['collection_id' => null]);
+
+    editMedal('game-on')->call('save')
+        ->assertHasErrors('data.collection')
+        ->assertSeeHtml('id="rg-admin-engagement-medal-collection-error"')
+        ->assertSee('Put the medal in a collection: a profile shows medals by collection.');
+});
+
 it('refuses a medal key that is a number alone, read as another medal’s id', function () {
     editMedal('game-on')->set('data.key', '42')->dispatch('save-engagement-medal')->assertHasErrors(['data.key' => 'not_regex']);
 });
@@ -188,6 +197,20 @@ it('switches a medal on, giving it from history in the background, and keeps one
     $waiting->forceFill(['condition' => ['match' => 'all', 'rows' => [['signal' => 'invite.activated', 'count' => 'count', 'op' => 'gte', 'value' => 1, 'period' => ['type' => 'all']]]]])->save();
 
     editMedal('sharp-eye')->set('data.status', 'active')->dispatch('save-engagement-medal')->assertHasErrors(['data.status']);
+});
+
+it('keeps a medal saved whose history could not be asked for, opens it at its new key, and says to save it again', function () {
+    Bus::fake([AwardMedalFromHistoryJob::class]);
+    cacheLosingWrites('forever');
+
+    editMedal('game-on')->set('data.key', 'game-on-now')->set('data.status', 'active')->dispatch('save-engagement-medal')
+        ->assertHasNoErrors()
+        ->assertSet('saved.status', 'active')
+        ->assertDispatched('rg-admin-toast', message: 'Saved Game On, but the members who already earn it could not be given it. Save it again to give it to them.', tone: 'error')
+        ->assertRedirect(EngagementMedalPage::getUrl(['medal' => 'game-on-now']));
+
+    Bus::assertNotDispatched(AwardMedalFromHistoryJob::class);
+    expect(EngagementMedal::query()->where('key', 'game-on-now')->sole()->status)->toBe('active');
 });
 
 it('keeps the key and how it is given of a medal members have', function () {

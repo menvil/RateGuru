@@ -7,12 +7,14 @@ use App\Actions\Engagement\ManageMedalsAction;
 use App\Actions\Engagement\SaveEngagementMedalAction;
 use App\Enums\EngagementSignal;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Exceptions\Engagement\MedalHistoryNotAskedException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementCollection;
 use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\EngagementProfile;
+use App\Models\EngagementStreak;
 use App\Models\EngagementXpGroup;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
@@ -275,6 +277,55 @@ it('stops a history run asked for before at its next batch, the one asked for si
     expect(EngagementMedalAward::query()->sole()->source)->toBe(EngagementMedalAward::FROM_HISTORY);
 });
 
+it('sends no history run the cache kept only in part, never taking one as under way that is not, and says so to whoever asked', function (string $write, bool $earlierGoesOn) {
+    $medal = voterMedal();
+    Bus::fake();
+    $store = cacheLosingWrites(null);
+
+    // A run asked for before, still under way; then one asked for again that the cache keeps only in part.
+    AwardMedalFromHistoryJob::start($medal->id);
+    $earlier = Bus::dispatched(AwardMedalFromHistoryJob::class)->sole();
+    $store->loses = $write;
+
+    expect(fn () => AwardMedalFromHistoryJob::start($medal->id))->toThrow(MedalHistoryNotAskedException::class);
+
+    // Nothing sent, and no run taken as under way: the medal's rule tells a member at once meanwhile.
+    Bus::assertDispatchedTimes(AwardMedalFromHistoryJob::class, 1);
+    expect(AwardMedalFromHistoryJob::running($medal->id))->toBeFalse();
+
+    // The run before goes on where the new one was not kept as asked for, and stops where it was.
+    $store->loses = null;
+    votes($this->member, 2);
+    $earlier->handle(app(AwardMedalsAction::class));
+
+    expect(EngagementMedalAward::query()->exists())->toBe($earlierGoesOn);
+})->with([
+    'the run last asked for' => ['forever', true],
+    'the run under way' => ['put', false],
+]);
+
+it('never lets a history run that was replaced go on, even once the run that replaced it is over', function () {
+    $medal = voterMedal();
+    EngagementMedalAward::query()->delete();
+    Bus::fake();
+
+    AwardMedalFromHistoryJob::start($medal->id);
+    AwardMedalFromHistoryJob::start($medal->id);
+    [$earlier, $later] = Bus::dispatched(AwardMedalFromHistoryJob::class)->values()->all();
+
+    // The run asked for since is over before the earlier one's batch comes; a member earns the medal after it.
+    $later->handle(app(AwardMedalsAction::class));
+    votes($this->member, 2);
+
+    expect(AwardMedalFromHistoryJob::running($medal->id))->toBeFalse();
+
+    $earlier->handle(app(AwardMedalsAction::class));
+
+    // Not taken up again: the member is not given it from history, and the medal's rule is not kept quiet by it.
+    expect(EngagementMedalAward::query()->exists())->toBeFalse()
+        ->and(AwardMedalFromHistoryJob::running($medal->id))->toBeFalse();
+});
+
 it('gives a medal earned by its condition only on the days the member was judged by, their time zone changed meanwhile', function () {
     // Sunday night in UTC: Monday, the next week, in Tokyo.
     $this->travelTo(CarbonImmutable::parse('2026-12-13 23:30:00'));
@@ -326,6 +377,7 @@ it('forgets the medals of an account taken back by the owner of its address', fu
     app(ForgetAccountEngagementAction::class)->handle($this->member->id);
 
     expect(EngagementMedalAward::query()->exists())->toBeFalse()
+        ->and(EngagementStreak::query()->find($this->member->id))->toBeNull()
         ->and(EngagementProfile::query()->find($this->member->id))->toBeNull();
 });
 

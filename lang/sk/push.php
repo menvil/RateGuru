@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Otvor stránku z plochy a tam zapni upozornenia.',
         'done' => 'Hotovo. Najviac jedno upozornenie denne; nastavenie môžeš kedykoľvek zmeniť v časti Upozornenia.',
     ],
+    'install' => [
+        'title' => 'Nainštalovať aplikáciu',
+        'body' => 'Nové duely a príspevky na jedno ťuknutie, na celej obrazovke a bez rozhrania prehliadača.',
+        'ios_body' => 'Pridaj si stránku na plochu: otvorí sa jedným klepnutím na celej obrazovke ako aplikácia.',
+        'mac_body' => 'Pridaj si stránku do Docku: otvoríš ju jedným ťuknutím vo vlastnom okne.',
+        'install' => 'Nainštalovať',
+        'ios_open' => 'Potom stránku otvor z plochy.',
+        'mac_steps' => 'Na paneli s ponukami Safari vyber Súbor a potom Pridať do Docku.',
+        'done' => 'Nainštalované. Nájdeš ju medzi svojimi aplikáciami.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Nové duely', 'description' => 'Keď bude dostupný nový duel.'],
         'rematch' => ['title' => 'Odvety', 'description' => 'Keď bude súper, ktorému si prehral, pripravený na odvetu.'],

@@ -10,6 +10,7 @@ use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
+use App\Models\AppOpen;
 use App\Models\Follow;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -166,6 +167,7 @@ final class AnonymizeUserAccountAction
             // What the account gathered for Engagement — its facts, and so its XP and medals — is about the
             // person, and goes with them.
             app(ForgetAccountEngagementAction::class)->handle((int) $locked->id);
+            AppOpen::query()->where('owner_key', 'u:'.$locked->id)->delete();
 
             // What Content Studio kept about a Persona — its character, how it
             // speaks, what it never writes about — is internal to the account

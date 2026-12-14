@@ -2,21 +2,25 @@
 
 namespace App\Actions\Push;
 
+use App\Enums\GameAudience;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushKind;
 use App\Enums\PushMode;
+use App\Models\PushCampaign;
 use App\Models\PushDelivery;
 use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
 use App\Queries\Push\DailyPushFactsQuery;
+use App\Queries\Push\DuelPushFactsQuery;
 use App\Support\Push\DailyPushChooser;
 use App\Support\Push\DailySlot;
 use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Queues each person's push for the day (docs/architecture/push.md, "The
@@ -43,8 +47,12 @@ final class PlanDailyPushesAction
     /** Pushes inserted in one statement: a batch's people on all their devices would pass the parameters a statement may bind. */
     private const int INSERT_ROWS = 1000;
 
+    /** Days a rematch push's link resumes the lost attempt. */
+    public const int REMATCH_LINK_DAYS = 7;
+
     public function __construct(
         private readonly DailyPushFactsQuery $facts,
+        private readonly DuelPushFactsQuery $duels,
         private readonly ProjectSettingsManager $settings,
     ) {}
 
@@ -80,12 +88,13 @@ final class PlanDailyPushesAction
             })
             ->filter(fn (array $person): bool => $person['slot']->open);
 
+        $campaigns = in_array(PushKind::NewDuel, $offered, true) ? $this->duels->running($now) : collect();
         $queued = 0;
 
         $votesWait = $this->settings->current()->guestVotes()->enabled;
 
         foreach ($open->chunk(self::BATCH) as $batch) {
-            $queued += $this->planBatch($batch, $offered, $messages, $votesWait, $now);
+            $queued += $this->planBatch($batch, $offered, $messages, $campaigns, $votesWait, $now);
         }
 
         return $queued;
@@ -95,14 +104,23 @@ final class PlanDailyPushesAction
      * @param  Collection<string, array{devices: Collection<int, PushSubscription>, slot: DailySlot}>  $batch
      * @param  list<PushKind>  $offered
      * @param  Collection<string, PushMessage>  $messages
+     * @param  Collection<int, PushCampaign>  $campaigns
      */
-    private function planBatch(Collection $batch, array $offered, Collection $messages, bool $votesWait, CarbonImmutable $now): int
+    private function planBatch(Collection $batch, array $offered, Collection $messages, Collection $campaigns, bool $votesWait, CarbonImmutable $now): int
     {
         $deviceIds = $batch->flatMap(fn (array $person): Collection => $person['devices']->pluck('id'))->map(intval(...))->values()->all();
         $history = $this->facts->history($deviceIds, $now)->groupBy('subscription_id');
         $accountsSeen = $this->facts->accountsLastSeen($batch->keys()->filter(fn (string $key): bool => str_starts_with($key, 'u:'))->map(fn (string $key): int => (int) substr($key, 2))->values()->all());
+        $allOwners = $batch->map(fn (array $person, string $key): array => self::owners($key, $person['devices']))->flatten()->unique()->values()->all();
         // Votes wait only while the site lets them: with guest votes switched off, none is told about.
-        $waiting = $votesWait ? $this->facts->newestWaitingVotes($batch->map(fn (array $person, string $key): array => $this->owners($key, $person['devices']))->flatten()->unique()->values()->all()) : [];
+        $waiting = $votesWait ? $this->facts->newestWaitingVotes($allOwners) : [];
+        $campaignOwners = $this->duels->campaignOwners($campaigns, $allOwners);
+        $keys = $batch->keys()->map(fn (int|string $key): string => (string) $key)->all();
+        $guests = array_values(array_filter($keys, fn (string $key): bool => str_starts_with($key, 'b:')));
+        // Read apart: a guest browser stands for every device in it, which a member sharing that browser must not inherit.
+        $told = $this->duels->told($campaigns, [...$keys, ...$allOwners]);
+        $toldGuests = $this->duels->told($campaigns, $guests, $guests);
+        $rematches = in_array(PushKind::Rematch, $offered, true) ? $this->duels->rematches($allOwners, $now) : ['losses' => [], 'latest' => []];
         $stopAfter = (int) config('push.stop_after_unopened');
         $rows = [];
 
@@ -121,10 +139,36 @@ final class PlanDailyPushesAction
             $wanted = array_values(array_filter($offered, fn (PushKind $kind): bool => $wanting($kind)->isNotEmpty()));
             $lastSeen = self::lastSeen((string) $key, $devices, $accountsSeen);
             $ofKind = fn (PushKind $kind): Collection => $sent->filter(fn (PushDelivery $push): bool => $push->kind === $kind);
-            $newestVote = collect($this->owners((string) $key, $devices))->map(fn (string $owner): ?CarbonImmutable => $waiting[$owner] ?? null)->filter()->max();
+            $owners = self::owners((string) $key, $devices);
+            $newestVote = collect($owners)->map(fn (string $owner): ?CarbonImmutable => $waiting[$owner] ?? null)->filter()->max();
             $comeBacks = $lastSeen === null ? collect() : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen));
+            $subjects = $sent->pluck('subject')->filter()->flip();
+            // A campaign is told once a person, whichever device it went to, one removed since too.
+            $toldThem = collect(str_starts_with((string) $key, 'b:') ? array_keys($toldGuests[(string) $key] ?? []) : [])
+                ->merge(collect([(string) $key, ...$owners])->flatMap(fn (string $who): array => array_keys($told[$who] ?? [])))->flip();
+            $member = str_starts_with((string) $key, 'u:');
+            $campaign = $campaigns->first(fn (PushCampaign $campaign): bool => ! $subjects->has($campaign->subject()) && ! $toldThem->has($campaign->subject())
+                && in_array(($member ? GameAudience::Authenticated : GameAudience::Anonymous)->value, $campaign->reaches, true)
+                && self::mayTell($campaignOwners[(int) $campaign->id] ?? null, $owners));
+            // A loss on the person's latest game of its kind, whichever of their browsers or account it was played under.
+            $latest = [];
+
+            foreach ($owners as $owner) {
+                foreach ($rematches['latest'][$owner] ?? [] as $gameId => $attemptId) {
+                    $latest[$gameId] = max($latest[$gameId] ?? 0, $attemptId);
+                }
+            }
+
+            // A guest's loss goes only to the devices of the browser it was played in, where its link resumes it.
+            $playedOn = fn (array $loss): Collection => $wanting(PushKind::Rematch)->filter(fn (PushSubscription $device): bool => $loss['browser'] === null || $device->visitor_hash === $loss['browser']);
+            $rematch = collect($owners)->flatMap(fn (string $owner): array => $rematches['losses'][$owner] ?? [])
+                ->filter(fn (array $loss): bool => ($latest[$loss['gameId']] ?? 0) === $loss['attemptId'] && ! $subjects->has($loss['subject']) && $loss['lostAt']->greaterThanOrEqualTo($slot->yesterdayStart) && $loss['lostAt']->lessThan($slot->dayStart)
+                    && $playedOn($loss)->isNotEmpty())
+                ->sortByDesc(fn (array $loss): int => $loss['lostAt']->getTimestamp())->first();
 
             $kind = DailyPushChooser::choose($wanted, [
+                'newDuel' => $campaign !== null,
+                'rematch' => $rematch !== null,
                 'newestWaitingVote' => $newestVote,
                 'lastVotesWaiting' => $ofKind(PushKind::VotesWaiting)->max('due_at'),
                 'lastSeen' => $lastSeen,
@@ -138,16 +182,23 @@ final class PlanDailyPushesAction
 
             $message = $messages->get($kind->value);
             $due = $slot->dueAt($now);
+            $about = match ($kind) {
+                PushKind::NewDuel => $campaign === null ? null : ['subject' => $campaign->subject(), 'url' => '/games/'.$campaign->game->slug, 'game' => ['title' => (string) $campaign->game->title, 'translations' => $campaign->game->title_translations], 'rival' => $campaign->rival, 'score' => ''],
+                PushKind::Rematch => $rematch === null ? null : [...$rematch, 'url' => URL::temporarySignedRoute('push.rematch', $now->addDays(self::REMATCH_LINK_DAYS), ['attempt' => $rematch['publicId']], absolute: false)],
+                default => null,
+            };
 
-            foreach ($wanting($kind) as $device) {
+            foreach ($kind === PushKind::Rematch && $rematch !== null ? $playedOn($rematch) : $wanting($kind) as $device) {
+                $fill = $about === null ? [] : ['{game}' => DuelPushFactsQuery::title($about['game'], $device->locale), '{rival}' => $about['rival'], '{score}' => $about['score']];
                 $rows[] = [
                     'subscription_id' => $device->id,
                     'person_key' => $key,
                     'local_day' => $slot->localDay,
+                    'subject' => $about['subject'] ?? null,
                     'kind' => $kind->value,
-                    'title' => mb_substr($message?->textIn('title', $device->locale) ?? '', 0, 120),
-                    'body' => mb_substr($message?->textIn('body', $device->locale) ?? '', 0, 300),
-                    'url' => self::url($kind),
+                    'title' => mb_substr(strtr($message?->textIn('title', $device->locale) ?? '', $fill), 0, 120),
+                    'body' => mb_substr(strtr($message?->textIn('body', $device->locale) ?? '', $fill), 0, 300),
+                    'url' => $about['url'] ?? self::url($kind),
                     'locale' => $device->locale,
                     'status' => PushDeliveryStatus::Pending->value,
                     'attempts' => 0,
@@ -185,6 +236,26 @@ final class PlanDailyPushesAction
 
             return $queued;
         }, 3);
+    }
+
+    /**
+     * Whether a campaign may tell a person: they are in its audience — any
+     * of their owners is, or it tells everyone — and none of them played its
+     * version already.
+     *
+     * @param  array{may: array<string, true>|null, played: array<string, true>}|null  $facts
+     * @param  list<string>  $owners
+     */
+    private static function mayTell(?array $facts, array $owners): bool
+    {
+        if ($facts === null) {
+            return false;
+        }
+
+        $played = array_filter($owners, fn (string $owner): bool => isset($facts['played'][$owner]));
+        $in = $facts['may'] === null || array_filter($owners, fn (string $owner): bool => isset($facts['may'][$owner])) !== [];
+
+        return $played === [] && $in;
     }
 
     public static function personKey(PushSubscription $device): string
@@ -249,12 +320,13 @@ final class PlanDailyPushesAction
     }
 
     /**
-     * Whose waiting votes are the person's: the account's own, and each of its browsers'.
+     * Whose votes and games are the person's: the account's own, and each of
+     * its browsers'.
      *
      * @param  Collection<int, PushSubscription>  $devices
      * @return list<string>
      */
-    private function owners(string $key, Collection $devices): array
+    public static function owners(string $key, Collection $devices): array
     {
         $owners = str_starts_with($key, 'u:') ? [$key] : [];
 

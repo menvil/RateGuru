@@ -6,6 +6,7 @@ use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementSignalsPage;
+use App\Filament\Pages\EngagementStreaksPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\LanguagesPage;
@@ -71,6 +72,7 @@ final class AdminShellNavigation
         PushNotificationsPage::class => 'bell-ring',
         EngagementLevelsPage::class => 'trophy',
         EngagementMedalsPage::class => 'award',
+        EngagementStreaksPage::class => 'flame',
         EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',

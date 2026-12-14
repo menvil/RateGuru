@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Nyisd meg az oldalt a Főképernyőről, és ott kapcsold be az értesítéseket.',
         'done' => 'Kész. Naponta legfeljebb egy értesítés; bármikor módosíthatod az Értesítések menüben.',
     ],
+    'install' => [
+        'title' => 'Telepítsd az appot',
+        'body' => 'Új párbajok és posztok egy koppintásra, teljes képernyőn, böngészőkeret nélkül.',
+        'ios_body' => 'Add hozzá az oldalt a Főképernyőhöz: egy koppintással, teljes képernyőn nyílik meg, mint egy app.',
+        'mac_body' => 'Add hozzá az oldalt a Dockhoz: egy koppintással, saját ablakában nyílik meg.',
+        'install' => 'Telepítés',
+        'ios_open' => 'Ezután nyisd meg az oldalt a Főképernyőről.',
+        'mac_steps' => 'A Safari menüsorában válaszd a Fájl > Hozzáadás a Dockhoz lehetőséget.',
+        'done' => 'Telepítve. Az appjaid között találod.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Új párbajok', 'description' => 'Ha új párbaj érhető el.'],
         'rematch' => ['title' => 'Visszavágók', 'description' => 'Ha egy ellenfeled, akitől kikaptál, készen áll a visszavágóra.'],

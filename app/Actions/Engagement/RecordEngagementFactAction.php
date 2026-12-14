@@ -12,6 +12,8 @@ use App\Models\EngagementXpRule;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementSubject;
+use App\Support\Engagement\StreakSettings;
+use App\Support\Engagement\StreakTracker;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -130,7 +132,21 @@ final class RecordEngagementFactAction
             EvaluateEngagementJob::dispatch($userId)->afterCommit();
         }
 
+        // The first counted action of a member's day makes it a day of their streak.
+        if ($written && $userId !== null && StreakSettings::current()->counts($signal)) {
+            app(StreakTracker::class)->countDay($userId, $localDay, $at);
+        }
+
         return $written;
+    }
+
+    /**
+     * A member's fact written as the engine writes its own — a streak's day, a frozen one — dated on a day of theirs
+     * already worked out, inside the caller's transaction, the member's row held.
+     */
+    public function writeForMember(int $userId, EngagementSignal $signal, EngagementSubject $subject, CarbonImmutable $at, string $localDay, ?int $value = null): bool
+    {
+        return $this->write(EngagementFact::ownerOfUser($userId), $userId, $signal, $subject, $at, $localDay, $value, []);
     }
 
     /**

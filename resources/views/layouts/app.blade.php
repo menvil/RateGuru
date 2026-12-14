@@ -574,10 +574,10 @@
             <livewire:votes.waiting-votes-bar />
         @endif
 
-        {{-- A new level's moment, once, while members see Engagement (LevelMoment); a game's own page keeps its steps
-             clear of it. --}}
+        {{-- A new level's or a medal's moment, once, while members see Engagement (EngagementMoment); a game's own
+             page keeps its steps clear of it. --}}
         @if (! $focused && app(\App\Support\Engagement\EngagementOnSite::class)->isForMember(auth()->user()))
-            <livewire:engagement.level-moment />
+            <livewire:engagement.engagement-moment />
         @endif
 
         @if ($cookieNoticeDue)
@@ -619,5 +619,6 @@
         </div>
 
         @include('layouts.partials.push-ask')
+        @include('layouts.partials.app-install')
     </body>
 </html>

@@ -35,13 +35,10 @@ use Illuminate\Support\Facades\Password;
  * go with the account (docs/architecture/engagement.md, "Guests").
  */
 beforeEach(function () {
+    // The journal itself: no streak day beside the facts it writes.
+    streaksCountNothing();
     $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00'));
 });
-
-function guestFact(string $browser, EngagementSignal $signal, EngagementSubject $subject, string $at = '2026-12-10 10:00:00', array $filters = ['game' => 'eagle-eye']): bool
-{
-    return app(RecordEngagementFactAction::class)->forGuest($browser, $signal, $subject, CarbonImmutable::parse($at), null, $filters);
-}
 
 it('keeps a guest game facts under their browser, dated in UTC', function () {
     $browser = browserHashOf('GuestBrowserToken00000000000000000000001');

@@ -71,6 +71,54 @@ it('keeps no browser with a subscription when it doesn\'t let the site measure',
     expect(PushSubscription::query()->sole()->visitor_hash)->toBeNull();
 });
 
+it('keeps no browser with a subscription or a seen sent with the cookies from before measurement was turned off', function () {
+    pushReady();
+    $hash = asGuestBrowser();
+    $sent = browserPushSubscription();
+
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => false])->assertNoContent();
+    // On their way while the switch was saved: they still carry measurement on.
+    app('cookie')->flushQueuedCookies();
+
+    subscribeFromSite($sent)->assertOk();
+
+    expect(PushSubscription::query()->sole()->visitor_hash)->toBeNull();
+
+    $this->withCredentials()->postJson('/push/subscriptions/seen', ['endpoint' => $sent['endpoint'], 'auth' => $sent['keys']['auth']])->assertOk();
+
+    expect(PushSubscription::query()->sole()->visitor_hash)->toBeNull();
+
+    // Turned back on, the browser is kept again.
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => true])->assertNoContent();
+    app('cookie')->flushQueuedCookies();
+    $this->withCredentials()->postJson('/push/subscriptions/seen', ['endpoint' => $sent['endpoint'], 'auth' => $sent['keys']['auth']])->assertOk();
+
+    expect(PushSubscription::query()->sole()->visitor_hash)->toBe($hash);
+
+    // The Notifications page says seen the same way.
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => false])->assertNoContent();
+    app('cookie')->flushQueuedCookies();
+    Livewire::withCookies([(string) config('games.visitor_cookie.name') => 'GuestBrowserToken00000000000000000000001'])
+        ->test(NotificationSettingsPage::class)->call('identify', $sent)->assertSet('subscriptionId', PushSubscription::query()->sole()->id);
+
+    expect(PushSubscription::query()->sole()->visitor_hash)->toBeNull();
+});
+
+it('gives no browser its visitor cookie from the daily seen, only from subscribing', function () {
+    pushReady();
+    $sent = browserPushSubscription();
+    PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth'], 'visitor_hash' => null]);
+
+    $this->withCredentials()->postJson('/push/subscriptions/seen', ['endpoint' => $sent['endpoint'], 'auth' => $sent['keys']['auth']])
+        ->assertExactJson(['found' => true])
+        ->assertCookieMissing((string) config('games.visitor_cookie.name'));
+
+    expect(PushSubscription::query()->sole()->visitor_hash)->toBeNull();
+
+    subscribeFromSite(browserPushSubscription('https://fcm.googleapis.com/fcm/send/another-browser'))->assertOk()
+        ->assertCookie((string) config('games.visitor_cookie.name'));
+});
+
 it('keeps nothing while web push is off, from a guest in the Test mode, with other keys, or at an unknown service', function () {
     subscribeFromSite(browserPushSubscription())->assertStatus(409);
 

@@ -164,8 +164,9 @@ own day. Run it once before XP, medals or streaks are switched on, so they count
 
 - **What it reads:** accounts (signed up, confirmed, a profile completed — dated when its avatar came — and every
   anniversary passed, 29 February kept on 28 February), Google and Facebook links, votes and the authors'
-  recognition, rating answers, replies (deleted since or not), comments kept 48 hours, comment upvotes, posts
-  published, saves, follows, upheld reports, members' games and every round answered, duels, and members' pictures
+  recognition, rating answers, every comment and reply posted (deleted since or not, dated when it was posted),
+  replies, comments kept 48 hours, comment upvotes, every post sent (dated when it was sent) and those published,
+  saves, follows, upheld reports, members' games and every round answered, duels, and members' pictures
   in published game versions. Active days come from every vote, answer, comment, post and game a member made, and
   from the days Analytics kept, each on the member's own day.
 - **Members only, as the site writes:** each batch reads its members again under a shared lock and writes in the
@@ -229,12 +230,32 @@ settings → Show Engagement on the site), off on every installation until an ad
   level, in its transaction, so a run that cannot write it reaches the level again — never for the levels a first
   count gives (the member had no profile before), nor for those a batch of history reaches (no fact of it from the
   last day: a backfill's, however many batches it takes), nor while Engagement is off. The site shows the highest
-  unread one over the next page alone (`LevelMoment`, not on a game's own page), claiming it as the page is shown
-  (`ClaimEngagementMomentAction`: its notices held in the order of their ids and read in one write, so two claims at
-  once wait for each other and none is lost half claimed) — never as a page is fetched ahead of a click, never on two
-  devices at once, never again from history — and drawing the bell again on every device that counted it unread; one
-  below the member's level now is let go without a word. The bell leaves level notices out while
-  Engagement is off.
+  unread one over the next page alone (`EngagementMoment`, which shows a medal's too; not on a game's own page),
+  claiming it as the page is shown (`ClaimEngagementMomentAction`: its notices held in the order of their ids and
+  read in one write, so two claims at once wait for each other and none is lost half claimed) — never as a page is
+  fetched ahead of a click, never on two devices at once, never again from history — and drawing the bell again on
+  every device that counted it unread; one below the member's level now is let go without a word. The bell leaves
+  Engagement's notices out while it is off.
+- **Medals on the site** (`SiteMedals`): a member's showcase, the profile's Medals tab — collection by collection
+  (their names Translation Center's, in its Medal Collections section, listed while Engagement is on), the medals
+  they have in colour at their highest tier, those they have not greyed, a hidden one not earned a silhouette, and how
+  rare each is; a medal's page (`/medals/{key}`, `MedalPage`) — how it is earned, each tier's threshold in place of
+  `{count}`, how rare, when the viewer earned it, who earned it recently (active members) — there for a medal switched
+  on, a hidden or archived one only for who has it, a draft for nobody; and on the journey, the medals a member is
+  closest to, by the first row of their condition (held five minutes a member, each read again as it is now). An
+  archived medal stays on its holders' profiles; a draft is on none.
+- **A medal earned** (`MedalEarnedNotification`) is told at once, after it commits, while Engagement is on — the
+  moment shows it, its picture and the highest tier one count gave. The medals given without a word — for what a member had already done when
+  a medal was switched on, or while Engagement was off — are told together (`MedalsSummaryNotification`,
+  `engagement:tell-medal-summaries` every ten minutes): one notice a member for all of theirs not told yet, once the
+  newest is five minutes old, so a run of medals switched on one after another, or the launch itself, is one notice.
+  A summary names its medals, a medal's tiers or weeks one of them, and is written with the awards marked told; it
+  leads, in the bell, to where the member's medals are under the name they have now. While a medal's history is being
+  read, a member its rule reaches first is given it as quietly — one run at a time, a run asked for again never handed
+  back to the one it replaced. Several summaries not read are one moment, each medal once however many of them name
+  it. A medal taken back takes its notice with it — that week's or month's alone, for a medal given again each one —
+  and leaves every summary once the member has none of it, a summary left with none going too; a moment never says
+  one, nor a medal back to a draft. The bell leaves every Engagement notice out while it is off.
 - **Members only:** the journey, its menu link, the moment and Show my level are a member's
   (`EngagementOnSite::isForMember()`); staff and a Persona have no level. Lists read the authors' levels through one
   scope (`withAuthorLevels()` on posts and comments), and the site's levels once a request (`SiteLevels`, scoped).
@@ -309,7 +330,8 @@ happens after, unless an administrator takes it back by hand.
 - **From history:** switching a medal on (`ManageMedalsAction::activate()`) gives it in the background to the
   members whose facts already earn it (`AwardMedalFromHistoryJob`, a few hundred members a run) — every member, where
   one with no fact of its signals meets it; after that, a member is looked at as a fact of theirs comes — marked
-  `history` and not told one by one. A run asked for again stops the one before at its next batch.
+  `history` and not told one by one. A run asked for again stops the one before at its next batch — even one whose
+  batch comes after the newer run is over, as the run last asked for is kept once it is.
 - **Given by hand only:** a medal with no condition is never given by the engine nor from history; an
   administrator gives it. Not a medal in tiers, which climbs a condition.
 - **Texts:** a medal's name and description are English; their translations (`name_translations`,
@@ -323,13 +345,61 @@ happens after, unless an administrator takes it back by hand.
   with those.
 - **Editing** (`SaveEngagementMedalAction`, from Engagement → Medals): a medal members have keeps its key and how it
   is given. Every save of an active one gives it from history in the background, so a save that changed nothing asks
-  again where asking failed before; nobody loses a medal. One whose condition reads a signal not recorded yet stays a
-  draft.
+  again where asking failed before — a save whose run the cache could not keep stays saved and says to save again,
+  no run sent and none taken as under way; nobody loses a medal. One whose condition reads a signal not recorded yet
+  stays a draft.
 - **By hand:** an administrator can give a member a medal, or a tier of one — a repeated one in the member's own
   week or month — and take one back, each with why, five characters at least. Never to staff, a Persona or a
   deleted account. Taken back, its fact goes and its XP with it, and its condition never gives it again.
 - An account deleted, never confirmed, or taken back by the owner of its address from whoever created it loses
   what it gathered for Engagement — facts, XP and level, medals (`ForgetAccountEngagementAction`).
+
+## Streaks
+
+A member's streak is the days in a row — their own days — on which they did at least one thing the streak counts.
+
+- **What counts** (`StreakSettings`, Engagement → Streaks): votes and rating answers, comments and replies
+  (`comment.posted`), posts sent (`post.submitted`), games finished, duels played to the end — and, if switched on,
+  only opening the site. A change applies from the moment it is saved; days already counted stay.
+- **A streak day** (`streak.day`): the first counted action of a member's day writes it, as the fact is written, in
+  its transaction (`StreakTracker`); `engagement_streaks` keeps the days in a row, the best, the last day counted and
+  the freezes held.
+- **Freezes**: the days missed since the last are kept by freezes, used by themselves when the member comes back —
+  a `day.frozen` fact each, and a streak day too, so "days in a row" counts them as active. With too few, the streak
+  starts again; its best stays. The week's freezes are given once a week (`engagement:streaks --freezes`, run every
+  day: its first run of the week gives them, a run missed is made up the next day, and a run again that week gives
+  none — `freezes_week`, marked only on a streak given them or holding the most already, so one begun during the run
+  is given its week by the next), one more for every week kept in a row if switched on — each week a member coming
+  back over freezes reaches — never past the most a member holds, nor taken away above it.
+- **A day counted late** — an action looked at after one of a later day, or a guest's day claimed before the
+  account's last: a day a freeze kept turns into one they acted on, the freeze given back and its `day.frozen` gone;
+  a day with no streak day joins the runs either side of it, a freeze given for each week the joined run reaches
+  that neither did alone, and becomes the streak going on where it joins the last run.
+- **The evening reminder** (`engagement:streaks`, every quarter of an hour): at the hour the rules say, in the
+  member's own time, to a member whose streak ends at midnight unless they act today — the days missed by then one
+  more than the freezes they hold, however many they hold — once that day, and not once they acted or were given
+  freezes since it was read, in the bell (`StreakAtRiskNotification`, written in the transaction that marks the day
+  told, with the day), while members see Engagement. Once the member's midnight has passed it leaves the bell — each
+  run first takes out the reminders whose day is over on their member's own day, whether reminders are on or not,
+  never one told for today: it said what is no longer so.
+- **Brought in**: each day of the history (`engagement:backfill`) on which the member did something the rules count
+  now — a comment or a post on the day it was sent, a day the site was only opened where opening it counts — is a
+  streak day too, and a guest's counted days are counted for the account that claims them as its own actions are
+  (`StreakTracker::countDays()`): after its last day kept over the days between by its freezes, before it counted
+  late. A member's streak row is made from all their streak days so far the first time they act — a day older than
+  the history's last then counted late in its place — and read again from them all (`StreakTracker::rebuild()`)
+  when a history brings in days after it was made: the batch's members held first, in one pass ascending — alone,
+  where it reads a streak again — before a fact is written, as their own action holds them before writing its fact,
+  and the row held while the history's days are written, so a streak
+  running in the history goes on, and a day a freeze kept that the history shows they acted on is theirs, the freeze
+  given back (`StreakTracker::thaw()`); the history gives no other freezes, as a row made from it gives none. Engagement → Streaks counts the streaks standing on each member's own day, as the journey does
+  (`StandingStreaksQuery`).
+- **With no rules saved**, a day counts for votes, comments, posts, games and duels, as at first.
+- **Milestones** are Loyalty medals whose condition counts `streak.day` days in a row, in any of its rows — a medal in
+  tiers climbing that row (`EngagementMedal::tierRow()`) by its tiers' days (`StreakMilestonesQuery`); the journey
+  shows the streak as it stands, its best, the freezes left once the days missed since take theirs, and what counts —
+  what the reminder, which leads there, asks the member to do.
+- Deleting an account deletes its streak.
 
 ## Days
 

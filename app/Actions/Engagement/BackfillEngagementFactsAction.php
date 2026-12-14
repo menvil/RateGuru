@@ -56,7 +56,7 @@ use Illuminate\Database\Eloquent\Builder;
 final class BackfillEngagementFactsAction
 {
     /** The parts of the history, in the order they are read. */
-    public const array SOURCES = ['accounts', 'social', 'votes', 'ratings', 'replies', 'kept', 'upvotes', 'posts', 'saves', 'follows', 'reports', 'games', 'rounds', 'duels', 'days', 'pictures'];
+    public const array SOURCES = ['accounts', 'social', 'votes', 'ratings', 'comments', 'replies', 'kept', 'upvotes', 'posts', 'saves', 'follows', 'reports', 'games', 'rounds', 'duels', 'days', 'pictures'];
 
     private const int CHUNK = 1000;
 
@@ -83,6 +83,7 @@ final class BackfillEngagementFactsAction
                 'social' => $this->social($writer),
                 'votes' => $this->votes($writer),
                 'ratings' => $this->ratings($writer),
+                'comments' => $this->comments($writer),
                 'replies' => $this->replies($writer),
                 'kept' => $this->kept($writer, $now),
                 'upvotes' => $this->upvotes($writer),
@@ -188,6 +189,17 @@ final class BackfillEngagementFactsAction
      * A member's reply to someone else's comment, and that comment's author's for it — a reply deleted since
      * included: undoing what one did keeps its fact.
      */
+    /**
+     * Every comment and reply a member posted, when they posted it — whatever became of it since, as a comment counts
+     * the moment it is posted (SiteFacts::commented()): a day of the member's streak where the rules count comments.
+     */
+    private function comments(BackfillWriter $facts): void
+    {
+        $this->read(self::byMembers(Comment::withTrashed(), 'comments.user_id'), ['comments.id', 'comments.user_id', 'comments.created_at'], function (object $row) use ($facts): void {
+            $facts->add((int) $row->user_id, EngagementSignal::CommentPosted, EngagementSubject::comment((int) $row->id), self::at($row->created_at) ?? CarbonImmutable::now());
+        }, 'comments.id');
+    }
+
     private function replies(BackfillWriter $facts): void
     {
         $query = self::byMembers(Comment::withTrashed()->from('comments as replies'), 'replies.user_id')
@@ -234,12 +246,20 @@ final class BackfillEngagementFactsAction
         }, 'comment_votes.id');
     }
 
+    /**
+     * Every post a member sent, when they sent it — published at once, or for moderation, whatever became of it since,
+     * as a post counts the moment it is sent (SiteFacts::posted()) — and the ones published, when they were.
+     */
     private function posts(BackfillWriter $facts): void
     {
-        $query = self::byMembers(Post::query()->withTrashed(), 'posts.user_id')->whereNotNull('posts.published_at');
+        $query = self::byMembers(Post::query()->withTrashed(), 'posts.user_id');
 
-        $this->read($query, ['posts.id', 'posts.user_id', 'posts.published_at', 'posts.category_id'], function (object $row) use ($facts): void {
-            $facts->add((int) $row->user_id, EngagementSignal::PostPublished, EngagementSubject::post((int) $row->id), self::at($row->published_at) ?? CarbonImmutable::now(), null, self::category($row->category_id));
+        $this->read($query, ['posts.id', 'posts.user_id', 'posts.created_at', 'posts.published_at', 'posts.category_id'], function (object $row) use ($facts): void {
+            $facts->add((int) $row->user_id, EngagementSignal::PostSubmitted, EngagementSubject::post((int) $row->id), self::at($row->created_at) ?? CarbonImmutable::now(), null, self::category($row->category_id));
+
+            if ($row->published_at !== null) {
+                $facts->add((int) $row->user_id, EngagementSignal::PostPublished, EngagementSubject::post((int) $row->id), self::at($row->published_at) ?? CarbonImmutable::now(), null, self::category($row->category_id));
+            }
         }, 'posts.id');
     }
 

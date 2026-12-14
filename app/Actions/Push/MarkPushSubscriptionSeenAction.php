@@ -37,7 +37,7 @@ final class MarkPushSubscriptionSeenAction
         $now = CarbonImmutable::now();
 
         // Found again under its lock, still at that address: a renewal that moved it meanwhile leaves the page to say seen again.
-        return DB::transaction(function () use ($found, $user, $locale, $visitorHash, $standalone, $timezone, $now): ?int {
+        $seen = DB::transaction(function () use ($found, $user, $locale, $visitorHash, $standalone, $timezone, $now): ?int {
             // The member's lock first, as subscribing and choosing take it, so they never deadlock — whether or not the
             // device turns out to need tying by the time it is locked.
             if ($user !== null) {
@@ -67,5 +67,12 @@ final class MarkPushSubscriptionSeenAction
 
             return (int) $subscription->id;
         });
+
+        // Written down with the cookies from before the browser turned measurement off: forgotten again (MeasurementSwitchNote).
+        if ($visitorHash !== null) {
+            app(ForgetPushBrowserAction::class)->ifTurnedOff($visitorHash);
+        }
+
+        return $seen;
     }
 }

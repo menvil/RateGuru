@@ -35,11 +35,11 @@ it('shows a new level moment once, and closes it', function () {
     $this->member->notify(new LevelReachedNotification(4));
 
     $page = visit('/');
-    waitForScript($page, "document.querySelector('[data-testid=\"level-moment\"]') !== null");
+    waitForScript($page, "document.querySelector('[data-testid=\"engagement-moment\"]') !== null");
     $page->assertSee('You are now level 4 · Connoisseur.');
 
-    $page->click('[data-testid="level-moment"] button[wire\:click="seen"]');
-    waitForScript($page, "document.querySelector('[data-testid=\"level-moment\"]') === null");
+    $page->click('[data-testid="engagement-moment"] button[wire\:click="seen"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"engagement-moment\"]') === null");
 
     expect($this->member->unreadNotifications()->count())->toBe(0);
 

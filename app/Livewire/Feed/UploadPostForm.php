@@ -361,7 +361,7 @@ final class UploadPostForm extends Component
                 if ($author instanceof User) {
                     $now = CarbonImmutable::now();
                     app(RecordUserActivityAction::class)->quietly($author, UserActivity::Posted, (int) $post->id, app(GameVisitorResolver::class)->browserHash(), $now);
-                    app(SiteFacts::class)->posted($author, $now);
+                    app(SiteFacts::class)->posted($author, $post, $now);
                 }
 
                 $this->dispatch('post-uploaded', postId: $post->id);
