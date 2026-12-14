@@ -1,0 +1,27 @@
+app/Http/Controllers/Privacy/MeasurementChoiceController.php
+  s_4b9dc6ab6b25d3::t_2e0a490bf97bf5 32-34
+docs/architecture/push.md
+  ai_agent 171-176
+app/Support/Privacy/MeasurementSwitchNote.php
+  s_4b9dc6ab6b25d3::t_2e0a490bf97bf5 49-54,60-61,67-68,72
+app/Actions/Push/RecordAppOpenAction.php
+  s_4b9dc6ab6b25d3::t_2e0a490bf97bf5 32-37
+tests/Feature/Push/AppInstallTest.php
+  s_4b9dc6ab6b25d3::t_3f30e48185d8a3 3,24-25,480-510
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2ca346151f874295d68efd4d508400f022ab8e82",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

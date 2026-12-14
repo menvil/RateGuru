@@ -1,0 +1,22 @@
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_5005bf5cda9435 288-290,362-370,374,378-381,731-732
+  s_4b9dc6ab6b25d3::t_786b023c53e655 398-400,402-405,408-409,411-418,444-446,458-463,465-472,474-482,485-496,499,503-508,510-513
+  s_4b9dc6ab6b25d3::t_c4f07c038d219a 410,473,509
+  ai_agent 729-730
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1f2ae769bd91f26c5c92583bc400175b4b683054",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
