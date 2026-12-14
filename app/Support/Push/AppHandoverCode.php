@@ -77,12 +77,6 @@ final class AppHandoverCode
         return hash('sha256', $code);
     }
 
-    /** Where the way a browser's measurement switch last went is noted, for a request on its way meanwhile (RevokeAppHandoverAction). */
-    public static function choiceKey(string $browserHash): string
-    {
-        return 'app-handover:choice:'.$browserHash;
-    }
-
     /** @return list<array{code: string, until: int}> */
     private static function entries(Session $session, CarbonImmutable $now): array
     {

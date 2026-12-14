@@ -5,7 +5,6 @@ use App\Actions\Push\ForgetPushBrowserAction;
 use App\Actions\Push\IssueAppHandoverAction;
 use App\Actions\Push\PurgePushRecordsAction;
 use App\Actions\Push\RecordAppOpenAction;
-use App\Actions\Push\RevokeAppHandoverAction;
 use App\Actions\Users\PurgeUnconfirmedAccountAction;
 use App\Enums\InstallPlatform;
 use App\Enums\PushMode;
@@ -19,6 +18,7 @@ use App\Models\PushSetting;
 use App\Models\User;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Privacy\MeasurementChoice;
+use App\Support\Privacy\MeasurementSwitchNote;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Testing\TestResponse;
@@ -350,7 +350,7 @@ it('makes no code from a request that carries the measurement choice the browser
     expect($taken->getCookie((string) config('games.visitor_cookie.name'))->getExpiresTime())->toBe(0);
 
     // The note outlives only a request on its way: a switch the browser never heard back about blocks no code for long.
-    $this->travel(RevokeAppHandoverAction::NOTE_SECONDS + 1)->seconds();
+    $this->travel(MeasurementSwitchNote::SECONDS + 1)->seconds();
     $this->defaultCookies = [];
     $this->withHeader('User-Agent', IPHONE_SAFARI)->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
 
@@ -397,4 +397,38 @@ it('records no open for an account being deleted, and none stays for a purged ac
 
     expect(app(PurgeUnconfirmedAccountAction::class)->handle((int) $unconfirmed->id, UnconfirmedAccountsQuery::cutoff()))->toBe(UnconfirmedAccountPurgeOutcome::Purged)
         ->and(AppOpen::query()->exists())->toBeFalse();
+});
+
+it('records no open sent with the cookies from before measurement was turned off, and tells one again once it is back on', function () {
+    $this->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => false])->assertNoContent();
+    // On its way while the switch was saved: it still carries measurement on.
+    app('cookie')->flushQueuedCookies();
+
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertExactJson(['recorded' => false, 'measured' => true]);
+
+    expect(AppOpen::query()->exists())->toBeFalse();
+
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => true])->assertNoContent();
+    app('cookie')->flushQueuedCookies();
+
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertExactJson(['recorded' => true, 'measured' => true]);
+
+    expect(AppOpen::query()->sole()->owner_key)->toBe('b:'.hash('sha256', INSTALL_BROWSER));
+});
+
+it('notes the switch for longer than php-fpm lets a request on its way run', function () {
+    // Staging's pool, and the production pool the services installer writes.
+    $pools = [...glob(base_path('infrastructure/config/php-fpm/*.conf')), base_path('infrastructure/scripts/install-bootstrap-services')];
+
+    foreach ($pools as $pool) {
+        preg_match_all('/request_terminate_timeout\s*=\s*(\d+)s?\b/', (string) file_get_contents($pool), $deadlines);
+
+        expect($deadlines[1])->not->toBeEmpty("{$pool} names no request deadline");
+
+        foreach ($deadlines[1] as $deadline) {
+            expect(MeasurementSwitchNote::SECONDS)->toBeGreaterThan((int) $deadline * 2);
+        }
+    }
 });

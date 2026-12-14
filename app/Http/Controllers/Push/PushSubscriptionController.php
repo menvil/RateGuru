@@ -36,7 +36,7 @@ final class PushSubscriptionController extends Controller
         }
 
         try {
-            $kept = $save->handle($this->user($request), $input, app()->getLocale(), (string) $request->userAgent(), (bool) ($request->validated('standalone') ?? false), (string) $request->validated('key'), $this->browser($request));
+            $kept = $save->handle($this->user($request), $input, app()->getLocale(), (string) $request->userAgent(), (bool) ($request->validated('standalone') ?? false), (string) $request->validated('key'), $this->browser($request, issuing: true));
             PushSessionSubscriptions::remember($request, (int) $kept->id);
         } catch (PushSubscriptionRefusedException) {
             return response()->json(['message' => __('push.refused')], 409);
@@ -48,7 +48,7 @@ final class PushSubscriptionController extends Controller
     /** Whether the subscription was found: the page remembers having said so only then, and says it again otherwise. */
     public function seen(IdentifyPushSubscriptionRequest $request, MarkPushSubscriptionSeenAction $seen): JsonResponse
     {
-        $found = $seen->handle((string) $request->validated('endpoint'), (string) $request->validated('auth'), $this->user($request), app()->getLocale(), $this->browser($request), (bool) ($request->validated('standalone') ?? false), $request->validated('timezone'));
+        $found = $seen->handle((string) $request->validated('endpoint'), (string) $request->validated('auth'), $this->user($request), app()->getLocale(), $this->browser($request, issuing: false), (bool) ($request->validated('standalone') ?? false), $request->validated('timezone'));
 
         if ($found !== null) {
             PushSessionSubscriptions::remember($request, $found);
@@ -71,9 +71,20 @@ final class PushSubscriptionController extends Controller
         return $user instanceof User ? $user : null;
     }
 
-    /** The browser, by its visitor cookie, only while it lets the site measure. */
-    private function browser(Request $request): ?string
+    /**
+     * The browser, by its visitor cookie, only while it lets the site
+     * measure. Subscribing gives a browser without one its cookie; the daily
+     * seen, sent from every page in the background, never does — one sent
+     * beside a turn of the measurement switch would give it a year.
+     */
+    private function browser(Request $request, bool $issuing): ?string
     {
-        return MeasurementChoice::isOff($request) ? null : (new GameVisitorResolver($request))->ensureBrowserHash();
+        if (MeasurementChoice::isOff($request)) {
+            return null;
+        }
+
+        $visitors = new GameVisitorResolver($request);
+
+        return $issuing ? $visitors->ensureBrowserHash() : $visitors->browserHash();
     }
 }

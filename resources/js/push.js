@@ -110,6 +110,10 @@ window.rgPush = {
 // browser's subscription, and a sign-out on a shared computer unties it.
 const SEEN_KEY = 'rg.push.seen'
 
+// Turns of the measurement switch (resources/views/components/cookie-settings.blade.php): each changes whether the site
+// keeps the browser with its subscription, so it is said again, and an answer to a report sent before is not trusted.
+let seenSwitches = 0
+
 const fingerprint = (text) => {
     let hash = 0x811c9dc5
 
@@ -152,19 +156,46 @@ const seen = async () => {
         return
     }
 
+    const since = seenSwitches
     const response = await post('/push/subscriptions/seen', { ...identity(subscription), standalone: standalone(), timezone: window.rgPush.timezone() }).catch(() => null)
 
     // Not found — a renewal the worker is still telling — is said again on the next page.
-    if (response?.ok && (await response.json().catch(() => ({}))).found === true) {
+    if (response?.ok && since === seenSwitches && (await response.json().catch(() => ({}))).found === true) {
         remember()
     }
 }
 
-// Livewire fires livewire:navigated on the first page too: one listener, and one report at a time.
+// Livewire fires livewire:navigated on the first page too: one listener, and one report at a time — a switch turned
+// while one is on its way has it made again once it is back.
 let reporting = null
+let reportAgain = false
 
-document.addEventListener('livewire:navigated', () => {
-    reporting ??= seen().finally(() => (reporting = null))
+const report = () => {
+    reporting ??= seen().finally(() => {
+        reporting = null
+
+        if (reportAgain) {
+            reportAgain = false
+            report()
+        }
+    })
+}
+
+document.addEventListener('livewire:navigated', report)
+window.addEventListener('rg:measurement-changed', () => {
+    seenSwitches += 1
+
+    try {
+        localStorage.removeItem(SEEN_KEY)
+    } catch {
+        // Private browsing: nothing was remembered.
+    }
+
+    if (reporting) {
+        reportAgain = true
+    } else {
+        report()
+    }
 })
 
 // The Notifications page (resources/views/livewire/push/notification-settings-page.blade.php).
@@ -268,6 +299,14 @@ const store = (key, value, storage = 'localStorage') => {
         window[storage].setItem(key, value)
     } catch {
         // Private browsing: the window may ask again on another page, which is all it costs.
+    }
+}
+
+const forget = (key, storage = 'localStorage') => {
+    try {
+        window[storage].removeItem(key)
+    } catch {
+        // Private browsing: nothing was kept.
     }
 }
 
@@ -595,10 +634,12 @@ window.rgApp = {
 
 // The installed app opened: said once a day — the day kept once the site has it, so a report it didn't keep is made
 // again on the next page, one at a time. Where measurement is off the site keeps nothing, and the page waits until it is
-// turned back on (resources/views/components/cookie-settings.blade.php) to tell it again.
+// turned back on (resources/views/components/cookie-settings.blade.php) to tell it again. A turn of the switch either way
+// starts the day over: turned off, the site forgot the browser's opens.
 let telling = false
 let tellAgain = false
 let unmeasured = null
+let switches = 0
 
 const opened = async () => {
     if (! standalone()) {
@@ -615,9 +656,12 @@ const opened = async () => {
 
     telling = true
 
+    const since = switches
+
     try {
         const response = await post('/app/opens', { platform: platform() })
-        const answer = response.ok ? await response.json() : null
+        // Sent with the cookies from before a turn of the switch, its answer no longer holds: it is told again below.
+        const answer = response.ok && since === switches ? await response.json() : null
 
         if (answer?.recorded) {
             store(OPENED_KEY, day)
@@ -639,7 +683,9 @@ const opened = async () => {
 
 document.addEventListener('livewire:navigated', opened)
 window.addEventListener('rg:measurement-changed', () => {
+    switches += 1
     unmeasured = null
+    forget(OPENED_KEY)
 
     if (telling) {
         tellAgain = true

@@ -160,7 +160,16 @@ subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
 - **The browser.** It is kept with the subscription (`visitor_hash`, its
   visitor cookie) only while it lets the site measure. Pushes about a guest's
   own plays and votes need it. With measurement off the subscription carries
-  no browser.
+  no browser. The measurement switch notes which way it went under the
+  browser's hash, for five minutes — longer than php-fpm lets a request run
+  — before it forgets the browser (`MeasurementSwitchNote`). Subscribing or
+  saying seen — from a page's script or the Notifications page — with the
+  cookies from before it, still on its way, looks at the note once it has
+  written the browser down, and forgets it again: one of the two always sees
+  the other. The installed app's opens and its hand-over codes are guarded
+  the same way. On a turn of the switch the page says seen again, and trusts
+  no answer to one sent before. Subscribing gives a browser without a
+  visitor cookie its cookie; the daily seen never does.
 - **Seen.** A subscribed browser says it was seen once a day, again when the
   site is shown to it in another language, and in every new session of the
   site's — a new CSRF token, kept in the browser only as a short fingerprint
@@ -314,7 +323,8 @@ browser's — and nothing for a browser that doesn't let the site measure. The
 answer says whether the site has the day's open and whether the browser
 lets it measure: the script keeps the day only once the site has it, and
 tells it again on the next page, or, with measurement off, once it is turned
-back on. A person with an open on this kind of device in the last
+back on. Any turn of the switch starts the day over, and an answer to a
+report sent before it is not trusted. A person with an open on this kind of device in the last
 90 days has the app here (`AppInstallQuery`, `GET /app/installed`): an app
 on a computer is no app on a phone. The offer asks before it shows, and stays
 quiet for the quiet days when the answer is yes. The opens also count how
@@ -336,13 +346,13 @@ a hand-over code (`POST /app/handover`, `IssueAppHandoverAction`):
 - a change of the browser's measurement switch takes it back, since the
   choice it carries is no longer the browser's (`RevokeAppHandoverAction`):
   every code carrying the browser's visitor token — `app_handovers` knows it
-  by the token's hash — and every code the session asked for. The switch
-  notes, for two minutes, which way it went under that hash before the codes
-  go, and a code made after reads it and goes if it carries the other choice:
-  a request on its way while the switch was saved carries no stale choice
-  either. The page asks for the code before it records the step, since a
-  request beside it would save the session without it. A code with no visitor token links the app to nothing in
-  Safari; at worst its app starts with the choices of a moment before.
+  by the token's hash — and every code the session asked for. A code made
+  after the switch, by a request that read the cookies from before it, reads
+  the switch's note (see "Subscriptions") and goes if it carries the other
+  choice. The page asks for the code before it records the step, since a
+  request beside it would save the session without it. A code with no
+  visitor token links the app to nothing in Safari; at worst its app starts
+  with the choices of a moment before.
 - the cookie notice is carried as it was when the code was made: seen after
   that, it shows once more in the app.
 

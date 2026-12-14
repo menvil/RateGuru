@@ -6,6 +6,7 @@ use App\Enums\InstallPlatform;
 use App\Enums\UserStatus;
 use App\Models\AppOpen;
 use App\Models\User;
+use App\Support\Privacy\MeasurementSwitchNote;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -13,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  * The installed app opened today (docs/architecture/push.md, "Installing the
  * app"): one row a person a day on each kind of device, the account's or
  * else the browser's — nothing for a browser that doesn't let the site
- * measure, nor for an account being deleted.
+ * measure — nor for one whose report left before it turned measurement off —
+ * nor for an account being deleted.
  */
 final class RecordAppOpenAction
 {
@@ -21,7 +23,20 @@ final class RecordAppOpenAction
     public function handle(?int $userId, ?string $browserHash, InstallPlatform $platform, CarbonImmutable $now): bool
     {
         if ($userId === null) {
-            return $browserHash !== null && $this->record('b:'.$browserHash, $platform, $now);
+            if ($browserHash === null) {
+                return false;
+            }
+
+            $this->record('b:'.$browserHash, $platform, $now);
+
+            // Told with the cookies from before the browser turned measurement off: forgotten again, as the switch did.
+            if (MeasurementSwitchNote::turnedOff($browserHash)) {
+                app(ForgetPushBrowserAction::class)->handle($browserHash);
+
+                return false;
+            }
+
+            return true;
         }
 
         // The account's lock, which deleting it holds while its opens go: an open told meanwhile finds it gone.

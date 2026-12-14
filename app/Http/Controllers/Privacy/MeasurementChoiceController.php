@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Privacy\MeasurementChoiceRequest;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Privacy\MeasurementChoice;
+use App\Support\Privacy\MeasurementSwitchNote;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cookie;
@@ -19,15 +20,22 @@ use Illuminate\Support\Facades\Cookie;
  * subscriptions forget it; turned on again, the cookie is given back for its
  * usual year. Either way the Home Screen app hand-over codes made for the
  * browser are taken back. The choice lives in the browser's own cookie;
- * nothing is kept about the visitor but, for two minutes, which way the switch
- * went under the browser's hash, so a code asked for a moment before can't
- * carry the old choice.
+ * nothing is kept about the visitor but, for a few minutes, which way the
+ * switch went under the browser's hash (MeasurementSwitchNote), so a request
+ * on its way with the cookies from before leaves nothing behind.
  */
 final class MeasurementChoiceController extends Controller
 {
     public function __invoke(MeasurementChoiceRequest $request, GameVisitorResolver $visitors): Response
     {
         $measuring = $request->safe()->boolean('measuring');
+        $browser = $visitors->browserHash();
+
+        // Noted before anything is forgotten: a request with the cookies from before, still on its way, finds it once it
+        // has written the browser down, and takes that back.
+        if ($browser !== null) {
+            MeasurementSwitchNote::note($browser, $measuring);
+        }
 
         Cookie::queue($measuring
             ? Cookie::forget(MeasurementChoice::MEASUREMENT_COOKIE)
@@ -37,11 +45,11 @@ final class MeasurementChoiceController extends Controller
 
         // Measurement off: no push subscription leads back to this browser any more (docs/architecture/push.md).
         if (! $measuring) {
-            app(ForgetPushBrowserAction::class)->handle($visitors->browserHash());
+            app(ForgetPushBrowserAction::class)->handle($browser);
         }
 
         // A hand-over code made before carries the choice as it was: taken back, either way.
-        app(RevokeAppHandoverAction::class)->handle($request->session(), $visitors->browserHash(), $measuring, CarbonImmutable::now());
+        app(RevokeAppHandoverAction::class)->handle($request->session(), $browser, CarbonImmutable::now());
 
         return response()->noContent();
     }

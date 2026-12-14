@@ -5,9 +5,9 @@ namespace App\Actions\Push;
 use App\Models\AppHandover;
 use App\Models\PushSetting;
 use App\Models\User;
+use App\Support\Privacy\MeasurementSwitchNote;
 use App\Support\Push\AppHandoverCode;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * A hand-over code for the Home Screen app this browser is about to add
@@ -43,10 +43,10 @@ final class IssueAppHandoverAction
 
         // A request read before the browser's measurement switch changed, and made after its codes were taken back,
         // carries the old choice: it goes here. The switch notes its choice before taking them back and this looks
-        // after making the code, so one of the two always sees the other (RevokeAppHandoverAction).
-        $switched = $browser === null ? null : Cache::get(AppHandoverCode::choiceKey($browser));
+        // after making the code, so one of the two always sees the other (MeasurementSwitchNote).
+        $switched = $browser === null ? null : MeasurementSwitchNote::measuring($browser);
 
-        if ($switched !== null && $switched !== ($payload['measurement'] === 'off' ? 'off' : 'on')) {
+        if ($switched !== null && $switched !== ($payload['measurement'] !== 'off')) {
             $handover->delete();
 
             return null;
