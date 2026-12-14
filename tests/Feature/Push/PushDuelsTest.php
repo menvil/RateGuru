@@ -593,3 +593,112 @@ it('drops a queued new-duel push once its member signed out and played the versi
         ->and($push->fresh()->status)->toBe(PushDeliveryStatus::Cancelled);
     Http::assertNothingSent();
 });
+
+it('drops a queued new-duel push once its guest signed in as a member told about the campaign an evening before', function () {
+    pushReady();
+    Http::fake(['https://fcm.googleapis.com/*' => Http::response('', 201)]);
+    $member = User::factory()->create();
+    guestPushDevice('memberstoldbrowser0000000000000000000001', ['user_id' => $member->id]);
+    $version = versionWithNewRival();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    $campaign = app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+    planDailyPushesAt('2026-12-12 18:30');
+    PushDelivery::query()->update(['status' => PushDeliveryStatus::Sent->value]);
+    $guest = guestPushDevice('guestsignsinlater00000000000000000000001', ['last_seen_at' => CarbonImmutable::parse('2026-12-13 10:00', 'UTC')]);
+
+    expect(planDailyPushesAt('2026-12-13 18:20'))->toBe(1);
+
+    $push = PushDelivery::query()->where('subscription_id', $guest->id)->sole();
+    $guest->forceFill(['user_id' => $member->id])->save();
+    $this->travelTo(CarbonImmutable::parse('2026-12-13 19:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($push->subject)->toBe($campaign->subject())
+        ->and($push->fresh()->status)->toBe(PushDeliveryStatus::Cancelled);
+});
+
+it('tells a browser about a campaign once, though it was told while a member was signed in there and its subscription was replaced since', function () {
+    pushReady();
+    $member = User::factory()->create();
+    $first = guestPushDevice('signedoutbrowser000000000000000000000001', ['user_id' => $member->id]);
+    $version = versionWithNewRival();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+
+    expect(planDailyPushesAt('2026-12-12 18:30'))->toBe(1)
+        ->and(PushDelivery::query()->sole()->person_key)->toBe('u:'.$member->id);
+
+    PushDelivery::query()->update(['status' => PushDeliveryStatus::Sent->value]);
+    $first->forceFill(['user_id' => null, 'gone_at' => now()])->save();
+    guestPushDevice('signedoutbrowser000000000000000000000001', ['last_seen_at' => CarbonImmutable::parse('2026-12-13 10:00', 'UTC')]);
+
+    expect(planDailyPushesAt('2026-12-13 18:30'))->toBe(0);
+});
+
+it('still sends a campaign\'s push to a member\'s other device once one of them got it that evening', function () {
+    pushReady();
+    Http::fake(['https://fcm.googleapis.com/*' => Http::response('', 201)]);
+    $member = User::factory()->create();
+    guestPushDevice('membersphonebrowser000000000000000000001', ['user_id' => $member->id]);
+    guestPushDevice('memberslaptopbrowser00000000000000000001', ['user_id' => $member->id]);
+    $version = versionWithNewRival();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+
+    expect(planDailyPushesAt('2026-12-12 18:30'))->toBe(2);
+
+    // One went at the hour; the other was turned away once and is tried again a quarter of an hour later.
+    PushDelivery::query()->orderBy('id')->first()->forceFill(['status' => PushDeliveryStatus::Sent])->save();
+    PushDelivery::query()->orderByDesc('id')->first()->forceFill(['attempts' => 1, 'due_at' => CarbonImmutable::parse('2026-12-12 19:15', 'UTC')])->save();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:15', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect(PushDelivery::query()->orderBy('id')->pluck('status')->all())->toBe([PushDeliveryStatus::Sent, PushDeliveryStatus::Sent]);
+});
+
+it('drops a queued new-duel push once its guest, evenings in another time zone, signed in as a member told about the campaign hours before', function () {
+    pushReady();
+    Http::fake(['https://fcm.googleapis.com/*' => Http::response('', 201)]);
+    $member = User::factory()->create();
+    guestPushDevice('memberinlosangeles0000000000000000000001', ['user_id' => $member->id, 'timezone' => 'America/Los_Angeles']);
+    $version = versionWithNewRival();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+
+    // 19:00 in Los Angeles is 03:00 UTC; 19:00 in Tokyo, seven hours later, is 10:00 UTC.
+    expect(planDailyPushesAt('2026-12-13 02:30'))->toBe(1);
+
+    PushDelivery::query()->update(['status' => PushDeliveryStatus::Sent->value]);
+    $guest = guestPushDevice('guestintokyo0000000000000000000000000001', ['timezone' => 'Asia/Tokyo', 'last_seen_at' => CarbonImmutable::parse('2026-12-13 02:00', 'UTC')]);
+
+    expect(planDailyPushesAt('2026-12-13 09:30'))->toBe(1);
+
+    $push = PushDelivery::query()->where('subscription_id', $guest->id)->sole();
+    $guest->forceFill(['user_id' => $member->id])->save();
+    $this->travelTo(CarbonImmutable::parse('2026-12-13 10:00', 'UTC'));
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($push->fresh()->status)->toBe(PushDeliveryStatus::Cancelled);
+});
+
+it('tells a member about a campaign though another member was told in the browser they share', function () {
+    pushReady();
+    $before = User::factory()->create();
+    $shared = guestPushDevice('familycomputerbrowser0000000000000000001', ['user_id' => $before->id]);
+    $version = versionWithNewRival();
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 12:00', 'UTC'));
+    app(TellPlayersAboutDuelAction::class)->handle($this->draft['admin'], $version, PushAudience::Everyone, CarbonImmutable::now());
+
+    expect(planDailyPushesAt('2026-12-12 18:30'))->toBe(1);
+
+    PushDelivery::query()->update(['status' => PushDeliveryStatus::Sent->value]);
+    $shared->forceFill(['gone_at' => now()])->save();
+    $next = User::factory()->create();
+    guestPushDevice('familycomputerbrowser0000000000000000001', ['user_id' => $next->id, 'last_seen_at' => CarbonImmutable::parse('2026-12-13 10:00', 'UTC')]);
+
+    expect(planDailyPushesAt('2026-12-13 18:30'))->toBe(1)
+        ->and(PushDelivery::query()->latest('id')->first()->person_key)->toBe('u:'.$next->id);
+});

@@ -142,36 +142,76 @@ final class DuelPushFactsQuery
      * already told to them, on whichever device: one removed since still
      * counts, as a person hears of a campaign once. A member's are also
      * those told on any device of theirs, removed ones too, under whatever
-     * key it had then — a guest's browser before they signed in, say.
+     * key the push had then — a guest's browser before they signed in. A
+     * guest browser's, given in `$browsers`, are also those told on any device
+     * in it under whatever key — an account signed out of since; never through
+     * a member's owners, so a browser two accounts share keeps them apart.
+     * With `$besides`, only pushes that went out on another evening than
+     * that push's own: its planning run's pushes to the person's devices,
+     * which keep its person and its moment, are its evening.
      *
      * @param  Collection<int, PushCampaign>  $campaigns
      * @param  list<string>  $people  person keys and owners
+     * @param  list<string>  $browsers  guest browsers' keys (`b:`), each standing for every device in it
      * @return array<string, array<string, true>>
      */
-    public function told(Collection $campaigns, array $people): array
+    public function told(Collection $campaigns, array $people, array $browsers = [], ?PushDelivery $besides = null): array
     {
         if ($campaigns->isEmpty() || $people === []) {
             return [];
         }
 
         $people = array_values(array_unique($people));
-        $members = array_values(array_unique(array_map(fn (string $key): int => (int) substr($key, 2), array_filter($people, fn (string $key): bool => str_starts_with($key, 'u:')))));
-        /** @var Collection<int, int> $theirs each member's device, by id, with its member */
-        $theirs = $members === [] ? collect() : PushSubscription::query()->whereIn('user_id', $members)->pluck('user_id', 'id')->map(intval(...));
+        $members = [];
+        $inBrowsers = [];
+
+        foreach ($people as $key) {
+            if (str_starts_with($key, 'u:')) {
+                $members[(int) substr($key, 2)] = true;
+            }
+        }
+
+        foreach ($browsers as $key) {
+            if (str_starts_with($key, 'b:')) {
+                $inBrowsers[substr($key, 2)] = true;
+            }
+        }
+
+        /** @var array<int, list<string>> $devices their devices, removed ones too, by id, with whose they are */
+        $devices = [];
+
+        if ($members !== [] || $inBrowsers !== []) {
+            PushSubscription::query()
+                ->where(fn (Builder $device) => $device->whereIn('user_id', array_keys($members))->orWhereIn('visitor_hash', array_map(strval(...), array_keys($inBrowsers))))
+                ->get(['id', 'user_id', 'visitor_hash'])
+                ->each(function (PushSubscription $device) use (&$devices, $members, $inBrowsers): void {
+                    if ($device->user_id !== null && isset($members[(int) $device->user_id])) {
+                        $devices[(int) $device->id][] = 'u:'.$device->user_id;
+                    }
+
+                    if ($device->visitor_hash !== null && isset($inBrowsers[$device->visitor_hash])) {
+                        $devices[(int) $device->id][] = 'b:'.$device->visitor_hash;
+                    }
+                });
+        }
+
         $told = [];
 
         PushDelivery::query()
             ->where(fn (Builder $push) => $push->whereIn('person_key', $people)
-                ->when($theirs->isNotEmpty(), fn (Builder $theirDevices) => $theirDevices->orWhereIn('subscription_id', $theirs->keys()->all())))
+                ->when($devices !== [], fn (Builder $theirDevices) => $theirDevices->orWhereIn('subscription_id', array_keys($devices))))
             ->where('created_at', '>=', $campaigns->min('starts_at'))
             ->whereIn('subject', $campaigns->map(fn (PushCampaign $campaign): string => $campaign->subject())->values()->all())
-            ->whereIn('status', [PushDeliveryStatus::Pending->value, PushDeliveryStatus::Sending->value, PushDeliveryStatus::Sent->value])
+            ->when(
+                $besides === null,
+                fn (Builder $queued) => $queued->whereIn('status', [PushDeliveryStatus::Pending->value, PushDeliveryStatus::Sending->value, PushDeliveryStatus::Sent->value]),
+                fn (Builder $sent) => $sent->where('status', PushDeliveryStatus::Sent->value)
+                    ->whereNot(fn (Builder $sameEvening) => $sameEvening->where('person_key', $besides?->person_key)->where('created_at', $besides?->created_at)),
+            )
             ->get(['person_key', 'subscription_id', 'subject'])
-            ->each(function (PushDelivery $push) use (&$told, $theirs): void {
-                $told[(string) $push->person_key][(string) $push->subject] = true;
-
-                if ($theirs->has((int) $push->subscription_id)) {
-                    $told['u:'.$theirs->get((int) $push->subscription_id)][(string) $push->subject] = true;
+            ->each(function (PushDelivery $push) use (&$told, $devices): void {
+                foreach ([(string) $push->person_key, ...$devices[(int) $push->subscription_id] ?? []] as $who) {
+                    $told[$who][(string) $push->subject] = true;
                 }
             });
 

@@ -375,8 +375,9 @@ devices.
 Both are checked again at the hour, for the person as their device is now:
 a guest who signed in on it since is a member, with their account's games. A
 campaign that ended, its game paused, its version archived or no longer given
-all of the person's audience, or its version or rival met by the person
-meanwhile, cancels a new-duel push; a rematch played or no longer on offer —
+all of the person's audience, its version or rival met by the person
+meanwhile, or the campaign told to that person on another evening already,
+cancels a new-duel push; a rematch played or no longer on offer —
 the game no longer live, the version archived — or the game started again
 since, cancels a rematch push.
 

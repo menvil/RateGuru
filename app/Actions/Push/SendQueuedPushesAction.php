@@ -254,9 +254,22 @@ final class SendQueuedPushesAction
             // The audience the device plays in now: a guest who signed in since it was queued plays as a member.
             $audience = $delivery->subscription->user_id !== null ? GameAudience::Authenticated : GameAudience::Anonymous;
 
-            return $campaign !== null
-                && $this->duels->stillReaches($campaign, $audience)
-                && ! $this->duels->playedSince($campaign, $this->owners($delivery));
+            if ($campaign === null || ! $this->duels->stillReaches($campaign, $audience)) {
+                return false;
+            }
+
+            $owners = $this->owners($delivery);
+            $device = $delivery->subscription;
+            // The browser the push lands in, while no account is signed in there, stands for every device in it.
+            $browsers = array_values(array_filter([
+                str_starts_with((string) $delivery->person_key, 'b:') ? (string) $delivery->person_key : null,
+                $device->user_id === null && $device->visitor_hash !== null ? 'b:'.$device->visitor_hash : null,
+            ]));
+
+            // Told on another evening already — a guest who signed in since being the member who was — it isn't told
+            // again; its own evening's pushes to the person's other devices still go.
+            return ! $this->duels->playedSince($campaign, $owners)
+                && $this->duels->told(collect([$campaign]), [(string) $delivery->person_key, ...$owners], $browsers, $delivery) === [];
         }
 
         if (str_starts_with($subject, 'rematch:')) {

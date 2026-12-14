@@ -115,7 +115,8 @@ final class PlanDailyPushesAction
         // Votes wait only while the site lets them: with guest votes switched off, none is told about.
         $waiting = $votesWait ? $this->facts->newestWaitingVotes($allOwners) : [];
         $campaignOwners = $this->duels->campaignOwners($campaigns, $allOwners);
-        $told = $this->duels->told($campaigns, [...$batch->keys()->map(fn (int|string $key): string => (string) $key)->all(), ...$allOwners]);
+        $keys = $batch->keys()->map(fn (int|string $key): string => (string) $key)->all();
+        $told = $this->duels->told($campaigns, [...$keys, ...$allOwners], array_values(array_filter($keys, fn (string $key): bool => str_starts_with($key, 'b:'))));
         $rematches = in_array(PushKind::Rematch, $offered, true) ? $this->duels->rematches($allOwners, $now) : ['losses' => [], 'latest' => []];
         $stopAfter = (int) config('push.stop_after_unopened');
         $rows = [];
