@@ -10738,6 +10738,75 @@
         }
     }
 
+    /*
+     * Translation Center's site texts (SiteTextsPage): the rows and drawer of its
+     * second list, read only. A line with a number shows its forms one under another,
+     * each named by the numbers that choose it; a :placeholder is set apart, and
+     * isolated so a right-to-left line keeps it whole.
+     */
+    .rg-admin-site-text__key {
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+        word-break: break-all;
+    }
+
+    .rg-admin-site-text__forms {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: 0;
+    }
+
+    .rg-admin-site-text__form {
+        display: grid;
+        grid-template-columns: minmax(72px, max-content) minmax(0, 1fr);
+        align-items: baseline;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-site-text__form dt {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        font-variant-numeric: tabular-nums;
+        color: var(--rg-admin-text-tertiary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-site-text__form dd {
+        min-width: 0;
+        margin: 0;
+    }
+
+    .rg-admin-site-text__placeholder {
+        font-family: var(--rg-admin-font-mono);
+        font-size: 0.92em;
+        color: var(--rg-admin-blue-900);
+    }
+
+    .rg-admin-site-text__usages {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: var(--rg-admin-space-2) 0 0;
+        padding: 0;
+        list-style: none;
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-secondary);
+        word-break: break-all;
+    }
+
+    .rg-admin-site-text__others-search {
+        margin-bottom: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-site-text__others {
+        max-height: 420px;
+        overflow-y: auto;
+    }
+
     /* Translation AI screen (TranslationAiPage): provider health, usage, failures, calls, generations, configuration */
     .rg-admin-translation-ai__header {
         align-items: center;

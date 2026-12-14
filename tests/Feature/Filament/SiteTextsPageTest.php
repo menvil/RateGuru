@@ -1,0 +1,230 @@
+<?php
+
+use App\Enums\UserRole;
+use App\Filament\Pages\SiteTextsPage;
+use App\Filament\Pages\TranslationCenterPage;
+use App\Models\ProjectSettings;
+use App\Models\User;
+use App\Support\Translations\SiteText;
+use App\Support\Translations\SiteTextCatalog;
+use Illuminate\Support\Facades\File;
+use Livewire\Features\SupportTesting\Testable;
+use Livewire\Livewire;
+use Symfony\Component\Finder\SplFileInfo;
+
+/**
+ * Translation Center's site texts: the application's own lines, English
+ * beside one target language, read only. These tests read what the page
+ * renders and call it the way the browser does — and the way no browser
+ * would.
+ */
+beforeEach(function () {
+    ProjectSettings::factory()->create();
+    $this->actingAs(User::factory()->admin()->create());
+});
+
+function siteTexts(mixed $locale = null, array $query = []): Testable
+{
+    return Livewire::withQueryParams(array_filter(['locale' => $locale, ...$query], fn (mixed $value): bool => $value !== null))
+        ->test(SiteTextsPage::class);
+}
+
+/** One line's row, or null when the page does not list it. */
+function siteTextRow(Testable $page, string $key): ?string
+{
+    return livewireFragment($page, "//*[@role='table']//*[@role='row'][@data-key='{$key}']");
+}
+
+/** @return list<string> the keys the page lists, in its order */
+function siteTextKeys(Testable $page): array
+{
+    return array_map(
+        fn (DOMElement $row): string => $row->getAttribute('data-key'),
+        iterator_to_array(livewireDom($page)->query("//*[@role='table']//*[@role='row'][@data-key]")),
+    );
+}
+
+it('is for administrators only, as the rest of Translation Center is', function () {
+    $this->get(SiteTextsPage::getUrl())->assertOk();
+
+    foreach ([User::factory()->moderator()->create(), User::factory()->create()] as $user) {
+        $this->actingAs($user)->get(SiteTextsPage::getUrl())->assertForbidden();
+    }
+});
+
+it('stops answering an administrator who loses the role', function () {
+    $page = siteTexts('bg');
+
+    auth()->user()->update(['role' => UserRole::Moderator]);
+
+    $page->call('context', 'ui.nav.hot', 'bg')->assertForbidden();
+});
+
+it('draws the screen in Admin v2 and writes nothing: no field is bound to Livewire', function () {
+    $html = $this->get(SiteTextsPage::getUrl(['locale' => 'bg']))->assertOk()->getContent();
+
+    expect($html)
+        ->toContain('rg-admin-translation-center__header')
+        ->toContain('role="table"')
+        ->toContain('rg-admin-main')
+        ->not->toContain('fi-ta-')
+        ->not->toContain('fi-header-heading')
+        ->and(substr_count($html, '<h1'))->toBe(1);
+
+    $views = collect(File::allFiles(resource_path('views/filament/pages/site-texts')))
+        ->map(fn (SplFileInfo $file): string => $file->getContents())
+        ->push((string) file_get_contents(resource_path('views/filament/pages/site-texts.blade.php')))
+        ->implode("\n");
+
+    expect($views)->not->toContain('wire:model')
+        ->and(siteTexts('bg')->html())->not->toContain('<input type="text" lang=')->not->toContain('<textarea');
+});
+
+it('keeps Translation Center the current item in the navigation', function () {
+    $html = $this->get(SiteTextsPage::getUrl(['locale' => 'bg']))->assertOk()->getContent();
+
+    $dom = new DOMDocument;
+    @$dom->loadHTML($html);
+    $xpath = new DOMXPath($dom);
+    $current = $xpath->query('//nav[@aria-label="Admin navigation"]//a[@aria-current="page"]');
+
+    expect($current->length)->toBe(1)
+        ->and(trim((string) $xpath->query('.//span[contains(@class, "rg-admin-nav-item__label")]', $current->item(0))->item(0)?->textContent))->toBe('Translation Center');
+});
+
+it('links its two lists in the language being shown, each with how many it lists', function () {
+    $sites = $this->get(SiteTextsPage::getUrl(['locale' => 'bg']))->assertOk()->getContent();
+    $project = $this->get(TranslationCenterPage::getUrl(['locale' => 'bg']))->assertOk()->getContent();
+    $count = number_format(app(SiteTextCatalog::class)->count());
+
+    foreach ([$sites, $project] as $html) {
+        expect($html)
+            ->toContain('href="'.e(TranslationCenterPage::getUrl(['locale' => 'bg'])).'"')
+            ->toContain('href="'.e(SiteTextsPage::getUrl(['locale' => 'bg'])).'"')
+            ->toContain('<span class="rg-admin-tab__count">'.$count.'</span>');
+    }
+
+    expect($sites)->toMatch('#<a href="[^"]*site-texts\?locale=bg"[^>]*aria-current="page"#')
+        ->and($project)->toMatch('#<a href="[^"]*translation-center\?locale=bg"[^>]*aria-current="page"#');
+});
+
+it('lists every line each language translates, in the catalogs\' order, and none only English reads', function () {
+    $keys = siteTextKeys(siteTexts('bg'));
+
+    expect($keys)->not->toBeEmpty()
+        ->and($keys)->toBe(array_map(fn (SiteText $text): string => $text->key, app(SiteTextCatalog::class)->texts('bg')))
+        ->and(array_filter($keys, fn (string $key): bool => str_starts_with($key, 'admin.')))->toBe([]);
+});
+
+it('shows a line as the language\'s visitors read it, beside the English it translates', function () {
+    $row = (string) siteTextRow(siteTexts('bg'), 'mail.verify.subject');
+
+    expect($row)
+        ->toContain('<div class="rg-admin-translation-row__source" lang="en" dir="ltr">'.trans('mail.verify.subject', [], 'en').'</div>')
+        ->toContain('<div class="rg-admin-translation-row__source" lang="bg" dir="ltr">'.trans('mail.verify.subject', [], 'bg').'</div>')
+        ->toContain('Emails');
+});
+
+it('shows a line with a number form by form, each named by the numbers that choose it', function () {
+    $row = (string) siteTextRow(siteTexts('uk'), 'ui.voting.votes_count');
+
+    expect($row)
+        ->toContain('Counts a number')
+        // English: one, then every other number.
+        ->toContain('<dt>1</dt>')->toContain('<dt>0, 2, 3…</dt>')
+        // Ukrainian: three forms.
+        ->toContain('<dt>1, 21, 31…</dt>')->toContain('<dt>2, 3, 4…</dt>')->toContain('<dt>0, 5, 6…</dt>');
+});
+
+it('writes a right-to-left language right to left, keeping each placeholder whole', function () {
+    $rtl = rightToLeftLocales()[0];
+    $row = (string) siteTextRow(siteTexts($rtl), 'auth.throttle');
+
+    expect($row)
+        ->toContain("lang=\"{$rtl}\" dir=\"rtl\"")
+        ->toContain('<bdi dir="ltr" class="rg-admin-site-text__placeholder">:seconds</bdi>')
+        ->toContain('<li class="rg-admin-constraint-chip rg-admin-constraint-chip--placeholder">:seconds</li>');
+});
+
+it('escapes a line before marking its placeholders', function () {
+    expect(SiteTextsPage::marked('<b>:count</b> & "more"'))
+        ->toBe('&lt;b&gt;<bdi dir="ltr" class="rg-admin-site-text__placeholder">:count</bdi>&lt;/b&gt; &amp; &quot;more&quot;');
+});
+
+it('counts the language\'s lines, those with a number, and those left as the English', function () {
+    $texts = app(SiteTextCatalog::class)->texts('bg');
+    $stats = [];
+    $xpath = livewireDom(siteTexts('bg'));
+
+    foreach ($xpath->query('//dl[contains(@class, "rg-admin-stats")]/div') as $stat) {
+        $stats[trim((string) $xpath->query('.//dt', $stat)->item(0)?->textContent)] = trim((string) $xpath->query('.//dd', $stat)->item(0)?->textContent);
+    }
+
+    expect($stats)->toBe([
+        'Site texts' => number_format(count($texts)),
+        'With a number' => number_format(count(array_filter($texts, fn (SiteText $text): bool => $text->isPlural()))),
+        'Same as English' => number_format(count(array_filter($texts, fn (SiteText $text): bool => $text->isSameAsEnglish()))),
+    ]);
+});
+
+it('opens on the language the URL names, disabled or not, and on the default for anything else', function (mixed $locale) {
+    expect(siteTexts($locale)->get('locale'))->toBe(TranslationCenterPage::target($locale));
+})->with([['bg'], ['en'], ['xx'], [['bg']], [null]]);
+
+it('names every catalog a language translates, so no area reads as a bare file name', function () {
+    expect(array_diff(app(SiteTextCatalog::class)->catalogs(), array_keys(SiteTextCatalog::AREAS)))->toBe([]);
+});
+
+it('reads one line\'s context when the drawer opens: where the code names it, its forms and every other language', function () {
+    $targets = TranslationCenterPage::targets();
+    $rtl = rightToLeftLocales()[0];
+
+    siteTexts('bg')
+        ->call('context', 'mail.verify.action', 'bg')
+        ->assertReturned(function (array $context) use ($targets, $rtl): bool {
+            $others = array_column($context['others'], 'dir', 'code');
+
+            return $context['key'] === 'mail.verify.action'
+                && $context['area'] === 'Emails'
+                && $context['usages'] !== []
+                && collect($context['usages'])->every(fn (string $file): bool => str_contains((string) file_get_contents(base_path($file)), "'mail.verify.action'") || str_contains((string) file_get_contents(base_path($file)), '"mail.verify.action"'))
+                && $context['usageNote'] === null
+                && $context['english'][0]['text'] === trans('mail.verify.action', [], 'en')
+                && $context['translation'][0]['text'] === trans('mail.verify.action', [], 'bg')
+                && $context['targetCode'] === 'bg'
+                && $context['plural'] === false
+                && count($context['others']) === count($targets) - 1
+                && ! isset($others['bg']) && ! isset($others['en'])
+                && $others[$rtl] === 'rtl';
+        });
+});
+
+it('says why no file names a line that Laravel reads itself', function () {
+    siteTexts('bg')
+        ->call('context', 'validation.required', 'bg')
+        ->assertReturned(fn (array $context): bool => $context['usages'] === []
+            && $context['usageNote'] === 'Laravel reads this line itself, so no file of the site names it.'
+            && $context['area'] === 'Form errors');
+});
+
+it('gives a line with a number its forms and how many the language needs', function () {
+    siteTexts('uk')
+        ->call('context', 'ui.voting.votes_count', 'uk')
+        ->assertReturned(fn (array $context): bool => $context['plural'] === true
+            && array_column($context['english'], 'name') === ['1', '0, 2, 3…']
+            && array_column($context['translation'], 'name') === ['1, 21, 31…', '2, 3, 4…', '0, 5, 6…']
+            && $context['formCounts'] === 'English 2 · Ukrainian 3 of 3'
+            && $context['placeholders'] === [':count']);
+});
+
+it('answers nothing for a key or a language it does not have, whatever is sent', function (mixed $key, mixed $locale) {
+    siteTexts('bg')->call('context', $key, $locale)->assertReturned(null);
+})->with([
+    'an unknown key' => ['ui.nope.nothing', 'bg'],
+    'a catalog only English reads' => ['admin.project_settings.title', 'bg'],
+    'a whole group, not a line' => ['ui.nav', 'bg'],
+    'not a key' => [['ui.nav.hot'], 'bg'],
+    'English, the reference' => ['ui.nav.hot', 'en'],
+    'an unknown language' => ['ui.nav.hot', 'xx'],
+    'no language' => ['ui.nav.hot', null],
+]);

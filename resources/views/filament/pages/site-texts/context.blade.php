@@ -1,0 +1,134 @@
+@php
+    /*
+     * The context of one site text, read for this line alone when the drawer
+     * opens (SiteTextsPage::context()): where the code names it, its English
+     * and its text in the target language form by form, what every language
+     * has to keep, and what each other language says — all read only. The
+     * other languages are many, so they come with their own search.
+     */
+    $subtitle = new \Illuminate\Support\HtmlString('<span x-text="context.key"></span>');
+@endphp
+
+<template x-if="context">
+    <x-admin.ui.drawer id="rg-admin-site-texts-context" title="Context" :subtitle="$subtitle" x-on:dismiss="closeContext()">
+        <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-usage">
+            <div class="rg-admin-section-label">
+                <h3 id="rg-admin-site-texts-context-usage" class="rg-admin-section-label__text">Where it appears</h3>
+            </div>
+            <p class="rg-admin-translation-context__usage" x-show="context.areaText" x-text="context.areaText"></p>
+            <ul class="rg-admin-site-text__usages" x-show="context.usages.length > 0" aria-label="Files that name this text">
+                <template x-for="file in context.usages" x-bind:key="file">
+                    <li x-text="file"></li>
+                </template>
+            </ul>
+            <p class="rg-admin-translation-context__explainer" x-show="context.usages.length === 0" x-text="context.usageNote"></p>
+        </section>
+
+        <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-item">
+            <div class="rg-admin-section-label">
+                <h3 id="rg-admin-site-texts-context-item" class="rg-admin-section-label__text">Text</h3>
+            </div>
+            <dl class="rg-admin-detail-list">
+                <div class="rg-admin-detail-row">
+                    <dt class="rg-admin-detail-row__label">Area</dt>
+                    <dd class="rg-admin-detail-row__value" x-text="context.area"></dd>
+                </div>
+                <div class="rg-admin-detail-row">
+                    <dt class="rg-admin-detail-row__label">Key</dt>
+                    <dd class="rg-admin-detail-row__value rg-admin-detail-row__value--mono" x-text="context.key" x-bind:title="context.key"></dd>
+                </div>
+                <div class="rg-admin-detail-row">
+                    <dt class="rg-admin-detail-row__label">Target language</dt>
+                    <dd class="rg-admin-detail-row__value" x-text="context.target"></dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-english">
+            <div class="rg-admin-section-label">
+                <h3 id="rg-admin-site-texts-context-english" class="rg-admin-section-label__text">English reference</h3>
+            </div>
+            <template x-if="! context.plural">
+                <div class="rg-admin-translation-row__source" lang="en" x-html="context.english[0].html"></div>
+            </template>
+            <template x-if="context.plural">
+                <dl class="rg-admin-translation-row__source rg-admin-site-text__forms">
+                    <template x-for="form in context.english" x-bind:key="form.name">
+                        <div class="rg-admin-site-text__form">
+                            <dt x-text="form.name"></dt>
+                            <dd lang="en" x-html="form.html"></dd>
+                        </div>
+                    </template>
+                </dl>
+            </template>
+        </section>
+
+        <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-translation">
+            <div class="rg-admin-section-label">
+                <h3 id="rg-admin-site-texts-context-translation" class="rg-admin-section-label__text">In the target language</h3>
+                <span class="rg-admin-section-label__trailing" x-show="context.sameAsEnglish">Same as English</span>
+            </div>
+            <template x-if="context.translation.length === 1 && context.translation[0].name === null">
+                <div class="rg-admin-translation-row__source" x-bind:lang="context.targetCode" x-bind:dir="context.dir" x-html="context.translation[0].html"></div>
+            </template>
+            <template x-if="! (context.translation.length === 1 && context.translation[0].name === null)">
+                <dl class="rg-admin-translation-row__source rg-admin-site-text__forms">
+                    <template x-for="(form, index) in context.translation" x-bind:key="index">
+                        <div class="rg-admin-site-text__form">
+                            <dt x-text="form.name"></dt>
+                            <dd x-bind:lang="context.targetCode" x-bind:dir="context.dir" x-html="form.html"></dd>
+                        </div>
+                    </template>
+                </dl>
+            </template>
+        </section>
+
+        <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-constraints">
+            <div class="rg-admin-section-label">
+                <h3 id="rg-admin-site-texts-context-constraints" class="rg-admin-section-label__text">Constraints</h3>
+            </div>
+            <dl class="rg-admin-detail-list">
+                <div class="rg-admin-detail-row">
+                    <x-admin.ui.icon name="braces" class="rg-admin-detail-row__icon" />
+                    <dt class="rg-admin-detail-row__label">Placeholders to keep</dt>
+                    <dd class="rg-admin-detail-row__value rg-admin-detail-row__value--mono" x-text="context.placeholders.length ? context.placeholders.join(', ') : 'None'"></dd>
+                </div>
+                <div class="rg-admin-detail-row" x-show="context.formCounts">
+                    <x-admin.ui.icon name="list" class="rg-admin-detail-row__icon" />
+                    <dt class="rg-admin-detail-row__label">Forms</dt>
+                    <dd class="rg-admin-detail-row__value" x-text="context.formCounts"></dd>
+                </div>
+            </dl>
+        </section>
+
+        <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-others">
+            <div class="rg-admin-section-label">
+                <h3 id="rg-admin-site-texts-context-others" class="rg-admin-section-label__text">Other languages</h3>
+                <span class="rg-admin-section-label__trailing" x-text="context.others.length"></span>
+            </div>
+            <x-admin.ui.search-field
+                class="rg-admin-site-text__others-search"
+                placeholder="Search languages or their text"
+                id="rg-admin-site-texts-others-search"
+                clearable
+                x-model="others"
+            />
+            <ul class="rg-admin-translation-context__others rg-admin-site-text__others" x-show="otherLanguages.length > 0">
+                <template x-for="other in otherLanguages" x-bind:key="other.code">
+                    <li class="rg-admin-translation-context__other">
+                        <span class="rg-admin-translation-context__flag" aria-hidden="true" x-text="other.flag"></span>
+                        <span class="rg-admin-translation-context__other-text">
+                            <span class="rg-admin-translation-context__other-language" x-text="other.label"></span>
+                            <span class="rg-admin-translation-context__other-translation" x-bind:lang="other.code" x-bind:dir="other.dir" x-text="other.text"></span>
+                        </span>
+                    </li>
+                </template>
+            </ul>
+            <p class="rg-admin-translation-context__none" x-show="otherLanguages.length === 0">No language matches.</p>
+        </section>
+
+        <x-slot:footer>
+            <span class="rg-admin-translation-context__note">Site texts come with a release: they change with the next one.</span>
+        </x-slot:footer>
+    </x-admin.ui.drawer>
+</template>

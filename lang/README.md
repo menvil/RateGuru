@@ -15,7 +15,9 @@ The catalogs here are the **application's** text: UI, auth, buttons, forms,
 validation, errors, mail and notification wording. They are read from these
 files at runtime and nowhere else — never copied into the database, never
 touched by the translation backfill — so a release that changes
-`lang/de/mail.php` changes the next mail.
+`lang/de/mail.php` changes the next mail. Translation Center shows them read
+only, under Site texts, so a language's lines can be checked where they are
+used; they still change only here, with a release.
 
 A project's own text — its settings, categories, tags, rating groups and
 options, the content of its static pages — lives in the **database**, which
