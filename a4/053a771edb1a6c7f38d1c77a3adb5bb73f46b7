@@ -1,0 +1,36 @@
+app/Services/Media/VideoMediaSweeper.php
+  s_1f43f39fbe0537::t_d68224d58c2d45 33
+app/Actions/Posts/FinalizePostMediaAction.php
+  s_1f43f39fbe0537::t_ed3e5d87bec8c9 1-21,26,31-45,47-51,53-62,68-85,92,106,110-123,132-134,139,141,147,150-151,153,155-157
+  s_1f43f39fbe0537::t_3560c7d933ab72 22-25,63-67
+  s_1f43f39fbe0537::t_367699e34188a1 46,52,152
+  s_1f43f39fbe0537::t_47b6ee5a94c9d7 88-89,91,127-130
+  s_1f43f39fbe0537::t_eaa151c01fa8a2 109,126,131
+config/media.php
+  s_1f43f39fbe0537::t_cb80352f3dc762 20
+  ai_agent 21-24
+  s_1f43f39fbe0537::t_f53f6b3bbe7ccc 40-43,170-173
+tests/Feature/Services/Media/VideoMediaSweeperTest.php
+  s_1f43f39fbe0537::t_81c2ab0029a61c 119,156,164,166,170,180,182,185,191
+docs/architecture/media.md
+  s_1f43f39fbe0537::t_87584ca9066b70 432-486
+  s_1f43f39fbe0537::t_c1d428b8c73df1 487-516,526-534,1043,1050,1058,1060,1069
+app/Services/Media/VideoAssetProcessor.php
+  s_1f43f39fbe0537::t_2a6be59c87530f 1-66,68-72,85-137,145-228,231,238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a4053a771edb1a6c7f38d1c77a3adb5bb73f46b7",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
