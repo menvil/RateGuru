@@ -1840,7 +1840,7 @@ worth in XP and the site's levels, the rows `engagement_xp_rules`, `engagement_x
   shares the games' cap; a flush card of settings rows, Duel won and Duel lost, every round played.
 - **Site levels (TBL-01):** Level, Name (FRM-02, English, 40 characters), From (a number stepper; level 1 says “0 XP ·
   Every member” and is never edited), Members and Share. The footer: names are the English reference, other
-  languages coming with Translation Center's levels section, and a member's level is looked at again when they next
+  languages in Translation Center's Levels section, and a member's level is looked at again when they next
   get XP, a level once reached staying. Every table's grid scrolls inside its card where it is narrower; the page never does.
 - **Access:** an active administrator's (`manage-engagement`): the navigation item, the page on every request, and
   the action, which asks again on the administrator's locked row.

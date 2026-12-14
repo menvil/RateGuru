@@ -21,6 +21,7 @@ use App\Http\Controllers\Traffic\VisitSignalController;
 use App\Http\Middleware\EnsureDevEnvironment;
 use App\Http\Middleware\EnsureGamesAreEnabled;
 use App\Http\Middleware\RequireSignInWhileGuestViewingIsOff;
+use App\Livewire\Account\GuruJourneyPage;
 use App\Livewire\Feed\FeedPage;
 use App\Livewire\Games\PreviewGame;
 use App\Livewire\Posts\PostShow;
@@ -189,6 +190,9 @@ Route::middleware('auth')->group(function () {
     Route::get('/saved', SavedPostsPage::class)->name('saved-posts.index');
 
     Route::get('/account/posts/deleted', RecentlyDeletedPostsPage::class)->name('posts.recently-deleted');
+
+    // My Guru Journey: there only while Engagement is on the site (GuruJourneyPage).
+    Route::get('/account/journey', GuruJourneyPage::class)->name('account.journey');
 });
 
 require __DIR__.'/auth.php';

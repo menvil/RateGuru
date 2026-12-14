@@ -34,10 +34,12 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
                     $relation->getQuery()
                         ->where('status', CommentStatus::Visible)
                         ->with('user.avatarAsset.variants')
+                        ->withAuthorLevels()
                         ->oldest()
                         ->orderBy('id');
                 },
-            ]);
+            ])
+            ->withAuthorLevels();
 
         if ($viewerLanguage !== null) {
             $query->orderByRaw('CASE WHEN comments.language = ? OR comments.user_id = ? THEN 0 ELSE 1 END', [$viewerLanguage, $viewerId ?? 0]);

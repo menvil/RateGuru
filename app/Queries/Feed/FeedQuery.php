@@ -46,7 +46,8 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
     ): Builder {
         $query = $this->base()
             ->published()
-            ->with(['user.avatarAsset.variants', 'imageAsset.variants', 'tags', 'category']);
+            ->with(['user.avatarAsset.variants', 'imageAsset.variants', 'tags', 'category'])
+            ->withAuthorLevels();
 
         $contentMode->constrain($query, $ownPostsOf);
 

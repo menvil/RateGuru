@@ -2,6 +2,7 @@
 
 namespace App\Filament\Support;
 
+use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
@@ -40,6 +41,8 @@ final class TranslationSourceEditor
             ProjectContentSection::PushMessages => PushNotificationsPage::getUrl(['tab' => 'messages']).'#push-message-'.$unit->key,
             // A medal's texts open on its page — by its id, which never changes, as its key may until it is given.
             ProjectContentSection::EngagementMedals => EngagementMedalPage::getUrl(['medal' => $unit->recordId]),
+            // A level's name opens on Levels and XP's Site levels.
+            ProjectContentSection::EngagementLevels => EngagementLevelsPage::getUrl(['tab' => 'levels']),
         };
     }
 }

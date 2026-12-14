@@ -42,6 +42,7 @@ use App\Support\Auth\SendConfirmationMailOnSignUp;
 use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Engagement\ClaimGuestEngagementFactsOnSignIn;
 use App\Support\Engagement\RecordAccountFactsOnSignUp;
+use App\Support\Engagement\SiteLevels;
 use App\Support\Feed\FeedAddress;
 use App\Support\Feed\SyncContentModeOnSignIn;
 use App\Support\Games\Play\ClaimGameAttemptsOnSignIn;
@@ -119,6 +120,8 @@ class AppServiceProvider extends ServiceProvider
         // ThemeManager holds the settings manager, so it has to be scoped too —
         // a singleton would capture the first scope's instance for good.
         $this->app->scoped(ProjectSettingsManager::class);
+        // The site's levels read once a request, however many names by a nickname draw them.
+        $this->app->scoped(SiteLevels::class);
         $this->app->scoped(ThemeManager::class);
         // Whether Analytics reads its own rows of the visits, decided once a request.
         $this->app->scoped(AnalyticsRollupGate::class);

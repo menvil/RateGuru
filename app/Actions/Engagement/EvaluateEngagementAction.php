@@ -5,12 +5,14 @@ namespace App\Actions\Engagement;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
 use App\Models\EngagementFact;
-use App\Models\EngagementLadder;
+use App\Models\EngagementLadderStep;
 use App\Models\EngagementProfile;
 use App\Models\EngagementXpEntry;
 use App\Models\EngagementXpRule;
 use App\Models\GameAttempt;
 use App\Models\User;
+use App\Notifications\LevelReachedNotification;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
 use Illuminate\Cache\Lock;
@@ -116,7 +118,8 @@ final class EvaluateEngagementAction
                 return true;
             }
 
-            $this->settle($userId);
+            // A batch of what came before — a history brought in, never a new action — tells of no level it reaches.
+            $this->settle($userId, tell: $facts->take(self::BATCH)->contains(fn (EngagementFact $fact): bool => $fact->occurred_at->greaterThan(CarbonImmutable::now()->subDay())));
             DB::commit();
         } catch (Throwable $exception) {
             DB::rollBack();
@@ -130,11 +133,12 @@ final class EvaluateEngagementAction
     /**
      * The total of the member's XP as their entries stand, and their level: the highest they ever reached — a level
      * once reached stays, as its fact does — with a fact for every level newly reached. Under a shared lock on the
-     * member's row, so an account deleted meanwhile gets no profile back.
+     * member's row, so an account deleted meanwhile gets no profile back. A level newly reached is told where `tell`
+     * says so: not for a batch of the member's history.
      */
-    public function settle(int $userId): void
+    public function settle(int $userId, bool $tell = true): void
     {
-        DB::transaction(function () use ($userId): void {
+        DB::transaction(function () use ($userId, $tell): void {
             $user = User::query()->whereKey($userId)->sharedLock()->first();
 
             if ($user === null || $user->role !== UserRole::User || $user->anonymized_at !== null) {
@@ -142,7 +146,8 @@ final class EvaluateEngagementAction
             }
 
             $profile = EngagementProfile::query()->lockForUpdate()->firstOrNew(['user_id' => $userId], ['xp' => 0, 'level' => 1]);
-            $before = $profile->exists ? (int) $profile->level : 1;
+            $existed = $profile->exists;
+            $before = $existed ? (int) $profile->level : 1;
             $total = (int) EngagementXpEntry::query()->where('user_id', $userId)->sum('xp');
             $level = max($before, self::levelOf($total, self::siteSteps()));
 
@@ -151,6 +156,14 @@ final class EvaluateEngagementAction
             // Written in this transaction, so a level and its fact stand or fall together.
             for ($reached = $before + 1; $reached <= $level; $reached++) {
                 $this->facts->forMember($user, EngagementSignal::LevelReached, EngagementSubject::of('level', $reached), CarbonImmutable::now(), $reached);
+            }
+
+            // Told once, of the highest, while members see Engagement — never of the levels a first count gives, nor of
+            // those a history brought in reaches, however many batches it takes.
+            if ($level > $before && $existed && $tell && app(EngagementOnSite::class)->isOn()) {
+                // In the settlement's transaction: a notice that cannot be written takes the level back with it, so the
+                // next run reaches it again and tells it.
+                $user->notify(new LevelReachedNotification($level));
             }
         });
     }
@@ -168,9 +181,8 @@ final class EvaluateEngagementAction
     /** @return Collection<int, array{position: int, threshold: int}> */
     public static function siteSteps(): Collection
     {
-        return EngagementLadder::query()->where('key', EngagementLadder::SITE)->first()?->steps
-            ->map(fn ($step): array => ['position' => (int) $step->position, 'threshold' => (int) $step->threshold])->values()
-            ?? collect();
+        return EngagementLadderStep::query()->ofTheSite()->orderBy('position')->get()
+            ->map(fn (EngagementLadderStep $step): array => ['position' => $step->position, 'threshold' => $step->threshold])->values();
     }
 
     /** @param  Collection<string, EngagementXpRule>  $rules */
