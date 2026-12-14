@@ -14,6 +14,7 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
+use RuntimeException;
 
 /**
  * A medal just switched on, given to the members whose history already earns
@@ -48,13 +49,22 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
     /** How long a run is taken as running past its latest batch: one that died lets go of its medal after it. */
     private const int RUN_HELD_FOR = 3600;
 
-    /** Asks for a medal's history from the first member, once what asks commits: a run asked for before stops. */
+    /**
+     * Asks for a medal's history from the first member, once what asks commits: a run asked for before stops.
+     *
+     * @throws RuntimeException where the cache kept the run only in part, or not at all: the run would take itself for
+     *                          one replaced and give nothing, so none is sent, and saving the medal again asks anew
+     */
     public static function start(int $medalId): void
     {
         $run = (string) Str::uuid();
         self::owning($medalId, function () use ($medalId, $run): void {
-            Cache::forever(self::ASKED_KEY.$medalId, $run);
-            Cache::put(self::RUN_KEY.$medalId, $run, self::RUN_HELD_FOR);
+            $asked = Cache::forever(self::ASKED_KEY.$medalId, $run);
+            $running = Cache::put(self::RUN_KEY.$medalId, $run, self::RUN_HELD_FOR);
+
+            if (! $asked || ! $running) {
+                throw new RuntimeException("The history of medal {$medalId} was not asked for: the cache did not keep its run.");
+            }
         });
         self::dispatch($medalId, 0, $run)->afterCommit();
     }
