@@ -1,0 +1,24 @@
+resources/js/push.js
+  s_4b9dc6ab6b25d3::t_1b150c669211b1 581
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_ea7b4272723bbd 432,601,269,275,280,284,294,302,310,315,321,328
+  s_4b9dc6ab6b25d3::t_961462e2de73f4 394-396,400-401,407-408,429-431,438-440
+tests/Feature/Push/AppInstallTest.php
+  s_4b9dc6ab6b25d3::t_1e112f5c5dd4d9 72,98,109-110,158
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f3ae799b61031d499f01f60fe5be40f744c2035f",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
