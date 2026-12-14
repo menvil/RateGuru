@@ -98,6 +98,8 @@ final class AnonymizeUserAccountAction
                 'content_mode' => null,
                 'notify_followed_author_posts' => false,
                 'rating_activity_visibility' => ProfileActivityVisibility::Private,
+                // A preference, gone with the account (docs/legal/data-inventory.md).
+                'show_level' => true,
                 // A deleted former admin/moderator must not remain a
                 // privileged tombstone; Deleted also fails closed on every
                 // lifecycle capability, including panel eligibility.

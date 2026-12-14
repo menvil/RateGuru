@@ -46,6 +46,7 @@ return [
         'allow_url_imports' => 'Allow imports from a link',
         'autoplay_feed_videos' => 'Play feed videos by themselves',
         'allow_games' => 'Allow games',
+        'allow_engagement' => 'Show Engagement on the site',
         'allow_guest_viewing' => 'Allow guest viewing',
         'guest_actions_open_sign_up' => 'Offer new guests sign-up when they vote',
         'google_one_tap' => 'Sign in with Google without leaving the page',

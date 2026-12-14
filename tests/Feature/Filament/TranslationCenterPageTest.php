@@ -14,6 +14,7 @@ use App\Models\RatingOption;
 use App\Models\Tag;
 use App\Models\User;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
+use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationCompleteness;
 use App\Support\Translations\ProjectTranslationUnit;
@@ -1049,4 +1050,21 @@ it('removes a translation from a page drawn with older English, which needs no c
 
     expect($category->fresh()->name_translations)->not->toHaveKey($target)
         ->and(translationSourceOf($unit, $target))->toBeNull();
+});
+
+it('offers Engagement’s sections only while members see Engagement, one asked for in the address read as All', function () {
+    [$target] = twoTranslatedLocales();
+    $sections = fn (Testable $page): array => array_column($page->viewData('sections'), 'value');
+
+    allowEngagementOnSite(false);
+    $off = translationCenter($target, ['section' => ProjectContentSection::EngagementLevels->value]);
+
+    expect($sections($off))->not->toContain(ProjectContentSection::EngagementLevels->value)
+        // Medals are listed whatever the switch says: their section stays.
+        ->and($sections($off))->toContain(ProjectContentSection::EngagementMedals->value)
+        ->and($off->viewData('filters')['section'])->toBe('');
+
+    allowEngagementOnSite();
+
+    expect($sections(translationCenter($target)))->toContain(ProjectContentSection::EngagementLevels->value);
 });

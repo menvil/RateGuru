@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ContentRating;
 use App\Enums\PostStatus;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Posts\PostRetention;
 use Illuminate\Database\Eloquent\Builder;
@@ -163,6 +164,19 @@ class Post extends Model
         return $deadline !== null
             && in_array($this->deleted_from_status, self::AUTHOR_DELETABLE_STATUSES, true)
             && now()->lt($deadline);
+    }
+
+    /**
+     * With the authors' levels where members see them (EngagementOnSite): a list that draws the level by a name
+     * reads every author's at once.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWithAuthorLevels(Builder $query): void
+    {
+        if (app(EngagementOnSite::class)->isOn()) {
+            $query->with('user.engagementProfile');
+        }
     }
 
     /** @return BelongsTo<User, $this> */

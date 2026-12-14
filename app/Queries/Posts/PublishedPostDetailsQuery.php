@@ -28,6 +28,7 @@ final class PublishedPostDetailsQuery
     {
         return Post::query()
             ->published()
-            ->with(['user', 'tags', 'category', 'imageAsset.variants', 'user.avatarAsset.variants']);
+            ->with(['user', 'tags', 'category', 'imageAsset.variants', 'user.avatarAsset.variants'])
+            ->withAuthorLevels();
     }
 }

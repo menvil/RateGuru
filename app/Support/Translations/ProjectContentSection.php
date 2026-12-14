@@ -22,6 +22,7 @@ enum ProjectContentSection: string
     case GameFlowSteps = 'game_flow_steps';
     case PushMessages = 'push_messages';
     case EngagementMedals = 'engagement_medals';
+    case EngagementLevels = 'engagement_levels';
 
     public function label(): string
     {
@@ -39,6 +40,7 @@ enum ProjectContentSection: string
             self::GameFlowSteps => 'Game Flow Steps',
             self::PushMessages => 'Push Notifications',
             self::EngagementMedals => 'Medals',
+            self::EngagementLevels => 'Levels',
         };
     }
 
@@ -52,5 +54,14 @@ enum ProjectContentSection: string
     public static function shippedByRepository(): array
     {
         return [self::ProjectSettings, self::StaticPages, self::Categories, self::RatingGroups, self::RatingOptions, self::Tags];
+    }
+
+    /**
+     * Whether its texts are listed only while members see Engagement, and the section offered then alone: every one of
+     * Engagement's but its medals, which are listed whatever the switch says.
+     */
+    public function isEngagement(): bool
+    {
+        return $this !== self::EngagementMedals && str_starts_with($this->value, 'engagement_');
     }
 }

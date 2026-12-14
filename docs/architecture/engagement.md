@@ -214,6 +214,31 @@ the site's ladder (`EvaluateEngagementAction`).
   are written. A change applies from now on: entries already written keep their XP, and a level is looked at again
   only when the member is next given XP.
 
+## On the site
+
+Members see Engagement only while the project's `allow_engagement` flag is on (`EngagementOnSite`, Project
+settings → Show Engagement on the site), off on every installation until an administrator switches it on.
+
+- **The level by the name** (`x-user.level`): the member's level number, its name in the reader's language
+  (`SiteLevels`, from `engagement_ladder_steps.name_translations`, Translation Center's Levels section — the section
+  and its names offered while Engagement is on; Medals' stay whatever the switch says), for a member with XP who
+  shows it (`users.show_level`, on by default). Lists load the authors' profiles only while it is on.
+- **My Guru Journey** (`/account/journey`, `GuruJourneyPage`): level, XP and the way to the next, active days and
+  games played, from the member's own facts. Not found while Engagement is off.
+- **A new level** (`LevelReachedNotification`): told once, of the highest level a count reaches — written with the
+  level, in its transaction, so a run that cannot write it reaches the level again — never for the levels a first
+  count gives (the member had no profile before), nor for those a batch of history reaches (no fact of it from the
+  last day: a backfill's, however many batches it takes), nor while Engagement is off. The site shows the highest
+  unread one over the next page alone (`LevelMoment`, not on a game's own page), claiming it as the page is shown
+  (`ClaimEngagementMomentAction`: its notices held in the order of their ids and read in one write, so two claims at
+  once wait for each other and none is lost half claimed) — never as a page is fetched ahead of a click, never on two
+  devices at once, never again from history — and drawing the bell again on every device that counted it unread; one
+  below the member's level now is let go without a word. The bell leaves level notices out while
+  Engagement is off.
+- **Members only:** the journey, its menu link, the moment and Show my level are a member's
+  (`EngagementOnSite::isForMember()`); staff and a Persona have no level. Lists read the authors' levels through one
+  scope (`withAuthorLevels()` on posts and comments), and the site's levels once a request (`SiteLevels`, scoped).
+
 ## Conditions
 
 Medals, quests, challenges and leaderboards decide by one kind of condition (`EngagementCondition`), kept as one

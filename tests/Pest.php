@@ -16373,6 +16373,14 @@ function flowOf(array $types, array $settings = []): array
     }, $types, array_keys($types));
 }
 
+/** Engagement shown on the site, as an administrator switches it on in Project settings. */
+function allowEngagementOnSite(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_engagement' => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
 /** Games switched on in Project settings, as an administrator switches them on. */
 function allowGames(bool $allowed = true): void
 {

@@ -59,6 +59,10 @@ class ProjectSettingsManager
             // administrator switches it on, so a game can be prepared,
             // published and previewed before anyone reaches it.
             'allow_games' => false,
+            // Engagement on the site — a member's level by their name, their journey, a new level's moment: off on
+            // every installation until an administrator switches it on (docs/architecture/engagement.md). Engagement
+            // records and counts all the while; nobody sees it before.
+            'allow_engagement' => false,
             // The IP address a member signed up from and the one their latest visit started from, beside the
             // country, the city and the hash always kept (RecordMemberPlaceAction): off until an administrator, the
             // privacy page saying so first, switches it on.

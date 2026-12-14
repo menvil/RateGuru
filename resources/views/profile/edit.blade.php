@@ -60,6 +60,14 @@
                 </div>
             </div>
 
+            @if (app(\App\Support\Engagement\EngagementOnSite::class)->isForMember(auth()->user()))
+                <div class="rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6">
+                    <div class="max-w-xl">
+                        <livewire:settings.level-visibility-form />
+                    </div>
+                </div>
+            @endif
+
             <div class="rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6">
                 <div class="max-w-xl">
                     @include('profile.partials.delete-user-form')

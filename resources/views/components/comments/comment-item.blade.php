@@ -36,6 +36,7 @@
                     <a href="{{ route('profile.show', $comment->user->public_username) }}" wire:navigate class="font-semibold text-rg-text hover:underline focus-visible:outline-none">
                         <bdi>{{ '@'.$comment->user->public_username }}</bdi>
                     </a>
+                    <x-user.level :user="$comment->user" />
                 @else
                     {{-- The deleted author's label in the page's language, as on post cards. --}}
                     <span class="font-semibold text-rg-text"><bdi>{{ $comment->user?->resolved_display_name ?? __('ui.user.unknown') }}</bdi></span>

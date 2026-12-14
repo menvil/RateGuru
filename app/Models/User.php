@@ -51,6 +51,8 @@ use SensitiveParameter;
  * @property string|null $visit_country
  * @property string|null $visit_city
  * @property string|null $timezone
+ * @property bool $show_level
+ * @property-read EngagementProfile|null $engagementProfile
  */
 #[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'content_mode', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password', 'terms_accepted_at'])]
 #[Hidden(['password', 'remember_token', 'session_generation', 'email_canonical', 'signup_ip', 'signup_ip_hash', 'visit_ip', 'visit_ip_hash'])]
@@ -116,6 +118,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
             'trust_level' => 'integer',
             'notify_followed_author_posts' => 'boolean',
             'rating_activity_visibility' => ProfileActivityVisibility::class,
+            'show_level' => 'boolean',
         ];
     }
 
@@ -465,6 +468,16 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     public function personaProfile(): HasOne
     {
         return $this->hasOne(PersonaProfile::class);
+    }
+
+    /**
+     * The member's XP and site level (docs/architecture/engagement.md, "XP and levels"): none before their first XP.
+     *
+     * @return HasOne<EngagementProfile, $this>
+     */
+    public function engagementProfile(): HasOne
+    {
+        return $this->hasOne(EngagementProfile::class);
     }
 
     /**
