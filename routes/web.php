@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\SocialProvider;
+use App\Http\Controllers\App\AppInstallController;
 use App\Http\Controllers\Games\GameResultController;
 use App\Http\Controllers\Games\PlayGamePageController;
 use App\Http\Controllers\Games\ShareGameResultController;
@@ -13,8 +14,8 @@ use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\Push\OpenPushController;
 use App\Http\Controllers\Push\PushSubscriptionController;
 use App\Http\Controllers\Push\RecordPushAskController;
+use App\Http\Controllers\Push\ResumeRematchController;
 use App\Http\Controllers\Sharing\SharePostController;
-use App\Http\Controllers\SiteManifestController;
 use App\Http\Controllers\StaticPageController;
 use App\Http\Controllers\SubmitContactMessageController;
 use App\Http\Controllers\Traffic\VisitSignalController;
@@ -22,6 +23,7 @@ use App\Http\Middleware\EnsureDevEnvironment;
 use App\Http\Middleware\EnsureGamesAreEnabled;
 use App\Http\Middleware\RequireSignInWhileGuestViewingIsOff;
 use App\Livewire\Account\GuruJourneyPage;
+use App\Livewire\Engagement\MedalPage;
 use App\Livewire\Feed\FeedPage;
 use App\Livewire\Games\PreviewGame;
 use App\Livewire\Posts\PostShow;
@@ -44,9 +46,6 @@ Route::post('/locale', ChangeLocaleController::class)->name('locale.change')->mi
 // browser, by the limiter of the same name (AppServiceProvider).
 Route::post('/visit/signal', VisitSignalController::class)->name('traffic.signal')->middleware('throttle:traffic-signal');
 
-// Named from the project's settings, so not a static file in public/.
-Route::get('/site.webmanifest', SiteManifestController::class)->name('site-manifest');
-
 // Where opening a push leads first (docs/architecture/push.md, "Receipts"):
 // signed with the push's own address, outside the guest-viewing check, so a
 // push always opens.
@@ -54,6 +53,24 @@ Route::get('/push/open/{delivery}', OpenPushController::class)
     ->whereNumber('delivery')
     ->middleware(['signed:relative', 'throttle:push-receipt'])
     ->name('push.open');
+
+// What the site's script says and asks about installing it
+// (docs/architecture/push.md, "Installing the app"). Outside the guest-viewing
+// check, like the subscriptions.
+Route::middleware('throttle:app-install')->group(function () {
+    Route::get('/app/installed', [AppInstallController::class, 'installed'])->name('app.installed');
+    Route::post('/app/handover', [AppInstallController::class, 'handover'])->name('app.handover');
+    Route::post('/app/handover/take', [AppInstallController::class, 'take'])->name('app.handover.take');
+    Route::post('/app/opens', [AppInstallController::class, 'opened'])->name('app.opens');
+});
+
+// Where a rematch push leads (docs/architecture/push.md, "Duel pushes"): the
+// game, the lost attempt resumed only when the link is signed and in time —
+// the controller checks it, so a link out of time still leads to the game.
+Route::get('/push/rematch/{attempt}', ResumeRematchController::class)
+    ->where('attempt', '[A-Za-z0-9_-]+')
+    ->middleware('throttle:push-receipt')
+    ->name('push.rematch');
 
 // What the site's script says about this browser's subscription, and the page
 // where its person chooses what they get (docs/architecture/push.md,
@@ -75,6 +92,9 @@ Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function ()
     Route::get('/posts/{post}/share/{provider}', SharePostController::class)->whereNumber('post')->name('posts.share');
 
     Route::get('/u/{username}', ProfilePage::class)->name('profile.show');
+
+    // A medal's page: there while Engagement is on the site (MedalPage).
+    Route::get('/medals/{key}', MedalPage::class)->where('key', '[a-z0-9_-]{1,40}')->name('medals.show');
 
     // Growth → Games: a live game, a shared result — a profile's, or a
     // player's own — and a share on its way to a provider. None of them

@@ -1,16 +1,21 @@
 <?php
 
+use App\Actions\Push\IssueAppHandoverAction;
 use App\Enums\PushAskMoment;
 use App\Enums\PushAskStep;
+use App\Enums\PushOffer;
+use App\Models\AppHandover;
 use App\Models\PushAsk;
 use App\Models\PushSubscription;
+use Carbon\CarbonImmutable;
 
 /*
  * Notifications in a real browser (docs/architecture/push.md, "Subscriptions"
  * and "Asking"): the Notifications page turns them on through the browser's
  * own question and its push manager, and the site keeps the subscription;
  * turned off, the site ends it. The site's own window asks at a good moment,
- * on the screen whatever its size, and keeps quiet after Not now.
+ * on the screen whatever its size, and keeps quiet after Not now; the offer
+ * to install the site shows the browser's own Install, kept for that moment.
  *
  * A test browser has its notifications denied and no push service, so the
  * question and the push manager are stood in for, before a wire:navigate
@@ -120,10 +125,10 @@ const PUSH_ASK_ON_SCREEN = <<<'JS'
     })()
 JS;
 
-/** @return list<string> the steps counted for this moment, in the order they landed */
-function pushAskSteps(PushAskMoment $moment): array
+/** @return list<string> the steps counted for this moment of this offer, in the order they landed */
+function pushAskSteps(PushAskMoment $moment, PushOffer $offer = PushOffer::Push): array
 {
-    return PushAsk::query()->where('moment', $moment)->orderBy('id')->pluck('step')->map(fn (PushAskStep $step): string => $step->value)->all();
+    return PushAsk::query()->where('offer', $offer)->where('moment', $moment)->orderBy('id')->pluck('step')->map(fn (PushAskStep $step): string => $step->value)->all();
 }
 
 it('asks at the fifth vote, on the screen, and keeps quiet after Not now', function (int $width, int $height) {
@@ -192,4 +197,72 @@ it('subscribes the browser from the asking window once its question is answered 
     eventually(fn () => expect(pushAskSteps(PushAskMoment::Votes))->toEqualCanonicalizing(['shown', 'accepted', 'allowed']));
 
     $page->assertNoJavaScriptErrors();
+});
+
+/** Chrome's own Install made available to the page, as beforeinstallprompt hands it over, answered $outcome when shown. */
+function offerBrowserInstall(mixed $page, string $outcome = 'accepted'): void
+{
+    $page->script('() => {
+        const event = new Event("beforeinstallprompt", { cancelable: true });
+        event.prompt = () => { window.__rgInstallShown = true; };
+        event.userChoice = Promise.resolve({ outcome: '.json_encode($outcome).' });
+        window.dispatchEvent(event);
+        window.__rgInstallKept = event.defaultPrevented;
+
+        return true;
+    }');
+}
+
+it('offers the browser\'s own Install at a good moment, on the screen, and holds it back till then', function (int $width, int $height) {
+    offerInstalling();
+
+    $page = resizeAndSettle(visit('/'), $width, $height);
+    offerBrowserInstall($page);
+
+    // Held back for the site's moment, not shown by the browser as it likes.
+    expect($page->script('window.__rgInstallKept'))->toBeTrue();
+
+    castVotesOnPage($page, 5);
+    waitForScript($page, shownOnPage('app-install-button'));
+    waitForScript($page, str_replace('push-ask', 'app-install', PUSH_ASK_ON_SCREEN));
+
+    $page->click('[data-testid="app-install-button"]');
+    waitForScript($page, 'window.__rgInstallShown === true');
+    waitForScript($page, shownOnPage('app-install-button'), false);
+
+    // Install and the browser's answer are counted by two requests sent together: they may land in either order.
+    eventually(fn () => expect(pushAskSteps(PushAskMoment::Votes, PushOffer::Install))->toEqualCanonicalizing(['shown', 'accepted', 'allowed']));
+    expect($page->script("localStorage.getItem('rg.app.installed')"))->toBe('1');
+
+    $page->assertNoJavaScriptErrors();
+})->with([
+    'a phone' => [390, 844],
+    'a desktop' => [1440, 900],
+]);
+
+it('offers nothing at a good moment in a browser with no Install to give', function () {
+    offerInstalling();
+
+    $page = visit('/');
+    castVotesOnPage($page, 5);
+    proveNothingHappensFor($page, 0.5, 'the install offer showing with nothing to install');
+
+    expect($page->script(shownOnPage('app-install')))->toBeFalse()
+        ->and(PushAsk::query()->count())->toBe(0);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('hands no code in from a browser tab: a link passed on goes on to the start address without it', function () {
+    offerInstalling();
+    $code = app(IssueAppHandoverAction::class)->handle(null, 'phone', ['visitor' => 'handedoverbrowser00000000000000000000001', 'measurement' => null, 'notice' => null, 'locale' => null], CarbonImmutable::now());
+
+    $page = visit('/?source=app&handover='.$code);
+    waitForScript($page, "new URLSearchParams(location.search).get('handover') === null && document.querySelector('[data-testid=\"app-handover\"]') === null");
+
+    $page->assertPathIs('/')
+        ->assertQueryStringHas('source', 'app')
+        ->assertNoJavaScriptErrors();
+
+    expect(AppHandover::query()->sole()->used_at)->toBeNull();
 });

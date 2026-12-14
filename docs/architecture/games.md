@@ -401,7 +401,10 @@ alone proves nothing. A refresh resumes at the next round or the step it stood
 on; a stale tab cannot move an attempt backwards.
 
 An attempt is `started` or `completed`; one started more than a day ago with no
-activity since is "abandoned", a derived state. A paused game lets started
+activity since is "abandoned", a derived state. It is not resumed then — except
+the one a rematch push's signed link let back in, for an hour, after proving
+the attempt is this browser's (`GameSessionAttempts::grantResume`,
+docs/architecture/push.md, "Duel pushes"). A paused game lets started
 attempts finish but starts none; an archived game is over, and its result
 pages say so.
 

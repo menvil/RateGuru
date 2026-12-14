@@ -4,11 +4,13 @@ namespace App\Filament\Pages;
 
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\RemovePushSubscriptionAction;
+use App\Actions\Push\SaveAppInstallingAction;
 use App\Actions\Push\SavePushAskingAction;
 use App\Actions\Push\SavePushMessageAction;
 use App\Actions\Push\SavePushSubscriptionAction;
 use App\Actions\Push\SendPushTestAction;
 use App\Actions\Push\SetPushModeAction;
+use App\Enums\InstallPlatform;
 use App\Enums\PushAskMoment;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushKind;
@@ -104,6 +106,16 @@ final class PushNotificationsPage extends Page
     /** Days of quiet after "Not now", as being edited. */
     public mixed $askAgainDays = 14;
 
+    /** Whom the site offers to be installed to, as being edited: a PushMode value. */
+    public string $installMode = 'off';
+
+    /**
+     * The devices it is offered on, as being edited: platform => on.
+     *
+     * @var array<string, mixed>
+     */
+    public array $installPlatforms = [];
+
     /** Example values the previews fill the placeholders with. */
     private const array EXAMPLES = ['{game}' => 'Trust Your Taste', '{rival}' => '@mia', '{score}' => '5 : 7'];
 
@@ -117,6 +129,18 @@ final class PushNotificationsPage extends Page
         $this->normalize();
         $this->loadDrafts();
         $this->loadSettings(PushSetting::current());
+    }
+
+    public function saveInstalling(): void
+    {
+        $mode = PushMode::tryFrom($this->installMode) ?? PushMode::Off;
+        $platforms = array_values(array_filter(InstallPlatform::cases(), fn (InstallPlatform $platform): bool => ($this->installPlatforms[$platform->value] ?? false) === true));
+
+        $this->attempt(function () use ($mode, $platforms): void {
+            $settings = app(SaveAppInstallingAction::class)->handle($this->admin(), $mode, $platforms, $this->lockVersion);
+            $this->lockVersion = $settings->lock_version;
+            $this->toast('Installing saved', 'success');
+        });
     }
 
     public function saveAsking(): void
@@ -250,6 +274,7 @@ final class PushNotificationsPage extends Page
             ],
             'kinds' => PushKind::messages(),
             'askChoices' => PushAskMoment::cases(),
+            'installChoices' => InstallPlatform::cases(),
             'askTexts' => ['game' => 'After a game result or a duel win', 'feed' => 'After votes in the feed', 'any' => 'On a visit on another day', 'ios' => 'iPhone and iPad, before the Home Screen app'],
             'locales' => array_map(fn (array $locale): string => $locale['label'].' · '.$locale['native'], $locales),
             'previewLocale' => (string) $this->previewLocale,
@@ -317,6 +342,9 @@ final class PushNotificationsPage extends Page
         $chosen = $settings->askMoments();
         $this->askMoments = collect(PushAskMoment::cases())->mapWithKeys(fn (PushAskMoment $moment): array => [$moment->value => in_array($moment, $chosen, true)])->all();
         $this->askAgainDays = $settings->ask_again_days;
+        $this->installMode = $settings->install_mode->value;
+        $platforms = $settings->installPlatforms();
+        $this->installPlatforms = collect(InstallPlatform::cases())->mapWithKeys(fn (InstallPlatform $platform): array => [$platform->value => in_array($platform, $platforms, true)])->all();
     }
 
     /** @param  callable(): void  $change */

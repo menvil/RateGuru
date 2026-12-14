@@ -155,6 +155,7 @@ use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
 use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\EngagementSubject;
+use App\Support\Engagement\StreakSettings;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowValidator;
@@ -197,6 +198,7 @@ use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
 use Firebase\JWT\JWT;
+use Illuminate\Cache\ArrayStore;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -211,6 +213,7 @@ use Illuminate\Queue\Events\JobQueued;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
@@ -9593,6 +9596,19 @@ function guestPushDevice(string $browser, array $attributes = []): PushSubscript
 }
 
 /**
+ * Installing the site offered in this mode, on these kinds of device — every
+ * kind when none are named (docs/architecture/push.md, "Installing the app").
+ *
+ * @param  list<string>|null  $platforms
+ */
+function offerInstalling(PushMode $mode = PushMode::On, ?array $platforms = null): void
+{
+    // The one row is row 1, whatever the sequence says.
+    (PushSetting::query()->find(1) ?? (new PushSetting)->forceFill(['id' => 1, 'mode' => PushMode::Off, 'lock_version' => 1]))
+        ->forceFill(['install_mode' => $mode, 'install_platforms' => $platforms])->save();
+}
+
+/**
  * Two installed languages other than English, for tests that need distinct
  * roles — one offered, one withheld; a project default that is not the
  * technical fallback. Taken from config/locales.php like everything else, so
@@ -16373,6 +16389,12 @@ function flowOf(array $types, array $settings = []): array
     }, $types, array_keys($types));
 }
 
+/** Streaks counting nothing: for a test of the facts journal itself, which writes no streak day beside its facts. */
+function streaksCountNothing(): void
+{
+    StreakSettings::fromArray([...StreakSettings::current()->toArray(), 'acts' => []])->save();
+}
+
 /** Engagement shown on the site, as an administrator switches it on in Project settings. */
 function allowEngagementOnSite(bool $allowed = true): void
 {
@@ -17142,6 +17164,40 @@ function engagementSignalsOf(User|string $owner): array
 function engagementFact(User $user, EngagementSignal $signal, EngagementSubject $subject, string $at = '2026-12-10 10:00:00', ?int $value = null, array $filters = []): bool
 {
     return app(RecordEngagementFactAction::class)->forMember($user, $signal, $subject, CarbonImmutable::parse($at), $value, $filters);
+}
+
+/**
+ * Makes the default cache a store that loses one kind of write without a word — `put` or `forever` — as a file or
+ * memcached store can. The store is returned: its `$loses` set to another write, or to null, changes what it loses.
+ */
+function cacheLosingWrites(?string $write): ArrayStore
+{
+    $store = new class extends ArrayStore
+    {
+        public ?string $loses = null;
+
+        public function put($key, $value, $seconds)
+        {
+            return $this->loses !== 'put' && parent::put($key, $value, $seconds);
+        }
+
+        public function forever($key, $value)
+        {
+            return $this->loses !== 'forever' && parent::put($key, $value, 0);
+        }
+    };
+    $store->loses = $write;
+    Cache::extend('losing', fn () => Cache::repository($store));
+    config(['cache.stores.losing' => ['driver' => 'losing']]);
+    Cache::setDefaultDriver('losing');
+
+    return $store;
+}
+
+/** A guest's Engagement fact, kept under their browser (RecordEngagementFactAction::forGuest()). */
+function guestFact(string $browser, EngagementSignal $signal, EngagementSubject $subject, string $at = '2026-12-10 10:00:00', array $filters = ['game' => 'eagle-eye']): bool
+{
+    return app(RecordEngagementFactAction::class)->forGuest($browser, $signal, $subject, CarbonImmutable::parse($at), null, $filters);
 }
 
 /** The site's level at a position, as stored (the `site` ladder is the only one). */

@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Open the site from your Home Screen and turn notifications on there.',
         'done' => 'Done. One notification a day at most; change it any time under Notifications.',
     ],
+    'install' => [
+        'title' => 'Install the app',
+        'body' => 'New duels and posts one tap away, full screen, without the browser around them.',
+        'ios_body' => 'Add the site to your Home Screen: it opens in one tap, full screen, like an app.',
+        'mac_body' => 'Add the site to your Dock: it opens in one tap, in a window of its own.',
+        'install' => 'Install',
+        'ios_open' => 'Then open the site from your Home Screen.',
+        'mac_steps' => 'In Safari’s menu bar, choose File, then Add to Dock.',
+        'done' => 'Installed. You’ll find it among your apps.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'New duels', 'description' => 'When a new duel is out.'],
         'rematch' => ['title' => 'Rematches', 'description' => 'When a rival you lost to is ready for a rematch.'],

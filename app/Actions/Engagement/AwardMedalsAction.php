@@ -5,12 +5,16 @@ namespace App\Actions\Engagement;
 use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
+use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
+use App\Notifications\MedalEarnedNotification;
 use App\Queries\Engagement\EngagementConditionQuery;
 use App\Support\Engagement\EngagementDay;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\EngagementSubject;
+use App\Support\Engagement\SiteMedals;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -56,11 +60,15 @@ final class AwardMedalsAction
 
         foreach ($medals as $medal) {
             // A medal the engine cannot read is reported, and the member's other medals still looked at.
+            // While a medal's history is being read, one it gives a member by their facts is as quiet as that run's: a
+            // member reached before it is not told of it alone (TellMedalSummariesAction tells them together).
+            $as = $source === EngagementMedalAward::BY_RULE && AwardMedalFromHistoryJob::running((int) $medal->id) ? EngagementMedalAward::FROM_HISTORY : $source;
+
             try {
                 $given += match ($medal->type) {
-                    EngagementMedal::TIERS => $this->tiers($user, $medal, $now, $source),
-                    EngagementMedal::REPEAT => $this->repeat($user, $medal, $now, $source),
-                    default => $this->once($user, $medal, $now, $source),
+                    EngagementMedal::TIERS => $this->tiers($user, $medal, $now, $as),
+                    EngagementMedal::REPEAT => $this->repeat($user, $medal, $now, $as),
+                    default => $this->once($user, $medal, $now, $as),
                 };
             } catch (InvalidArgumentException $exception) {
                 report($exception);
@@ -156,6 +164,25 @@ final class AwardMedalsAction
             // gives both.
             $this->facts->forMember($user, EngagementSignal::MedalEarned, $subject, $now, $xp, $filters);
             $this->had[self::slot($medal->id, $tier, $period)] = true;
+            DB::afterCommit(fn () => SiteMedals::forgetNext((int) $user->id));
+
+            // Told at once — but not one given for what came before, nor while members do not see Engagement: those
+            // are told together, later (TellMedalSummariesAction).
+            if ($source !== EngagementMedalAward::FROM_HISTORY && app(EngagementOnSite::class)->isOn()) {
+                DB::afterCommit(fn () => DB::transaction(function () use ($user, $medal, $tier, $period, $now): void {
+                    // Told while it is still had, its award held: one taken back meanwhile is not told, and one taken
+                    // back after waits for its notice, then takes it with it.
+                    $award = EngagementMedalAward::query()->where('user_id', $user->id)->where('medal_id', $medal->id)->where('tier', $tier)->where('period', $period)
+                        ->whereNull('revoked_at')->lockForUpdate()->first();
+
+                    if ($award === null) {
+                        return;
+                    }
+
+                    $user->notify(new MedalEarnedNotification((int) $medal->id, $medal->key, $tier, $period));
+                    $award->forceFill(['notified_at' => $now->utc()])->save();
+                }));
+            }
         }
 
         return $given;

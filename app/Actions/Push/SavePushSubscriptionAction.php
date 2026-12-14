@@ -37,7 +37,7 @@ final class SavePushSubscriptionAction
      */
     public function handle(?User $user, #[SensitiveParameter] array $subscription, string $locale, string $userAgent, bool $installedApp, string $subscribedWith, ?string $visitorHash = null): PushSubscription
     {
-        return DB::transaction(function () use ($user, $subscription, $locale, $userAgent, $installedApp, $subscribedWith, $visitorHash): PushSubscription {
+        $kept = DB::transaction(function () use ($user, $subscription, $locale, $userAgent, $installedApp, $subscribedWith, $visitorHash): PushSubscription {
             // The account, then the settings, as the key and mode actions take them. The settings are only shared: two
             // browsers subscribe side by side, and new keys still can't come between this check and the save.
             // The member the kept row may already be tied to takes their lock too, before any subscription's, so a device
@@ -120,5 +120,12 @@ final class SavePushSubscriptionAction
 
             return $kept;
         });
+
+        // Written down with the cookies from before the browser turned measurement off: forgotten again (MeasurementSwitchNote).
+        if ($visitorHash !== null) {
+            app(ForgetPushBrowserAction::class)->ifTurnedOff($visitorHash);
+        }
+
+        return $kept;
     }
 }

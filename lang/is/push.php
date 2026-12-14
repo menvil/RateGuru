@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Opnaðu síðuna af heimaskjánum og kveiktu þar á tilkynningum.',
         'done' => 'Búið. Að hámarki ein tilkynning á dag; þú getur breytt þessu hvenær sem er undir Tilkynningum.',
     ],
+    'install' => [
+        'title' => 'Setja upp appið',
+        'body' => 'Ný einvígi og færslur með einum smelli, á öllum skjánum og án vafrans.',
+        'ios_body' => 'Bættu síðunni við heimaskjáinn: hún opnast með einni snertingu, á öllum skjánum, eins og app.',
+        'mac_body' => 'Bættu síðunni í Dock: hún opnast með einum smelli í sínum eigin glugga.',
+        'install' => 'Setja upp',
+        'ios_open' => 'Opnaðu svo síðuna af heimaskjánum.',
+        'mac_steps' => 'Í valmyndastiku Safari skaltu velja Skrá og svo Bæta við í Dock.',
+        'done' => 'Uppsett. Þú finnur það meðal forritanna þinna.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Ný einvígi', 'description' => 'Þegar nýtt einvígi er komið í loftið.'],
         'rematch' => ['title' => 'Endureinvígi', 'description' => 'Þegar keppinautur sem þú tapaðir fyrir er tilbúinn í annað einvígi.'],

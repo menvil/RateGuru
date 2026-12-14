@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Atver vietni no sākuma ekrāna un tur ieslēdz paziņojumus.',
         'done' => 'Gatavs. Ne vairāk kā viens paziņojums dienā; vari to jebkurā laikā mainīt sadaļā “Paziņojumi”.',
     ],
+    'install' => [
+        'title' => 'Instalē lietotni',
+        'body' => 'Jauni dueļi un ieraksti viena pieskāriena attālumā — pilnekrānā, bez pārlūka.',
+        'ios_body' => 'Pievieno vietni sākuma ekrānam: tā atvērsies ar vienu pieskārienu pilnekrāna režīmā, kā lietotne.',
+        'mac_body' => 'Pievieno vietni Dock: tā atvērsies ar vienu pieskārienu savā logā.',
+        'install' => 'Instalē',
+        'ios_open' => 'Pēc tam atver vietni sākuma ekrānā.',
+        'mac_steps' => 'Safari izvēļņu joslā izvēlies Fails un pēc tam Pievienot Dock.',
+        'done' => 'Lietotne instalēta. Atradīsi to starp savām lietotnēm.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Jauni dueļi', 'description' => 'Kad pieejams jauns duelis.'],
         'rematch' => ['title' => 'Revanši', 'description' => 'Kad sāncensis, kuram zaudēji, ir gatavs revanšam.'],

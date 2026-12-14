@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Otwórz witrynę z ekranu początkowego i włącz tam powiadomienia.',
         'done' => 'Gotowe. Maksymalnie jedno powiadomienie dziennie. Możesz to zmienić w dowolnej chwili w sekcji „Powiadomienia”.',
     ],
+    'install' => [
+        'title' => 'Zainstaluj aplikację',
+        'body' => 'Nowe pojedynki i posty na wyciągnięcie ręki, na pełnym ekranie, bez elementów przeglądarki.',
+        'ios_body' => 'Dodaj stronę do ekranu początkowego: otworzy się jednym stuknięciem, na pełnym ekranie, jak aplikacja.',
+        'mac_body' => 'Dodaj stronę do Docka: otworzy się jednym stuknięciem we własnym oknie.',
+        'install' => 'Zainstaluj',
+        'ios_open' => 'Potem otwórz stronę z ekranu początkowego.',
+        'mac_steps' => 'Na pasku menu Safari wybierz Plik, a potem Dodaj do Docka.',
+        'done' => 'Zainstalowano. Znajdziesz ją wśród aplikacji.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Nowe pojedynki', 'description' => 'Gdy pojawi się nowy pojedynek.'],
         'rematch' => ['title' => 'Rewanże', 'description' => 'Gdy rywal czeka na rewanż po Twojej przegranej.'],

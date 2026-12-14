@@ -40,3 +40,10 @@ it('is due at the hour, or now when the slot opened late', function () {
     expect($slot->dueAt(CarbonImmutable::parse('2026-12-12 18:20', 'UTC'))->format('H:i'))->toBe('19:00')
         ->and($slot->dueAt(CarbonImmutable::parse('2026-12-12 20:10', 'UTC'))->format('H:i'))->toBe('20:10');
 });
+
+it('knows when the person\'s day and the day before it began, in their own zone', function () {
+    $slot = DailySlot::at('America/New_York', '19:00', CarbonImmutable::parse('2026-11-02 23:30', 'UTC'));
+
+    expect($slot->dayStart->format('Y-m-d H:i'))->toBe('2026-11-02 05:00')
+        ->and($slot->yesterdayStart->format('Y-m-d H:i'))->toBe('2026-11-01 04:00');
+});

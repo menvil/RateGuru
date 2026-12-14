@@ -6,6 +6,7 @@ use App\Actions\Engagement\SaveEngagementMedalAction;
 use App\Actions\Engagement\SetMedalArtAction;
 use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Exceptions\Engagement\MedalHistoryNotAskedException;
 use App\Filament\Pages\Concerns\ChangesEngagement;
 use App\Filament\Support\ContentTranslationStatus;
 use App\Livewire\Admin\EngagementConditionEditor;
@@ -225,6 +226,7 @@ final class EngagementMedalPage extends Page
         $this->data['description'] = trim((string) ($this->data['description'] ?? ''));
         $validated = $this->validate(...$this->validation())['data'];
         $medal = EngagementMedal::query()->find($this->medalId) ?? abort(404);
+        $notAsked = false;
 
         try {
             $saved = app(SaveEngagementMedalAction::class)->handle($this->engagementAdmin(), $medal, [
@@ -246,11 +248,18 @@ final class EngagementMedalPage extends Page
             $this->refused($exception);
 
             return;
+        } catch (MedalHistoryNotAskedException) {
+            // Saved, but its history not asked for: shown as saved, and said so, as a save again asks anew.
+            $saved = EngagementMedal::query()->findOrFail($this->medalId);
+            $notAsked = true;
         }
 
         $keyChanged = $saved->key !== $this->saved['key'];
         $this->data = $this->saved = self::draft($saved);
-        $this->dispatch('rg-admin-toast', message: "Saved {$saved->name}.".($saved->status === EngagementMedal::ACTIVE ? ' Members who already earn it get it in the background.' : ''), tone: 'success');
+        [$message, $tone] = $notAsked
+            ? ["Saved {$saved->name}, but the members who already earn it could not be given it. Save it again to give it to them.", 'error']
+            : ["Saved {$saved->name}.".($saved->status === EngagementMedal::ACTIVE ? ' Members who already earn it get it in the background.' : ''), 'success'];
+        $this->dispatch('rg-admin-toast', message: $message, tone: $tone);
 
         if ($keyChanged) {
             // Its address is its key.
@@ -422,7 +431,8 @@ final class EngagementMedalPage extends Page
             // as its key. One kept as it was stays, as a medal members have keeps its key.
             'data.key' => ['required', 'string', 'max:40', 'regex:/\A[a-z0-9_-]+\z/', ...($this->data['key'] === $this->saved['key'] ? [] : ['not_regex:/\A[0-9]+\z/'])],
             'data.description' => ['nullable', 'string', 'max:160'],
-            'data.collection' => ['nullable', 'string', 'in:'.implode(',', [...EngagementCollection::query()->pluck('key')->all(), ''])],
+            // Every medal is in a collection: a profile shows medals by collection.
+            'data.collection' => ['required', 'string', 'in:'.implode(',', EngagementCollection::query()->pluck('key')->all())],
             'data.type' => ['required', 'in:once,tiers,repeat'],
             'data.repeat' => [$this->data['type'] === EngagementMedal::REPEAT ? 'required' : 'nullable', 'in:week,month'],
             'data.xp' => ['required', 'integer', 'between:0,'.SaveEngagementMedalAction::MOST_XP],
@@ -439,6 +449,7 @@ final class EngagementMedalPage extends Page
         ];
         $messages = [
             'data.name.required' => 'Give the medal a name.',
+            'data.collection.*' => 'Put the medal in a collection: a profile shows medals by collection.',
             'data.name.max' => 'A name is 40 characters at most.',
             'data.key.regex' => 'A key is a-z, 0-9, _ and -.',
             'data.key.not_regex' => 'A key is not a number alone: it would read as another medal’s id.',

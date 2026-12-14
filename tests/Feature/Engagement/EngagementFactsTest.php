@@ -18,6 +18,8 @@ use Illuminate\Support\Facades\Exceptions;
  * commits, never for something rolled back, and never in their way.
  */
 beforeEach(function () {
+    // The journal itself: no streak day beside the facts it writes.
+    streaksCountNothing();
     $this->travelTo(CarbonImmutable::parse('2026-12-10 10:00:00'));
 });
 

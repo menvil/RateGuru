@@ -68,6 +68,15 @@ while. Once it is on:
 - **A new level's moment**: a notice in the bell, and once, over the next page
   they open, a card saying so with the way to their journey. Never for the
   levels a member's first count gives them, nor while Engagement is off.
+- **Medals**: the profile's **Medals** tab shows a member's medals by
+  collection — earned in colour, not yet greyed, a hidden one not earned as a
+  silhouette — and each medal has its own page. A medal earned is told at once,
+  in the bell and over the next page. The medals given without a word — when
+  you switch a medal on and members already earn it, or while Engagement was
+  off — come together in one notice a member a few minutes later, so switching
+  on many medals at launch sends each member one notice, not one per medal.
+- **Your next achievements** on My Guru Journey: the medals the member is
+  closest to, with how far they have come.
 
 ## Signals
 
@@ -183,6 +192,31 @@ A medal's page has two tabs, saved together from the top bar:
 - **Preview**: who would have the medal were it switched on now, as it is
   saved — each tier for a medal in tiers — and what share of members that is.
   An estimate, as the condition editor's is.
+
+## Streaks
+
+Engagement → **Streaks** (`/admin/engagement/streaks`) sets what makes a
+member's day count for their streak, the freezes, and the evening reminder,
+saved together from the top bar. A change applies from now on: days already
+counted stay.
+
+- **An active day**: votes and rating answers, comments and replies, posts,
+  games played to the result, duels played to the end — and **Only opening the
+  site**, off by default: it keeps a streak without taking part. At least one
+  has to be on.
+- **Freezes**: a freeze keeps a streak over a missed day, used by itself when
+  the member comes back. **Free each week** is given every Monday, up to **Most
+  a member holds**; **One more for every week in a row** gives one each time a
+  streak reaches another 7 days.
+- **Reminder**: once in the evening, at the hour chosen, in the member's own
+  time, to a member whose streak ends at midnight unless they act today —
+  nothing counted yesterday or today would leave too few freezes — in the
+  bell, while Engagement is on the site.
+- **Milestones**: the Loyalty medals a streak earns, with how many members have
+  each. Open one to change it.
+
+The header shows how many members are on a streak now, the longest current
+streak and the freezes used in the last 7 days.
 
 ## Condition editor
 
