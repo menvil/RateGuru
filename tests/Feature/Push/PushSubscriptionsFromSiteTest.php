@@ -383,6 +383,12 @@ it('moves every push of a renewed device to the page\'s row, a day both have kee
     // The old row's is queued again after a failed try: it keeps the day, and the page's untried one ends.
     $retried = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'local_day' => '2026-12-19', 'status' => PushDeliveryStatus::Pending, 'attempts' => 1]);
     $pagesUntried = $push($page, '2026-12-19', PushDeliveryStatus::Pending);
+    // The old row's went out and the page's is queued again after a failed try: the old row's keeps the day, so the retry never makes it a second push.
+    $sentFirst = $push($kept, '2026-12-20', PushDeliveryStatus::Sent);
+    $pagesRetried = PushDelivery::factory()->create(['subscription_id' => $page->id, 'local_day' => '2026-12-20', 'status' => PushDeliveryStatus::Pending, 'attempts' => 1]);
+    // The old row's went out and the page's is still being sent: the old row's keeps the day, and the page's ends, never to be tried again.
+    $sentBefore = $push($kept, '2026-12-21', PushDeliveryStatus::Sent);
+    $pagesSending = $push($page, '2026-12-21', PushDeliveryStatus::Sending);
 
     $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
 
@@ -404,6 +410,10 @@ it('moves every push of a renewed device to the page\'s row, a day both have kee
         ->and($pagesRefused->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-18', 'status' => PushDeliveryStatus::Failed])
         ->and($retried->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => '2026-12-19', 'status' => PushDeliveryStatus::Pending])
         ->and($pagesUntried->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($sentFirst->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => '2026-12-20', 'status' => PushDeliveryStatus::Sent])
+        ->and($pagesRetried->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($sentBefore->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-21', 'status' => PushDeliveryStatus::Sent])
+        ->and($pagesSending->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Gone])
         ->and($kept->refresh()->replaced_by_id)->toBe($page->id);
 });
 

@@ -303,7 +303,11 @@ final class SendQueuedPushesAction
                 return $last ? $delivery->status : null;
             }
 
-            if ($delivery->status !== PushDeliveryStatus::Sending || $delivery->attempts !== $attempts) {
+            // Ended while it was out — by a renewal, or by a claim after its own went stale: an answer that it reached the
+            // phone still goes in the device's history, as sent; any other leaves it ended.
+            $reachedAfterEnding = $delivery->status === PushDeliveryStatus::Gone && $delivery->attempts === $attempts && $attempt->outcome === PushSendOutcome::Accepted;
+
+            if (! $reachedAfterEnding && ($delivery->status !== PushDeliveryStatus::Sending || $delivery->attempts !== $attempts)) {
                 return $delivery->status;
             }
 

@@ -364,7 +364,9 @@ after batch:
      waiting at the service.
 5. **Answer.** What the push service said is written back only if the claim
    still stands:
-   - **2xx:** Sent.
+   - **2xx:** Sent — also for a push ended while it was out, by a renewal
+     or by a claim after its own went stale: what reached the phone stays in
+     its history.
    - **404 or 410:** the subscription is no more; the push and the
      subscription are marked gone.
    - **429, a 5xx, a timeout or a broken connection:** tried again after 1, 5
@@ -415,18 +417,20 @@ so it is never cached forever. Its scope is the whole site.
     queued, being sent or sent; never onto another member's row, where a
     member's pushes stay with their account, and the ones queued or being
     sent end as gone there and then. A day both rows have a push for keeps
-    the one further on its way — gone out, going or already tried, over
-    queued; queued over one that ended before it was ever tried; the new
-    row's when they are even — and the other gives up the day: ended if it
-    was still queued or going, else kept for the device's history. Then
-    every push moves, so one still being sent is tried again at the new
-    address. A push the planner queues for the new row meanwhile meets the
-    move at the one-a-day index; on PostgreSQL one of the two may be
-    stopped, and the renewal is tried again — and the old one ends as
-    replaced, pointing at it (`replaced_by_id`), so a session that remembers
-    the old one finds the new one on sign-in and sign-out. The link holds
-    only while that renewal is what ended the row: a row brought back into
-    use loses it.
+    the one further on its way — gone out, over going, over one tried
+    before, queued again or ended; that over queued; queued over one that
+    ended before it was ever tried; the new row's when they are even — and
+    the other gives up the day: ended if it was still queued or going, else
+    kept for the device's history. One ended while being sent is never
+    queued again, but if its push service then says it took it, it is
+    written down as sent. Then every push moves, so one still being sent is
+    tried again at the new address. A push the planner queues for the new
+    row meanwhile meets the move at the one-a-day index; on PostgreSQL one
+    of the two may be stopped, and the renewal is tried again — and the old
+    one ends as replaced, pointing at it (`replaced_by_id`), so a session
+    that remembers the old one finds the new one on sign-in and sign-out.
+    The link holds only while that renewal is what ended the row: a row
+    brought back into use loses it.
   - Opening a push resets the unopened run of the row its device has now, in
     the same transaction: the push's row, or — when a renewal ended it — the
     row that replaced it, however many renewals on and never in a circle,

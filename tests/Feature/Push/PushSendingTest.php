@@ -133,6 +133,28 @@ it('tries a push again, and keeps the subscription, when its old address went be
         ->and($push->subscription->refresh()->gone_at)->toBeNull();
 });
 
+it('writes down as sent a push a renewal ended while it was out once its push service took it, and leaves one it did not take ended', function (int $answer, PushDeliveryStatus $status) {
+    pushReady();
+    $push = queuedPush(delivery: ['local_day' => '2026-12-14']);
+    Http::fake(['https://fcm.googleapis.com/*' => function () use ($push, $answer) {
+        // A renewal gives the device's day to a push already sent at the new address, and ends this one.
+        PushDelivery::query()->whereKey($push->id)->update(['local_day' => null, 'status' => PushDeliveryStatus::Gone]);
+
+        return Http::response('', $answer);
+    }]);
+
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect($push->refresh()->only(['local_day', 'status', 'attempts']))->toBe(['local_day' => null, 'status' => $status, 'attempts' => 1])
+        ->and($push->sent_at !== null)->toBe($status === PushDeliveryStatus::Sent)
+        ->and($push->subscription->refresh()->last_sent_at !== null)->toBe($status === PushDeliveryStatus::Sent)
+        ->and($push->subscription->gone_at)->toBeNull();
+})->with([
+    'taken' => [201, PushDeliveryStatus::Sent],
+    'to be tried again' => [503, PushDeliveryStatus::Gone],
+    'refused' => [400, PushDeliveryStatus::Gone],
+]);
+
 it('tries again when the service asks, as long as it asks for, then gives up after four tries', function () {
     pushReady();
     $push = queuedPush(delivery: ['expires_at' => now()->addHours(4)]);
