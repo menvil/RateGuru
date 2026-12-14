@@ -20,6 +20,7 @@ use App\Support\Push\P256;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
@@ -350,6 +351,72 @@ it('changes nothing for the same renewal told twice', function () {
         ->and($kept->endpoint_hash)->toBe(PushSubscription::hashOf($fresh['endpoint']));
 });
 
+it('moves every push of a renewed device to the page\'s row, a day both have keeping the one further on its way', function () {
+    pushReady();
+    $old = browserPushSubscription();
+    $fresh = browserPushSubscription('https://fcm.googleapis.com/fcm/send/renewed-same-day');
+    $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $page = PushSubscription::factory()->create(['endpoint' => $fresh['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($fresh['endpoint']), 'auth' => $fresh['keys']['auth'], 'p256dh' => $fresh['keys']['p256dh']]);
+    $push = fn (PushSubscription $row, string $day, PushDeliveryStatus $status): PushDelivery => PushDelivery::factory()->create(['subscription_id' => $row->id, 'local_day' => $day, 'status' => $status, 'sent_at' => $status === PushDeliveryStatus::Sent ? now() : null, 'claimed_at' => $status === PushDeliveryStatus::Sending ? now() : null]);
+    $yesterday = $push($kept, '2026-12-11', PushDeliveryStatus::Sent);
+    // The old row's went out: it keeps the day, and the page's queued one ends.
+    $today = $push($kept, '2026-12-12', PushDeliveryStatus::Sent);
+    $pagesToday = $push($page, '2026-12-12', PushDeliveryStatus::Pending);
+    // The old row's is only queued: it ends, the page's keeps the day.
+    $tomorrow = $push($kept, '2026-12-13', PushDeliveryStatus::Pending);
+    $pagesTomorrow = $push($page, '2026-12-13', PushDeliveryStatus::Sent);
+    // The old row's is being sent: it goes on at the page's row, and the page's queued one ends.
+    $later = $push($kept, '2026-12-14', PushDeliveryStatus::Sending);
+    $pagesLater = $push($page, '2026-12-14', PushDeliveryStatus::Pending);
+    // Both went: the page's keeps the day, the old row's stays in the device's history all the same.
+    $both = $push($kept, '2026-12-15', PushDeliveryStatus::Sent);
+    $pagesBoth = $push($page, '2026-12-15', PushDeliveryStatus::Sent);
+    // The page's went and the old row's is still being sent: the old row's ends, never to be sent again.
+    $last = $push($kept, '2026-12-16', PushDeliveryStatus::Sending);
+    $pagesLast = $push($page, '2026-12-16', PushDeliveryStatus::Sent);
+    // The old row's is queued and the page's ended without reaching anyone: the old row's keeps the day.
+    $queued = $push($kept, '2026-12-17', PushDeliveryStatus::Pending);
+    $pagesCancelled = $push($page, '2026-12-17', PushDeliveryStatus::Cancelled);
+    // The page's was tried and refused, so it may have reached the phone: it keeps the day, and the old row's queued one ends.
+    $refusedQueued = $push($kept, '2026-12-18', PushDeliveryStatus::Pending);
+    $pagesRefused = PushDelivery::factory()->create(['subscription_id' => $page->id, 'local_day' => '2026-12-18', 'status' => PushDeliveryStatus::Failed, 'attempts' => 1]);
+    // The old row's is queued again after a failed try: it keeps the day, and the page's untried one ends.
+    $retried = PushDelivery::factory()->create(['subscription_id' => $kept->id, 'local_day' => '2026-12-19', 'status' => PushDeliveryStatus::Pending, 'attempts' => 1]);
+    $pagesUntried = $push($page, '2026-12-19', PushDeliveryStatus::Pending);
+    // The old row's went out and the page's is queued again after a failed try: the old row's keeps the day, so the retry never makes it a second push.
+    $sentFirst = $push($kept, '2026-12-20', PushDeliveryStatus::Sent);
+    $pagesRetried = PushDelivery::factory()->create(['subscription_id' => $page->id, 'local_day' => '2026-12-20', 'status' => PushDeliveryStatus::Pending, 'attempts' => 1]);
+    // The old row's went out and the page's is still being sent: the old row's keeps the day, and the page's ends, never to be tried again.
+    $sentBefore = $push($kept, '2026-12-21', PushDeliveryStatus::Sent);
+    $pagesSending = $push($page, '2026-12-21', PushDeliveryStatus::Sending);
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => $fresh])->assertNoContent();
+
+    expect(PushDelivery::query()->where('subscription_id', $kept->id)->exists())->toBeFalse()
+        ->and($yesterday->refresh()->subscription_id)->toBe($page->id)
+        ->and($today->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-12', 'status' => PushDeliveryStatus::Sent])
+        ->and($pagesToday->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($tomorrow->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($pagesTomorrow->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-13', 'status' => PushDeliveryStatus::Sent])
+        ->and($later->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => '2026-12-14', 'status' => PushDeliveryStatus::Sending])
+        ->and($pagesLater->refresh()->status)->toBe(PushDeliveryStatus::Gone)
+        ->and($both->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => null, 'status' => PushDeliveryStatus::Sent])
+        ->and($pagesBoth->refresh()->local_day)->toBe('2026-12-15')
+        ->and($last->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($pagesLast->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-16', 'status' => PushDeliveryStatus::Sent])
+        ->and($queued->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => '2026-12-17', 'status' => PushDeliveryStatus::Pending])
+        ->and($pagesCancelled->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Cancelled])
+        ->and($refusedQueued->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($pagesRefused->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-18', 'status' => PushDeliveryStatus::Failed])
+        ->and($retried->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => '2026-12-19', 'status' => PushDeliveryStatus::Pending])
+        ->and($pagesUntried->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($sentFirst->refresh()->only(['subscription_id', 'local_day', 'status']))->toBe(['subscription_id' => $page->id, 'local_day' => '2026-12-20', 'status' => PushDeliveryStatus::Sent])
+        ->and($pagesRetried->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($sentBefore->refresh()->only(['local_day', 'status']))->toBe(['local_day' => '2026-12-21', 'status' => PushDeliveryStatus::Sent])
+        ->and($pagesSending->refresh()->only(['local_day', 'status']))->toBe(['local_day' => null, 'status' => PushDeliveryStatus::Gone])
+        ->and($kept->refresh()->replaced_by_id)->toBe($page->id);
+});
+
 it('leaves the page\'s own subscription its member, choices and nobody else\'s pushes when a renewal reaches it', function () {
     pushReady();
     [$first, $second] = User::factory()->count(2)->create()->all();
@@ -483,6 +550,27 @@ it('gives a member\'s choices to their devices a renewal could still bring back,
 
     expect($here->refresh()->paused_until)->not->toBeNull()
         ->and($ended->refresh()->paused_until)->toBeNull();
+});
+
+it('tells the worker to try a renewal again later when it deadlocks on every try', function () {
+    pushReady();
+    $old = browserPushSubscription();
+    $kept = PushSubscription::factory()->create(['endpoint' => $old['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($old['endpoint']), 'auth' => $old['keys']['auth']]);
+    $reads = 0;
+    // Found once to be renewed; every try's read of it under its lock then meets a deadlock.
+    PushSubscription::retrieved(function (PushSubscription $found) use ($kept, &$reads): void {
+        if ($found->is($kept) && ++$reads > 1) {
+            throw new QueryException((string) config('database.default'), 'select * from push_subscriptions for update', [], new PDOException('deadlock detected'));
+        }
+    });
+
+    $this->postJson('/push/subscriptions/renew', ['old' => ['endpoint' => $old['endpoint'], 'auth' => $old['keys']['auth']], 'subscription' => browserPushSubscription('https://fcm.googleapis.com/fcm/send/deadlocked')])
+        ->assertStatus(503)
+        ->assertHeader('Retry-After', '60');
+
+    // A test's transaction holds the renewal's, so the database's own retries don't run here: the first deadlock answers.
+    expect($reads)->toBeGreaterThan(1)
+        ->and(PushSubscription::query()->whereKey($kept->id)->value('endpoint_hash'))->toBe(PushSubscription::hashOf($old['endpoint']));
 });
 
 it('tells the worker to try a renewal again later when its rows kept changing', function () {

@@ -263,6 +263,62 @@ apart from the subscriptions and refused where the site doesn't ask):
    **No answer**. No answer means its question closed, or was never shown at
    all — Chrome's quiet mode.
 
+## The daily push
+
+`push:plan` runs every ten minutes (`PlanDailyPushesAction`) and queues each
+person's push for the day.
+
+- **A person** is an account (`u:{id}`), else a browser (`b:{visitor_hash}`),
+  else a device that is neither (`s:{id}`). Their devices are their active
+  subscriptions.
+- **The slot.** Their slot is 19:00 (`config/push.php` `send_at`) in the time
+  zone of their device seen last. It is open from an hour before until two
+  after (`DailySlot`), so a scheduler that was down at 19:00 still sends in
+  the evening, never in the night. The push is due at the hour, or at once
+  when the slot opened late; it expires four hours after the hour, however
+  late it was queued.
+- **Who.** A guest's devices, and a member's while the account is in good
+  standing: a limited, banned or closed account gets no pushes.
+- **One a day.** A person whose devices had a push on that day of theirs, or
+  one due within the last 18 hours, gets none. The 18 hours cover someone
+  who moves across time zones. The database keeps it too: a device has one
+  daily push a day (`subscription_id`, `local_day` unique), so overlapping
+  runs queue nothing twice.
+- **History is the devices'.** What a person was sent is what their devices
+  were sent, so a device that moves from a guest to an account, or back,
+  brings it along. A push that reached nobody — cancelled, dropped, failed —
+  doesn't count. One that ended before it was ever tried gives its day back
+  to the next one planned that evening; one that was tried keeps it, so a
+  push the service refused is never sent again that evening.
+  Pushes are inserted a thousand at a time, inside every database's limit on
+  a statement's parameters.
+- **What goes** (`DailyPushChooser`): the first kind due, in priority order,
+  among the kinds an administrator left on that at least one device still
+  wants. A device stops wanting a kind when the kind is turned off, while it
+  rests, and after five pushes in a row left unopened, so the browser never
+  takes the permission back. A visit to the site starts that run again.
+  - **Votes waiting** — a guest's (or an unconfirmed account's) votes still
+    wait for an account, on posts anyone can see. It goes once the newest
+    vote is a day old, and only if they haven't been told since it was cast;
+    never while guest votes are switched off.
+  - **Come back** — not seen for 3 days, then once more at 7 and at least 4
+    days after the first, then never; nobody away 30 days or more is asked.
+    Each evening counts once, however many of the person's devices it went
+    to: pushes due within twelve hours of each other are one evening's.
+    Seen means on any of their devices, or — a member — in their account.
+  - **Top of the day** — every day it is switched on, which it isn't by
+    default.
+
+  The new duel and the rematch come with the duel pushes.
+- **Fan-out.** The chosen kind is queued for each device that wants it, in
+  that device's language.
+- **Checked again at the hour** (`SendQueuedPushesAction`). A push is
+  cancelled if an administrator switched its kind off — or, for "votes
+  waiting", guest votes — if its person's account is no longer in good
+  standing, if they turned the kind off or rest, if their unopened run reached
+  five, or — for "come back" — if they came back since it was queued: on the
+  device it is for, on any other of their devices, or in their account.
+
 ## Sending
 
 `push_deliveries` is the outbox: one push for one subscription. Its title,
@@ -308,7 +364,9 @@ after batch:
      waiting at the service.
 5. **Answer.** What the push service said is written back only if the claim
    still stands:
-   - **2xx:** Sent.
+   - **2xx:** Sent — also for a push ended while it was out, by a renewal
+     or by a claim after its own went stale: what reached the phone stays in
+     its history.
    - **404 or 410:** the subscription is no more; the push and the
      subscription are marked gone.
    - **429, a 5xx, a timeout or a broken connection:** tried again after 1, 5
@@ -357,11 +415,22 @@ so it is never cached forever. Its scope is the whole site.
   - When the page had already subscribed the new address with the same keys,
     that row is the device: it takes the old one's choices and every push —
     queued, being sent or sent; never onto another member's row, where a
-    member's pushes stay with their account and the ones queued or being
-    sent end as gone there and then — and the old one ends as replaced, pointing
-    at it (`replaced_by_id`), so a session that remembers the old one finds
-    the new one on sign-in and sign-out. The link holds only while that renewal is what
-    ended the row: a row brought back into use loses it.
+    member's pushes stay with their account, and the ones queued or being
+    sent end as gone there and then. A day both rows have a push for keeps
+    the one further on its way — gone out, over going, over one tried
+    before, queued again or ended; that over queued; queued over one that
+    ended before it was ever tried; the new row's when they are even — and
+    the other gives up the day: ended if it was still queued or going, else
+    kept for the device's history. One ended while being sent is never
+    queued again, but if its push service then says it took it, it is
+    written down as sent. Then every push moves, so one still being sent is
+    tried again at the new address. A push the planner queues for the new
+    row meanwhile meets the move at the one-a-day index; on PostgreSQL one
+    of the two may be stopped, and the renewal is tried again — and the old
+    one ends as replaced, pointing at it (`replaced_by_id`), so a session
+    that remembers the old one finds the new one on sign-in and sign-out.
+    The link holds only while that renewal is what ended the row: a row
+    brought back into use loses it.
   - Opening a push resets the unopened run of the row its device has now, in
     the same transaction: the push's row, or — when a renewal ended it — the
     row that replaced it, however many renewals on and never in a circle,
@@ -429,4 +498,5 @@ so it is never cached forever. Its scope is the whole site.
 ## Retention
 
 `push:purge` runs daily and deletes the counts of asks (`push_asks`) after
-400 days (`PurgePushRecordsAction`).
+400 days (`PurgePushRecordsAction`). Deliveries are kept for the statistics
+until those are rolled up by day.

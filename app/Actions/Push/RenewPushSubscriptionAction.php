@@ -10,8 +10,10 @@ use App\Models\PushSubscription;
 use App\Models\User;
 use App\Support\Push\PushServiceHosts;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\DetectsConcurrencyErrors;
 use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
+use Throwable;
 
 /**
  * A subscription the browser replaced on its own — its push service renewed
@@ -29,6 +31,8 @@ use SensitiveParameter;
  */
 final class RenewPushSubscriptionAction
 {
+    use DetectsConcurrencyErrors;
+
     public function __construct(
         private readonly PushServiceHosts $hosts,
         private readonly TiePushDeviceToMemberAction $tie,
@@ -52,7 +56,16 @@ final class RenewPushSubscriptionAction
         // The members whose devices this may bring back or join take their locks first, as every tie does: read
         // before the locks, so a member who changed meanwhile has the whole renewal tried again, holding nothing.
         for ($try = 1; $try <= 3; $try++) {
-            $renewed = $this->renewOnce($old, $fresh);
+            try {
+                $renewed = $this->renewOnce($old, $fresh);
+            } catch (Throwable $exception) {
+                // Deadlocked on each of its own tries: told again later, like a renewal whose rows kept changing.
+                if ($this->causedByConcurrencyError($exception)) {
+                    throw new PushRenewalContendedException('The subscription kept deadlocking while it was renewed.', previous: $exception);
+                }
+
+                throw $exception;
+            }
 
             if ($renewed !== null) {
                 return $renewed;
@@ -68,6 +81,8 @@ final class RenewPushSubscriptionAction
      */
     private function renewOnce(PushSubscription $old, #[SensitiveParameter] array $fresh): ?bool
     {
+        // Tried again on a deadlock: a push the planner queues for the new row meanwhile meets the pushes moved onto
+        // it at the one-a-day index, and PostgreSQL stops one of the two.
         return DB::transaction(function () use ($old, $fresh): ?bool {
             $hash = PushSubscription::hashOf($fresh['endpoint']);
             $members = array_values(array_unique(array_filter([
@@ -130,6 +145,63 @@ final class RenewPushSubscriptionAction
             // works, and one sent is opened on the row the device has now, whatever becomes of the old one later. Never
             // onto another member's row: one member's pushes stay theirs, and go with their account; queued, they end.
             if ($old->user_id === null || (int) $taken->user_id === (int) $old->user_id) {
+                // A device takes one push a day. A day both rows have keeps the push further on its way — gone out, over
+                // going, over one tried before, queued again or ended; that over queued; queued over one that ended before
+                // it was ever tried; the new row's when they are even — and the other gives up the day: ended if it was
+                // still queued or going, else kept as it is. Then every push moves, so the one kept goes on at the address
+                // that works and the history stays the device's.
+                $days = array_values(array_intersect(
+                    PushDelivery::query()->where('subscription_id', $old->id)->whereNotNull('local_day')->pluck('local_day')->all(),
+                    PushDelivery::query()->where('subscription_id', $taken->id)->whereNotNull('local_day')->pluck('local_day')->all(),
+                ));
+                // Every push about to move, and the new row's on a day both rows have, locked before anything is read or
+                // written, at once and in id order as the sender claims them: one it claims meanwhile is seen going out,
+                // one judged queued can't be claimed after, and the two never wait on each other.
+                $shared = PushDelivery::query()
+                    ->where(fn ($query) => $query->where('subscription_id', $old->id)
+                        ->when($days !== [], fn ($query) => $query->orWhere(fn ($query) => $query->where('subscription_id', $taken->id)->whereIn('local_day', $days))))
+                    ->orderBy('id')->lockForUpdate()->get(['id', 'subscription_id', 'local_day', 'status', 'attempts'])
+                    ->whereIn('local_day', $days)->groupBy('local_day');
+                // One gone out is the evening's push, and one going would be, so a try queued again beside either would
+                // be a second. One already tried — queued again after a failed try, or ended since — may have reached the
+                // phone, and keeps its day over one only queued, as the planner keeps it.
+                $reach = fn (PushDelivery $push): int => match (true) {
+                    $push->status === PushDeliveryStatus::Sent => 4,
+                    $push->status === PushDeliveryStatus::Sending => 3,
+                    $push->attempts > 0 => 2,
+                    $push->status === PushDeliveryStatus::Pending => 1,
+                    default => 0,
+                };
+                $ending = [];
+                $keeping = [];
+
+                foreach ($shared as $pair) {
+                    $mine = $pair->firstWhere('subscription_id', $old->id);
+                    $other = $pair->firstWhere('subscription_id', $taken->id);
+
+                    if ($mine === null || $other === null) {
+                        continue;
+                    }
+
+                    $loser = $reach($mine) > $reach($other) ? $other : $mine;
+
+                    if (in_array($loser->status, [PushDeliveryStatus::Pending, PushDeliveryStatus::Sending], true)) {
+                        $ending[] = (int) $loser->id;
+                    } else {
+                        $keeping[] = (int) $loser->id;
+                    }
+                }
+
+                // One still being sent ends too: its answer never puts it back in the queue, and only one that it reached
+                // the phone is still written down, as sent.
+                if ($ending !== []) {
+                    PushDelivery::query()->whereKey($ending)->update(['local_day' => null, 'status' => PushDeliveryStatus::Gone]);
+                }
+
+                if ($keeping !== []) {
+                    PushDelivery::query()->whereKey($keeping)->update(['local_day' => null]);
+                }
+
                 PushDelivery::query()->where('subscription_id', $old->id)->update(['subscription_id' => $taken->id]);
             } else {
                 // Now, not at the sender's claim: the old address brought back by then would send them on. One being sent
@@ -142,6 +214,6 @@ final class RenewPushSubscriptionAction
             }
 
             return true;
-        });
+        }, 3);
     }
 }

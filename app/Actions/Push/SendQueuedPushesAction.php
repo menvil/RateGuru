@@ -4,11 +4,15 @@ namespace App\Actions\Push;
 
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushGoneReason;
+use App\Enums\PushKind;
 use App\Enums\PushMode;
 use App\Enums\PushSendOutcome;
+use App\Enums\UserStatus;
 use App\Models\PushDelivery;
+use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
+use App\Models\User;
 use App\Services\Push\PushAttempt;
 use App\Services\Push\PushDeliverer;
 use App\Support\Locale\LocaleManager;
@@ -17,6 +21,7 @@ use App\Support\Push\Base64Url;
 use App\Support\Push\PushPayload;
 use App\Support\Push\VapidToken;
 use App\Support\Push\WebPushEncryption;
+use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
@@ -50,6 +55,7 @@ final class SendQueuedPushesAction
         private readonly PushDeliverer $deliverer,
         private readonly LocaleManager $locales,
         private readonly DomainLogger $log,
+        private readonly ProjectSettingsManager $settings,
     ) {}
 
     /** Claims that died with their process, queued again. */
@@ -166,6 +172,17 @@ final class SendQueuedPushesAction
             $sending = [];
             $settled = [];
             $deliveries = PushDelivery::query()->whereIn('id', $ids)->orderBy('id')->lockForUpdate()->with('subscription.user')->get();
+            // The kinds an administrator still has on: one switched off after it was queued goes no further.
+            $enabled = PushMessage::query()->where('enabled', true)->pluck('kind')->map(fn (PushKind $kind): string => $kind->value)->flip();
+
+            // Votes wait only while the site lets them, as at planning: none is told about once guest votes are switched off.
+            // Read afresh for each batch, as push:send goes on batch after batch and an administrator's save made
+            // meanwhile reaches no other process.
+            $this->settings->flush();
+
+            if (! $this->settings->current()->guestVotes()->enabled) {
+                $enabled->forget(PushKind::VotesWaiting->value);
+            }
 
             foreach ($deliveries as $delivery) {
                 if ($delivery->status !== PushDeliveryStatus::Pending || $delivery->due_at->greaterThan($now)) {
@@ -176,6 +193,7 @@ final class SendQueuedPushesAction
                     $now->greaterThanOrEqualTo($delivery->expires_at) => PushDeliveryStatus::Expired,
                     $delivery->subscription->gone_at !== null => PushDeliveryStatus::Gone,
                     ! $delivery->kind->ignoresMode() && ! $this->reaches($mode, $delivery->subscription) => PushDeliveryStatus::Cancelled,
+                    ! $delivery->kind->ignoresMode() && (! $enabled->has($delivery->kind->value) || ! $this->stillWanted($delivery, $now)) => PushDeliveryStatus::Cancelled,
                     default => PushDeliveryStatus::Sending,
                 };
 
@@ -192,6 +210,49 @@ final class SendQueuedPushesAction
 
             return ['sending' => $sending, 'settled' => $settled];
         });
+    }
+
+    /**
+     * Whether a queued push is still wanted when it comes up: its person's
+     * account, if any, is still in good standing; they didn't turn its kind
+     * off or rest meanwhile, didn't leave five pushes in a row unopened, and —
+     * for "come back" — didn't come back.
+     */
+    private function stillWanted(PushDelivery $delivery, CarbonImmutable $now): bool
+    {
+        $subscription = $delivery->subscription;
+
+        // A member limited, banned or hidden since it was queued gets it no more than one planned for them now would.
+        return ($subscription->user === null || $subscription->user->status === UserStatus::Active)
+            && $subscription->wants($delivery->kind, $now)
+            && $subscription->unopened_in_row < (int) config('push.stop_after_unopened')
+            && ! ($delivery->kind === PushKind::ComeBack && $this->cameBack($delivery));
+    }
+
+    /**
+     * Whether the person a "come back" was for was on the site since it was
+     * queued: on the device it is for — whatever it is tied to now, as a guest
+     * who stopped measurement no longer carries their browser — on any other
+     * of their devices, or in their account.
+     */
+    private function cameBack(PushDelivery $delivery): bool
+    {
+        $key = (string) $delivery->person_key;
+        $since = $delivery->created_at;
+
+        if ($delivery->subscription->last_seen_at->greaterThan($since)) {
+            return true;
+        }
+
+        $others = match (true) {
+            str_starts_with($key, 'u:') => PushSubscription::query()->active()->where('user_id', (int) substr($key, 2)),
+            str_starts_with($key, 'b:') => PushSubscription::query()->active()->where('visitor_hash', substr($key, 2)),
+            default => null,
+        };
+        $accountSeen = str_starts_with($key, 'u:') ? User::query()->whereKey((int) substr($key, 2))->value('last_seen_at') : null;
+
+        return ($others !== null && $others->where('last_seen_at', '>', $since)->exists())
+            || ($accountSeen !== null && CarbonImmutable::parse((string) $accountSeen)->greaterThan($since));
     }
 
     /** Whether the mode lets a push other than a test reach this subscription. */
@@ -242,7 +303,11 @@ final class SendQueuedPushesAction
                 return $last ? $delivery->status : null;
             }
 
-            if ($delivery->status !== PushDeliveryStatus::Sending || $delivery->attempts !== $attempts) {
+            // Ended while it was out — by a renewal, or by a claim after its own went stale: an answer that it reached the
+            // phone still goes in the device's history, as sent; any other leaves it ended.
+            $reachedAfterEnding = $delivery->status === PushDeliveryStatus::Gone && $delivery->attempts === $attempts && $attempt->outcome === PushSendOutcome::Accepted;
+
+            if (! $reachedAfterEnding && ($delivery->status !== PushDeliveryStatus::Sending || $delivery->attempts !== $attempts)) {
                 return $delivery->status;
             }
 
