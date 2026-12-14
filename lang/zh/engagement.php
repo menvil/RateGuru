@@ -6,6 +6,7 @@ return [
     'level_reached' => '你已达到等级 :level',
     'medal_earned' => '你获得了一枚新奖章',
     'medals_earned' => '新奖章：:count',
+    'streak_at_risk' => '你的连续记录将在午夜中断：今天做点什么来保持它。连续天数：:days',
     'journey' => [
         'title' => '我的大师之旅',
         'description' => '你的等级和 XP，以及你在网站上做过的事。',
@@ -14,6 +15,20 @@ return [
         'top' => '你已达到最高等级。',
         'active_days' => '活跃天数',
         'games_played' => '已玩游戏',
+        'streak' => '连续记录',
+        'streak_days' => '连续天数：:count',
+        'streak_best' => '最佳：:count',
+        'streak_freezes' => '冻结：:count',
+        'streak_hint' => '冻结可以在你错过一天时保住连续记录。',
+        'streak_counts' => '计入的行为：:acts',
+        'streak_acts' => [
+            'vote' => '投票',
+            'comment' => '评论',
+            'post' => '帖子',
+            'game' => '玩完的游戏',
+            'duel' => '完成的对决',
+            'visit' => '访问',
+        ],
     ],
     'medals' => [
         'title' => '奖章',

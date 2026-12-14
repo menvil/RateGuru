@@ -68,7 +68,8 @@ it('records a member vote on a post, the author recognised, and the day active, 
     $voting->call('vote', 'down'); // takes it back
     $voting->call('vote', 'down');
 
-    expect(engagementSignalsOf($voter))->toBe(['day.active', 'vote.cast'])
+    // A vote counts for the voter's streak too.
+    expect(engagementSignalsOf($voter))->toBe(['day.active', 'streak.day', 'vote.cast'])
         ->and(engagementSignalsOf($author))->toBe(['my_post.voted'])
         ->and(EngagementFact::query()->where('signal', 'vote.cast')->sole()->filters)->toBe(['category' => (string) $category->id]);
 });
@@ -82,7 +83,7 @@ it('records a first answer to a rating question once, however often it is change
     Livewire::actingAs($member)->test(RatingVoting::class, ['post' => $post, 'groupKey' => 'type'])->call('vote', $first->id);
     Livewire::actingAs($member)->test(RatingVoting::class, ['post' => $post, 'groupKey' => 'type'])->call('vote', $second->id);
 
-    expect(engagementSignalsOf($member))->toBe(['day.active', 'rating.answered'])
+    expect(engagementSignalsOf($member))->toBe(['day.active', 'rating.answered', 'streak.day'])
         ->and(EngagementFact::query()->where('signal', 'rating.answered')->sole()->subject)->toBe("post:{$post->id}:question:{$group->id}");
 });
 
@@ -108,8 +109,9 @@ it('records a reply and recognises the author of the comment replied to, but not
     Livewire::actingAs($author)->test(CommentsSection::class, ['postId' => $post->id])
         ->call('startReply', $comment->id)->set('replyBody', 'My own reply')->call('submitReply')->assertHasNoErrors();
 
-    expect(engagementSignalsOf($replier))->toBe(['comment.replied', 'day.active'])
-        ->and(engagementSignalsOf($author))->toBe(['day.active', 'my_comment.replied']);
+    // A comment posted, the reply, and a day of each one's streak.
+    expect(engagementSignalsOf($replier))->toBe(['comment.posted', 'comment.replied', 'day.active', 'streak.day'])
+        ->and(engagementSignalsOf($author))->toBe(['comment.posted', 'day.active', 'my_comment.replied', 'streak.day']);
 });
 
 it('counts a back-and-forth once each way: one reply fact a comment replied to, one recognition a replier', function () {
@@ -127,13 +129,13 @@ it('counts a back-and-forth once each way: one reply fact a comment replied to, 
         ->and(EngagementFact::query()->where('signal', 'my_comment.replied')->sole()->subject)->toBe("comment:{$comment->id}:user:{$replier->id}");
 });
 
-it('counts a top-level comment as an active day alone: the comment counts once it has stayed up', function () {
+it('counts a top-level comment as posted and an active day: kept, it counts once it has stayed up', function () {
     $member = User::factory()->create();
     $post = Post::factory()->published()->create();
 
     Livewire::actingAs($member)->test(CommentForm::class, ['postId' => $post->id])->set('body', 'A comment')->call('submit')->assertHasNoErrors();
 
-    expect(engagementSignalsOf($member))->toBe(['day.active']);
+    expect(engagementSignalsOf($member))->toBe(['comment.posted', 'day.active', 'streak.day']);
 });
 
 it('recognises the author of a comment upvoted, once a voter however often it is turned', function () {

@@ -110,6 +110,8 @@ final class SiteFacts
     public function commented(User $author, Comment $comment, CarbonImmutable $at): void
     {
         $this->quietly(function () use ($author, $comment, $at): void {
+            $this->facts->record($author, EngagementSignal::CommentPosted, EngagementSubject::comment((int) $comment->id), $at);
+
             $parent = $comment->parent_id === null ? null : $comment->parent;
 
             if ($parent !== null && (int) $parent->user_id !== (int) $author->id) {
@@ -129,10 +131,12 @@ final class SiteFacts
         });
     }
 
-    /** A post made, whatever becomes of it: the author's active day. */
-    public function posted(User $author, CarbonImmutable $at): void
+    /** A post made, whatever becomes of it: sent, and the author's active day. */
+    public function posted(User $author, Post $post, CarbonImmutable $at): void
     {
-        $this->quietly(function () use ($author, $at): void {
+        $this->quietly(function () use ($author, $post, $at): void {
+            $this->facts->record($author, EngagementSignal::PostSubmitted, EngagementSubject::post((int) $post->id), $at, null, $this->category($post));
+
             $this->activeDay($author, $at);
         });
     }

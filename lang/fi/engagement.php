@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Saavutit tason :level',
     'medal_earned' => 'Sait uuden mitalin',
     'medals_earned' => 'Uusia mitaleja: :count',
+    'streak_at_risk' => 'Putkesi katkeaa keskiyöllä: tee tänään jotain säilyttääksesi sen. Päiviä putkeen: :days',
     'journey' => [
         'title' => 'Guru-matkani',
         'description' => 'Tasosi ja XP-pisteesi sekä se, mitä olet tehnyt sivustolla.',
@@ -14,6 +15,20 @@ return [
         'top' => 'Olet saavuttanut korkeimman tason.',
         'active_days' => 'Aktiiviset päivät',
         'games_played' => 'Pelatut pelit',
+        'streak' => 'Putki',
+        'streak_days' => 'Päiviä putkeen: :count',
+        'streak_best' => 'Paras: :count',
+        'streak_freezes' => 'Jäädytykset: :count',
+        'streak_hint' => 'Jäädytys pitää putkesi yllä päivänä, jonka ohitat.',
+        'streak_counts' => 'Mikä lasketaan: :acts',
+        'streak_acts' => [
+            'vote' => 'äänet',
+            'comment' => 'kommentit',
+            'post' => 'julkaisut',
+            'game' => 'loppuun pelatut pelit',
+            'duel' => 'loppuun pelatut kaksintaistelut',
+            'visit' => 'käynnit',
+        ],
     ],
     'medals' => [
         'title' => 'Mitalit',

@@ -27,6 +27,20 @@
         </p>
     </section>
 
+    <section class="mt-4 rounded-xl border border-rg-border bg-rg-card p-5" aria-labelledby="journey-streak" data-testid="journey-streak">
+        <h2 id="journey-streak" class="text-base font-semibold text-rg-text">{{ __('engagement.journey.streak') }}</h2>
+        <p class="mt-2 text-2xl font-bold text-rg-accent" data-testid="journey-streak-days">{{ __('engagement.journey.streak_days', ['count' => number_format($streakDays)]) }}</p>
+        <p class="mt-1 text-sm text-rg-muted">
+            {{ __('engagement.journey.streak_best', ['count' => number_format($streak->best ?? 0)]) }}
+            {{-- Those the days missed since will take are spoken for: the ones left to use. --}}
+            · {{ __('engagement.journey.streak_freezes', ['count' => $streakFreezes]) }}
+        </p>
+        <p class="mt-2 text-xs text-rg-muted">{{ __('engagement.journey.streak_hint') }}</p>
+        @if ($streakActs !== [])
+            <p class="mt-1 text-xs text-rg-muted" data-testid="journey-streak-counts">{{ __('engagement.journey.streak_counts', ['acts' => implode(', ', $streakActs)]) }}</p>
+        @endif
+    </section>
+
     <dl class="mt-4 grid grid-cols-2 gap-4">
         <div class="rounded-xl border border-rg-border bg-rg-card p-4">
             <dt class="text-xs text-rg-muted">{{ __('engagement.journey.active_days') }}</dt>

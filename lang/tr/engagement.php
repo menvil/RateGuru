@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Seviye :level oldunuz',
     'medal_earned' => 'Yeni bir madalya kazandınız',
     'medals_earned' => 'Yeni madalyalar: :count',
+    'streak_at_risk' => 'Seriniz gece yarısı bitiyor: korumak için bugün bir şey yapın. Art arda gün: :days',
     'journey' => [
         'title' => 'Guru Yolculuğum',
         'description' => 'Seviyeniz, XP’niz ve sitede yaptıklarınız.',
@@ -14,6 +15,20 @@ return [
         'top' => 'En yüksek seviyeye ulaştınız.',
         'active_days' => 'Aktif günler',
         'games_played' => 'Oynanan oyunlar',
+        'streak' => 'Seri',
+        'streak_days' => 'Art arda gün: :count',
+        'streak_best' => 'En iyi: :count',
+        'streak_freezes' => 'Dondurmalar: :count',
+        'streak_hint' => 'Dondurma, kaçırdığınız bir günde serinizi korur.',
+        'streak_counts' => 'Sayılanlar: :acts',
+        'streak_acts' => [
+            'vote' => 'oylar',
+            'comment' => 'yorumlar',
+            'post' => 'gönderiler',
+            'game' => 'tamamlanan oyunlar',
+            'duel' => 'tamamlanan düellolar',
+            'visit' => 'ziyaretler',
+        ],
     ],
     'medals' => [
         'title' => 'Madalyalar',
