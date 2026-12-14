@@ -6,6 +6,7 @@ use App\Actions\Engagement\RunStreaksAction;
 use App\Actions\Engagement\SaveStreakSettingsAction;
 use App\Enums\EngagementSignal;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementStreaksPage;
 use App\Livewire\Account\GuruJourneyPage;
 use App\Models\Comment;
@@ -497,4 +498,15 @@ it('makes a first streak from every day the history has, a claimed day older tha
     app(ClaimGuestEngagementFactsAction::class)->handle($this->member, $browser);
 
     expect(streakOf($this->member))->current->toBe(4)->best->toBe(4)->last_day->toBe('2026-12-10');
+});
+
+it('reads a streak medal’s days from a row that must be true, never one that must not', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    EngagementMedal::query()->where('key', 'getting-warm')->update(['condition' => json_encode(['match' => 'all', 'rows' => [
+        ['signal' => 'streak.day', 'count' => 'streak', 'op' => 'gte', 'value' => 7, 'period' => ['type' => 'all'], 'not' => true],
+        ['signal' => 'streak.day', 'count' => 'streak', 'op' => 'gte', 'value' => 3, 'period' => ['type' => 'all']],
+    ]])]);
+
+    Livewire::test(EngagementStreaksPage::class)
+        ->assertViewHas('milestones', fn (array $milestones): bool => collect($milestones)->contains(fn (array $row): bool => $row['href'] === EngagementMedalPage::getUrl(['medal' => 'getting-warm']) && $row['days'] === '3'));
 });

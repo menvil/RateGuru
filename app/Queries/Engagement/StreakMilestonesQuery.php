@@ -41,7 +41,8 @@ final class StreakMilestonesQuery
         }
 
         foreach ($condition->rows as $index => $row) {
-            if ($row->signal !== EngagementSignal::StreakDay || $row->count !== EngagementCount::Streak) {
+            // A row that must not be true asks for no days: "not 7 in a row" is no milestone.
+            if ($row->signal !== EngagementSignal::StreakDay || $row->count !== EngagementCount::Streak || $row->not) {
                 continue;
             }
 
