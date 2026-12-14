@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Terbaik: :count',
         'streak_freezes' => 'Pembekuan: :count',
         'streak_hint' => 'Pembekuan mengekalkan rentetan anda pada hari yang terlepas.',
+        'streak_counts' => 'Yang dikira: :acts',
+        'streak_acts' => [
+            'vote' => 'undian',
+            'comment' => 'komen',
+            'post' => 'hantaran',
+            'game' => 'permainan yang selesai',
+            'duel' => 'duel yang selesai',
+            'visit' => 'lawatan',
+        ],
     ],
     'medals' => [
         'title' => 'Pingat',

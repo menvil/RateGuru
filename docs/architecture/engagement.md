@@ -164,8 +164,9 @@ own day. Run it once before XP, medals or streaks are switched on, so they count
 
 - **What it reads:** accounts (signed up, confirmed, a profile completed — dated when its avatar came — and every
   anniversary passed, 29 February kept on 28 February), Google and Facebook links, votes and the authors'
-  recognition, rating answers, replies (deleted since or not), comments kept 48 hours, comment upvotes, posts
-  published, saves, follows, upheld reports, members' games and every round answered, duels, and members' pictures
+  recognition, rating answers, every comment and reply posted (deleted since or not, dated when it was posted),
+  replies, comments kept 48 hours, comment upvotes, every post sent (dated when it was sent) and those published,
+  saves, follows, upheld reports, members' games and every round answered, duels, and members' pictures
   in published game versions. Active days come from every vote, answer, comment, post and game a member made, and
   from the days Analytics kept, each on the member's own day.
 - **Members only, as the site writes:** each batch reads its members again under a shared lock and writes in the
@@ -367,20 +368,32 @@ A member's streak is the days in a row — their own days — on which they did 
   a `day.frozen` fact each, and a streak day too, so "days in a row" counts them as active. With too few, the streak
   starts again; its best stays. The week's freezes are given once a week (`engagement:streaks --freezes`, run every
   day: its first run of the week gives them, a run missed is made up the next day, and a run again that week gives
-  none — `freezes_week`), one more for every week kept in a row if switched on, never past the most a member holds.
+  none — `freezes_week`, marked only on a streak given them or holding the most already, so one begun during the run
+  is given its week by the next), one more for every week kept in a row if switched on — each week a member coming
+  back over freezes reaches — never past the most a member holds, nor taken away above it.
+- **A day counted late** — an action looked at after one of a later day, or a guest's day claimed before the
+  account's last: a day a freeze kept turns into one they acted on, the freeze given back and its `day.frozen` gone;
+  a day with no streak day joins the runs either side of it, a freeze given for each week the joined run reaches
+  that neither did alone, and becomes the streak going on where it joins the last run.
 - **The evening reminder** (`engagement:streaks`, every quarter of an hour): at the hour the rules say, in the
   member's own time, to a member whose streak ends at midnight unless they act today — the days missed by then one
-  more than the freezes they hold, however many they hold — once that day, and not once they acted since it was read,
-  in the bell (`StreakAtRiskNotification`), while members see Engagement.
+  more than the freezes they hold, however many they hold — once that day, and not once they acted or were given
+  freezes since it was read, in the bell (`StreakAtRiskNotification`, written in the transaction that marks the day
+  told, with the day), while members see Engagement. Once the member's midnight has passed it leaves the bell: it
+  said what is no longer so.
 - **Brought in**: each day of the history (`engagement:backfill`) on which the member did something the rules count
-  now — a day the site was only opened, where opening it counts — is a streak day too, and a guest's counted days are
-  counted for the account that claims them, before its last day too. A member's streak row is made from their streak
-  days so far the first time they act, and read again from them all (`StreakTracker::rebuild()`) when a history or a
-  claim brings in days after it was made, so a streak running in the history goes on and a gap a guest's day fills is
-  no gap. Engagement → Streaks counts the streaks standing today as the journey does.
+  now — a comment or a post on the day it was sent, a day the site was only opened where opening it counts — is a
+  streak day too, and a guest's counted days are counted for the account that claims them as its own actions are
+  (`StreakTracker::countDays()`): after its last day kept over the days between by its freezes, before it counted
+  late. A member's streak row is made from their streak days so far the first time they act, and read again from them
+  all (`StreakTracker::rebuild()`) when a history brings in days after it was made, the row held while the history's
+  days are written, so a streak running in the history goes on; the history gives no freezes, as a row made from it
+  gives none. Engagement → Streaks counts the streaks standing on each member's own day, as the journey does
+  (`StandingStreaksQuery`).
 - **With no rules saved**, a day counts for votes, comments, posts, games and duels, as at first.
-- **Milestones** are Loyalty medals whose condition counts `streak.day` days in a row; the journey shows the streak
-  as it stands, its best and the freezes held.
+- **Milestones** are Loyalty medals whose condition counts `streak.day` days in a row, in any of its rows; the journey
+  shows the streak as it stands, its best, the freezes left once the days missed since take theirs, and what counts —
+  what the reminder, which leads there, asks the member to do.
 - Deleting an account deletes its streak.
 
 ## Days

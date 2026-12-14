@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Најдобра: :count',
         'streak_freezes' => 'Замрзнувања: :count',
         'streak_hint' => 'Замрзнувањето ја чува низата за ден што ќе го пропуштите.',
+        'streak_counts' => 'Што се брои: :acts',
+        'streak_acts' => [
+            'vote' => 'гласови',
+            'comment' => 'коментари',
+            'post' => 'објави',
+            'game' => 'завршени игри',
+            'duel' => 'завршени дуели',
+            'visit' => 'посети',
+        ],
     ],
     'medals' => [
         'title' => 'Медали',

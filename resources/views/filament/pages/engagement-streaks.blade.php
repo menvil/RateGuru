@@ -43,12 +43,21 @@
     </section>
 
     <div class="rg-admin-screen__body">
-        @error('data.acts')
-            <x-admin.ui.inline-notice tone="warning">{{ $message }}</x-admin.ui.inline-notice>
-        @enderror
+        {{-- Said as it appears, and tied to the switches it is about, for a screen reader as for the eye. --}}
+        @php($actsError = $errors->first('data.acts') ?: null)
+        @if ($actsError !== null)
+            <x-admin.ui.inline-notice tone="warning" id="rg-admin-streaks-acts-error" role="alert">{{ $actsError }}</x-admin.ui.inline-notice>
+        @endif
 
         <div class="rg-admin-engagement-levels__cards">
-            <x-admin.ui.card title="An active day" description="What makes a day count. A change applies from now on: days already counted stay." flush>
+            <x-admin.ui.card
+                title="An active day"
+                description="What makes a day count. A change applies from now on: days already counted stay."
+                flush
+                role="group"
+                aria-label="An active day"
+                :aria-describedby="$actsError !== null ? 'rg-admin-streaks-acts-error' : null"
+            >
                 @foreach (StreakSettings::WORDS as $act => [$label, $hint])
                     <x-admin.ui.switch
                         layout="row"

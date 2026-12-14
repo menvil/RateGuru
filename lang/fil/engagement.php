@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Pinakamahusay: :count',
         'streak_freezes' => 'Mga freeze: :count',
         'streak_hint' => 'Pinapanatili ng freeze ang streak mo sa araw na nalampasan mo.',
+        'streak_counts' => 'Ang binibilang: :acts',
+        'streak_acts' => [
+            'vote' => 'mga boto',
+            'comment' => 'mga komento',
+            'post' => 'mga post',
+            'game' => 'mga natapos na laro',
+            'duel' => 'mga natapos na duel',
+            'visit' => 'mga pagbisita',
+        ],
     ],
     'medals' => [
         'title' => 'Mga medalya',

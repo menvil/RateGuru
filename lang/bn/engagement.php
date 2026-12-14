@@ -20,6 +20,15 @@ return [
         'streak_best' => 'সেরা: :count',
         'streak_freezes' => 'ফ্রিজ: :count',
         'streak_hint' => 'ফ্রিজ বাদ পড়া দিনেও আপনার ধারাবাহিকতা ধরে রাখে।',
+        'streak_counts' => 'যা গণনা হয়: :acts',
+        'streak_acts' => [
+            'vote' => 'ভোট',
+            'comment' => 'মন্তব্য',
+            'post' => 'পোস্ট',
+            'game' => 'শেষ করা গেম',
+            'duel' => 'শেষ করা ডুয়েল',
+            'visit' => 'ভিজিট',
+        ],
     ],
     'medals' => [
         'title' => 'পদক',

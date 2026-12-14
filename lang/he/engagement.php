@@ -20,6 +20,15 @@ return [
         'streak_best' => 'הטוב ביותר: :count',
         'streak_freezes' => 'הקפאות: :count',
         'streak_hint' => 'הקפאה שומרת על הרצף ביום שאתם מפספסים.',
+        'streak_counts' => 'מה נספר: :acts',
+        'streak_acts' => [
+            'vote' => 'הצבעות',
+            'comment' => 'תגובות',
+            'post' => 'פוסטים',
+            'game' => 'משחקים שהושלמו',
+            'duel' => 'דו־קרבות שהושלמו',
+            'visit' => 'ביקורים',
+        ],
     ],
     'medals' => [
         'title' => 'מדליות',

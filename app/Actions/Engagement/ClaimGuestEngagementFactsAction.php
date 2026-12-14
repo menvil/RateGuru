@@ -2,15 +2,12 @@
 
 namespace App\Actions\Engagement;
 
-use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
 use App\Jobs\Engagement\EvaluateEngagementJob;
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\EngagementFact;
-use App\Models\EngagementStreak;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
-use App\Support\Engagement\EngagementSubject;
 use App\Support\Engagement\StreakSettings;
 use App\Support\Engagement\StreakTracker;
 use Carbon\CarbonImmutable;
@@ -94,19 +91,15 @@ final class ClaimGuestEngagementFactsAction
                 EngagementFact::query()->whereKey($chunk->modelKeys())->delete();
             }
 
-            // The days the guest did a counted thing on are days of the account's streak — before its last too, so a day
-            // done as a guest between two of the account's fills the gap — and the streak is read again from them all.
+            // The days the guest did a counted thing on are days of the account's streak, counted as the account's own
+            // would be: one after its last kept over the days between by the freezes it holds, one before it filling its
+            // place — so a day done as a guest between two of the account's joins them.
             $settings = StreakSettings::current();
             $guestDays = $facts->filter(fn (EngagementFact $fact): bool => $settings->counts($fact->signal))
                 ->map(fn (EngagementFact $fact): string => EngagementDay::of(CarbonImmutable::instance($fact->occurred_at), $zone))
-                ->unique()->sort()->values();
+                ->unique()->values()->all();
 
-            if ($guestDays->isNotEmpty() && EngagementStreak::query()->whereKey($locked->id)->exists()) {
-                $guestDays->each(fn (string $day) => app(RecordEngagementFactAction::class)->writeForMember((int) $locked->id, EngagementSignal::StreakDay, EngagementSubject::day($day), CarbonImmutable::now(), $day, 1));
-                StreakTracker::rebuild((int) $locked->id);
-            } else {
-                $guestDays->each(fn (string $day) => app(StreakTracker::class)->countDay((int) $locked->id, $day, CarbonImmutable::now()));
-            }
+            app(StreakTracker::class)->countDays((int) $locked->id, $guestDays, CarbonImmutable::now());
 
             // The facts the account now has are looked at for XP and the level, once the claim commits.
             if ($claimed > 0) {

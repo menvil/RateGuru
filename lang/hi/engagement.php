@@ -20,6 +20,15 @@ return [
         'streak_best' => 'सबसे अच्छी: :count',
         'streak_freezes' => 'फ़्रीज़: :count',
         'streak_hint' => 'फ़्रीज़ छूटे हुए दिन में भी आपकी गिनती बनाए रखता है।',
+        'streak_counts' => 'क्या गिना जाता है: :acts',
+        'streak_acts' => [
+            'vote' => 'वोट',
+            'comment' => 'टिप्पणियाँ',
+            'post' => 'पोस्ट',
+            'game' => 'पूरे किए गए गेम',
+            'duel' => 'पूरे किए गए द्वंद्व',
+            'visit' => 'विज़िट',
+        ],
     ],
     'medals' => [
         'title' => 'पदक',

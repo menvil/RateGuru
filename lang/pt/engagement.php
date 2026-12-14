@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Melhor: :count',
         'streak_freezes' => 'Congelamentos: :count',
         'streak_hint' => 'Um congelamento mantém sua sequência se você pular um dia.',
+        'streak_counts' => 'O que conta: :acts',
+        'streak_acts' => [
+            'vote' => 'votos',
+            'comment' => 'comentários',
+            'post' => 'publicações',
+            'game' => 'jogos concluídos',
+            'duel' => 'duelos concluídos',
+            'visit' => 'visitas',
+        ],
     ],
     'medals' => [
         'title' => 'Medalhas',

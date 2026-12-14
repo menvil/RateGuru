@@ -22,6 +22,15 @@ return [
         'streak_best' => 'Best: :count',
         'streak_freezes' => 'Freezes: :count',
         'streak_hint' => 'A freeze keeps your streak over a day you miss.',
+        'streak_counts' => 'What counts: :acts',
+        'streak_acts' => [
+            'vote' => 'votes',
+            'comment' => 'comments',
+            'post' => 'posts',
+            'game' => 'finished games',
+            'duel' => 'finished duels',
+            'visit' => 'visits',
+        ],
     ],
     'medals' => [
         'title' => 'Medals',

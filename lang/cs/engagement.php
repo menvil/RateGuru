@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Nejlepší: :count',
         'streak_freezes' => 'Zmrazení: :count',
         'streak_hint' => 'Zmrazení udrží sérii přes vynechaný den.',
+        'streak_counts' => 'Co se počítá: :acts',
+        'streak_acts' => [
+            'vote' => 'hlasy',
+            'comment' => 'komentáře',
+            'post' => 'příspěvky',
+            'game' => 'dohrané hry',
+            'duel' => 'dohrané duely',
+            'visit' => 'návštěvy',
+        ],
     ],
     'medals' => [
         'title' => 'Medaile',

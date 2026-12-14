@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Tốt nhất: :count',
         'streak_freezes' => 'Lượt đóng băng: :count',
         'streak_hint' => 'Một lượt đóng băng giữ chuỗi của bạn qua ngày bạn bỏ lỡ.',
+        'streak_counts' => 'Những gì được tính: :acts',
+        'streak_acts' => [
+            'vote' => 'lượt bình chọn',
+            'comment' => 'bình luận',
+            'post' => 'bài đăng',
+            'game' => 'trò chơi đã hoàn thành',
+            'duel' => 'trận đấu tay đôi đã hoàn thành',
+            'visit' => 'lượt truy cập',
+        ],
     ],
     'medals' => [
         'title' => 'Huy chương',

@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Beste: :count',
         'streak_freezes' => 'Bevriezingen: :count',
         'streak_hint' => 'Een bevriezing houdt je reeks vast over een gemiste dag.',
+        'streak_counts' => 'Wat telt: :acts',
+        'streak_acts' => [
+            'vote' => 'stemmen',
+            'comment' => 'reacties',
+            'post' => 'berichten',
+            'game' => 'uitgespeelde spellen',
+            'duel' => 'uitgespeelde duels',
+            'visit' => 'bezoeken',
+        ],
     ],
     'medals' => [
         'title' => 'Medailles',

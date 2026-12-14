@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Besta: :count',
         'streak_freezes' => 'Frystingar: :count',
         'streak_hint' => 'Frysting heldur röðinni þinni yfir dag sem þú missir af.',
+        'streak_counts' => 'Það sem telur: :acts',
+        'streak_acts' => [
+            'vote' => 'atkvæði',
+            'comment' => 'athugasemdir',
+            'post' => 'færslur',
+            'game' => 'kláraðir leikir',
+            'duel' => 'kláruð einvígi',
+            'visit' => 'heimsóknir',
+        ],
     ],
     'medals' => [
         'title' => 'Medalíur',

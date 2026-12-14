@@ -20,6 +20,15 @@ return [
         'streak_best' => '最佳：:count',
         'streak_freezes' => '冻结：:count',
         'streak_hint' => '冻结可以在你错过一天时保住连续记录。',
+        'streak_counts' => '计入的行为：:acts',
+        'streak_acts' => [
+            'vote' => '投票',
+            'comment' => '评论',
+            'post' => '帖子',
+            'game' => '玩完的游戏',
+            'duel' => '完成的对决',
+            'visit' => '访问',
+        ],
     ],
     'medals' => [
         'title' => '奖章',

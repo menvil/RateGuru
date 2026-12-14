@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Cea mai bună: :count',
         'streak_freezes' => 'Înghețări: :count',
         'streak_hint' => 'O înghețare îți păstrează seria într-o zi ratată.',
+        'streak_counts' => 'Ce contează: :acts',
+        'streak_acts' => [
+            'vote' => 'voturi',
+            'comment' => 'comentarii',
+            'post' => 'postări',
+            'game' => 'jocuri terminate',
+            'duel' => 'dueluri terminate',
+            'visit' => 'vizite',
+        ],
     ],
     'medals' => [
         'title' => 'Medalii',

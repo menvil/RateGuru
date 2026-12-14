@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Paras: :count',
         'streak_freezes' => 'Jäädytykset: :count',
         'streak_hint' => 'Jäädytys pitää putkesi yllä päivänä, jonka ohitat.',
+        'streak_counts' => 'Mikä lasketaan: :acts',
+        'streak_acts' => [
+            'vote' => 'äänet',
+            'comment' => 'kommentit',
+            'post' => 'julkaisut',
+            'game' => 'loppuun pelatut pelit',
+            'duel' => 'loppuun pelatut kaksintaistelut',
+            'visit' => 'käynnit',
+        ],
     ],
     'medals' => [
         'title' => 'Mitalit',

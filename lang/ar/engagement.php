@@ -20,6 +20,15 @@ return [
         'streak_best' => 'الأفضل: :count',
         'streak_freezes' => 'التجميدات: :count',
         'streak_hint' => 'يحافظ التجميد على سلسلتك في يوم تفوّته.',
+        'streak_counts' => 'ما يُحتسب: :acts',
+        'streak_acts' => [
+            'vote' => 'التصويتات',
+            'comment' => 'التعليقات',
+            'post' => 'المنشورات',
+            'game' => 'الألعاب المكتملة',
+            'duel' => 'المبارزات المكتملة',
+            'visit' => 'الزيارات',
+        ],
     ],
     'medals' => [
         'title' => 'الأوسمة',

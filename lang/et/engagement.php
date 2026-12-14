@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Parim: :count',
         'streak_freezes' => 'Külmutused: :count',
         'streak_hint' => 'Külmutus hoiab seeriat päeval, mille vahele jätad.',
+        'streak_counts' => 'Mis loeb: :acts',
+        'streak_acts' => [
+            'vote' => 'hääled',
+            'comment' => 'kommentaarid',
+            'post' => 'postitused',
+            'game' => 'lõpetatud mängud',
+            'duel' => 'lõpetatud duellid',
+            'visit' => 'külastused',
+        ],
     ],
     'medals' => [
         'title' => 'Medalid',

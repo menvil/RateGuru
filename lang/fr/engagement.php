@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Meilleure : :count',
         'streak_freezes' => 'Gels : :count',
         'streak_hint' => 'Un gel garde votre série un jour où vous manquez.',
+        'streak_counts' => 'Ce qui compte : :acts',
+        'streak_acts' => [
+            'vote' => 'votes',
+            'comment' => 'commentaires',
+            'post' => 'publications',
+            'game' => 'parties terminées',
+            'duel' => 'duels terminés',
+            'visit' => 'visites',
+        ],
     ],
     'medals' => [
         'title' => 'Médailles',

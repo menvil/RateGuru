@@ -11,6 +11,7 @@ use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\StreakSettings;
 use App\Support\Engagement\StreakTracker;
 use Carbon\CarbonImmutable;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -51,7 +52,8 @@ final class RunStreaksAction
                 ->increment('freezes', $settings->freeEachWeek, ['freezes_week' => $week, 'updated_at' => now()]);
 
         // Those holding the most already had their week too: one spent later this week is not given back by a run again.
-        EngagementStreak::query()->where($notThisWeek)->update(['freezes_week' => $week]);
+        // Only those: a streak begun between the statements above, holding fewer, is given its week by the next run.
+        EngagementStreak::query()->where($notThisWeek)->where('freezes', '>=', $settings->mostFreezes)->update(['freezes_week' => $week]);
 
         return $given;
     }
@@ -73,6 +75,21 @@ final class RunStreaksAction
 
         EngagementStreak::query()->where('current', '>', 0)->where('last_day', '>=', $since)->orderBy('user_id')->chunkById(self::AT_A_TIME, function ($streaks) use ($now, $settings, &$reminded): void {
             $users = User::query()->whereKey($streaks->pluck('user_id'))->where('role', UserRole::User->value)->whereNull('anonymized_at')->get()->keyBy('id');
+            $past = [];
+
+            foreach ($streaks as $streak) {
+                $user = $users->get($streak->user_id);
+
+                // A reminder of a day gone by says what is no longer so — its midnight has passed — and leaves the bell.
+                if ($user !== null && $streak->reminded_day !== null && $streak->reminded_day < EngagementDay::forUser($user, $now)) {
+                    $past[] = (int) $user->id;
+                }
+            }
+
+            if ($past !== []) {
+                DatabaseNotification::query()->where('type', StreakAtRiskNotification::class)->where('notifiable_type', (new User)->getMorphClass())
+                    ->whereIn('notifiable_id', $past)->delete();
+            }
 
             foreach ($streaks as $streak) {
                 $user = $users->get($streak->user_id);
@@ -106,13 +123,16 @@ final class RunStreaksAction
         $today = EngagementDay::forUser($user, $now);
 
         return DB::transaction(function () use ($streak, $user, $today): bool {
-            // Not told today, and not acted since it was read: a member who acted meanwhile is not told the streak ends.
-            $told = EngagementStreak::query()->whereKey($streak->user_id)->where('last_day', $streak->last_day)
+            // Not told today, and nothing changed since it was read: a member who acted meanwhile, or was given the
+            // week's freezes — so the streak no longer ends at midnight — is not told it does.
+            $told = EngagementStreak::query()->whereKey($streak->user_id)->where('last_day', $streak->last_day)->where('freezes', $streak->freezes)
                 ->where(fn ($query) => $query->whereNull('reminded_day')->orWhere('reminded_day', '!=', $today))
                 ->update(['reminded_day' => $today, 'updated_at' => now()]) === 1;
 
+            // Written with the day it was told for, in the same transaction: a notice that cannot be written takes the
+            // day back with it, so the next run tells them.
             if ($told) {
-                DB::afterCommit(fn () => $user->notify(new StreakAtRiskNotification($streak->current)));
+                $user->notify(new StreakAtRiskNotification($streak->current, $today));
             }
 
             return $told;

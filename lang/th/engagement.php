@@ -20,6 +20,15 @@ return [
         'streak_best' => 'ดีที่สุด: :count',
         'streak_freezes' => 'การหยุดเวลา: :count',
         'streak_hint' => 'การหยุดเวลาช่วยรักษาสตรีกของคุณในวันที่พลาด',
+        'streak_counts' => 'สิ่งที่นับ: :acts',
+        'streak_acts' => [
+            'vote' => 'การโหวต',
+            'comment' => 'ความคิดเห็น',
+            'post' => 'โพสต์',
+            'game' => 'เกมที่เล่นจบ',
+            'duel' => 'การดวลที่เล่นจบ',
+            'visit' => 'การเข้าชม',
+        ],
     ],
     'medals' => [
         'title' => 'เหรียญ',

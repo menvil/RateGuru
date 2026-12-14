@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Labākā: :count',
         'streak_freezes' => 'Iesaldēšanas: :count',
         'streak_hint' => 'Iesaldēšana saglabā sēriju dienā, kuru izlaid.',
+        'streak_counts' => 'Kas tiek skaitīts: :acts',
+        'streak_acts' => [
+            'vote' => 'balsis',
+            'comment' => 'komentāri',
+            'post' => 'ieraksti',
+            'game' => 'pabeigtas spēles',
+            'duel' => 'pabeigti dueļi',
+            'visit' => 'apmeklējumi',
+        ],
     ],
     'medals' => [
         'title' => 'Medaļas',

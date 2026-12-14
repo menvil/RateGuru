@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Mejor: :count',
         'streak_freezes' => 'Congelaciones: :count',
         'streak_hint' => 'Una congelación mantiene tu racha si te saltas un día.',
+        'streak_counts' => 'Qué cuenta: :acts',
+        'streak_acts' => [
+            'vote' => 'votos',
+            'comment' => 'comentarios',
+            'post' => 'publicaciones',
+            'game' => 'juegos terminados',
+            'duel' => 'duelos terminados',
+            'visit' => 'visitas',
+        ],
     ],
     'medals' => [
         'title' => 'Medallas',

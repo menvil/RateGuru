@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Najlepsza: :count',
         'streak_freezes' => 'Zamrożenia: :count',
         'streak_hint' => 'Zamrożenie utrzymuje serię, gdy opuścisz dzień.',
+        'streak_counts' => 'Co się liczy: :acts',
+        'streak_acts' => [
+            'vote' => 'głosy',
+            'comment' => 'komentarze',
+            'post' => 'posty',
+            'game' => 'ukończone gry',
+            'duel' => 'ukończone pojedynki',
+            'visit' => 'odwiedziny',
+        ],
     ],
     'medals' => [
         'title' => 'Medale',

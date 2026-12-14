@@ -10,6 +10,7 @@ use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\SiteLevels;
 use App\Support\Engagement\SiteMedals;
+use App\Support\Engagement\StreakSettings;
 use App\Support\Engagement\StreakTracker;
 use App\Support\View\AppLayoutData;
 use Carbon\CarbonImmutable;
@@ -41,6 +42,9 @@ final class GuruJourneyPage extends Component
             'next' => app(SiteMedals::class)->nextFor($user, CarbonImmutable::now()),
             'streak' => $streak,
             'streakDays' => StreakTracker::standing($streak, EngagementDay::forUser($user, CarbonImmutable::now())),
+            'streakFreezes' => StreakTracker::freezesLeft($streak, EngagementDay::forUser($user, CarbonImmutable::now())),
+            // What makes a day count, as the rules say now: what the evening reminder asks them to do.
+            'streakActs' => array_map(fn (string $act): string => __('engagement.journey.streak_acts.'.$act), StreakSettings::current()->acts),
         ])->layout('layouts.app', app(AppLayoutData::class)->toArray())->title(__('engagement.journey.title'));
     }
 }

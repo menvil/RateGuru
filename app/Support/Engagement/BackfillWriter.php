@@ -6,6 +6,7 @@ use App\Actions\Engagement\RecordEngagementFactAction;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
 use App\Models\EngagementFact;
+use App\Models\EngagementStreak;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -63,9 +64,12 @@ final class BackfillWriter
         }
 
         $pending = $this->pending;
+        $streakUsers = array_keys($this->streakUsers);
+        sort($streakUsers);
         $this->pending = [];
+        $this->streakUsers = [];
 
-        $this->written += DB::transaction(function () use ($pending): int {
+        $this->written += DB::transaction(function () use ($pending, $streakUsers): int {
             $zones = User::query()
                 ->whereKey(array_values(array_unique(array_column($pending, 'user'))))
                 ->where('role', UserRole::User->value)
@@ -91,15 +95,19 @@ final class BackfillWriter
                 $rows[] = RecordEngagementFactAction::row(EngagementFact::ownerOfUser($fact['user']), $fact['user'], $fact['signal'], $subject, $fact['at'], $day, $fact['value'], $fact['filters']);
             }
 
-            return $rows === [] ? 0 : EngagementFact::query()->insertOrIgnore($rows);
+            // A streak already kept, held while its days are brought in and read again from them in the same transaction —
+            // as a counted action holds it while it counts its day: an action meanwhile waits, then sees both, never the
+            // days without the streak read from them.
+            $held = $streakUsers === [] ? [] : EngagementStreak::query()->whereKey($streakUsers)->orderBy('user_id')->lockForUpdate()->pluck('user_id')->all();
+            $written = $rows === [] ? 0 : EngagementFact::query()->insertOrIgnore($rows);
+
+            // A run of the history it did not see counts.
+            foreach ($held as $userId) {
+                StreakTracker::rebuild((int) $userId);
+            }
+
+            return $written;
         });
-
-        // A streak already kept is read again from the days brought in: a run of the history it did not see counts.
-        foreach (array_keys($this->streakUsers) as $userId) {
-            DB::transaction(fn () => StreakTracker::rebuild($userId));
-        }
-
-        $this->streakUsers = [];
 
         return $this->written;
     }

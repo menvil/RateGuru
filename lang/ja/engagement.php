@@ -20,6 +20,15 @@ return [
         'streak_best' => '最高：:count',
         'streak_freezes' => 'フリーズ：:count',
         'streak_hint' => 'フリーズを使うと、休んだ日も連続記録が続きます。',
+        'streak_counts' => 'カウントされるもの: :acts',
+        'streak_acts' => [
+            'vote' => '投票',
+            'comment' => 'コメント',
+            'post' => '投稿',
+            'game' => '最後までプレイしたゲーム',
+            'duel' => '最後までプレイした対戦',
+            'visit' => '訪問',
+        ],
     ],
     'medals' => [
         'title' => 'メダル',

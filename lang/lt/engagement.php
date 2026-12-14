@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Geriausia: :count',
         'streak_freezes' => 'Užšaldymai: :count',
         'streak_hint' => 'Užšaldymas išlaiko seriją praleistą dieną.',
+        'streak_counts' => 'Kas skaičiuojama: :acts',
+        'streak_acts' => [
+            'vote' => 'balsai',
+            'comment' => 'komentarai',
+            'post' => 'įrašai',
+            'game' => 'baigti žaidimai',
+            'duel' => 'baigtos dvikovos',
+            'visit' => 'apsilankymai',
+        ],
     ],
     'medals' => [
         'title' => 'Medaliai',

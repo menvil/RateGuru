@@ -20,6 +20,15 @@ return [
         'streak_best' => 'En iyi: :count',
         'streak_freezes' => 'Dondurmalar: :count',
         'streak_hint' => 'Dondurma, kaçırdığınız bir günde serinizi korur.',
+        'streak_counts' => 'Sayılanlar: :acts',
+        'streak_acts' => [
+            'vote' => 'oylar',
+            'comment' => 'yorumlar',
+            'post' => 'gönderiler',
+            'game' => 'tamamlanan oyunlar',
+            'duel' => 'tamamlanan düellolar',
+            'visit' => 'ziyaretler',
+        ],
     ],
     'medals' => [
         'title' => 'Madalyalar',

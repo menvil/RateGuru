@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Najboljši: :count',
         'streak_freezes' => 'Zamrznitve: :count',
         'streak_hint' => 'Zamrznitev ohrani niz čez dan, ki ga zamudite.',
+        'streak_counts' => 'Kaj šteje: :acts',
+        'streak_acts' => [
+            'vote' => 'glasovi',
+            'comment' => 'komentarji',
+            'post' => 'objave',
+            'game' => 'dokončane igre',
+            'duel' => 'dokončani dvoboji',
+            'visit' => 'obiski',
+        ],
     ],
     'medals' => [
         'title' => 'Medalje',

@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Bedste: :count',
         'streak_freezes' => 'Frys: :count',
         'streak_hint' => 'En frys holder din stime over en dag, du springer over.',
+        'streak_counts' => 'Det tæller: :acts',
+        'streak_acts' => [
+            'vote' => 'stemmer',
+            'comment' => 'kommentarer',
+            'post' => 'opslag',
+            'game' => 'færdigspillede spil',
+            'duel' => 'færdigspillede dueller',
+            'visit' => 'besøg',
+        ],
     ],
     'medals' => [
         'title' => 'Medaljer',

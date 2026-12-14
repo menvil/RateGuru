@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Më e mira: :count',
         'streak_freezes' => 'Ngrirje: :count',
         'streak_hint' => 'Një ngrirje e mban serinë tuaj në një ditë që e humbisni.',
+        'streak_counts' => 'Çfarë llogaritet: :acts',
+        'streak_acts' => [
+            'vote' => 'votat',
+            'comment' => 'komentet',
+            'post' => 'postimet',
+            'game' => 'lojërat e përfunduara',
+            'duel' => 'duelet e përfunduara',
+            'visit' => 'vizitat',
+        ],
     ],
     'medals' => [
         'title' => 'Medaljet',

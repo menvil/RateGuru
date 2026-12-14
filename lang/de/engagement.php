@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Beste: :count',
         'streak_freezes' => 'Freezes: :count',
         'streak_hint' => 'Ein Freeze hält deine Serie über einen verpassten Tag.',
+        'streak_counts' => 'Was zählt: :acts',
+        'streak_acts' => [
+            'vote' => 'Stimmen',
+            'comment' => 'Kommentare',
+            'post' => 'Beiträge',
+            'game' => 'beendete Spiele',
+            'duel' => 'beendete Duelle',
+            'visit' => 'Besuche',
+        ],
     ],
     'medals' => [
         'title' => 'Medaillen',

@@ -74,6 +74,9 @@ return new class extends Migration
             }
         }
 
+        // Read again as on the way up: written past the model, its own hook does not forget them.
+        Cache::forget('engagement.medal_signals');
+
         Schema::table('engagement_facts', function (Blueprint $table) {
             $table->dropIndex('engagement_facts_signal_local_day_index');
         });

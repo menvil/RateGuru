@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Bästa: :count',
         'streak_freezes' => 'Frysningar: :count',
         'streak_hint' => 'En frysning håller din svit över en dag du missar.',
+        'streak_counts' => 'Det här räknas: :acts',
+        'streak_acts' => [
+            'vote' => 'röster',
+            'comment' => 'kommentarer',
+            'post' => 'inlägg',
+            'game' => 'färdigspelade spel',
+            'duel' => 'färdigspelade dueller',
+            'visit' => 'besök',
+        ],
     ],
     'medals' => [
         'title' => 'Medaljer',

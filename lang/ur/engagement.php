@@ -20,6 +20,15 @@ return [
         'streak_best' => 'بہترین: :count',
         'streak_freezes' => 'فریز: :count',
         'streak_hint' => 'فریز چھوٹے ہوئے دن پر آپ کا تسلسل قائم رکھتا ہے۔',
+        'streak_counts' => 'کیا شمار ہوتا ہے: :acts',
+        'streak_acts' => [
+            'vote' => 'ووٹ',
+            'comment' => 'تبصرے',
+            'post' => 'پوسٹس',
+            'game' => 'مکمل کیے گئے گیمز',
+            'duel' => 'مکمل کیے گئے مقابلے',
+            'visit' => 'وزٹس',
+        ],
     ],
     'medals' => [
         'title' => 'تمغے',

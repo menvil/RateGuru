@@ -20,6 +20,15 @@ return [
         'streak_best' => 'Legjobb: :count',
         'streak_freezes' => 'Fagyasztások: :count',
         'streak_hint' => 'Egy fagyasztás átviszi a sorozatodat egy kihagyott napon.',
+        'streak_counts' => 'Mi számít: :acts',
+        'streak_acts' => [
+            'vote' => 'szavazatok',
+            'comment' => 'hozzászólások',
+            'post' => 'bejegyzések',
+            'game' => 'befejezett játékok',
+            'duel' => 'befejezett párbajok',
+            'visit' => 'látogatások',
+        ],
     ],
     'medals' => [
         'title' => 'Érmek',
