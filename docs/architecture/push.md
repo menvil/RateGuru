@@ -297,6 +297,10 @@ person's push for the day.
   wants. A device stops wanting a kind when the kind is turned off, while it
   rests, and after five pushes in a row left unopened, so the browser never
   takes the permission back. A visit to the site starts that run again.
+  - **New duel** — a "Tell players" campaign that may tell them is running
+    (see "Duel pushes").
+  - **Rematch** — a fight they lost the day before, its rival still there to
+    beat (see "Duel pushes").
   - **Votes waiting** — a guest's (or an unconfirmed account's) votes still
     wait for an account, on posts anyone can see. It goes once the newest
     vote is a day old, and only if they haven't been told since it was cast;
@@ -306,10 +310,6 @@ person's push for the day.
     Each evening counts once, however many of the person's devices it went
     to: pushes due within twelve hours of each other are one evening's.
     Seen means on any of their devices, or — a member — in their account.
-  - **New duel** — a "Tell players" campaign that may tell them is running
-    (see "Duel pushes").
-  - **Rematch** — a fight they lost the day before, its rival still there to
-    beat (see "Duel pushes").
   - **Top of the day** — every day it is switched on, which it isn't by
     default.
 - **Fan-out.** The chosen kind is queued for each device that wants it, in
@@ -350,7 +350,7 @@ game's newest active version in traffic:
   over it, saying that telling about it ends the running one.
 
 While a campaign runs, each person in its audience is told once, at their
-evening slot, unless they already played its version or a later one, or met
+evening slot — on whichever of their devices, one removed since too — unless they already played its version or a later one, or met
 its rival on its set — and only while the version is active and still holds
 all the traffic of the person's audience: a version rolled back from an
 audience tells it nothing more. The push is in their language: `{game}` translated,
@@ -372,10 +372,13 @@ again is offered again while the rival has rematches left. `{rival}` and
 that browser, the one place its link resumes it; a member's, to all their
 devices.
 
-Both are checked again at the hour. A campaign that ended, its game paused,
-its version archived or no longer given all of the person's audience, or its
-version or rival met by the person meanwhile, cancels a new-duel push; a
-rematch played, or the game started again since, cancels a rematch push.
+Both are checked again at the hour, for the person as their device is now:
+a guest who signed in on it since is a member, with their account's games. A
+campaign that ended, its game paused, its version archived or no longer given
+all of the person's audience, or its version or rival met by the person
+meanwhile, cancels a new-duel push; a rematch played or no longer on offer —
+the game no longer live, the version archived — or the game started again
+since, cancels a rematch push.
 
 The push opens a signed link (`GET /push/rematch/{attempt}`, `push.rematch`,
 seven days). It resumes the lost attempt only while the rematch is still on
@@ -385,10 +388,12 @@ or the signed-in member's. A member's attempt in a signed-out browser goes
 through sign-in first, back to the link. The session then remembers the
 attempt, and may resume it for an hour however long ago it was played
 (`GameSessionAttempts::grantResume`) — ahead of a newer attempt, unless that
-one was started after the link was followed. Anyone else's browser starts the
-game afresh, and so does a link out of time: the controller checks the
-signature itself, as the push that opens it outlives the link, so a late tap
-still reaches the game rather than an error.
+one was started after the link was followed; of two such links, the one
+followed last. Anyone else's browser, and a link out of time, reach the game
+as any visit does — their own game still going goes on, the lost attempt
+isn't let back in: the controller checks the signature itself, as the push
+that opens it outlives the link, so a late tap still reaches the game rather
+than an error.
 
 ## Sending
 

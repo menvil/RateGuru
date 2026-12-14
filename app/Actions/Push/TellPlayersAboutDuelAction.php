@@ -49,6 +49,14 @@ final class TellPlayersAboutDuelAction
 
         try {
             return DB::transaction(function () use ($by, $version, $audience, $now): PushCampaign {
+                // The administrator as they are now, asked again: one who lost the right, or their account, while this
+                // waited tells nobody. Locked first, as every Growth → Notifications action does.
+                $admin = User::query()->whereKey($by->getKey())->lockForUpdate()->first();
+
+                if ($admin === null || ! Gate::forUser($admin)->allows('manage-push-notifications')) {
+                    throw new AuthorizationException('This action is unauthorized.');
+                }
+
                 // One press at a time a game: the second sees the first's campaign.
                 Game::query()->whereKey($version->game_id)->lockForUpdate()->first();
                 $candidate = $this->candidate((int) $version->game_id);
@@ -65,6 +73,11 @@ final class TellPlayersAboutDuelAction
                     throw self::alreadyTold();
                 }
 
+                // A newer version's campaign stays: a page left open on an older version, back in traffic since, can't end it.
+                if (PushCampaign::query()->where('game_id', $version->game_id)->running($now)->whereHas('version', fn ($newer) => $newer->where('number', '>', $version->number))->exists()) {
+                    throw ValidationException::withMessages(['audience' => 'A newer version’s campaign is running: telling about '.$version->label().' would end it.']);
+                }
+
                 PushCampaign::query()->where('game_id', $version->game_id)->running($now)->update(['ends_at' => $now]);
                 $rival = $candidate['rivals'][0];
 
@@ -76,7 +89,7 @@ final class TellPlayersAboutDuelAction
                     'rival' => mb_substr($rival['handle'], 0, 120),
                     'persona_user_id' => $rival['persona'],
                     'set_key' => $rival['set'],
-                    'created_by_user_id' => $by->id,
+                    'created_by_user_id' => $admin->id,
                     'starts_at' => $now,
                     'ends_at' => $now->addDays(PushCampaign::DAYS),
                 ]);

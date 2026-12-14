@@ -8,11 +8,14 @@ use App\Enums\GameDuelStatus;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameStatus;
 use App\Enums\PushAudience;
+use App\Enums\PushDeliveryStatus;
 use App\Models\GameAttempt;
 use App\Models\GameDuel;
 use App\Models\GameTrafficPeriod;
 use App\Models\GameVersion;
 use App\Models\PushCampaign;
+use App\Models\PushDelivery;
+use App\Models\PushSubscription;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Games\Duel\DuelLadderState;
 use App\Support\Games\Flow\DuelStepSettings;
@@ -135,6 +138,47 @@ final class DuelPushFactsQuery
     }
 
     /**
+     * Per person — by their key or any of their owners — the campaigns
+     * already told to them, on whichever device: one removed since still
+     * counts, as a person hears of a campaign once. A member's are also
+     * those told on any device of theirs, removed ones too, under whatever
+     * key it had then — a guest's browser before they signed in, say.
+     *
+     * @param  Collection<int, PushCampaign>  $campaigns
+     * @param  list<string>  $people  person keys and owners
+     * @return array<string, array<string, true>>
+     */
+    public function told(Collection $campaigns, array $people): array
+    {
+        if ($campaigns->isEmpty() || $people === []) {
+            return [];
+        }
+
+        $people = array_values(array_unique($people));
+        $members = array_values(array_unique(array_map(fn (string $key): int => (int) substr($key, 2), array_filter($people, fn (string $key): bool => str_starts_with($key, 'u:')))));
+        /** @var Collection<int, int> $theirs each member's device, by id, with its member */
+        $theirs = $members === [] ? collect() : PushSubscription::query()->whereIn('user_id', $members)->pluck('user_id', 'id')->map(intval(...));
+        $told = [];
+
+        PushDelivery::query()
+            ->where(fn (Builder $push) => $push->whereIn('person_key', $people)
+                ->when($theirs->isNotEmpty(), fn (Builder $theirDevices) => $theirDevices->orWhereIn('subscription_id', $theirs->keys()->all())))
+            ->where('created_at', '>=', $campaigns->min('starts_at'))
+            ->whereIn('subject', $campaigns->map(fn (PushCampaign $campaign): string => $campaign->subject())->values()->all())
+            ->whereIn('status', [PushDeliveryStatus::Pending->value, PushDeliveryStatus::Sending->value, PushDeliveryStatus::Sent->value])
+            ->get(['person_key', 'subscription_id', 'subject'])
+            ->each(function (PushDelivery $push) use (&$told, $theirs): void {
+                $told[(string) $push->person_key][(string) $push->subject] = true;
+
+                if ($theirs->has((int) $push->subscription_id)) {
+                    $told['u:'.$theirs->get((int) $push->subscription_id)][(string) $push->subject] = true;
+                }
+            });
+
+        return $told;
+    }
+
+    /**
      * The rematches waiting for these owners: per owner, the losses whose
      * rival is still there to beat; and per owner, the latest attempt of
      * each game, for the person to keep only a loss on their latest.
@@ -216,12 +260,17 @@ final class DuelPushFactsQuery
     }
 
     /**
-     * Whether a rematch push's link may still resume its attempt: the
-     * attempt's last fight lost, the rival left with rematches. A newer
-     * attempt doesn't close it — the person tapped the rematch.
+     * Whether a rematch is still on offer for an attempt: its game live, its
+     * last fight lost, the rival left with rematches on a version not
+     * archived. A newer attempt doesn't close it — the person tapped the
+     * rematch.
      */
     public function rematchOpen(GameAttempt $attempt): bool
     {
+        if ($attempt->game()->where('status', GameStatus::Live)->doesntExist()) {
+            return false;
+        }
+
         $fights = GameDuel::query()->where('attempt_id', $attempt->id)->orderBy('id')->get();
 
         return $fights->last()?->status === GameDuelStatus::Lost && $this->rivalLeft($attempt, $fights) !== null;

@@ -558,7 +558,10 @@ final class PlayGame extends Component
             ->where($mine)
             ->latest('id')
             ->first();
-        $named = $granted === [] ? null : GameAttempt::query()->where('game_id', $game->id)->whereIn('public_id', array_keys($granted))->where($mine)->latest('id')->first();
+        // Of the links followed, the latest one's attempt.
+        $followed = array_flip(array_keys($granted));
+        $named = $granted === [] ? null : GameAttempt::query()->where('game_id', $game->id)->whereIn('public_id', array_keys($granted))->where($mine)->get()
+            ->sortBy(fn (GameAttempt $attempt): int => $followed[$attempt->public_id])->last();
 
         // The attempt the link named goes ahead of a newer one, unless that one was started after the link was followed.
         if ($named !== null && $attempt !== null && ! $attempt->is($named) && $attempt->created_at->lessThan($granted[$named->public_id])) {

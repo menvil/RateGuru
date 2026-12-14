@@ -115,6 +115,7 @@ final class PlanDailyPushesAction
         // Votes wait only while the site lets them: with guest votes switched off, none is told about.
         $waiting = $votesWait ? $this->facts->newestWaitingVotes($allOwners) : [];
         $campaignOwners = $this->duels->campaignOwners($campaigns, $allOwners);
+        $told = $this->duels->told($campaigns, [...$batch->keys()->map(fn (int|string $key): string => (string) $key)->all(), ...$allOwners]);
         $rematches = in_array(PushKind::Rematch, $offered, true) ? $this->duels->rematches($allOwners, $now) : ['losses' => [], 'latest' => []];
         $stopAfter = (int) config('push.stop_after_unopened');
         $rows = [];
@@ -138,8 +139,10 @@ final class PlanDailyPushesAction
             $newestVote = collect($owners)->map(fn (string $owner): ?CarbonImmutable => $waiting[$owner] ?? null)->filter()->max();
             $comeBacks = $lastSeen === null ? collect() : $ofKind(PushKind::ComeBack)->filter(fn (PushDelivery $push): bool => $push->due_at->greaterThan($lastSeen));
             $subjects = $sent->pluck('subject')->filter()->flip();
+            // A campaign is told once a person, whichever device it went to, one removed since too.
+            $toldThem = collect([(string) $key, ...$owners])->flatMap(fn (string $who): array => array_keys($told[$who] ?? []))->flip();
             $member = str_starts_with((string) $key, 'u:');
-            $campaign = $campaigns->first(fn (PushCampaign $campaign): bool => ! $subjects->has($campaign->subject())
+            $campaign = $campaigns->first(fn (PushCampaign $campaign): bool => ! $subjects->has($campaign->subject()) && ! $toldThem->has($campaign->subject())
                 && in_array(($member ? GameAudience::Authenticated : GameAudience::Anonymous)->value, $campaign->reaches, true)
                 && self::mayTell($campaignOwners[(int) $campaign->id] ?? null, $owners));
             // A loss on the person's latest game of its kind, whichever of their browsers or account it was played under.

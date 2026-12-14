@@ -240,10 +240,10 @@ final class SendQueuedPushesAction
     /**
      * Whether what a duel push is about still holds (docs/architecture/push.md,
      * "Duel pushes"): its campaign still runs, its game live and its version
-     * still given to the person's audience, and its person hasn't played the
-     * version or met the rival meanwhile; its loss is still the last fight of
-     * its attempt — no rematch played — and the person hasn't started the
-     * game again since.
+     * still given to the audience its device is in now, and its person hasn't
+     * played the version or met the rival meanwhile; its loss is still the
+     * last fight of its attempt, the rematch still on offer, and the person
+     * hasn't started the game again since.
      */
     private function stillAbout(PushDelivery $delivery, CarbonImmutable $now): bool
     {
@@ -251,8 +251,8 @@ final class SendQueuedPushesAction
 
         if (str_starts_with($subject, 'new_duel:')) {
             $campaign = PushCampaign::query()->whereKey((int) substr($subject, 9))->running($now)->with('version')->first();
-
-            $audience = str_starts_with((string) $delivery->person_key, 'u:') ? GameAudience::Authenticated : GameAudience::Anonymous;
+            // The audience the device plays in now: a guest who signed in since it was queued plays as a member.
+            $audience = $delivery->subscription->user_id !== null ? GameAudience::Authenticated : GameAudience::Anonymous;
 
             return $campaign !== null
                 && $this->duels->stillReaches($campaign, $audience)
@@ -260,20 +260,37 @@ final class SendQueuedPushesAction
         }
 
         if (str_starts_with($subject, 'rematch:')) {
-            $loss = GameDuel::query()->with('attempt:id,game_id')->find((int) substr($subject, 8));
+            $loss = GameDuel::query()->with('attempt')->find((int) substr($subject, 8));
 
             return $loss !== null
                 && ! GameDuel::query()->where('attempt_id', $loss->attempt_id)->where('id', '>', $loss->id)->exists()
+                && $this->duels->rematchOpen($loss->attempt)
                 && ! $this->duels->startedAgain($this->owners($delivery), (int) $loss->attempt->game_id, (int) $loss->attempt_id);
         }
 
         return true;
     }
 
-    /** @return list<string> whose games are the push's person's: their account, and their devices' browsers */
+    /**
+     * @return list<string> whose games are the push's person's: their account, and their devices' browsers — and the
+     *                      device's as it is now: its own browser, played in as a guest by a member signed out since, and
+     *                      the account a guest signed in to on it
+     */
     private function owners(PushDelivery $delivery): array
     {
-        return PlanDailyPushesAction::owners((string) $delivery->person_key, $this->personDevices($delivery)->get(['id', 'visitor_hash']));
+        $owners = PlanDailyPushesAction::owners((string) $delivery->person_key, $this->personDevices($delivery)->get(['id', 'visitor_hash']));
+        $device = $delivery->subscription;
+        $userId = $device->user_id;
+
+        if ($device->visitor_hash !== null) {
+            $owners[] = 'b:'.$device->visitor_hash;
+        }
+
+        if ($userId !== null && $delivery->person_key !== 'u:'.$userId) {
+            $owners = [...$owners, ...PlanDailyPushesAction::owners('u:'.$userId, PushSubscription::query()->active()->where('user_id', $userId)->get(['id', 'visitor_hash']))];
+        }
+
+        return array_values(array_unique($owners));
     }
 
     /** @return Builder<PushSubscription> the active devices of the push's person — just its own device for one that is neither */

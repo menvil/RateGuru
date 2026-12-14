@@ -12,11 +12,12 @@ use Illuminate\Contracts\Session\Session;
  * Where a rematch push's link leads (docs/architecture/push.md, "Duel
  * pushes"): the game, with the lost attempt resumed when the link is signed
  * and still in time, the rematch still on offer — its loss the attempt's last
- * fight, its rival left with rematches — and the attempt this browser's: the guest's own by their visitor cookie, or
- * the signed-in person's. A member's attempt asks a signed-out browser to
- * sign in first, and the link, kept as where to go after, proves it then.
- * Anyone else, a forwarded link say, and a link out of time start the game
- * afresh.
+ * fight, its rival left with rematches — and the attempt this browser's: the
+ * guest's own by their visitor cookie, or the signed-in person's. A member's
+ * attempt asks a signed-out browser to sign in first, and the link, kept as
+ * where to go after, proves it then. Anyone else, a forwarded link say, and a
+ * link out of time reach the game as any visit does, the lost attempt not let
+ * back in.
  */
 final class ResumeRematchAction
 {

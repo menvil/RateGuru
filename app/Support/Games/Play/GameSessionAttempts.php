@@ -48,11 +48,13 @@ final class GameSessionAttempts
     public static function grantResume(Session $session, string $publicId, CarbonImmutable $now): void
     {
         $grants = array_filter(self::grants($session), fn (int $until): bool => $until > $now->getTimestamp());
+        // Kept in the order their links were followed, the latest last: a link followed again moves to the end.
+        unset($grants[$publicId]);
         $grants[$publicId] = $now->addMinutes(self::GRANT_MINUTES)->getTimestamp();
         $session->put(self::GRANTS, array_slice($grants, -5, preserve_keys: true));
     }
 
-    /** @return array<string, CarbonImmutable> the attempts this session may resume however long ago they were played, each with when it was let back in */
+    /** @return array<string, CarbonImmutable> the attempts this session may resume however long ago they were played, each with when it was let back in, the latest last */
     public static function granted(Session $session, CarbonImmutable $now): array
     {
         $granted = [];
