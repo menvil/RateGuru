@@ -548,13 +548,25 @@ final class PlayGame extends Component
     {
         $ids = GameSessionAttempts::all(session()->driver());
         $since = now()->subHours((int) config('games.abandoned_after_hours', 24));
+        // A rematch push's link lets one older attempt of this browser's back in (docs/architecture/push.md, "Duel pushes").
+        $granted = GameSessionAttempts::granted(session()->driver(), CarbonImmutable::now());
+        $mine = fn ($query) => $query->whereIn('public_id', $ids)->when($visitor->userId !== null, fn ($own) => $own->orWhere('user_id', $visitor->userId));
 
         $attempt = GameAttempt::query()
             ->where('game_id', $game->id)
-            ->where('last_activity_at', '>=', $since)
-            ->where(fn ($mine) => $mine->whereIn('public_id', $ids)->when($visitor->userId !== null, fn ($own) => $own->orWhere('user_id', $visitor->userId)))
+            ->where(fn ($recent) => $recent->where('last_activity_at', '>=', $since)->when($granted !== [], fn ($older) => $older->orWhereIn('public_id', array_keys($granted))))
+            ->where($mine)
             ->latest('id')
             ->first();
+        // Of the links followed, the latest one's attempt.
+        $followed = array_flip(array_keys($granted));
+        $named = $granted === [] ? null : GameAttempt::query()->where('game_id', $game->id)->whereIn('public_id', array_keys($granted))->where($mine)->get()
+            ->sortBy(fn (GameAttempt $attempt): int => $followed[$attempt->public_id])->last();
+
+        // The attempt the link named goes ahead of a newer one, unless that one was started after the link was followed.
+        if ($named !== null && $attempt !== null && ! $attempt->is($named) && $attempt->created_at->lessThan($granted[$named->public_id])) {
+            $attempt = $named;
+        }
 
         if ($attempt === null || ! $game->status->letsStartedAttemptsFinish() && $attempt->status === GameAttemptStatus::Started) {
             return null;

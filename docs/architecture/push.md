@@ -297,6 +297,10 @@ person's push for the day.
   wants. A device stops wanting a kind when the kind is turned off, while it
   rests, and after five pushes in a row left unopened, so the browser never
   takes the permission back. A visit to the site starts that run again.
+  - **New duel** — a "Tell players" campaign that may tell them is running
+    (see "Duel pushes").
+  - **Rematch** — a fight they lost the day before, its rival still there to
+    beat (see "Duel pushes").
   - **Votes waiting** — a guest's (or an unconfirmed account's) votes still
     wait for an account, on posts anyone can see. It goes once the newest
     vote is a day old, and only if they haven't been told since it was cast;
@@ -308,8 +312,6 @@ person's push for the day.
     Seen means on any of their devices, or — a member — in their account.
   - **Top of the day** — every day it is switched on, which it isn't by
     default.
-
-  The new duel and the rematch come with the duel pushes.
 - **Fan-out.** The chosen kind is queued for each device that wants it, in
   that device's language.
 - **Checked again at the hour** (`SendQueuedPushesAction`). A push is
@@ -318,6 +320,81 @@ person's push for the day.
   standing, if they turned the kind off or rest, if their unopened run reached
   five, or — for "come back" — if they came back since it was queued: on the
   device it is for, on any other of their devices, or in their account.
+
+## Duel pushes
+
+Two of the daily push's kinds are about a game's Duel
+(`DuelPushFactsQuery`). A person's attempts are their account's and their
+browsers' — the same browser hash the games keep.
+
+**New duel.** A game's Versions tab offers "Tell players about a new duel"
+(`TellPlayersAboutDuelAction`, gate `manage-push-notifications`) for the
+game's newest active version in traffic:
+
+- only when its Duel brings a rival players weren't told about
+  (`NewDuelRivals`): a persona new to the ladder, or one fought on rounds of
+  posts it wasn't fought on before — a round counts by its pictures, so a
+  post swapped into a round makes it new and a round renumbered with the same
+  pictures doesn't. "Before" is the last version told about,
+  or — nothing told yet — the game's first version, so a quick fix published
+  over an untold version still tells about its rival;
+- only to the audiences — guests, members — the version holds all the
+  traffic of, in their period and in every split a traffic source has of
+  them: anyone else might be given another version;
+- for an audience the administrator picks: those who lost a fight in the
+  game, those who played it, or everyone with notifications on;
+- once a version (`push_campaigns.version_id` unique), and only while
+  notifications and the New duel push are on — the action checks all of it
+  itself. A campaign runs three days; one on a newer version ends the one
+  before. The tab shows the running one, and offers a newer version's rival
+  over it, saying that telling about it ends the running one.
+
+While a campaign runs, each person in its audience is told once, at their
+evening slot — on whichever of their devices, one removed since too — unless they already played its version or a later one, or met
+its rival on its set — and only while the version is active and still holds
+all the traffic of the person's audience: a version rolled back from an
+audience tells it nothing more. The push is in their language: `{game}` translated,
+`{rival}` the rival's handle. It opens the game: the duel is a step of it,
+and a newcomer starts at the beginning.
+
+**Rematch.** The evening after someone lost a fight, they are offered a
+rematch when:
+
+- that fight is still the last of their latest attempt of the game — the
+  latest across their account and their browsers;
+- the attempt stands on the Duel;
+- the game is live and the version not archived;
+- the rival has rematches left (`DuelLadderState`).
+
+Each loss is offered once (`subject` `rematch:{fight}`), so a rematch lost
+again is offered again while the rival has rematches left. `{rival}` and
+`{score}` are filled in. A loss played as a guest goes only to the devices of
+that browser, the one place its link resumes it; a member's, to all their
+devices.
+
+Both are checked again at the hour, for the person as their device is now:
+a guest who signed in on it since is a member, with their account's games. A
+campaign that ended, its game paused, its version archived or no longer given
+all of the person's audience, its version or rival met by the person
+meanwhile, or the campaign told to that person on another evening already,
+cancels a new-duel push; a rematch played or no longer on offer —
+the game no longer live, the version archived — or the game started again
+since, cancels a rematch push.
+
+The push opens a signed link (`GET /push/rematch/{attempt}`, `push.rematch`,
+seven days). It resumes the lost attempt only while the rematch is still on
+offer — the loss still the attempt's last fight, the rival left with
+rematches — and only in the browser it belongs to: the guest's by their visitor cookie,
+or the signed-in member's. A member's attempt in a signed-out browser goes
+through sign-in first, back to the link. The session then remembers the
+attempt, and may resume it for an hour however long ago it was played
+(`GameSessionAttempts::grantResume`) — ahead of a newer attempt, unless that
+one was started after the link was followed; of two such links, the one
+followed last. Anyone else's browser, and a link out of time, reach the game
+as any visit does — their own game still going goes on, the lost attempt
+isn't let back in: the controller checks the signature itself, as the push
+that opens it outlives the link, so a late tap still reaches the game rather
+than an error.
 
 ## Sending
 
