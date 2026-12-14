@@ -1,15 +1,17 @@
 {{--
     A medal's picture as members see it: the one uploaded, or the placeholder
     — a medal on a ribbon in its tier's metal — and a hidden one not earned a
-    silhouette. $art is null for none; $tier is 0 for a medal without tiers;
-    $size in pixels; $silhouette true for a hidden medal not earned.
+    silhouette, and one not earned yet greyed. $art is null for none; $tier is
+    0 for a medal without tiers; $size in pixels; $silhouette true for a hidden
+    medal not earned; $grey true for a medal not earned yet.
 --}}
 @php
     $silhouette ??= false;
+    $grey ??= false;
     $metals = [0 => ['#9aa3ad', '#d7dce2'], 1 => ['#a8673a', '#e0a877'], 2 => ['#8e98a3', '#dfe4ea'], 3 => ['#c69214', '#f6d77a'], 4 => ['#6f8fa6', '#cfe1ee'], 5 => ['#3f8fc4', '#b9e3fb']];
     [$metal, $shine] = $metals[$tier] ?? $metals[0];
 @endphp
-<span class="inline-grid shrink-0 place-items-center overflow-hidden rounded-[22%] {{ $silhouette ? 'opacity-40 grayscale' : '' }}" style="inline-size: {{ $size }}px; block-size: {{ $size }}px">
+<span class="inline-grid shrink-0 place-items-center overflow-hidden rounded-[22%] {{ $silhouette ? 'opacity-40 grayscale' : ($grey ? 'grayscale' : '') }}" style="inline-size: {{ $size }}px; block-size: {{ $size }}px">
     @if ($art !== null && ! $silhouette)
         <img src="{{ $art }}" alt="{{ $alt }}" width="{{ $size }}" height="{{ $size }}" class="size-full object-cover" loading="lazy" />
     @else

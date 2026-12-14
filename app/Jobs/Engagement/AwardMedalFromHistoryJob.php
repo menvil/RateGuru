@@ -9,6 +9,7 @@ use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
@@ -45,8 +46,22 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
     public static function start(int $medalId): void
     {
         $run = (string) Str::uuid();
-        Cache::put(self::RUN_KEY.$medalId, $run, self::RUN_HELD_FOR);
+        self::owning($medalId, fn () => Cache::put(self::RUN_KEY.$medalId, $run, self::RUN_HELD_FOR));
         self::dispatch($medalId, 0, $run)->afterCommit();
+    }
+
+    /**
+     * The medal's run read and written under one lock, by start() and by a run going on or over: a run asked for
+     * between a batch's look and its write is never written over, nor let go of, by the run it replaced.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $then
+     * @return TResult
+     */
+    private static function owning(int $medalId, Closure $then): mixed
+    {
+        return Cache::lock(self::RUN_KEY.$medalId.'.lock', 10)->block(5, $then);
     }
 
     /** Whether a run of the medal's history is under way: from when it is asked for until its last batch. */
@@ -88,12 +103,23 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
             ->each(fn (User $user) => $medals->handle($user, $now, EngagementMedalAward::FROM_HISTORY, $medal->id));
 
         if (count($users) === self::BATCH) {
-            // Still running: held past this batch for the next.
-            if ($this->run !== '') {
-                Cache::put(self::RUN_KEY.$this->medalId, $this->run, self::RUN_HELD_FOR);
-            }
+            // Still running: held past this batch for the next — while it is still the run asked for. One asked for since
+            // goes on from the first member, and this one stops here.
+            $ours = $this->run === '' || self::owning($this->medalId, function (): bool {
+                $latest = Cache::get(self::RUN_KEY.$this->medalId);
 
-            self::dispatch($this->medalId, (int) end($users), $this->run);
+                if ($latest !== null && $latest !== $this->run) {
+                    return false;
+                }
+
+                Cache::put(self::RUN_KEY.$this->medalId, $this->run, self::RUN_HELD_FOR);
+
+                return true;
+            });
+
+            if ($ours) {
+                self::dispatch($this->medalId, (int) end($users), $this->run);
+            }
 
             return;
         }
@@ -104,8 +130,14 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
     /** The run is over: the medal's own rule tells members of it again. */
     private function finish(): void
     {
-        if ($this->run !== '' && Cache::get(self::RUN_KEY.$this->medalId) === $this->run) {
-            Cache::forget(self::RUN_KEY.$this->medalId);
+        if ($this->run === '') {
+            return;
         }
+
+        self::owning($this->medalId, function (): void {
+            if (Cache::get(self::RUN_KEY.$this->medalId) === $this->run) {
+                Cache::forget(self::RUN_KEY.$this->medalId);
+            }
+        });
     }
 }

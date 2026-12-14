@@ -2,6 +2,7 @@
 
 namespace App\Actions\Engagement;
 
+use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\EngagementProfile;
 use App\Models\User;
@@ -9,6 +10,7 @@ use App\Notifications\LevelReachedNotification;
 use App\Notifications\MedalEarnedNotification;
 use App\Notifications\MedalsSummaryNotification;
 use App\Support\Engagement\EngagementMomentClaim;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -54,12 +56,14 @@ final class ClaimEngagementMomentAction
                 return $this->claimed($member, $levels, $notice, 'level', ['level' => $highest]);
             }
 
-            // The newest medal still had — one taken back since is never said — at the highest tier one count gave:
-            // its tiers earned together are one moment.
-            $held = EngagementMedalAward::query()->where('user_id', $member->id)->whereNull('revoked_at')->get(['medal_id', 'tier'])
-                ->map(fn (EngagementMedalAward $award): string => $award->medal_id.'|'.$award->tier)->flip();
+            // The newest medal still had — one taken back since is never said, nor one back to a draft, whose page is
+            // not there — at the highest tier one count gave: its tiers earned together are one moment.
+            $held = EngagementMedalAward::query()->where('user_id', $member->id)->whereNull('revoked_at')
+                ->whereHas('medal', fn (Builder $medal) => $medal->where('status', '!=', EngagementMedal::DRAFT))
+                ->get(['medal_id', 'tier', 'period']);
+            $slots = $held->map(fn (EngagementMedalAward $award): string => $award->medal_id.'|'.$award->tier.'|'.$award->period)->flip();
             $medals = $unread->where('type', MedalEarnedNotification::class)
-                ->filter(fn (DatabaseNotification $notice): bool => $held->has(($notice->data['medal_id'] ?? 0).'|'.($notice->data['tier'] ?? 0)));
+                ->filter(fn (DatabaseNotification $notice): bool => $slots->has(($notice->data['medal_id'] ?? 0).'|'.($notice->data['tier'] ?? 0).'|'.($notice->data['period'] ?? '')));
             $newest = $medals->first();
 
             if ($newest instanceof DatabaseNotification) {
@@ -69,12 +73,25 @@ final class ClaimEngagementMomentAction
                 return $this->claimed($member, $same, $notice, 'medal', ['medal' => (int) ($notice->data['medal_id'] ?? 0), 'tier' => (int) ($notice->data['tier'] ?? 0)]);
             }
 
-            // The summaries not read yet are one moment, of all their medals.
+            // The summaries not read yet are one moment, of all their medals: each once, however many tell of it, and
+            // only those still had. Summaries left with none are let go without a word.
             $summaries = $unread->where('type', MedalsSummaryNotification::class);
 
-            return $summaries->isEmpty()
-                ? new EngagementMomentClaim
-                : $this->claimed($member, $summaries, $summaries->first(), 'medals', ['count' => (int) $summaries->sum(fn (DatabaseNotification $notice): int => (int) ($notice->data['count'] ?? 0))]);
+            if ($summaries->isEmpty()) {
+                return new EngagementMomentClaim;
+            }
+
+            $had = $held->pluck('medal_id')->map(fn (mixed $id): int => (int) $id)->flip();
+            $told = $summaries->flatMap(fn (DatabaseNotification $notice): array => (array) ($notice->data['medals'] ?? []))
+                ->map(fn (mixed $id): int => (int) $id)->unique()->filter(fn (int $id): bool => $had->has($id));
+
+            if ($told->isEmpty()) {
+                $this->read($member, $summaries);
+
+                return new EngagementMomentClaim;
+            }
+
+            return $this->claimed($member, $summaries, $summaries->first(), 'medals', ['count' => $told->count()]);
         }, self::ATTEMPTS);
     }
 

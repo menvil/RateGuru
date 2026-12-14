@@ -14,7 +14,8 @@ final class MedalsSummaryNotification extends Notification
 {
     public const string TYPE = 'medals_earned';
 
-    public function __construct(public readonly int $count, public readonly string $url) {}
+    /** @param  list<int>  $medalIds  the medals told, each once */
+    public function __construct(public readonly array $medalIds, public readonly string $url) {}
 
     /** @return array<int, string> */
     public function via(object $notifiable): array
@@ -27,9 +28,12 @@ final class MedalsSummaryNotification extends Notification
     {
         return [
             'type' => self::TYPE,
-            'count' => $this->count,
+            // Which medals, not only how many: one told twice — a tier, then another — is one, and one taken back since
+            // is left out of the moment and the bell (ManageMedalsAction::revoke()).
+            'medals' => $this->medalIds,
+            'count' => count($this->medalIds),
             'message_key' => 'engagement.medals_earned',
-            'message_params' => ['count' => $this->count],
+            'message_params' => ['count' => count($this->medalIds)],
             'url' => $this->url,
         ];
     }

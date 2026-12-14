@@ -8,6 +8,7 @@ use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Livewire\Account\GuruJourneyPage;
 use App\Livewire\Engagement\EngagementMoment;
 use App\Livewire\Engagement\MedalPage;
+use App\Livewire\Notifications\NotificationBell;
 use App\Livewire\Profile\ProfilePage;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
@@ -19,6 +20,7 @@ use App\Support\Engagement\EngagementSubject;
 use App\Support\Engagement\SiteMedals;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\Cache;
 use Livewire\Livewire;
 
 /*
@@ -121,7 +123,33 @@ it('lists each member once among those who earned a medal recently, members only
 
     $recent = Livewire::test(MedalPage::class, ['key' => 'voter'])->viewData('recent');
 
-    expect($recent->pluck('user_id')->all())->toBe([$this->member->id]);
+    expect($recent->pluck('id')->all())->toBe([$this->member->id]);
+});
+
+it('lists a member once however many weeks they earned a medal, and the members before them after', function () {
+    allowEngagementOnSite();
+    $voter = EngagementMedal::query()->where('key', 'voter')->value('id');
+    $earlier = User::factory()->create();
+    EngagementMedalAward::query()->create(['user_id' => $earlier->id, 'medal_id' => $voter, 'tier' => 0, 'period' => '2025-w01', 'source' => 'manual', 'awarded_at' => now()->subWeeks(60)]);
+
+    // More weeks of it than a page of recent awards holds.
+    foreach (range(1, 50) as $week) {
+        EngagementMedalAward::query()->create(['user_id' => $this->member->id, 'medal_id' => $voter, 'tier' => 0, 'period' => "2026-w{$week}", 'source' => 'manual', 'awarded_at' => now()->subWeeks(51 - $week)]);
+    }
+
+    $recent = Livewire::test(MedalPage::class, ['key' => 'voter'])->viewData('recent');
+
+    expect($recent->pluck('id')->all())->toBe([$this->member->id, $earlier->id]);
+});
+
+it('shows a medal page no more once it is a draft again, or Engagement is switched off, to a page kept open', function () {
+    allowEngagementOnSite();
+    castVotes($this->member, 10);
+    $page = Livewire::actingAs($this->member)->test(MedalPage::class, ['key' => 'voter'])->assertSee('The Voter');
+
+    EngagementMedal::query()->where('key', 'voter')->update(['status' => EngagementMedal::DRAFT]);
+
+    $page->call('$refresh')->assertStatus(404);
 });
 
 it('shows a medal page while Engagement is on, a hidden one only to who has it', function () {
@@ -199,6 +227,77 @@ it('takes back a medal’s notice with it, and never says it in a moment', funct
     Livewire::test(EngagementMoment::class)->call('claim')->assertSet('kind', '');
 });
 
+it('takes back one week’s notice of a medal given each week, the other week’s kept', function () {
+    allowEngagementOnSite();
+    $voter = EngagementMedal::query()->where('key', 'voter')->sole();
+
+    foreach (['2026-w50', '2026-w51'] as $week) {
+        EngagementMedalAward::query()->create(['user_id' => $this->member->id, 'medal_id' => $voter->id, 'tier' => 0, 'period' => $week, 'source' => 'manual', 'awarded_at' => now(), 'notified_at' => now()]);
+        $this->member->notify(new MedalEarnedNotification($voter->id, $voter->key, 0, $week));
+    }
+
+    app(ManageMedalsAction::class)->revoke(User::factory()->admin()->create(), EngagementMedalAward::query()->where('period', '2026-w50')->sole(), 'Given by mistake.');
+
+    expect($this->member->notifications()->where('type', MedalEarnedNotification::class)->get()->pluck('data.period')->all())->toBe(['2026-w51']);
+});
+
+it('leaves a medal taken back out of a summary, and lets a summary left with none go', function () {
+    allowEngagementOnSite();
+    $admin = User::factory()->admin()->create();
+
+    foreach (['voter' => 1, 'game-on' => 0] as $key => $tier) {
+        EngagementMedalAward::query()->create(['user_id' => $this->member->id, 'medal_id' => EngagementMedal::query()->where('key', $key)->value('id'), 'tier' => $tier, 'source' => EngagementMedalAward::FROM_HISTORY, 'awarded_at' => now()->subHour()]);
+    }
+
+    app(TellMedalSummariesAction::class)->handle(CarbonImmutable::now());
+    $gameOn = EngagementMedalAward::query()->whereHas('medal', fn ($medal) => $medal->where('key', 'game-on'))->sole();
+    app(ManageMedalsAction::class)->revoke($admin, $gameOn, 'Given by mistake.');
+
+    expect($this->member->notifications()->where('type', MedalsSummaryNotification::class)->sole()->data)
+        ->toMatchArray(['medals' => [EngagementMedal::query()->where('key', 'voter')->value('id')], 'count' => 1, 'message_params' => ['count' => 1]]);
+
+    app(ManageMedalsAction::class)->revoke($admin, EngagementMedalAward::query()->whereNull('revoked_at')->sole(), 'Given by mistake.');
+
+    expect($this->member->notifications()->where('type', MedalsSummaryNotification::class)->exists())->toBeFalse();
+});
+
+it('counts a medal once across the summaries that tell of it', function () {
+    allowEngagementOnSite();
+    $voter = EngagementMedal::query()->where('key', 'voter')->value('id');
+
+    // Bronze told in one summary, Silver given later from history and told in another.
+    foreach ([1, 2] as $tier) {
+        EngagementMedalAward::query()->create(['user_id' => $this->member->id, 'medal_id' => $voter, 'tier' => $tier, 'source' => EngagementMedalAward::FROM_HISTORY, 'awarded_at' => now()->subHour()]);
+        app(TellMedalSummariesAction::class)->handle(CarbonImmutable::now());
+    }
+
+    expect($this->member->notifications()->where('type', MedalsSummaryNotification::class)->count())->toBe(2);
+
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)
+        ->call('claim')->assertSet('kind', 'medals')->assertSet('what.count', 1);
+});
+
+it('never says in a moment a medal back to a draft, its notice left for when it is on again', function () {
+    allowEngagementOnSite();
+    castVotes($this->member, 10);
+    EngagementMedal::query()->where('key', 'voter')->update(['status' => EngagementMedal::DRAFT]);
+
+    Livewire::actingAs($this->member)->test(EngagementMoment::class)->call('claim')->assertSet('kind', '');
+
+    expect($this->member->unreadNotifications()->where('type', MedalEarnedNotification::class)->count())->toBe(1);
+});
+
+it('leads a summary in the bell to the member’s medals under the name they have now', function () {
+    allowEngagementOnSite();
+    EngagementMedalAward::query()->create(['user_id' => $this->member->id, 'medal_id' => EngagementMedal::query()->where('key', 'game-on')->value('id'), 'tier' => 0, 'source' => EngagementMedalAward::FROM_HISTORY, 'awarded_at' => now()->subHour()]);
+    app(TellMedalSummariesAction::class)->handle(CarbonImmutable::now());
+    $this->member->forceFill(['username' => 'renamed_guru'])->save();
+
+    $notices = Livewire::actingAs($this->member->fresh())->test(NotificationBell::class)->instance()->notifications;
+
+    expect($notices->sole()->data['url'])->toBe(route('profile.show', ['username' => 'renamed_guru', 'tab' => 'medals']));
+});
+
 it('counts the medals of a summary, not their tiers, and says every summary not read in one moment', function () {
     allowEngagementOnSite();
     $voter = EngagementMedal::query()->where('key', 'voter')->sole();
@@ -219,6 +318,35 @@ it('counts the medals of a summary, not their tiers, and says every summary not 
         ->call('claim')->assertSet('kind', 'medals')->assertSet('what.count', 2)->assertCount('notices', 1);
 
     expect($this->member->unreadNotifications()->count())->toBe(0);
+});
+
+it('lets a medal’s history asked for again go on, never written over by the run it replaced', function () {
+    $firstImpression = EngagementMedal::query()->where('key', 'first-impression')->sole();
+    // Met by a member with no facts at all: the run reads every member, a batch at a time.
+    EngagementMedal::query()->whereKey($firstImpression->id)->update(['status' => EngagementMedal::ACTIVE, 'condition' => json_encode(['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'lte', 'value' => 5, 'period' => ['type' => 'all']]]])]);
+    User::factory()->count(200)->create();
+    Bus::fake();
+    AwardMedalFromHistoryJob::start($firstImpression->id);
+    $first = Bus::dispatched(AwardMedalFromHistoryJob::class)->sole();
+
+    // Saved again while the first run gives its first batch.
+    $asked = false;
+    User::retrieved(function () use (&$asked, $firstImpression): void {
+        if (! $asked) {
+            $asked = true;
+            AwardMedalFromHistoryJob::start($firstImpression->id);
+        }
+    });
+
+    $first->handle(app(AwardMedalsAction::class));
+
+    $runs = Bus::dispatched(AwardMedalFromHistoryJob::class);
+
+    // The first run stops after its batch; the one asked for since starts from the first member, still the one running.
+    expect($runs)->toHaveCount(2)
+        ->and($runs->last()->afterUserId)->toBe(0)
+        ->and($runs->last()->run)->not->toBe($first->run)
+        ->and(Cache::get('engagement.medal_history_run.'.$firstImpression->id))->toBe($runs->last()->run);
 });
 
 it('gives quietly a medal a member’s facts earn while its history is still being read', function () {

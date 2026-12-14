@@ -128,6 +128,15 @@ it('refuses a collection chosen for a medal and deleted before it saves, rather 
         ->and($medal->fresh()->collection_id)->toBe($medal->collection_id);
 });
 
+it('says beside its field that a medal in no collection needs one', function () {
+    EngagementMedal::query()->where('key', 'game-on')->update(['collection_id' => null]);
+
+    editMedal('game-on')->call('save')
+        ->assertHasErrors('data.collection')
+        ->assertSeeHtml('id="rg-admin-engagement-medal-collection-error"')
+        ->assertSee('Put the medal in a collection: a profile shows medals by collection.');
+});
+
 it('refuses a medal key that is a number alone, read as another medal’s id', function () {
     editMedal('game-on')->set('data.key', '42')->dispatch('save-engagement-medal')->assertHasErrors(['data.key' => 'not_regex']);
 });

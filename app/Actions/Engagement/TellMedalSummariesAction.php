@@ -75,7 +75,7 @@ final class TellMedalSummariesAction
 
             // Medals, not awards: a medal's tiers or weeks given together are one of them. The notice is written with the
             // awards marked told, so one that cannot be written leaves them to be told again.
-            $user->notify(new MedalsSummaryNotification($awards->pluck('medal_id')->unique()->count(), self::medalsUrl($user)));
+            $user->notify(new MedalsSummaryNotification($awards->pluck('medal_id')->map(fn (mixed $id): int => (int) $id)->unique()->sort()->values()->all(), self::medalsUrl($user)));
             EngagementMedalAward::query()->whereKey($awards->pluck('id'))->update(['notified_at' => $now->utc()]);
 
             return true;

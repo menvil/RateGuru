@@ -41,9 +41,16 @@
                 :error="$errors->first('data.description') ?: null"
                 wire:model="data.description"
             />
+            @php($collectionError = $errors->first('data.collection') ?: null)
             <div class="rg-admin-field">
                 <label class="rg-admin-label" for="rg-admin-engagement-medal-collection">Collection</label>
-                <select id="rg-admin-engagement-medal-collection" class="rg-admin-condition__select" wire:model="data.collection">
+                <select
+                    id="rg-admin-engagement-medal-collection"
+                    class="rg-admin-condition__select"
+                    wire:model="data.collection"
+                    aria-describedby="rg-admin-engagement-medal-collection-{{ $collectionError === null ? 'hint' : 'error' }}"
+                    @if ($collectionError !== null) aria-invalid="true" @endif
+                >
                     {{-- A medal in none yet says so, rather than showing the first collection as chosen. --}}
                     @if (($data['collection'] ?? '') === '')
                         <option value="" disabled>Choose a collection</option>
@@ -52,7 +59,16 @@
                         <option value="{{ $key }}">{{ $name }}</option>
                     @endforeach
                 </select>
-                <p class="rg-admin-hint">Medals are shown on a profile by collection.</p>
+                {{-- A medal saved before collections were asked for, or one whose collection was deleted meanwhile, is
+                     told why it cannot be saved here, beside the field. --}}
+                @if ($collectionError !== null)
+                    <p id="rg-admin-engagement-medal-collection-error" class="rg-admin-error">
+                        <x-admin.ui.icon name="circle-alert" :size="12" />
+                        {{ $collectionError }}
+                    </p>
+                @else
+                    <p id="rg-admin-engagement-medal-collection-hint" class="rg-admin-hint">Medals are shown on a profile by collection.</p>
+                @endif
             </div>
         </div>
 

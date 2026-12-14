@@ -43,11 +43,11 @@
             <p class="mt-2 text-sm text-rg-muted">{{ __('engagement.medals.none_yet') }}</p>
         @else
             <ul class="mt-3 flex flex-wrap gap-3" data-testid="medal-recent">
-                @foreach ($recent as $award)
+                @foreach ($recent as $holder)
                     <li>
-                        <a href="{{ route('profile.show', $award->user->username) }}" wire:navigate class="flex items-center gap-2 rounded-full border border-rg-border px-2 py-1 text-xs font-semibold text-rg-text2 hover:bg-rg-card2">
-                            <x-ui.avatar :src="$award->user->resolved_avatar_url" :srcset="$award->user->resolved_avatar_srcset" :name="$award->user->resolved_display_name" size="sm" />
-                            <bdi>{{ '@'.$award->user->username }}</bdi>
+                        <a href="{{ route('profile.show', $holder->username) }}" wire:navigate class="flex items-center gap-2 rounded-full border border-rg-border px-2 py-1 text-xs font-semibold text-rg-text2 hover:bg-rg-card2">
+                            <x-ui.avatar :src="$holder->resolved_avatar_url" :srcset="$holder->resolved_avatar_srcset" :name="$holder->resolved_display_name" size="sm" />
+                            <bdi>{{ '@'.$holder->username }}</bdi>
                         </a>
                     </li>
                 @endforeach

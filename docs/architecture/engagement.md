@@ -248,10 +248,13 @@ settings → Show Engagement on the site), off on every installation until an ad
   a medal was switched on, or while Engagement was off — are told together (`MedalsSummaryNotification`,
   `engagement:tell-medal-summaries` every ten minutes): one notice a member for all of theirs not told yet, once the
   newest is five minutes old, so a run of medals switched on one after another, or the launch itself, is one notice.
-  A summary counts medals, a medal's tiers or weeks one of them, and is written with the awards marked told. While a
-  medal's history is being read, a member its rule reaches first is given it as quietly. Several summaries not read are
-  one moment. A medal taken back takes its notice with it, and a moment never says one. The bell leaves every
-  Engagement notice out while it is off.
+  A summary names its medals, a medal's tiers or weeks one of them, and is written with the awards marked told; it
+  leads, in the bell, to where the member's medals are under the name they have now. While a medal's history is being
+  read, a member its rule reaches first is given it as quietly — one run at a time, a run asked for again never handed
+  back to the one it replaced. Several summaries not read are one moment, each medal once however many of them name
+  it. A medal taken back takes its notice with it — that week's or month's alone, for a medal given again each one —
+  and leaves every summary once the member has none of it, a summary left with none going too; a moment never says
+  one, nor a medal back to a draft. The bell leaves every Engagement notice out while it is off.
 - **Members only:** the journey, its menu link, the moment and Show my level are a member's
   (`EngagementOnSite::isForMember()`); staff and a Persona have no level. Lists read the authors' levels through one
   scope (`withAuthorLevels()` on posts and comments), and the site's levels once a request (`SiteLevels`, scoped).

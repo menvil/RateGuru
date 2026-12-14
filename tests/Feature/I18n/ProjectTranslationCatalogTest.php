@@ -198,6 +198,28 @@ it('lists the medal collections while members see them', function () {
         ->and(unitLimits($unit))->toBe([40, false]);
 });
 
+it('saves a medal collection translation, reads it back, and takes it away with a blank, keeping its other languages', function () {
+    ProjectSettings::factory()->create();
+    allowEngagementOnSite();
+    $welcome = EngagementCollection::query()->where('key', 'welcome')->sole();
+    $id = "engagement_collections:{$welcome->id}:name";
+    $catalog = app(ProjectTranslationCatalog::class);
+
+    DB::transaction(fn () => $catalog->write($id, 'ru', 'Добро пожаловать', function (): void {}));
+    DB::transaction(fn () => $catalog->write($id, 'de', 'Willkommen', function (): void {}));
+
+    $listed = collect($catalog->unitsIn(ProjectContentSection::EngagementCollections))->firstWhere('id', $id);
+
+    expect($welcome->fresh()->name_translations)->toBe(['ru' => 'Добро пожаловать', 'de' => 'Willkommen'])
+        ->and($catalog->find($id)?->translation('ru'))->toBe('Добро пожаловать')
+        ->and($listed?->translation('de'))->toBe('Willkommen');
+
+    DB::transaction(fn () => $catalog->write($id, 'ru', '', function (): void {}));
+
+    expect($welcome->fresh()->name_translations)->toBe(['de' => 'Willkommen'])
+        ->and($catalog->find($id)?->translation('ru'))->toBeNull();
+});
+
 it('lists an archived medal only while members have it', function () {
     ProjectSettings::factory()->create();
     $medal = EngagementMedal::query()->where('key', 'game-on')->sole();

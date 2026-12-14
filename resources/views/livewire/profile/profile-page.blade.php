@@ -245,7 +245,7 @@
                                             </div>
                                         @else
                                             <a @if($medal['linked']) href="{{ route('medals.show', $medal['key']) }}" wire:navigate @endif class="flex h-full flex-col items-center gap-2 rounded-xl border border-rg-border bg-rg-card p-3 text-center {{ $medal['linked'] ? 'hover:bg-rg-card2' : '' }}">
-                                                @include('engagement.medal-art', ['art' => $medal['earned'] ? $medal['art'] : null, 'tier' => $medal['tier'], 'size' => 56, 'alt' => $label, 'silhouette' => ! $medal['earned']])
+                                                @include('engagement.medal-art', ['art' => $medal['art'], 'tier' => $medal['tier'], 'size' => 56, 'alt' => $label, 'grey' => ! $medal['earned']])
                                                 <p class="text-xs font-semibold text-rg-text">{{ $label }}</p>
                                                 <p class="text-[11px] text-rg-muted">
                                                     {{ $medal['earned'] ? ($medal['tierName'] ?? __('engagement.medals.earned')) : __('engagement.medals.not_yet') }}

@@ -169,11 +169,19 @@ final class AwardMedalsAction
             // Told at once — but not one given for what came before, nor while members do not see Engagement: those
             // are told together, later (TellMedalSummariesAction).
             if ($source !== EngagementMedalAward::FROM_HISTORY && app(EngagementOnSite::class)->isOn()) {
-                DB::afterCommit(function () use ($user, $medal, $tier, $period, $now): void {
-                    $user->notify(new MedalEarnedNotification((int) $medal->id, $medal->key, $tier));
-                    EngagementMedalAward::query()->where('user_id', $user->id)->where('medal_id', $medal->id)->where('tier', $tier)->where('period', $period)
-                        ->update(['notified_at' => $now->utc()]);
-                });
+                DB::afterCommit(fn () => DB::transaction(function () use ($user, $medal, $tier, $period, $now): void {
+                    // Told while it is still had, its award held: one taken back meanwhile is not told, and one taken
+                    // back after waits for its notice, then takes it with it.
+                    $award = EngagementMedalAward::query()->where('user_id', $user->id)->where('medal_id', $medal->id)->where('tier', $tier)->where('period', $period)
+                        ->whereNull('revoked_at')->lockForUpdate()->first();
+
+                    if ($award === null) {
+                        return;
+                    }
+
+                    $user->notify(new MedalEarnedNotification((int) $medal->id, $medal->key, $tier, $period));
+                    $award->forceFill(['notified_at' => $now->utc()])->save();
+                }));
             }
         }
 

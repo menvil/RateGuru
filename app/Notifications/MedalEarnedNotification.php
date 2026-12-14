@@ -13,7 +13,8 @@ final class MedalEarnedNotification extends Notification
 {
     public const string TYPE = 'medal_earned';
 
-    public function __construct(public readonly int $medalId, public readonly string $medalKey, public readonly int $tier) {}
+    /** @param  string  $period  the week or month of a medal given again each one, '' for any other */
+    public function __construct(public readonly int $medalId, public readonly string $medalKey, public readonly int $tier, public readonly string $period = '') {}
 
     /** @return array<int, string> */
     public function via(object $notifiable): array
@@ -28,6 +29,8 @@ final class MedalEarnedNotification extends Notification
             'type' => self::TYPE,
             'medal_id' => $this->medalId,
             'tier' => $this->tier,
+            // Which of a medal given again each week or month: taking back one week's takes only its notice.
+            'period' => $this->period,
             'message_key' => 'engagement.medal_earned',
             'message_params' => [],
             'url' => route('medals.show', $this->medalKey),
