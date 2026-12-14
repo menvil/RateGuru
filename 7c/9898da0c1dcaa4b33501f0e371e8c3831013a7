@@ -1,0 +1,39 @@
+app/Actions/Push/RevokeAppHandoverAction.php
+  s_4b9dc6ab6b25d3::t_dd536e17543345 16-18,22
+app/Http/Controllers/Privacy/MeasurementChoiceController.php
+  s_4b9dc6ab6b25d3::t_dd536e17543345 11,23-25,32-38,48,52
+resources/js/push.js
+  s_4b9dc6ab6b25d3::t_7b0beb7b92876a 274-281
+  s_4b9dc6ab6b25d3::t_2c648464fa8771 606-607,611,628-629,655,657
+  s_4b9dc6ab6b25d3::t_60bf3fda526285 632-633
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_6438a62488f893 163-169,323-324,346-352
+app/Actions/Push/IssueAppHandoverAction.php
+  s_4b9dc6ab6b25d3::t_dd536e17543345 8,46-47,49
+app/Support/Privacy/MeasurementSwitchNote.php
+  s_4b9dc6ab6b25d3::t_dd536e17543345 1-49
+tests/Feature/Push/PushSubscriptionsFromSiteTest.php
+  s_4b9dc6ab6b25d3::t_1965bbddefd1ef 74-98
+tests/Feature/Push/AppInstallTest.php
+  s_4b9dc6ab6b25d3::t_1965bbddefd1ef 21,353,401-431
+app/Actions/Push/RecordAppOpenAction.php
+  s_4b9dc6ab6b25d3::t_dd536e17543345 9,17-18,26-39
+app/Http/Controllers/Push/PushSubscriptionController.php
+  s_4b9dc6ab6b25d3::t_dd536e17543345 5,16,41-43,55-57,80-89
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7c9898da0c1dcaa4b33501f0e371e8c3831013a7",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
