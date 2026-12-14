@@ -157,9 +157,12 @@ it('fits a person\'s seven counts in the editor, five-digit figures too, in one 
 
             return {
                 rows: tops.map((top) => stats.filter((stat) => Math.round(stat.getBoundingClientRect().top) === top).map((stat) => stat.querySelector('.rg-admin-stat__label').textContent.trim())),
-                // Each figure stays inside its own count, never over the next.
+                // Each figure stays inside its own count, never over the next: its text measured, not its box, which
+                // stretches to the count's width however wide the figure is.
                 fits: stats.every((stat) => {
-                    const value = stat.querySelector('.rg-admin-stat__value').getBoundingClientRect()
+                    const text = document.createRange()
+                    text.selectNodeContents(stat.querySelector('.rg-admin-stat__value'))
+                    const value = text.getBoundingClientRect()
                     const box = stat.getBoundingClientRect()
 
                     return value.left >= box.left - 0.5 && value.right <= box.right + 0.5
