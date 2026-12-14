@@ -350,13 +350,17 @@ never sent to a model:
 
 | Case | Value | For |
 |---|---|---|
-| `PublicContent` | `public_content` | content the project publishes — settings, categories, rating options, static pages |
+| `PublicContent` | `public_content` | content the project publishes or is getting ready to — settings, categories, rating options, static pages, games, a game's draft included |
 | `PublicUserGenerated` | `public_user_generated` | public posts and comments |
 | `PrivateContent` | `private_content` | not public; reserved |
 
 Each provider's registry entry lists the classifications it may receive (`allowed_classifications`). OpenAI lists
 the two public ones; `private_content` sent towards it is refused **before** any request. An entry that lists none
 receives none.
+
+A draft game is `public_content` too, on purpose: Translation Center lists a game from its first draft so it can be
+translated before it is published, and its text is the project's own, written by an administrator who asks for the
+translation. It reaches a provider only when they generate translations, and soon after it is public anyway.
 
 ## Logical batch and provider request
 

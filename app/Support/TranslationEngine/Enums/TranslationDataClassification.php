@@ -12,7 +12,11 @@ namespace App\Support\TranslationEngine\Enums;
  */
 enum TranslationDataClassification: string
 {
-    /** Content the project itself publishes: settings, categories, rating options, static pages. */
+    /**
+     * Content the project itself publishes or is getting ready to: settings, categories, rating options, static pages,
+     * games — a game's draft too, which an administrator has translated before it is published. Written by the
+     * project, never by its visitors.
+     */
     case PublicContent = 'public_content';
 
     /** Content a visitor wrote and the project shows publicly: posts, comments. */
