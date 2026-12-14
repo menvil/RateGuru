@@ -1,0 +1,25 @@
+app/Http/Controllers/App/AppInstallController.php
+  s_4b9dc6ab6b25d3::t_773f46a994d27e 47-48
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_786b023c53e655 431-433,448-450,461-462,464-467
+  s_4b9dc6ab6b25d3::t_c4f07c038d219a 463
+  s_4b9dc6ab6b25d3::t_5005bf5cda9435 333,337
+tests/Feature/Push/AppInstallTest.php
+  s_4b9dc6ab6b25d3::t_fe4e2e99c7c011 77,105,114,177,180,186,189,196,199
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2889af2c336aa2be5197843e8bb974dd284c4da4",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
