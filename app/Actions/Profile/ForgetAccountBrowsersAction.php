@@ -8,6 +8,7 @@ use App\Models\AnalyticsGamePid;
 use App\Models\AnalyticsPerson;
 use App\Models\AnalyticsPid;
 use App\Models\AnalyticsVisit;
+use App\Models\AppOpen;
 use App\Models\EngagementFact;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -160,5 +161,7 @@ final class ForgetAccountBrowsersAction
         PushSubscription::query()->where('visitor_hash', $old)->update(['visitor_hash' => null]);
         // What the browser gathered for Engagement as a guest would go to the next account signing in there: gone.
         EngagementFact::query()->where('owner', EngagementFact::ownerOfBrowser($old))->delete();
+        // The installed app's opens in that browser stay counted, under the new hash.
+        AppOpen::query()->where('owner_key', 'b:'.$old)->update(['owner_key' => 'b:'.$new]);
     }
 }

@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Öppna webbplatsen från hemskärmen och slå på aviseringar där.',
         'done' => 'Klart. Högst en avisering om dagen. Du kan ändra det när som helst under Notiser.',
     ],
+    'install' => [
+        'title' => 'Installera appen',
+        'body' => 'Nya dueller och inlägg ett tryck bort, i helskärm utan webbläsaren i vägen.',
+        'ios_body' => 'Lägg till webbplatsen på hemskärmen så öppnas den med ett tryck, i helskärm, som en app.',
+        'mac_body' => 'Lägg till webbplatsen i Dock: den öppnas med ett tryck i ett eget fönster.',
+        'install' => 'Installera',
+        'ios_open' => 'Öppna sedan webbplatsen från hemskärmen.',
+        'mac_steps' => 'Välj Arkiv och sedan Lägg till i Dock i Safaris menyrad.',
+        'done' => 'Installerad. Du hittar den bland dina appar.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Nya dueller', 'description' => 'När en ny duell dyker upp.'],
         'rematch' => ['title' => 'Revanschmatcher', 'description' => 'När en rival du förlorat mot är redo för revansch.'],

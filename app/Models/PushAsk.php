@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\PushAskMoment;
 use App\Enums\PushAskStep;
 use App\Enums\PushBrowser;
+use App\Enums\PushOffer;
 use App\Enums\PushPlatform;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -16,6 +17,7 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property int $id
  * @property CarbonImmutable $occurred_at
+ * @property PushOffer $offer to turn notifications on, or to install
  * @property PushAskMoment $moment
  * @property PushAskStep $step
  * @property PushPlatform $platform
@@ -35,6 +37,7 @@ class PushAsk extends Model
     {
         return [
             'occurred_at' => 'immutable_datetime',
+            'offer' => PushOffer::class,
             'moment' => PushAskMoment::class,
             'step' => PushAskStep::class,
             'platform' => PushPlatform::class,

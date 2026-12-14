@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Atidaryk svetainę iš pradžios ekrano ir ten įjunk pranešimus.',
         'done' => 'Atlikta. Daugiausia vienas pranešimas per dieną. Nustatymą bet kada pakeisi skiltyje „Pranešimai“.',
     ],
+    'install' => [
+        'title' => 'Įdiek programėlę',
+        'body' => 'Naujos dvikovos ir įrašai – vos vienu bakstelėjimu, per visą ekraną ir be naršyklės.',
+        'ios_body' => 'Pridėk svetainę prie pradžios ekrano: ji atsidarys vienu palietimu, per visą ekraną, kaip programėlė.',
+        'mac_body' => 'Įtrauk svetainę į Dock: atsidarys vienu bakstelėjimu, atskirame lange.',
+        'install' => 'Įdiegti',
+        'ios_open' => 'Tada atidaryk svetainę iš pradžios ekrano.',
+        'mac_steps' => 'Safari meniu juostoje pasirink Failas, tada Įtraukti į Dock.',
+        'done' => 'Įdiegta. Rasi ją tarp savo programėlių.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Naujos dvikovos', 'description' => 'Kai pasirodo nauja dvikova.'],
         'rematch' => ['title' => 'Revanšai', 'description' => 'Kai varžovas, kuriam pralaimėjai, pasiruošęs revanšui.'],

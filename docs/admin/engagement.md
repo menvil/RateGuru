@@ -68,6 +68,15 @@ while. Once it is on:
 - **A new level's moment**: a notice in the bell, and once, over the next page
   they open, a card saying so with the way to their journey. Never for the
   levels a member's first count gives them, nor while Engagement is off.
+- **Medals**: the profile's **Medals** tab shows a member's medals by
+  collection — earned in colour, not yet greyed, a hidden one not earned as a
+  silhouette — and each medal has its own page. A medal earned is told at once,
+  in the bell and over the next page. The medals given without a word — when
+  you switch a medal on and members already earn it, or while Engagement was
+  off — come together in one notice a member a few minutes later, so switching
+  on many medals at launch sends each member one notice, not one per medal.
+- **Your next achievements** on My Guru Journey: the medals the member is
+  closest to, with how far they have come.
 
 ## Signals
 

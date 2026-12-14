@@ -37,4 +37,28 @@
             <dd class="mt-1 text-2xl font-bold text-rg-text" data-testid="journey-games">{{ number_format($gamesPlayed) }}</dd>
         </div>
     </dl>
+
+    <section class="mt-4 rounded-xl border border-rg-border bg-rg-card p-5" aria-labelledby="journey-next" data-testid="journey-next-medals">
+        <h2 id="journey-next" class="text-base font-semibold text-rg-text">{{ __('engagement.medals.next') }}</h2>
+        @if ($next === [])
+            <p class="mt-2 text-sm text-rg-muted">{{ __('engagement.medals.next_none') }}</p>
+        @else
+            <ul class="mt-3 space-y-3">
+                @foreach ($next as $medal)
+                    <li>
+                        <a href="{{ route('medals.show', $medal['key']) }}" wire:navigate class="flex items-center gap-3 rounded-lg p-1 hover:bg-rg-card2">
+                            @include('engagement.medal-art', ['art' => $medal['art'], 'tier' => $medal['tier'], 'size' => 40, 'alt' => $medal['name']])
+                            <div class="min-w-0 flex-1">
+                                <p class="truncate text-sm font-semibold text-rg-text">{{ $medal['name'].($medal['tierName'] !== null ? ' · '.$medal['tierName'] : '') }}</p>
+                                <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-rg-card2" aria-hidden="true">
+                                    <div class="h-full rounded-full bg-rg-accent" style="inline-size: {{ $medal['progress'] }}%"></div>
+                                </div>
+                                <p class="mt-0.5 text-xs text-rg-muted">{{ __('engagement.medals.progress', ['counted' => number_format($medal['counted']), 'needed' => number_format($medal['needed'])]) }}</p>
+                            </div>
+                        </a>
+                    </li>
+                @endforeach
+            </ul>
+        @endif
+    </section>
 </div>

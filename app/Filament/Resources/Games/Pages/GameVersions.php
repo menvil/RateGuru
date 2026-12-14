@@ -4,7 +4,10 @@ namespace App\Filament\Resources\Games\Pages;
 
 use App\Actions\Games\ChangeGameVersionAction;
 use App\Actions\Games\PublishGameVersionAction;
+use App\Actions\Push\TellPlayersAboutDuelAction;
 use App\Enums\GameAudience;
+use App\Enums\PushAudience;
+use App\Enums\PushKind;
 use App\Exceptions\Games\CannotManageGameException;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Filament\Resources\Games\Concerns\InteractsWithGameEditor;
@@ -15,6 +18,8 @@ use App\Models\GameContentSet;
 use App\Models\GameFlow;
 use App\Models\GameFlowStep;
 use App\Models\GameVersion;
+use App\Models\PushCampaign;
+use App\Models\PushMessage;
 use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameFlowFactsQuery;
 use App\Queries\Games\GameTrafficQuery;
@@ -24,9 +29,12 @@ use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\GameFlowValidator;
 use App\Support\Games\Publishing\GamePublishReadiness;
 use App\Support\Games\Publishing\VersionSnapshotBuilder;
+use Carbon\CarbonImmutable;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Locked;
 
 /**
@@ -57,6 +65,9 @@ final class GameVersions extends Page
     public bool $confirmingPublish = false;
 
     public bool $showRetired = false;
+
+    /** Whom "Tell players about a new duel" tells (docs/architecture/push.md, "Duel pushes"). */
+    public string $tellAudience = 'lost';
 
     /**
      * The new version starts from the set and flow the address names — the
@@ -118,6 +129,26 @@ final class GameVersions extends Page
     public function restore(mixed $id): void
     {
         $this->changeVersion($id, 'restore');
+    }
+
+    /** Starts telling players about the version's new rival (docs/architecture/push.md, "Duel pushes"). */
+    public function tellPlayers(mixed $id): void
+    {
+        $version = is_numeric($id) ? GameVersion::query()->where('game_id', $this->gameId)->find((int) $id) : null;
+
+        if ($version === null) {
+            return;
+        }
+
+        try {
+            app(TellPlayersAboutDuelAction::class)->handle($this->admin(), $version, PushAudience::tryFrom($this->tellAudience) ?? PushAudience::Lost, CarbonImmutable::now());
+        } catch (ValidationException $exception) {
+            $this->toast($exception->getMessage(), 'error');
+
+            return;
+        }
+
+        $this->toast('Players will hear about '.$version->label().' at 19:00 in their own time, for '.PushCampaign::DAYS.' days.');
     }
 
     private function changeVersion(mixed $id, string $change): void
@@ -290,6 +321,49 @@ final class GameVersions extends Page
             'retiredCount' => $versions->reject(fn (GameVersion $version): bool => $version->isActive())->count(),
             'trafficUrl' => GameResource::getUrl('traffic', ['record' => $game]),
             'nextLabel' => 'V'.($game->last_version_number + 1),
+            'tellPlayers' => $this->tellPlayersCard($game),
+        ];
+    }
+
+    /**
+     * "Tell players about a new duel" (docs/architecture/push.md, "Duel
+     * pushes"), to those who may manage notifications: the game's running
+     * campaign while there is one, else the newest version in traffic when its
+     * Duel brings a rival players weren't told about. Null when there is
+     * nothing to tell.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function tellPlayersCard(Game $game): ?array
+    {
+        if (! Gate::allows('manage-push-notifications')) {
+            return null;
+        }
+
+        $running = PushCampaign::query()->where('game_id', $game->id)->running(CarbonImmutable::now())->with('version')->latest('id')->first();
+        $told = $running === null ? null : ['version' => $running->version->label(), 'rival' => $running->rival, 'audience' => $running->audience->label(), 'until' => $running->ends_at->format('d M Y, H:i')];
+        $candidate = app(TellPlayersAboutDuelAction::class)->candidate((int) $game->id);
+
+        // A newer version's rival is offered while an earlier one is still being told: telling about it ends that campaign.
+        if ($candidate === null || PushCampaign::query()->where('version_id', $candidate['version']->id)->exists()
+            || ($running !== null && $candidate['version']->number <= $running->version->number)) {
+            return $told === null ? null : ['campaign' => $told];
+        }
+
+        $message = PushMessage::query()->where('kind', PushKind::NewDuel)->first();
+        $fill = ['{game}' => (string) $game->title, '{rival}' => $candidate['rivals'][0]['handle'], '{score}' => ''];
+        $label = $candidate['version']->label();
+
+        return [
+            'campaign' => null,
+            'running' => $told,
+            'versionId' => (int) $candidate['version']->id,
+            'version' => $label,
+            'rivals' => implode(', ', array_column($candidate['rivals'], 'handle')),
+            'audiences' => collect(PushAudience::cases())->mapWithKeys(fn (PushAudience $audience): array => [$audience->value => ['label' => $audience->label(), 'help' => $audience->help()]])->all(),
+            'preview' => ['title' => strtr((string) $message?->title, $fill), 'body' => strtr((string) $message?->body, $fill)],
+            'off' => TellPlayersAboutDuelAction::offReason()
+                ?? ($candidate['reaches'] === [] ? 'Give '.$label.' all of an audience’s traffic first: anyone else might be given another version.' : null),
         ];
     }
 }
