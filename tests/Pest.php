@@ -192,6 +192,8 @@ use App\Support\TranslationEngine\Enums\TranslationDataClassification;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
 use App\Support\TranslationEngine\Exceptions\TranslationProviderException;
 use App\Support\Translations\Generation\ProjectTranslationGenerationPlan;
+use App\Support\Translations\SiteText;
+use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
 use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanImageAnalysisFactory;
@@ -9827,6 +9829,12 @@ function removeCatalogScratchDirectory(TestCase $test): void
     if (isset($test->catalogScratchDirectory)) {
         File::deleteDirectory($test->catalogScratchDirectory);
     }
+}
+
+/** One line of the site's own text in one language, as the catalogs read it now; it has to be there. */
+function siteText(string $key, string $locale): SiteText
+{
+    return app(SiteTextCatalog::class)->find($key, $locale) ?? throw new RuntimeException("No site text [{$key}] in [{$locale}].");
 }
 
 /**

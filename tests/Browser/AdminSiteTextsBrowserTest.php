@@ -223,8 +223,8 @@ it('draws a line\'s email in the drawer, isolated from the panel, the line marke
     $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'area' => 'mail'], false), 1440, 900);
 
     $page->click('[data-key="mail.verify.action"] .rg-admin-translation-row__context');
-    waitForScript($page, "!! document.querySelector('.rg-admin-drawer .rg-admin-site-text__mail, .rg-admin-drawer button')", true);
-    $page->click('.rg-admin-drawer [x-on\\:click="loadMail()"]');
+    waitForScript($page, "!! document.querySelector('.rg-admin-drawer .rg-admin-site-text__mail-load')", true);
+    $page->click('.rg-admin-drawer .rg-admin-site-text__mail-load');
 
     waitForScript($page, "!! document.querySelector('.rg-admin-site-text__mail-frame')", true);
 

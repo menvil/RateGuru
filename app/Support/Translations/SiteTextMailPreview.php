@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Notifications\EmailAddressChangedNotification;
 use App\Notifications\SocialAccountConnectedNotification;
 use App\Notifications\SocialAccountDisconnectedNotification;
-use App\Support\Locale\PluralForms;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Support\Traits\Localizable;
@@ -30,9 +29,10 @@ use Illuminate\Support\Traits\Localizable;
  * kept for an error notice, or one nothing reads any more — is drawn in none.
  *
  * The line is marked by giving the translator, for this one rendering, the
- * language's own line wrapped in two private-use characters, which survive
- * escaping and become <mark> once the email is drawn; the line is given back
- * as it was before anything else is read. A language that lacks the line is
+ * line it holds wrapped in two private-use characters, which survive escaping
+ * and become <mark> once the email is drawn; the line is given back exactly
+ * as it was held before anything else is read, the rendering failing or not.
+ * No line of mail text counts a number, so a line is wrapped whole. A language that lacks the line is
  * drawn as its readers get it — in English — and nothing is marked.
  */
 final class SiteTextMailPreview
@@ -52,9 +52,12 @@ final class SiteTextMailPreview
 
     /**
      * The email the line belongs to, in the language given: its subject and
-     * its HTML, the line marked in either, and whether it was found in them.
+     * its HTML, the line marked in either — the subject in three parts, the
+     * marked one in the middle — and, when the line is marked nowhere, why:
+     * the language lacks it (its readers get the English), or no email shown
+     * here reads it.
      *
-     * @return array{subject: string, html: string, marked: bool}|null
+     * @return array{subject: array{0: string, 1: string, 2: string}, html: string, marked: bool, unmarked: ?string}|null
      */
     public function render(SiteText $text, string $locale): ?array
     {
@@ -63,40 +66,49 @@ final class SiteTextMailPreview
         }
 
         $translator = app('translator');
-        $marks = $text->translation !== null;
+        $translator->load('*', 'mail', $locale);
+        // The line as the translator holds it, given back exactly; none when the language lacks it.
+        $held = $translator->hasForLocale($text->key, $locale) ? $translator->get($text->key, [], $locale, false) : null;
+        $marks = is_string($held);
 
         if ($marks) {
-            $translator->load('*', 'mail', $locale);
-            $translator->addLines([$text->key => self::marked($text->translation)], $locale);
+            $translator->addLines([$text->key => self::START.$held.self::END], $locale);
         }
 
         try {
             [$subject, $html] = $this->withLocale($locale, fn (): array => $this->build($text->key));
         } finally {
             if ($marks) {
-                $translator->addLines([$text->key => $text->translation], $locale);
+                $translator->addLines([$text->key => $held], $locale);
             }
         }
 
         $marked = str_contains($subject.$html, self::START);
         $html = str_replace([self::START, self::END], ['<mark class="rg-mail-preview-mark">', '</mark>'], $html);
+        $parts = preg_split('/['.self::START.self::END.']/u', $subject) ?: [$subject];
 
         return [
-            'subject' => str_replace([self::START, self::END], '', $subject),
-            // The email keeps its own look; only the mark is added to it.
-            'html' => str_contains($html, '</head>') ? str_replace('</head>', self::MARK_STYLE.'</head>', $html) : self::MARK_STYLE.$html,
+            'subject' => count($parts) === 3 ? [$parts[0], $parts[1], $parts[2]] : [str_replace([self::START, self::END], '', $subject), '', ''],
+            'html' => self::framed($html),
             'marked' => $marked,
+            'unmarked' => $marked ? null : ($marks ? 'unused' : 'missing'),
         ];
     }
 
-    /** A line with each form's text wrapped, its conditions kept outside, so Laravel still chooses by them. */
-    private static function marked(string $line): string
+    /**
+     * The email as the frame shows it, keeping its own look: the mark's style
+     * added, and every link opened away from the frame — which the frame's
+     * sandbox then refuses, so nothing in the preview leads anywhere.
+     */
+    private static function framed(string $html): string
     {
-        return implode('|', array_map(function (string $form): string {
-            $condition = PluralForms::condition($form);
+        $head = self::MARK_STYLE.'<base target="_blank">';
 
-            return $condition.self::START.substr($form, strlen($condition)).self::END;
-        }, explode('|', $line)));
+        return match (true) {
+            str_contains($html, '</head>') => str_replace('</head>', $head.'</head>', $html),
+            (bool) preg_match('/<body[^>]*>/i', $html) => (string) preg_replace('/<body[^>]*>/i', '$0'.$head, $html, 1),
+            default => $head.$html,
+        };
     }
 
     /** @return array{0: string, 1: string} the subject and the HTML of the email the key belongs to */
@@ -114,8 +126,8 @@ final class SiteTextMailPreview
         $message = match (true) {
             $unconfirmed => (new VerifyEmail)->toMail($reader),
             str_starts_with($key, 'mail.email_changed.') => (new EmailAddressChangedNotification('alex.new@example.com'))->toMail($reader),
-            str_starts_with($key, 'mail.social.disconnected.') => (new SocialAccountDisconnectedNotification(SocialProvider::Google, 'alex@gmail.com'))->toMail($reader),
-            str_starts_with($key, 'mail.social.') => (new SocialAccountConnectedNotification(SocialProvider::Google, 'alex@gmail.com'))->toMail($reader),
+            str_starts_with($key, 'mail.social.disconnected.') => (new SocialAccountDisconnectedNotification(SocialProvider::Google, 'alex.morgan@example.com'))->toMail($reader),
+            str_starts_with($key, 'mail.social.') => (new SocialAccountConnectedNotification(SocialProvider::Google, 'alex.morgan@example.com'))->toMail($reader),
             default => (new ResetPassword('preview'))->toMail($reader),
         };
 

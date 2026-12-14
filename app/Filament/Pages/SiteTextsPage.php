@@ -127,7 +127,7 @@ final class SiteTextsPage extends Page
      * as drawing an email is more than the drawer needs to open. Null for a
      * key, a language or a line that has none.
      *
-     * @return array{subject: string, html: string, marked: bool}|null
+     * @return array{subject: array{0: string, 1: string, 2: string}, html: string, marked: bool, unmarked: ?string}|null
      */
     #[Renderless]
     public function mailPreview(mixed $key = null, mixed $locale = null): ?array

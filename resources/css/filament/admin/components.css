@@ -10891,6 +10891,13 @@
         line-height: var(--rg-admin-leading-body);
     }
 
+    .rg-admin-site-text__mail-mark {
+        background: var(--rg-admin-amber-50);
+        outline: 1px solid var(--rg-admin-orange-500);
+        color: inherit;
+        border-radius: 2px;
+    }
+
     .rg-admin-site-text__mail-label {
         font-size: var(--rg-admin-text-overline);
         letter-spacing: var(--rg-admin-tracking-overline);

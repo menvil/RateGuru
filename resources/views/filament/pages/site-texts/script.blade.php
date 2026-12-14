@@ -256,7 +256,15 @@
 
                     // The drawer may have moved on to another line meanwhile.
                     if (this.context?.key === key) {
-                        mail ? this.mail = mail : this.toast('This email could not be drawn. Reload the page and try again.', 'error')
+                        if (! mail) {
+                            this.toast('This email could not be drawn. Reload the page and try again.', 'error')
+
+                            return
+                        }
+
+                        this.mail = mail
+                        // The button that had focus is gone: the preview it drew takes it.
+                        this.$nextTick(() => document.getElementById('rg-admin-site-texts-mail-subject')?.focus())
                     }
                 } catch {
                     this.toast('The email was not drawn: the server did not answer. Try again.', 'error')

@@ -8,6 +8,7 @@ use App\Support\Translations\SiteTextMailPreview;
 use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Queue;
 
 /**
  * An email that carries a line of the site's own text, drawn in one language
@@ -20,28 +21,26 @@ beforeEach(function () {
 
 afterEach(fn () => removeCatalogScratchDirectory($this));
 
-function mailLine(string $key, string $locale): SiteText
-{
-    return app(SiteTextCatalog::class)->find($key, $locale);
-}
-
 it('draws the email a line belongs to in the language, the line marked where it stands', function () {
-    $preview = app(SiteTextMailPreview::class)->render(mailLine('mail.verify.action', 'bg'), 'bg');
+    $preview = app(SiteTextMailPreview::class)->render(siteText('mail.verify.action', 'bg'), 'bg');
     $action = trans('mail.verify.action', [], 'bg');
 
     expect($preview['marked'])->toBeTrue()
-        ->and($preview['subject'])->toBe(trans('mail.verify.subject', [], 'bg'))
+        ->and(implode('', $preview['subject']))->toBe(trans('mail.verify.subject', [], 'bg'))
+        ->and($preview['subject'][1])->toBe('')
+        // Its links open nowhere: away from the frame, which its sandbox refuses.
+        ->and($preview['html'])->toContain('<base target="_blank">')
         ->and($preview['html'])->toContain('<mark class="rg-mail-preview-mark">'.e($action).'</mark>')
         ->and($preview['html'])->toContain('.rg-mail-preview-mark{')
         ->and($preview['html'])->toContain(e(trans('mail.verify.line', [], 'bg')));
 });
 
 it('marks a subject line in the subject, and gives the line back as it was', function () {
-    $preview = app(SiteTextMailPreview::class)->render(mailLine('mail.reset.subject', 'uk'), 'uk');
+    $preview = app(SiteTextMailPreview::class)->render(siteText('mail.reset.subject', 'uk'), 'uk');
 
     expect($preview['marked'])->toBeTrue()
-        ->and($preview['subject'])->toBe(trans('mail.reset.subject', [], 'uk'))
-        ->and($preview['subject'])->not->toContain("\u{E000}")
+        ->and($preview['subject'])->toBe(['', trans('mail.reset.subject', [], 'uk'), ''])
+        ->and(implode('', $preview['subject']))->not->toContain("\u{E000}")
         // Nothing else reads the marked line afterwards, nor the language the email was drawn in.
         ->and(trans('mail.reset.subject', [], 'uk'))->not->toContain("\u{E000}")
         ->and(app()->getLocale())->toBe('en');
@@ -60,19 +59,22 @@ it('draws each line of mail text in the email that reads it', function () {
     expect($missing)->toBe(['mail.error_greeting', 'mail.contact.body']);
 });
 
-it('sends nothing and writes nothing while drawing an email', function () {
+it('sends, queues and writes nothing while drawing every email', function () {
     Mail::fake();
     Notification::fake();
+    Queue::fake();
 
-    app(SiteTextMailPreview::class)->render(mailLine('mail.email_changed.line', 'bg'), 'bg');
-    app(SiteTextMailPreview::class)->render(mailLine('mail.contact.heading', 'bg'), 'bg');
+    foreach (['mail.verify.action', 'mail.reset.action', 'mail.email_changed.line', 'mail.contact.heading', 'mail.social.connected.subject', 'mail.social.disconnected.subject'] as $key) {
+        app(SiteTextMailPreview::class)->render(siteText($key, 'bg'), 'bg');
+    }
 
     Mail::assertNothingOutgoing();
     Notification::assertNothingSent();
+    Queue::assertNothingPushed();
     expect(User::query()->count())->toBe(0);
 });
 
-it('draws a line a language lacks as its readers get it, in English, marking nothing', function () {
+it('marks nothing for a line the language lacks, and says why', function () {
     app()->instance(TranslationCatalogInspector::class, catalogFixture([
         'en' => ['mail' => require lang_path('en/mail.php')],
         'bg' => ['mail' => array_diff_key(require lang_path('bg/mail.php'), ['verify' => true])],
@@ -80,11 +82,18 @@ it('draws a line a language lacks as its readers get it, in English, marking not
 
     $text = app(SiteTextCatalog::class)->find('mail.verify.action', 'bg');
 
+    app('translator')->load('*', 'mail', 'bg');
+    app('translator')->addLines(['mail.verify.action' => null], 'bg');
+
+    $preview = app(SiteTextMailPreview::class)->render($text, 'bg');
+
     expect($text->isMissing())->toBeTrue()
-        ->and(app(SiteTextMailPreview::class)->render($text, 'bg')['marked'])->toBeFalse();
+        ->and($preview['marked'])->toBeFalse()
+        ->and($preview['unmarked'])->toBe('missing')
+        ->and(app(SiteTextMailPreview::class)->render(siteText('mail.error_greeting', 'bg'), 'bg')['unmarked'])->toBe('unused');
 });
 
 it('draws no email for a line that is not mail text', function () {
-    expect(app(SiteTextMailPreview::class)->render(mailLine('ui.nav.hot', 'bg') ?? new SiteText('ui.nav.hot', 'ui', 'Hot', 'Популярни'), 'bg'))->toBeNull()
+    expect(app(SiteTextMailPreview::class)->render(siteText('ui.nav.hot', 'bg') ?? new SiteText('ui.nav.hot', 'ui', 'Hot', 'Популярни'), 'bg'))->toBeNull()
         ->and(app(SiteTextMailPreview::class)->supports('ui.nav.hot'))->toBeFalse();
 });

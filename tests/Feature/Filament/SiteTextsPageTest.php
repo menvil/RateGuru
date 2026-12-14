@@ -69,10 +69,12 @@ it('is for administrators and translators, as the rest of Translation Center is'
 
 it('stops answering an administrator who loses the role', function () {
     $page = siteTexts('bg');
+    $mail = siteTexts('bg');
 
     auth()->user()->update(['role' => UserRole::Moderator]);
 
     $page->call('context', 'ui.nav.hot', 'bg')->assertForbidden();
+    $mail->call('mailPreview', 'mail.verify.action', 'bg')->assertForbidden();
 });
 
 it('draws the screen in Admin v2 and writes nothing: no field is bound to Livewire', function () {

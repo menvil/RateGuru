@@ -5,7 +5,6 @@ use App\Exceptions\Translations\CannotReviewSiteTextException;
 use App\Models\SiteTextReview;
 use App\Models\User;
 use App\Support\Translations\SiteText;
-use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\SiteTextReviewStatus;
 use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Carbon;
@@ -27,17 +26,12 @@ function reviewCatalogs(string $bulgarian = 'Популярни', string $englis
     ]));
 }
 
-function reviewedLine(string $locale = 'bg', string $key = 'ui.nav.hot'): SiteText
-{
-    return app(SiteTextCatalog::class)->find($key, $locale);
-}
-
 it('records who checked a line, on the English and the text the page showed', function () {
     reviewCatalogs();
     $translator = User::factory()->translator()->create();
     Carbon::setTestNow('2026-12-15 10:00:00');
 
-    $review = app(MarkSiteTextReviewedAction::class)->handle($translator, 'ui.nav.hot', 'bg', reviewedLine()->fingerprint());
+    $review = app(MarkSiteTextReviewedAction::class)->handle($translator, 'ui.nav.hot', 'bg', siteText('ui.nav.hot', 'bg')->fingerprint());
 
     expect($review->only(['locale', 'key', 'english', 'translation', 'reviewed_by']))->toBe(['locale' => 'bg', 'key' => 'ui.nav.hot', 'english' => 'Hot', 'translation' => 'Популярни', 'reviewed_by' => $translator->id])
         ->and($review->reviewed_at->toDateTimeString())->toBe('2026-12-15 10:00:00')
@@ -49,8 +43,8 @@ it('keeps one check of a line, the latest, whoever makes it', function () {
     $first = User::factory()->translator()->create();
     $second = User::factory()->admin()->create();
 
-    app(MarkSiteTextReviewedAction::class)->handle($first, 'ui.nav.hot', 'bg', reviewedLine()->fingerprint());
-    app(MarkSiteTextReviewedAction::class)->handle($second, 'ui.nav.hot', 'bg', reviewedLine()->fingerprint());
+    app(MarkSiteTextReviewedAction::class)->handle($first, 'ui.nav.hot', 'bg', siteText('ui.nav.hot', 'bg')->fingerprint());
+    app(MarkSiteTextReviewedAction::class)->handle($second, 'ui.nav.hot', 'bg', siteText('ui.nav.hot', 'bg')->fingerprint());
 
     expect(SiteTextReview::query()->where('locale', 'bg')->where('key', 'ui.nav.hot')->pluck('reviewed_by')->all())->toBe([$second->id]);
 });
@@ -59,7 +53,7 @@ it('refuses a check from anyone who does not translate', function (string $role)
     reviewCatalogs();
     $user = User::factory()->{$role}()->create();
 
-    expect(fn () => app(MarkSiteTextReviewedAction::class)->handle($user, 'ui.nav.hot', 'bg', reviewedLine()->fingerprint()))
+    expect(fn () => app(MarkSiteTextReviewedAction::class)->handle($user, 'ui.nav.hot', 'bg', siteText('ui.nav.hot', 'bg')->fingerprint()))
         ->toThrow(CannotReviewSiteTextException::class, 'You may not check translations.');
 
     expect(SiteTextReview::query()->count())->toBe(0);
