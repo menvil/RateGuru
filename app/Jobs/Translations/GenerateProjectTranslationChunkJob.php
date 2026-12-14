@@ -51,7 +51,7 @@ use Throwable;
  *
  * Before sending, it checks that nothing it was planned on has changed:
  *
- *  - whoever started the batch may still manage project settings;
+ *  - whoever started the batch may still translate (TranslationPolicy);
  *  - the configured provider and its limits are the ones planned for;
  *  - each item is still in the catalog, still has English, still has the
  *    English it was planned from (by fingerprint), and is still missing or

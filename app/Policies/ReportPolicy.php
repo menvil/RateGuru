@@ -14,7 +14,7 @@ class ReportPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isStaff();
+        return $user->isStaff() && $user->canAccessPrivilegedPanel();
     }
 
     public function resolve(User $user, Report $report): bool

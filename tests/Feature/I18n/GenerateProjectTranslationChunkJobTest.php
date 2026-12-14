@@ -263,7 +263,7 @@ it('skips, without sending, an item whose English was cleared since', function (
         ->toMatchArray(['status' => 'skipped', 'issue' => 'nothing_to_translate']);
 });
 
-it('sends nothing once whoever started it may no longer manage project settings', function (Closure $revoke) {
+it('sends nothing once whoever started it may no longer translate', function (Closure $revoke) {
     $provider = useScriptedTranslationProvider(ScriptedTranslationProvider::translating());
     $batch = startTranslationGeneration($this->admin, $this->target)['batch'];
 

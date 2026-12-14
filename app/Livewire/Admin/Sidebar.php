@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Filament\Support\AdminShellNavigation;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -41,7 +42,7 @@ final class Sidebar extends Component
             'account' => $this->account(),
             'logoutUrl' => filament()->getLogoutUrl(),
             // It searches posts, comments and people, none of which a translator may open.
-            'hasGlobalSearch' => filament()->isGlobalSearchEnabled() && (filament()->auth()->user()?->isStaff() ?? false),
+            'hasGlobalSearch' => filament()->isGlobalSearchEnabled() && Gate::allows('moderate-content'),
         ]);
     }
 

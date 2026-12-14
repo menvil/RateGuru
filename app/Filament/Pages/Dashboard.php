@@ -6,6 +6,7 @@ use App\Filament\Pages\Concerns\HasModerationDashboardWidgets;
 use App\Filament\Support\AdminNavigationGroup;
 use Filament\Pages\Dashboard as BaseDashboard;
 use Filament\Support\Enums\Width;
+use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
 class Dashboard extends BaseDashboard
@@ -30,14 +31,14 @@ class Dashboard extends BaseDashboard
      */
     public function mount(): void
     {
-        if (! (auth()->user()?->isStaff() ?? false)) {
+        if (! Gate::allows('moderate-content')) {
             abort(redirect(TranslationCenterPage::getUrl()));
         }
     }
 
     public static function shouldRegisterNavigation(): bool
     {
-        return auth()->user()?->isStaff() ?? false;
+        return Gate::allows('moderate-content');
     }
 
     public function getTitle(): string

@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Pages\Concerns\HasModerationDashboardWidgets;
 use App\Filament\Support\AdminNavigationGroup;
 use Filament\Pages\Page;
+use Illuminate\Support\Facades\Gate;
 use UnitEnum;
 
 class ModerationDashboard extends Page
@@ -26,6 +27,6 @@ class ModerationDashboard extends Page
     /** The moderation figures are staff's: a translator, let into the panel to translate, is refused. */
     public static function canAccess(): bool
     {
-        return auth()->user()?->isStaff() ?? false;
+        return Gate::allows('moderate-content');
     }
 }

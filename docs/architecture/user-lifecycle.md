@@ -42,9 +42,11 @@ project's content and asks the AI as an administrator does; the English it
 translates from, and Translation AI's settings, stay the administrator's.
 The panel opens on Translation Center for it, since it has no dashboard.
 
-A Translator is not staff: it moderates nothing and takes part in the
-community as a member does. An administrator gives the role, and takes it
-back, in the user editor.
+A Translator is not staff: it moderates nothing. Like staff and a Persona it
+is one of the project's own accounts, not a member's: what counts members —
+levels, medals and their facts, the retention and journey analytics, a paid
+visit's activation — leaves it out, as it leaves them out. An administrator
+gives the role, and takes it back, in the user editor.
 
 ### Persona
 

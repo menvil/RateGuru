@@ -11,8 +11,9 @@ namespace App\Enums;
  * (User::canSignIn()). It is not staff.
  *
  * A Translator administers one thing: translations, in Translation Center,
- * in every language. It takes part in the community as a member does and
- * moderates nothing, so it is not staff either.
+ * in every language. It moderates nothing, so it is not staff; like staff and
+ * a Persona it is an account of the project's own, not a member's, so what
+ * counts members — levels, medals, analytics — does not count it.
  */
 enum UserRole: string
 {

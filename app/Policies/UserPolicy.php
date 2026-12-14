@@ -15,7 +15,7 @@ class UserPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isStaff();
+        return $user->isStaff() && $user->canAccessPrivilegedPanel();
     }
 
     public function manage(User $actor, User $target): bool

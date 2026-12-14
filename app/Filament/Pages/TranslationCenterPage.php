@@ -125,13 +125,13 @@ final class TranslationCenterPage extends Page
     }
 
     /**
-     * Where a unit's English is changed, for whoever may change it: its own
-     * editor is an administrator's, so a translator, who translates the
-     * English and never rewrites it, is given none.
+     * Where a unit's English is changed, for whoever may open that editor:
+     * an administrator; a translator, who translates the English and never
+     * rewrites it, is given none.
      */
     private static function sourceUrl(ProjectTranslationUnit $unit): ?string
     {
-        return Gate::allows('manage-project-settings') ? TranslationSourceEditor::url($unit) : null;
+        return TranslationSourceEditor::canOpen($unit) ? TranslationSourceEditor::url($unit) : null;
     }
 
     /** The navigation item stays this one on the second list, the site's own text (SiteTextsPage). */

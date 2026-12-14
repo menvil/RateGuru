@@ -5,12 +5,13 @@ use App\Enums\UserRole;
 it('contains expected user roles', function () {
     expect(UserRole::User->value)->toBe('user');
     expect(UserRole::Persona->value)->toBe('persona');
+    expect(UserRole::Translator->value)->toBe('translator');
     expect(UserRole::Moderator->value)->toBe('moderator');
     expect(UserRole::Admin->value)->toBe('admin');
 });
 
-it('has exactly four roles, in order', function () {
-    expect(UserRole::cases())->toBe([UserRole::User, UserRole::Persona, UserRole::Moderator, UserRole::Admin]);
+it('has exactly five roles, in order', function () {
+    expect(UserRole::cases())->toBe([UserRole::User, UserRole::Persona, UserRole::Translator, UserRole::Moderator, UserRole::Admin]);
 });
 
 it('labels every role', function (UserRole $role, string $label) {
@@ -18,6 +19,7 @@ it('labels every role', function (UserRole $role, string $label) {
 })->with([
     'user' => [UserRole::User, 'User'],
     'persona' => [UserRole::Persona, 'Persona'],
+    'translator' => [UserRole::Translator, 'Translator'],
     'moderator' => [UserRole::Moderator, 'Moderator'],
     'admin' => [UserRole::Admin, 'Admin'],
 ]);
@@ -31,6 +33,7 @@ it('counts only administrators and moderators as staff', function (UserRole $rol
 })->with([
     'user' => [UserRole::User, false],
     'persona' => [UserRole::Persona, false],
+    'translator' => [UserRole::Translator, false],
     'moderator' => [UserRole::Moderator, true],
     'admin' => [UserRole::Admin, true],
 ]);

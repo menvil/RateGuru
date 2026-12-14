@@ -15,7 +15,7 @@ class CommentPolicy
      */
     public function viewAny(User $user): bool
     {
-        return $user->isStaff();
+        return $user->isStaff() && $user->canAccessPrivilegedPanel();
     }
 
     public function delete(User $user, Comment $comment): bool
