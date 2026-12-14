@@ -4,6 +4,7 @@ namespace App\Jobs\Engagement;
 
 use App\Actions\Engagement\AwardMedalsAction;
 use App\Enums\UserRole;
+use App\Exceptions\Engagement\MedalHistoryNotAskedException;
 use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
@@ -14,7 +15,6 @@ use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
-use RuntimeException;
 
 /**
  * A medal just switched on, given to the members whose history already earns
@@ -52,8 +52,9 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
     /**
      * Asks for a medal's history from the first member, once what asks commits: a run asked for before stops.
      *
-     * @throws RuntimeException where the cache kept the run only in part, or not at all: the run would take itself for
-     *                          one replaced and give nothing, so none is sent, and saving the medal again asks anew
+     * @throws MedalHistoryNotAskedException where the cache kept the run only in part, or not at all: the run would take
+     *                                       itself for one replaced and give nothing, so none is sent, and saving the
+     *                                       medal again asks anew
      */
     public static function start(int $medalId): void
     {
@@ -62,9 +63,18 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
             $asked = Cache::forever(self::ASKED_KEY.$medalId, $run);
             $running = Cache::put(self::RUN_KEY.$medalId, $run, self::RUN_HELD_FOR);
 
-            if (! $asked || ! $running) {
-                throw new RuntimeException("The history of medal {$medalId} was not asked for: the cache did not keep its run.");
+            if ($asked && $running) {
+                return;
             }
+
+            // Kept in part: no run under way is named any more. Where only this run is kept as under way, the run asked
+            // for before goes on, and writes itself back at its next batch; where only this one is kept as asked for,
+            // the one before stops at its next batch, and nothing runs. Either way the medal's rule is not kept quiet.
+            if ($asked || $running) {
+                Cache::forget(self::RUN_KEY.$medalId);
+            }
+
+            throw MedalHistoryNotAskedException::forMedal($medalId);
         });
         self::dispatch($medalId, 0, $run)->afterCommit();
     }

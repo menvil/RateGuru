@@ -199,6 +199,20 @@ it('switches a medal on, giving it from history in the background, and keeps one
     editMedal('sharp-eye')->set('data.status', 'active')->dispatch('save-engagement-medal')->assertHasErrors(['data.status']);
 });
 
+it('keeps a medal saved whose history could not be asked for, opens it at its new key, and says to save it again', function () {
+    Bus::fake([AwardMedalFromHistoryJob::class]);
+    cacheLosingWrites('forever');
+
+    editMedal('game-on')->set('data.key', 'game-on-now')->set('data.status', 'active')->dispatch('save-engagement-medal')
+        ->assertHasNoErrors()
+        ->assertSet('saved.status', 'active')
+        ->assertDispatched('rg-admin-toast', message: 'Saved Game On, but the members who already earn it could not be given it. Save it again to give it to them.', tone: 'error')
+        ->assertRedirect(EngagementMedalPage::getUrl(['medal' => 'game-on-now']));
+
+    Bus::assertNotDispatched(AwardMedalFromHistoryJob::class);
+    expect(EngagementMedal::query()->where('key', 'game-on-now')->sole()->status)->toBe('active');
+});
+
 it('keeps the key and how it is given of a medal members have', function () {
     $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
     EngagementMedalAward::query()->create(['user_id' => User::factory()->create()->id, 'medal_id' => $medal->id, 'source' => 'rule', 'awarded_at' => now()]);

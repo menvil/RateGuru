@@ -7,6 +7,7 @@ use App\Actions\Engagement\ManageMedalsAction;
 use App\Actions\Engagement\SaveEngagementMedalAction;
 use App\Enums\EngagementSignal;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Exceptions\Engagement\MedalHistoryNotAskedException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementCollection;
 use App\Models\EngagementFact;
@@ -18,7 +19,6 @@ use App\Models\User;
 use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
-use Illuminate\Cache\ArrayStore;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -276,35 +276,32 @@ it('stops a history run asked for before at its next batch, the one asked for si
     expect(EngagementMedalAward::query()->sole()->source)->toBe(EngagementMedalAward::FROM_HISTORY);
 });
 
-it('sends no history run the cache did not keep, and says so to whoever asked', function (string $write) {
+it('sends no history run the cache kept only in part, never taking one as under way that is not, and says so to whoever asked', function (string $write, bool $earlierGoesOn) {
     $medal = voterMedal();
     Bus::fake();
-    // A store that loses one write without a word, as a file or memcached store can.
-    $store = new class($write) extends ArrayStore
-    {
-        public function __construct(private readonly string $loses)
-        {
-            parent::__construct();
-        }
+    $store = cacheLosingWrites(null);
 
-        public function put($key, $value, $seconds)
-        {
-            return $this->loses !== 'put' && parent::put($key, $value, $seconds);
-        }
+    // A run asked for before, still under way; then one asked for again that the cache keeps only in part.
+    AwardMedalFromHistoryJob::start($medal->id);
+    $earlier = Bus::dispatched(AwardMedalFromHistoryJob::class)->sole();
+    $store->loses = $write;
 
-        public function forever($key, $value)
-        {
-            return $this->loses !== 'forever' && parent::put($key, $value, 0);
-        }
-    };
-    Cache::extend('losing', fn () => Cache::repository($store));
-    config(['cache.stores.losing' => ['driver' => 'losing']]);
-    Cache::setDefaultDriver('losing');
+    expect(fn () => AwardMedalFromHistoryJob::start($medal->id))->toThrow(MedalHistoryNotAskedException::class);
 
-    expect(fn () => AwardMedalFromHistoryJob::start($medal->id))->toThrow(RuntimeException::class);
+    // Nothing sent, and no run taken as under way: the medal's rule tells a member at once meanwhile.
+    Bus::assertDispatchedTimes(AwardMedalFromHistoryJob::class, 1);
+    expect(AwardMedalFromHistoryJob::running($medal->id))->toBeFalse();
 
-    Bus::assertNotDispatched(AwardMedalFromHistoryJob::class);
-})->with(['the run last asked for' => 'forever', 'the run under way' => 'put']);
+    // The run before goes on where the new one was not kept as asked for, and stops where it was.
+    $store->loses = null;
+    votes($this->member, 2);
+    $earlier->handle(app(AwardMedalsAction::class));
+
+    expect(EngagementMedalAward::query()->exists())->toBe($earlierGoesOn);
+})->with([
+    'the run last asked for' => ['forever', true],
+    'the run under way' => ['put', false],
+]);
 
 it('never lets a history run that was replaced go on, even once the run that replaced it is over', function () {
     $medal = voterMedal();

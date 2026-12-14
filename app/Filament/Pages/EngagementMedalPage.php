@@ -6,6 +6,7 @@ use App\Actions\Engagement\SaveEngagementMedalAction;
 use App\Actions\Engagement\SetMedalArtAction;
 use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Exceptions\Engagement\MedalHistoryNotAskedException;
 use App\Filament\Pages\Concerns\ChangesEngagement;
 use App\Filament\Support\ContentTranslationStatus;
 use App\Livewire\Admin\EngagementConditionEditor;
@@ -225,6 +226,7 @@ final class EngagementMedalPage extends Page
         $this->data['description'] = trim((string) ($this->data['description'] ?? ''));
         $validated = $this->validate(...$this->validation())['data'];
         $medal = EngagementMedal::query()->find($this->medalId) ?? abort(404);
+        $notAsked = false;
 
         try {
             $saved = app(SaveEngagementMedalAction::class)->handle($this->engagementAdmin(), $medal, [
@@ -246,11 +248,18 @@ final class EngagementMedalPage extends Page
             $this->refused($exception);
 
             return;
+        } catch (MedalHistoryNotAskedException) {
+            // Saved, but its history not asked for: shown as saved, and said so, as a save again asks anew.
+            $saved = EngagementMedal::query()->findOrFail($this->medalId);
+            $notAsked = true;
         }
 
         $keyChanged = $saved->key !== $this->saved['key'];
         $this->data = $this->saved = self::draft($saved);
-        $this->dispatch('rg-admin-toast', message: "Saved {$saved->name}.".($saved->status === EngagementMedal::ACTIVE ? ' Members who already earn it get it in the background.' : ''), tone: 'success');
+        [$message, $tone] = $notAsked
+            ? ["Saved {$saved->name}, but the members who already earn it could not be given it. Save it again to give it to them.", 'error']
+            : ["Saved {$saved->name}.".($saved->status === EngagementMedal::ACTIVE ? ' Members who already earn it get it in the background.' : ''), 'success'];
+        $this->dispatch('rg-admin-toast', message: $message, tone: $tone);
 
         if ($keyChanged) {
             // Its address is its key.

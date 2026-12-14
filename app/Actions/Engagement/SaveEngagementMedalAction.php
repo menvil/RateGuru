@@ -6,6 +6,7 @@ use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
 use App\Enums\EngagementCount;
 use App\Enums\EngagementFilter;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Exceptions\Engagement\MedalHistoryNotAskedException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementCollection;
 use App\Models\EngagementMedal;
@@ -49,6 +50,8 @@ final class SaveEngagementMedalAction
 
     /**
      * @param  array{name: string, key: string, description: string|null, collection: string|null, type: string, repeat: string|null, xp: int, hidden: bool, from: string|null, to: string|null, status: string, condition: array<string, mixed>|null, tiers: list<array{threshold: int, xp: int}>}  $data
+     *
+     * @throws MedalHistoryNotAskedException once saved, where an active medal's history could not be asked for
      */
     public function handle(User $admin, EngagementMedal $medal, array $data): EngagementMedal
     {

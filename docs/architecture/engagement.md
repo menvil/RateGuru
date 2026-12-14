@@ -344,8 +344,9 @@ happens after, unless an administrator takes it back by hand.
   with those.
 - **Editing** (`SaveEngagementMedalAction`, from Engagement → Medals): a medal members have keeps its key and how it
   is given. Every save of an active one gives it from history in the background, so a save that changed nothing asks
-  again where asking failed before; nobody loses a medal. One whose condition reads a signal not recorded yet stays a
-  draft.
+  again where asking failed before — a save whose run the cache could not keep stays saved and says to save again,
+  no run sent and none taken as under way; nobody loses a medal. One whose condition reads a signal not recorded yet
+  stays a draft.
 - **By hand:** an administrator can give a member a medal, or a tier of one — a repeated one in the member's own
   week or month — and take one back, each with why, five characters at least. Never to staff, a Persona or a
   deleted account. Taken back, its fact goes and its XP with it, and its condition never gives it again.
