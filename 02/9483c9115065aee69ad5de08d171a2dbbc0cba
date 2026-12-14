@@ -1,0 +1,56 @@
+app/Actions/Engagement/AwardMedalsAction.php
+  s_b888557d4d545d::t_f1492b25395c18 172-184
+app/Livewire/Engagement/MedalPage.php
+  s_b888557d4d545d::t_1344646f86467c 8,40,42-44,58
+  s_b888557d4d545d::t_f2618d79b0aca9 51
+app/Actions/Engagement/TellMedalSummariesAction.php
+  s_b888557d4d545d::t_f1492b25395c18 78
+resources/views/livewire/profile/profile-page.blade.php
+  s_b888557d4d545d::t_65ba1d107c5b05 248
+tests/Feature/I18n/ProjectTranslationCatalogTest.php
+  s_b888557d4d545d::t_e62cc452d25f0c 201-222
+resources/views/filament/pages/engagement-medal/general.blade.php
+  s_b888557d4d545d::t_82e72a699b1f95 44,47-53
+  s_b888557d4d545d::t_6a2bafa869e410 62-71
+app/Notifications/MedalsSummaryNotification.php
+  s_b888557d4d545d::t_f1492b25395c18 17-18,31-34,36
+app/Notifications/MedalEarnedNotification.php
+  s_b888557d4d545d::t_f1492b25395c18 16-17,32-33
+tests/Feature/Filament/EngagementMedalsPageTest.php
+  s_b888557d4d545d::t_686ff133bbc9f9 131-139
+app/Queries/Engagement/EngagementMedalAwardsQuery.php
+  s_b888557d4d545d::t_1344646f86467c 7,11,64-82
+tests/Feature/Engagement/SiteMedalsTest.php
+  s_b888557d4d545d::t_00e2354f08b8fd 133,137,234,239,241
+  s_b888557d4d545d::t_c46555d136176c 11,23,126-132,134-136,138-152,230-233,235-238,240,242-300,323-349
+app/Livewire/Notifications/NotificationBell.php
+  s_b888557d4d545d::t_8cf7567394e311 5,44-54
+app/Actions/Engagement/ManageMedalsAction.php
+  s_b888557d4d545d::t_379bb2314f77c1 17,143,149-186
+resources/views/engagement/medal-art.blade.php
+  s_b888557d4d545d::t_65ba1d107c5b05 4-6,10,14
+app/Actions/Engagement/ClaimEngagementMomentAction.php
+  s_b888557d4d545d::t_379bb2314f77c1 5,13,59-64,66,76-77,80-94
+app/Jobs/Engagement/AwardMedalFromHistoryJob.php
+  s_b888557d4d545d::t_33e76e133c250b 12,49,53-66,106-114,117-122,133-134,136-141
+resources/views/livewire/engagement/medal-page.blade.php
+  s_b888557d4d545d::t_1344646f86467c 46,48-50
+docs/architecture/engagement.md
+  s_b888557d4d545d::t_52381984b579df 251-257
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "029483c9115065aee69ad5de08d171a2dbbc0cba",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
