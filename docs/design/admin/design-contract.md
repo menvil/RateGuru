@@ -1796,8 +1796,12 @@ opened. Messages: Preview in — FRM-11 over every installed language (`?preview
 push in the order of its priority, numbered, each with Send it, its English title and text with their limits, Save,
 a preview of the notification in the chosen language with example values (and a line when it would go in English),
 how many languages it is translated into with the first missing ones, and a link to Translation Center's Push
-Notifications. Asking: When to ask — a checkbox per moment, the days of quiet after Not now (1 to 90) and Save — then
-the window's four texts in English, read only. Every change answers with a toast; a refused one (no keys, a stale save,
+Notifications. Asking: When to ask — a checkbox per moment, the days of quiet after Not now (1 to 90) and Save; Installing
+the app — FRM-08 Off, Test and On for who is offered the app, a checkbox per kind of device (Android, iPhone and iPad,
+computers) and Save — then the window's four texts in English, read only. A game's Versions tab carries Tell players
+about a new duel (`docs/architecture/push.md`, "Duel pushes") for those who may manage notifications: FRM-09 for whom
+it tells, the push's English preview, a warning while it can't be sent, and Tell players — or, while a campaign runs,
+which version and rival it tells about, to whom and until when. Every change answers with a toast; a refused one (no keys, a stale save,
 too many tests) names why.
 
 ## Engagement

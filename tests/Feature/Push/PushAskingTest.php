@@ -48,7 +48,7 @@ it('counts each step of an ask by moment and device, and nothing about who', fun
         ->and($ask->step)->toBe(PushAskStep::HowTo)
         ->and($ask->platform)->toBe(PushPlatform::Ios)
         ->and($ask->browser)->toBe(PushBrowser::Safari)
-        ->and(array_keys($ask->getAttributes()))->toBe(['id', 'occurred_at', 'moment', 'step', 'platform', 'browser']);
+        ->and(array_keys($ask->getAttributes()))->toEqualCanonicalizing(['id', 'occurred_at', 'offer', 'moment', 'step', 'platform', 'browser']);
 
     $this->postJson('/push/asks', ['moment' => 'page-load', 'step' => 'shown'])->assertUnprocessable();
 });

@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Siteyi Ana Ekranından aç ve bildirimleri oradan etkinleştir.',
         'done' => 'Tamam. Günde en fazla bir bildirim alırsın; bunu istediğin zaman Bildirimler bölümünden değiştirebilirsin.',
     ],
+    'install' => [
+        'title' => 'Uygulamayı yükle',
+        'body' => 'Yeni düellolar ve gönderiler tek dokunuş uzağında; tam ekranda, tarayıcı arayüzü olmadan.',
+        'ios_body' => 'Siteyi Ana Ekranına ekle: tek dokunuşla uygulama gibi tam ekran açılır.',
+        'mac_body' => 'Siteyi Dock\'a ekle: tek dokunuşla kendi penceresinde açılır.',
+        'install' => 'Yükle',
+        'ios_open' => 'Ardından siteyi Ana Ekranından aç.',
+        'mac_steps' => 'Safari menü çubuğunda Dosya\'yı, ardından Dock\'a Ekle\'yi seç.',
+        'done' => 'Yüklendi. Uygulamalarının arasında bulabilirsin.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Yeni düellolar', 'description' => 'Yeni bir düello başladığında.'],
         'rematch' => ['title' => 'Rövanşlar', 'description' => 'Yenildiğin bir rakip rövanşa hazır olduğunda.'],

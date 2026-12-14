@@ -4,6 +4,7 @@ namespace App\Http\Requests\Push;
 
 use App\Enums\PushAskMoment;
 use App\Enums\PushAskStep;
+use App\Enums\PushOffer;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,6 +20,7 @@ final class RecordPushAskRequest extends FormRequest
     public function rules(): array
     {
         return [
+            'offer' => ['sometimes', Rule::enum(PushOffer::class)],
             'moment' => ['required', Rule::enum(PushAskMoment::class)],
             'step' => ['required', Rule::enum(PushAskStep::class)],
         ];

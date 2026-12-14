@@ -29,6 +29,22 @@
     </div>
 </x-admin.ui.card>
 
+<x-admin.ui.card title="Installing the app" description="The site offered as an app at the same good moments, never beside the window above: Chrome’s and Edge’s own Install, and how to add the site in Safari. Never to someone who has the app. An iPhone that is asked about notifications is asked to add the site there instead." data-testid="push-installing">
+    <div class="rg-admin-push__fields">
+        <x-admin.ui.segmented label="Who is offered the app" :options="$modes" :value="$installMode" wire:model="installMode" />
+        @foreach ($installChoices as $platform)
+            <x-admin.ui.checkbox
+                id="rg-admin-install-platform-{{ $platform->value }}"
+                :label="$platform->label().' — '.$platform->help()"
+                wire:model="installPlatforms.{{ $platform->value }}"
+            />
+        @endforeach
+        <div class="rg-admin-push__actions">
+            <x-admin.ui.button variant="primary" icon="save" wire:click="saveInstalling" wire:loading.attr="disabled">Save</x-admin.ui.button>
+        </div>
+    </div>
+</x-admin.ui.card>
+
 <x-admin.ui.card title="The window’s texts" description="Part of the site’s interface, like its buttons: shipped translated into every installed language with the code, not edited here.">
     <div class="rg-admin-push__fields">
         @foreach ($askTexts as $variant => $when)

@@ -238,6 +238,8 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('push-subscription', fn (Request $request): Limit => Limit::perMinute(30)->by('address:'.$request->ip()));
         // What became of an ask: a few per page at most, many pages behind one carrier's address.
         RateLimiter::for('push-ask', fn (Request $request): Limit => Limit::perMinute(120)->by('address:'.$request->ip()));
+        // What the site's script says and asks about installing it: a few calls a visit (docs/architecture/push.md, "Installing the app").
+        RateLimiter::for('app-install', fn (Request $request): Limit => Limit::perMinute(30)->by('address:'.$request->ip()));
 
         // A component drawn on the feed, a post or a profile keeps that
         // page's guest check on every later request it makes.

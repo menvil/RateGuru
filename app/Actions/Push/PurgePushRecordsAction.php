@@ -2,12 +2,17 @@
 
 namespace App\Actions\Push;
 
+use App\Models\AppHandover;
+use App\Models\AppOpen;
 use App\Models\PushAsk;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Web push's records past their keeping (docs/architecture/push.md,
- * "Retention"): the counts of asks after 400 days.
+ * "Retention"): the counts of asks and the app's daily opens after 400
+ * days, hand-over codes a day after they ran out.
  */
 final class PurgePushRecordsAction
 {
@@ -16,11 +21,23 @@ final class PurgePushRecordsAction
     /** @return int the rows deleted */
     public function handle(CarbonImmutable $now): int
     {
+        return self::inBatches(PushAsk::query()->where('occurred_at', '<', $now->subDays(self::KEEP_DAYS)))
+            + self::inBatches(AppOpen::query()->where('day', '<', $now->subDays(self::KEEP_DAYS)->toDateString()))
+            + self::inBatches(AppHandover::query()->where('expires_at', '<', $now->subDay()));
+    }
+
+    /**
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
+     */
+    private static function inBatches(Builder $query): int
+    {
         $deleted = 0;
 
         do {
-            $ids = PushAsk::query()->where('occurred_at', '<', $now->subDays(self::KEEP_DAYS))->orderBy('id')->limit(1000)->pluck('id')->all();
-            $deleted += $ids === [] ? 0 : PushAsk::query()->whereKey($ids)->delete();
+            $ids = (clone $query)->orderBy('id')->limit(1000)->pluck('id')->all();
+            $deleted += $ids === [] ? 0 : $query->getModel()->newQuery()->whereKey($ids)->delete();
         } while ($ids !== []);
 
         return $deleted;

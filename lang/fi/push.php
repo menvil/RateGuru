@@ -38,6 +38,16 @@ return [
         'ios_open' => 'Avaa sivusto Koti-valikosta ja ota ilmoitukset käyttöön siellä.',
         'done' => 'Valmis. Enintään yksi ilmoitus päivässä. Voit muuttaa tätä milloin tahansa Ilmoitukset-kohdasta.',
     ],
+    'install' => [
+        'title' => 'Asenna sovellus',
+        'body' => 'Uudet duelit ja postaukset yhden napautuksen päässä – koko näytöllä ilman selainta.',
+        'ios_body' => 'Lisää sivusto Koti-valikkoon: se avautuu yhdellä napautuksella koko näytön tilassa, kuin sovellus.',
+        'mac_body' => 'Lisää sivusto Dockiin: se avautuu yhdellä napautuksella omaan ikkunaansa.',
+        'install' => 'Asenna',
+        'ios_open' => 'Avaa sitten sivusto Koti-valikosta.',
+        'mac_steps' => 'Valitse Safarin valikkoriviltä Arkisto ja sitten Lisää Dockiin.',
+        'done' => 'Asennettu. Löydät sen sovellustesi joukosta.',
+    ],
     'kinds' => [
         'new_duel' => ['title' => 'Uusia kaksintaisteluja', 'description' => 'Kun uusi kaksintaistelu on pelattavissa.'],
         'rematch' => ['title' => 'Uusintaottelut', 'description' => 'Kun vastustaja, jolle hävisit, on valmis uusintaotteluun.'],

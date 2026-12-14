@@ -6,6 +6,7 @@ use App\Http\Middleware\AttachVisitorLogContext;
 use App\Http\Middleware\CaptureTrafficArrival;
 use App\Http\Middleware\EnsureAccountIsNotTombstoned;
 use App\Http\Middleware\EnsureSessionGenerationIsCurrent;
+use App\Http\Middleware\ReceiveAppHandover;
 use App\Http\Middleware\RecordAccountReturn;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrackMemberVisit;
@@ -27,8 +28,11 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
-        // What service workers tell the site about pushes: no session, no cookie, no visit (routes/push.php).
-        then: fn () => Route::group([], __DIR__.'/../routes/push.php'),
+        // What service workers tell the site about pushes, and the web manifest: no session, no cookie, no visit.
+        then: function (): void {
+            Route::group([], __DIR__.'/../routes/push.php');
+            Route::group([], __DIR__.'/../routes/manifest.php');
+        },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // That the visitor dismissed the cookie notice, written by the page's own script, which cannot encrypt it.
@@ -45,6 +49,8 @@ return Application::configure(basePath: dirname(__DIR__))
             // Accept-Language survive, so resolving first is the difference
             // between the visitor's language and the project default.
             SetLocale::class,
+            // An iPhone's Home Screen app starting with Safari's place: on to the same address without the code.
+            ReceiveAppHandover::class,
             EnsureAccountIsNotTombstoned::class,
             EnsureSessionGenerationIsCurrent::class,
             // Last, so the user and the locale it adds to the log context
