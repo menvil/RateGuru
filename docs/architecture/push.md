@@ -168,7 +168,12 @@ subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
   written the browser down, and forgets it again: one of the two always sees
   the other. The switch (`SwitchMeasurementAction`) and each such look hold
   the browser's switch lock, so a look made before the switch went back on
-  can't forget what was written after it. The installed app's opens and its
+  can't forget what was written after it. Each holds it for a few
+  statements; one that still can't take it after waiting longer than a lock
+  left behind lasts fails rather than go on unguarded — the switch before the
+  browser's cookies change. An app open is said recorded only once it is
+  there: one the switch forgot by being turned off and on meanwhile is told
+  again. The installed app's opens and its
   hand-over codes are guarded the same way. An account's opens are not
   forgotten with a browser's measurement, so one told with the cookies from
   before the switch is the same as one told a moment before it. On a turn of the switch the page says seen again, and trusts

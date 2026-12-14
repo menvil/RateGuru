@@ -46,33 +46,30 @@ final class MeasurementSwitchNote
         return self::measuring($browserHash) === false;
     }
 
+    /** How long a lock outlives a request that died holding it. */
+    private const int LOCK_SECONDS = 10;
+
+    /** How long a request waits for it: longer than a lock left behind can last. */
+    private const int WAIT_SECONDS = 30;
+
     /**
      * Runs $then while no turn of this browser's switch can come between: the
      * switch, and every look at its note that forgets the browser again, hold
      * the same lock — so a look made before the switch went back on can't
      * forget what was written after. Each holds it for a few statements; one
-     * that waited out the lock's time goes on without it.
+     * that still can't take it after the wait fails rather than go on
+     * unguarded.
      *
      * @template T
      *
      * @param  Closure(): T  $then
      * @return T
+     *
+     * @throws LockTimeoutException
      */
     public static function holding(string $browserHash, Closure $then): mixed
     {
-        $lock = Cache::lock(self::key($browserHash).':lock', 10);
-
-        try {
-            $lock->block(10);
-        } catch (LockTimeoutException) {
-            return $then();
-        }
-
-        try {
-            return $then();
-        } finally {
-            $lock->release();
-        }
+        return Cache::lock(self::key($browserHash).':lock', self::LOCK_SECONDS)->block(self::WAIT_SECONDS, $then);
     }
 
     private static function key(string $browserHash): string

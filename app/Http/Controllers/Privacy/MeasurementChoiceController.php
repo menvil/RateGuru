@@ -29,12 +29,14 @@ final class MeasurementChoiceController extends Controller
     {
         $measuring = $request->safe()->boolean('measuring');
 
+        // The server's side first: a switch that can't be turned there fails before the browser's cookies change.
+        $switch->handle($visitors->browserHash(), $measuring, $request->session(), CarbonImmutable::now());
+
         Cookie::queue($measuring
             ? Cookie::forget(MeasurementChoice::MEASUREMENT_COOKIE)
             : Cookie::make(MeasurementChoice::MEASUREMENT_COOKIE, 'off', MeasurementChoice::LIFETIME_MINUTES, httpOnly: true, sameSite: 'lax'));
 
         $visitors->keepFor($measuring);
-        $switch->handle($visitors->browserHash(), $measuring, $request->session(), CarbonImmutable::now());
 
         return response()->noContent();
     }

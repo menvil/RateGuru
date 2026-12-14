@@ -29,7 +29,12 @@ final class RecordAppOpenAction
             $this->record('b:'.$browserHash, $platform, $now);
 
             // Told with the cookies from before the browser turned measurement off: forgotten again, as the switch did.
-            return ! app(ForgetPushBrowserAction::class)->ifTurnedOff($browserHash);
+            if (app(ForgetPushBrowserAction::class)->ifTurnedOff($browserHash)) {
+                return false;
+            }
+
+            // A switch turned off and on again meanwhile forgot it: the page tells it again.
+            return AppOpen::query()->where('owner_key', 'b:'.$browserHash)->where('day', $now->toDateString())->where('platform', $platform->value)->exists();
         }
 
         // The account's lock, which deleting it holds while its opens go: an open told meanwhile finds it gone.

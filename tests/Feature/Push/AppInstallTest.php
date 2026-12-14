@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Privacy\SwitchMeasurementAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Actions\Push\ForgetPushBrowserAction;
 use App\Actions\Push\IssueAppHandoverAction;
@@ -20,6 +21,8 @@ use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Privacy\MeasurementChoice;
 use App\Support\Privacy\MeasurementSwitchNote;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\Lock;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -473,4 +476,36 @@ it('forgets a browser only under its switch lock, from the switch and from a lat
     expect(app(ForgetPushBrowserAction::class)->ifTurnedOff($hash))->toBeTrue()
         ->and($held)->toHaveCount(4)
         ->and(array_unique($held))->toBe([true]);
+});
+
+it('says an open was not recorded when the switch turned off and on again forgot it meanwhile', function () {
+    $hash = hash('sha256', INSTALL_BROWSER);
+    $turned = false;
+
+    // Right after this request writes its open, the browser turns measurement off and on again in another tab.
+    DB::listen(function (QueryExecuted $query) use ($hash, &$turned): void {
+        if (! $turned && preg_match('/^insert\W+(?:(?:or\W+)?ignore\W+)?(?:into\W+)?app_opens\b/i', $query->sql) === 1) {
+            $turned = true;
+            app(SwitchMeasurementAction::class)->handle($hash, false, app('session.store'), CarbonImmutable::now());
+            app(SwitchMeasurementAction::class)->handle($hash, true, app('session.store'), CarbonImmutable::now());
+        }
+    });
+
+    expect(app(RecordAppOpenAction::class)->handle(null, $hash, InstallPlatform::Iphone, CarbonImmutable::now()))->toBeFalse()
+        ->and($turned)->toBeTrue()
+        ->and(AppOpen::query()->exists())->toBeFalse();
+});
+
+it('turns no switch and changes no cookie while the browser\'s switch lock can\'t be taken', function () {
+    $this->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+    AppOpen::query()->insert(['day' => '2026-12-12', 'owner_key' => 'b:'.hash('sha256', INSTALL_BROWSER), 'platform' => 'ios', 'created_at' => now()]);
+    $held = Mockery::mock(Lock::class);
+    $held->shouldReceive('block')->andThrow(new LockTimeoutException);
+    Cache::partialMock()->shouldReceive('lock')->with(Mockery::pattern('/^measurement-switch:/'), Mockery::any())->andReturn($held);
+
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => false])
+        ->assertServerError()
+        ->assertCookieMissing(MeasurementChoice::MEASUREMENT_COOKIE);
+
+    expect(AppOpen::query()->count())->toBe(1);
 });
