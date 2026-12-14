@@ -213,8 +213,7 @@ final class CaptureTrafficArrival
     {
         $opened = $request->hasSession() ? $request->session()->get(OpenPushController::SESSION_KEY) : null;
 
-        // Two minutes is the redirects from the open to the page, never a later visit of the same session.
-        if (is_array($opened) && ! isset($opened['arrived']) && is_int($opened['at'] ?? null) && $opened['at'] >= CarbonImmutable::now()->getTimestamp() - 120) {
+        if (is_array($opened) && ! isset($opened['arrived']) && is_int($opened['at'] ?? null) && $opened['at'] >= CarbonImmutable::now()->getTimestamp() - OpenPushController::MARK_SECONDS) {
             $this->pushMark = $opened;
 
             return ['channel' => TrafficChannel::Push, 'origin' => is_string($opened['kind'] ?? null) ? $opened['kind'] : null];

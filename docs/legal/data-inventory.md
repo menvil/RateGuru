@@ -18,6 +18,8 @@ one, the line says so.
 | Send postbacks (`postbacks_enabled`) | off | as Record visits |
 | Record what visitors see and do (`presence_enabled`) | off | `database/migrations/2026_11_28_100200_add_presence_to_traffic_visits_and_settings.php` |
 | Games (`feature_flags.allow_games`) | off | `app/Support/Settings/ProjectSettingsManager.php` |
+| Notifications (`push_settings.mode`) | off | `database/migrations/2026_12_10_120000_create_push_tables.php` |
+| Offer to install the app (`push_settings.install_mode`) | off | `database/migrations/2026_12_12_150000_add_installing_to_push_settings_and_create_app_tables.php` |
 | Keep IP addresses (`feature_flags.keep_ip_addresses`) | off | as Games |
 | Registration screening (`registration.screening_mode`) | `report` | `config/registration.php` |
 | Cloudflare Turnstile | on with both keys set | `config/services.php` |
@@ -185,6 +187,45 @@ one, the line says so.
 - **PopAds and ExoClick APIs**: the account's key, and spend, impressions,
   campaigns and block lists. No visitor data.
 
+## Notifications and the installed app
+
+`docs/architecture/push.md`; nothing is kept while both switches are off.
+
+- **A browser's notifications** (`push_subscriptions`, only once the visitor
+  turned them on in the browser's own question): the push service's address
+  (encrypted, with its hash), the browser's public key and auth secret (to
+  encrypt each push), the member it is tied to while signed in, the browser
+  hash while measurement is on, the language, time zone, kind of device and
+  browser, whether it is the installed app, the kinds turned off and a pause,
+  the run of pushes left unopened, and when it was last seen and last sent
+  to. Kept while it works; ended when the visitor turns it off, the push
+  service says it is gone or the browser replaces it, and deleted 400 days
+  after it ended (`push:purge`) — at once with the account.
+- **Pushes** (`push_deliveries`, 400 days): the subscription, the person they
+  were for (member ID or browser hash), their day, kind, title, text, the
+  path they open, language, status, tries, the push service's answer and
+  when they were queued, sent, shown and opened. Deleted with the account.
+- **Asking** (`push_asks`, 400 days): each step of the site's window and of
+  the offer to install — shown, accepted, the browser's answer — with the
+  moment, kind of device and browser family. No member or browser.
+- **The installed app's opens** (`app_opens`, 400 days): the day, the member
+  ID or browser hash and the kind of device — one row a day. Not kept with
+  measurement off, and deleted when it is turned off; deleted or re-hashed
+  with the account as the other tables are.
+- **Hand-over codes** (`app_handovers`): on an iPhone, iPad or Mac, a
+  one-time code the page asks for while Safari shows how to add the site,
+  its hash kept with the browser's visitor token, measurement and cookie
+  notice choices and language, encrypted, the token's hash and the kind of
+  device. It lives 30 minutes, works once in the Home Screen app's first
+  start, and is deleted a day after it ran out — or at once when the
+  browser's measurement switch changes. Never the session or a sign-in.
+- **The measurement switch's note** (cache, five minutes): which way the
+  Cookies page switch last went, under the browser hash, so a request sent
+  with the cookies from before it can't write the browser back into
+  subscriptions, app opens or hand-over codes.
+- **New duel campaigns** (`push_campaigns`): the game, version, rival and
+  audience an administrator chose, and who chose it. No visitor data.
+
 ## Security
 
 - **Registration screening** (`app/Actions/Auth/ScreenRegistrationAction.php`):
@@ -219,6 +260,11 @@ one, the line says so.
 | `rg_game_visitor` | game versions, visits and attribution (above) | 1 year; the session once measurement is off | first, HttpOnly, encrypted |
 | `rg_cookie_notice` | the home page's note about cookies was closed | 1 year | first, written by the page's script |
 | `rg_measurement` | measurement turned off on the Cookies page | 1 year | first, HttpOnly, encrypted |
+| localStorage `rg.push.seen` | the day the browser last told the site its notifications still work | persistent | first, only with notifications on |
+| localStorage `rg.push.first-day`, `rg.push.quiet-until`, `rg.install.quiet-until` | the first visit's day, and until when the notifications window and the offer to install stay quiet after being closed | persistent | first, only while the site asks or offers |
+| sessionStorage `rg.push.votes` | votes cast in the tab, for the moment to ask | until the tab closes | first, only while the site asks |
+| localStorage `rg.app.installed`, `rg.app.opened` | the site is installed as an app here, and the day the app last said it was opened | persistent | first, only while the site offers to install |
+| Service worker `/sw.js` and its cache `rg-push` | shows notifications; the cache holds only a subscription renewal waiting to be told to the site, never a page | as the browser keeps them | first, registered when notifications are turned on |
 | localStorage `rateguru.theme.preference` | light, dark or system theme | persistent | first |
 | localStorage `filament:*` | the admin panel's own layout (staff) | persistent | first |
 | Cloudflare Turnstile | on the sign-up forms, when configured | Cloudflare's | third |
@@ -248,6 +294,11 @@ visits, and the Cookies page has the switch.
 - **Google, Facebook** (sign-in; Google's sign-in script while its own button
   is on), **Cloudflare** (Turnstile), **ad networks** (postbacks, APIs) as
   above.
+- **Push services** — Google (Firebase Cloud Messaging), Mozilla, Apple and
+  Microsoft, whichever the visitor's browser uses — only for a browser that
+  turned notifications on: each push goes to the address the browser gave,
+  encrypted end to end (RFC 8291), so the service sees when and to which
+  browser, never the text.
 - **Downloads only**, no visitor data sent: the IP databases (npm, jsDelivr,
   DB-IP), the network lists (GitHub, Apple), the disposable-domain list.
 - **Backblaze B2** (backups): the database, uploaded media and `.env`; 30 days

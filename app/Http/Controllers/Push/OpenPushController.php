@@ -19,6 +19,9 @@ final class OpenPushController extends Controller
 {
     public const string SESSION_KEY = 'push.opened';
 
+    /** How long the mark waits for the page the push leads to: the redirects on the way, never a later visit of the session. */
+    public const int MARK_SECONDS = 120;
+
     public function __invoke(Request $request, int $delivery, MarkPushOpenedAction $mark): RedirectResponse
     {
         $opened = $mark->handle($delivery);

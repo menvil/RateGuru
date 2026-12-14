@@ -99,15 +99,17 @@ final class PushStatsQuery
     }
 
     /**
-     * The installed app's opens since a day, by kind of device: the days a
-     * person opened it, and the people.
+     * The installed app's opens since a moment, by kind of device: the days a
+     * person opened it, and the people. An open is kept by its day alone, so
+     * the days counted are the ones after the moment's own: the last 7 days
+     * are 7 days, as the asks and pushes beside them are.
      *
      * @return array<string, array{opens: int, people: int}>
      */
     public function appOpens(CarbonImmutable $since): array
     {
         $found = [];
-        $rows = AppOpen::query()->where('day', '>=', $since->toDateString())
+        $rows = AppOpen::query()->where('day', '>', $since->toDateString())
             ->selectRaw('platform, count(*) as opens, count(distinct owner_key) as people')
             ->groupBy('platform')
             ->get();

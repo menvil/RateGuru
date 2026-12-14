@@ -23,8 +23,12 @@ final class ResumeRematchController extends Controller
         $userId = $request->user()?->getAuthIdentifier();
         $game = $resume->handle($attempt, $request->hasValidRelativeSignature(), is_numeric($userId) ? (int) $userId : null, (new GameVisitorResolver($request))->browserHash(), $request->session(), CarbonImmutable::now());
 
-        // A sign-in takes longer than the notification's mark waits: it waits from now.
-        if ($game !== null && $game['signIn'] && is_array($mark = $request->session()->get(OpenPushController::SESSION_KEY)) && ! isset($mark['arrived'])) {
+        // A sign-in takes longer than the notification's mark waits: a mark still waiting waits from now. One left
+        // over from an earlier open, never spent, stays out of time.
+        $mark = $request->session()->get(OpenPushController::SESSION_KEY);
+        $waiting = is_array($mark) && ! isset($mark['arrived']) && is_int($mark['at'] ?? null) && $mark['at'] >= CarbonImmutable::now()->getTimestamp() - OpenPushController::MARK_SECONDS;
+
+        if ($game !== null && $game['signIn'] && $waiting) {
             $request->session()->put(OpenPushController::SESSION_KEY, [...$mark, 'at' => CarbonImmutable::now()->getTimestamp() + 600]);
         }
 

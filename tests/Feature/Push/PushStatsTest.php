@@ -6,6 +6,7 @@ use App\Enums\TrafficChannel;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Http\Controllers\Push\OpenPushController;
 use App\Models\AppOpen;
+use App\Models\GameAttempt;
 use App\Models\ProjectSettings;
 use App\Models\PushAsk;
 use App\Models\PushDelivery;
@@ -15,6 +16,7 @@ use App\Queries\Push\PushStatsQuery;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
 
 /*
@@ -66,6 +68,25 @@ it('keeps a notification\'s mark through a redirect for the page after, and read
         ->and(arrivalOn('/about?source=app')['channel'] ?? null)->not->toBe('app');
 });
 
+it('gives a notification\'s mark ten minutes more when its rematch link asks a member to sign in, never a mark left over', function () {
+    // The mark's time is read against the clock: one that moved on a second during the request would miss it.
+    $this->freezeTime();
+    $attempt = GameAttempt::factory()->create(['user_id' => User::factory()->create()->id, 'visitor_hash' => null]);
+    $link = URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false);
+
+    session()->put(OpenPushController::SESSION_KEY, ['delivery' => 1, 'kind' => 'rematch', 'at' => now()->getTimestamp()]);
+    $this->get($link)->assertRedirect('/login');
+
+    expect(session(OpenPushController::SESSION_KEY)['at'])->toBe(now()->getTimestamp() + 600);
+
+    // A mark an earlier open left unspent, out of time by now, stays out of time.
+    $stale = ['delivery' => 2, 'kind' => 'come_back', 'at' => now()->subMinutes(5)->getTimestamp()];
+    session()->put(OpenPushController::SESSION_KEY, $stale);
+    $this->get($link)->assertRedirect('/login');
+
+    expect(session(OpenPushController::SESSION_KEY))->toBe($stale);
+});
+
 it('names the two channels as sources of their own in Analytics', function () {
     expect(AnalyticsSource::keyFor(TrafficChannel::Push, null, null))->toBe('push')
         ->and(AnalyticsSource::keyFor(TrafficChannel::App, null, 'example.com'))->toBe('app')
@@ -102,7 +123,9 @@ it('counts subscribers, asks, pushes and the app\'s opens for the days chosen', 
         ->and($stats->asks($since)['push']['result'])->toEqualCanonicalizing(['accepted' => 1, 'allowed' => 1, 'shown' => 2])
         ->and($stats->asks($since)['install']['visit']['shown'])->toBe(1)
         ->and($stats->pushes($since))->toBe(['rematch' => ['queued' => 3, 'waiting' => 0, 'sent' => 2, 'shown' => 2, 'opened' => 1, 'dropped' => 1]])
-        ->and($stats->appOpens($since))->toBe(['ios' => ['opens' => 2, 'people' => 1]]);
+        ->and($stats->appOpens($since))->toBe(['ios' => ['opens' => 2, 'people' => 1]])
+        // The last day is today's alone: an open is kept by its day.
+        ->and($stats->appOpens($now->subDay()))->toBe(['ios' => ['opens' => 1, 'people' => 1]]);
 
     $this->actingAs(User::factory()->admin()->create());
 
