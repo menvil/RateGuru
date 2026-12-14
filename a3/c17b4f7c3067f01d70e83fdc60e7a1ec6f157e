@@ -1,0 +1,44 @@
+app/Support/Media/MediaAssetCreator.php
+  s_1f43f39fbe0537::t_cb80352f3dc762 14,60-88,93-94,99,101,103-106,116-117
+app/Jobs/ImportVideoAssetJob.php
+  s_1f43f39fbe0537::t_458aae0f7ea136 140,143-144,149-150,152,155-156,159,82,85-86
+  s_1f43f39fbe0537::t_13adf74805d682 148,81
+app/Livewire/Feed/UploadPostForm.php
+  s_1f43f39fbe0537::t_32bbefa6055626 16
+  s_1f43f39fbe0537::t_e896f27c7d5044 23-25,68-73,98,241-248,255,271-277,325,333-339
+  s_1f43f39fbe0537::t_db6c01c3d140ea 264-270,253,187,195
+  s_1f43f39fbe0537::t_49de9ab3bbd845 323
+  s_1f43f39fbe0537::t_ca24f0c0bc325a 36,135,229,249-250,254,188,190,206
+  s_1f43f39fbe0537::t_9f120ee4c92af2 40,251-252
+tests/Pest.php
+  s_1f43f39fbe0537::t_87584ca9066b70 121
+  s_1f43f39fbe0537::t_6c2768a7c1986e 169
+  s_1f43f39fbe0537::t_c7d2895034cb1b 199,1487,1489
+  s_1f43f39fbe0537::t_ccbb225e48c363 1380-1398
+  s_1f43f39fbe0537::t_c2e99564fa153a 1423-1467,9143,9157,1401,1404
+  s_1f43f39fbe0537::t_c2507124d5afd4 1469-1486,1488,1490-1502,9147,9149,9159,9170-9171,9173-9174,1406,1408,1420-1421
+tests/Feature/Import/VideoImportTest.php
+  s_1f43f39fbe0537::t_13adf74805d682 151-152,158,163,169,175,180-181,192,194,199-200,203-204,207,210-211,215,218,221-222,228,230,232,235,238
+app/Support/Media/VideoUploadStorer.php
+  s_1f43f39fbe0537::t_2838bce472ae54 1-16,18-33,37-46,58-59,62-71,87-91,93-103,36,74,84
+  s_1f43f39fbe0537::t_3560c7d933ab72 34-35
+docs/architecture/media.md
+  s_1f43f39fbe0537::t_87584ca9066b70 432-486
+  s_1f43f39fbe0537::t_c1d428b8c73df1 487-516,526-534,1075,1082,1090,1092,1101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a3c17b4f7c3067f01d70e83fdc60e7a1ec6f157e",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

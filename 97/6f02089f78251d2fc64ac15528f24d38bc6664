@@ -1,0 +1,21 @@
+config/media.php
+  s_1f43f39fbe0537::t_cb80352f3dc762 20
+  s_1f43f39fbe0537::t_f53f6b3bbe7ccc 40-43,161-164
+  ai_agent 21-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "976f02089f78251d2fc64ac15528f24d38bc6664",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
