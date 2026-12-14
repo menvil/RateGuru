@@ -16,7 +16,6 @@ use App\Http\Controllers\Push\PushSubscriptionController;
 use App\Http\Controllers\Push\RecordPushAskController;
 use App\Http\Controllers\Push\ResumeRematchController;
 use App\Http\Controllers\Sharing\SharePostController;
-use App\Http\Controllers\SiteManifestController;
 use App\Http\Controllers\StaticPageController;
 use App\Http\Controllers\SubmitContactMessageController;
 use App\Http\Controllers\Traffic\VisitSignalController;
@@ -46,9 +45,6 @@ Route::post('/locale', ChangeLocaleController::class)->name('locale.change')->mi
 // browser, by the limiter of the same name (AppServiceProvider).
 Route::post('/visit/signal', VisitSignalController::class)->name('traffic.signal')->middleware('throttle:traffic-signal');
 
-// Named from the project's settings, so not a static file in public/.
-Route::get('/site.webmanifest', SiteManifestController::class)->name('site-manifest');
-
 // Where opening a push leads first (docs/architecture/push.md, "Receipts"):
 // signed with the push's own address, outside the guest-viewing check, so a
 // push always opens.
@@ -63,6 +59,7 @@ Route::get('/push/open/{delivery}', OpenPushController::class)
 Route::middleware('throttle:app-install')->group(function () {
     Route::get('/app/installed', [AppInstallController::class, 'installed'])->name('app.installed');
     Route::post('/app/handover', [AppInstallController::class, 'handover'])->name('app.handover');
+    Route::post('/app/handover/take', [AppInstallController::class, 'take'])->name('app.handover.take');
     Route::post('/app/opens', [AppInstallController::class, 'opened'])->name('app.opens');
 });
 

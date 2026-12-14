@@ -4,16 +4,20 @@ namespace App\Http\Controllers\App;
 
 use App\Actions\Push\IssueAppHandoverAction;
 use App\Actions\Push\RecordAppOpenAction;
+use App\Actions\Push\RedeemAppHandoverAction;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Push\AppPlatformRequest;
+use App\Http\Requests\Push\TakeAppHandoverRequest;
 use App\Models\User;
 use App\Queries\Push\AppInstallQuery;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Privacy\MeasurementChoice;
 use App\Support\Push\AppHandoverCode;
+use App\Support\Push\AppHandoverCookies;
 use App\Support\Push\AppHandoverPayload;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 
@@ -21,7 +25,8 @@ use Illuminate\Http\Response;
  * What the site's script says and asks about installing it
  * (docs/architecture/push.md, "Installing the app"): whether this person has
  * the app, a hand-over code for the Home Screen app Safari is about to add,
- * and that the installed app opened.
+ * the code handed in by that app on its first start, and that the installed
+ * app opened.
  */
 final class AppInstallController extends Controller
 {
@@ -44,6 +49,24 @@ final class AppInstallController extends Controller
         }
 
         return response()->json(['code' => $code]);
+    }
+
+    /**
+     * The Home Screen app's first start hands its code in, from the page
+     * `ReceiveAppHandover` drew: it takes Safari's place — the visitor token
+     * its games and waiting votes are kept by, the cookie choices and the
+     * language — never the session or a sign-in, and only in a browser with
+     * no visitor token of its own, on the kind of Apple device the code was
+     * made on. A code that is spent, out of time, unknown or for another kind
+     * of device only goes on without it.
+     */
+    public function take(TakeAppHandoverRequest $request, RedeemAppHandoverAction $redeem): RedirectResponse
+    {
+        $onward = redirect(route('feed', ['source' => 'app'], false));
+        $code = $request->code();
+        $payload = $code === null ? null : $redeem->handle($code, AppHandoverCode::deviceFamily($request->userAgent()), CarbonImmutable::now());
+
+        return $payload === null ? $onward : AppHandoverCookies::onto($onward, $request, $payload);
     }
 
     public function opened(AppPlatformRequest $request, RecordAppOpenAction $record): Response

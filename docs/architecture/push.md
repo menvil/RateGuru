@@ -276,7 +276,9 @@ site in a tab.
 **The manifest** (`SiteManifestController`) names the app `id` and `scope`
 `/` and starts it on the feed with `source=app`. It is never cached, and the
 page asks for it with its credentials, so an address behind a password
-installs too.
+installs too. It is served without a session (`routes/manifest.php`): asked
+for after every page, it would otherwise pass for the page the person was
+last on, where a form's errors lead back to.
 
 **The offer** (`layouts/partials/app-install.blade.php`, `rgAppInstall` in
 `resources/js/push.js`) comes at the asking window's good moments, and only
@@ -332,11 +334,15 @@ a hand-over code (`POST /app/handover`, `IssueAppHandoverAction`):
 The session keeps the code for its half hour, so every page the browser draws
 meanwhile names the manifest with it, and the page that asked swaps its own
 link at once; the manifest puts the code in the app's start address. On the
-app's first start, `ReceiveAppHandover` takes the code
-(`RedeemAppHandoverAction`), sets those cookies and goes on to the same
-address without it. It takes a code only:
+app's first start, the start address draws a page (`ReceiveAppHandover`)
+that hands the code in (`POST /app/handover/take`,
+`RedeemAppHandoverAction`) only when it runs as the installed app —
+`navigator.standalone`, or the standalone display mode. A browser tab goes
+on to the same address without it. Handed in, the code sets those cookies
+and the app goes on to its start address. A code is taken only:
 
-- on the start address (`source=app`);
+- on the start address (`source=app`), from the site's own page;
+- when that page runs as the installed app;
 - in a browser with no visitor token of its own;
 - on a start the browser made by itself — `Sec-Fetch-Site` none, or not sent;
 - on the kind of Apple device it was made on.
@@ -344,9 +350,10 @@ address without it. It takes a code only:
 The code is a bearer secret for its half hour: it is never shown — it lives
 in the manifest's link, and the app's start address is left at once — so
 passing it on takes reading the page's source. A site can't plant it, nor
-can a browser that has a token of its own, a computer or another kind of
-phone; another iPhone it was deliberately given to, within the half hour,
-could. What it gives is a guest's place, never a sign-in. A code that is
+can a link passed on — it opens in a browser tab, which hands nothing in —
+nor a browser that has a token of its own, a computer or another kind of
+phone; another iPhone's Home Screen app it was deliberately started with,
+within the half hour, could. What it gives is a guest's place, never a sign-in. A code that is
 spent, out of time, unknown or for another kind of device only goes on
 without it; signing in brings an account along anyway. Whether Safari reads the swapped manifest is for a
 real iPhone to show.
@@ -660,8 +667,10 @@ so it is never cached forever. Its scope is the whole site.
   every other table's (`ForgetAccountBrowsersAction`).
 - **Measurement turned off** drops the browser from its subscriptions and
   deletes the app's opens in it (`ForgetPushBrowserAction`).
-- **Hand-over codes** stay out of Sentry, Nightwatch and the logs: the query
-  of a request is never recorded.
+- **Hand-over codes** stay out of Sentry and Nightwatch: neither records a
+  request's query or body. The web server's access log keeps every
+  address with its query, a code's too; one found there is spent or out of
+  time within its half hour, and gives a guest's place at most.
 - **Purging an unconfirmed account** (`PurgeUnconfirmedAccountAction`) keeps
   a subscription as the browser it is and drops only its tie to the account.
 

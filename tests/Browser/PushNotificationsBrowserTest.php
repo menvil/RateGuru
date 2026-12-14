@@ -1,10 +1,13 @@
 <?php
 
+use App\Actions\Push\IssueAppHandoverAction;
 use App\Enums\PushAskMoment;
 use App\Enums\PushAskStep;
 use App\Enums\PushOffer;
+use App\Models\AppHandover;
 use App\Models\PushAsk;
 use App\Models\PushSubscription;
+use Carbon\CarbonImmutable;
 
 /*
  * Notifications in a real browser (docs/architecture/push.md, "Subscriptions"
@@ -248,4 +251,18 @@ it('offers nothing at a good moment in a browser with no Install to give', funct
         ->and(PushAsk::query()->count())->toBe(0);
 
     $page->assertNoJavaScriptErrors();
+});
+
+it('hands no code in from a browser tab: a link passed on goes on to the start address without it', function () {
+    offerInstalling();
+    $code = app(IssueAppHandoverAction::class)->handle(null, 'phone', ['visitor' => 'handedoverbrowser00000000000000000000001', 'measurement' => null, 'notice' => null, 'locale' => null], CarbonImmutable::now());
+
+    $page = visit('/?source=app&handover='.$code);
+    waitForScript($page, "new URLSearchParams(location.search).get('handover') === null && document.querySelector('[data-testid=\"app-handover\"]') === null");
+
+    $page->assertPathIs('/')
+        ->assertQueryStringHas('source', 'app')
+        ->assertNoJavaScriptErrors();
+
+    expect(AppHandover::query()->sole()->used_at)->toBeNull();
 });

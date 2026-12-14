@@ -77,3 +77,13 @@ it('starts the installed app with a hand-over code only when it looks like one',
     expect($this->get('/site.webmanifest?handover=AAAAAAAAAAAAAAAAAAAAAA')->json('start_url'))->toBe('/?source=app&handover=AAAAAAAAAAAAAAAAAAAAAA')
         ->and($this->get('/site.webmanifest?handover=..%2Fevil')->json('start_url'))->toBe('/?source=app');
 });
+
+it('serves the manifest without a session, so a browser asking for it after a page never makes it the page to go back to', function () {
+    $this->get('/about')->assertOk();
+
+    $this->get('/site.webmanifest')
+        ->assertOk()
+        ->assertCookieMissing((string) config('session.cookie'));
+
+    expect(session()->previousUrl())->toBe(url('/about'));
+});

@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Support\Privacy\MeasurementChoice;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 
 /*
@@ -28,6 +29,14 @@ const INSTALL_BROWSER = 'installbrowsertoken000000000000000000001';
 const IPHONE_SAFARI = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1';
 
 const IPHONE_APP = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148';
+
+/** The Home Screen app's first start: the page its start address draws, then the code that page hands in, running as the app. */
+function startInstalledApp(string $code): TestResponse
+{
+    test()->get('/?source=app&handover='.$code)->assertOk()->assertSeeHtml('data-testid="app-handover"');
+
+    return test()->withoutHeader('Sec-Fetch-Site')->post('/app/handover/take', ['code' => $code]);
+}
 
 it('draws the install offer only where installing is offered, for the devices chosen', function () {
     $this->get('/about')->assertOk()->assertDontSee('data-testid="app-install"', false);
@@ -79,15 +88,24 @@ it('hands an iPhone\'s Home Screen app the browser\'s place once, and never its 
     $this->unencryptedCookies = [];
     $this->withHeader('User-Agent', IPHONE_APP);
 
+    // The start address draws a page that hands the code in only when it runs as the app; a browser tab goes on without it.
     $this->get('/?source=app&handover='.$code)
-        ->assertRedirect(url('/').'/?source=app')
+        ->assertOk()
+        ->assertHeader('Cache-Control', 'no-store, private')
+        ->assertSee('value="'.$code.'"', false)
+        ->assertSee('window.navigator.standalone === true', false)
+        ->assertSee('window.location.replace("'.str_replace('/', '\\/', url('/').'/?source=app').'")', false)
+        ->assertCookieMissing((string) config('games.visitor_cookie.name'));
+
+    startInstalledApp($code)
+        ->assertRedirect('/?source=app')
         ->assertCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER)
         ->assertCookie(MeasurementChoice::MEASUREMENT_COOKIE, 'off')
         ->assertPlainCookie(MeasurementChoice::NOTICE_COOKIE, '1')
         ->assertCookie('locale', 'de');
 
-    $this->get('/?source=app&handover='.$code)
-        ->assertRedirect(url('/').'/?source=app')
+    startInstalledApp($code)
+        ->assertRedirect('/?source=app')
         ->assertCookieMissing((string) config('games.visitor_cookie.name'));
 });
 
@@ -108,9 +126,15 @@ it('plants nothing in a browser with a token of its own or led there by another 
         ->assertRedirect(url('/').'/?source=app')
         ->assertCookieMissing((string) config('games.visitor_cookie.name'));
 
-    // Neither took the code: the app's own start still can.
-    $this->withHeader('Sec-Fetch-Site', 'none')->get('/?source=app&handover='.$code)
-        ->assertCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+    // A page of another site handing a code in plants nothing either.
+    $this->withHeader('Sec-Fetch-Site', 'cross-site')->post('/app/handover/take', ['code' => $code])
+        ->assertRedirect('/?source=app')
+        ->assertCookieMissing((string) config('games.visitor_cookie.name'));
+
+    // None took the code: the app's own start still can.
+    $this->withHeader('Sec-Fetch-Site', 'none');
+
+    startInstalledApp($code)->assertCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
     $this->flushHeaders();
     $this->withHeader('User-Agent', IPHONE_SAFARI);
 
@@ -118,7 +142,7 @@ it('plants nothing in a browser with a token of its own or led there by another 
     $this->travel(31)->minutes();
     $this->defaultCookies = [];
 
-    $this->get('/?source=app&handover='.$late)->assertRedirect(url('/').'/?source=app')->assertCookieMissing((string) config('games.visitor_cookie.name'));
+    startInstalledApp($late)->assertRedirect('/?source=app')->assertCookieMissing((string) config('games.visitor_cookie.name'));
 
     PushSetting::query()->update(['install_mode' => PushMode::Off]);
     Cache::flush();
@@ -132,7 +156,9 @@ it('makes a code only on an Apple device, and lets only the same kind of device 
     $start = function (string $agent, ?string $code) {
         $this->defaultCookies = [];
 
-        return $this->withHeader('User-Agent', $agent)->get('/?source=app&handover='.$code);
+        $this->withHeader('User-Agent', $agent);
+
+        return startInstalledApp((string) $code);
     };
 
     expect($code('Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36'))->toBeNull();
@@ -162,7 +188,9 @@ it('takes back the session\'s code once its cookie choices change', function () 
     // The choice's own cookies stay queued in a test's one application: the app's start is judged without them.
     app('cookie')->flushQueuedCookies();
     $this->defaultCookies = [];
-    $this->withHeader('User-Agent', IPHONE_APP)->get('/?source=app&handover='.$code)->assertCookieMissing((string) config('games.visitor_cookie.name'));
+    $this->withHeader('User-Agent', IPHONE_APP);
+
+    startInstalledApp($code)->assertCookieMissing((string) config('games.visitor_cookie.name'));
 });
 
 it('counts the app\'s opens once a person a day, knows who has it, and counts nothing unmeasured', function () {
