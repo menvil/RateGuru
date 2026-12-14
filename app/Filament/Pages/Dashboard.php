@@ -22,6 +22,24 @@ class Dashboard extends BaseDashboard
 
     protected static ?int $navigationSort = 10;
 
+    /**
+     * The panel opens here for staff. A translator, whom it lets in to
+     * translate and nothing else, has no dashboard: it is sent on to
+     * Translation Center before anything here is read — a redirect asked for
+     * the Livewire way would come only after the widgets had been drawn.
+     */
+    public function mount(): void
+    {
+        if (! (auth()->user()?->isStaff() ?? false)) {
+            abort(redirect(TranslationCenterPage::getUrl()));
+        }
+    }
+
+    public static function shouldRegisterNavigation(): bool
+    {
+        return auth()->user()?->isStaff() ?? false;
+    }
+
     public function getTitle(): string
     {
         return 'Dashboard';

@@ -512,7 +512,7 @@ it('offers no Persona role to narrow by, and drops one a link carries', function
 
     $page = Livewire::test(ListUsers::class);
 
-    expect(array_column($page->viewData('roles'), 'value'))->toBe(['', 'user', 'moderator', 'admin'])
+    expect(array_column($page->viewData('roles'), 'value'))->toBe(['', 'user', 'translator', 'moderator', 'admin'])
         ->and($page->viewData('roles'))->not->toContain(['value' => 'persona', 'label' => 'Persona']);
 
     Livewire::withQueryParams(['role' => 'persona'])->test(ListUsers::class)
@@ -630,7 +630,7 @@ it('neither offers nor accepts the persona role in anyone else\'s drawer', funct
 
     $page = Livewire::test(UserEditor::class, ['userId' => $person->id]);
 
-    expect($page->viewData('roles'))->toBe(['user' => 'User', 'moderator' => 'Moderator', 'admin' => 'Admin']);
+    expect($page->viewData('roles'))->toBe(['user' => 'User', 'translator' => 'Translator', 'moderator' => 'Moderator', 'admin' => 'Admin']);
 
     $page->set('role', 'persona')
         ->call('save')

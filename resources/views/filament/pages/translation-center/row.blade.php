@@ -79,10 +79,12 @@
         >{{ $row['reference'] }}</div>
         <div class="rg-admin-translation-row__meta">
             <span>{{ number_format($row['referenceLength']) }} {{ \Illuminate\Support\Str::plural('character', $row['referenceLength']) }}</span>
-            <a href="{{ $row['sourceUrl'] }}" class="rg-admin-link rg-admin-link--quiet rg-admin-translation-row__source-link">
-                Edit source<span class="rg-admin-sr-only">: {{ $row['name'] }}</span>
-                <x-admin.ui.icon name="arrow-up-right" :size="12" />
-            </a>
+            @if ($row['sourceUrl'] !== null)
+                <a href="{{ $row['sourceUrl'] }}" class="rg-admin-link rg-admin-link--quiet rg-admin-translation-row__source-link">
+                    Edit source<span class="rg-admin-sr-only">: {{ $row['name'] }}</span>
+                    <x-admin.ui.icon name="arrow-up-right" :size="12" />
+                </a>
+            @endif
         </div>
         @if ($row['outdated'] && $row['change'] !== null)
             {{-- What changed in the English the stored translation was made from, until the row is saved and it is current again. --}}

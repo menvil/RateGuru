@@ -8,6 +8,16 @@ use App\Models\User;
 class TagPolicy
 {
     /**
+     * The panel's list of tags: staff's. The panel lets a translator in to
+     * translate and nothing else, so it is not shown this list; without this
+     * the panel would open it to whoever it lets in.
+     */
+    public function viewAny(User $user): bool
+    {
+        return $user->isStaff();
+    }
+
+    /**
      * Tags are the panel's to curate, moderators' as well as administrators':
      * visitors only choose among them when they upload. Role AND lifecycle,
      * as everywhere else in the panel: a sanctioned moderator or administrator

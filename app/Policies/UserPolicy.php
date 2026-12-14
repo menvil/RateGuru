@@ -8,6 +8,16 @@ use App\Models\User;
 
 class UserPolicy
 {
+    /**
+     * The panel's list of people: staff's. The panel lets a translator in to
+     * translate and nothing else, so it is not shown this list; without this
+     * the panel would open it to whoever it lets in.
+     */
+    public function viewAny(User $user): bool
+    {
+        return $user->isStaff();
+    }
+
     public function manage(User $actor, User $target): bool
     {
         return $this->canSanction($actor, $target);

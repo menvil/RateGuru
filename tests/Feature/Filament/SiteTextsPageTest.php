@@ -48,8 +48,9 @@ function siteTextKeys(Testable $page): array
     );
 }
 
-it('is for administrators only, as the rest of Translation Center is', function () {
+it('is for administrators and translators, as the rest of Translation Center is', function () {
     $this->get(SiteTextsPage::getUrl())->assertOk();
+    $this->actingAs(User::factory()->translator()->create())->get(SiteTextsPage::getUrl())->assertOk();
 
     foreach ([User::factory()->moderator()->create(), User::factory()->create()] as $user) {
         $this->actingAs($user)->get(SiteTextsPage::getUrl())->assertForbidden();

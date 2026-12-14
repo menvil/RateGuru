@@ -118,9 +118,20 @@ final class TranslationCenterPage extends Page
     #[Url(keep: true)]
     public mixed $locale = null;
 
+    /** An administrator or a translator (TranslationPolicy); never a moderator. */
     public static function canAccess(): bool
     {
-        return Gate::allows('manage-project-settings');
+        return Gate::allows('translate-content');
+    }
+
+    /**
+     * Where a unit's English is changed, for whoever may change it: its own
+     * editor is an administrator's, so a translator, who translates the
+     * English and never rewrites it, is given none.
+     */
+    private static function sourceUrl(ProjectTranslationUnit $unit): ?string
+    {
+        return Gate::allows('manage-project-settings') ? TranslationSourceEditor::url($unit) : null;
     }
 
     /** The navigation item stays this one on the second list, the site's own text (SiteTextsPage). */
@@ -391,7 +402,7 @@ final class TranslationCenterPage extends Page
             'max' => number_format($found->maxLength).' characters',
             'format' => $found->multiline ? 'Multiline' : 'Single line',
             'placeholders' => $found->placeholders(),
-            'sourceUrl' => TranslationSourceEditor::url($found),
+            'sourceUrl' => self::sourceUrl($found),
             'others' => $others,
             'ai' => self::aiPreview($found, $target),
         ];
@@ -603,7 +614,7 @@ final class TranslationCenterPage extends Page
                 'change' => $outdated && $source !== null ? EnglishChange::between((string) $source->reference, $unit->reference) : null,
                 // Which English the row shows, to tell a background suggestion made from other English.
                 'fingerprint' => ProjectTranslationSourceFingerprint::of($unit),
-                'sourceUrl' => TranslationSourceEditor::url($unit),
+                'sourceUrl' => self::sourceUrl($unit),
                 // What the browser's search looks in besides the translation: the
                 // English text, the content's name, its field, its keys and its id.
                 'search' => mb_strtolower(implode(' ', [$unit->reference, $unit->label, $unit->fieldName(), $unit->qualifiedKey(), $unit->key, $unit->id])),

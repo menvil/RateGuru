@@ -336,6 +336,11 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
         return $this->role === UserRole::Persona;
     }
 
+    public function isTranslator(): bool
+    {
+        return $this->role === UserRole::Translator;
+    }
+
     /** Admin or Moderator, as UserRole::isStaff() defines it; no role is no staff. */
     public function isStaff(): bool
     {
@@ -543,8 +548,10 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
 
         // Two independent dimensions: lifecycle eligibility (status) AND
         // role. A banned/limited/shadowbanned admin fails closed; an active
-        // regular user is lifecycle-eligible but lacks the role.
+        // regular user is lifecycle-eligible but lacks the role. A translator
+        // is let in to translate, and every page but Translation Center's
+        // refuses it by its own gate.
         return ($this->status?->canAccessPrivilegedPanel() ?? false)
-            && ($this->isAdmin() || $this->isModerator());
+            && ($this->isAdmin() || $this->isModerator() || $this->isTranslator());
     }
 }

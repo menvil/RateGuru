@@ -105,7 +105,7 @@ final class GenerateProjectTranslationChunkJob implements ShouldQueue
 
         $user = User::query()->find($meta['user_id']);
 
-        if ($user === null || ! Gate::forUser($user)->allows('manage-project-settings')) {
+        if ($user === null || ! Gate::forUser($user)->allows('translate-content')) {
             $this->failChunk($store, ProjectTranslationGenerationIssue::NotAllowed);
 
             return;

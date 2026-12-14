@@ -22,4 +22,10 @@ class ModerationDashboard extends Page
     protected static ?string $slug = 'moderation-dashboard';
 
     protected static bool $shouldRegisterNavigation = false;
+
+    /** The moderation figures are staff's: a translator, let into the panel to translate, is refused. */
+    public static function canAccess(): bool
+    {
+        return auth()->user()?->isStaff() ?? false;
+    }
 }

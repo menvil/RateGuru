@@ -26,7 +26,7 @@ trait ResolvesProjectTranslationGeneration
 {
     private function authorize(User $actor): void
     {
-        if (! Gate::forUser($actor)->allows('manage-project-settings')) {
+        if (! Gate::forUser($actor)->allows('translate-content')) {
             throw CannotGenerateTranslationsException::becauseUserIsNotAllowed();
         }
     }

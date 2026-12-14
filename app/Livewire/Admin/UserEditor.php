@@ -58,12 +58,13 @@ final class UserEditor extends Component
     }
 
     /** The roles this editor gives. Never Persona: nobody becomes one, or stops being one, here. */
-    private const ASSIGNABLE_ROLES = [UserRole::User, UserRole::Moderator, UserRole::Admin];
+    private const ASSIGNABLE_ROLES = [UserRole::User, UserRole::Translator, UserRole::Moderator, UserRole::Admin];
 
     /** What each role may do, as the editor says it. */
     private const ROLE_HELP = [
         'user' => 'No admin access.',
         'persona' => 'A managed account. It takes part like a member, never signs in and has no admin access. Its posts wait for moderation.',
+        'translator' => 'Translates in Translation Center, every language. No other admin access.',
         'moderator' => 'Reviews posts, comments and reports.',
         'admin' => 'Full access: people, content, settings and languages.',
     ];

@@ -68,6 +68,13 @@ class UserFactory extends Factory
         ]);
     }
 
+    public function translator(): static
+    {
+        return $this->state(fn () => [
+            'role' => UserRole::Translator,
+        ]);
+    }
+
     public function banned(): static
     {
         return $this->state(fn () => [

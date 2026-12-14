@@ -40,7 +40,8 @@ final class Sidebar extends Component
             'sections' => AdminShellNavigation::sections(),
             'account' => $this->account(),
             'logoutUrl' => filament()->getLogoutUrl(),
-            'hasGlobalSearch' => filament()->isGlobalSearchEnabled(),
+            // It searches posts, comments and people, none of which a translator may open.
+            'hasGlobalSearch' => filament()->isGlobalSearchEnabled() && (filament()->auth()->user()?->isStaff() ?? false),
         ]);
     }
 
@@ -63,6 +64,7 @@ final class Sidebar extends Component
             'role' => match ($user->role) {
                 UserRole::Admin => 'Administrator',
                 UserRole::Moderator => 'Moderator',
+                UserRole::Translator => 'Translator',
                 default => null,
             },
             'initials' => Str::of($name)
