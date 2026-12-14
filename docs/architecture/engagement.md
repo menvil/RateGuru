@@ -418,7 +418,8 @@ does them gets and, for the first ones, a prize: a gift card's code.
   the moment they joined to the moment they are due, never earlier the day they joined (`ConditionPeriod::JOINED`,
   by `occurred_at`): a period only a challenge's tasks are parsed with, which every other condition refuses, and a
   preview counts over all time — or any other period, the first days after signing up among them.
-- **Completing** (`CompleteChallengesAction`, in `EvaluateEngagementJob` after quests): each challenge a member is
+- **Completing** (`CompleteChallengesAction`, in `EvaluateEngagementJob` after quests — a fact of a signal a live or
+  paused challenge's tasks read is looked at for the member as one worth XP is): each challenge a member is
   doing — live or paused, until half an hour after they are due — whose tasks are met is completed once, under a
   guard, the member held, with a `challenge.completed` fact named by the challenge's id carrying its XP (its own
   uncapped XP group, `from_value`), its medal (`FROM_CHALLENGE`) and its streak freezes (`QuestRewards`,
@@ -427,8 +428,10 @@ does them gets and, for the first ones, a prize: a gift card's code.
   its prizes are counted: while one is left the member's prize waits for an administrator (`review`); once they
   have all gone they did it once the prizes ran out (`missed`), the reward theirs all the same.
 - **Out of time and finished** (`SettleChallengesAction`, `engagement:challenges` every quarter of an hour): a
-  member still doing a challenge's tasks half an hour after they are due, or once it is finished, is out of time
-  (`expired_at`); a live challenge past its closing with nobody left doing its tasks is finished. Paused takes no
+  member still doing a challenge's tasks half an hour after they are due is looked at once more — completed where
+  they did them in their days after all, the look at their facts having waited on the queue — and is otherwise out of
+  time (`expired_at`), as is one still doing a finished challenge's tasks; a live challenge past its closing with
+  nobody left doing its tasks is finished. Paused takes no
   entries but still counts the tasks of those who joined; finished counts nothing more.
 - Deleting an account deletes its entries.
 

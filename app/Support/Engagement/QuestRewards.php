@@ -61,6 +61,17 @@ final class QuestRewards
         return $rewards;
     }
 
+    /**
+     * The keys of the medals a reward gives.
+     *
+     * @param  array<int, mixed>  $rewards
+     * @return list<string>
+     */
+    public static function medalKeys(array $rewards): array
+    {
+        return array_values(array_map(fn (array $reward): string => (string) ($reward['medal'] ?? ''), array_filter($rewards, fn (mixed $reward): bool => is_array($reward) && ($reward['type'] ?? null) === self::MEDAL)));
+    }
+
     /** The XP a reward gives: none without XP in it. */
     public static function xp(array $rewards): int
     {

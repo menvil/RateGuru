@@ -7,6 +7,7 @@
      */
     use App\Actions\Engagement\SaveEngagementChallengeAction;
     use App\Models\EngagementChallenge;
+    use Carbon\CarbonImmutable;
     use App\Support\Engagement\QuestRewards;
 
     $tones = ['live' => 'success', 'scheduled' => 'info', 'paused' => 'warning', 'closed' => 'outline', 'finished' => 'outline', 'draft' => 'neutral'];
@@ -95,8 +96,11 @@
                 @endif
                 @if ($effect !== null)
                     <p class="rg-admin-hint">
-                        Did its tasks in its days: {{ $percent($effect['shown']) }} of members shown it, {{ $percent($effect['control']) }} of those kept out — the latest {{ $effect['sample'] }} of each whose days are over.
+                        Did its tasks in its days: {{ $percent($effect['shown']) }} of members shown it, {{ $percent($effect['control']) }} of those kept out — the latest {{ $effect['sample'] }} of each whose days are over. Measured {{ CarbonImmutable::parse($effect['measured_at'])->utc()->format('j M, H:i') }} UTC.
                     </p>
+                @elseif ($measuring)
+                    {{-- Measured in the background: it reads the facts of every member sampled. --}}
+                    <p class="rg-admin-hint">Its effect against those kept out is being measured. Reload in a minute to see it.</p>
                 @endif
             </x-admin.ui.card>
         @endif

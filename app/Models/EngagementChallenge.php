@@ -7,6 +7,9 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+use InvalidArgumentException;
 
 /**
  * A challenge (docs/architecture/engagement.md, "Challenges"): who it is for,
@@ -70,6 +73,9 @@ class EngagementChallenge extends Model
     /** The largest control group: half of the members it is for. */
     public const int MOST_CONTROL = 50;
 
+    /** Where the signals the tasks of the challenges counting read are kept: every fact the site writes asks. */
+    public const string SIGNALS_KEY = 'engagement.challenge_signals';
+
     protected $fillable = [
         'key', 'name', 'name_translations', 'description', 'description_translations', 'rules', 'rules_translations', 'status',
         'opens_at', 'closes_at', 'days', 'audience', 'tasks', 'rewards', 'prize', 'prize_translations', 'prizes', 'overbooking', 'control',
@@ -92,6 +98,38 @@ class EngagementChallenge extends Model
             'overbooking' => 'integer',
             'control' => 'integer',
         ];
+    }
+
+    protected static function booted(): void
+    {
+        // Once what saved it commits: a fact read meanwhile would hold the signals as they were before it.
+        static::saved(fn () => DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)));
+        static::deleted(fn () => DB::afterCommit(fn () => Cache::forget(self::SIGNALS_KEY)));
+    }
+
+    /** @return list<string> the signals its tasks read */
+    public function readsSignals(): array
+    {
+        return array_values(array_unique(array_map(fn ($row): string => $row->signal->value, $this->parsedTasks()->rows)));
+    }
+
+    /**
+     * @return list<string> the signals the tasks of the challenges whose members' tasks count — live or paused — read: a
+     *                      member's fact of one may complete a challenge
+     */
+    public static function signals(): array
+    {
+        // A challenge whose tasks cannot be read is reported and passed over: every fact the site writes asks this.
+        return Cache::remember(self::SIGNALS_KEY, 300, fn (): array => self::query()->whereIn('status', [self::LIVE, self::PAUSED])->get()
+            ->flatMap(function (self $challenge): array {
+                try {
+                    return $challenge->readsSignals();
+                } catch (InvalidArgumentException $exception) {
+                    report($exception);
+
+                    return [];
+                }
+            })->unique()->values()->all());
     }
 
     /** @param  Builder<self>  $query */
@@ -156,7 +194,14 @@ class EngagementChallenge extends Model
      */
     public function seats(): ?int
     {
-        return $this->prizes > 0 ? intdiv($this->prizes * (100 + $this->overbooking), 100) : null;
+        // As made, before it is read back, a challenge holds none of what it was made without.
+        return self::seatsFor((int) $this->prizes, (int) $this->overbooking);
+    }
+
+    /** The seats so many prizes leave, overbooked by a share: what members may join and what an editor says alike. */
+    public static function seatsFor(int $prizes, int $overbooking): ?int
+    {
+        return $prizes > 0 ? intdiv($prizes * (100 + $overbooking), 100) : null;
     }
 
     /** Whether a member it is for is in its control group, who never see it: the same answer every time it is asked. */

@@ -57,8 +57,8 @@ final class EvaluateEngagementJob implements ShouldBeUniqueUntilProcessing, Shou
             $medals->handle($user, CarbonImmutable::now());
             // Then their quests: a medal just earned may be a task of one. Then their scores on the leaderboards.
             $quests->handle($user, CarbonImmutable::now());
-            // Then their challenges: a quest done may be a task of one — a failure reported, never keeping the titles and
-            // scores below from their facts.
+            // Then their challenges: a medal just earned — by its rule or as a quest's reward — may be a task of one. A
+            // failure reported, never keeping the titles and scores below from their facts.
             try {
                 $challenges->handle($user, CarbonImmutable::now());
             } catch (Throwable $exception) {

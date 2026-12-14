@@ -1,7 +1,7 @@
 @php
     /*
      * Challenges (EngagementChallengesPage): the header band with its figures, and every challenge — when it runs,
-     * its prize, members joined against its seats, done, prizes given or waiting, and its stage — each opening its
+     * its prize, members joined — and, with a prize, the seats taken against its seats — done, prizes given or waiting, and its stage — each opening its
      * editor.
      */
     $tones = ['live' => 'success', 'scheduled' => 'info', 'paused' => 'warning', 'closed' => 'outline', 'finished' => 'outline', 'draft' => 'neutral'];
@@ -46,7 +46,13 @@
                             <div class="rg-admin-table__cell" role="cell"><a href="{{ $row['href'] }}" class="rg-admin-table__name rg-admin-table__name--link">{{ $row['name'] }}</a></div>
                             <div class="rg-admin-table__cell rg-admin-quests__wrap" role="cell">{{ $row['when'] }}</div>
                             <div class="rg-admin-table__cell rg-admin-quests__wrap" role="cell">{{ $row['prize'] }}</div>
-                            <div class="rg-admin-table__cell rg-admin-table__cell--end rg-admin-tabular" role="cell">{{ number_format($row['joined']) }}@if ($row['seats'] !== null)<span class="rg-admin-hint"> / {{ number_format($row['seats']) }}</span>@endif</div>
+                            <div class="rg-admin-table__cell rg-admin-table__cell--end rg-admin-tabular" role="cell">
+                                @if ($row['seats'] !== null)
+                                    <div class="rg-admin-table__stack rg-admin-challenges__joined"><span>{{ number_format($row['joined']) }}</span><span class="rg-admin-table__meta rg-admin-table__meta--small">{{ number_format($row['seated']) }}/{{ number_format($row['seats']) }} seats</span></div>
+                                @else
+                                    {{ number_format($row['joined']) }}
+                                @endif
+                            </div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--end rg-admin-tabular" role="cell">{{ number_format($row['completed']) }}</div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--end rg-admin-tabular" role="cell">{{ number_format($row['prized']) }}</div>
                             <div class="rg-admin-table__cell" role="cell"><x-admin.ui.badge :tone="$tones[$row['stage']] ?? 'neutral'">{{ ucfirst($row['stage']) }}</x-admin.ui.badge></div>

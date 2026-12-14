@@ -83,6 +83,9 @@ final class EngagementChallengesPage extends Page
         $challenges = EngagementChallenge::query()
             ->withCount([
                 'entries as joined' => fn ($query) => $query->whereNotNull('joined_at'),
+                // Its seats are held by those doing its tasks and those whose prize is given or waiting — never by
+                // everyone who ever joined, out of time and refused too, who left room for others.
+                'entries as seated' => fn ($query) => $query->seated(),
                 'entries as completed' => fn ($query) => $query->whereNotNull('completed_at'),
                 'entries as prized' => fn ($query) => $query->whereIn('prize', EngagementChallengeEntry::CLAIMED),
             ])
@@ -96,6 +99,7 @@ final class EngagementChallengesPage extends Page
                 'prize' => $challenge->prizes > 0 ? number_format($challenge->prizes).' × '.($challenge->prize ?? 'a prize not named yet') : 'No prize',
                 'joined' => (int) $challenge->getAttribute('joined'),
                 'seats' => $challenge->seats(),
+                'seated' => (int) $challenge->getAttribute('seated'),
                 'completed' => (int) $challenge->getAttribute('completed'),
                 'prized' => (int) $challenge->getAttribute('prized'),
                 'stage' => self::stage($challenge, $now),

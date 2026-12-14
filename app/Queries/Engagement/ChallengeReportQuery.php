@@ -6,7 +6,6 @@ use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
 use App\Models\User;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Facades\Cache;
 use InvalidArgumentException;
 
 /**
@@ -22,9 +21,6 @@ final class ChallengeReportQuery
 {
     /** How many members of each group its effect is judged on, the latest whose days are over. */
     public const int SAMPLE = 200;
-
-    /** How long a challenge's effect is held: judging it reads each member's facts. */
-    private const int HELD_FOR = 600;
 
     /**
      * @return array{shown: int, control: int, joined: int, doing: int, completed: int, expired: int, review: int, approved: int, rejected: int, missed: int, seats: int|null, seated: int, finishing: float|null, overbooking: int|null}
@@ -58,40 +54,39 @@ final class ChallengeReportQuery
     }
 
     /**
-     * Its effect: of the latest members of each group whose days from being shown it — or kept out — are over, the
-     * share who did its tasks in those days. Null for a group with none yet.
+     * Its effect, measured now: of the latest members of each group whose days from being shown it — or kept out — are
+     * over, the share who did its tasks in those days. Null for a group with none yet. It reads each sampled member's
+     * facts, so it is measured in the background (MeasureChallengeEffectJob), never as an editor is drawn.
      *
      * @return array{shown: float|null, control: float|null, sample: int}
      */
-    public function effect(EngagementChallenge $challenge, CarbonImmutable $now): array
+    public function measureEffect(EngagementChallenge $challenge, CarbonImmutable $now): array
     {
-        // Held by the challenge alone: what it is judged on stays once members were entered, so a save changes nothing.
-        return Cache::remember("engagement.challenge_effect.{$challenge->id}", self::HELD_FOR, function () use ($challenge, $now): array {
-            try {
-                $tasks = $challenge->parsedTasks();
-            } catch (InvalidArgumentException) {
-                return ['shown' => null, 'control' => null, 'sample' => self::SAMPLE];
+        try {
+            $tasks = $challenge->parsedTasks();
+        } catch (InvalidArgumentException) {
+            return ['shown' => null, 'control' => null, 'sample' => self::SAMPLE];
+        }
+
+        $conditions = app(EngagementConditionQuery::class);
+        $share = function (string $group) use ($challenge, $tasks, $now, $conditions): ?float {
+            $entries = EngagementChallengeEntry::query()->with('user')->where('challenge_id', $challenge->id)->where('group', $group)
+                ->where('seen_at', '<=', $now->subDays($challenge->days)->utc())->orderByDesc('seen_at')->orderByDesc('id')->limit(self::SAMPLE)->get()
+                ->filter(fn (EngagementChallengeEntry $entry): bool => $entry->user instanceof User);
+
+            if ($entries->isEmpty()) {
+                return null;
             }
 
-            $share = function (string $group) use ($challenge, $tasks, $now): ?float {
-                $entries = EngagementChallengeEntry::query()->with('user')->where('challenge_id', $challenge->id)->where('group', $group)
-                    ->where('seen_at', '<=', $now->subDays($challenge->days)->utc())->orderByDesc('seen_at')->orderByDesc('id')->limit(self::SAMPLE)->get()
-                    ->filter(fn (EngagementChallengeEntry $entry): bool => $entry->user instanceof User);
+            $did = $entries->filter(function (EngagementChallengeEntry $entry) use ($challenge, $tasks, $conditions): bool {
+                $due = $entry->seen_at->addDays($challenge->days);
 
-                if ($entries->isEmpty()) {
-                    return null;
-                }
+                return $conditions->met($entry->user, $tasks, $due, [$entry->seen_at, $due]);
+            })->count();
 
-                $did = $entries->filter(function (EngagementChallengeEntry $entry) use ($challenge, $tasks): bool {
-                    $due = $entry->seen_at->addDays($challenge->days);
+            return $did / $entries->count();
+        };
 
-                    return app(EngagementConditionQuery::class)->met($entry->user, $tasks, $due, [$entry->seen_at, $due]);
-                })->count();
-
-                return $did / $entries->count();
-            };
-
-            return ['shown' => $share(EngagementChallengeEntry::SHOWN), 'control' => $share(EngagementChallengeEntry::CONTROL), 'sample' => self::SAMPLE];
-        });
+        return ['shown' => $share(EngagementChallengeEntry::SHOWN), 'control' => $share(EngagementChallengeEntry::CONTROL), 'sample' => self::SAMPLE];
     }
 }

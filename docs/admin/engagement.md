@@ -238,7 +238,8 @@ at least one of something — never "at most", never none.
 
 Engagement → **Challenges** (`/admin/engagement/challenges`) lists every
 challenge: when it runs and the days each member has, its prize, how many
-joined against its seats, did it, and the prizes given out or waiting, and its
+joined — with a prize, the seats taken against its seats, a member out of time
+or refused leaving theirs — did it, and the prizes given out or waiting, and its
 status — Draft, Scheduled (live, not open yet), Live, Paused, Closed (live, past
 its closing) or Finished. **Create challenge** in the top bar makes a draft and
 opens it. The header counts the challenges running and the prizes waiting for a
@@ -281,9 +282,12 @@ Its **Report** shows who was shown it and who was kept out, who joined and
 how many seats are taken, who is doing it, did it or ran out of time, its
 prizes waiting, given and refused and the members who did it once they ran
 out, and, of those whose time is up, the share who did it — with the
-overbooking that share leaves room for. With a control group, it sets the
-share of members shown it who did its tasks in its days against the share of
-those kept out who did the same anyway.
+overbooking that share leaves room for, read as the page opens. With a
+control group, it sets the share of members shown it who did its tasks in its
+days against the share of those kept out who did the same anyway: measured in
+the background, as it reads every sampled member's facts, and again once it is
+ten minutes old, with when it was measured; until it first is, the report says
+it is being measured.
 
 ## Leaderboards
 

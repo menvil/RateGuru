@@ -48,25 +48,44 @@ final class CompleteChallengesAction
         $completed = 0;
 
         foreach ($entries as $entry) {
-            if (! $entry->challenge->counts() || $entry->joined_at === null || $entry->due_at === null) {
-                continue;
-            }
-
-            try {
-                $tasks = $entry->challenge->parsedTasks();
-            } catch (InvalidArgumentException $exception) {
-                // A challenge whose tasks cannot be read is reported and passed over.
-                report($exception);
-
-                continue;
-            }
-
-            if ($this->conditions->met($member, $tasks, $now, [$entry->joined_at, $entry->due_at])) {
-                $completed += $this->complete($member, $entry, $now) ? 1 : 0;
-            }
+            $completed += $this->did($member, $entry, $now) && $this->complete($member, $entry, $now) ? 1 : 0;
         }
 
         return $completed;
+    }
+
+    /**
+     * A member's entry due a while ago, looked at once more before they are out of time: completed now where they did
+     * its tasks in their days in it after all — the look at their last fact waiting longer than a fact of their last
+     * moments is waited for.
+     *
+     * @return bool whether it was completed now
+     */
+    public function settle(EngagementChallengeEntry $entry, CarbonImmutable $now): bool
+    {
+        $member = $entry->user;
+
+        return $member instanceof User && $member->role === UserRole::User && $member->anonymized_at === null
+            && $this->did($member, $entry, $now) && $this->complete($member, $entry, $now);
+    }
+
+    /** Whether a member did an entry's tasks in their days in it, the challenge counting them still. */
+    private function did(User $member, EngagementChallengeEntry $entry, CarbonImmutable $now): bool
+    {
+        if (! $entry->challenge->counts() || $entry->joined_at === null || $entry->due_at === null) {
+            return false;
+        }
+
+        try {
+            $tasks = $entry->challenge->parsedTasks();
+        } catch (InvalidArgumentException $exception) {
+            // A challenge whose tasks cannot be read is reported and passed over.
+            report($exception);
+
+            return false;
+        }
+
+        return $this->conditions->met($member, $tasks, $now, [$entry->joined_at, $entry->due_at]);
     }
 
     private function complete(User $member, EngagementChallengeEntry $entry, CarbonImmutable $now): bool

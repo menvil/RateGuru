@@ -10552,6 +10552,11 @@
         color: var(--rg-admin-text-secondary);
     }
 
+    /* Challenges: those joined, over the seats taken, at the end of their cell. */
+    .rg-admin-challenges__joined {
+        align-items: flex-end;
+    }
+
     .rg-admin-quests__days {
         display: flex;
         flex-wrap: wrap;

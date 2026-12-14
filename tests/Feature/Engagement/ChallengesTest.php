@@ -9,6 +9,7 @@ use App\Actions\Engagement\SettleChallengesAction;
 use App\Enums\EngagementSignal;
 use App\Exceptions\Engagement\CannotJoinChallengeException;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Jobs\Engagement\EvaluateEngagementJob;
 use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
 use App\Models\EngagementFact;
@@ -21,6 +22,7 @@ use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Engagement\EngagementSubject;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Bus;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -157,7 +159,7 @@ it('takes as many entries as its prizes and its overbooking leave, a seat freed 
     // A week and a day on, the first three are out of time: their seats are free.
     $this->travelTo(CarbonImmutable::parse('2026-12-18 12:00:00'));
 
-    expect(app(SettleChallengesAction::class)->handle(CarbonImmutable::now()))->toBe(['expired' => 3, 'finished' => 0])
+    expect(app(SettleChallengesAction::class)->handle(CarbonImmutable::now()))->toBe(['expired' => 3, 'completed' => 0, 'finished' => 0])
         ->and(joinChallenge($fourth, $challenge)->joined_at)->not->toBeNull();
 });
 
@@ -241,6 +243,30 @@ it('counts nothing once a member is out of time, nor once the challenge is finis
         ->and(challengeEntry($this->member, $finished)->expired_at)->not->toBeNull();
 });
 
+it('looks at a member as soon as they write a fact only a challenge’s tasks read, and completes it', function () {
+    // Following an author: read by no XP rule, medal, quest nor board here — by this challenge's task alone.
+    $challenge = liveChallenge(['tasks' => ['match' => 'all', 'rows' => [taskRow('author.followed', 1, ['type' => 'joined'])]]]);
+    joinChallenge($this->member, $challenge);
+
+    engagementFact($this->member, EngagementSignal::AuthorFollowed, EngagementSubject::user(User::factory()->create()->id), '2026-12-10 13:00:00');
+
+    expect(challengeEntry($this->member, $challenge)->completed_at)->not->toBeNull();
+});
+
+it('completes, rather than puts out of time, a member who did its tasks in their days but was looked at too late', function () {
+    $challenge = liveChallenge();
+    joinChallenge($this->member, $challenge);
+    // Their votes in their last moments, the look at them waiting on a queue backed up past the half hour.
+    Bus::fake([EvaluateEngagementJob::class]);
+    voteFor($this->member, 1, '2026-12-17 11:50:00');
+    voteFor($this->member, 2, '2026-12-17 11:55:00');
+    $this->travelTo(CarbonImmutable::parse('2026-12-17 13:00:00'));
+
+    expect(app(SettleChallengesAction::class)->handle(CarbonImmutable::now()))->toBe(['expired' => 0, 'completed' => 1, 'finished' => 0])
+        ->and(challengeEntry($this->member, $challenge))->completed_at->not->toBeNull()->expired_at->toBeNull()
+        ->and(EngagementFact::query()->where('signal', 'challenge.completed')->where('user_id', $this->member->id)->exists())->toBeTrue();
+});
+
 it('finishes a live challenge past its closing once nobody is left doing its tasks', function () {
     $challenge = liveChallenge(['closes_at' => '2026-12-12 00:00:00']);
     joinChallenge($this->member, $challenge);
@@ -250,7 +276,7 @@ it('finishes a live challenge past its closing once nobody is left doing its tas
 
     $this->travelTo(CarbonImmutable::parse('2026-12-18 12:00:00'));
 
-    expect(app(SettleChallengesAction::class)->handle(CarbonImmutable::now()))->toBe(['expired' => 1, 'finished' => 1])
+    expect(app(SettleChallengesAction::class)->handle(CarbonImmutable::now()))->toBe(['expired' => 1, 'completed' => 0, 'finished' => 1])
         ->and($challenge->fresh()->status)->toBe(EngagementChallenge::FINISHED);
 });
 

@@ -4,6 +4,7 @@ use App\Actions\Engagement\JoinChallengeAction;
 use App\Actions\Engagement\OfferChallengesAction;
 use App\Filament\Pages\EngagementChallengePage;
 use App\Filament\Pages\EngagementChallengesPage;
+use App\Jobs\Engagement\MeasureChallengeEffectJob;
 use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
 use App\Models\ProjectSettings;
@@ -12,6 +13,8 @@ use App\Queries\Engagement\ChallengeReportQuery;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Bus;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 /**
@@ -42,6 +45,26 @@ function draftChallenge(): EngagementChallenge
     Livewire::test(EngagementChallengesPage::class)->dispatch('create-challenge');
 
     return EngagementChallenge::query()->latest('id')->firstOrFail();
+}
+
+/** A live challenge with a prize and a control group, one member shown it and joined. */
+function reportedChallenge(): EngagementChallenge
+{
+    $challenge = EngagementChallenge::query()->create([
+        'key' => 'seats', 'name' => 'Seats', 'status' => 'live', 'opens_at' => '2026-12-01 00:00:00', 'days' => 2, 'control' => 10,
+        'audience' => ['who' => 'everyone', 'countries' => []], 'tasks' => ['match' => 'all', 'rows' => [taskRow('vote.cast', 1, ['type' => 'joined'])]],
+        'rewards' => [['type' => 'xp', 'xp' => 10]], 'prize' => 'A code', 'prizes' => 10,
+    ]);
+    $member = User::factory()->create();
+
+    while ($challenge->keepsOut($member->id)) {
+        $member = User::factory()->create();
+    }
+
+    app(OfferChallengesAction::class)->handle($member, CarbonImmutable::now());
+    app(JoinChallengeAction::class)->handle($member, $challenge, true, CarbonImmutable::now());
+
+    return $challenge;
 }
 
 it('makes a draft from Create challenge and lists it, then saves its texts, dates, audience, tasks and prize', function () {
@@ -131,7 +154,7 @@ it('reports who was shown it, kept out, joined and did it, the share who did it,
     EngagementChallengeEntry::query()->inPlay()->update(['expired_at' => now()]);
 
     $figures = app(ChallengeReportQuery::class)->figures($challenge);
-    $effect = app(ChallengeReportQuery::class)->effect($challenge, CarbonImmutable::now());
+    $effect = app(ChallengeReportQuery::class)->measureEffect($challenge, CarbonImmutable::now());
 
     expect($figures)->toMatchArray([
         'shown' => $shown->count(), 'control' => $kept->count(), 'joined' => 2, 'doing' => 0, 'completed' => 1, 'expired' => 1,
@@ -140,7 +163,50 @@ it('reports who was shown it, kept out, joined and did it, the share who did it,
         ->and($effect['shown'])->toBe(1 / $shown->count())
         ->and($effect['control'])->toBe(1 / $kept->count());
 
-    Livewire::test(EngagementChallengePage::class, ['challenge' => 'report'])->assertSee('Of those whose time is up, did it')->assertSee('50 %');
+    // Its effect measured as the page opens, by a queue that runs at once here.
+    Livewire::test(EngagementChallengePage::class, ['challenge' => 'report'])->assertSee('Of those whose time is up, did it')->assertSee('50 %')
+        ->assertSee('Measured 13 Dec, 12:00 UTC');
+});
+
+it('measures a challenge’s effect in the background, never as its editor is drawn, and says it is being measured', function () {
+    $challenge = reportedChallenge();
+    Bus::fake([MeasureChallengeEffectJob::class]);
+
+    Livewire::test(EngagementChallengePage::class, ['challenge' => $challenge->key])
+        ->assertSet('effect', null)
+        ->assertSee('Its effect against those kept out is being measured. Reload in a minute to see it.');
+
+    Bus::assertDispatchedTimes(MeasureChallengeEffectJob::class, 1);
+
+    // Measured, it stands a while: opened again, the editor shows it and asks for no other.
+    (new MeasureChallengeEffectJob($challenge->id))->handle(app(ChallengeReportQuery::class));
+
+    Livewire::test(EngagementChallengePage::class, ['challenge' => $challenge->key])->assertSee('Measured 10 Dec, 12:00 UTC');
+
+    Bus::assertDispatchedTimes(MeasureChallengeEffectJob::class, 1);
+});
+
+it('reads a challenge’s report once as its editor opens, never again for a step of a field', function () {
+    $challenge = reportedChallenge();
+    $page = Livewire::test(EngagementChallengePage::class, ['challenge' => $challenge->key])->assertSet('figures.joined', 1);
+    // Its figures are counts of its entries; whether members were entered and joined is asked each request, as it
+    // decides what may change.
+    $counts = 0;
+    DB::listen(function ($query) use (&$counts): void {
+        $counts += str_contains($query->sql, 'engagement_challenge_entries') && str_contains(strtolower($query->sql), 'count(') ? 1 : 0;
+    });
+
+    $page->set('data.overbooking', 30)->set('data.prizes', 12);
+
+    expect($counts)->toBe(0);
+});
+
+it('lists the seats a challenge’s members hold, not everyone who ever joined', function () {
+    $challenge = reportedChallenge();
+    // Out of time: their seat free again, though they joined.
+    EngagementChallengeEntry::query()->where('challenge_id', $challenge->id)->update(['expired_at' => now()]);
+
+    Livewire::test(EngagementChallengesPage::class)->assertSeeInOrder(['Seats', '1', '0/10 seats']);
 });
 
 it('lists a challenge’s texts in Translation Center once it is out of draft and members see Engagement', function () {

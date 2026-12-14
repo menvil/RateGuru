@@ -56,6 +56,12 @@ final class OfferChallengesAction
      */
     private function enter(User $member, EngagementChallenge $challenge, CarbonImmutable $now): ?EngagementChallengeEntry
     {
+        // A member it is not for — nothing kept of them, so asked on every page — is told so before anything is held: no
+        // transaction, no lock on the challenge an administrator's save waits behind.
+        if (! $challenge->takesEntries($now) || ! ChallengeAudience::includes($challenge, $member, $now)) {
+            return null;
+        }
+
         return DB::transaction(function () use ($member, $challenge, $now): ?EngagementChallengeEntry {
             $current = EngagementChallenge::query()->whereKey($challenge->id)->sharedLock()->first();
 

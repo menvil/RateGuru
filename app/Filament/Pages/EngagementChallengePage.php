@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Actions\Engagement\SaveEngagementChallengeAction;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Pages\Concerns\ChangesEngagement;
+use App\Jobs\Engagement\MeasureChallengeEffectJob;
 use App\Livewire\Admin\EngagementConditionEditor;
 use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
@@ -60,12 +61,25 @@ final class EngagementChallengePage extends Page
     public array $saved = [];
 
     /**
-     * Its effect against its control group, judged once as the page opens: it reads each sampled member's facts.
+     * Its effect against its control group as last measured in the background (MeasureChallengeEffectJob), read as
+     * the page opens; null until it first is.
      *
-     * @var array{shown: float|null, control: float|null, sample: int}|null
+     * @var array{shown: float|null, control: float|null, sample: int, measured_at: string}|null
      */
     #[Locked]
     public ?array $effect = null;
+
+    /**
+     * Its report's figures, read as the page opens and once it is saved — never again for each step of an editor.
+     *
+     * @var array<string, mixed>|null
+     */
+    #[Locked]
+    public ?array $figures = null;
+
+    /** Where Translation Center lists its texts — none while it does not — found as the page opens and once it is saved. */
+    #[Locked]
+    public ?string $translateHref = null;
 
     /** @var array{entered: bool, joined: bool}|null whether members were entered in it and joined, read once a request */
     private ?array $members = null;
@@ -95,7 +109,18 @@ final class EngagementChallengePage extends Page
         $found ??= abort(404);
         $this->challengeId = (int) $found->id;
         $this->data = $this->saved = self::draft($found);
-        $this->effect = $this->entered() && $found->control > 0 ? app(ChallengeReportQuery::class)->effect($found, CarbonImmutable::now()) : null;
+        $this->effect = $this->entered() && $found->control > 0 ? MeasureChallengeEffectJob::latest($found, CarbonImmutable::now()) : null;
+        $this->readReport($found);
+    }
+
+    /** Its figures and where its texts are translated, read once rather than for each step of an editor. */
+    private function readReport(EngagementChallenge $challenge): void
+    {
+        $this->figures = $this->entered() ? app(ChallengeReportQuery::class)->figures($challenge) : null;
+        $unit = "engagement_challenges:{$challenge->id}:name";
+        // Translation Center lists a challenge's texts once it is out of draft and members see Engagement.
+        $this->translateHref = app(ProjectTranslationCatalog::class)->find($unit) === null ? null
+            : TranslationCenterPage::getUrl(['section' => ProjectContentSection::EngagementChallenges->value, 'unit' => $unit]);
     }
 
     public function getTitle(): string
@@ -182,6 +207,7 @@ final class EngagementChallengePage extends Page
 
         $this->data = $this->saved = self::draft($saved);
         $this->members = null;
+        $this->readReport($saved);
         $this->dispatch('rg-admin-toast', message: "Saved {$saved->name}.", tone: 'success');
     }
 
@@ -205,35 +231,32 @@ final class EngagementChallengePage extends Page
     {
         $challenge = EngagementChallenge::query()->find($this->challengeId) ?? abort(404);
         $now = CarbonImmutable::now();
-        $report = app(ChallengeReportQuery::class);
         $translated = collect(['name', 'description', 'rules', 'prize'])
             ->filter(fn (string $field): bool => collect($challenge->getAttribute("{$field}_translations") ?? [])->contains(fn (mixed $text): bool => TranslatableField::isPresent($text)))->count();
-        $unit = "engagement_challenges:{$this->challengeId}:name";
         $prizes = (int) $this->data['prizes'];
-        $overbooking = (int) $this->data['overbooking'];
+        $seats = EngagementChallenge::seatsFor($prizes, (int) $this->data['overbooking']);
 
         return [
             'entered' => $this->entered(),
             'joined' => $this->joined(),
             'stage' => EngagementChallengesPage::stage($challenge, $now),
-            'figures' => $this->entered() ? $report->figures($challenge) : null,
-            'seatsSay' => $prizes > 0
-                ? 'Up to '.number_format(intdiv($prizes * (100 + $overbooking), 100)).' members can be in it at once for '.number_format($prizes).' '.($prizes === 1 ? 'prize' : 'prizes').'.'
+            // Its effect asked for and not measured yet: said so, rather than nothing.
+            'measuring' => $this->entered() && $challenge->control > 0 && $this->effect === null,
+            'seatsSay' => $seats !== null
+                ? 'Up to '.number_format($seats).' members can be in it at once for '.number_format($prizes).' '.($prizes === 1 ? 'prize' : 'prizes').'.'
                 : 'Without a prize, any number can join.',
             'joinedPeriod' => ['type' => ConditionPeriod::JOINED],
             // The medals a challenge can give — switched on, not hidden, not in tiers — and the one it gives already, said so.
             'medals' => EngagementMedal::query()->where('type', '!=', EngagementMedal::TIERS)
                 ->where(fn ($query) => $query->where(fn ($givable) => $givable->where('status', EngagementMedal::ACTIVE)->where('hidden', false))
-                    ->orWhereIn('key', array_column(array_filter($this->saved['rewards'] ?? [], fn (mixed $reward): bool => is_array($reward) && ($reward['type'] ?? null) === 'medal'), 'medal')))
+                    ->orWhereIn('key', QuestRewards::medalKeys($this->saved['rewards'] ?? [])))
                 ->orderBy('name')->get(['key', 'name', 'status', 'hidden'])
                 ->mapWithKeys(fn (EngagementMedal $medal): array => [$medal->key => $medal->name.($medal->status !== EngagementMedal::ACTIVE || $medal->hidden ? ' (not given now)' : '')])->all(),
             'savedTasks' => self::rowsIn($this->saved['tasks']),
             'savedReward' => QuestRewards::describe($this->saved['rewards']),
             'translations' => [
                 'text' => $translated === 0 ? 'Its texts are in English only.' : "{$translated} of its texts are in other languages too.",
-                // Translation Center lists a challenge's texts once it is out of draft and members see Engagement.
-                'href' => app(ProjectTranslationCatalog::class)->find($unit) === null ? null
-                    : TranslationCenterPage::getUrl(['section' => ProjectContentSection::EngagementChallenges->value, 'unit' => $unit]),
+                'href' => $this->translateHref,
             ],
         ];
     }

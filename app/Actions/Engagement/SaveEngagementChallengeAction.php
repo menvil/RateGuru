@@ -83,7 +83,7 @@ final class SaveEngagementChallengeAction
 
             try {
                 // The medal it gives already stays, whatever became of it since: a challenge can still be renamed or paused.
-                $checked = self::checked($values, array_values(array_map(fn (array $reward): string => (string) ($reward['medal'] ?? ''), array_filter($current->rewards ?? [], fn (array $reward): bool => ($reward['type'] ?? null) === QuestRewards::MEDAL))));
+                $checked = self::checked($values, QuestRewards::medalKeys($current->rewards ?? []));
             } catch (InvalidArgumentException $exception) {
                 throw CannotManageEngagementException::because($exception->getMessage());
             }
@@ -95,7 +95,7 @@ final class SaveEngagementChallengeAction
             }
 
             if ((clone $entries)->exists()) {
-                self::keep($current, $checked, (clone $entries)->whereNotNull('joined_at')->exists(), (clone $entries)->whereIn('prize', EngagementChallengeEntry::CLAIMED)->count());
+                self::keep($current, $checked, (clone $entries)->whereNotNull('joined_at')->exists());
             }
 
             $current->fill($checked)->save();
@@ -122,13 +122,14 @@ final class SaveEngagementChallengeAction
     }
 
     /**
-     * What members were entered on stays — joined, its rules too — and its prizes never fall below those given out.
+     * What members were entered on stays — joined, its rules too — and its prizes only grow, so never fall below those
+     * given out.
      *
      * @param  array<string, mixed>  $checked
      *
      * @throws CannotManageEngagementException
      */
-    private static function keep(EngagementChallenge $current, array $checked, bool $joined, int $claimed): void
+    private static function keep(EngagementChallenge $current, array $checked, bool $joined): void
     {
         if ($checked['status'] === EngagementChallenge::DRAFT) {
             throw CannotManageEngagementException::because('Members were shown this challenge, so it stays live, paused or finished: duplicate it into a draft to change it.');
@@ -161,7 +162,7 @@ final class SaveEngagementChallengeAction
             'opens_at' => $challenge->opens_at?->utc()->format('Y-m-d H:i'),
             'audience' => self::readAs(fn (): array => self::audience($challenge->audience ?? []), $challenge->audience),
             'tasks' => self::readAs(fn (): array => self::tasks($challenge->tasks), $challenge->tasks),
-            'rewards' => self::readAs(fn (): array => QuestRewards::checked($challenge->rewards ?? [], array_values(array_map(fn (array $reward): string => (string) ($reward['medal'] ?? ''), array_filter($challenge->rewards ?? [], fn (array $reward): bool => ($reward['type'] ?? null) === QuestRewards::MEDAL)))), $challenge->rewards),
+            'rewards' => self::readAs(fn (): array => QuestRewards::checked($challenge->rewards ?? [], QuestRewards::medalKeys($challenge->rewards ?? [])), $challenge->rewards),
             default => $challenge->getAttribute($field),
         });
     }

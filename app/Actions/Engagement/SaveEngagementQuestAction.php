@@ -78,7 +78,7 @@ final class SaveEngagementQuestAction
                 // renamed or archived, a draft saved or archived — but a quest switched on, from a draft or from archived,
                 // must give one there is.
                 $switchedOn = $current->status !== EngagementQuest::ACTIVE && $values['status'] === EngagementQuest::ACTIVE;
-                $kept = $switchedOn ? [] : array_values(array_map(fn (array $reward): string => (string) ($reward['medal'] ?? ''), array_filter($current->rewards ?? [], fn (array $reward): bool => ($reward['type'] ?? null) === QuestRewards::MEDAL)));
+                $kept = $switchedOn ? [] : QuestRewards::medalKeys($current->rewards ?? []);
                 $checked = self::checked($values, $kept);
             } catch (InvalidArgumentException $exception) {
                 throw CannotManageEngagementException::because($exception->getMessage());

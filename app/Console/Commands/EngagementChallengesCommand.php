@@ -14,12 +14,13 @@ final class EngagementChallengesCommand extends Command
 {
     protected $signature = 'engagement:challenges';
 
-    protected $description = 'Put the members still doing a challenge’s tasks once they are due out of time, and finish the challenges past their closing';
+    protected $description = 'Put the members still doing a challenge’s tasks once they are due out of time — completing those who did them in their days after all — and finish the challenges past their closing';
 
     public function handle(SettleChallengesAction $challenges): int
     {
         $settled = $challenges->handle(CarbonImmutable::now());
 
+        $this->info("Done in their days after all: {$settled['completed']}");
         $this->info("Out of time: {$settled['expired']}");
         $this->info("Challenges finished: {$settled['finished']}");
 
