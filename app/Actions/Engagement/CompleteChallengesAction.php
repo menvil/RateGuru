@@ -61,11 +61,9 @@ final class CompleteChallengesAction
      *
      * @return bool whether it was completed now
      */
-    public function settle(EngagementChallengeEntry $entry, CarbonImmutable $now): bool
+    public function settle(User $member, EngagementChallengeEntry $entry, CarbonImmutable $now): bool
     {
-        $member = $entry->user;
-
-        return $member instanceof User && $member->role === UserRole::User && $member->anonymized_at === null
+        return $member->role === UserRole::User && $member->anonymized_at === null
             && $this->did($member, $entry, $now) && $this->complete($member, $entry, $now);
     }
 

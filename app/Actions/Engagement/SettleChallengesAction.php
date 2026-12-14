@@ -4,6 +4,7 @@ namespace App\Actions\Engagement;
 
 use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
+use App\Models\User;
 use Carbon\CarbonImmutable;
 
 /**
@@ -31,9 +32,13 @@ final class SettleChallengesAction
         $completed = 0;
 
         EngagementChallengeEntry::query()->inPlay()->where('due_at', '<', $now->subMinutes(CompleteChallengesAction::LATE_MINUTES)->utc())
-            ->with(['challenge', 'user'])->chunkById(self::BATCH, function ($entries) use ($now, $stamp, &$expired, &$completed): void {
+            ->with('challenge')->chunkById(self::BATCH, function ($entries) use ($now, $stamp, &$expired, &$completed): void {
+                $members = User::query()->whereKey($entries->pluck('user_id')->all())->get()->keyBy('id');
+
                 foreach ($entries as $entry) {
-                    if ($this->complete->settle($entry, $now)) {
+                    $member = $members->get($entry->user_id);
+
+                    if ($member !== null && $this->complete->settle($member, $entry, $now)) {
                         $completed++;
 
                         continue;

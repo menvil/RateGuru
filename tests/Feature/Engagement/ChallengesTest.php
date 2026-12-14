@@ -83,12 +83,12 @@ it('shows a member the challenges taking entries that are for them, entered once
         $offer($member);
     }
 
-    $groups = EngagementChallengeEntry::query()->pluck('group', 'user_id');
+    $groups = EngagementChallengeEntry::query()->orderBy('user_id')->pluck('group', 'user_id');
 
     expect(EngagementChallengeEntry::query()->where('challenge_id', $open->id)->count())->toBe(20)
         ->and(EngagementChallengeEntry::query()->where('challenge_id', '!=', $open->id)->exists())->toBeFalse()
         // Kept out by the same rule every time it is asked.
-        ->and($groups->all())->toBe($members->mapWithKeys(fn (User $member): array => [$member->id => $open->keepsOut($member->id) ? 'control' : 'shown'])->all())
+        ->and($groups->all())->toBe($members->sortBy('id')->mapWithKeys(fn (User $member): array => [$member->id => $open->keepsOut($member->id) ? 'control' : 'shown'])->all())
         ->and($groups->unique()->sort()->values()->all())->toBe(['control', 'shown'])
         // A member kept out is shown nothing.
         ->and($offer($members->first(fn (User $member): bool => $open->keepsOut($member->id))))->toBe([]);
