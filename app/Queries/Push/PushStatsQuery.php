@@ -2,6 +2,7 @@
 
 namespace App\Queries\Push;
 
+use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Enums\PushDeliveryStatus;
 use App\Enums\PushKind;
 use App\Models\AppOpen;
@@ -16,7 +17,7 @@ use Carbon\CarbonImmutable;
  * became of each kind of push, and how much the installed app is used —
  * grouped counts, a handful of queries whatever the numbers. Read-only.
  */
-final class PushStatsQuery
+final class PushStatsQuery implements RawSqlPersistenceBoundary
 {
     /**
      * The active subscriptions: in all, of guests and of members, in the
