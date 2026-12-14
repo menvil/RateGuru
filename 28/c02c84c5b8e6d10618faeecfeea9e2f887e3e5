@@ -1,0 +1,23 @@
+tests/Feature/Push/PushDuelsTest.php
+  s_4b9dc6ab6b25d3::t_76e689b5f04580 187
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_ea7b4272723bbd 352,519
+app/Queries/Push/DuelPushFactsQuery.php
+  s_4b9dc6ab6b25d3::t_a349fc51ffc34f 142,144-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "28c02c84c5b8e6d10618faeecfeea9e2f887e3e5",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
