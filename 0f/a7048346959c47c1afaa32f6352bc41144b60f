@@ -1,0 +1,36 @@
+tests/Feature/Push/AppInstallTest.php
+  s_4b9dc6ab6b25d3::t_1c3223bae1b1e2 435-460
+app/Actions/Push/MarkPushSubscriptionSeenAction.php
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 72-73
+app/Http/Controllers/Privacy/MeasurementChoiceController.php
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 5,20-24,28,37
+app/Actions/Privacy/SwitchMeasurementAction.php
+  s_4b9dc6ab6b25d3::t_8f08db769e5d09 1-46
+app/Actions/Push/ForgetPushBrowserAction.php
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 7,27-46
+app/Support/Privacy/MeasurementSwitchNote.php
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 11-17
+  s_4b9dc6ab6b25d3::t_8f08db769e5d09 5-6,49-67
+app/Actions/Push/SavePushSubscriptionAction.php
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 125-126
+app/Actions/Push/RecordAppOpenAction.php
+  s_4b9dc6ab6b25d3::t_f9023f01a9ad5c 32
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_1c3223bae1b1e2 169-174
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0fa7048346959c47c1afaa32f6352bc41144b60f",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
