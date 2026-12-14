@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Bạn đã đạt cấp :level',
     'medal_earned' => 'Bạn đã nhận được một huy chương mới',
     'medals_earned' => 'Huy chương mới: :count',
+    'streak_at_risk' => 'Chuỗi của bạn kết thúc lúc nửa đêm: hãy làm gì đó hôm nay để giữ nó. Số ngày liên tiếp: :days',
     'journey' => [
         'title' => 'Hành trình guru của tôi',
         'description' => 'Cấp độ và XP của bạn, cùng những gì bạn đã làm trên trang.',
@@ -14,6 +15,20 @@ return [
         'top' => 'Bạn đã đạt cấp cao nhất.',
         'active_days' => 'Ngày hoạt động',
         'games_played' => 'Trò chơi đã chơi',
+        'streak' => 'Chuỗi',
+        'streak_days' => 'Số ngày liên tiếp: :count',
+        'streak_best' => 'Tốt nhất: :count',
+        'streak_freezes' => 'Lượt đóng băng: :count',
+        'streak_hint' => 'Một lượt đóng băng giữ chuỗi của bạn qua ngày bạn bỏ lỡ.',
+        'streak_counts' => 'Những gì được tính: :acts',
+        'streak_acts' => [
+            'vote' => 'lượt bình chọn',
+            'comment' => 'bình luận',
+            'post' => 'bài đăng',
+            'game' => 'trò chơi đã hoàn thành',
+            'duel' => 'trận đấu tay đôi đã hoàn thành',
+            'visit' => 'lượt truy cập',
+        ],
     ],
     'medals' => [
         'title' => 'Huy chương',

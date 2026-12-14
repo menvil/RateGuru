@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Anda mencapai tahap :level',
     'medal_earned' => 'Anda menerima pingat baharu',
     'medals_earned' => 'Pingat baharu: :count',
+    'streak_at_risk' => 'Rentetan anda tamat pada tengah malam: lakukan sesuatu hari ini untuk mengekalkannya. Hari berturut-turut: :days',
     'journey' => [
         'title' => 'Perjalanan Guru Saya',
         'description' => 'Tahap dan XP anda, serta apa yang telah anda lakukan di laman.',
@@ -14,6 +15,20 @@ return [
         'top' => 'Anda telah mencapai tahap tertinggi.',
         'active_days' => 'Hari aktif',
         'games_played' => 'Permainan dimainkan',
+        'streak' => 'Rentetan',
+        'streak_days' => 'Hari berturut-turut: :count',
+        'streak_best' => 'Terbaik: :count',
+        'streak_freezes' => 'Pembekuan: :count',
+        'streak_hint' => 'Pembekuan mengekalkan rentetan anda pada hari yang terlepas.',
+        'streak_counts' => 'Yang dikira: :acts',
+        'streak_acts' => [
+            'vote' => 'undian',
+            'comment' => 'komen',
+            'post' => 'hantaran',
+            'game' => 'permainan yang selesai',
+            'duel' => 'duel yang selesai',
+            'visit' => 'lawatan',
+        ],
     ],
     'medals' => [
         'title' => 'Pingat',

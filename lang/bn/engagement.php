@@ -6,6 +6,7 @@ return [
     'level_reached' => 'আপনি লেভেল :level-এ পৌঁছেছেন',
     'medal_earned' => 'আপনি একটি নতুন পদক পেয়েছেন',
     'medals_earned' => 'নতুন পদক: :count',
+    'streak_at_risk' => 'আপনার ধারাবাহিকতা মাঝরাতে শেষ হবে: ধরে রাখতে আজ কিছু করুন। টানা দিন: :days',
     'journey' => [
         'title' => 'আমার গুরু যাত্রা',
         'description' => 'আপনার লেভেল ও XP, এবং সাইটে আপনি যা করেছেন।',
@@ -14,6 +15,20 @@ return [
         'top' => 'আপনি সর্বোচ্চ লেভেলে পৌঁছেছেন।',
         'active_days' => 'সক্রিয় দিন',
         'games_played' => 'খেলা গেম',
+        'streak' => 'ধারাবাহিকতা',
+        'streak_days' => 'টানা দিন: :count',
+        'streak_best' => 'সেরা: :count',
+        'streak_freezes' => 'ফ্রিজ: :count',
+        'streak_hint' => 'ফ্রিজ বাদ পড়া দিনেও আপনার ধারাবাহিকতা ধরে রাখে।',
+        'streak_counts' => 'যা গণনা হয়: :acts',
+        'streak_acts' => [
+            'vote' => 'ভোট',
+            'comment' => 'মন্তব্য',
+            'post' => 'পোস্ট',
+            'game' => 'শেষ করা গেম',
+            'duel' => 'শেষ করা ডুয়েল',
+            'visit' => 'ভিজিট',
+        ],
     ],
     'medals' => [
         'title' => 'পদক',

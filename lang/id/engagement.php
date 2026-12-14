@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Kamu mencapai level :level',
     'medal_earned' => 'Kamu mendapat medali baru',
     'medals_earned' => 'Medali baru: :count',
+    'streak_at_risk' => 'Rentetanmu berakhir tengah malam: lakukan sesuatu hari ini untuk mempertahankannya. Hari berturut-turut: :days',
     'journey' => [
         'title' => 'Perjalanan Guru Saya',
         'description' => 'Level dan XP kamu, serta apa yang sudah kamu lakukan di situs.',
@@ -14,6 +15,20 @@ return [
         'top' => 'Kamu sudah mencapai level tertinggi.',
         'active_days' => 'Hari aktif',
         'games_played' => 'Game dimainkan',
+        'streak' => 'Rentetan',
+        'streak_days' => 'Hari berturut-turut: :count',
+        'streak_best' => 'Terbaik: :count',
+        'streak_freezes' => 'Pembekuan: :count',
+        'streak_hint' => 'Pembekuan menjaga rentetanmu pada hari yang terlewat.',
+        'streak_counts' => 'Yang dihitung: :acts',
+        'streak_acts' => [
+            'vote' => 'suara',
+            'comment' => 'komentar',
+            'post' => 'postingan',
+            'game' => 'permainan yang selesai',
+            'duel' => 'duel yang selesai',
+            'visit' => 'kunjungan',
+        ],
     ],
     'medals' => [
         'title' => 'Medali',

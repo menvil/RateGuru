@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Você alcançou o nível :level',
     'medal_earned' => 'Você ganhou uma nova medalha',
     'medals_earned' => 'Novas medalhas: :count',
+    'streak_at_risk' => 'Sua sequência termina à meia-noite: faça algo hoje para mantê-la. Dias seguidos: :days',
     'journey' => [
         'title' => 'Minha jornada de guru',
         'description' => 'Seu nível e seus XP, e o que você fez no site.',
@@ -14,6 +15,20 @@ return [
         'top' => 'Você alcançou o nível mais alto.',
         'active_days' => 'Dias ativos',
         'games_played' => 'Jogos jogados',
+        'streak' => 'Sequência',
+        'streak_days' => 'Dias seguidos: :count',
+        'streak_best' => 'Melhor: :count',
+        'streak_freezes' => 'Congelamentos: :count',
+        'streak_hint' => 'Um congelamento mantém sua sequência se você pular um dia.',
+        'streak_counts' => 'O que conta: :acts',
+        'streak_acts' => [
+            'vote' => 'votos',
+            'comment' => 'comentários',
+            'post' => 'publicações',
+            'game' => 'jogos concluídos',
+            'duel' => 'duelos concluídos',
+            'visit' => 'visitas',
+        ],
     ],
     'medals' => [
         'title' => 'Medalhas',

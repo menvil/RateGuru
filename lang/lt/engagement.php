@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Pasiekėte :level lygį',
     'medal_earned' => 'Gavote naują medalį',
     'medals_earned' => 'Nauji medaliai: :count',
+    'streak_at_risk' => 'Jūsų serija baigsis vidurnaktį: padarykite ką nors šiandien, kad ją išlaikytumėte. Dienų iš eilės: :days',
     'journey' => [
         'title' => 'Mano guru kelionė',
         'description' => 'Jūsų lygis ir XP bei tai, ką nuveikėte svetainėje.',
@@ -14,6 +15,20 @@ return [
         'top' => 'Pasiekėte aukščiausią lygį.',
         'active_days' => 'Aktyvios dienos',
         'games_played' => 'Sužaisti žaidimai',
+        'streak' => 'Serija',
+        'streak_days' => 'Dienų iš eilės: :count',
+        'streak_best' => 'Geriausia: :count',
+        'streak_freezes' => 'Užšaldymai: :count',
+        'streak_hint' => 'Užšaldymas išlaiko seriją praleistą dieną.',
+        'streak_counts' => 'Kas skaičiuojama: :acts',
+        'streak_acts' => [
+            'vote' => 'balsai',
+            'comment' => 'komentarai',
+            'post' => 'įrašai',
+            'game' => 'baigti žaidimai',
+            'duel' => 'baigtos dvikovos',
+            'visit' => 'apsilankymai',
+        ],
     ],
     'medals' => [
         'title' => 'Medaliai',

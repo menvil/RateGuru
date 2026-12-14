@@ -53,7 +53,7 @@ it('brings in what members did, dated when they did it, and nothing twice', func
 
     $written = app(BackfillEngagementFactsAction::class)->handle(CarbonImmutable::now());
 
-    expect(engagementSignalsOf($member))->toBe(['account.anniversary', 'account.email_confirmed', 'account.registered', 'account.social_linked', 'author.followed', 'comment.replied', 'day.active', 'post.saved', 'report.upheld', 'vote.cast'])
+    expect(engagementSignalsOf($member))->toBe(['account.anniversary', 'account.email_confirmed', 'account.registered', 'account.social_linked', 'author.followed', 'comment.posted', 'comment.replied', 'day.active', 'post.saved', 'report.upheld', 'streak.day', 'vote.cast'])
         ->and(engagementSignalsOf($author))->toContain('post.published', 'my_post.voted', 'follower.gained', 'my_comment.replied', 'my_comment.upvoted', 'comment.kept')
         // Half past eleven at night in UTC was the next morning in Berlin.
         ->and(EngagementFact::query()->where('signal', 'vote.cast')->sole()->local_day)->toBe('2026-03-03')
@@ -115,7 +115,8 @@ it('brings in a member game as the site recorded it when it was played', functio
         app(RecordGameAnswerAction::class)->handle($attempt, $visitor, $round, 0);
     }
 
-    $games = ['game.started', 'game.completed', 'game.points', 'game.perfect', 'round.answered', 'my_post.in_game', 'day.active'];
+    // The day of the member's streak too: brought in with each active day, as the live site counts it.
+    $games = ['game.started', 'game.completed', 'game.points', 'game.perfect', 'round.answered', 'my_post.in_game', 'day.active', 'streak.day'];
     $live = EngagementFact::query()->whereIn('signal', $games)->orderBy('signal')->orderBy('subject')->get()->map(fn (EngagementFact $fact): array => [$fact->signal->value, $fact->subject, $fact->value, $fact->filters])->all();
     EngagementFact::query()->delete();
 

@@ -155,6 +155,7 @@ use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
 use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\EngagementSubject;
+use App\Support\Engagement\StreakSettings;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowValidator;
@@ -16388,6 +16389,12 @@ function flowOf(array $types, array $settings = []): array
     }, $types, array_keys($types));
 }
 
+/** Streaks counting nothing: for a test of the facts journal itself, which writes no streak day beside its facts. */
+function streaksCountNothing(): void
+{
+    StreakSettings::fromArray([...StreakSettings::current()->toArray(), 'acts' => []])->save();
+}
+
 /** Engagement shown on the site, as an administrator switches it on in Project settings. */
 function allowEngagementOnSite(bool $allowed = true): void
 {
@@ -17185,6 +17192,12 @@ function cacheLosingWrites(?string $write): ArrayStore
     Cache::setDefaultDriver('losing');
 
     return $store;
+}
+
+/** A guest's Engagement fact, kept under their browser (RecordEngagementFactAction::forGuest()). */
+function guestFact(string $browser, EngagementSignal $signal, EngagementSubject $subject, string $at = '2026-12-10 10:00:00', array $filters = ['game' => 'eagle-eye']): bool
+{
+    return app(RecordEngagementFactAction::class)->forGuest($browser, $signal, $subject, CarbonImmutable::parse($at), null, $filters);
 }
 
 /** The site's level at a position, as stored (the `site` ladder is the only one). */

@@ -14,6 +14,7 @@ use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
 use App\Models\EngagementProfile;
+use App\Models\EngagementStreak;
 use App\Models\EngagementXpGroup;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
@@ -376,6 +377,7 @@ it('forgets the medals of an account taken back by the owner of its address', fu
     app(ForgetAccountEngagementAction::class)->handle($this->member->id);
 
     expect(EngagementMedalAward::query()->exists())->toBeFalse()
+        ->and(EngagementStreak::query()->find($this->member->id))->toBeNull()
         ->and(EngagementProfile::query()->find($this->member->id))->toBeNull();
 });
 
