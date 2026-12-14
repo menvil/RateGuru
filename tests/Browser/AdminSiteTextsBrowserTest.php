@@ -219,6 +219,30 @@ it('marks a line right in its row, counting it at once, and lets it leave Not re
     $page->assertNoJavaScriptErrors();
 });
 
+it('draws a line\'s email in the drawer, isolated from the panel, the line marked', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'area' => 'mail'], false), 1440, 900);
+
+    $page->click('[data-key="mail.verify.action"] .rg-admin-translation-row__context');
+    waitForScript($page, "!! document.querySelector('.rg-admin-drawer .rg-admin-site-text__mail, .rg-admin-drawer button')", true);
+    $page->click('.rg-admin-drawer [x-on\\:click="loadMail()"]');
+
+    waitForScript($page, "!! document.querySelector('.rg-admin-site-text__mail-frame')", true);
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const frame = document.querySelector('.rg-admin-site-text__mail-frame')
+
+            return {
+                sandbox: frame.getAttribute('sandbox'),
+                marked: frame.getAttribute('srcdoc').includes('<mark class="rg-mail-preview-mark">'),
+                subject: document.querySelector('.rg-admin-site-text__mail-subject bdi').textContent.length > 0,
+            }
+        })()
+    JS))->toBe(['sandbox' => '', 'marked' => true, 'subject' => true]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('switches the target language on the server, keeping it in the URL', function () {
     $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
 

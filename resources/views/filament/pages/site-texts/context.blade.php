@@ -84,6 +84,26 @@
             </template>
         </section>
 
+        <template x-if="context.mail">
+            <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-mail">
+                <div class="rg-admin-section-label">
+                    <h3 id="rg-admin-site-texts-context-mail" class="rg-admin-section-label__text">The email</h3>
+                </div>
+                <template x-if="! mail">
+                    <x-admin.ui.button size="sm" icon="mail" x-bind:disabled="mailLoading" x-on:click="loadMail()">Preview the email</x-admin.ui.button>
+                </template>
+                <template x-if="mail">
+                    <div class="rg-admin-site-text__mail">
+                        <p class="rg-admin-site-text__mail-subject"><span class="rg-admin-site-text__mail-label">Subject</span> <bdi x-bind:lang="context.targetCode" x-bind:dir="context.dir" x-text="mail.subject"></bdi></p>
+                        <p class="rg-admin-translation-context__explainer" x-show="! mail.marked">This line is in no email shown here: it is kept for an error notice, or nothing reads it any more.</p>
+                        {{-- The email as its reader gets it, isolated from the panel: no scripts, no access to this page. --}}
+                        <iframe class="rg-admin-site-text__mail-frame" sandbox="" title="The email in the target language" x-bind:srcdoc="mail.html"></iframe>
+                        <p class="rg-admin-translation-context__explainer">Drawn by the code that sends it, for a sample reader. The marked text is this line.</p>
+                    </div>
+                </template>
+            </section>
+        </template>
+
         <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-review">
             <div class="rg-admin-section-label">
                 <h3 id="rg-admin-site-texts-context-review" class="rg-admin-section-label__text">Review</h3>

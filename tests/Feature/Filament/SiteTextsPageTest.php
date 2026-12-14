@@ -400,6 +400,18 @@ it('counts the project\'s items for its tab as the first list does', function ()
         ->toBe($count($this->get(TranslationCenterPage::getUrl(['locale' => 'bg']))->getContent()));
 });
 
+it('draws a line\'s email when the drawer asks for it, and only for mail text', function () {
+    siteTexts('bg')->call('context', 'mail.verify.action', 'bg')->assertReturned(fn (array $context): bool => $context['mail'] === true);
+    siteTexts('bg')->call('context', 'ui.nav.hot', 'bg')->assertReturned(fn (array $context): bool => $context['mail'] === false);
+
+    siteTexts('bg')->call('mailPreview', 'mail.verify.action', 'bg')->assertReturned(fn (array $mail): bool => $mail['marked'] === true
+        && str_contains($mail['html'], '<mark class="rg-mail-preview-mark">'));
+
+    foreach ([['ui.nav.hot', 'bg'], ['mail.verify.action', 'en'], ['mail.verify.action', 'xx'], ['nothing', 'bg'], [['mail.verify.action'], 'bg']] as [$key, $locale]) {
+        siteTexts('bg')->call('mailPreview', $key, $locale)->assertReturned(null);
+    }
+});
+
 it('answers nothing for a key or a language it does not have, whatever is sent', function (mixed $key, mixed $locale) {
     siteTexts('bg')->call('context', $key, $locale)->assertReturned(null);
 })->with([

@@ -30,6 +30,9 @@
             contextAsked: 0,
             // The drawer's own search among the other languages.
             others: '',
+            // The drawer's email, once asked for, and whether it is on its way.
+            mail: null,
+            mailLoading: false,
             switching: false,
 
             init() {
@@ -226,6 +229,7 @@
                 }
 
                 this.others = ''
+                this.mail = null
                 // The drawer reads the check afresh: one made meanwhile, in another tab, shows in the row too.
                 Object.assign(this.texts[key], context.review)
                 this.context = context
@@ -233,7 +237,32 @@
             closeContext() {
                 this.contextAsked++
                 // After the drawer has let go of focus and handed it back.
-                this.$nextTick(() => this.context = null)
+                this.$nextTick(() => {
+                    this.context = null
+                    this.mail = null
+                })
+            },
+            async loadMail() {
+                const key = this.context?.key
+
+                if (! key || this.mailLoading) {
+                    return
+                }
+
+                this.mailLoading = true
+
+                try {
+                    const mail = await this.server().mailPreview(key, this.locale)
+
+                    // The drawer may have moved on to another line meanwhile.
+                    if (this.context?.key === key) {
+                        mail ? this.mail = mail : this.toast('This email could not be drawn. Reload the page and try again.', 'error')
+                    }
+                } catch {
+                    this.toast('The email was not drawn: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.mailLoading = false
+                }
             },
             get otherLanguages() {
                 const needle = this.others.trim().toLowerCase()

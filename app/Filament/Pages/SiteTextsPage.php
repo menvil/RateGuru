@@ -13,6 +13,7 @@ use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
+use App\Support\Translations\SiteTextMailPreview;
 use App\Support\Translations\SiteTextReviewStatus;
 use App\Support\Translations\SiteTextUsages;
 use App\Support\Translations\TranslationCatalogInspector;
@@ -121,6 +122,23 @@ final class SiteTextsPage extends Page
     }
 
     /**
+     * The email a line of mail text belongs to, in the language given, the
+     * line marked: asked for when the drawer's Preview the email is pressed,
+     * as drawing an email is more than the drawer needs to open. Null for a
+     * key, a language or a line that has none.
+     *
+     * @return array{subject: string, html: string, marked: bool}|null
+     */
+    #[Renderless]
+    public function mailPreview(mixed $key = null, mixed $locale = null): ?array
+    {
+        $target = TranslationCenterPage::targets()[is_string($locale) ? $locale : ''] ?? null;
+        $text = $target === null ? null : app(SiteTextCatalog::class)->find($key, $target['code']);
+
+        return $text === null ? null : app(SiteTextMailPreview::class)->render($text, $target['code']);
+    }
+
+    /**
      * What the context drawer shows for one line, read when it opens: where
      * the code names it, its English and its text in the target language form
      * by form, what it has to keep, and what every other language says. Null
@@ -182,6 +200,7 @@ final class SiteTextsPage extends Page
             'sameAsEnglish' => $text->isSameAsEnglish(),
             'missing' => $text->isMissing(),
             'review' => self::reviewNote(SiteTextReviewStatus::of($text, app(SiteTextReviewsQuery::class)->find($target['code'], $text->key))),
+            'mail' => app(SiteTextMailPreview::class)->supports($text->key),
         ];
     }
 

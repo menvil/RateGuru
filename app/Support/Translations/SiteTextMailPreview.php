@@ -1,0 +1,142 @@
+<?php
+
+namespace App\Support\Translations;
+
+use App\Enums\SocialProvider;
+use App\Enums\UserRole;
+use App\Mail\ContactMessageMail;
+use App\Models\User;
+use App\Notifications\EmailAddressChangedNotification;
+use App\Notifications\SocialAccountConnectedNotification;
+use App\Notifications\SocialAccountDisconnectedNotification;
+use App\Support\Locale\PluralForms;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
+use Illuminate\Support\Traits\Localizable;
+
+/**
+ * An email that carries a line of the site's own text, drawn in one language
+ * the way its reader gets it, with that line marked — so a translator sees a
+ * button or a subject where it stands, not as a line alone.
+ *
+ * Each line of lang/{locale}/mail.php belongs to one email (verifying an
+ * address, resetting a password, a contact message, a changed address, a
+ * linked or unlinked account); the lines every email shares — the greeting,
+ * the sign-off, the footer — are shown in the password one. The email is built
+ * by the very code that sends it, for a sample reader who exists nowhere, and
+ * is never sent: a new member who has not confirmed their address for the
+ * address email and the greeting such a reader gets, one who has for the
+ * rest, so each line is drawn where it is read. A line no email shows — one
+ * kept for an error notice, or one nothing reads any more — is drawn in none.
+ *
+ * The line is marked by giving the translator, for this one rendering, the
+ * language's own line wrapped in two private-use characters, which survive
+ * escaping and become <mark> once the email is drawn; the line is given back
+ * as it was before anything else is read. A language that lacks the line is
+ * drawn as its readers get it — in English — and nothing is marked.
+ */
+final class SiteTextMailPreview
+{
+    use Localizable;
+
+    private const string START = "\u{E000}";
+
+    private const string END = "\u{E001}";
+
+    private const string MARK_STYLE = '<style>.rg-mail-preview-mark{background:#fef08a;color:#111827;outline:2px solid #f59e0b;outline-offset:1px;border-radius:2px}</style>';
+
+    public function supports(string $key): bool
+    {
+        return str_starts_with($key, 'mail.');
+    }
+
+    /**
+     * The email the line belongs to, in the language given: its subject and
+     * its HTML, the line marked in either, and whether it was found in them.
+     *
+     * @return array{subject: string, html: string, marked: bool}|null
+     */
+    public function render(SiteText $text, string $locale): ?array
+    {
+        if (! $this->supports($text->key)) {
+            return null;
+        }
+
+        $translator = app('translator');
+        $marks = $text->translation !== null;
+
+        if ($marks) {
+            $translator->load('*', 'mail', $locale);
+            $translator->addLines([$text->key => self::marked($text->translation)], $locale);
+        }
+
+        try {
+            [$subject, $html] = $this->withLocale($locale, fn (): array => $this->build($text->key));
+        } finally {
+            if ($marks) {
+                $translator->addLines([$text->key => $text->translation], $locale);
+            }
+        }
+
+        $marked = str_contains($subject.$html, self::START);
+        $html = str_replace([self::START, self::END], ['<mark class="rg-mail-preview-mark">', '</mark>'], $html);
+
+        return [
+            'subject' => str_replace([self::START, self::END], '', $subject),
+            // The email keeps its own look; only the mark is added to it.
+            'html' => str_contains($html, '</head>') ? str_replace('</head>', self::MARK_STYLE.'</head>', $html) : self::MARK_STYLE.$html,
+            'marked' => $marked,
+        ];
+    }
+
+    /** A line with each form's text wrapped, its conditions kept outside, so Laravel still chooses by them. */
+    private static function marked(string $line): string
+    {
+        return implode('|', array_map(function (string $form): string {
+            $condition = PluralForms::condition($form);
+
+            return $condition.self::START.substr($form, strlen($condition)).self::END;
+        }, explode('|', $line)));
+    }
+
+    /** @return array{0: string, 1: string} the subject and the HTML of the email the key belongs to */
+    private function build(string $key): array
+    {
+        $unconfirmed = str_starts_with($key, 'mail.verify.') || $key === 'mail.fallback_greeting';
+        $reader = self::reader($unconfirmed);
+
+        if (str_starts_with($key, 'mail.contact.')) {
+            $mail = new ContactMessageMail('Alex Morgan', 'alex@example.com', 'A question about my account', "Hello,\nI would like to change my username.");
+
+            return [(string) $mail->envelope()->subject, (string) $mail->render()];
+        }
+
+        $message = match (true) {
+            $unconfirmed => (new VerifyEmail)->toMail($reader),
+            str_starts_with($key, 'mail.email_changed.') => (new EmailAddressChangedNotification('alex.new@example.com'))->toMail($reader),
+            str_starts_with($key, 'mail.social.disconnected.') => (new SocialAccountDisconnectedNotification(SocialProvider::Google, 'alex@gmail.com'))->toMail($reader),
+            str_starts_with($key, 'mail.social.') => (new SocialAccountConnectedNotification(SocialProvider::Google, 'alex@gmail.com'))->toMail($reader),
+            default => (new ResetPassword('preview'))->toMail($reader),
+        };
+
+        return [(string) $message->subject, (string) $message->render()];
+    }
+
+    /**
+     * Who the sample email is to: a new member, with their address confirmed
+     * or not — unconfirmed, the address email says when such an account goes.
+     * A model never saved; nothing is written for it.
+     */
+    private static function reader(bool $unconfirmed): User
+    {
+        return (new User)->forceFill([
+            'id' => 0,
+            'name' => 'Alex',
+            'username' => 'alex',
+            'email' => 'alex@example.com',
+            'role' => UserRole::User,
+            'email_verified_at' => $unconfirmed ? null : now(),
+            'created_at' => now(),
+        ]);
+    }
+}
