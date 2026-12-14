@@ -2,11 +2,18 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Translations\MarkSiteTextReviewedAction;
+use App\Exceptions\Translations\CannotReviewSiteTextException;
+use App\Models\SiteTextReview;
+use App\Models\User;
+use App\Queries\Translations\SiteTextReviewsQuery;
 use App\Support\Locale\PluralForms;
+use App\Support\Translations\EnglishChange;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
+use App\Support\Translations\SiteTextReviewStatus;
 use App\Support\Translations\SiteTextUsages;
 use App\Support\Translations\TranslationCatalogInspector;
 use Filament\Pages\Page;
@@ -23,15 +30,20 @@ use Livewire\Attributes\Url;
  * (TranslationCenterPage); the two share the navigation item, the target
  * language and the tabs between them.
  *
- * Read only. These lines are read from the release's files and change only
- * with a release, so nothing here writes them: the page shows what visitors
- * of each language read now, where each line appears and what every other
- * language says, so it can be checked.
+ * These lines are read from the release's files and change only with a
+ * release, so nothing here writes them: the page shows what visitors of each
+ * language read now, where each line appears and what every other language
+ * says, so it can be checked — and a line checked is marked so (Looks right,
+ * MarkSiteTextReviewedAction), on the English and the text it was checked on.
+ * A release that changes either since shows the line as changed since review,
+ * with what changed (SiteTextReviewStatus).
  *
  * The target language is the page's one piece of server state, in the URL
- * (`?locale=`), as on the first list; the search and the area are the
- * browser's, over the lines already on the page, kept in the URL with
- * replaceState. The context drawer asks for one line's details when it opens.
+ * (`?locale=`), as on the first list; the search, the area and Not reviewed /
+ * Changed / All are the browser's, over the lines already on the page, kept in
+ * the URL with replaceState. The context drawer asks for one line's details
+ * when it opens, and Looks right sends one line's key, language and the
+ * fingerprint of the text it showed, the row then updated from the answer.
  *
  * @phpstan-import-type TargetLanguage from TranslationCenterPage
  */
@@ -39,6 +51,9 @@ final class SiteTextsPage extends Page
 {
     /** How long a search kept in the URL may be. */
     public const QUERY_LIMIT = TranslationCenterPage::QUERY_LIMIT;
+
+    /** Not reviewed / Changed / All, as the URL carries them; All is the default. */
+    public const MODES = ['all', SiteTextReviewStatus::UNREVIEWED, SiteTextReviewStatus::CHANGED];
 
     protected string $view = 'filament.pages.site-texts';
 
@@ -77,6 +92,32 @@ final class SiteTextsPage extends Page
     public function updatedLocale(): void
     {
         $this->locale = TranslationCenterPage::target($this->locale);
+    }
+
+    /**
+     * Looks right: records the check of one line in one language, as the row
+     * showed it. The browser sends the key, the language and the fingerprint
+     * of the text it drew, and updates the row from the answer; nothing on the
+     * page is re-rendered.
+     *
+     * @return array{reviewed: true, review: array<string, string|null>}|array{reviewed: false, error: string}
+     */
+    #[Renderless]
+    public function markReviewed(mixed $key = null, mixed $locale = null, mixed $fingerprint = null): array
+    {
+        $user = auth()->user();
+
+        try {
+            if (! $user instanceof User) {
+                throw CannotReviewSiteTextException::becauseUserIsNotAllowed();
+            }
+
+            $review = app(MarkSiteTextReviewedAction::class)->handle($user, $key, $locale, $fingerprint);
+        } catch (CannotReviewSiteTextException $exception) {
+            return ['reviewed' => false, 'error' => $exception->getMessage()];
+        }
+
+        return ['reviewed' => true, 'review' => self::reviewer($review)];
     }
 
     /**
@@ -140,6 +181,7 @@ final class SiteTextsPage extends Page
             'others' => $others,
             'sameAsEnglish' => $text->isSameAsEnglish(),
             'missing' => $text->isMissing(),
+            'review' => self::reviewNote(SiteTextReviewStatus::of($text, app(SiteTextReviewsQuery::class)->find($target['code'], $text->key))),
         ];
     }
 
@@ -173,11 +215,14 @@ final class SiteTextsPage extends Page
         $catalog = app(SiteTextCatalog::class);
         $texts = $catalog->texts($locale);
         $forms = app(PluralForms::class);
+        $reviews = app(SiteTextReviewsQuery::class)->forLocale($locale);
         $rows = [];
 
         foreach ($texts as $index => $text) {
-            $rows[] = self::row($text, $index, $target, $forms);
+            $rows[] = self::row($text, $index, $target, $forms, SiteTextReviewStatus::of($text, $reviews[$text->key] ?? null));
         }
+
+        $states = array_count_values(array_map(fn (array $row): string => $row['review']['state'], $rows));
 
         return [
             'target' => $target,
@@ -188,6 +233,9 @@ final class SiteTextsPage extends Page
                 'plural' => count(array_filter($texts, fn (SiteText $text): bool => $text->isPlural())),
                 'same' => count(array_filter($texts, fn (SiteText $text): bool => $text->isSameAsEnglish())),
                 'missing' => count(array_filter($texts, fn (SiteText $text): bool => $text->isMissing())),
+                'reviewed' => $states[SiteTextReviewStatus::REVIEWED] ?? 0,
+                'unreviewed' => $states[SiteTextReviewStatus::UNREVIEWED] ?? 0,
+                'changed' => $states[SiteTextReviewStatus::CHANGED] ?? 0,
             ],
             'areas' => self::areaOptions($catalog, $texts),
             'filters' => self::requestedFilters($catalog),
@@ -197,7 +245,8 @@ final class SiteTextsPage extends Page
                 'locale' => $locale,
                 'areas' => $catalog->catalogs(),
                 'queryLimit' => self::QUERY_LIMIT,
-                'texts' => array_map(fn (array $row): array => ['key' => $row['key'], 'dom' => $row['dom'], 'area' => $row['catalog']], $rows),
+                'modes' => self::MODES,
+                'texts' => array_map(fn (array $row): array => ['key' => $row['key'], 'dom' => $row['dom'], 'area' => $row['catalog'], 'fingerprint' => $row['fingerprint'], ...$row['review']], $rows),
             ],
         ];
     }
@@ -208,10 +257,11 @@ final class SiteTextsPage extends Page
      * @param  TargetLanguage  $target
      * @return array<string, mixed>
      */
-    private static function row(SiteText $text, int $index, array $target, PluralForms $forms): array
+    private static function row(SiteText $text, int $index, array $target, PluralForms $forms, SiteTextReviewStatus $status): array
     {
         $english = $text->englishForms();
         $translation = $text->translationForms();
+        $checked = $status->review;
 
         return [
             'key' => $text->key,
@@ -224,7 +274,45 @@ final class SiteTextsPage extends Page
             'translation' => self::forms($translation, $forms->names($target['code'], (string) $text->translation), $text->isPlural()),
             'same' => $text->isSameAsEnglish(),
             'missing' => $text->isMissing(),
+            'fingerprint' => $text->fingerprint(),
+            'review' => self::reviewNote($status),
+            // What a release changed since the line was checked: the English sentence by sentence, the language's text whole.
+            'englishChange' => $status->englishChanged && $checked !== null ? EnglishChange::between($checked->english, $text->english) : null,
+            'checkedTranslation' => $status->translationChanged && $checked !== null ? $checked->translation : null,
         ];
+    }
+
+    /**
+     * A line's check as the row and the drawer say it: its state, who made it
+     * and when, and a note that reads on its own.
+     *
+     * @return array{state: string, by: ?string, when: ?string, note: string}
+     */
+    private static function reviewNote(SiteTextReviewStatus $status): array
+    {
+        $review = $status->review !== null ? self::reviewer($status->review) : ['by' => null, 'when' => null];
+        $who = $review['by'] ?? 'someone';
+
+        return [
+            'state' => $status->state,
+            ...$review,
+            'note' => match ($status->state) {
+                SiteTextReviewStatus::REVIEWED => "Checked by {$who} · {$review['when']}",
+                SiteTextReviewStatus::CHANGED => match (true) {
+                    $status->englishChanged && $status->translationChanged => "The English and this text changed since {$who} checked it",
+                    $status->englishChanged => "The English changed since {$who} checked it",
+                    default => "This text changed since {$who} checked it",
+                },
+                SiteTextReviewStatus::MISSING => 'Visitors read the English text',
+                default => 'Nobody has checked it yet',
+            },
+        ];
+    }
+
+    /** @return array{by: ?string, when: string} who checked a line, by name — none once that account is gone — and on which day */
+    private static function reviewer(SiteTextReview $review): array
+    {
+        return ['by' => $review->reviewer?->name, 'when' => $review->reviewed_at->format('j M Y')];
     }
 
     /**
@@ -303,17 +391,19 @@ final class SiteTextsPage extends Page
      * The filters the page was opened with, so its first response draws them
      * before the browser takes over.
      *
-     * @return array{query: string, area: string, key: ?string}
+     * @return array{query: string, area: string, mode: string, key: ?string}
      */
     private static function requestedFilters(SiteTextCatalog $catalog): array
     {
         $query = request()->query('q');
         $area = request()->query('area');
         $key = request()->query('key');
+        $mode = request()->query('mode');
 
         return [
             'query' => is_string($query) ? Str::limit(trim($query), self::QUERY_LIMIT, '') : '',
             'area' => is_string($area) && in_array($area, $catalog->catalogs(), true) ? $area : '',
+            'mode' => in_array($mode, self::MODES, true) ? $mode : 'all',
             'key' => is_string($key) ? $key : null,
         ];
     }

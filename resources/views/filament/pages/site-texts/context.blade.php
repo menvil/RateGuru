@@ -84,6 +84,13 @@
             </template>
         </section>
 
+        <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-review">
+            <div class="rg-admin-section-label">
+                <h3 id="rg-admin-site-texts-context-review" class="rg-admin-section-label__text">Review</h3>
+            </div>
+            <p class="rg-admin-translation-context__usage" x-text="context.review.note"></p>
+        </section>
+
         <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-constraints">
             <div class="rg-admin-section-label">
                 <h3 id="rg-admin-site-texts-context-constraints" class="rg-admin-section-label__text">Constraints</h3>

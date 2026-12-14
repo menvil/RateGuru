@@ -7,7 +7,7 @@
      * (filament.pages.site-texts.script). The whole screen is keyed by the
      * target language, so choosing another one draws it afresh.
      */
-    $filtered = $target !== null && ($filters['query'] !== '' || $filters['area'] !== '' || $filters['key'] !== null);
+    $filtered = $target !== null && ($filters['query'] !== '' || $filters['area'] !== '' || $filters['mode'] !== 'all' || $filters['key'] !== null);
 @endphp
 
 <div class="rg-admin rg-admin-screen">
@@ -49,14 +49,23 @@
                     x-on:choose="$event.preventDefault(); chooseTarget($event.detail.value)"
                 />
 
+                {{-- The language's figures, whatever the filters show; the checks counted again as they are made. --}}
                 <dl class="rg-admin-stats rg-admin-translation-center__stats">
                     <div class="rg-admin-stat">
                         <dt class="rg-admin-stat__label">Site texts</dt>
                         <dd class="rg-admin-stat__value">{{ number_format($stats['total']) }}</dd>
                     </div>
                     <div class="rg-admin-stat">
-                        <dt class="rg-admin-stat__label">With a number</dt>
-                        <dd class="rg-admin-stat__value">{{ number_format($stats['plural']) }}</dd>
+                        <dt class="rg-admin-stat__label">Reviewed</dt>
+                        <dd class="rg-admin-stat__value" x-text="figure(count('reviewed'))">{{ number_format($stats['reviewed']) }}</dd>
+                    </div>
+                    <div class="rg-admin-stat">
+                        <dt class="rg-admin-stat__label">Not reviewed</dt>
+                        <dd class="rg-admin-stat__value" x-text="figure(count('unreviewed'))">{{ number_format($stats['unreviewed']) }}</dd>
+                    </div>
+                    <div class="rg-admin-stat rg-admin-translation-center__outdated">
+                        <dt class="rg-admin-stat__label">Changed since review</dt>
+                        <dd class="rg-admin-stat__value" x-text="figure(count('changed'))">{{ number_format($stats['changed']) }}</dd>
                     </div>
                     <div class="rg-admin-stat">
                         <dt class="rg-admin-stat__label">Same as English</dt>
@@ -93,6 +102,12 @@
                             :value="$filters['area']"
                             x-model="area"
                         />
+                        <x-admin.ui.segmented
+                            label="Show"
+                            :options="['unreviewed' => 'Not reviewed', 'changed' => 'Changed', 'all' => 'All']"
+                            :value="$filters['mode']"
+                            x-model="mode"
+                        />
                         {{-- Always present, so a screen reader hears the new count while focus stays in the field. --}}
                         <span class="rg-admin-toolbar__count" role="status" x-text="resultText">{{ number_format(count($rows)) }} of {{ number_format(count($rows)) }} texts</span>
                     </div>
@@ -116,7 +131,7 @@
 
                     <div x-cloak x-show="shown === 0">
                         <x-admin.ui.empty-state title="No texts match these filters">
-                            Try a different search or area.
+                            Try a different search or area, or show all texts.
                             <x-slot:action>
                                 <x-admin.ui.button size="sm" x-on:click="clearFilters()">Clear filters</x-admin.ui.button>
                             </x-slot:action>

@@ -2,12 +2,14 @@
     The browser's half of Translation Center's site texts: the lines of the
     target language as the server drew them, the filters and the URL.
 
-    Filtering never asks the server: the search and the area run over the
-    lines already on the page and are kept in the URL with replaceState. A
-    link with ?key= shows that line, loosening the filters if they would hide
-    it. Opening a line's context asks the server for that line alone; choosing
-    another target language is the one thing that re-renders the page. Nothing
-    here writes a text: they come with a release.
+    Filtering never asks the server: the search, the area and Not reviewed /
+    Changed / All run over the lines already on the page and are kept in the
+    URL with replaceState. A link with ?key= shows that line, loosening the
+    filters if they would hide it. Opening a line's context asks the server for
+    that line alone, and Looks right sends one line's key, the language and the
+    fingerprint of the text it showed, the row and the figures then updated from
+    the answer; choosing another target language is the one thing that
+    re-renders the page. Nothing here writes a text: they come with a release.
 
     Registered once, before Alpine starts; a re-render keeps the registration.
 --}}
@@ -19,6 +21,9 @@
             order: [],
             query: '',
             area: '',
+            mode: 'all',
+            // The key whose check is on its way, so its button waits.
+            marking: null,
             linked: null,
             context: null,
             // Counts the openings of the drawer asked for, so only the latest one's answer is shown.
@@ -47,9 +52,11 @@
 
                 this.query = (params.get('q') ?? '').trim().slice(0, config.queryLimit)
                 this.area = config.areas.includes(area) ? area : ''
+                this.mode = config.modes.includes(params.get('mode') ?? '') ? params.get('mode') : 'all'
 
                 this.$watch('query', () => this.remember())
                 this.$watch('area', () => this.remember())
+                this.$watch('mode', () => this.remember())
                 this.$nextTick(() => {
                     this.remember()
                     this.follow(params.get('key'))
@@ -74,6 +81,10 @@
                     return false
                 }
 
+                if (this.mode !== 'all' && text.state !== this.mode) {
+                    return false
+                }
+
                 return this.needle === '' || text.search.includes(this.needle)
             },
             get shown() {
@@ -88,6 +99,7 @@
             clearFilters() {
                 this.query = ''
                 this.area = ''
+                this.mode = 'all'
                 this.$nextTick(() => document.getElementById('rg-admin-site-texts-search')?.focus())
             },
             remember() {
@@ -96,6 +108,7 @@
 
                 query === '' ? url.searchParams.delete('q') : url.searchParams.set('q', query)
                 this.area === '' ? url.searchParams.delete('area') : url.searchParams.set('area', this.area)
+                this.mode === 'all' ? url.searchParams.delete('mode') : url.searchParams.set('mode', this.mode)
                 // A link to one text is followed once, not again on every reload or language.
                 url.searchParams.delete('key')
 
@@ -115,6 +128,7 @@
                 if (! this.shows(key)) {
                     this.query = ''
                     this.area = ''
+                    this.mode = 'all'
                 }
 
                 this.linked = key
@@ -135,6 +149,48 @@
 
                 if (frames > 0) {
                     requestAnimationFrame(() => this.focusWhenShown(key, frames - 1))
+                }
+            },
+
+            // Review --------------------------------------------------------------
+
+            state(key) {
+                return this.texts[key].state
+            },
+            note(key) {
+                return this.texts[key].note
+            },
+            count(state) {
+                return this.order.filter((key) => this.texts[key].state === state).length
+            },
+            async markReviewed(key) {
+                if (this.marking !== null) {
+                    return
+                }
+
+                const text = this.texts[key]
+
+                this.marking = key
+
+                try {
+                    const result = await this.server().markReviewed(key, this.locale, text.fingerprint)
+
+                    if (! result?.reviewed) {
+                        this.toast(result?.error ?? 'The check was not recorded. Try again.', 'error')
+
+                        return
+                    }
+
+                    // Under Not reviewed or Changed the row leaves the list, and the next one moves up to be checked.
+                    Object.assign(text, { state: 'reviewed', by: result.review.by, when: result.review.when, note: `Checked by ${result.review.by ?? 'someone'} · ${result.review.when}` })
+
+                    if (this.context?.key === key) {
+                        this.context.review = { ...this.context.review, state: 'reviewed', note: text.note }
+                    }
+                } catch {
+                    this.toast('The check was not recorded: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.marking = null
                 }
             },
 

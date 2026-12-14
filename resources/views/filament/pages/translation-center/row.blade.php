@@ -90,20 +90,7 @@
             {{-- What changed in the English the stored translation was made from, until the row is saved and it is current again. --}}
             <div class="rg-admin-translation-row__previous" x-show="units[unit].outdated">
                 <span class="rg-admin-translation-row__previous-label">Changed since it was translated</span>
-                <div class="rg-admin-translation-row__changes" lang="en">
-                    @if ($row['change']->changed === 0)
-                        <p class="rg-admin-translation-row__change-more">Only spaces or line breaks changed: check the translation keeps the ones that matter.</p>
-                    @endif
-                    @foreach ($row['change']->sentences as $sentence)
-                        <p class="rg-admin-translation-row__change">@foreach ($sentence as $part)@if ($part['kind'] === 'removed')<del><span class="rg-admin-sr-only">Removed: </span>{{ $part['text'] }}</del>@elseif ($part['kind'] === 'added')<ins><span class="rg-admin-sr-only">Added: </span>{{ $part['text'] }}</ins>@else{{ $part['text'] }}@endif{{-- --}}@endforeach</p>
-                    @endforeach
-                    @if ($row['change']->unlisted() > 0)
-                        <p class="rg-admin-translation-row__change-more">and {{ $row['change']->unlisted() }} more {{ \Illuminate\Support\Str::plural('sentence', $row['change']->unlisted()) }}</p>
-                    @endif
-                </div>
-                @if ($row['change']->long && $row['change']->changed > 0)
-                    <p class="rg-admin-translation-row__change-note">A long text: read the whole translation again, since a change can alter the sentences around it.</p>
-                @endif
+                @include('filament.pages.translation-center.english-change', ['change' => $row['change']])
                 @if ($row['change']->long || $row['change']->changed === 0)
                     <details class="rg-admin-translation-row__previous-full">
                         <summary>The old English in full</summary>

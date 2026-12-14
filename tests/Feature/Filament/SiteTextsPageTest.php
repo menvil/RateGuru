@@ -5,10 +5,12 @@ use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Models\Category;
 use App\Models\ProjectSettings;
+use App\Models\SiteTextReview;
 use App\Models\User;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\File;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
@@ -156,8 +158,13 @@ it('escapes a line before marking its placeholders', function () {
         ->toBe('&lt;b&gt;<bdi dir="ltr" class="rg-admin-site-text__placeholder">:count</bdi>&lt;/b&gt; &amp; &quot;more&quot;');
 });
 
-it('counts the language\'s lines, those with a number, and those left as the English', function () {
+it('counts the language\'s lines, their checks, and those left as the English', function () {
     $texts = app(SiteTextCatalog::class)->texts('bg');
+    $checked = $texts[0];
+    $changed = $texts[1];
+    SiteTextReview::query()->create(['locale' => 'bg', 'key' => $checked->key, 'english' => $checked->english, 'translation' => (string) $checked->translation, 'reviewed_at' => now()]);
+    SiteTextReview::query()->create(['locale' => 'bg', 'key' => $changed->key, 'english' => 'Older English', 'translation' => (string) $changed->translation, 'reviewed_at' => now()]);
+
     $stats = [];
     $xpath = livewireDom(siteTexts('bg'));
 
@@ -167,9 +174,58 @@ it('counts the language\'s lines, those with a number, and those left as the Eng
 
     expect($stats)->toBe([
         'Site texts' => number_format(count($texts)),
-        'With a number' => number_format(count(array_filter($texts, fn (SiteText $text): bool => $text->isPlural()))),
+        'Reviewed' => '1',
+        'Not reviewed' => number_format(count($texts) - 2),
+        'Changed since review' => '1',
         'Same as English' => number_format(count(array_filter($texts, fn (SiteText $text): bool => $text->isSameAsEnglish()))),
     ]);
+});
+
+it('marks a line right as the row showed it, and says who checked it and when', function () {
+    $this->actingAs($translator = User::factory()->translator()->create(['name' => 'Мария']));
+    Carbon::setTestNow('2026-12-15 10:00:00');
+    $text = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg');
+    $page = siteTexts('bg');
+
+    expect((string) siteTextRow($page, 'ui.nav.hot'))->toContain('Not reviewed')->toContain('Nobody has checked it yet')->toContain('Looks right');
+
+    $page->call('markReviewed', 'ui.nav.hot', 'bg', $text->fingerprint())
+        ->assertReturned(['reviewed' => true, 'review' => ['by' => 'Мария', 'when' => '15 Dec 2026']]);
+
+    expect(SiteTextReview::query()->where('key', 'ui.nav.hot')->value('reviewed_by'))->toBe($translator->id)
+        ->and((string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'))->toContain('Checked by Мария · 15 Dec 2026');
+
+    siteTexts('bg')->call('context', 'ui.nav.hot', 'bg')->assertReturned(fn (array $context): bool => $context['review']['state'] === 'reviewed'
+        && $context['review']['note'] === 'Checked by Мария · 15 Dec 2026');
+});
+
+it('refuses a check the action refuses, saying why, and records nothing', function () {
+    $page = siteTexts('bg');
+
+    $page->call('markReviewed', 'ui.nav.hot', 'bg', 'stale')->assertReturned(fn (array $answer): bool => $answer['reviewed'] === false
+        && str_starts_with($answer['error'], 'A release changed this text'));
+
+    auth()->user()->update(['role' => UserRole::Moderator]);
+
+    $page->call('markReviewed', 'ui.nav.hot', 'bg', app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint())->assertForbidden();
+
+    expect(SiteTextReview::query()->count())->toBe(0);
+});
+
+it('shows what a release changed since a line was checked: the English sentence by sentence, the language\'s text as it was', function () {
+    $text = app(SiteTextCatalog::class)->find('mail.verify.subject', 'bg');
+    SiteTextReview::query()->create(['locale' => 'bg', 'key' => $text->key, 'english' => 'Confirm the address', 'translation' => 'Потвърдете адреса', 'reviewed_by' => User::factory()->create(['name' => 'Мария'])->id, 'reviewed_at' => '2026-12-09 12:00:00']);
+
+    $row = (string) siteTextRow(siteTexts('bg'), 'mail.verify.subject');
+
+    expect($row)
+        ->toContain('Changed since review')
+        ->toContain('The English and this text changed since Мария checked it')
+        ->toContain('Changed since it was checked')
+        ->toContain('<del><span class="rg-admin-sr-only">Removed:</span>the</del><ins><span class="rg-admin-sr-only">Added:</span>your email</ins>')
+        ->toContain('When it was checked')
+        ->toContain('Потвърдете адреса')
+        ->toContain('rg-admin-translation-row--outdated');
 });
 
 it('opens on the language the URL names, disabled or not, and on the default for anything else', function (mixed $locale) {

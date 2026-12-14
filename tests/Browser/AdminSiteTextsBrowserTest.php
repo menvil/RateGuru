@@ -2,6 +2,7 @@
 
 use App\Filament\Pages\SiteTextsPage;
 use App\Models\ProjectSettings;
+use App\Models\SiteTextReview;
 use App\Models\User;
 use App\Support\Translations\SiteTextCatalog;
 
@@ -186,6 +187,31 @@ it('drops the answer to a drawer opening that comes after the drawer was closed'
     waitForScript($page, 'window.rgAnswered === true', true);
 
     expect($page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].context"))->toBeNull();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('marks a line right in its row, counting it at once, and lets it leave Not reviewed for the next one', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'mode' => 'unreviewed'], false), 1440, 900);
+    $total = app(SiteTextCatalog::class)->count();
+
+    $figures = fn (): array => $page->script("[...document.querySelectorAll('.rg-admin-stats .rg-admin-stat')].map((stat) => stat.innerText.replace(/\\s+/g, ' ').trim())");
+
+    expect($figures())->toContain('REVIEWED 0', 'NOT REVIEWED '.number_format($total))
+        ->and(siteTextsScreen($page)['rows'])->toContain('ui.nav.hot');
+
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-translation-row__actions button');
+
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"]').style.display === 'none'", true);
+
+    expect($figures())->toContain('REVIEWED 1', 'NOT REVIEWED '.number_format($total - 1))
+        ->and(siteTextsScreen($page))->toMatchArray(['search' => '?locale=bg&mode=unreviewed'])
+        ->and(SiteTextReview::query()->where('locale', 'bg')->where('key', 'ui.nav.hot')->exists())->toBeTrue();
+
+    // Shown again under All, as checked, with who checked it.
+    $page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].mode = 'all'");
+
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-translation-row__note').textContent.startsWith('Checked by')", true);
 
     $page->assertNoJavaScriptErrors();
 });
