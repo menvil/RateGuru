@@ -34,8 +34,14 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
 
     private const int BATCH = 200;
 
-    /** Where the run a medal's history was last asked for is kept: an earlier one stops at its next batch. */
+    /** Where the run of a medal's history under way is kept, while it runs: an earlier one stops at its next batch. */
     private const string RUN_KEY = 'engagement.medal_history_run.';
+
+    /**
+     * Where the run a medal's history was last asked for is kept, after it is over too: a run it replaced stops even
+     * once it is done, rather than taking the medal up again.
+     */
+    private const string ASKED_KEY = 'engagement.medal_history_asked.';
 
     public function __construct(public readonly int $medalId, public readonly int $afterUserId = 0, public readonly string $run = '') {}
 
@@ -46,8 +52,25 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
     public static function start(int $medalId): void
     {
         $run = (string) Str::uuid();
-        self::owning($medalId, fn () => Cache::put(self::RUN_KEY.$medalId, $run, self::RUN_HELD_FOR));
+        self::owning($medalId, function () use ($medalId, $run): void {
+            Cache::forever(self::ASKED_KEY.$medalId, $run);
+            Cache::put(self::RUN_KEY.$medalId, $run, self::RUN_HELD_FOR);
+        });
         self::dispatch($medalId, 0, $run)->afterCommit();
+    }
+
+    /**
+     * Whether another run was asked for since this one: the one under way, or the one last asked for — over or not.
+     * Neither known (one ran out, or was let go of by the cache) leaves a run going on, as one still asked for.
+     */
+    private function replaced(): bool
+    {
+        if ($this->run === '') {
+            return false;
+        }
+
+        return collect([Cache::get(self::RUN_KEY.$this->medalId), Cache::get(self::ASKED_KEY.$this->medalId)])
+            ->contains(fn (mixed $run): bool => $run !== null && $run !== $this->run);
     }
 
     /**
@@ -73,10 +96,9 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
     public function handle(AwardMedalsAction $medals): void
     {
         $medal = EngagementMedal::query()->find($this->medalId);
-        $latest = Cache::get(self::RUN_KEY.$this->medalId);
 
-        // A save since asked again: this run gives way to that one.
-        if ($this->run !== '' && $latest !== null && $latest !== $this->run) {
+        // A save since asked again: this run gives way to that one, going or over.
+        if ($this->replaced()) {
             return;
         }
 
@@ -106,9 +128,7 @@ final class AwardMedalFromHistoryJob implements ShouldQueue
             // Still running: held past this batch for the next — while it is still the run asked for. One asked for since
             // goes on from the first member, and this one stops here.
             $ours = $this->run === '' || self::owning($this->medalId, function (): bool {
-                $latest = Cache::get(self::RUN_KEY.$this->medalId);
-
-                if ($latest !== null && $latest !== $this->run) {
+                if ($this->replaced()) {
                     return false;
                 }
 

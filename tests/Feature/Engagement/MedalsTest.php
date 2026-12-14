@@ -275,6 +275,28 @@ it('stops a history run asked for before at its next batch, the one asked for si
     expect(EngagementMedalAward::query()->sole()->source)->toBe(EngagementMedalAward::FROM_HISTORY);
 });
 
+it('never lets a history run that was replaced go on, even once the run that replaced it is over', function () {
+    $medal = voterMedal();
+    EngagementMedalAward::query()->delete();
+    Bus::fake();
+
+    AwardMedalFromHistoryJob::start($medal->id);
+    AwardMedalFromHistoryJob::start($medal->id);
+    [$earlier, $later] = Bus::dispatched(AwardMedalFromHistoryJob::class)->values()->all();
+
+    // The run asked for since is over before the earlier one's batch comes; a member earns the medal after it.
+    $later->handle(app(AwardMedalsAction::class));
+    votes($this->member, 2);
+
+    expect(AwardMedalFromHistoryJob::running($medal->id))->toBeFalse();
+
+    $earlier->handle(app(AwardMedalsAction::class));
+
+    // Not taken up again: the member is not given it from history, and the medal's rule is not kept quiet by it.
+    expect(EngagementMedalAward::query()->exists())->toBeFalse()
+        ->and(AwardMedalFromHistoryJob::running($medal->id))->toBeFalse();
+});
+
 it('gives a medal earned by its condition only on the days the member was judged by, their time zone changed meanwhile', function () {
     // Sunday night in UTC: Monday, the next week, in Tokyo.
     $this->travelTo(CarbonImmutable::parse('2026-12-13 23:30:00'));

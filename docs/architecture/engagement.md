@@ -329,7 +329,8 @@ happens after, unless an administrator takes it back by hand.
 - **From history:** switching a medal on (`ManageMedalsAction::activate()`) gives it in the background to the
   members whose facts already earn it (`AwardMedalFromHistoryJob`, a few hundred members a run) — every member, where
   one with no fact of its signals meets it; after that, a member is looked at as a fact of theirs comes — marked
-  `history` and not told one by one. A run asked for again stops the one before at its next batch.
+  `history` and not told one by one. A run asked for again stops the one before at its next batch — even one whose
+  batch comes after the newer run is over, as the run last asked for is kept once it is.
 - **Given by hand only:** a medal with no condition is never given by the engine nor from history; an
   administrator gives it. Not a medal in tiers, which climbs a condition.
 - **Texts:** a medal's name and description are English; their translations (`name_translations`,

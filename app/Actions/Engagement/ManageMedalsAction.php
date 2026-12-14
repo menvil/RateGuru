@@ -151,12 +151,15 @@ final class ManageMedalsAction
      * Its own notice goes — that week's or month's only, for a medal given again each one — and a summary tells of
      * it while the member has it at all: with none of it left, it is left out of each, and a summary left with
      * nothing goes.
+     *
+     * The member's notices are held, in the order the moment holds them, before they are read: a summary another
+     * medal was taken out of meanwhile is read as it is then, so neither writes back what the other took out.
      */
     private function forgetNotices(EngagementMedalAward $award): void
     {
         $medalId = (int) $award->medal_id;
         $notices = DatabaseNotification::query()->where('notifiable_type', $award->user()->getRelated()->getMorphClass())->where('notifiable_id', $award->user_id)
-            ->whereIn('type', [MedalEarnedNotification::class, MedalsSummaryNotification::class])->get();
+            ->whereIn('type', [MedalEarnedNotification::class, MedalsSummaryNotification::class])->orderBy('id')->lockForUpdate()->get();
         $gone = $notices->where('type', MedalEarnedNotification::class)
             ->filter(fn (DatabaseNotification $notice): bool => (int) ($notice->data['medal_id'] ?? 0) === $medalId
                 && (int) ($notice->data['tier'] ?? 0) === (int) $award->tier
