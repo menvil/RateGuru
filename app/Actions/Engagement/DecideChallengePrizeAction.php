@@ -5,14 +5,15 @@ namespace App\Actions\Engagement;
 use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
 use App\Enums\UserRole;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeCode;
 use App\Models\EngagementChallengeEntry;
 use App\Models\User;
-use App\Notifications\ChallengeCompletedNotification;
 use App\Notifications\ChallengePrizeGivenNotification;
 use App\Notifications\ChallengePrizeRefusedNotification;
 use App\Support\Engagement\EngagementOnSite;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,6 +27,8 @@ use Illuminate\Support\Facades\DB;
 final class DecideChallengePrizeAction
 {
     use LocksEngagementAdministrator;
+
+    public function __construct(private readonly PassChallengePrizeOnAction $passOn) {}
 
     /** The shortest and the longest reason for a refusal. */
     public const int LEAST_REASON = 5;
@@ -42,7 +45,15 @@ final class DecideChallengePrizeAction
         }
 
         return DB::transaction(function () use ($admin, $entry, $typed): EngagementChallengeEntry {
-            [$current, $member] = $this->waiting($admin, $entry);
+            $this->lockAdministrator($admin);
+            $current = self::held($entry);
+            $member = User::query()->find($current->user_id);
+
+            // Given only to a member: one whose account is a member's no more can still be refused.
+            if ($member === null || $member->role !== UserRole::User || $member->anonymized_at !== null) {
+                throw CannotManageEngagementException::because('This account is no longer a member’s: refuse the prize to pass it on.');
+            }
+
             $now = CarbonImmutable::now()->utc();
             $code = $typed !== '' ? $this->typed($current, $typed, $now) : $this->next($current, $now);
 
@@ -54,17 +65,24 @@ final class DecideChallengePrizeAction
         });
     }
 
-    /** A code typed as it is given: one never loaded nor given before, anywhere. */
+    /** A code typed as it is given: one never loaded nor given before, anywhere — under any key it was told by. */
     private function typed(EngagementChallengeEntry $entry, string $typed, CarbonImmutable $now): EngagementChallengeCode
     {
-        if (EngagementChallengeCode::query()->where('fingerprint', EngagementChallengeCode::fingerprint($typed))->exists()) {
-            throw CannotManageEngagementException::because('This code was loaded or given already: give it from the loaded ones, or type another.');
+        $known = 'This code was loaded or given already: give it from the loaded ones, or type another.';
+
+        if (EngagementChallengeCode::query()->whereIn('fingerprint', EngagementChallengeCode::fingerprints($typed))->exists()) {
+            throw CannotManageEngagementException::because($known);
         }
 
-        return EngagementChallengeCode::query()->create([
-            'challenge_id' => $entry->challenge_id, 'code' => $typed, 'fingerprint' => EngagementChallengeCode::fingerprint($typed),
-            'entry_id' => $entry->id, 'given_at' => $now,
-        ]);
+        try {
+            return EngagementChallengeCode::query()->create([
+                'challenge_id' => $entry->challenge_id, 'code' => $typed, 'fingerprint' => EngagementChallengeCode::fingerprint($typed),
+                'entry_id' => $entry->id, 'given_at' => $now,
+            ]);
+        } catch (UniqueConstraintViolationException) {
+            // The same code typed for another member at the same moment: given once, to whichever was first.
+            throw CannotManageEngagementException::because($known);
+        }
     }
 
     /**
@@ -96,53 +114,38 @@ final class DecideChallengePrizeAction
         }
 
         return DB::transaction(function () use ($admin, $entry, $reason): EngagementChallengeEntry {
-            [$current, $member] = $this->waiting($admin, $entry);
+            $this->lockAdministrator($admin);
+            // The challenge held first, as it is while its prizes are counted (CompleteChallengesAction): a member who
+            // does it meanwhile never finds the prize taken while this one passes it to nobody.
+            EngagementChallenge::query()->whereKey($entry->challenge_id)->lockForUpdate()->first();
+            $current = self::held($entry);
             $current->forceFill(['prize' => EngagementChallengeEntry::REJECTED, 'decided_at' => CarbonImmutable::now()->utc(), 'decided_by_user_id' => $admin->id, 'decision_reason' => $reason])->save();
+            // Told while theirs is a member's account: one that is no longer is refused all the same.
+            $member = User::query()->find($current->user_id);
 
-            if (app(EngagementOnSite::class)->isOn()) {
+            if ($member !== null && $member->role === UserRole::User && $member->anonymized_at === null && app(EngagementOnSite::class)->isOn()) {
                 DB::afterCommit(fn () => $member->notify(new ChallengePrizeRefusedNotification((int) $current->challenge_id)));
             }
 
-            // The prize goes back to the challenge: to the first member who did it once the prizes had run out, if one
-            // did — their prize waits for a check now — and otherwise to whoever does it next.
-            $next = EngagementChallengeEntry::query()->where('challenge_id', $current->challenge_id)->where('prize', EngagementChallengeEntry::MISSED)
-                ->orderBy('completed_at')->orderBy('id')->lockForUpdate()->first();
-
-            if ($next !== null) {
-                $next->forceFill(['prize' => EngagementChallengeEntry::IN_REVIEW])->save();
-                $nextMember = User::query()->find($next->user_id);
-
-                if ($nextMember !== null && app(EngagementOnSite::class)->isOn()) {
-                    DB::afterCommit(fn () => $nextMember->notify(new ChallengeCompletedNotification((int) $next->challenge_id, EngagementChallengeEntry::IN_REVIEW)));
-                }
-            }
+            $this->passOn->handle((int) $current->challenge_id);
 
             return $current;
         });
     }
 
     /**
-     * The entry as it is now, held, its prize still waiting, and its member still one.
-     *
-     * @return array{0: EngagementChallengeEntry, 1: User}
+     * The entry as it is now, held, its prize still waiting.
      *
      * @throws CannotManageEngagementException
      */
-    private function waiting(User $admin, EngagementChallengeEntry $entry): array
+    private static function held(EngagementChallengeEntry $entry): EngagementChallengeEntry
     {
-        $this->lockAdministrator($admin);
         $current = EngagementChallengeEntry::query()->lockForUpdate()->find($entry->id);
 
         if ($current === null || $current->prize !== EngagementChallengeEntry::IN_REVIEW) {
             throw CannotManageEngagementException::because('This prize was decided meanwhile, or its account deleted.');
         }
 
-        $member = User::query()->find($current->user_id);
-
-        if ($member === null || $member->role !== UserRole::User || $member->anonymized_at !== null) {
-            throw CannotManageEngagementException::because('This account is no longer a member’s.');
-        }
-
-        return [$current, $member];
+        return $current;
     }
 }

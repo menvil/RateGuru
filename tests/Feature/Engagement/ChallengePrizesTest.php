@@ -2,6 +2,7 @@
 
 use App\Actions\Engagement\AddChallengeCodesAction;
 use App\Actions\Engagement\DecideChallengePrizeAction;
+use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Pages\EngagementPrizesPage;
 use App\Models\AccountBrowser;
@@ -14,6 +15,8 @@ use App\Notifications\ChallengePrizeRefusedNotification;
 use App\Queries\Engagement\ChallengeRiskQuery;
 use App\Support\Engagement\SiteChallenges;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Crypt;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Notification;
 use Livewire\Livewire;
 
@@ -151,4 +154,79 @@ it('emails a prize given while Engagement is off, and leaves the bell quiet', fu
     app(DecideChallengePrizeAction::class)->give($this->admin, $entry, 'OFF-CODE');
 
     Notification::assertSentTo($entry->user, ChallengePrizeGivenNotification::class, fn ($notice, array $channels): bool => $channels === ['mail']);
+});
+
+it('shows on the journey a prize given or waiting long after the challenge was done, its code with it', function () {
+    Notification::fake();
+    $given = prizeWaiting($this->challenge, '2026-11-01 13:00:00');
+    $waiting = prizeWaiting($this->challenge, '2026-11-01 13:00:00');
+    // The challenge no longer taking entries, done six weeks ago: only its prizes keep it on the journey.
+    $this->challenge->update(['status' => 'finished']);
+    app(DecideChallengePrizeAction::class)->give($this->admin, $given, 'LATE-CODE');
+
+    expect(app(SiteChallenges::class)->for($given->user, CarbonImmutable::now()))->toHaveCount(1)
+        ->and(app(SiteChallenges::class)->for($given->user, CarbonImmutable::now())[0])->toMatchArray(['prizeState' => 'approved', 'code' => 'LATE-CODE'])
+        ->and(app(SiteChallenges::class)->for($waiting->user, CarbonImmutable::now())[0])->toMatchArray(['prizeState' => 'review']);
+});
+
+it('refuses the prize of an account no longer a member’s, passing it on, and never gives it one', function () {
+    Notification::fake();
+    $entry = prizeWaiting($this->challenge);
+    $missed = prizeWaiting($this->challenge, '2026-12-10 14:00:00');
+    $missed->update(['prize' => EngagementChallengeEntry::MISSED]);
+    $entry->user->update(['role' => 'moderator']);
+
+    expect(fn () => app(DecideChallengePrizeAction::class)->give($this->admin, $entry, 'NOT-THEIRS'))->toThrow(CannotManageEngagementException::class);
+
+    app(DecideChallengePrizeAction::class)->refuse($this->admin, $entry, 'Now on the staff.');
+
+    expect($entry->fresh()->prize)->toBe('rejected')->and($missed->fresh()->prize)->toBe('review');
+    Notification::assertNotSentTo($entry->user, ChallengePrizeRefusedNotification::class);
+});
+
+it('emails a code as it is written, never read as Markdown', function () {
+    Notification::fake();
+    $entry = prizeWaiting($this->challenge);
+    app(DecideChallengePrizeAction::class)->give($this->admin, $entry, 'AB*CD*EF_G_H\\I`J`');
+
+    Notification::assertSentTo($entry->user, ChallengePrizeGivenNotification::class, function (ChallengePrizeGivenNotification $notice) use ($entry): bool {
+        $html = (string) $notice->toMail($entry->user)->render();
+
+        return str_contains($html, 'AB*CD*EF_G_H\\I`J`') && ! str_contains($html, '<em>CD</em>');
+    });
+});
+
+it('refuses a code typed for two members at once, given only to the first', function () {
+    Notification::fake();
+    $entry = prizeWaiting($this->challenge);
+    // Another administrator's same code written between this one's look and its write.
+    EngagementChallengeCode::creating(function (EngagementChallengeCode $code): void {
+        EngagementChallengeCode::query()->insertOrIgnore(['challenge_id' => $code->challenge_id, 'code' => Crypt::encryptString('RACE'), 'fingerprint' => $code->fingerprint, 'created_at' => now(), 'updated_at' => now()]);
+    });
+
+    expect(fn () => app(DecideChallengePrizeAction::class)->give($this->admin, $entry, 'RACE'))
+        ->toThrow(CannotManageEngagementException::class, 'This code was loaded or given already');
+});
+
+it('passes on the prize waiting of an account deleted', function () {
+    Notification::fake();
+    $deleted = prizeWaiting($this->challenge);
+    $missed = prizeWaiting($this->challenge, '2026-12-10 14:00:00');
+    $missed->update(['prize' => EngagementChallengeEntry::MISSED]);
+
+    DB::transaction(fn () => app(ForgetAccountEngagementAction::class)->handle((int) $deleted->user_id));
+
+    expect(EngagementChallengeEntry::query()->whereKey($deleted->id)->exists())->toBeFalse()
+        ->and($missed->fresh()->prize)->toBe('review');
+});
+
+it('tells a code loaded before the app key changed, never loading nor giving it again', function () {
+    Notification::fake();
+    app(AddChallengeCodesAction::class)->handle($this->admin, $this->challenge, 'OLD-CODE');
+    $old = config('app.key');
+    config(['app.key' => 'base64:'.base64_encode(random_bytes(32)), 'app.previous_keys' => [$old]]);
+    $entry = prizeWaiting($this->challenge);
+
+    expect(app(AddChallengeCodesAction::class)->handle($this->admin, $this->challenge, "OLD-CODE\nNEW-CODE"))->toBe(1)
+        ->and(fn () => app(DecideChallengePrizeAction::class)->give($this->admin, $entry, 'OLD-CODE'))->toThrow(CannotManageEngagementException::class);
 });

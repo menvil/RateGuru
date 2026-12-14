@@ -64,9 +64,10 @@ final class ChallengePrizeGivenNotification extends Notification implements Shou
             ->greeting(__('mail.fallback_greeting'))
             ->line(__('mail.challenge_prize.line', ['challenge' => $name]));
 
-        // The code as it is, never read as Markdown: a code with * or # in it is copied as written.
+        // The code as it is, never read as Markdown: a block of HTML on a line of its own is passed through whole, where
+        // text inside an inline tag is still read — so a code with * or _ in it is copied as written.
         if ($code !== null) {
-            $mail->line(new HtmlString('<strong style="font-size: 18px; word-break: break-all;">'.e($code).'</strong>'));
+            $mail->line(new HtmlString('<div style="font-size: 18px; font-weight: bold; word-break: break-all;">'.e($code).'</div>'));
         }
 
         return $mail->action(__('mail.challenge_prize.action'), route('account.journey'))

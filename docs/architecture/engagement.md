@@ -452,15 +452,21 @@ does them gets and, for the first ones, a prize: a gift card's code.
   `decided_by_user_id`, `decision_reason`). Given, it takes the code typed, or the oldest of those loaded ahead
   (`engagement_challenge_codes`, encrypted, `AddChallengeCodesAction`, a few hundred a write) by a write that holds
   only while it is still left, so two given at once take two; every code has a keyed fingerprint under a unique
-  index, so the same code is never loaded, nor given, twice. The member is told by email with the code, in their
+  index, so the same code is never loaded, nor given, twice — told by its fingerprint under the app key now and under
+  every key before it (`app.previous_keys`), so a change of key forgets none, and a code typed for two members at
+  once goes to the first. Given only to a member: the prize of an account that is a member's no more is refused, to
+  pass it on. The member is told by email with the code, in their
   language — even while Engagement is off — and in the bell while it is on (`ChallengePrizeGivenNotification`,
-  queued once it commits; the code escaped, never read as Markdown); the code shows on their journey, theirs alone,
-  to copy, while the prize is recent. Refused, the member is told in the bell while Engagement is on
-  (`ChallengePrizeRefusedNotification`); the reason stays the administrators'. The prize goes back to the challenge:
-  to the first member who did it once the prizes had run out — their prize waits for a check now, and they are told
-  — and otherwise to whoever does it next. A code keeps the moment it was given when its account is deleted, so it
-  is never given twice.
-- Deleting an account deletes its entries.
+  queued once it commits; the code escaped, in a block of its own, never read as Markdown); the code shows on their
+  journey, theirs alone, to copy — selected to copy by hand where there is no clipboard — while the prize waits or
+  is recent, however long ago the challenge was done. Refused, the member is told in the bell while Engagement is on
+  (`ChallengePrizeRefusedNotification`); the reason stays the administrators'. The prize goes back to the challenge
+  (`PassChallengePrizeOnAction`, the challenge held as it is while its prizes are counted, so a member completing
+  it meanwhile never finds it gone): to the first member who did it once the prizes had run out — their prize waits
+  for a check now, and they are told — and otherwise to whoever does it next. A code keeps the moment it was given
+  when its account is deleted, so it is never given twice.
+- Deleting an account deletes its entries; a prize of theirs waiting for a check goes back to its challenge, passed
+  on as a refused one is.
 
 ## Leaderboards
 

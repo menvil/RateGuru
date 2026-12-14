@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Queries\Engagement\EngagementConditionQuery;
 use App\Support\Translations\TranslatableField;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use InvalidArgumentException;
 
 /**
@@ -41,12 +42,16 @@ final readonly class SiteChallenges
         $shown = collect($this->offers->handle($member, $now))->keyBy('challenge_id');
         // A challenge done or out of time stays a while, whichever it is: then it leaves the journey — read so, never the
         // whole of a member's past.
-        $joined = EngagementChallengeEntry::query()->with('challenge')->where('user_id', $member->id)->whereNotNull('joined_at')
+        // A prize waiting for a check stays, and one decided stays its while from when it was — read so too.
+        $joined = EngagementChallengeEntry::query()->with(['challenge', 'code'])->where('user_id', $member->id)->whereNotNull('joined_at')
             ->whereNotIn('challenge_id', $shown->keys()->all())
             ->where(fn ($recent) => $recent->where('completed_at', '>=', $since->utc())->orWhere('expired_at', '>=', $since->utc())
+                ->orWhere('decided_at', '>=', $since->utc())->orWhere('prize', EngagementChallengeEntry::IN_REVIEW)
                 ->orWhere(fn ($open) => $open->whereNull('completed_at')->whereNull('expired_at')))
             ->orderByDesc('joined_at')->get();
         $entries = $shown->values()->concat($joined)->filter(fn (EngagementChallengeEntry $entry): bool => ! self::settledBefore($entry, $since))->values();
+        // Their codes, given, in one read: never one each.
+        EloquentCollection::make($entries->all())->loadMissing('code');
         // Each challenge's seats taken and prizes given out, in one read for all of them.
         $counts = $entries->isEmpty() ? collect() : EngagementChallenge::query()->whereKey($entries->pluck('challenge_id')->unique()->all())
             ->withCount(['entries as seated' => fn ($query) => $query->seated(), 'entries as claimed' => fn ($query) => $query->whereIn('prize', EngagementChallengeEntry::CLAIMED)])

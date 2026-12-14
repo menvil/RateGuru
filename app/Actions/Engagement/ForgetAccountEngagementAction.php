@@ -5,6 +5,7 @@ namespace App\Actions\Engagement;
 use App\Models\EngagementBoardOvertake;
 use App\Models\EngagementBoardPlace;
 use App\Models\EngagementBoardScore;
+use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
 use App\Models\EngagementFact;
 use App\Models\EngagementMedalAward;
@@ -33,11 +34,31 @@ final class ForgetAccountEngagementAction
         EngagementMedalAward::query()->where('user_id', $userId)->delete();
         EngagementStreak::query()->where('user_id', $userId)->delete();
         EngagementQuestOffer::query()->where('user_id', $userId)->delete();
-        EngagementChallengeEntry::query()->where('user_id', $userId)->delete();
+        $this->forgetChallenges($userId);
         EngagementBoardScore::query()->where('user_id', $userId)->delete();
         EngagementBoardPlace::query()->where('user_id', $userId)->delete();
         EngagementBoardOvertake::query()->where('user_id', $userId)->orWhere('by_user_id', $userId)->delete();
         EngagementTitleHolder::query()->where('user_id', $userId)->delete();
         User::query()->whereKey($userId)->update(['shown_title_id' => null]);
+    }
+
+    /**
+     * Its challenges, gone — and a prize of theirs waiting for a check back in its challenge, passed on as a prize
+     * refused is (PassChallengePrizeOnAction), each challenge held while it is, in one order.
+     */
+    private function forgetChallenges(int $userId): void
+    {
+        $waiting = EngagementChallengeEntry::query()->where('user_id', $userId)->where('prize', EngagementChallengeEntry::IN_REVIEW)
+            ->orderBy('challenge_id')->pluck('challenge_id')->map(fn (mixed $id): int => (int) $id)->all();
+
+        foreach ($waiting as $challengeId) {
+            EngagementChallenge::query()->whereKey($challengeId)->lockForUpdate()->first();
+        }
+
+        EngagementChallengeEntry::query()->where('user_id', $userId)->delete();
+
+        foreach ($waiting as $challengeId) {
+            app(PassChallengePrizeOnAction::class)->handle($challengeId);
+        }
     }
 }

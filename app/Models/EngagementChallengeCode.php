@@ -31,6 +31,19 @@ class EngagementChallengeCode extends Model
         return hash_hmac('sha256', trim($code), (string) config('app.key'));
     }
 
+    /**
+     * A code's fingerprints under the key now and every key before it: a code loaded before the key was changed — its
+     * text still read through the keys before — is still told, and never given twice.
+     *
+     * @return list<string>
+     */
+    public static function fingerprints(string $code): array
+    {
+        $keys = array_filter([(string) config('app.key'), ...(array) config('app.previous_keys', [])], fn (mixed $key): bool => is_string($key) && $key !== '');
+
+        return array_values(array_unique(array_map(fn (string $key): string => hash_hmac('sha256', trim($code), $key), $keys)));
+    }
+
     protected function casts(): array
     {
         return [

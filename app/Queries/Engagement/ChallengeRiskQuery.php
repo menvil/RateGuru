@@ -28,39 +28,67 @@ final class ChallengeRiskQuery
     /** @return array{level: string, factors: list<string>} */
     public function of(EngagementChallengeEntry $entry, CarbonImmutable $now): array
     {
-        $member = User::query()->find($entry->user_id);
-        $browsers = AccountBrowser::query()->where('user_id', $entry->user_id)->pluck('visitor_hash')->unique()->values()->all();
-        $factors = [];
+        return $this->ofMany([$entry], $now)[(int) $entry->id];
+    }
 
-        $shared = $browsers === [] ? 0 : AccountBrowser::query()->whereIn('visitor_hash', $browsers)->where('user_id', '!=', $entry->user_id)->distinct()->count('user_id');
+    /**
+     * What to weigh for each of a page of entries: their members and the browsers they and others signed in with read
+     * once for all of them, the visits of each one's own challenge days apart.
+     *
+     * @param  iterable<EngagementChallengeEntry>  $entries
+     * @return array<int, array{level: string, factors: list<string>}> by entry id
+     */
+    public function ofMany(iterable $entries, CarbonImmutable $now): array
+    {
+        $entries = collect($entries);
+        $userIds = $entries->map(fn (EngagementChallengeEntry $entry): int => (int) $entry->user_id)->unique()->values()->all();
 
-        if ($shared > 0) {
-            $factors[] = 'The same browser as '.$shared.' other '.($shared === 1 ? 'account' : 'accounts');
+        if ($userIds === []) {
+            return [];
         }
 
-        $visits = $browsers === [] || $entry->joined_at === null ? collect() : TrafficVisit::query()->whereIn('visitor_hash', $browsers)
-            ->whereBetween('arrived_at', [$entry->joined_at->utc(), ($entry->completed_at ?? $now)->utc()])
-            ->orderByDesc('id')->limit(self::VISITS)->get(['country', 'quality_flags']);
+        $countries = User::query()->whereKey($userIds)->pluck('signup_country', 'id');
+        $browsers = AccountBrowser::query()->whereIn('user_id', $userIds)->get(['user_id', 'visitor_hash'])
+            ->groupBy('user_id')->map(fn ($rows): array => $rows->pluck('visitor_hash')->unique()->values()->all());
+        $hashes = $browsers->flatten()->unique()->values()->all();
+        // The accounts that signed in with each of those browsers.
+        $accountsOf = $hashes === [] ? collect() : AccountBrowser::query()->whereIn('visitor_hash', $hashes)->get(['user_id', 'visitor_hash'])
+            ->groupBy('visitor_hash')->map(fn ($rows): array => $rows->pluck('user_id')->map(fn (mixed $id): int => (int) $id)->all());
 
-        if ($visits->contains(fn (TrafficVisit $visit): bool => ($visit->quality_flags & BotSignals::DATACENTER) !== 0)) {
-            $factors[] = 'Visits from a hosting, cloud or VPN network';
-        }
+        return $entries->mapWithKeys(function (EngagementChallengeEntry $entry) use ($now, $countries, $browsers, $accountsOf): array {
+            $mine = $browsers->get($entry->user_id, []);
+            $factors = [];
+            $shared = collect($mine)->flatMap(fn (string $hash): array => $accountsOf->get($hash, []))->unique()
+                ->reject(fn (int $id): bool => $id === (int) $entry->user_id)->count();
 
-        $signedUp = strtoupper((string) $member?->signup_country);
-        $elsewhere = $visits->pluck('country')->filter()->map(fn (mixed $code): string => strtoupper((string) $code))->unique()->reject(fn (string $code): bool => $code === $signedUp)->values();
+            if ($shared > 0) {
+                $factors[] = 'The same browser as '.$shared.' other '.($shared === 1 ? 'account' : 'accounts');
+            }
 
-        if ($signedUp !== '' && $elsewhere->isNotEmpty()) {
-            $factors[] = "Signed up in {$signedUp}, visits from ".$elsewhere->implode(', ');
-        }
+            $visits = $mine === [] || $entry->joined_at === null ? collect() : TrafficVisit::query()->whereIn('visitor_hash', $mine)
+                ->whereBetween('arrived_at', [$entry->joined_at->utc(), ($entry->completed_at ?? $now)->utc()])
+                ->orderByDesc('id')->limit(self::VISITS)->get(['country', 'quality_flags']);
 
-        if ($entry->joined_at !== null && $entry->completed_at !== null && $entry->joined_at->diffInMinutes($entry->completed_at) < self::FAST_MINUTES) {
-            $factors[] = 'Done '.max(1, (int) $entry->joined_at->diffInMinutes($entry->completed_at)).' minutes after joining';
-        }
+            if ($visits->contains(fn (TrafficVisit $visit): bool => ($visit->quality_flags & BotSignals::DATACENTER) !== 0)) {
+                $factors[] = 'Visits from a hosting, cloud or VPN network';
+            }
 
-        return ['level' => match (true) {
-            count($factors) >= 2 => 'high',
-            count($factors) === 1 => 'medium',
-            default => 'low',
-        }, 'factors' => $factors];
+            $signedUp = strtoupper((string) $countries->get($entry->user_id));
+            $elsewhere = $visits->pluck('country')->filter()->map(fn (mixed $code): string => strtoupper((string) $code))->unique()->reject(fn (string $code): bool => $code === $signedUp)->values();
+
+            if ($signedUp !== '' && $elsewhere->isNotEmpty()) {
+                $factors[] = "Signed up in {$signedUp}, visits from ".$elsewhere->implode(', ');
+            }
+
+            if ($entry->joined_at !== null && $entry->completed_at !== null && $entry->joined_at->diffInMinutes($entry->completed_at) < self::FAST_MINUTES) {
+                $factors[] = 'Done '.max(1, (int) $entry->joined_at->diffInMinutes($entry->completed_at)).' minutes after joining';
+            }
+
+            return [(int) $entry->id => ['level' => match (true) {
+                count($factors) >= 2 => 'high',
+                count($factors) === 1 => 'medium',
+                default => 'low',
+            }, 'factors' => $factors]];
+        })->all();
     }
 }

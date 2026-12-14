@@ -57,8 +57,15 @@ final class AddChallengeCodesAction
             $now = CarbonImmutable::now()->utc();
             $added = 0;
 
-            // Encrypted and written a few hundred at a time; one loaded already is passed over by its fingerprint.
+            // Encrypted and written a few hundred at a time; one loaded already is passed over by its fingerprint — under
+            // the key now by the write itself, and under a key before it by a look first.
             foreach (array_chunk($codes, self::AT_A_TIME) as $chunk) {
+                $chunk = self::unknown($chunk);
+
+                if ($chunk === []) {
+                    continue;
+                }
+
                 $added += EngagementChallengeCode::query()->insertOrIgnore(array_map(fn (string $code): array => [
                     'challenge_id' => $challenge->id,
                     'code' => Crypt::encryptString($code),
@@ -70,5 +77,25 @@ final class AddChallengeCodesAction
 
             return $added;
         });
+    }
+
+    /**
+     * The codes of a few hundred no code was loaded or given as under a key before the one now.
+     *
+     * @param  list<string>  $codes
+     * @return list<string>
+     */
+    private static function unknown(array $codes): array
+    {
+        $before = array_map(fn (string $code): array => array_values(array_diff(EngagementChallengeCode::fingerprints($code), [EngagementChallengeCode::fingerprint($code)])), $codes);
+        $all = array_merge(...$before);
+
+        if ($all === []) {
+            return $codes;
+        }
+
+        $known = array_flip(EngagementChallengeCode::query()->whereIn('fingerprint', $all)->pluck('fingerprint')->all());
+
+        return array_values(array_filter($codes, fn (string $code, int $index): bool => array_intersect_key(array_flip($before[$index]), $known) === [], ARRAY_FILTER_USE_BOTH));
     }
 }

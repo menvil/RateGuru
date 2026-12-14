@@ -132,15 +132,45 @@ final class EngagementPrizesPage extends Page
         $this->closeDecision();
     }
 
+    /**
+     * What to weigh for each prize waiting: held a few minutes an entry, as it reads the members' browsers and visits and
+     * the page draws on every click — those not held read together.
+     *
+     * @param  list<EngagementChallengeEntry>  $entries
+     * @return array<int, array{level: string, factors: list<string>}> by entry id
+     */
+    private static function risks(array $entries, CarbonImmutable $now): array
+    {
+        $risks = [];
+        $unknown = [];
+
+        foreach ($entries as $entry) {
+            $held = Cache::get("engagement.prize_risk.{$entry->id}");
+
+            if (is_array($held)) {
+                $risks[(int) $entry->id] = $held;
+            } else {
+                $unknown[] = $entry;
+            }
+        }
+
+        foreach (app(ChallengeRiskQuery::class)->ofMany($unknown, $now) as $id => $risk) {
+            Cache::put("engagement.prize_risk.{$id}", $risk, 300);
+            $risks[$id] = $risk;
+        }
+
+        return $risks;
+    }
+
     /** @return array<string, mixed> */
     protected function getViewData(): array
     {
         $now = CarbonImmutable::now();
-        $risk = app(ChallengeRiskQuery::class);
-        $entries = EngagementChallengeEntry::query()->with(['challenge', 'user', 'decidedBy', 'code'])->where('prize', $this->tab)
+        $entries = EngagementChallengeEntry::query()->with(['challenge', 'user', 'decidedBy'])->where('prize', $this->tab)
             ->when($this->tab === EngagementChallengeEntry::IN_REVIEW, fn ($query) => $query->orderBy('completed_at')->orderBy('id'), fn ($query) => $query->orderByDesc('decided_at')->orderByDesc('id'))
             ->limit(self::ROWS)->get();
         $deciding = $this->deciding === null ? null : EngagementChallengeEntry::query()->with(['challenge', 'user'])->find($this->deciding);
+        $risks = $this->tab === EngagementChallengeEntry::IN_REVIEW ? self::risks($entries->all(), $now) : [];
 
         return [
             'tabs' => collect(self::TABS)->map(fn (string $label, string $tab): array => [
@@ -160,8 +190,7 @@ final class EngagementPrizesPage extends Page
                 'prize' => $entry->challenge->prize ?? 'A prize',
                 'done' => $entry->completed_at?->format('j M Y, H:i') ?? '—',
                 'waiting' => $entry->completed_at === null ? '—' : $entry->completed_at->diffForHumans($now, ['parts' => 1, 'syntax' => CarbonImmutable::DIFF_ABSOLUTE]),
-                // Held a few minutes an entry: it reads the member's browsers and visits, and the page draws on every click.
-                'risk' => $this->tab === EngagementChallengeEntry::IN_REVIEW ? Cache::remember("engagement.prize_risk.{$entry->id}", 300, fn (): array => $risk->of($entry, $now)) : null,
+                'risk' => $risks[(int) $entry->id] ?? null,
                 'decided' => $entry->decided_at === null ? null : $entry->decided_at->format('j M Y, H:i').' by '.($entry->decided_by_user_id === null ? 'an administrator no longer here' : $entry->decidedBy->name),
                 'reason' => $entry->decision_reason,
             ])->all(),
