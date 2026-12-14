@@ -1,0 +1,19 @@
+tests/Feature/Architecture/SentryReleaseWorkflowTest.php
+  s_4b9dc6ab6b25d3::t_1e347862de1fd3 106
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f0125e438b90ab07555ece2bfe97753e823063d0",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
