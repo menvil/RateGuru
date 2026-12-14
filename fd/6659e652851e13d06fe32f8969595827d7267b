@@ -1,0 +1,45 @@
+app/Filament/Resources/Games/Pages/GameVersions.php
+  s_4b9dc6ab6b25d3::t_fdd0f329e3fa15 344,347-350,359
+app/Livewire/Games/PlayGame.php
+  s_4b9dc6ab6b25d3::t_d4a0bc0c671e80 553,557-558,561-566
+app/Support/Push/NewDuelRivals.php
+  s_4b9dc6ab6b25d3::t_62b99d8046dcfc 6,45-51,54-59
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_ea7b4272723bbd 328,346,365
+  s_4b9dc6ab6b25d3::t_961462e2de73f4 331-333,337-338,344-345,366-368,375-377
+tests/Unit/Support/Push/NewDuelRivalsTest.php
+  s_4b9dc6ab6b25d3::t_e0db1d1e8372e0 1-37
+app/Actions/Push/PlanDailyPushesAction.php
+  s_4b9dc6ab6b25d3::t_a349fc51ffc34f 110,133,261-262,267
+app/Queries/Push/DuelPushFactsQuery.php
+  s_4b9dc6ab6b25d3::t_a349fc51ffc34f 155,157-182
+app/Actions/Push/SendQueuedPushesAction.php
+  s_4b9dc6ab6b25d3::t_a349fc51ffc34f 18,28,61,230-233,239-266,268-270,278
+tests/Feature/Push/PushDuelsTest.php
+  s_4b9dc6ab6b25d3::t_76e689b5f04580 214-215,225,227,229,231,234-235,237-238,242,244,246-247,249,252,256,258,263-264,299-300,303-304,306-310,313-314,108,113,116,120-121,266,268,275,281,284-285,287-288,291-292,294,296-297,315-349
+  s_4b9dc6ab6b25d3::t_f4edd7b3fc99d2 221,224,233,20,106-107,109-112,114-115,117-119
+  s_4b9dc6ab6b25d3::t_d88246cc925db2 257,18,21,286,289-290,293,295
+  s_4b9dc6ab6b25d3::t_dea88995e21825 265,267,269-274,276-280,282-283
+resources/views/filament/pages/games/tell-players.blade.php
+  s_4b9dc6ab6b25d3::t_fdd0f329e3fa15 5-6,18-23
+app/Actions/Push/TellPlayersAboutDuelAction.php
+  s_4b9dc6ab6b25d3::t_5d3ebced432743 10,109-110,113-114
+app/Support/Games/Play/GameSessionAttempts.php
+  s_4b9dc6ab6b25d3::t_d4a0bc0c671e80 55,58-66
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "fd6659e652851e13d06fe32f8969595827d7267b",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

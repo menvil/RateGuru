@@ -1,7 +1,40 @@
+tests/Feature/Database/NotificationsLegalPagesMigrationTest.php
+  s_4b9dc6ab6b25d3::t_81f158bb158b24 1-38,40-51,53-80
+  s_4b9dc6ab6b25d3::t_4208cd1690afcf 39
+  s_4b9dc6ab6b25d3::t_4ada8ee3dc0521 52
+tests/Feature/Push/PushSubscriptionsFromSiteTest.php
+  s_4b9dc6ab6b25d3::t_c4e1f5099ad65a 7,21,728-733,735-738
+  s_4b9dc6ab6b25d3::t_70fcf3e4d98401 734
+  s_4b9dc6ab6b25d3::t_708c68a55617dd 739
+app/Actions/Push/PurgePushRecordsAction.php
+  s_4b9dc6ab6b25d3::t_2d0b07c35f72cd 10,31-34
+docs/admin/notifications.md
+  s_4b9dc6ab6b25d3::t_25b2bc0b5890ff 118-159
+database/migrations/2026_12_13_100000_describe_notifications_and_the_installed_app_on_the_privacy_and_cookies_pages.php
+  s_4b9dc6ab6b25d3::t_8631d619490ba0 1-18,20-25,28-112
+  s_4b9dc6ab6b25d3::t_2a67b71b5cb1b9 19
+  s_4b9dc6ab6b25d3::t_fdb82b81d221f1 26-27
+config/static-pages.php
+  s_4b9dc6ab6b25d3::t_2a67b71b5cb1b9 53
+  s_4b9dc6ab6b25d3::t_2ae7b36f4e4afa 54-56,64,94-95,102,142-143
+  s_4b9dc6ab6b25d3::t_c3f369a53ae832 79
+  s_4b9dc6ab6b25d3::t_8631d619490ba0 148
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_2d0b07c35f72cd 692-694
 ---
 {
   "schema_version": "authorship/3.0.0",
   "git_ai_version": "1.5.2",
   "base_commit_sha": "afec1c4825822c15767e16be71d2d2d19545f355",
-  "prompts": {}
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
 }
