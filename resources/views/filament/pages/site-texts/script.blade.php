@@ -160,6 +160,10 @@
             note(key) {
                 return this.texts[key].note
             },
+            // The tone and words of a row's one badge.
+            badge(key) {
+                return { reviewed: ['success', 'Reviewed'], unreviewed: ['outline', 'Not reviewed'], changed: ['warning', 'Changed since review'] }[this.texts[key].state] ?? ['outline', '']
+            },
             count(state) {
                 return this.order.filter((key) => this.texts[key].state === state).length
             },
@@ -181,12 +185,21 @@
                         return
                     }
 
-                    // Under Not reviewed or Changed the row leaves the list, and the next one moves up to be checked.
-                    Object.assign(text, { state: 'reviewed', by: result.review.by, when: result.review.when, note: `Checked by ${result.review.by ?? 'someone'} · ${result.review.when}` })
+                    // Focus goes on to the next line still to check, as the button it was on goes —
+                    // and under Not reviewed or Changed the whole row with it.
+                    const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state !== 'reviewed')
+
+                    Object.assign(text, result.review)
 
                     if (this.context?.key === key) {
-                        this.context.review = { ...this.context.review, state: 'reviewed', note: text.note }
+                        this.context.review = result.review
                     }
+
+                    this.$nextTick(() => {
+                        const button = next ? document.getElementById(this.texts[next].dom)?.querySelector('.rg-admin-site-text__looks-right') : null
+
+                        ;(button ?? document.getElementById('rg-admin-site-texts-search'))?.focus()
+                    })
                 } catch {
                     this.toast('The check was not recorded: the server did not answer. Try again.', 'error')
                 } finally {
@@ -213,6 +226,8 @@
                 }
 
                 this.others = ''
+                // The drawer reads the check afresh: one made meanwhile, in another tab, shows in the row too.
+                Object.assign(this.texts[key], context.review)
                 this.context = context
             },
             closeContext() {

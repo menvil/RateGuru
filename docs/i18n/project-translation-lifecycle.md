@@ -20,7 +20,10 @@ parameters, not a rendered sentence, and are rendered with the catalog of the
 running release in the reader's language. Translation Center shows it read
 only, under Site texts (`SiteTextsPage`): every line each language translates,
 English beside one language, with where the code names it and what every other
-language says — to be checked there, and changed with a release.
+language says — to be checked there (Looks right, kept per language and line in
+`site_text_reviews` with the English and the text it was checked on, so a
+release that changes either shows the line as changed since review), and changed
+with a release.
 
 **Project content** is the database's. Visitors are served from it and from
 nothing else: a category name is its `name` and `name_translations`, what a

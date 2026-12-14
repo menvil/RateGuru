@@ -41,6 +41,14 @@ function siteTextRow(Testable $page, string $key): ?string
     return livewireFragment($page, "//*[@role='table']//*[@role='row'][@data-key='{$key}']");
 }
 
+/** @return list<string> the classes of one line's row, as a browser reads its one class attribute */
+function siteTextRowClasses(Testable $page, string $key): array
+{
+    $row = livewireDom($page)->query("//*[@role='table']//*[@role='row'][@data-key='{$key}']")->item(0);
+
+    return $row instanceof DOMElement ? explode(' ', $row->getAttribute('class')) : [];
+}
+
 /** @return list<string> the keys the page lists, in its order */
 function siteTextKeys(Testable $page): array
 {
@@ -190,7 +198,7 @@ it('marks a line right as the row showed it, and says who checked it and when', 
     expect((string) siteTextRow($page, 'ui.nav.hot'))->toContain('Not reviewed')->toContain('Nobody has checked it yet')->toContain('Looks right');
 
     $page->call('markReviewed', 'ui.nav.hot', 'bg', $text->fingerprint())
-        ->assertReturned(['reviewed' => true, 'review' => ['by' => 'Мария', 'when' => '15 Dec 2026']]);
+        ->assertReturned(['reviewed' => true, 'review' => ['state' => 'reviewed', 'by' => 'Мария', 'when' => '15 Dec 2026', 'note' => 'Checked by Мария · 15 Dec 2026']]);
 
     expect(SiteTextReview::query()->where('key', 'ui.nav.hot')->value('reviewed_by'))->toBe($translator->id)
         ->and((string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'))->toContain('Checked by Мария · 15 Dec 2026');
@@ -225,7 +233,42 @@ it('shows what a release changed since a line was checked: the English sentence 
         ->toContain('<del><span class="rg-admin-sr-only">Removed:</span>the</del><ins><span class="rg-admin-sr-only">Added:</span>your email</ins>')
         ->toContain('When it was checked')
         ->toContain('Потвърдете адреса')
-        ->toContain('rg-admin-translation-row--outdated');
+        ->and(siteTextRowClasses(siteTexts('bg'), 'mail.verify.subject'))->toContain('rg-admin-translation-row--outdated');
+});
+
+it('says what changed since a check: the English, the language\'s text, or both', function () {
+    $hot = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg');
+    $reviewer = User::factory()->create(['name' => 'Мария'])->id;
+    SiteTextReview::query()->create(['locale' => 'bg', 'key' => 'ui.nav.hot', 'english' => 'Older', 'translation' => (string) $hot->translation, 'reviewed_by' => $reviewer, 'reviewed_at' => now()]);
+    $subject = app(SiteTextCatalog::class)->find('mail.verify.subject', 'bg');
+    SiteTextReview::query()->create(['locale' => 'bg', 'key' => 'mail.verify.subject', 'english' => $subject->english, 'translation' => 'По-старо', 'reviewed_by' => $reviewer, 'reviewed_at' => now()]);
+
+    $page = siteTexts('bg');
+
+    expect((string) siteTextRow($page, 'ui.nav.hot'))->toContain('The English changed since Мария checked it')->not->toContain('When it was checked')
+        ->and((string) siteTextRow($page, 'mail.verify.subject'))->toContain('This text changed since Мария checked it')->toContain('When it was checked')->not->toContain('Changed since it was checked');
+});
+
+it('escapes who checked a line, and the text it was checked on', function () {
+    $hot = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg');
+    SiteTextReview::query()->create(['locale' => 'bg', 'key' => 'ui.nav.hot', 'english' => $hot->english, 'translation' => '<script>alert(1)</script>', 'reviewed_by' => User::factory()->create(['name' => '<b>Мария</b>'])->id, 'reviewed_at' => now()]);
+
+    $html = siteTexts('bg')->html();
+
+    expect($html)->not->toContain('<script>alert(1)</script>')->not->toContain('<b>Мария</b>')
+        ->and($html)->toContain('&lt;script&gt;alert(1)&lt;/script&gt;')->toContain('&lt;b&gt;Мария&lt;/b&gt;');
+});
+
+it('opens on the filter the URL names, the rows waiting for the browser to apply it', function () {
+    $page = siteTexts('bg', ['mode' => 'changed']);
+
+    expect($page->viewData('filters')['mode'])->toBe('changed')
+        ->and(livewireDom($page)->query("//*[@role='table'][@x-cloak]")->length)->toBe(1)
+        ->and(siteTexts('bg', ['mode' => 'nonsense'])->viewData('filters')['mode'])->toBe('all');
+});
+
+it('keeps every line\'s key short enough for the checks and suggestions kept of it', function () {
+    expect(array_filter(app(SiteTextCatalog::class)->texts('en'), fn (SiteText $text): bool => strlen($text->key) > 191))->toBe([]);
 });
 
 it('opens on the language the URL names, disabled or not, and on the default for anything else', function (mixed $locale) {

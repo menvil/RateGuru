@@ -17,16 +17,17 @@
     $dom = $row['dom'];
     $key = \Illuminate\Support\Js::from($row['key']);
     $state = $row['review']['state'];
+    // One badge, its tone and words following the state: hundreds of rows draw it.
+    $badges = ['reviewed' => ['success', 'Reviewed'], 'unreviewed' => ['outline', 'Not reviewed'], 'changed' => ['warning', 'Changed since review']];
 @endphp
 
 <div
     id="{{ $dom }}"
-    class="rg-admin-translation-row rg-admin-site-text"
+    @class(['rg-admin-translation-row', 'rg-admin-site-text', 'rg-admin-translation-row--outdated' => $state === 'changed'])
     role="row"
     data-key="{{ $row['key'] }}"
     x-show="shows({{ $key }})"
     x-bind:class="{ 'rg-admin-translation-row--linked': linked === {{ $key }}, 'rg-admin-translation-row--outdated': state({{ $key }}) === 'changed' }"
-    @class(['rg-admin-translation-row--outdated' => $state === 'changed'])
 >
     <div class="rg-admin-translation-row__cell rg-admin-translation-row__item" role="cell">
         <x-admin.ui.badge tone="outline">{{ $row['area'] }}</x-admin.ui.badge>
@@ -75,28 +76,24 @@
                 {{-- The language's text as it was checked, which a release has replaced since. --}}
                 <div class="rg-admin-translation-row__previous" x-show="state({{ $key }}) === 'changed'">
                     <span class="rg-admin-translation-row__previous-label">When it was checked</span>
-                    <div class="rg-admin-translation-row__previous-text" lang="{{ $target['code'] }}" dir="{{ $target['direction'] }}">{{ $row['checkedTranslation'] }}</div>
+                    @include('filament.pages.site-texts.forms', ['forms' => $row['checkedTranslation'], 'code' => $target['code'], 'direction' => $target['direction']])
                 </div>
             @endif
 
             <div class="rg-admin-translation-row__foot">
                 <span class="rg-admin-translation-row__state">
-                    <x-admin.ui.badge tone="success" dot :x-cloak="$state !== 'reviewed'" x-show="state({{ $key }}) === 'reviewed'">Reviewed</x-admin.ui.badge>
-                    <x-admin.ui.badge tone="outline" :x-cloak="$state !== 'unreviewed'" x-show="state({{ $key }}) === 'unreviewed'">Not reviewed</x-admin.ui.badge>
-                    <x-admin.ui.badge tone="warning" icon="refresh-cw" :x-cloak="$state !== 'changed'" x-show="state({{ $key }}) === 'changed'">Changed since review</x-admin.ui.badge>
+                    <span class="rg-admin-badge rg-admin-badge--{{ $badges[$state][0] }}" x-bind:class="'rg-admin-badge--' + badge({{ $key }})[0]" x-text="badge({{ $key }})[1]">{{ $badges[$state][1] }}</span>
                     <span class="rg-admin-translation-row__note" x-text="note({{ $key }})">{{ $row['review']['note'] }}</span>
                 </span>
                 <div class="rg-admin-translation-row__actions">
-                    <x-admin.ui.button
-                        size="sm"
-                        icon="check"
-                        :x-cloak="$state === 'reviewed'"
+                    <button
+                        type="button"
+                        class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__looks-right"
+                        @if ($state === 'reviewed') x-cloak @endif
                         x-show="state({{ $key }}) !== 'reviewed'"
-                        x-bind:disabled="marking === {{ $key }}"
+                        x-bind:disabled="marking !== null"
                         x-on:click="markReviewed({{ $key }})"
-                    >
-                        Looks right<span class="rg-admin-sr-only">: {{ $row['key'] }}</span>
-                    </x-admin.ui.button>
+                    >Looks right<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
                 </div>
             </div>
         @endif

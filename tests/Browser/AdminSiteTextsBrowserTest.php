@@ -204,6 +204,9 @@ it('marks a line right in its row, counting it at once, and lets it leave Not re
 
     waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"]').style.display === 'none'", true);
 
+    // Focus went on to the next line still to check, not to the page.
+    waitForScript($page, "document.activeElement?.classList.contains('rg-admin-site-text__looks-right') && document.activeElement.closest('[data-key]').dataset.key !== 'ui.nav.hot'", true);
+
     expect($figures())->toContain('REVIEWED 1', 'NOT REVIEWED '.number_format($total - 1))
         ->and(siteTextsScreen($page))->toMatchArray(['search' => '?locale=bg&mode=unreviewed'])
         ->and(SiteTextReview::query()->where('locale', 'bg')->where('key', 'ui.nav.hot')->exists())->toBeTrue();

@@ -1,8 +1,8 @@
 @php
     /*
      * Translation Center's second list (SiteTextsPage): one target language,
-     * every line of the site's own text, English beside the language's text,
-     * read only. The rows come from the server once per target language; the
+     * every line of the site's own text, English beside the language's text —
+     * the texts themselves read only, each marked checked or not. The rows come from the server once per target language; the
      * browser filters them and opens one line's context
      * (filament.pages.site-texts.script). The whole screen is keyed by the
      * target language, so choosing another one draws it afresh.
@@ -129,7 +129,12 @@
                         @endforeach
                     </div>
 
-                    <div x-cloak x-show="shown === 0">
+                    <div x-cloak x-show="shown === 0 && mode !== 'all' && query.trim() === '' && area === ''">
+                        <x-admin.ui.empty-state icon="check" tone="success" title="Nothing left to check here">
+                            Every {{ $target['label'] }} text in this view has been checked on the English and the text it has now.
+                        </x-admin.ui.empty-state>
+                    </div>
+                    <div x-cloak x-show="shown === 0 && ! (mode !== 'all' && query.trim() === '' && area === '')">
                         <x-admin.ui.empty-state title="No texts match these filters">
                             Try a different search or area, or show all texts.
                             <x-slot:action>

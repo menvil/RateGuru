@@ -25,8 +25,8 @@ return new class extends Migration
             $table->text('english');
             $table->text('translation');
 
-            // Who checked it; kept when that account goes, as only the check matters then.
-            $table->foreignId('reviewed_by')->nullable()->constrained('users')->nullOnDelete();
+            // Who checked it. An account is never deleted, only made a tombstone, so the check keeps naming it.
+            $table->foreignId('reviewed_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->timestamp('reviewed_at');
 
             $table->timestamps();

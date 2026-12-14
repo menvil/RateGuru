@@ -51,6 +51,7 @@ services only decide HOW to delete an already-approved target safely.
 | reports.resolved_by | users | SET NULL | **RESTRICT** | keep attribution (actor is a tombstone, never deleted) |
 | moderation_logs.moderator_id | users | SET NULL | **RESTRICT** | keep attribution |
 | media_assets.owner_user_id | users | SET NULL | **RESTRICT** | keep attribution |
+| site_text_reviews.reviewed_by | users | — | **RESTRICT** | a site text's check keeps naming whoever made it (a tombstone once deleted) |
 | post_tag.post_id / tag_id | posts / tags | CASCADE | CASCADE | pure pivot edge, implementation-owned |
 | rating_options.rating_group_id | rating_groups | CASCADE | CASCADE | config owned by group; history protected one level down |
 | media_variants.media_asset_id | media_assets | CASCADE | CASCADE | derived artifacts, implementation-owned |

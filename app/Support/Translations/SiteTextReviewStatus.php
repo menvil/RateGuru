@@ -28,6 +28,12 @@ final readonly class SiteTextReviewStatus
         public bool $translationChanged,
     ) {}
 
+    /** A check just made: the line reads as it was checked. */
+    public static function reviewed(SiteTextReview $review): self
+    {
+        return new self(self::REVIEWED, $review, false, false);
+    }
+
     public static function of(SiteText $text, ?SiteTextReview $review): self
     {
         if ($text->isMissing()) {

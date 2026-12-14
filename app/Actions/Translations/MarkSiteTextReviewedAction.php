@@ -3,10 +3,11 @@
 namespace App\Actions\Translations;
 
 use App\Exceptions\Translations\CannotReviewSiteTextException;
-use App\Filament\Pages\TranslationCenterPage;
 use App\Models\SiteTextReview;
 use App\Models\User;
+use App\Support\Locale\LocaleManager;
 use App\Support\Translations\SiteTextCatalog;
+use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -23,7 +24,10 @@ use Illuminate\Support\Facades\Gate;
  */
 final class MarkSiteTextReviewedAction
 {
-    public function __construct(private readonly SiteTextCatalog $catalog) {}
+    public function __construct(
+        private readonly SiteTextCatalog $catalog,
+        private readonly LocaleManager $locales,
+    ) {}
 
     /**
      * @throws CannotReviewSiteTextException
@@ -34,7 +38,8 @@ final class MarkSiteTextReviewedAction
             throw CannotReviewSiteTextException::becauseUserIsNotAllowed();
         }
 
-        if (! is_string($locale) || ! array_key_exists($locale, TranslationCenterPage::targets())) {
+        // An installed language, never English: English is what every language is checked against.
+        if (! is_string($locale) || $locale === TranslationCatalogInspector::REFERENCE_LOCALE || ! $this->locales->isSupported($locale)) {
             throw CannotReviewSiteTextException::becauseLocaleIsNotATarget();
         }
 

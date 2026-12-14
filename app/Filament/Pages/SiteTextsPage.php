@@ -100,7 +100,7 @@ final class SiteTextsPage extends Page
      * of the text it drew, and updates the row from the answer; nothing on the
      * page is re-rendered.
      *
-     * @return array{reviewed: true, review: array<string, string|null>}|array{reviewed: false, error: string}
+     * @return array{reviewed: true, review: array{state: string, by: ?string, when: ?string, note: string}}|array{reviewed: false, error: string}
      */
     #[Renderless]
     public function markReviewed(mixed $key = null, mixed $locale = null, mixed $fingerprint = null): array
@@ -117,7 +117,7 @@ final class SiteTextsPage extends Page
             return ['reviewed' => false, 'error' => $exception->getMessage()];
         }
 
-        return ['reviewed' => true, 'review' => self::reviewer($review)];
+        return ['reviewed' => true, 'review' => self::reviewNote(SiteTextReviewStatus::reviewed($review))];
     }
 
     /**
@@ -230,7 +230,6 @@ final class SiteTextsPage extends Page
             'rows' => $rows,
             'stats' => [
                 'total' => count($rows),
-                'plural' => count(array_filter($texts, fn (SiteText $text): bool => $text->isPlural())),
                 'same' => count(array_filter($texts, fn (SiteText $text): bool => $text->isSameAsEnglish())),
                 'missing' => count(array_filter($texts, fn (SiteText $text): bool => $text->isMissing())),
                 'reviewed' => $states[SiteTextReviewStatus::REVIEWED] ?? 0,
@@ -278,7 +277,9 @@ final class SiteTextsPage extends Page
             'review' => self::reviewNote($status),
             // What a release changed since the line was checked: the English sentence by sentence, the language's text whole.
             'englishChange' => $status->englishChanged && $checked !== null ? EnglishChange::between($checked->english, $text->english) : null,
-            'checkedTranslation' => $status->translationChanged && $checked !== null ? $checked->translation : null,
+            'checkedTranslation' => $status->translationChanged && $checked !== null
+                ? self::forms((new SiteText($text->key, $text->catalog, $text->english, $checked->translation))->translationForms(), $forms->names($target['code'], $checked->translation), $text->isPlural())
+                : null,
         ];
     }
 
