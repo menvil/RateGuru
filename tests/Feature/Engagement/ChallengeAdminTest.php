@@ -87,11 +87,16 @@ it('makes a draft from Create challenge and lists it, then saves its texts, date
         ->and($challenge->fresh()->seats())->toBe(60);
 });
 
-it('refuses a country that is none, and a prize going live without saying what it is or rules to accept', function () {
+it('refuses a country that is none, and a challenge going live without rules to accept, a prize without saying what it is, or nothing to win', function () {
     $challenge = draftChallenge();
 
     savedChallenge($challenge, ['countries' => 'XX'])->assertHasErrors('data');
     savedChallenge($challenge, ['status' => 'live', 'has_prize' => true, 'prize' => '', 'rules' => ''])->assertHasErrors('data');
+    savedChallenge($challenge, ['status' => 'live', 'has_prize' => true, 'prize' => 'A $5 gift card', 'rules' => ''])->assertHasErrors('data');
+    // Without a prize too: members accept its rules, and say they are 18 or older, as they join.
+    savedChallenge($challenge, ['status' => 'live', 'rules' => ''])->assertHasErrors('data');
+    // Neither a reward nor a prize: its notice would say a reward is theirs.
+    savedChallenge($challenge, ['status' => 'live', 'rules' => 'One a person.', 'rewards' => []])->assertHasErrors('data');
 
     expect($challenge->fresh()->status)->toBe('draft');
 
@@ -123,7 +128,7 @@ it('keeps what members were shown it on, its rules once one joined, grows its pr
 
 it('duplicates a challenge into a draft to run it again', function () {
     $challenge = draftChallenge();
-    savedChallenge($challenge, ['name' => 'Winter', 'status' => 'live']);
+    savedChallenge($challenge, ['name' => 'Winter', 'rules' => 'One a person.', 'status' => 'live'])->assertHasNoErrors();
 
     Livewire::test(EngagementChallengePage::class, ['challenge' => $challenge->key])->call('duplicate')
         ->assertRedirect(EngagementChallengePage::getUrl(['challenge' => 'winter-copy']));

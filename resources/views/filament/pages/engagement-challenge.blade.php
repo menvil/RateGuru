@@ -239,7 +239,7 @@
                 </div>
             </x-admin.ui.card>
 
-            <x-admin.ui.card title="Rules" description="What members accept as they join, and say they are 18 or older. Needed for a prize.">
+            <x-admin.ui.card title="Rules" description="What members accept as they join, and say they are 18 or older. Needed to go live.">
                 <x-admin.ui.textarea label="Rules" id="rg-admin-engagement-challenge-rules" :value="$data['rules']" :rows="6" :limit="SaveEngagementChallengeAction::MOST_RULES" :disabled="$joined" hint="Who may take part, the dates, one prize a person, how prizes are checked." wire:model="data.rules" />
             </x-admin.ui.card>
         </div>

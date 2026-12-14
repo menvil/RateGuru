@@ -270,7 +270,9 @@ A challenge's page edits, saved together from the top bar:
 - **Control group**: the share of the members it is for who never see it, to
   measure what it changes.
 - **Rules**: what members accept as they join, saying they are 18 or older.
-  Needed before a challenge with a prize goes live, with what the prize is.
+  Needed before any challenge goes live — and, with a prize, what the prize
+  is. A challenge goes live with a reward, a prize or both: the notice a
+  member who does it gets says it is theirs.
 
 Once members were shown a challenge — or kept out — who it is for, its days,
 tasks, reward, control group, opening and prize stay, and once one joined, its

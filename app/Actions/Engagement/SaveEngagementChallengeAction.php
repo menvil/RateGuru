@@ -251,9 +251,17 @@ final class SaveEngagementChallengeAction
             throw new InvalidArgumentException('Prizes are 0 to '.number_format(self::MOST_PRIZES).', overbooking 0 to '.EngagementChallenge::MOST_OVERBOOKING.' %, the control group 0 to '.EngagementChallenge::MOST_CONTROL.' %.');
         }
 
-        // A prize asks for what it is and the rules members accept, as they join, before it can go live.
-        if ($prizes > 0 && $status !== EngagementChallenge::DRAFT && ($prize === '' || $rules === '')) {
-            throw new InvalidArgumentException('A challenge with a prize says what the prize is, and has rules members accept as they join, before it goes live.');
+        // Every challenge has rules members accept as they join — saying they are 18 or older — and a prize says what it
+        // is, before it can go live.
+        if ($status !== EngagementChallenge::DRAFT && ($rules === '' || ($prizes > 0 && $prize === ''))) {
+            throw new InvalidArgumentException('A challenge has rules members accept as they join, and a prize says what it is, before it goes live.');
+        }
+
+        // Something to win, which its notice to the member who does it says is theirs: a reward, a prize or both.
+        $rewards = QuestRewards::checked(is_array($values['rewards'] ?? null) ? $values['rewards'] : [], $keptMedals);
+
+        if ($status !== EngagementChallenge::DRAFT && $prizes === 0 && $rewards === []) {
+            throw new InvalidArgumentException('A challenge gives a reward, a prize or both before it goes live.');
         }
 
         if ($status !== EngagementChallenge::DRAFT && $opens === null) {
@@ -270,7 +278,7 @@ final class SaveEngagementChallengeAction
             'days' => $days,
             'audience' => self::audience(is_array($values['audience'] ?? null) ? $values['audience'] : []),
             'tasks' => self::tasks(is_array($values['tasks'] ?? null) ? $values['tasks'] : []),
-            'rewards' => QuestRewards::checked(is_array($values['rewards'] ?? null) ? $values['rewards'] : [], $keptMedals),
+            'rewards' => $rewards,
             'prize' => $prizes > 0 && $prize !== '' ? $prize : null,
             'prizes' => $prizes,
             'overbooking' => $prizes > 0 ? $overbooking : 0,
