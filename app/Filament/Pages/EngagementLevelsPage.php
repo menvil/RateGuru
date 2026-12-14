@@ -331,6 +331,7 @@ final class EngagementLevelsPage extends Page
      */
     private function changesIn(array $validated): array
     {
+        /** @var array{rules: array<string, array{xp?: int, daily_limit?: int|null, options?: array<string, int>}>, groups: array<string, array{daily_cap?: int|null}>, levels: array<int, array{name?: string, threshold?: int}>} $changes */
         $changes = ['rules' => [], 'groups' => [], 'levels' => []];
         $signals = self::actionSignals();
 
