@@ -2,16 +2,19 @@
 
 namespace App\Support\Privacy;
 
+use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 
 /**
  * Which way a browser's measurement switch last went, noted under the
- * browser's hash for a few minutes (docs/architecture/push.md, "Installing
- * the app"): the switch notes it before it forgets the browser, and a request
- * that read the browser's cookies before the switch — still on its way —
- * looks at it after writing the browser down, and takes back what it wrote.
- * One of the two always sees the other. Nothing else is kept about the
- * choice, which lives in the browser's own cookie.
+ * browser's hash for a few minutes (docs/architecture/push.md,
+ * "Subscriptions"): the switch notes it before it forgets the browser, and a
+ * request that read the browser's cookies before the switch — still on its
+ * way — looks at it after writing the browser down, and takes back what it
+ * wrote. One of the two always sees the other; both hold the browser's switch
+ * lock. Nothing else is kept about the choice, which lives in the browser's
+ * own cookie.
  */
 final class MeasurementSwitchNote
 {
@@ -41,6 +44,35 @@ final class MeasurementSwitchNote
     public static function turnedOff(string $browserHash): bool
     {
         return self::measuring($browserHash) === false;
+    }
+
+    /**
+     * Runs $then while no turn of this browser's switch can come between: the
+     * switch, and every look at its note that forgets the browser again, hold
+     * the same lock — so a look made before the switch went back on can't
+     * forget what was written after. Each holds it for a few statements; one
+     * that waited out the lock's time goes on without it.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $then
+     * @return T
+     */
+    public static function holding(string $browserHash, Closure $then): mixed
+    {
+        $lock = Cache::lock(self::key($browserHash).':lock', 10);
+
+        try {
+            $lock->block(10);
+        } catch (LockTimeoutException) {
+            return $then();
+        }
+
+        try {
+            return $then();
+        } finally {
+            $lock->release();
+        }
     }
 
     private static function key(string $browserHash): string

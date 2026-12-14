@@ -166,8 +166,12 @@ subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
   saying seen — from a page's script or the Notifications page — with the
   cookies from before it, still on its way, looks at the note once it has
   written the browser down, and forgets it again: one of the two always sees
-  the other. The installed app's opens and its hand-over codes are guarded
-  the same way. On a turn of the switch the page says seen again, and trusts
+  the other. The switch (`SwitchMeasurementAction`) and each such look hold
+  the browser's switch lock, so a look made before the switch went back on
+  can't forget what was written after it. The installed app's opens and its
+  hand-over codes are guarded the same way. An account's opens are not
+  forgotten with a browser's measurement, so one told with the cookies from
+  before the switch is the same as one told a moment before it. On a turn of the switch the page says seen again, and trusts
   no answer to one sent before. Subscribing gives a browser without a
   visitor cookie its cookie; the daily seen never does.
 - **Seen.** A subscribed browser says it was seen once a day, again when the

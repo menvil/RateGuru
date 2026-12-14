@@ -20,7 +20,9 @@ use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Privacy\MeasurementChoice;
 use App\Support\Privacy\MeasurementSwitchNote;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 
@@ -431,4 +433,44 @@ it('notes the switch for longer than php-fpm lets a request on its way run', fun
             expect(MeasurementSwitchNote::SECONDS)->toBeGreaterThan((int) $deadline * 2);
         }
     }
+});
+
+it('keeps an open written after measurement went back on, when a look from before the turn comes late', function () {
+    $this->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+    $hash = hash('sha256', INSTALL_BROWSER);
+
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => false])->assertNoContent();
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => true])->assertNoContent();
+    app('cookie')->flushQueuedCookies();
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertExactJson(['recorded' => true, 'measured' => true]);
+
+    // A request written down before the turn back on looks at the note only now: the open after the turn stays.
+    expect(app(ForgetPushBrowserAction::class)->ifTurnedOff($hash))->toBeFalse()
+        ->and(AppOpen::query()->where('owner_key', 'b:'.$hash)->exists())->toBeTrue();
+});
+
+it('forgets a browser only under its switch lock, from the switch and from a late look at its note', function () {
+    $this->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+    $hash = hash('sha256', INSTALL_BROWSER);
+    $held = [];
+
+    // Each statement that forgets the browser runs while another request can't take its switch lock.
+    DB::listen(function (QueryExecuted $query) use ($hash, &$held): void {
+        if (preg_match('/^(update\W+push_subscriptions|delete from\W+app_opens)\b/i', $query->sql) === 1) {
+            $lock = Cache::lock('measurement-switch:'.$hash.':lock', 10);
+            $free = $lock->get();
+
+            if ($free) {
+                $lock->release();
+            }
+
+            $held[] = ! $free;
+        }
+    });
+
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => false])->assertNoContent();
+
+    expect(app(ForgetPushBrowserAction::class)->ifTurnedOff($hash))->toBeTrue()
+        ->and($held)->toHaveCount(4)
+        ->and(array_unique($held))->toBe([true]);
 });

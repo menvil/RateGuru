@@ -8,7 +8,6 @@ use App\Exceptions\Push\PushSubscriptionRefusedException;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
-use App\Support\Privacy\MeasurementSwitchNote;
 use App\Support\Push\PushDevice;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -123,8 +122,8 @@ final class SavePushSubscriptionAction
         });
 
         // Written down with the cookies from before the browser turned measurement off: forgotten again (MeasurementSwitchNote).
-        if ($visitorHash !== null && MeasurementSwitchNote::turnedOff($visitorHash)) {
-            app(ForgetPushBrowserAction::class)->handle($visitorHash);
+        if ($visitorHash !== null) {
+            app(ForgetPushBrowserAction::class)->ifTurnedOff($visitorHash);
         }
 
         return $kept;

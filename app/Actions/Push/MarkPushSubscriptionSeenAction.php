@@ -4,7 +4,6 @@ namespace App\Actions\Push;
 
 use App\Models\PushSubscription;
 use App\Models\User;
-use App\Support\Privacy\MeasurementSwitchNote;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Push\PushSubscriptionInput;
 use Carbon\CarbonImmutable;
@@ -70,8 +69,8 @@ final class MarkPushSubscriptionSeenAction
         });
 
         // Written down with the cookies from before the browser turned measurement off: forgotten again (MeasurementSwitchNote).
-        if ($visitorHash !== null && MeasurementSwitchNote::turnedOff($visitorHash)) {
-            app(ForgetPushBrowserAction::class)->handle($visitorHash);
+        if ($visitorHash !== null) {
+            app(ForgetPushBrowserAction::class)->ifTurnedOff($visitorHash);
         }
 
         return $seen;

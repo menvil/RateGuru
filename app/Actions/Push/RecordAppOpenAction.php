@@ -6,7 +6,6 @@ use App\Enums\InstallPlatform;
 use App\Enums\UserStatus;
 use App\Models\AppOpen;
 use App\Models\User;
-use App\Support\Privacy\MeasurementSwitchNote;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -30,13 +29,7 @@ final class RecordAppOpenAction
             $this->record('b:'.$browserHash, $platform, $now);
 
             // Told with the cookies from before the browser turned measurement off: forgotten again, as the switch did.
-            if (MeasurementSwitchNote::turnedOff($browserHash)) {
-                app(ForgetPushBrowserAction::class)->handle($browserHash);
-
-                return false;
-            }
-
-            return true;
+            return ! app(ForgetPushBrowserAction::class)->ifTurnedOff($browserHash);
         }
 
         // The account's lock, which deleting it holds while its opens go: an open told meanwhile finds it gone.
