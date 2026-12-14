@@ -388,14 +388,15 @@ A member's streak is the days in a row — their own days — on which they did 
   (`StreakTracker::countDays()`): after its last day kept over the days between by its freezes, before it counted
   late. A member's streak row is made from all their streak days so far the first time they act — a day older than
   the history's last then counted late in its place — and read again from them all (`StreakTracker::rebuild()`)
-  when a history brings in days after it was made: the members held first, before a fact is written, as their own
-  action holds them before writing its fact, and the row held while the history's days are written, so a streak
+  when a history brings in days after it was made: the batch's members held first, in one pass ascending — alone,
+  where it reads a streak again — before a fact is written, as their own action holds them before writing its fact,
+  and the row held while the history's days are written, so a streak
   running in the history goes on, and a day a freeze kept that the history shows they acted on is theirs, the freeze
   given back (`StreakTracker::thaw()`); the history gives no other freezes, as a row made from it gives none. Engagement → Streaks counts the streaks standing on each member's own day, as the journey does
   (`StandingStreaksQuery`).
 - **With no rules saved**, a day counts for votes, comments, posts, games and duels, as at first.
 - **Milestones** are Loyalty medals whose condition counts `streak.day` days in a row, in any of its rows — a medal in
-  tiers climbing that row by its tiers' days; the journey
+  tiers climbing that row (`EngagementMedal::tierRow()`) by its tiers' days (`StreakMilestonesQuery`); the journey
   shows the streak as it stands, its best, the freezes left once the days missed since take theirs, and what counts —
   what the reminder, which leads there, asks the member to do.
 - Deleting an account deletes its streak.

@@ -7,9 +7,9 @@ use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Pages\Concerns\ChangesEngagement;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Models\EngagementFact;
-use App\Models\EngagementMedal;
 use App\Queries\Engagement\EngagementMedalAwardsQuery;
 use App\Queries\Engagement\StandingStreaksQuery;
+use App\Queries\Engagement\StreakMilestonesQuery;
 use App\Support\Engagement\StreakSettings;
 use Carbon\CarbonImmutable;
 use Filament\Pages\Page;
@@ -111,39 +111,20 @@ final class EngagementStreaksPage extends Page
         $byMedal = app(EngagementMedalAwardsQuery::class)->membersByMedal();
 
         $standing = app(StandingStreaksQuery::class)->figures(CarbonImmutable::now());
-        // The days in a row a medal asks for, its streak row wherever it is among its rows — a vote count first and the
-        // days in a row second is one too. A medal in tiers climbing that row asks for each tier's threshold instead.
-        $days = function (EngagementMedal $medal): ?array {
-            $rows = array_values(array_filter($medal->condition['rows'] ?? [], 'is_array'));
-            $at = collect($rows)->search(fn (array $row): bool => ($row['signal'] ?? null) === 'streak.day' && ($row['count'] ?? null) === 'streak');
-
-            if ($at === false) {
-                return null;
-            }
-
-            $climbed = collect($rows)->search(fn (array $row): bool => ! ($row['not'] ?? false));
-
-            return $medal->type === EngagementMedal::TIERS && $climbed === $at && $medal->tiers->isNotEmpty()
-                ? $medal->tiers->sortBy('position')->map(fn ($tier): int => (int) $tier->threshold)->values()->all()
-                : [(int) ($rows[$at]['value'] ?? 0)];
-        };
 
         return [
             'onStreak' => $standing['count'],
             'longest' => $standing['longest'],
             // The last seven days, today one of them.
             'frozenThisWeek' => EngagementFact::query()->where('signal', 'day.frozen')->where('local_day', '>=', CarbonImmutable::now()->utc()->subDays(6)->format('Y-m-d'))->count(),
-            'milestones' => EngagementMedal::query()->with('tiers')->get()
-                ->filter(fn (EngagementMedal $medal): bool => $days($medal) !== null)
-                ->sortBy(fn (EngagementMedal $medal): int => $days($medal)[0] ?? 0)
-                ->map(fn (EngagementMedal $medal): array => [
-                    'days' => implode(' · ', array_map(fn (int $count): string => number_format($count), $days($medal) ?? [])),
-                    'name' => $medal->name,
-                    'xp' => $medal->xp,
-                    'have' => $byMedal[$medal->id] ?? 0,
-                    'status' => $medal->status,
-                    'href' => EngagementMedalPage::getUrl(['medal' => $medal->key]),
-                ])->values()->all(),
+            'milestones' => array_map(fn (array $milestone): array => [
+                'days' => implode(' · ', array_map(fn (int $count): string => number_format($count), $milestone['days'])),
+                'name' => $milestone['medal']->name,
+                'xp' => $milestone['medal']->xp,
+                'have' => $byMedal[$milestone['medal']->id] ?? 0,
+                'status' => $milestone['medal']->status,
+                'href' => EngagementMedalPage::getUrl(['medal' => $milestone['medal']->key]),
+            ], app(StreakMilestonesQuery::class)->all()),
         ];
     }
 

@@ -70,20 +70,18 @@ final class BackfillWriter
         $this->streakUsers = [];
 
         $this->written += DB::transaction(function () use ($pending, $streakUsers): int {
-            // The members whose streak the batch reads again, held alone before any fact is written: a member's own
-            // action holds them — shared — before it writes its fact and counts its day, so the two never cross, the
-            // action waiting for the history or the history for the action, and neither holding what the other waits on.
-            if ($streakUsers !== []) {
-                User::query()->whereKey($streakUsers)->orderBy('id')->lockForUpdate()->pluck('id');
-            }
-
-            $zones = User::query()
+            // The batch's members held in one pass, ascending — the order every write that holds several accounts takes
+            // them in, so the history never holds one while it waits for a lower one. Shared; held alone, every one of
+            // them, where the batch reads any member's streak again, before any fact is written: a member's own action
+            // holds them, shared, before it writes its fact and counts its day, so the action waits for the history or
+            // the history for the action, neither holding what the other waits on.
+            $members = User::query()
                 ->whereKey(array_values(array_unique(array_column($pending, 'user'))))
                 ->where('role', UserRole::User->value)
                 ->whereNull('anonymized_at')
-                // Ascending, the order every write that holds several accounts takes them in.
-                ->orderBy('id')
-                ->sharedLock()
+                ->orderBy('id');
+
+            $zones = ($streakUsers === [] ? $members->sharedLock() : $members->lockForUpdate())
                 ->get(['id', 'timezone', 'visit_country', 'signup_country'])
                 ->mapWithKeys(fn (User $user): array => [(int) $user->id => EngagementDay::zoneOf($user)])
                 ->all();
