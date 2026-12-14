@@ -10880,6 +10880,54 @@
         overflow-y: auto;
     }
 
+    /* A suggested change: what the line reads, struck, then what is proposed. */
+    .rg-admin-site-text__change {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-site-text__change del {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-site-text__change ins {
+        text-decoration: none;
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-site-text__decision {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        width: 100%;
+    }
+
+    .rg-admin-site-text__decision-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--rg-admin-space-2);
+    }
+
+    /* The translator's own suggestion in a row, and the form a new one is written in. */
+    .rg-admin-site-text__mine,
+    .rg-admin-site-text__editor {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        padding: 10px var(--rg-admin-space-3);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-site-text__mine-label {
+        color: var(--rg-admin-text-tertiary);
+    }
+
     .rg-admin-site-text__mail {
         display: grid;
         gap: var(--rg-admin-space-2);

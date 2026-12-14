@@ -41,6 +41,16 @@ function siteTextRow(Testable $page, string $key): ?string
     return livewireFragment($page, "//*[@role='table']//*[@role='row'][@data-key='{$key}']");
 }
 
+/** The HTML without what only the browser draws — every <template>, the nested ones first. */
+function withoutTemplates(string $html): string
+{
+    do {
+        $html = (string) preg_replace('#<template\b[^>]*>(?:(?!<template\b).)*?</template>#s', '', $html, -1, $count);
+    } while ($count > 0);
+
+    return $html;
+}
+
 /** @return list<string> the classes of one line's row, as a browser reads its one class attribute */
 function siteTextRowClasses(Testable $page, string $key): array
 {
@@ -77,7 +87,7 @@ it('stops answering an administrator who loses the role', function () {
     $mail->call('mailPreview', 'mail.verify.action', 'bg')->assertForbidden();
 });
 
-it('draws the screen in Admin v2 and writes nothing: no field is bound to Livewire', function () {
+it('draws the screen in Admin v2, no field bound to Livewire: what is typed stays in the browser until sent', function () {
     $html = $this->get(SiteTextsPage::getUrl(['locale' => 'bg']))->assertOk()->getContent();
 
     expect($html)
@@ -93,8 +103,10 @@ it('draws the screen in Admin v2 and writes nothing: no field is bound to Livewi
         ->push((string) file_get_contents(resource_path('views/filament/pages/site-texts.blade.php')))
         ->implode("\n");
 
+    // The suggestion form's fields are the browser's, drawn only when a line is being written to.
     expect($views)->not->toContain('wire:model')
-        ->and(siteTexts('bg')->html())->not->toContain('<input type="text" lang=')->not->toContain('<textarea');
+        ->and(siteTexts('bg')->html())->not->toContain('<input type="text" lang=')
+        ->and(withoutTemplates(siteTexts('bg')->html()))->not->toContain('<textarea');
 });
 
 it('keeps Translation Center the current item in the navigation', function () {

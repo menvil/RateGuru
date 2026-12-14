@@ -17,6 +17,11 @@
     (() => {
         const register = () => window.Alpine.data('rgAdminSiteTexts', (config) => ({
             locale: config.locale,
+            label: config.label,
+            direction: config.direction,
+            // The suggestion being written: its line, kind, text form by form and why.
+            editing: null,
+            withdrawing: false,
             texts: {},
             order: [],
             query: '',
@@ -207,6 +212,81 @@
                     this.toast('The check was not recorded: the server did not answer. Try again.', 'error')
                 } finally {
                     this.marking = null
+                }
+            },
+
+            // Suggestions ---------------------------------------------------------
+
+            // Opens the form on a line's text as its row draws it — the language's, or the English —
+            // form by form, each named; a line the language lacks starts empty, with its forms.
+            startSuggest(key, kind) {
+                const row = document.getElementById(this.texts[key].dom)
+                const cell = row?.querySelectorAll(':scope > [role="cell"]')[kind === 'english' ? 1 : 2]
+                const forms = cell ? [...cell.querySelectorAll(':scope > .rg-admin-site-text__forms .rg-admin-site-text__form')] : []
+                const single = cell?.querySelector(':scope > div.rg-admin-translation-row__source')
+                const english = kind === 'english'
+
+                this.editing = {
+                    key,
+                    kind,
+                    forms: forms.length ? forms.map((form) => form.querySelector('dd').textContent) : (single ? [single.textContent] : (this.texts[key].plural ? config.formNames.map(() => '') : [''])),
+                    names: forms.length ? forms.map((form) => form.querySelector('dt').textContent) : config.formNames,
+                    why: '',
+                    error: null,
+                    saving: false,
+                    lang: english ? 'en' : this.locale,
+                    dir: english ? 'ltr' : this.direction,
+                }
+
+                this.$nextTick(() => row?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
+            },
+            cancelSuggest() {
+                this.editing = null
+            },
+            async sendSuggestion() {
+                const editing = this.editing
+
+                if (! editing || editing.saving) {
+                    return
+                }
+
+                editing.saving = true
+
+                try {
+                    const result = await this.server().suggestChange(editing.key, this.locale, editing.kind, editing.forms, editing.why, this.texts[editing.key].fingerprint)
+
+                    if (! result?.suggested) {
+                        result?.field ? editing.error = result.error : this.toast(result?.error ?? 'The suggestion was not sent. Try again.', 'error')
+
+                        return
+                    }
+
+                    this.texts[editing.key].mine = result.mine
+                    this.editing = null
+                    this.toast('Sent. An administrator decides; nothing changes on the site until a release.')
+                } catch {
+                    this.toast('The suggestion was not sent: the server did not answer. Try again.', 'error')
+                } finally {
+                    editing.saving = false
+                }
+            },
+            async withdraw(key) {
+                const mine = this.texts[key].mine
+
+                if (! mine || this.withdrawing) {
+                    return
+                }
+
+                this.withdrawing = true
+
+                try {
+                    const result = await this.server().withdrawSuggestion(mine.id)
+
+                    result?.withdrawn ? this.texts[key].mine = null : this.toast(result?.error ?? 'It was not withdrawn. Try again.', 'error')
+                } catch {
+                    this.toast('It was not withdrawn: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.withdrawing = false
                 }
             },
 

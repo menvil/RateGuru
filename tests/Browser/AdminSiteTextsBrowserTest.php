@@ -3,6 +3,7 @@
 use App\Filament\Pages\SiteTextsPage;
 use App\Models\ProjectSettings;
 use App\Models\SiteTextReview;
+use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Support\Translations\SiteTextCatalog;
 
@@ -239,6 +240,32 @@ it('draws a line\'s email in the drawer, isolated from the panel, the line marke
             }
         })()
     JS))->toBe(['sandbox' => '', 'marked' => true, 'subject' => true]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('lets a translator suggest a change in a line\'s row, form by form, see it there and withdraw it', function () {
+    $this->actingAs(User::factory()->translator()->create());
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'uk', 'q' => 'votes_count'], false), 1440, 900);
+
+    $page->click('[data-key="ui.voting.votes_count"] .rg-admin-translation-row__actions button:not(.rg-admin-site-text__looks-right)');
+    waitForScript($page, "document.querySelectorAll('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__editor textarea').length", 4);
+
+    // Three forms, each named, already holding the text the row shows; focus in the first.
+    expect($page->script("[...document.querySelectorAll('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__editor label span')].slice(0, 3).map((name) => name.textContent)"))->toBe(['1, 21, 31…', '2, 3, 4…', '0, 5, 6…'])
+        ->and($page->script('document.activeElement.value'))->toBe(':count голос');
+
+    $page->script("(() => { const field = document.querySelectorAll('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__editor textarea')[2]; field.value = ':count голосів!'; field.dispatchEvent(new Event('input')) })()");
+    $page->click('[data-key="ui.voting.votes_count"] .rg-admin-site-text__editor .rg-admin-button--primary');
+
+    waitForScript($page, "document.querySelector('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__mine-label')?.textContent", 'Your suggestion · waiting for an administrator');
+
+    expect(SiteTextSuggestion::query()->sole()->proposed)->toBe(':count голос|:count голоси|:count голосів!');
+
+    $page->click('[data-key="ui.voting.votes_count"] .rg-admin-site-text__mine button');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__mine') === null", true);
+
+    expect(SiteTextSuggestion::query()->sole()->status->value)->toBe('withdrawn');
 
     $page->assertNoJavaScriptErrors();
 });

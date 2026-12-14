@@ -2,11 +2,18 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Actions\Translations\MarkSiteTextReviewedAction;
+use App\Actions\Translations\SuggestSiteTextChangeAction;
+use App\Enums\SiteTextSuggestionKind;
+use App\Enums\SiteTextSuggestionStatus;
 use App\Exceptions\Translations\CannotReviewSiteTextException;
+use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Models\SiteTextReview;
+use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Queries\Translations\SiteTextReviewsQuery;
+use App\Queries\Translations\SiteTextSuggestionsQuery;
 use App\Support\Locale\PluralForms;
 use App\Support\Translations\EnglishChange;
 use App\Support\Translations\ProjectTranslationCatalog;
@@ -119,6 +126,57 @@ final class SiteTextsPage extends Page
         }
 
         return ['reviewed' => true, 'review' => self::reviewNote(SiteTextReviewStatus::reviewed($review))];
+    }
+
+    /**
+     * Suggest change: proposes a new text for one line — its translation into
+     * the language on the page, or its English — with why. The browser sends
+     * the line, the language, the kind, the text form by form, the reason and
+     * the fingerprint of the text it showed, and shows the suggestion from the
+     * answer; nothing on the page is re-rendered, and nothing on the site
+     * changes: an administrator decides, and a release brings it.
+     *
+     * @return array{suggested: true, mine: array<string, mixed>}|array{suggested: false, error: string, field: bool}
+     */
+    #[Renderless]
+    public function suggestChange(mixed $key = null, mixed $locale = null, mixed $kind = null, mixed $text = null, mixed $why = null, mixed $fingerprint = null): array
+    {
+        $user = auth()->user();
+
+        try {
+            if (! $user instanceof User) {
+                throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+            }
+
+            $suggestion = app(SuggestSiteTextChangeAction::class)->handle($user, $key, $locale, $kind, $text, $why, $fingerprint);
+        } catch (CannotSuggestSiteTextChangeException $exception) {
+            return ['suggested' => false, 'error' => $exception->getMessage(), 'field' => $exception->isAboutTheText()];
+        }
+
+        return ['suggested' => true, 'mine' => self::mine($suggestion)];
+    }
+
+    /**
+     * Withdraw: its author takes a suggestion back while it waits.
+     *
+     * @return array{withdrawn: bool, error?: string}
+     */
+    #[Renderless]
+    public function withdrawSuggestion(mixed $id = null): array
+    {
+        $user = auth()->user();
+
+        try {
+            if (! $user instanceof User) {
+                throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+            }
+
+            app(DecideSiteTextSuggestionAction::class)->withdraw($user, $id);
+        } catch (CannotSuggestSiteTextChangeException $exception) {
+            return ['withdrawn' => false, 'error' => $exception->getMessage()];
+        }
+
+        return ['withdrawn' => true];
     }
 
     /**
@@ -235,10 +293,18 @@ final class SiteTextsPage extends Page
         $texts = $catalog->texts($locale);
         $forms = app(PluralForms::class);
         $reviews = app(SiteTextReviewsQuery::class)->forLocale($locale);
+        $suggestions = app(SiteTextSuggestionsQuery::class);
+        $waiting = $suggestions->waitingOn($locale);
+        $viewer = auth()->user();
+        $mine = $viewer instanceof User ? $suggestions->latestOf($viewer, $locale) : [];
         $rows = [];
 
         foreach ($texts as $index => $text) {
-            $rows[] = self::row($text, $index, $target, $forms, SiteTextReviewStatus::of($text, $reviews[$text->key] ?? null));
+            $rows[] = [
+                ...self::row($text, $index, $target, $forms, SiteTextReviewStatus::of($text, $reviews[$text->key] ?? null)),
+                'waiting' => $waiting[$text->key] ?? 0,
+                'mine' => isset($mine[$text->key]) ? self::mine($mine[$text->key]) : null,
+            ];
         }
 
         $states = array_count_values(array_map(fn (array $row): string => $row['review']['state'], $rows));
@@ -261,10 +327,15 @@ final class SiteTextsPage extends Page
             // The browser searches the texts the rows draw, so they are not sent twice.
             'client' => [
                 'locale' => $locale,
+                'label' => $target['label'],
+                'direction' => $target['direction'],
                 'areas' => $catalog->catalogs(),
                 'queryLimit' => self::QUERY_LIMIT,
                 'modes' => self::MODES,
-                'texts' => array_map(fn (array $row): array => ['key' => $row['key'], 'dom' => $row['dom'], 'area' => $row['catalog'], 'fingerprint' => $row['fingerprint'], ...$row['review']], $rows),
+                // The forms a new translation of a line with a number takes, named, for a line the language lacks.
+                'formNames' => $forms->names($locale, implode('|', array_fill(0, $forms->count($locale), 'x'))),
+                'texts' => array_map(fn (array $row): array => ['key' => $row['key'], 'dom' => $row['dom'], 'area' => $row['catalog'], 'fingerprint' => $row['fingerprint'], 'plural' => $row['plural'], 'mine' => $row['mine'], ...$row['review']], $rows),
+                'suggestionsUrl' => SiteTextSuggestionsPage::canAccess() ? SiteTextSuggestionsPage::getUrl(['language' => $locale]) : null,
             ],
         ];
     }
@@ -299,6 +370,35 @@ final class SiteTextsPage extends Page
             'checkedTranslation' => $status->translationChanged && $checked !== null
                 ? self::forms((new SiteText($text->key, $text->catalog, $text->english, $checked->translation))->translationForms(), $forms->names($target['code'], $checked->translation), $text->isPlural())
                 : null,
+        ];
+    }
+
+    /**
+     * The viewer's own latest suggestion on a line, as the row says it: what
+     * was proposed, whether it waits, was accepted — as accepted, which may be
+     * an administrator's edit — or not, and why not.
+     *
+     * @return array{id: int, kind: string, proposed: string, why: ?string, status: string, note: string, open: bool}
+     */
+    private static function mine(SiteTextSuggestion $suggestion): array
+    {
+        $english = $suggestion->kind === SiteTextSuggestionKind::English;
+
+        return [
+            'id' => $suggestion->id,
+            'kind' => $suggestion->kind->value,
+            'proposed' => str_replace('|', ' | ', $suggestion->accepted ?? $suggestion->proposed),
+            'why' => $suggestion->why,
+            'status' => $suggestion->status->value,
+            'open' => $suggestion->status === SiteTextSuggestionStatus::Open,
+            'note' => ($english ? 'Your English suggestion' : 'Your suggestion').' · '.match ($suggestion->status) {
+                SiteTextSuggestionStatus::Open => 'waiting for an administrator',
+                SiteTextSuggestionStatus::Accepted => 'accepted, it comes with a release',
+                SiteTextSuggestionStatus::Rejected => 'not accepted: '.$suggestion->reason,
+                SiteTextSuggestionStatus::Outdated => 'closed: a release changed the line first',
+                SiteTextSuggestionStatus::Superseded => 'closed: another suggestion was accepted',
+                SiteTextSuggestionStatus::Withdrawn => 'withdrawn',
+            },
         ];
     }
 

@@ -51,6 +51,9 @@
     <div class="rg-admin-translation-row__cell" role="cell">
         <span class="rg-admin-translation-row__cell-label">English · reference</span>
         @include('filament.pages.site-texts.forms', ['forms' => $row['english'], 'code' => 'en', 'direction' => 'ltr'])
+        <div class="rg-admin-translation-row__meta">
+            <button type="button" class="rg-admin-link rg-admin-link--quiet rg-admin-translation-row__source-link" x-on:click="startSuggest({{ $key }}, 'english')">Suggest English change<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+        </div>
         @if ($row['englishChange'] !== null)
             {{-- What a release changed in the English since the line was checked, until it is checked again. --}}
             <div class="rg-admin-translation-row__previous" x-show="state({{ $key }}) === 'changed'">
@@ -63,10 +66,16 @@
     <div class="rg-admin-translation-row__cell" role="cell">
         <span class="rg-admin-translation-row__cell-label"><x-admin.lang :code="$target['code']">{{ $target['native'] }}</x-admin.lang> · {{ $target['code'] }}</span>
         @if ($row['missing'])
-            <div class="rg-admin-translation-row__state">
-                <x-admin.ui.badge tone="warning">Missing</x-admin.ui.badge>
-                <span class="rg-admin-translation-row__note">Visitors read the English text</span>
+            <div class="rg-admin-translation-row__foot">
+                <span class="rg-admin-translation-row__state">
+                    <x-admin.ui.badge tone="warning">Missing</x-admin.ui.badge>
+                    <span class="rg-admin-translation-row__note">Visitors read the English text</span>
+                </span>
+                <div class="rg-admin-translation-row__actions">
+                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm" x-show="editing?.key !== {{ $key }}" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest a translation<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+                </div>
             </div>
+            @include('filament.pages.site-texts.suggestion', ['key' => $key, 'row' => $row])
         @else
             @include('filament.pages.site-texts.forms', ['forms' => $row['translation'], 'code' => $target['code'], 'direction' => $target['direction']])
             @if ($row['same'])
@@ -80,12 +89,18 @@
                 </div>
             @endif
 
+            @include('filament.pages.site-texts.suggestion', ['key' => $key, 'row' => $row])
+
             <div class="rg-admin-translation-row__foot">
                 <span class="rg-admin-translation-row__state">
                     <span class="rg-admin-badge rg-admin-badge--{{ $badges[$state][0] }}" x-bind:class="'rg-admin-badge--' + badge({{ $key }})[0]" x-text="badge({{ $key }})[1]">{{ $badges[$state][1] }}</span>
                     <span class="rg-admin-translation-row__note" x-text="note({{ $key }})">{{ $row['review']['note'] }}</span>
                 </span>
                 <div class="rg-admin-translation-row__actions">
+                    @if ($row['waiting'] > 0 && $suggestionsUrl !== null)
+                        <a href="{{ $suggestionsUrl }}" class="rg-admin-link rg-admin-link--quiet">{{ $row['waiting'] }} {{ \Illuminate\Support\Str::plural('suggestion', $row['waiting']) }} waiting</a>
+                    @endif
+                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm" x-show="editing?.key !== {{ $key }}" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest change<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
                     <button
                         type="button"
                         class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__looks-right"

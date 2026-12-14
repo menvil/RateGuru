@@ -125,7 +125,7 @@
                         </div>
 
                         @foreach ($rows as $row)
-                            @include('filament.pages.site-texts.row', ['row' => $row, 'target' => $target])
+                            @include('filament.pages.site-texts.row', ['row' => $row, 'target' => $target, 'suggestionsUrl' => $client['suggestionsUrl']])
                         @endforeach
                     </div>
 

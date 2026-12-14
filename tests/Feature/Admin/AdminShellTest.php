@@ -12,6 +12,7 @@ use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
+use App\Filament\Pages\SiteTextSuggestionsPage;
 use App\Filament\Pages\StudioActionQueue;
 use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
@@ -59,7 +60,7 @@ const ADMIN_SHELL_DESTINATIONS = [
     'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
     'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources', 'Notifications'],
     'Engagement' => ['Levels and XP', 'Medals', 'Streaks', 'Signals'],
-    'Localization' => ['Languages', 'Translation Center', 'Glossary', 'Translation AI'],
+    'Localization' => ['Languages', 'Translation Center', 'Suggestions', 'Glossary', 'Translation AI'],
     'Configuration' => ['Project settings'],
     'System' => ['Media diagnostics'],
 ];
@@ -328,7 +329,7 @@ it('has an Admin v2 icon for every production destination', function () {
 
     $keys = collect(AdminShellNavigation::sections())->flatMap(fn (array $section): array => $section['items'])->pluck('key');
 
-    expect($keys)->toHaveCount(27);
+    expect($keys)->toHaveCount(28);
 
     foreach ($keys as $key) {
         expect(array_key_exists($key, AdminShellNavigation::ICONS))->toBeTrue("{$key} has no Admin v2 icon");
@@ -358,6 +359,7 @@ it('has an Admin v2 icon for every production destination', function () {
         EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',
+        SiteTextSuggestionsPage::class => 'clipboard-check',
         TranslationAiPage::class => 'bot',
         TranslationGlossaryPage::class => 'book-a',
         ProjectSettingsPage::class => 'settings-2',
@@ -397,12 +399,14 @@ it('runs no queries of its own to draw the shell, only the counts its destinatio
     // Posts gives its count of posts waiting for review, Comments its count
     // of reported comments still visible, Reports its open reports, Media
     // diagnostics the missing masters of the last completed audit and
-    // Experiments its comparisons running now, once per navigation drawn;
-    // every other query would be the shell's own.
+    // Experiments its comparisons running now, Suggestions the suggestions
+    // waiting for a decision, once per navigation drawn; every other query
+    // would be the shell's own.
     [$counts, $others] = collect(DB::getQueryLog())->pluck('query')
         ->partition(fn (string $query): bool => preg_match('/count\(\*\).* from [`"](posts|comments|reports)[`"] where [`"]status[`"] = \?/', $query) === 1
             || preg_match('/^select [`"]missing_masters[`"] from [`"]media_audit_runs[`"] where [`"]status[`"] = \?/', $query) === 1
-            || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]game_traffic_periods[`"] inner join [`"]games[`"]/', $query) === 1);
+            || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]game_traffic_periods[`"] inner join [`"]games[`"]/', $query) === 1
+            || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]site_text_suggestions[`"] where [`"]status[`"] in/', $query) === 1);
 
     expect($counts)->not->toBeEmpty();
 

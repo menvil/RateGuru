@@ -1,0 +1,115 @@
+<?php
+
+namespace App\Exceptions\Translations;
+
+use DomainException;
+
+/**
+ * A suggested change to the site's own text that was not recorded, or a
+ * decision on one that was not made, with what to do about it. Nothing is
+ * stored when one is thrown. A reason about the text itself belongs next to
+ * the field it was typed in; the others are about the request.
+ */
+final class CannotSuggestSiteTextChangeException extends DomainException
+{
+    public const REASON_NOT_ALLOWED = 'not_allowed';
+
+    public const REASON_UNKNOWN_TEXT = 'unknown_text';
+
+    public const REASON_UNKNOWN_LOCALE = 'unknown_locale';
+
+    public const REASON_CHANGED = 'changed';
+
+    public const REASON_EMPTY = 'empty';
+
+    public const REASON_TOO_LONG = 'too_long';
+
+    public const REASON_PLACEHOLDERS = 'placeholders';
+
+    public const REASON_FORMS = 'forms';
+
+    public const REASON_UNCHANGED = 'unchanged';
+
+    public const REASON_UNKNOWN_SUGGESTION = 'unknown_suggestion';
+
+    public const REASON_DECIDED = 'decided';
+
+    public const REASON_NO_REASON = 'no_reason';
+
+    private const ABOUT_THE_TEXT = [self::REASON_EMPTY, self::REASON_TOO_LONG, self::REASON_PLACEHOLDERS, self::REASON_FORMS, self::REASON_UNCHANGED];
+
+    private function __construct(string $message, public readonly string $reason)
+    {
+        parent::__construct($message);
+    }
+
+    public function isAboutTheText(): bool
+    {
+        return in_array($this->reason, self::ABOUT_THE_TEXT, true);
+    }
+
+    public static function becauseUserIsNotAllowed(): self
+    {
+        return new self('You may not do this.', self::REASON_NOT_ALLOWED);
+    }
+
+    public static function becauseTheTextIsUnknown(): self
+    {
+        return new self('This text is not in the release any more. Reload the page to see the current texts.', self::REASON_UNKNOWN_TEXT);
+    }
+
+    public static function becauseLocaleIsNotATarget(): self
+    {
+        return new self('That language is not one translated into.', self::REASON_UNKNOWN_LOCALE);
+    }
+
+    public static function becauseItChanged(): self
+    {
+        return new self('A release changed this text since the page was opened. Reload the page to see it.', self::REASON_CHANGED);
+    }
+
+    public static function becauseItIsEmpty(): self
+    {
+        return new self('Write the new text.', self::REASON_EMPTY);
+    }
+
+    public static function becauseItIsTooLong(int $limit): self
+    {
+        return new self("Keep it under {$limit} characters.", self::REASON_TOO_LONG);
+    }
+
+    /** @param  list<string>  $placeholders */
+    public static function becausePlaceholdersDiffer(array $placeholders): self
+    {
+        return new self($placeholders === []
+            ? 'Add no placeholder: the line has none.'
+            : 'Keep '.implode(', ', $placeholders).' as '.(count($placeholders) === 1 ? 'it is' : 'they are').', and add no other.', self::REASON_PLACEHOLDERS);
+    }
+
+    public static function becauseFormsDiffer(int $forms): self
+    {
+        return new self($forms > 1
+            ? "Give all {$forms} forms, one for each kind of number, none empty."
+            : 'A | separates the forms of a line with a number, and this line has none.', self::REASON_FORMS);
+    }
+
+    public static function becauseItIsUnchanged(): self
+    {
+        return new self('That is what it says already.', self::REASON_UNCHANGED);
+    }
+
+    public static function becauseTheSuggestionIsUnknown(): self
+    {
+        return new self('This suggestion is not there any more. Reload the page to see the current ones.', self::REASON_UNKNOWN_SUGGESTION);
+    }
+
+    public static function becauseItWasDecided(): self
+    {
+        return new self('This suggestion was decided already. Reload the page to see where it stands.', self::REASON_DECIDED);
+    }
+
+    public static function becauseThereIsNoReason(): self
+    {
+        return new self('Say why: the translator reads it.', self::REASON_NO_REASON);
+    }
+}
