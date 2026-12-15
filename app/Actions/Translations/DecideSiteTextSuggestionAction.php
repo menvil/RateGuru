@@ -65,9 +65,10 @@ final class DecideSiteTextSuggestionAction
 
             $suggestion->update(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => $accepted, 'decided_by' => $actor->id, 'decided_at' => now()]);
 
-            foreach ($line->where('id', '!=', $suggestion->id) as $other) {
-                $other->update(['status' => SiteTextSuggestionStatus::Superseded, 'reason' => 'Another suggestion for this line was accepted.', 'superseded_by' => $suggestion->id, 'closed_at' => now()]);
-            }
+            // The line's others, locked above, closed in one write.
+            SiteTextSuggestion::query()
+                ->whereKey($line->where('id', '!=', $suggestion->id)->pluck('id')->all())
+                ->update(['status' => SiteTextSuggestionStatus::Superseded, 'reason' => 'Another suggestion for this line was accepted.', 'superseded_by' => $suggestion->id, 'closed_at' => now()]);
 
             return $suggestion->refresh();
         });
@@ -120,12 +121,15 @@ final class DecideSiteTextSuggestionAction
 
             $suggestion->update(['status' => SiteTextSuggestionStatus::Open, 'accepted' => null, 'decided_by' => null, 'decided_at' => null]);
 
+            // Those its acceptance closed wait again, undecided — an acceptance of their own, edited, forgotten too.
             SiteTextSuggestion::query()
                 ->where('superseded_by', $suggestion->id)
                 ->where('status', SiteTextSuggestionStatus::Superseded)
-                ->update(['status' => SiteTextSuggestionStatus::Open, 'reason' => null, 'superseded_by' => null, 'closed_at' => null]);
+                ->update(['status' => SiteTextSuggestionStatus::Open, 'reason' => null, 'superseded_by' => null, 'closed_at' => null, 'accepted' => null, 'decided_by' => null, 'decided_at' => null]);
 
-            return $suggestion;
+            $this->oneWaitingPerAuthor($suggestion);
+
+            return $suggestion->refresh();
         });
     }
 
@@ -148,6 +152,29 @@ final class DecideSiteTextSuggestionAction
 
             return $suggestion;
         });
+    }
+
+    /**
+     * Each author keeps one suggestion waiting on a line, as suggesting does:
+     * waiting again, an older one of theirs gives way to the newer one they
+     * sent meanwhile, as withdrawn.
+     */
+    private function oneWaitingPerAuthor(SiteTextSuggestion $suggestion): void
+    {
+        $waiting = SiteTextSuggestion::query()
+            ->where('locale', $suggestion->locale)
+            ->where('key', $suggestion->key)
+            ->where('kind', $suggestion->kind)
+            ->where('status', SiteTextSuggestionStatus::Open)
+            ->whereNotNull('author_id')
+            ->orderByDesc('id')
+            ->get(['id', 'author_id']);
+
+        $older = $waiting->groupBy('author_id')->flatMap(fn ($theirs) => $theirs->slice(1)->pluck('id'))->all();
+
+        if ($older !== []) {
+            SiteTextSuggestion::query()->whereKey($older)->update(['status' => SiteTextSuggestionStatus::Withdrawn, 'closed_at' => now()]);
+        }
     }
 
     /** Deciding is an administrator's: the one who answers for what the site says. */

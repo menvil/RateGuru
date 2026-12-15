@@ -157,12 +157,14 @@ final class SiteTextsPage extends Page
     }
 
     /**
-     * Withdraw: its author takes a suggestion back while it waits.
+     * Withdraw: its author takes a suggestion back while it waits; the answer
+     * says what of theirs the row shows now, in the page's language — an
+     * earlier suggestion, decided, shows again.
      *
-     * @return array{withdrawn: bool, error?: string}
+     * @return array{withdrawn: bool, error?: string, mine?: list<array<string, mixed>>|null}
      */
     #[Renderless]
-    public function withdrawSuggestion(mixed $id = null): array
+    public function withdrawSuggestion(mixed $id = null, mixed $locale = null): array
     {
         $user = auth()->user();
 
@@ -171,12 +173,15 @@ final class SiteTextsPage extends Page
                 throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
             }
 
-            app(DecideSiteTextSuggestionAction::class)->withdraw($user, $id);
+            $withdrawn = app(DecideSiteTextSuggestionAction::class)->withdraw($user, $id);
         } catch (CannotSuggestSiteTextChangeException $exception) {
             return ['withdrawn' => false, 'error' => $exception->getMessage()];
         }
 
-        return ['withdrawn' => true];
+        $locale = is_string($locale) && array_key_exists($locale, TranslationCenterPage::targets()) ? $locale : null;
+        $mine = $locale === null ? [] : (app(SiteTextSuggestionsQuery::class)->latestOf($user, $locale)[$withdrawn->key] ?? []);
+
+        return ['withdrawn' => true, 'mine' => $locale === null ? null : array_map(self::mine(...), $mine)];
     }
 
     /**
@@ -258,6 +263,8 @@ final class SiteTextsPage extends Page
             'sameAsEnglish' => $text->isSameAsEnglish(),
             'missing' => $text->isMissing(),
             'review' => self::reviewNote(SiteTextReviewStatus::of($text, app(SiteTextReviewsQuery::class)->find($target['code'], $text->key))),
+            // The text the check above is about, for the browser to tell it from the text its row shows.
+            'fingerprint' => $text->fingerprint(),
             'mail' => app(SiteTextMailPreview::class)->supports($text->key),
         ];
     }

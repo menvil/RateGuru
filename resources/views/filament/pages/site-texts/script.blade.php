@@ -285,7 +285,11 @@
                     // It replaces the viewer's earlier one of its kind, as the server did.
                     this.texts[editing.key].mine = [...this.texts[editing.key].mine.filter((mine) => mine.kind !== result.mine.kind), result.mine]
                         .sort((a, b) => (a.kind === 'english') - (b.kind === 'english'))
-                    this.closeSuggest(editing)
+                    // A form opened meanwhile, after this one was cancelled, is the translator's: it stays.
+                    if (this.editing === editing) {
+                        this.closeSuggest(editing)
+                    }
+
                     this.toast('Sent. An administrator decides; nothing changes on the site until a release.')
                 } catch {
                     this.toast('The suggestion was not sent: the server did not answer. Try again.', 'error')
@@ -301,7 +305,7 @@
                 this.withdrawing = true
 
                 try {
-                    const result = await this.server().withdrawSuggestion(id)
+                    const result = await this.server().withdrawSuggestion(id, this.locale)
 
                     if (! result?.withdrawn) {
                         this.toast(result?.error ?? 'It was not withdrawn. Try again.', 'error')
@@ -309,8 +313,9 @@
                         return
                     }
 
+                    // What of the viewer's the row shows now — an earlier one, decided, again — as the server says.
                     // Its Withdraw goes with it: focus goes on to the row's Suggest change.
-                    this.texts[key].mine = this.texts[key].mine.filter((mine) => mine.id !== id)
+                    this.texts[key].mine = result.mine ?? this.texts[key].mine.filter((mine) => mine.id !== id)
                     this.$nextTick(() => this.suggestButton(key)?.focus())
                 } catch {
                     this.toast('It was not withdrawn: the server did not answer. Try again.', 'error')
@@ -339,8 +344,15 @@
 
                 this.others = ''
                 this.mail = null
-                // The drawer reads the check afresh: one made meanwhile, in another tab, shows in the row too.
-                Object.assign(this.texts[key], context.review)
+
+                // The drawer reads the check afresh: one made meanwhile, in another tab, shows in the row too —
+                // as long as the row shows the text it was made on; a release since, and the row is to be reloaded.
+                if (context.fingerprint === this.texts[key].fingerprint) {
+                    Object.assign(this.texts[key], context.review)
+                } else {
+                    this.toast('A release changed this text since the page was opened. Reload the page to check it as it is now.', 'error')
+                }
+
                 this.context = context
             },
             closeContext() {

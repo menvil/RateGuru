@@ -119,7 +119,7 @@ it('lets a translator suggest a change from a line\'s row, see it there, and wit
     $page->call('suggestChange', 'ui.nav.hot', 'bg', 'translation', ['Популярни :count'], null, $text->fingerprint())
         ->assertReturned(fn (array $answer): bool => $answer['suggested'] === false && $answer['field'] === true);
 
-    $page->call('withdrawSuggestion', $suggestion->id)->assertReturned(['withdrawn' => true]);
+    $page->call('withdrawSuggestion', $suggestion->id, 'bg')->assertReturned(['withdrawn' => true, 'mine' => []]);
 
     expect($suggestion->fresh()->status)->toBe(SiteTextSuggestionStatus::Withdrawn);
 });
@@ -199,4 +199,29 @@ it('shows a translator their own latest suggestion of each kind in a line\'s row
 
     expect(array_column($text['mine'], 'id'))->toBe([$translation->id, $english->id])
         ->and(array_column($text['mine'], 'kind'))->toBe(['translation', 'english']);
+});
+
+it('opens Edit and Reject without marking the untouched field as wrong', function () {
+    $suggestion = waitingSuggestion();
+
+    $edit = (string) suggestionsPage()->call('startEdit', $suggestion->id)->html();
+    $reject = (string) suggestionsPage()->call('startReject', $suggestion->id)->html();
+
+    expect($edit)->toContain('rg-admin-suggestion-edit-')->not->toContain('aria-invalid="true"')
+        ->and($reject)->toContain('rg-admin-suggestion-reason-')->not->toContain('aria-invalid="true"');
+});
+
+it('shows a translator, after a withdrawal, what of theirs the row shows now: an earlier one, decided, again', function () {
+    $translator = User::factory()->translator()->create();
+    $this->actingAs($translator);
+    $rejected = waitingSuggestion(['author_id' => $translator->id, 'status' => SiteTextSuggestionStatus::Rejected, 'reason' => 'No.', 'closed_at' => now()]);
+    $text = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg');
+    $page = Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class);
+    $page->call('suggestChange', 'ui.nav.hot', 'bg', 'translation', ['Горещи'], null, $text->fingerprint());
+    $newer = SiteTextSuggestion::query()->where('status', SiteTextSuggestionStatus::Open)->sole();
+
+    $page->call('withdrawSuggestion', $newer->id, 'bg')
+        ->assertReturned(fn (array $answer): bool => $answer['withdrawn'] === true && array_column($answer['mine'], 'id') === [$rejected->id])
+        ->call('context', 'ui.nav.hot', 'bg')
+        ->assertReturned(fn (array $context): bool => $context['fingerprint'] === $text->fingerprint());
 });

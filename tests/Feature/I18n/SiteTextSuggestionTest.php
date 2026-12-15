@@ -220,3 +220,31 @@ it('leaves deciding to administrators, and withdrawing to the suggestion\'s auth
 
     expect($decide->withdraw($author, $suggestion->id)->status)->toBe(SiteTextSuggestionStatus::Withdrawn);
 });
+
+it('closes the line\'s others in one write, and gives back undecided those an undone acceptance reopens', function () {
+    $admin = User::factory()->admin()->create();
+    $decide = app(DecideSiteTextSuggestionAction::class);
+    $first = suggestFor(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'translation', 'Актуални');
+    $decide->accept($admin, $first->id, 'Актуални сега');
+    $second = suggestFor(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'translation', 'Горещи');
+
+    $decide->accept($admin, $second->id);
+    $decide->reopen($admin, $second->id);
+
+    // The first waits again, undecided: no trace of the edited acceptance it once had.
+    expect($first->fresh()->only(['accepted', 'decided_by', 'decided_at']))->toBe(['accepted' => null, 'decided_by' => null, 'decided_at' => null])
+        ->and($first->fresh()->status)->toBe(SiteTextSuggestionStatus::Open);
+});
+
+it('keeps one suggestion of an author waiting on a line when an undone acceptance brings an older one back', function () {
+    $admin = User::factory()->admin()->create();
+    $author = User::factory()->translator()->create();
+    $older = suggestFor($author, 'ui.nav.hot', 'bg', 'translation', 'Актуални');
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, $older->id);
+    $newer = suggestFor($author, 'ui.nav.hot', 'bg', 'translation', 'Горещи');
+
+    app(DecideSiteTextSuggestionAction::class)->reopen($admin, $older->id);
+
+    expect($newer->fresh()->status)->toBe(SiteTextSuggestionStatus::Open)
+        ->and($older->fresh()->status)->toBe(SiteTextSuggestionStatus::Withdrawn);
+});

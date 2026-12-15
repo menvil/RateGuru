@@ -23,7 +23,8 @@
         <span class="rg-admin-site-text__mine-label" x-text="editing.kind === 'english' ? 'Your English' : 'Your ' + label"></span>
         <template x-for="(form, index) in editing.forms" x-bind:key="index">
             <label class="rg-admin-site-text__decision">
-                <span class="rg-admin-site-text__mine-label" x-show="editing.forms.length > 1" x-text="editing.names[index]"></span>
+                {{-- A single form is still named, for assistive technology: the field has no other name. --}}
+                <span x-bind:class="editing.forms.length > 1 ? 'rg-admin-site-text__mine-label' : 'rg-admin-sr-only'" x-text="editing.forms.length > 1 ? editing.names[index] : (editing.kind === 'english' ? 'Your English' : 'Your ' + label)"></span>
                 <textarea class="rg-admin-textarea rg-admin-textarea--compact" rows="2" maxlength="{{ \App\Support\Translations\SiteTextProposal::LIMIT }}" x-model="editing.forms[index]" x-bind:lang="editing.lang" x-bind:dir="editing.dir" x-bind:aria-invalid="editing.error ? 'true' : null" x-bind:aria-describedby="editing.error ? '{{ $row['dom'] }}-suggestion-error' : null"></textarea>
             </label>
         </template>
@@ -34,7 +35,7 @@
         <p class="rg-admin-translation-context__explainer" x-show="editing.kind === 'english'">An English change reaches every language: each is translated again and checked again once it comes with a release.</p>
         <p class="rg-admin-error" id="{{ $row['dom'] }}-suggestion-error" role="alert" x-show="editing.error" x-text="editing.error"></p>
         <div class="rg-admin-site-text__decision-actions">
-            <button type="button" class="rg-admin-button rg-admin-button--ghost rg-admin-button--sm" x-on:click="cancelSuggest()">Cancel</button>
+            <button type="button" class="rg-admin-button rg-admin-button--ghost rg-admin-button--sm" x-bind:disabled="editing.saving" x-on:click="cancelSuggest()">Cancel</button>
             <button type="button" class="rg-admin-button rg-admin-button--primary rg-admin-button--sm" x-bind:disabled="editing.saving" x-on:click="sendSuggestion()">Send suggestion</button>
         </div>
     </div>
