@@ -18,8 +18,10 @@ use App\Models\SiteTextSuggestion;
  * when the change was accepted ("was") and what it is to read ("new"), so it
  * is applied only to the text it was decided on: a line that reads "new"
  * already was applied, and one that reads neither was changed since and is
- * someone's to look at, not to overwrite. The repository is public, so the
- * file names nobody: no translator, no administrator.
+ * someone's to look at, not to overwrite. A translation carries the English
+ * it was made from, so whoever applies it sees when the English has changed
+ * since. The repository is public, so the file names nobody: no translator,
+ * no administrator — "why" is the translator's own words about the line.
  */
 final class SiteTextBatchFile
 {
@@ -84,6 +86,8 @@ final class SiteTextBatchFile
             'kind' => $suggestion->kind === SiteTextSuggestionKind::English ? 'english' : 'translation',
             'was' => $suggestion->current,
             'new' => (string) $suggestion->accepted,
+            // The English a translation was made from; none for a change to the English itself.
+            'english' => $suggestion->kind === SiteTextSuggestionKind::English ? null : $suggestion->english,
             'why' => $suggestion->why,
         ];
     }

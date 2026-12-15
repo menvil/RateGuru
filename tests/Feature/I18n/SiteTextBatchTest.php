@@ -4,7 +4,6 @@ use App\Actions\Translations\BatchSiteTextSuggestionsAction;
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
-use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Models\SiteTextBatch;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
@@ -28,17 +27,6 @@ function acceptedSuggestion(array $attributes = []): SiteTextSuggestion
     ]);
 }
 
-function batchRefusal(Closure $attempt): string
-{
-    try {
-        $attempt();
-    } catch (CannotSuggestSiteTextChangeException $exception) {
-        return $exception->reason;
-    }
-
-    return 'done';
-}
-
 it('puts every accepted change not in a batch yet in a new batch, or those of one language', function () {
     $admin = User::factory()->admin()->create();
     $bg = acceptedSuggestion();
@@ -53,7 +41,7 @@ it('puts every accepted change not in a batch yet in a new batch, or those of on
         ->and($waiting->fresh()->batch_id)->toBeNull()
         ->and($first->created_by)->toBe($admin->id)
         // Nothing left to put in one.
-        ->and(batchRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->create($admin)))->toBe('nothing_to_batch')
+        ->and(siteTextRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->create($admin)))->toBe('nothing_to_batch')
         ->and(SiteTextBatch::query()->count())->toBe(2);
 });
 
@@ -68,20 +56,20 @@ it('takes a change out of its batch, the batch gone once nothing is left in it',
     expect($one->fresh()->batch_id)->toBeNull()
         ->and($one->fresh()->status)->toBe(SiteTextSuggestionStatus::Accepted)
         ->and($batch->fresh())->not->toBeNull()
-        ->and(batchRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->takeOut($admin, $one->id)))->toBe('not_batched');
+        ->and(siteTextRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->takeOut($admin, $one->id)))->toBe('not_batched');
 
     app(BatchSiteTextSuggestionsAction::class)->takeOut($admin, (string) $two->id);
 
     expect($batch->fresh())->toBeNull()
-        ->and(batchRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->takeOut($admin, 'nope')))->toBe('unknown_suggestion');
+        ->and(siteTextRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->takeOut($admin, 'nope')))->toBe('unknown_suggestion');
 });
 
 it('leaves batches to administrators', function () {
     $suggestion = acceptedSuggestion();
 
     foreach ([User::factory()->translator()->create(), User::factory()->moderator()->create()] as $user) {
-        expect(batchRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->create($user)))->toBe('not_allowed')
-            ->and(batchRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->takeOut($user, $suggestion->id)))->toBe('not_allowed');
+        expect(siteTextRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->create($user)))->toBe('not_allowed')
+            ->and(siteTextRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->takeOut($user, $suggestion->id)))->toBe('not_allowed');
     }
 
     expect(SiteTextBatch::query()->count())->toBe(0);
@@ -94,8 +82,8 @@ it('takes back no change in a batch, nor closes it by accepting another for its 
     app(BatchSiteTextSuggestionsAction::class)->create($admin);
     $decide = app(DecideSiteTextSuggestionAction::class);
 
-    expect(batchRefusal(fn () => $decide->reopen($admin, $accepted->id)))->toBe('batched')
-        ->and(batchRefusal(fn () => $decide->accept($admin, $other->id)))->toBe('batched')
+    expect(siteTextRefusal(fn () => $decide->reopen($admin, $accepted->id)))->toBe('batched')
+        ->and(siteTextRefusal(fn () => $decide->accept($admin, $other->id)))->toBe('batched')
         ->and($accepted->fresh()->status)->toBe(SiteTextSuggestionStatus::Accepted)
         ->and($other->fresh()->status)->toBe(SiteTextSuggestionStatus::Open);
 
@@ -133,6 +121,7 @@ it('hands a batch over as a file of its changes — which line of which file, wh
             'kind' => 'translation',
             'was' => trans('ui.nav.hot', [], 'bg'),
             'new' => 'Актуални',
+            'english' => 'Hot',
             'why' => null,
         ])
         // A line the language lacks is added.
@@ -153,4 +142,14 @@ it('makes the file from the batch as it is now, without a change taken out since
     app(BatchSiteTextSuggestionsAction::class)->takeOut($admin, $one->id);
 
     expect(array_column(app(SiteTextBatchFile::class)->contents($batch)['changes'], 'locale'))->toBe(['uk']);
+});
+
+it('closes a waiting suggestion a release made outdated, even while its line\'s accepted change is in a batch', function () {
+    $admin = User::factory()->admin()->create();
+    acceptedSuggestion();
+    app(BatchSiteTextSuggestionsAction::class)->create($admin);
+    $outdated = SiteTextSuggestion::factory()->create(['current' => 'What the line read before a release', 'proposed' => 'Горещи']);
+
+    expect(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept($admin, $outdated->id)))->toBe('changed')
+        ->and($outdated->fresh()->status)->toBe(SiteTextSuggestionStatus::Outdated);
 });

@@ -2,6 +2,7 @@
 
 namespace App\Queries\Translations;
 
+use App\Contracts\Persistence\StablePaginationBoundary;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Models\SiteTextBatch;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -13,7 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
  * holds and in which languages, narrowed to the batches holding a language's
  * changes when one is named. Read only.
  */
-final class SiteTextBatchesQuery
+final class SiteTextBatchesQuery implements StablePaginationBoundary
 {
     public const int PER_PAGE = 25;
 

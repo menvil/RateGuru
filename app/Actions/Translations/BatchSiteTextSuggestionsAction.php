@@ -71,6 +71,10 @@ final class BatchSiteTextSuggestionsAction
             $batch = $suggestion->batch_id;
             $suggestion->update(['batch_id' => null]);
 
+            // The batch locked before it is found empty, so two changes taken out of it at once
+            // cannot each still see the other in it and leave it empty for good.
+            SiteTextBatch::query()->whereKey($batch)->lockForUpdate()->first();
+
             if (! SiteTextSuggestion::query()->where('batch_id', $batch)->exists()) {
                 SiteTextBatch::query()->whereKey($batch)->delete();
             }

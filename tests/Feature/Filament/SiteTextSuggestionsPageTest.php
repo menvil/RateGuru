@@ -286,3 +286,14 @@ it('lets a batch narrow Accepted alone, and only a batch there is', function () 
         ->and(suggestionsPage(['tab' => 'accepted', 'batch' => 'x'])->get('batch'))->toBe('')
         ->and(suggestionsPage(['tab' => 'accepted', 'batch' => '3'])->set('tab', 'history')->get('batch'))->toBe('');
 });
+
+it('narrows Batches to the batches holding a language\'s changes, and starts a narrowed list from its first page', function () {
+    waitingSuggestion(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Актуални']);
+    suggestionsPage(['tab' => 'accepted'])->call('makeBatch');
+    waitingSuggestion(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'x', 'locale' => 'uk']);
+    suggestionsPage(['tab' => 'accepted'])->call('makeBatch');
+
+    expect(suggestionsPage(['tab' => 'batches', 'language' => 'uk'])->viewData('rows'))->toHaveCount(1)
+        ->and(suggestionsPage(['tab' => 'batches'])->viewData('rows'))->toHaveCount(2)
+        ->and(suggestionsPage(['tab' => 'accepted', 'page' => '3'])->set('batch', (string) SiteTextBatch::query()->min('id'))->get('pageNumber'))->toBe(1);
+});

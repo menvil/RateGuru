@@ -114,7 +114,7 @@ final class SiteTextSuggestionsPage extends Page
     /** A new tab or language starts again from the first page. */
     public function updated(string $property): void
     {
-        if (in_array($property, ['tab', 'language'], true)) {
+        if (in_array($property, ['tab', 'language', 'batch'], true)) {
             $this->pageNumber = 1;
         }
 

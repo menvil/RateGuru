@@ -24,8 +24,9 @@ return new class extends Migration
         });
 
         Schema::table('site_text_suggestions', function (Blueprint $table) {
-            // The batch an accepted suggestion was put in; none until it is, or once taken out.
-            $table->foreignId('batch_id')->nullable()->after('accepted')->index()->constrained('site_text_batches')->nullOnDelete();
+            // The batch an accepted suggestion was put in; none until it is, or once taken out. A batch
+            // is deleted only once nothing is left in it, so nothing ever loses its batch by accident.
+            $table->foreignId('batch_id')->nullable()->after('accepted')->index()->constrained('site_text_batches')->restrictOnDelete();
         });
     }
 

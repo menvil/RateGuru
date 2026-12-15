@@ -56,12 +56,6 @@ final class DecideSiteTextSuggestionAction
             [$suggestion, $line] = $this->lockedLine($id);
             $this->mustWait($suggestion);
 
-            $batched = $line->first(fn (SiteTextSuggestion $other): bool => $other->status === SiteTextSuggestionStatus::Accepted && $other->batch_id !== null);
-
-            if ($batched !== null) {
-                throw CannotSuggestSiteTextChangeException::becauseTheLineIsInABatch((int) $batched->batch_id);
-            }
-
             $english = $suggestion->kind === SiteTextSuggestionKind::English;
             $text = $this->catalog->find($suggestion->key, $english ? $this->anyTarget() : $suggestion->locale);
 
@@ -69,6 +63,12 @@ final class DecideSiteTextSuggestionAction
                 $suggestion->update(['status' => SiteTextSuggestionStatus::Outdated, 'closed_at' => now()]);
 
                 return null;
+            }
+
+            $batched = $line->first(fn (SiteTextSuggestion $other): bool => $other->status === SiteTextSuggestionStatus::Accepted && $other->batch_id !== null);
+
+            if ($batched !== null) {
+                throw CannotSuggestSiteTextChangeException::becauseTheLineIsInABatch((int) $batched->batch_id);
             }
 
             $accepted = $this->proposal->normalize($text, $suggestion->kind, $english ? TranslationCatalogInspector::REFERENCE_LOCALE : $suggestion->locale, is_string($edited) || is_array($edited) ? $edited : $suggestion->proposed);
