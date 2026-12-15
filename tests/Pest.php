@@ -61,6 +61,7 @@ use App\Enums\TrafficSpendOrigin;
 use App\Enums\VoteType;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Translations\CannotGenerateTranslationsException;
+use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Filament\Support\ReportPeriodMemory;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\ExecuteStudioActionJob;
@@ -9829,6 +9830,18 @@ function removeCatalogScratchDirectory(TestCase $test): void
     if (isset($test->catalogScratchDirectory)) {
         File::deleteDirectory($test->catalogScratchDirectory);
     }
+}
+
+/** Why an action on the site's own text refused — the reason it gave — or null when it did not. */
+function siteTextRefusal(Closure $attempt): ?string
+{
+    try {
+        $attempt();
+    } catch (CannotSuggestSiteTextChangeException $exception) {
+        return $exception->reason;
+    }
+
+    return null;
 }
 
 /** One line of the site's own text in one language, as the catalogs read it now; it has to be there. */

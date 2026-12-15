@@ -2,6 +2,7 @@
 
 namespace App\Queries\Translations;
 
+use App\Contracts\Persistence\StablePaginationBoundary;
 use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Models\SiteTextSuggestion;
@@ -16,7 +17,7 @@ use Illuminate\Database\Eloquent\Builder;
  * became of the viewer's own — and the administrator's Suggestions page,
  * tab by tab, a page at a time.
  */
-final class SiteTextSuggestionsQuery
+final class SiteTextSuggestionsQuery implements StablePaginationBoundary
 {
     public const int PER_PAGE = 25;
 

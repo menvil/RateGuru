@@ -4,7 +4,6 @@ use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Actions\Translations\SuggestSiteTextChangeAction;
 use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
-use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Support\Translations\SiteTextCatalog;
@@ -21,17 +20,6 @@ function suggestFor(User $author, string $key, string $locale, string $kind, mix
         $author, $key, $locale, $kind, $text, $why,
         $fingerprint ?? app(SiteTextCatalog::class)->find($key, $locale)->fingerprint(),
     );
-}
-
-function siteTextSuggestionRefusal(Closure $attempt): string
-{
-    try {
-        $attempt();
-    } catch (CannotSuggestSiteTextChangeException $exception) {
-        return $exception->reason;
-    }
-
-    return 'recorded';
 }
 
 it('records a translator\'s suggestion, with the line as it read and why, waiting for an administrator', function () {
@@ -57,13 +45,13 @@ it('takes a line with a number form by form, as many as the language needs', fun
     $uk = suggestFor(User::factory()->translator()->create(), 'ui.voting.votes_count', 'uk', 'translation', [':count голос', ':count голоси', ':count голосів!']);
 
     expect($uk->proposed)->toBe(':count голос|:count голоси|:count голосів!')
-        ->and(siteTextSuggestionRefusal(fn () => suggestFor(User::factory()->translator()->create(), 'ui.voting.votes_count', 'uk', 'translation', [':count голос', ':count голоси'])))->toBe('forms')
-        ->and(siteTextSuggestionRefusal(fn () => suggestFor(User::factory()->translator()->create(), 'ui.voting.votes_count', 'uk', 'translation', [':count голос', '', ':count голосів'])))->toBe('forms')
-        ->and(siteTextSuggestionRefusal(fn () => suggestFor(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'translation', 'Горещо|Популярни')))->toBe('forms');
+        ->and(siteTextRefusal(fn () => suggestFor(User::factory()->translator()->create(), 'ui.voting.votes_count', 'uk', 'translation', [':count голос', ':count голоси'])))->toBe('forms')
+        ->and(siteTextRefusal(fn () => suggestFor(User::factory()->translator()->create(), 'ui.voting.votes_count', 'uk', 'translation', [':count голос', '', ':count голосів'])))->toBe('forms')
+        ->and(siteTextRefusal(fn () => suggestFor(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'translation', 'Горещо|Популярни')))->toBe('forms');
 });
 
 it('holds a proposal to the line\'s placeholders, and to being a change at all', function (string $key, mixed $text, string $reason) {
-    expect(siteTextSuggestionRefusal(fn () => suggestFor(User::factory()->translator()->create(), $key, 'bg', 'translation', $text)))->toBe($reason);
+    expect(siteTextRefusal(fn () => suggestFor(User::factory()->translator()->create(), $key, 'bg', 'translation', $text)))->toBe($reason);
 })->with([
     'a placeholder lost' => ['auth.throttle', 'Твърде много опити.', 'placeholders'],
     'a placeholder added' => ['ui.nav.hot', 'Популярни :count', 'placeholders'],
@@ -73,13 +61,13 @@ it('holds a proposal to the line\'s placeholders, and to being a change at all',
 ]);
 
 it('refuses a proposal that is what the line says already', function () {
-    expect(siteTextSuggestionRefusal(fn () => suggestFor(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'translation', trans('ui.nav.hot', [], 'bg'))))->toBe('unchanged');
+    expect(siteTextRefusal(fn () => suggestFor(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'translation', trans('ui.nav.hot', [], 'bg'))))->toBe('unchanged');
 });
 
 it('refuses a suggestion from anyone who does not translate, for a line or language there is not, or on a text changed since', function (string $role, string $key, string $locale, string $kind, ?string $fingerprint, string $reason) {
     $user = User::factory()->{$role}()->create();
 
-    expect(siteTextSuggestionRefusal(fn () => app(SuggestSiteTextChangeAction::class)->handle($user, $key, $locale, $kind, 'Актуални', null, $fingerprint ?? app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint())))->toBe($reason)
+    expect(siteTextRefusal(fn () => app(SuggestSiteTextChangeAction::class)->handle($user, $key, $locale, $kind, 'Актуални', null, $fingerprint ?? app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint())))->toBe($reason)
         ->and(SiteTextSuggestion::query()->count())->toBe(0);
 })->with([
     'a moderator' => ['moderator', 'ui.nav.hot', 'bg', 'translation', null, 'not_allowed'],
@@ -143,8 +131,8 @@ it('makes a translation outdated once a release changes the English it translate
     $translation = SiteTextSuggestion::factory()->create(['english' => 'Hottest']);
     $english = SiteTextSuggestion::factory()->create(['locale' => 'en', 'kind' => SiteTextSuggestionKind::English, 'current' => 'Hottest', 'english' => null, 'proposed' => 'Trending']);
 
-    expect(siteTextSuggestionRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept($admin, $translation->id)))->toBe('changed')
-        ->and(siteTextSuggestionRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept($admin, $english->id)))->toBe('changed')
+    expect(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept($admin, $translation->id)))->toBe('changed')
+        ->and(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept($admin, $english->id)))->toBe('changed')
         ->and($translation->fresh()->status)->toBe(SiteTextSuggestionStatus::Outdated)
         ->and($english->fresh()->status)->toBe(SiteTextSuggestionStatus::Outdated);
 });
@@ -152,7 +140,7 @@ it('makes a translation outdated once a release changes the English it translate
 it('gives a line\'s forms back the conditions it chooses them by, so the English as it is is no change', function () {
     $translator = User::factory()->translator()->create();
 
-    expect(siteTextSuggestionRefusal(fn () => suggestFor($translator, 'ui.waiting_votes.bar_waiting', 'bg', 'english', [':count vote waiting', ':count votes waiting'])))->toBe('unchanged')
+    expect(siteTextRefusal(fn () => suggestFor($translator, 'ui.waiting_votes.bar_waiting', 'bg', 'english', [':count vote waiting', ':count votes waiting'])))->toBe('unchanged')
         ->and(suggestFor($translator, 'ui.waiting_votes.bar_waiting', 'bg', 'english', [':count vote waits', ' :count votes wait '])->proposed)
         ->toBe('{1} :count vote waits|[2,*] :count votes wait');
 });
@@ -163,13 +151,13 @@ it('takes a translation in as many forms as the line has now, or one, as well as
     // Bulgarian says it in one form now; two, one for each kind of number, will do as well.
     expect(suggestFor($translator, 'ui.waiting_votes.bar_waiting', 'bg', 'translation', ['Чакащи: :count'])->proposed)->toBe('Чакащи: :count')
         ->and(suggestFor($translator, 'ui.waiting_votes.bar_waiting', 'bg', 'translation', [':count чакащ глас', ':count чакащи гласа'])->proposed)->toBe(':count чакащ глас|:count чакащи гласа')
-        ->and(siteTextSuggestionRefusal(fn () => suggestFor($translator, 'ui.waiting_votes.bar_waiting', 'bg', 'translation', ['a :count', 'b :count', 'c :count'])))->toBe('forms');
+        ->and(siteTextRefusal(fn () => suggestFor($translator, 'ui.waiting_votes.bar_waiting', 'bg', 'translation', ['a :count', 'b :count', 'c :count'])))->toBe('forms');
 });
 
 it('refuses a reason for rejecting that is too long, rather than cutting it short', function () {
     $suggestion = suggestFor(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'translation', 'Актуални');
 
-    expect(siteTextSuggestionRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->reject(User::factory()->admin()->create(), $suggestion->id, str_repeat('a', DecideSiteTextSuggestionAction::REASON_LIMIT + 1))))->toBe('reason_too_long')
+    expect(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->reject(User::factory()->admin()->create(), $suggestion->id, str_repeat('a', DecideSiteTextSuggestionAction::REASON_LIMIT + 1))))->toBe('reason_too_long')
         ->and($suggestion->fresh()->status)->toBe(SiteTextSuggestionStatus::Open);
 });
 
@@ -183,14 +171,14 @@ it('keeps the English a translation was suggested on, for telling it outdated la
 it('holds an administrator\'s edit to what the line has to be', function () {
     $suggestion = suggestFor(User::factory()->translator()->create(), 'auth.throttle', 'bg', 'translation', 'Твърде много опити. Опитайте след :seconds секунди.');
 
-    expect(siteTextSuggestionRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept(User::factory()->admin()->create(), $suggestion->id, 'Твърде много опити.')))->toBe('placeholders')
+    expect(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept(User::factory()->admin()->create(), $suggestion->id, 'Твърде много опити.')))->toBe('placeholders')
         ->and($suggestion->fresh()->status)->toBe(SiteTextSuggestionStatus::Open);
 });
 
 it('makes a suggestion outdated, not accepted, once a release has changed the line it was made on', function () {
     $suggestion = SiteTextSuggestion::factory()->create(['current' => 'An older text']);
 
-    expect(siteTextSuggestionRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept(User::factory()->admin()->create(), $suggestion->id)))->toBe('changed')
+    expect(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept(User::factory()->admin()->create(), $suggestion->id)))->toBe('changed')
         ->and($suggestion->fresh()->status)->toBe(SiteTextSuggestionStatus::Outdated)
         ->and($suggestion->fresh()->closed_at)->not->toBeNull();
 });
@@ -199,13 +187,13 @@ it('rejects a suggestion only with a reason the translator reads', function () {
     $admin = User::factory()->admin()->create();
     $suggestion = suggestFor(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'translation', 'Актуални');
 
-    expect(siteTextSuggestionRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->reject($admin, $suggestion->id, '  ')))->toBe('no_reason');
+    expect(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->reject($admin, $suggestion->id, '  ')))->toBe('no_reason');
 
     $rejected = app(DecideSiteTextSuggestionAction::class)->reject($admin, $suggestion->id, 'Our menu says it in one word.');
 
     expect($rejected->status)->toBe(SiteTextSuggestionStatus::Rejected)
         ->and($rejected->only(['reason', 'decided_by']))->toBe(['reason' => 'Our menu says it in one word.', 'decided_by' => $admin->id])
-        ->and(siteTextSuggestionRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept($admin, $suggestion->id)))->toBe('decided');
+        ->and(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->accept($admin, $suggestion->id)))->toBe('decided');
 });
 
 it('takes an acceptance back, the suggestion waiting again', function () {
@@ -217,7 +205,7 @@ it('takes an acceptance back, the suggestion waiting again', function () {
 
     expect($reopened->status)->toBe(SiteTextSuggestionStatus::Open)
         ->and($reopened->only(['accepted', 'decided_by', 'decided_at']))->toBe(['accepted' => null, 'decided_by' => null, 'decided_at' => null])
-        ->and(siteTextSuggestionRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->reopen($admin, $suggestion->id)))->toBe('decided');
+        ->and(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->reopen($admin, $suggestion->id)))->toBe('decided');
 });
 
 it('leaves deciding to administrators, and withdrawing to the suggestion\'s author', function () {
@@ -225,10 +213,10 @@ it('leaves deciding to administrators, and withdrawing to the suggestion\'s auth
     $suggestion = suggestFor($author, 'ui.nav.hot', 'bg', 'translation', 'Актуални');
     $decide = app(DecideSiteTextSuggestionAction::class);
 
-    expect(siteTextSuggestionRefusal(fn () => $decide->accept($author, $suggestion->id)))->toBe('not_allowed')
-        ->and(siteTextSuggestionRefusal(fn () => $decide->reject(User::factory()->moderator()->create(), $suggestion->id, 'No')))->toBe('not_allowed')
-        ->and(siteTextSuggestionRefusal(fn () => $decide->withdraw(User::factory()->translator()->create(), $suggestion->id)))->toBe('not_allowed')
-        ->and(siteTextSuggestionRefusal(fn () => $decide->accept(User::factory()->admin()->create(), 'nope')))->toBe('unknown_suggestion');
+    expect(siteTextRefusal(fn () => $decide->accept($author, $suggestion->id)))->toBe('not_allowed')
+        ->and(siteTextRefusal(fn () => $decide->reject(User::factory()->moderator()->create(), $suggestion->id, 'No')))->toBe('not_allowed')
+        ->and(siteTextRefusal(fn () => $decide->withdraw(User::factory()->translator()->create(), $suggestion->id)))->toBe('not_allowed')
+        ->and(siteTextRefusal(fn () => $decide->accept(User::factory()->admin()->create(), 'nope')))->toBe('unknown_suggestion');
 
     expect($decide->withdraw($author, $suggestion->id)->status)->toBe(SiteTextSuggestionStatus::Withdrawn);
 });
