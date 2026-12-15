@@ -70,7 +70,7 @@ final class PluralForms
         ));
         $shown = [];
 
-        for ($number = 0; $number <= self::SAMPLE; $number++) {
+        foreach (self::probed($forms) as $number) {
             preg_match('/#(\d+)#/', (string) $this->selector->choose($probe, $number, $locale), $match);
             $shown[(int) ($match[1] ?? 0)][] = $number;
         }
@@ -85,6 +85,29 @@ final class PluralForms
         }
 
         return $names;
+    }
+
+    /**
+     * The numbers tried for a line: every number up to SAMPLE, which reaches
+     * each form of every rule, and every number its own conditions name —
+     * "{1000}" is chosen at 1000 alone — in order.
+     *
+     * @param  list<string>  $forms
+     * @return list<int>
+     */
+    private static function probed(array $forms): array
+    {
+        $numbers = range(0, self::SAMPLE);
+
+        foreach ($forms as $form) {
+            preg_match_all('/-?\d+/', self::condition($form), $named);
+            array_push($numbers, ...array_map(intval(...), $named[0]));
+        }
+
+        $numbers = array_values(array_unique($numbers));
+        sort($numbers);
+
+        return $numbers;
     }
 
     /** What a form's text is, its condition left out, as visitors read it. */

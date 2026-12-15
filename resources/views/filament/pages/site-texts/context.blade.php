@@ -72,7 +72,7 @@
             <template x-if="context.translation.length === 1 && context.translation[0].name === null">
                 <div class="rg-admin-translation-row__source" x-bind:lang="context.targetCode" x-bind:dir="context.dir" x-html="context.translation[0].html"></div>
             </template>
-            <template x-if="context.translation.length > 1">
+            <template x-if="context.translation.length > 1 || context.translation[0]?.name">
                 <dl class="rg-admin-translation-row__source rg-admin-site-text__forms">
                     <template x-for="(form, index) in context.translation" x-bind:key="index">
                         <div class="rg-admin-site-text__form">
@@ -120,7 +120,7 @@
                         <span class="rg-admin-translation-context__flag" aria-hidden="true" x-text="other.flag"></span>
                         <span class="rg-admin-translation-context__other-text">
                             <span class="rg-admin-translation-context__other-language" x-text="other.label"></span>
-                            <span class="rg-admin-translation-context__other-translation" x-bind:lang="other.code" x-bind:dir="other.dir" x-text="other.text"></span>
+                            <span class="rg-admin-translation-context__other-translation" x-bind:lang="other.code" x-bind:dir="other.dir" x-html="other.html"></span>
                         </span>
                     </li>
                 </template>

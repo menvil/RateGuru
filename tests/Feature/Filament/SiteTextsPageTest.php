@@ -256,6 +256,38 @@ it('escapes every line, in the row and in the drawer, whatever a release puts in
         && $context['english'][0]['html'] === '&lt;img src=x onerror=alert(1)&gt; <bdi dir="ltr" class="rg-admin-site-text__placeholder">:count</bdi>');
 });
 
+it('names a line with a number even when the language writes it in one form, in the row and in the drawer', function () {
+    app()->instance(TranslationCatalogInspector::class, catalogFixture([
+        'en' => ['ui' => ['nav' => ['hot' => 'Hot'], 'votes' => ':count vote|:count votes']],
+        'bg' => ['ui' => ['nav' => ['hot' => 'Популярни'], 'votes' => 'Гласове: :count']],
+    ]));
+
+    $page = siteTexts('bg');
+    $row = (string) siteTextRow($page, 'ui.votes');
+
+    expect(substr_count($row, '<dt>Any number</dt>'))->toBe(1)
+        // A line without a number stays one unnamed box.
+        ->and((string) siteTextRow($page, 'ui.nav.hot'))->not->toContain('<dt>');
+
+    $page->call('context', 'ui.votes', 'bg')->assertReturned(fn (array $context): bool => $context['translation'][0]['name'] === 'Any number'
+        && $context['english'][1]['name'] === '0, 2, 3…');
+});
+
+it('isolates the placeholders of every other language in the drawer, escaped first', function () {
+    app()->instance(TranslationCatalogInspector::class, catalogFixture([
+        'en' => ['ui' => ['wait' => 'Wait :seconds seconds']],
+        'bg' => ['ui' => ['wait' => 'Изчакайте :seconds секунди']],
+        'ar' => ['ui' => ['wait' => '<b>انتظر</b> :seconds ثانية']],
+    ]));
+
+    siteTexts('bg')->call('context', 'ui.wait', 'bg')->assertReturned(function (array $context): bool {
+        $arabic = collect($context['others'])->firstWhere('code', 'ar');
+
+        return $arabic['html'] === '&lt;b&gt;انتظر&lt;/b&gt; <bdi dir="ltr" class="rg-admin-site-text__placeholder">:seconds</bdi> ثانية'
+            && ! array_key_exists('text', $arabic);
+    });
+});
+
 it('counts the project\'s items for its tab as the first list does', function () {
     Category::factory()->create(['slug' => 'dogs', 'name' => 'Dogs', 'is_active' => true]);
 

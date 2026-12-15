@@ -113,7 +113,8 @@ final class SiteTextsPage extends Page
                     'flag' => $language['flag'],
                     'label' => "{$language['label']} — {$language['native']}",
                     'search' => mb_strtolower("{$code} {$language['label']} {$language['native']} {$other->translation}"),
-                    'text' => implode(' | ', $other->translationForms()),
+                    // Shown as the target language is: escaped, each :placeholder isolated left to right.
+                    'html' => implode(' | ', array_map(self::marked(...), $other->translationForms())),
                 ];
             }
         }
@@ -129,8 +130,8 @@ final class SiteTextsPage extends Page
             'target' => "{$target['label']} — {$target['native']} · {$target['code']}",
             'targetCode' => $target['code'],
             'dir' => $target['direction'],
-            'english' => self::forms($text->englishForms(), $forms->names(TranslationCatalogInspector::REFERENCE_LOCALE, $text->english)),
-            'translation' => self::forms($text->translationForms(), $forms->names($target['code'], (string) $text->translation)),
+            'english' => self::forms($text->englishForms(), $forms->names(TranslationCatalogInspector::REFERENCE_LOCALE, $text->english), $text->isPlural()),
+            'translation' => self::forms($text->translationForms(), $forms->names($target['code'], (string) $text->translation), $text->isPlural()),
             'plural' => $text->isPlural(),
             'formCounts' => $text->isPlural()
                 ? 'English '.count($text->englishForms()).' · '.$target['label'].' '.($text->isMissing() ? 'missing' : count($text->translationForms()).' of '.$forms->count($target['code']))
@@ -219,25 +220,26 @@ final class SiteTextsPage extends Page
             'area' => SiteTextCatalog::areaLabel($text->catalog),
             'plural' => $text->isPlural(),
             'placeholders' => $text->placeholders(),
-            'english' => self::forms($english, $forms->names(TranslationCatalogInspector::REFERENCE_LOCALE, $text->english)),
-            'translation' => self::forms($translation, $forms->names($target['code'], (string) $text->translation)),
+            'english' => self::forms($english, $forms->names(TranslationCatalogInspector::REFERENCE_LOCALE, $text->english), $text->isPlural()),
+            'translation' => self::forms($translation, $forms->names($target['code'], (string) $text->translation), $text->isPlural()),
             'same' => $text->isSameAsEnglish(),
             'missing' => $text->isMissing(),
         ];
     }
 
     /**
-     * A line's forms, each with the numbers it is chosen for; a line without a
-     * number is one form with no name.
+     * A line's forms, each with the numbers it is chosen for — a line with a
+     * number written in one form named too, as shown for any number; a line
+     * without a number is one form with no name.
      *
      * @param  list<string>  $texts
      * @param  list<string>  $names
      * @return list<array{name: ?string, text: string, html: string}>
      */
-    private static function forms(array $texts, array $names): array
+    private static function forms(array $texts, array $names, bool $plural): array
     {
         return array_map(
-            fn (string $text, int $index): array => ['name' => count($texts) > 1 ? ($names[$index] ?? null) : null, 'text' => $text, 'html' => self::marked($text)],
+            fn (string $text, int $index): array => ['name' => $plural || count($texts) > 1 ? ($names[$index] ?? null) : null, 'text' => $text, 'html' => self::marked($text)],
             $texts,
             array_keys($texts),
         );

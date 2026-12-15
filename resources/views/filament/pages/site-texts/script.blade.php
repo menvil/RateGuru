@@ -21,6 +21,8 @@
             area: '',
             linked: null,
             context: null,
+            // Counts the openings of the drawer asked for, so only the latest one's answer is shown.
+            contextAsked: 0,
             // The drawer's own search among the other languages.
             others: '',
             switching: false,
@@ -138,8 +140,15 @@
 
             // Context -------------------------------------------------------------
 
+            // Only the latest opening is shown: an answer to one asked before another, or before the
+            // drawer was closed, is dropped instead of opening the drawer again.
             async openContext(key) {
+                const asked = ++this.contextAsked
                 const context = await this.server().context(key, this.locale).catch(() => null)
+
+                if (asked !== this.contextAsked) {
+                    return
+                }
 
                 if (! context) {
                     this.toast('This text is not in the release any more. Reload the page to see the current texts.', 'error')
@@ -151,6 +160,7 @@
                 this.context = context
             },
             closeContext() {
+                this.contextAsked++
                 // After the drawer has let go of focus and handed it back.
                 this.$nextTick(() => this.context = null)
             },

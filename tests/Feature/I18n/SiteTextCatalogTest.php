@@ -105,7 +105,9 @@ it('names the forms as Laravel chooses them: a condition first, then the rule, t
         // A line short of a form shows which numbers fall back to the first, as visitors read them.
         ->and($forms->names('uk', 'ONE|FEW'))->toBe(['0, 1, 5…', '2, 3, 4…'])
         // A form no number reaches says so.
-        ->and($forms->names('en', 'a|b|c'))->toBe(['1', '0, 2, 3…', 'Never used']);
+        ->and($forms->names('en', 'a|b|c'))->toBe(['1', '0, 2, 3…', 'Never used'])
+        // A form its condition gives a number past the usual ones is used, at that number.
+        ->and($forms->names('en', 'one|other|{1000} milestone'))->toBe(['1', '0, 2, 3…', '1000']);
 });
 
 it('finds the files that write a key out whole, and none for a key the code puts together', function () {

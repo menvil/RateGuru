@@ -162,6 +162,32 @@ it('writes a right-to-left language right to left, each placeholder whole, insid
     JS))->toBe(['screen' => 'ltr', 'text' => 'rtl', 'placeholder' => ':seconds', 'isolated' => 'isolate']);
 });
 
+it('drops the answer to a drawer opening that comes after the drawer was closed', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'q' => 'nav.hot'], false), 1440, 900);
+
+    // The answer is held back until the drawer has been opened and closed again.
+    $page->script(<<<'JS'
+        (() => {
+            // The screen's whole scope, as its own methods see it.
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            let release
+            const held = new Promise((resolve) => release = resolve)
+
+            data.server = () => ({ context: (key, locale) => held.then(() => wire.context(key, locale)) })
+            data.openContext('ui.nav.hot').then(() => window.rgAnswered = true)
+            data.closeContext()
+            release()
+        })()
+    JS);
+
+    waitForScript($page, 'window.rgAnswered === true', true);
+
+    expect($page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].context"))->toBeNull();
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('switches the target language on the server, keeping it in the URL', function () {
     $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
 
