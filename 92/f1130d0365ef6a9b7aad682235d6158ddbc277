@@ -1,0 +1,67 @@
+app/Support/Locale/PluralForms.php
+  s_7f3b20ddfe5511::t_24db7d8054a0fa 1-5,18-20,27-30,36-41,53-55,59-61,63,67-69
+  s_7f3b20ddfe5511::t_47510634568d5a 6-17,31-35,42-52,56-58,62,64-66,70-74,76,78-79
+  s_7f3b20ddfe5511::t_fd78e5cf6cf498 75,84-86,88
+  s_7f3b20ddfe5511::t_c0db63189ae427 77,94-95,100-109
+  s_7f3b20ddfe5511::t_b303655c408a6b 110,114,116
+resources/views/filament/pages/site-texts/script.blade.php
+  s_7f3b20ddfe5511::t_ad1d4d5f37f6db 1-23,26-32,36-37,39,43-110,113-117,119,136-145,148,150-151,156-165,167-186,188-193,200-201,204,206-207,212-214,217,219-220,225-231,233-237,239,266-290
+  s_7f3b20ddfe5511::t_c0db63189ae427 24-25,146-147,149,152-155,166,202-203,205,208-211,215-216,218,221-224,238
+  s_7f3b20ddfe5511::t_bccf5920e38d20 38,40-42
+  s_7f3b20ddfe5511::t_c8c3885ebb5b2b 111-112
+  s_7f3b20ddfe5511::t_6a7282d4570d2c 118,120-135
+  s_7f3b20ddfe5511::t_14c7579e1c0ead 187
+app/Filament/Pages/SiteTextsPage.php
+  s_7f3b20ddfe5511::t_a19b19aee72b8f 1-14,17-58,67-74,76-116,119-123,141-145,147-149,153,155-157,160-189,192-199,201-202,204-207,209,214-215,217,219-240,245-247,249,263-302,304-307,309,313-324,326-332,337-338,352-391,393-396,398,402-422
+  s_7f3b20ddfe5511::t_706fbecd9a2c8f 15
+  s_7f3b20ddfe5511::t_a6dcd1edfed9d9 59-66,75
+  s_7f3b20ddfe5511::t_cb256e53d83c91 117-118,151-152,242-243,250-252,258,261,339-341,347,350
+  s_7f3b20ddfe5511::t_ad05b2eddfd675 146,150,154,159
+  s_7f3b20ddfe5511::t_8b7eae71a53226 158
+  s_7f3b20ddfe5511::t_4dca8c73788069 190-191,208,210-213,216,218
+  s_7f3b20ddfe5511::t_2c189744a418eb 200
+  s_7f3b20ddfe5511::t_d8fca7f85cc4ae 241,244
+  s_7f3b20ddfe5511::t_0423e5d21486e8 248,253-257,259-260,262,342-346,348-349,351
+  s_7f3b20ddfe5511::t_7db42164d58562 303,308,310-312,392,397,399-401
+  s_7f3b20ddfe5511::t_4e17a8df6f8de4 325,333,423
+resources/css/filament/admin/components.css
+  s_7f3b20ddfe5511::t_5f0c7af6579eae 10741,10744-10809
+  s_7f3b20ddfe5511::t_5064a3623823f9 10742-10743
+tests/Browser/AdminSiteTextsBrowserTest.php
+  s_7f3b20ddfe5511::t_b9e1862674b063 1-96,99-164
+  ai_agent 97-98
+  s_7f3b20ddfe5511::t_7b65b3f9ab7cc3 165-170,173-190
+  s_7f3b20ddfe5511::t_ec19d80185eaf6 171-172
+  s_7f3b20ddfe5511::t_eef22f39130256 194-218,243-245
+tests/Feature/Filament/SiteTextsPageTest.php
+  s_7f3b20ddfe5511::t_9b4025740bca89 1-5,7-10,12-27,30-194,198-226,291-293,297-325
+  s_7f3b20ddfe5511::t_6eee23001689ce 6,11
+  s_7f3b20ddfe5511::t_fec9765052bd06 28-29,242,257,341,356
+  s_7f3b20ddfe5511::t_40b48f0ecc532f 195-197,294-296
+  s_7f3b20ddfe5511::t_1fdd83423471c2 227-241,243-256,258,326-340,342-355,357
+  s_7f3b20ddfe5511::t_865850ccc7f15c 259-290,358-390
+tests/Feature/I18n/SiteTextMailPreviewTest.php
+  s_7f3b20ddfe5511::t_42802a7fa2801d 1-22,28,30-32,34-39,41-42,45-62,64-66,69-74,76-81,83,85-87,89-90
+resources/views/filament/pages/site-texts/context.blade.php
+  s_7f3b20ddfe5511::t_7598e6f9d0a737 1-55,57-70,72-74,76-86,107-116,118-142,144-161
+  s_7f3b20ddfe5511::t_512c8d2c654dfb 56
+  s_7f3b20ddfe5511::t_3299829baa5488 71
+  s_7f3b20ddfe5511::t_cb256e53d83c91 75,143
+  s_7f3b20ddfe5511::t_551b2a9eeac17e 117
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "92f1130d0365ef6a9b7aad682235d6158ddbc277",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

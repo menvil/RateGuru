@@ -1,0 +1,44 @@
+app/Models/Post.php
+  s_1f43f39fbe0537::t_5206dcf42e57c2 5,50
+  s_1f43f39fbe0537::t_6a53feb793cf71 23
+  s_1f43f39fbe0537::t_e540d9d9c3aa43 40-44
+app/Services/Media/Classification/MediaClassificationRecorder.php
+  s_1f43f39fbe0537::t_5206dcf42e57c2 1-6,8-9,11-30,37-43,46-55,61,63-64,93-99,101,136-137,87,115,131
+  s_1f43f39fbe0537::t_2719e33b6ad702 65-67,100,116,7,10,31,33,35-36,44,56-60,62,68-86,88-92,102-114,117,121,123,126-130,132-135
+app/Models/MediaAsset.php
+  s_1f43f39fbe0537::t_3559a7fa55ab7c 5-6,20,35
+  s_1f43f39fbe0537::t_6a53feb793cf71 32-34
+  s_1f43f39fbe0537::t_5206dcf42e57c2 57-60,51
+  s_1f43f39fbe0537::t_e540d9d9c3aa43 47-50,98,100,103-104,106
+docs/architecture/content-rating.md
+  s_1f43f39fbe0537::t_72896e8d8623b5 1-25,27-34,44-74
+  s_1f43f39fbe0537::t_90f82c447c65ce 26,35-43,75-84
+database/factories/MediaClassificationFactory.php
+  s_1f43f39fbe0537::t_807d40b427767d 1-23,25-33
+  s_1f43f39fbe0537::t_e540d9d9c3aa43 24
+tests/Feature/Media/ContentRatingStorageTest.php
+  s_1f43f39fbe0537::t_6a53feb793cf71 1-15,17-51,55-56,59-60,76-79,81,83-90,92-96,98,100,105-107,110,147-168,170-185,53,58,62-63,66,71,115-116,118,120-122,124-132,134-136,138,142-143
+  s_1f43f39fbe0537::t_6c4ee5ce3211c7 16,52,54,57,61,64-65,67-70,72-75,80,82,91,99,101-104,108-109,111-112,114,117,119,123,133,137,139-141,144-146,169
+  s_1f43f39fbe0537::t_90f82c447c65ce 97
+database/migrations/2026_11_26_100000_add_content_rating_to_media_assets_and_posts.php
+  s_1f43f39fbe0537::t_bbb172539b791b 1-13,19-72
+  s_1f43f39fbe0537::t_e540d9d9c3aa43 14-18
+app/Services/Media/Classification/ClassificationInput.php
+  s_1f43f39fbe0537::t_807d40b427767d 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "86c8f7f021f3058e6e2223253a832fccaba406b7",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
