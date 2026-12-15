@@ -51,8 +51,12 @@ return new class extends Migration
 
     public function down(): void
     {
+        // Its key, then its own index, then the column: SQLite will not drop a column an index still names, and MySQL
+        // will not drop an index a foreign key still uses.
         Schema::table('users', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('shown_title_id');
+            $table->dropForeign(['shown_title_id']);
+            $table->dropIndex(['shown_title_id']);
+            $table->dropColumn('shown_title_id');
         });
         Schema::dropIfExists('engagement_title_holders');
         Schema::dropIfExists('engagement_titles');
