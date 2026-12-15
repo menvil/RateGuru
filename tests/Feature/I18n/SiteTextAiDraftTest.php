@@ -35,18 +35,6 @@ function draftSiteText(string $key, string $locale, ?User $actor = null, ?string
     );
 }
 
-/** Why no draft was made, or null when one was. */
-function siteTextDraftRefusal(Closure $draft): ?string
-{
-    try {
-        $draft();
-    } catch (CannotSuggestSiteTextChangeException $exception) {
-        return $exception->reason;
-    }
-
-    return null;
-}
-
 /** A provider that answers each item with its own id, so the forms show which item each came from. */
 function echoingTranslationProvider(): ScriptedTranslationProvider
 {
@@ -119,7 +107,7 @@ it('refuses before asking the engine', function (string $role, string $key, stri
     $provider = useScriptedTranslationProvider(answeringTranslationProvider(['x']));
     $user = User::factory()->{$role}()->create();
 
-    expect(siteTextDraftRefusal(fn () => app(DraftSiteTextTranslationAction::class)->handle($user, $key, $locale, $fingerprint ?? app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint())))->toBe($reason)
+    expect(siteTextRefusal(fn () => app(DraftSiteTextTranslationAction::class)->handle($user, $key, $locale, $fingerprint ?? app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint())))->toBe($reason)
         ->and($provider->received)->toBe([]);
 })->with([
     'a moderator' => ['moderator', 'ui.nav.hot', 'bg', null, 'not_allowed'],
@@ -132,7 +120,7 @@ it('refuses before asking the engine', function (string $role, string $key, stri
 it('says why the engine gave no draft, as Translation Center does', function () {
     useScriptedTranslationProvider(answeringTranslationProvider([TranslationErrorCode::ProviderTimeout]));
 
-    expect(siteTextDraftRefusal(fn () => draftSiteText('ui.nav.hot', 'bg')))->toBe('ai_failed');
+    expect(siteTextRefusal(fn () => draftSiteText('ui.nav.hot', 'bg')))->toBe('ai_failed');
 });
 
 it('hands a draft to the page with its forms named, and a refusal as one', function () {
@@ -181,7 +169,7 @@ it('drafts as many forms as Arabic has, each named', function () {
 it('refuses a draft that would not do as the line, or says what it says already', function () {
     useScriptedTranslationProvider(answeringTranslationProvider([trans('ui.nav.hot', [], 'bg'), 'Популярни | горещи']));
 
-    expect(siteTextDraftRefusal(fn () => draftSiteText('ui.nav.hot', 'bg')))->toBe('ai_failed');
+    expect(siteTextRefusal(fn () => draftSiteText('ui.nav.hot', 'bg')))->toBe('ai_failed');
 
     try {
         draftSiteText('ui.nav.hot', 'bg');
@@ -225,10 +213,10 @@ it('lets one person ask for so many drafts a minute, each a paid call', function
         draftSiteText('ui.nav.hot', 'bg', $translator);
     }
 
-    expect(siteTextDraftRefusal(fn () => draftSiteText('ui.nav.hot', 'bg', $translator)))->toBe('ai_failed')
+    expect(siteTextRefusal(fn () => draftSiteText('ui.nav.hot', 'bg', $translator)))->toBe('ai_failed')
         ->and($provider->received)->toHaveCount(DraftSiteTextTranslationAction::PER_MINUTE)
         // Someone else asks as before.
-        ->and(siteTextDraftRefusal(fn () => draftSiteText('ui.nav.hot', 'bg')))->toBeNull();
+        ->and(siteTextRefusal(fn () => draftSiteText('ui.nav.hot', 'bg')))->toBeNull();
 });
 
 it('sends an AI draft as the translator\'s suggestion, its forms in the language\'s order, marked as started from one', function () {
