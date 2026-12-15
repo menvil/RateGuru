@@ -64,7 +64,7 @@ final class GenerateProjectTranslationSuggestionAction
      */
     public function handle(User $actor, mixed $unitId, mixed $targetLocale, mixed $stored = ''): ProjectTranslationSuggestion
     {
-        if (! Gate::forUser($actor)->allows('manage-project-settings')) {
+        if (! Gate::forUser($actor)->allows('translate-content')) {
             throw CannotSuggestTranslationException::becauseUserIsNotAllowed();
         }
 

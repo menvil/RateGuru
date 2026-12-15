@@ -9,11 +9,17 @@ namespace App\Enums;
  * User — it posts, comments, votes and follows under the same lifecycle
  * rules — but it administers nothing and never signs in for itself
  * (User::canSignIn()). It is not staff.
+ *
+ * A Translator administers one thing: translations, in Translation Center,
+ * in every language. It moderates nothing, so it is not staff; like staff and
+ * a Persona it is an account of the project's own, not a member's, so what
+ * counts members — levels, medals, analytics — does not count it.
  */
 enum UserRole: string
 {
     case User = 'user';
     case Persona = 'persona';
+    case Translator = 'translator';
     case Moderator = 'moderator';
     case Admin = 'admin';
 
@@ -35,6 +41,7 @@ enum UserRole: string
         return match ($this) {
             self::User => 'User',
             self::Persona => 'Persona',
+            self::Translator => 'Translator',
             self::Moderator => 'Moderator',
             self::Admin => 'Admin',
         };

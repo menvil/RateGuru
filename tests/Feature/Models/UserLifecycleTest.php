@@ -54,7 +54,7 @@ it('fails closed on every capability when status is null', function () {
  * lifecycle eligibility (status must be Active) AND role (Admin/Moderator).
  * Non-active lifecycle states fail closed even for privileged roles.
  */
-it('grants panel access only to active admins and moderators', function (
+it('grants panel access only to active admins, moderators and translators', function (
     UserRole $role,
     ?UserStatus $status,
     bool $allowed,
@@ -66,6 +66,8 @@ it('grants panel access only to active admins and moderators', function (
 })->with([
     'active admin' => [UserRole::Admin, UserStatus::Active, true],
     'active moderator' => [UserRole::Moderator, UserStatus::Active, true],
+    'active translator' => [UserRole::Translator, UserStatus::Active, true],
+    'limited translator' => [UserRole::Translator, UserStatus::Limited, false],
     'active regular user' => [UserRole::User, UserStatus::Active, false],
     'limited admin' => [UserRole::Admin, UserStatus::Limited, false],
     'limited moderator' => [UserRole::Moderator, UserStatus::Limited, false],
@@ -118,6 +120,7 @@ it('answers the role questions from UserRole, failing closed without a role', fu
 })->with([
     'user' => [UserRole::User, false, false],
     'persona' => [UserRole::Persona, false, true],
+    'translator' => [UserRole::Translator, false, false],
     'moderator' => [UserRole::Moderator, true, false],
     'admin' => [UserRole::Admin, true, false],
     'no role' => [null, false, false],

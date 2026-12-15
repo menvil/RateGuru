@@ -8,6 +8,16 @@ use App\Models\User;
 
 class CommentPolicy
 {
+    /**
+     * The panel's list of comments: staff's. The panel lets a translator in to
+     * translate and nothing else, so it is not shown this list; without this
+     * the panel would open it to whoever it lets in.
+     */
+    public function viewAny(User $user): bool
+    {
+        return $user->isStaff() && $user->canAccessPrivilegedPanel();
+    }
+
     public function delete(User $user, Comment $comment): bool
     {
         // Author deletion is owner-only. Admins/moderators act through

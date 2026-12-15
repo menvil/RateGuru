@@ -178,8 +178,10 @@
         </section>
 
         <x-slot:footer>
-            <span class="rg-admin-translation-context__note">The English text is changed in its own editor.</span>
-            <x-admin.ui.button href="#" trailing-icon="arrow-up-right" x-bind:href="context.sourceUrl">Edit source</x-admin.ui.button>
+            <span class="rg-admin-translation-context__note" x-text="context.sourceUrl ? 'The English text is changed in its own editor.' : 'The English text is the administrator’s to change.'">The English text is changed in its own editor.</span>
+            <template x-if="context.sourceUrl">
+                <x-admin.ui.button href="#" trailing-icon="arrow-up-right" x-bind:href="context.sourceUrl">Edit source</x-admin.ui.button>
+            </template>
         </x-slot:footer>
     </x-admin.ui.drawer>
 </template>

@@ -64,7 +64,7 @@ renamed once facts carry it.
   requests racing.
 - **Undoing an action deletes no fact.** A medal is a memory, and the XP of a
   vote taken back is neither returned nor given again.
-- **Only members.** A Persona or a member of staff records nothing, as with
+- **Only members.** A Persona, a translator or a member of staff records nothing, as with
   the activity days Analytics keeps (`RecordUserActivityAction`), nor does a
   deleted account: its facts went with it. The account is read again, under a
   shared lock, as the fact is written: a deletion through another copy of it
@@ -149,7 +149,7 @@ Analytics records, and the shape of every fact lives in that one class.
   counts on the day it happened.
 - **A top-level comment is not a fact of its own.** It counts once it has
   stayed up through moderation (`comment.kept`, below).
-- **What a Persona or staff does gives nobody a fact.** The facts are recorded
+- **What a Persona, a translator or staff does gives nobody a fact.** The facts are recorded
   where members act — the screens, and the actions only members reach — so
   Content Studio's votes, comments and replies, run as Personas through the
   same actions, record nothing. An author is recognised for what members do
@@ -176,7 +176,7 @@ own day. Run it once before XP, medals or streaks are switched on, so they count
   anything, the returns after days away, the posts once on the first page of Hot, and a guest's games.
 - **Once:** it writes in batches and ignores a fact already there, so it can run again — after a failure, or
   to pick up what came since — and adds only what is new. `--source=votes` reads one part.
-- **Only what members did:** recognition for what a Persona or staff did is skipped too. It sends no
+- **Only what members did:** recognition for what a Persona, a translator or staff did is skipped too. It sends no
   notification.
 
 ## XP and levels
@@ -208,7 +208,7 @@ the site's ladder (`EvaluateEngagementAction`).
   are never held up), so two runs never give the same day's limit twice. A fact a decision takes back — a report
   reopened, an account taken back by the owner of its address — takes its XP with it, and the total is counted
   again.
-- **Only members:** a Persona, staff or a deleted account gets none. Deleting an account deletes its profile; its
+- **Only members:** a Persona, a translator, staff or a deleted account gets none. Deleting an account deletes its profile; its
   entries go with its facts.
 - **Edited** in Engagement → Levels and XP (`SaveEngagementXpSettingsAction`): a rule's XP and daily limit, a
   finished game's options, the games' daily cap, and the site's level names and thresholds. Only the values changed
