@@ -19,7 +19,7 @@ beforeEach(function () {
         'site_tagline' => 'Rate every pet',
         'site_description' => "The friendliest place\n to rate pets.",
         'site_description_translations' => ['de' => 'Der freundlichste Ort, um Haustiere zu bewerten.'],
-        'enabled_locales' => ['en', 'de'],
+        'enabled_locales' => supportedLocales(),
     ])->save();
     app(ProjectSettingsManager::class)->flush();
 });
