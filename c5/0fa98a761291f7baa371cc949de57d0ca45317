@@ -1,0 +1,34 @@
+tests/Feature/Admin/TranslatorRoleTest.php
+  s_7f3b20ddfe5511::t_9bdec6d1853aed 1-2,5-6,8-10,20,25,29-69,72-89,91-113,115,163-209,238,120,137,140-141,143,145,151,154
+  s_7f3b20ddfe5511::t_5cc8287f159f7b 7
+  s_7f3b20ddfe5511::t_ea8db4802e7da1 16
+  s_7f3b20ddfe5511::t_620c853497da72 17,19,22,24
+  s_7f3b20ddfe5511::t_35623fcee2877a 70-71
+  s_7f3b20ddfe5511::t_1cf8805093f8ce 90
+  s_7f3b20ddfe5511::t_58bea515e743ca 210-228,118,133,138,144,146,152,155,157,159
+  s_7f3b20ddfe5511::t_265e8a4564ff7a 229-233,237,136
+app/Filament/Pages/TranslationCenterPage.php
+  s_7f3b20ddfe5511::t_ae0079bedeb4c7 30
+  s_7f3b20ddfe5511::t_272aea1c12d723 78-81
+  s_7f3b20ddfe5511::t_266d46a619c2bf 136-141
+  s_7f3b20ddfe5511::t_e8cc964e1365e9 540
+app/Enums/UserRole.php
+  s_7f3b20ddfe5511::t_7a2a38f894c85d 12-13,22
+  s_7f3b20ddfe5511::t_ff30ec0c90da9c 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c50fa98a761291f7baa371cc949de57d0ca45317",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
