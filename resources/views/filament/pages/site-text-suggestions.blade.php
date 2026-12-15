@@ -32,7 +32,7 @@
                 {{-- Always present, so a screen reader hears the new count. --}}
                 <span class="rg-admin-toolbar__count" role="status">{{ number_format($total) }} {{ \Illuminate\Support\Str::plural($noun, $total) }}</span>
                 @if ($tab === 'accepted' && $batch !== null)
-                    <span class="rg-admin-toolbar__count">In batch #{{ $batch }} · <a href="{{ \App\Filament\Pages\SiteTextSuggestionsPage::getUrl(array_filter(['tab' => 'accepted', 'language' => $language === '' ? null : $language])) }}" wire:click.prevent="$set('batch', '')" class="rg-admin-link rg-admin-link--quiet">Show every accepted change</a></span>
+                    <span class="rg-admin-toolbar__count">In batch #{{ $batch }} · <a href="{{ \App\Filament\Pages\SiteTextSuggestionsPage::getUrl(array_filter(['tab' => 'accepted', 'language' => $language === '' ? null : $language])) }}" x-on:click="if (! ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey)) { $event.preventDefault(); $wire.$set('batch', '') }" class="rg-admin-link rg-admin-link--quiet">Show every accepted change</a></span>
                 @endif
                 @if ($tab === 'accepted' && $unbatched > 0)
                     <x-admin.ui.button size="sm" variant="primary" wire:click="makeBatch" wire:loading.attr="disabled" wire:target="makeBatch">
