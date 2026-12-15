@@ -27,11 +27,6 @@ beforeEach(function () {
     ProjectSettings::factory()->create();
 });
 
-function askAbout(User $translator, string $key, string $locale, mixed $question): SiteTextSuggestion
-{
-    return app(AskAboutSiteTextAction::class)->handle($translator, $key, $locale, $question, siteText($key, $locale)->fingerprint());
-}
-
 it('records a question about a line, waiting to be answered, replacing the asker\'s earlier one', function () {
     $translator = User::factory()->translator()->create();
     $first = askAbout($translator, 'ui.nav.hot', 'bg', 'Is it about temperature?');

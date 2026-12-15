@@ -47,9 +47,10 @@
         @endif
 
         <div class="rg-admin-topbar__actions">
-            {{ FilamentView::renderHook(PanelsRenderHook::TOPBAR_END, scopes: $renderHookScopes) }}
-            {{-- What became of a translator's suggestions; it draws nothing for anyone else. --}}
+            {{-- What became of a translator's suggestions; it draws nothing for anyone else. Before the page's
+                 actions, so the page's main one stays last. --}}
             <livewire:admin.translation-notices />
+            {{ FilamentView::renderHook(PanelsRenderHook::TOPBAR_END, scopes: $renderHookScopes) }}
         </div>
     </header>
 </div>

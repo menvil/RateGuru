@@ -51,7 +51,8 @@ final class SettleSiteTextSuggestionsAction
                     $locked = SiteTextSuggestion::query()->whereKey($live)->where('status', SiteTextSuggestionStatus::Accepted)->orderBy('id')->lockForUpdate()->get();
 
                     SiteTextSuggestion::query()->whereKey($locked->modelKeys())->update(['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]);
-                    $locked->each(fn (SiteTextSuggestion $suggestion) => $this->notifier->tell($suggestion, SiteTextReviewNotice::LIVE));
+                    // Never to whoever decided it: a revert an administrator accepted is theirs, not news to them.
+                    $locked->each(fn (SiteTextSuggestion $suggestion) => $this->notifier->tell($suggestion, SiteTextReviewNotice::LIVE, $suggestion->decided_by));
 
                     return $locked->count();
                 });

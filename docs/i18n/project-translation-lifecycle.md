@@ -49,7 +49,10 @@ A translator is told what became of their suggestions and questions —
 accepted, not accepted, answered, on the site — by Translation notices, a bell
 in the admin panel's top bar (database notifications of type
 `SiteTextReviewNotice`, never shown in the site's own bell); opening the list
-reads them.
+reads them. An acceptance taken back takes its notice with it; one replaced by
+another change, and a change on the site reverted, are told too. A notice
+carries the administrator's reason or answer, and is deleted with the
+suggestions, 12 months on.
 A translator may start from the translation engine's draft of a line (AI
 translate, Suggest alternative): drafted form by form, as many forms as the
 language has, it is stored nowhere and becomes a suggestion only when sent.

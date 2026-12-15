@@ -78,11 +78,16 @@ final class DecideSiteTextSuggestionAction
             $accepted = $this->proposal->normalize($text, $suggestion->kind, $english ? TranslationCatalogInspector::REFERENCE_LOCALE : $suggestion->locale, is_string($edited) || is_array($edited) ? $edited : $suggestion->proposed);
 
             $suggestion->update(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => $accepted, 'decided_by' => $actor->id, 'decided_at' => now()]);
-            $this->notifier->tell($suggestion, SiteTextReviewNotice::ACCEPTED, $actor);
+            $this->notifier->tell($suggestion, SiteTextReviewNotice::ACCEPTED, $actor->id);
+
+            $others = $line->where('id', '!=', $suggestion->id);
+
+            // An acceptance its author was told of is no longer one: they are told it was replaced.
+            $others->where('status', SiteTextSuggestionStatus::Accepted)->each(fn (SiteTextSuggestion $other) => $this->notifier->tell($other, SiteTextReviewNotice::REPLACED, $actor->id));
 
             // The line's others, locked above, closed in one write.
             SiteTextSuggestion::query()
-                ->whereKey($line->where('id', '!=', $suggestion->id)->pluck('id')->all())
+                ->whereKey($others->pluck('id')->all())
                 ->update(['status' => SiteTextSuggestionStatus::Superseded, 'reason' => 'Another suggestion for this line was accepted.', 'superseded_by' => $suggestion->id, 'closed_at' => now()]);
 
             return $suggestion->refresh();
@@ -118,7 +123,7 @@ final class DecideSiteTextSuggestionAction
                 'decided_at' => now(),
                 'closed_at' => now(),
             ]);
-            $this->notifier->tell($suggestion, SiteTextReviewNotice::REJECTED, $actor);
+            $this->notifier->tell($suggestion, SiteTextReviewNotice::REJECTED, $actor->id);
 
             return $suggestion;
         });
@@ -148,6 +153,8 @@ final class DecideSiteTextSuggestionAction
             }
 
             $suggestion->update(['status' => SiteTextSuggestionStatus::Open, 'accepted' => null, 'decided_by' => null, 'decided_at' => null]);
+            // Its author was told it was accepted; that is no longer so.
+            $this->notifier->retract($suggestion, SiteTextReviewNotice::ACCEPTED);
 
             // Those its acceptance closed wait again, undecided — an acceptance of their own, edited, forgotten too.
             SiteTextSuggestion::query()

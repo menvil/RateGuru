@@ -11123,9 +11123,10 @@
         height: 16px;
         padding: 0 4px;
         border-radius: 999px;
-        background: var(--rg-admin-orange-500);
-        color: var(--rg-admin-text-inverse);
-        font-size: 10px;
+        border: 1px solid var(--rg-admin-surface-card);
+        background: var(--rg-admin-status-warning-bg);
+        color: var(--rg-admin-status-warning-fg);
+        font-size: 11px;
         font-weight: 600;
         line-height: 16px;
         text-align: center;

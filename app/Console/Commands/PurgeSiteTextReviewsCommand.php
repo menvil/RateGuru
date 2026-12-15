@@ -5,8 +5,10 @@ namespace App\Console\Commands;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Models\SiteTextBatch;
 use App\Models\SiteTextSuggestion;
+use App\Notifications\SiteTextReviewNotice;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
+use Illuminate\Notifications\DatabaseNotification;
 
 /**
  * Deletes the suggested changes to the site's own text that closed more than
@@ -15,6 +17,7 @@ use Illuminate\Console\Command;
  * still waiting or accepted is never deleted, however old, nor one closed by
  * a change still accepted, which Undo accept opens again; nor is a check a
  * translator made (site_text_reviews), which says where a line stands now.
+ * The Translation notices about them go after the same 12 months.
  *
  * In small batches by primary key; the cutoff is fixed when the run starts,
  * so a run interrupted, or run twice, simply deletes what is still older.
@@ -52,6 +55,9 @@ final class PurgeSiteTextReviewsCommand extends Command
         } while (count($ids) === self::CHUNK);
 
         $batches = SiteTextBatch::query()->whereDoesntHave('suggestions')->delete();
+
+        // What translators were told, kept no longer than what it was about.
+        DatabaseNotification::query()->where('type', SiteTextReviewNotice::class)->where('created_at', '<', $cutoff)->delete();
 
         $this->info("Deleted {$deleted} suggested changes to the site texts closed more than ".self::RETENTION_MONTHS." months ago, and {$batches} empty batches.");
 

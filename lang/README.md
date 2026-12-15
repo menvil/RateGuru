@@ -234,3 +234,8 @@ the request is already in.
 Never store a rendered sentence. Notifications store `message_key` and
 `message_params`; `NotificationMessage` renders them when the bell is drawn, so
 a notification written last month is read in the language chosen today.
+
+The admin panel's Translation notices (`SiteTextReviewNotice`) are the
+exception: they are the administration's, in its English, never shown in the
+site's bell. They store what happened to which line and say it when the list
+is drawn (`TranslationNotices`); none of this is in these catalogs.

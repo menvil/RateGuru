@@ -12,6 +12,7 @@ use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Contracts\View\View;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Gate;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
@@ -27,7 +28,12 @@ final class TranslationNotices extends Component
     /** How many the list shows, newest first. */
     private const int SHOWN = 20;
 
+    #[Locked]
     public bool $open = false;
+
+    /** The notices this opening read, shown as new in the list it opens. @var list<string> */
+    #[Locked]
+    public array $justRead = [];
 
     public function openNotices(): void
     {
@@ -38,12 +44,13 @@ final class TranslationNotices extends Component
         }
 
         $this->open = true;
-        app(ReadTranslationNoticesAction::class)->handle($user);
+        $this->justRead = app(ReadTranslationNoticesAction::class)->handle($user);
     }
 
     public function closeNotices(): void
     {
         $this->open = false;
+        $this->justRead = [];
     }
 
     public function render(): View
@@ -59,7 +66,7 @@ final class TranslationNotices extends Component
                 ->orderByDesc('id')
                 ->limit(self::SHOWN)
                 ->get()
-                ->map(fn (DatabaseNotification $notice): array => self::notice($notice))
+                ->map(fn (DatabaseNotification $notice): array => self::notice($notice, in_array((string) $notice->id, $this->justRead, true)))
                 ->all(),
         ]);
     }
@@ -72,8 +79,8 @@ final class TranslationNotices extends Component
         return $user instanceof User && Gate::forUser($user)->allows('translate-content') ? $user : null;
     }
 
-    /** @return array{id: string, text: string, reason: ?string, when: string, url: string, unread: bool} */
-    private static function notice(DatabaseNotification $notice): array
+    /** @return array{id: string, key: string, text: string, reason: ?string, when: string, at: string, url: string, unread: bool} */
+    private static function notice(DatabaseNotification $notice, bool $new): array
     {
         $data = $notice->data;
         $key = (string) ($data['key'] ?? '');
@@ -81,7 +88,8 @@ final class TranslationNotices extends Component
         $kind = (string) ($data['kind'] ?? 'translation');
         $english = $locale === TranslationCatalogInspector::REFERENCE_LOCALE;
         $locales = app(LocaleManager::class);
-        $language = $english ? 'English' : ($locales->isSupported($locale) ? $locales->label($locale) : $locale);
+        // An English change is about every language: it is named as English already.
+        $language = $english ? '' : ' ('.($locales->isSupported($locale) ? $locales->label($locale) : $locale).')';
         $what = match ($kind) {
             'question' => "Your question about {$key}",
             'english' => "Your English suggestion for {$key}",
@@ -89,18 +97,22 @@ final class TranslationNotices extends Component
         };
 
         return [
-            'id' => $notice->id,
+            'id' => (string) $notice->id,
+            'key' => $key,
             'text' => match ($data['event'] ?? null) {
-                SiteTextReviewNotice::ACCEPTED => "{$what} ({$language}) was accepted. It comes with a release.",
-                SiteTextReviewNotice::REJECTED => "{$what} ({$language}) was not accepted.",
-                SiteTextReviewNotice::ANSWERED => "{$what} ({$language}) was answered.",
-                SiteTextReviewNotice::LIVE => "{$what} ({$language}) is on the site now.",
-                default => "{$what} ({$language}) changed.",
+                SiteTextReviewNotice::ACCEPTED => "{$what}{$language} was accepted. It comes with a release.",
+                SiteTextReviewNotice::REJECTED => "{$what}{$language} was not accepted.",
+                SiteTextReviewNotice::ANSWERED => "{$what}{$language} was answered.",
+                SiteTextReviewNotice::LIVE => "{$what}{$language} is on the site now.",
+                SiteTextReviewNotice::REPLACED => "{$what}{$language} was accepted, then replaced by another change to the line.",
+                SiteTextReviewNotice::REVERTED => "{$what}{$language} was taken back: the line will read as before, with a release.",
+                default => "{$what}{$language} changed.",
             },
             'reason' => is_string($data['reason'] ?? null) ? $data['reason'] : null,
             'when' => $notice->created_at?->diffForHumans() ?? '',
+            'at' => $notice->created_at?->format('j M Y, H:i') ?? '',
             'url' => SiteTextsPage::getUrl(['locale' => $english ? (string) array_key_first(TranslationCenterPage::targets()) : $locale, 'key' => $key]),
-            'unread' => $notice->read_at === null,
+            'unread' => $new,
         ];
     }
 }

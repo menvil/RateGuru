@@ -8,8 +8,10 @@ use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
+use App\Notifications\SiteTextReviewNotice;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\SiteTextProposal;
+use App\Support\Translations\SiteTextReviewNotifier;
 use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -33,6 +35,7 @@ final class RevertSiteTextSuggestionAction
     public function __construct(
         private readonly SiteTextCatalog $catalog,
         private readonly SiteTextProposal $proposal,
+        private readonly SiteTextReviewNotifier $notifier,
     ) {}
 
     /** @throws CannotSuggestSiteTextChangeException */
@@ -91,6 +94,9 @@ final class RevertSiteTextSuggestionAction
             if ($busy) {
                 throw CannotSuggestSiteTextChangeException::becauseTheLineHasAChangeWaiting();
             }
+
+            // Whoever suggested the change is told it is being taken back.
+            $this->notifier->tell($live, SiteTextReviewNotice::REVERTED, $actor->id);
 
             return SiteTextSuggestion::query()->create([
                 'locale' => $live->locale,

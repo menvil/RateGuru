@@ -10,6 +10,9 @@ use Illuminate\Notifications\Notification;
  * line — what became of it: accepted, not accepted, answered, or on the site.
  * Shown in the admin panel's Translation notices, never in the site's bell:
  * it is about the administration's work, in the administration's English.
+ * An acceptance taken back takes its notice with it; one replaced by another
+ * change, or a change on the site reverted, is told too. Deleted with the
+ * suggestions, 12 months on (translations:purge-reviews).
  *
  * Stored as what happened, to which line, in which language, never as a
  * sentence: the panel says it when it is read.
@@ -23,6 +26,12 @@ final class SiteTextReviewNotice extends Notification
     public const string ANSWERED = 'answered';
 
     public const string LIVE = 'live';
+
+    /** An accepted change closed because another change to its line was accepted instead. */
+    public const string REPLACED = 'replaced';
+
+    /** A change on the site taken back by an administrator, the line to read as before. */
+    public const string REVERTED = 'reverted';
 
     public function __construct(
         public readonly SiteTextSuggestion $suggestion,

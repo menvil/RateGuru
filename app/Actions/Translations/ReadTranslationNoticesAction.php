@@ -11,8 +11,13 @@ use App\Notifications\SiteTextReviewNotice;
  */
 final class ReadTranslationNoticesAction
 {
-    public function handle(User $user): int
+    /** @return list<string> the notices it marked read, which the list then shows as new */
+    public function handle(User $user): array
     {
-        return $user->unreadNotifications()->where('type', SiteTextReviewNotice::class)->update(['read_at' => now()]);
+        $unread = $user->unreadNotifications()->where('type', SiteTextReviewNotice::class)->pluck('id')->map(fn (mixed $id): string => (string) $id)->values()->all();
+
+        $user->notifications()->whereKey($unread)->update(['read_at' => now()]);
+
+        return $unread;
     }
 }

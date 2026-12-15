@@ -59,7 +59,7 @@ final class AnswerSiteTextQuestionAction
                 'closed_at' => now(),
             ]);
 
-            app(SiteTextReviewNotifier::class)->tell($question, SiteTextReviewNotice::ANSWERED, $actor);
+            app(SiteTextReviewNotifier::class)->tell($question, SiteTextReviewNotice::ANSWERED, $actor->id);
 
             if ($keepAsNote === true) {
                 SiteTextNote::query()->updateOrCreate(['key' => $question->key], ['note' => $answer, 'updated_by' => $actor->id]);

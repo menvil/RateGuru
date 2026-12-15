@@ -3,16 +3,20 @@
 use App\Actions\Translations\AnswerSiteTextQuestionAction;
 use App\Actions\Translations\AskAboutSiteTextAction;
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
+use App\Actions\Translations\RevertSiteTextSuggestionAction;
 use App\Actions\Translations\SettleSiteTextSuggestionsAction;
 use App\Actions\Translations\SuggestSiteTextChangeAction;
+use App\Enums\SiteTextSuggestionStatus;
 use App\Enums\UserRole;
 use App\Livewire\Admin\TranslationNotices;
 use App\Livewire\Notifications\NotificationBell;
 use App\Models\ProjectSettings;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
+use App\Notifications\PostApprovedNotification;
 use App\Notifications\SiteTextReviewNotice;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 /**
@@ -24,11 +28,6 @@ beforeEach(function () {
     ProjectSettings::factory()->create();
 });
 
-function suggestionBy(User $translator, string $text = 'Актуални'): SiteTextSuggestion
-{
-    return app(SuggestSiteTextChangeAction::class)->handle($translator, 'ui.nav.hot', 'bg', 'translation', $text, null, siteText('ui.nav.hot', 'bg')->fingerprint());
-}
-
 function noticesOf(User $user): array
 {
     return $user->notifications()->where('type', SiteTextReviewNotice::class)->get()->map(fn ($notice): string => $notice->data['event'])->all();
@@ -37,7 +36,7 @@ function noticesOf(User $user): array
 it('tells a translator their suggestion was accepted, not accepted, answered, and on the site', function () {
     $translator = User::factory()->translator()->create();
     $admin = User::factory()->admin()->create();
-    $accepted = suggestionBy($translator);
+    $accepted = suggestFor($translator, 'ui.nav.hot', 'bg', 'translation', 'Актуални');
     app(DecideSiteTextSuggestionAction::class)->accept($admin, $accepted->id);
     $rejected = app(SuggestSiteTextChangeAction::class)->handle($translator, 'ui.nav.top', 'bg', 'translation', 'Върхът', null, siteText('ui.nav.top', 'bg')->fingerprint());
     app(DecideSiteTextSuggestionAction::class)->reject($admin, $rejected->id, 'One word.');
@@ -56,7 +55,7 @@ it('tells nobody of a decision rolled back, of their own decision, or once they 
     $translator = User::factory()->translator()->create();
     $admin = User::factory()->admin()->create();
 
-    $suggestion = suggestionBy($translator);
+    $suggestion = suggestFor($translator, 'ui.nav.hot', 'bg', 'translation', 'Актуални');
 
     try {
         DB::transaction(function () use ($suggestion, $admin): void {
@@ -82,7 +81,7 @@ it('tells nobody of a decision rolled back, of their own decision, or once they 
 
 it('shows a translator\'s notices in the panel\'s bell, read once the list is opened, and never in the site\'s', function () {
     $translator = User::factory()->translator()->create();
-    app(DecideSiteTextSuggestionAction::class)->reject(User::factory()->admin()->create(), suggestionBy($translator)->id, 'One word.');
+    app(DecideSiteTextSuggestionAction::class)->reject(User::factory()->admin()->create(), suggestFor($translator, 'ui.nav.hot', 'bg', 'translation', 'Актуални')->id, 'One word.');
     $this->actingAs($translator);
 
     $bell = Livewire::test(TranslationNotices::class);
@@ -100,4 +99,78 @@ it('draws no bell for anyone who does not translate', function () {
     $this->actingAs(User::factory()->moderator()->create());
 
     expect(Livewire::test(TranslationNotices::class)->html())->not->toContain('Translation notices');
+});
+
+it('takes back an acceptance\'s notice when the acceptance is taken back, and tells of one replaced by another change', function () {
+    $admin = User::factory()->admin()->create();
+    $first = User::factory()->translator()->create();
+    $second = User::factory()->translator()->create();
+    $accepted = suggestFor($first, 'ui.nav.hot', 'bg', 'translation', 'Актуални');
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, $accepted->id);
+    app(DecideSiteTextSuggestionAction::class)->reopen($admin, $accepted->id);
+
+    expect(noticesOf($first))->toBe([]);
+
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, $accepted->id);
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, suggestFor($second, 'ui.nav.hot', 'bg', 'translation', 'Горещи')->id);
+
+    expect(noticesOf($first))->toEqualCanonicalizing(['accepted', 'replaced'])
+        ->and(noticesOf($second))->toBe(['accepted']);
+});
+
+it('tells a translator their change on the site was taken back, and an administrator nothing of a revert of their own', function () {
+    $admin = User::factory()->admin()->create();
+    $translator = User::factory()->translator()->create();
+    $live = SiteTextSuggestion::factory()->create(['author_id' => $translator->id, 'status' => SiteTextSuggestionStatus::Live, 'current' => 'Горещи', 'accepted' => trans('ui.nav.hot', [], 'bg'), 'english' => trans('ui.nav.hot', [], 'en'), 'closed_at' => now(), 'decided_by' => $admin->id]);
+
+    $back = app(RevertSiteTextSuggestionAction::class)->handle($admin, $live->id);
+    // As if a release had brought the revert.
+    SiteTextSuggestion::query()->whereKey($back->id)->update(['current' => 'Something it never read', 'accepted' => trans('ui.nav.hot', [], 'bg')]);
+    app(SettleSiteTextSuggestionsAction::class)->handle();
+
+    expect(noticesOf($translator))->toBe(['reverted'])
+        ->and(noticesOf($admin))->toBe([]);
+});
+
+it('marks the notices an opening read as new, once, and reads only the viewer\'s own of this kind', function () {
+    $translator = User::factory()->translator()->create();
+    $other = User::factory()->translator()->create();
+    $admin = User::factory()->admin()->create();
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, suggestFor($translator, 'ui.nav.hot', 'bg', 'translation', 'Актуални')->id);
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, suggestFor($other, 'ui.nav.top', 'bg', 'translation', 'Върхът')->id);
+    $translator->notifications()->create(['id' => (string) Str::uuid(), 'type' => PostApprovedNotification::class, 'data' => ['message_key' => 'ui.notifications.messages.post_approved', 'message_params' => []]]);
+    $this->actingAs($translator);
+
+    // The site's bell leaves it out even while it is not read.
+    expect(Livewire::test(NotificationBell::class)->get('notifications')->pluck('type')->all())->toBe([PostApprovedNotification::class]);
+
+    $bell = Livewire::test(TranslationNotices::class)->call('openNotices');
+
+    expect($bell->html())->toContain('rg-admin-translation-notices__item--unread')
+        ->and($other->unreadNotifications()->count())->toBe(1)
+        ->and($translator->unreadNotifications()->pluck('type')->all())->toBe([PostApprovedNotification::class]);
+
+    $again = Livewire::test(TranslationNotices::class)->call('openNotices');
+
+    expect($again->html())->not->toContain('rg-admin-translation-notices__item--unread')->toContain('was accepted. It comes with a release.');
+});
+
+it('names a question and an English suggestion as such, each leading to its line', function () {
+    $translator = User::factory()->translator()->create();
+    $admin = User::factory()->admin()->create();
+    app(AnswerSiteTextQuestionAction::class)->handle($admin, askAbout($translator, 'ui.nav.new', 'bg', 'Newest?')->id, 'Yes, the newest.');
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, suggestFor($translator, 'ui.nav.hot', 'bg', 'english', 'Trending')->id);
+    $this->actingAs($translator);
+
+    $html = Livewire::test(TranslationNotices::class)->call('openNotices')->html();
+
+    expect($html)->toContain('Your question about ui.nav.new (Bulgarian) was answered.')->toContain('Yes, the newest.')
+        ->and($html)->toContain('Your English suggestion for ui.nav.hot was accepted.')
+        ->and($html)->toContain('key=ui.nav.new');
+});
+
+it('opens nothing for someone who does not translate', function () {
+    $this->actingAs(User::factory()->moderator()->create());
+
+    Livewire::test(TranslationNotices::class)->call('openNotices')->assertSet('open', false);
 });
