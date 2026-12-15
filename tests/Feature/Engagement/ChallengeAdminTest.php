@@ -170,8 +170,8 @@ it('reports who was shown it, kept out, joined and did it, the share who did it,
         'shown' => $shown->count(), 'control' => $kept->count(), 'joined' => 2, 'doing' => 0, 'completed' => 1, 'expired' => 1,
         'review' => 1, 'seats' => 10, 'finishing' => 0.5, 'overbooking' => 100,
     ])
-        ->and($effect['shown'])->toBe(1 / $shown->count())
-        ->and($effect['control'])->toBe(1 / $kept->count());
+        ->and($effect['shown'])->toBe(1.0 / $shown->count())
+        ->and($effect['control'])->toBe(1.0 / $kept->count());
 
     // Its effect measured as the page opens, by a queue that runs at once here.
     Livewire::test(EngagementChallengePage::class, ['challenge' => 'report'])->assertSee('Of those whose time is up, did it')->assertSee('50 %')
