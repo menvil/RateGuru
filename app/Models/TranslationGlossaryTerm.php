@@ -39,12 +39,20 @@ class TranslationGlossaryTerm extends Model
     }
 
     /**
-     * A term as the glossary compares it: composed, its case folded as a text is searched for it in any case
-     * (TranslationGlossary::used()) — "ſ" is an "s" there and "ς" a "σ", so here too — one character for one, so as
-     * long as the term.
+     * A term as the glossary compares it: folded (folded()). A text is searched for it folded the same way
+     * (TranslationGlossary::used()), so two terms with one key are one term there too, and two with two keys never.
      */
     public static function keyOf(string $term): string
     {
-        return mb_convert_case(self::composed(trim($term)), MB_CASE_FOLD_SIMPLE);
+        return self::folded(trim($term));
+    }
+
+    /**
+     * A text composed, its case folded — "XP" an "xp", "ſ" an "s", "ς" a "σ" — by PHP's own Unicode tables, one
+     * character for one: as long as the text, each letter still a letter.
+     */
+    public static function folded(string $text): string
+    {
+        return mb_convert_case(self::composed($text), MB_CASE_FOLD_SIMPLE);
     }
 }

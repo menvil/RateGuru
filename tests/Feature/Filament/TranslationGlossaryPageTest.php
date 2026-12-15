@@ -194,9 +194,12 @@ it('takes a term for the one it matches in a text in any case, and no other', fu
     $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'star', 'Stern', null);
     $glossary->save($admin, null, $target, 'ΟΔΟΣ', 'Weg', null);
 
-    // A long "ſ" is an "s" in any case, a final "ς" a "σ": the same terms, as a text found to use them.
+    // A long "ſ" is an "s" in any case, a final "ς" a "σ", "ﬅ" an "ﬆ": the same terms, as a text found to use them.
     expect(fn () => $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'ſtar', 'Stern', null))->toThrow(InvalidArgumentException::class, 'in the glossary already')
         ->and(TranslationGlossary::used('ſtar', ['A star']))->toBeTrue()
+        ->and(TranslationGlossaryTerm::keyOf("\u{FB05}ar"))->toBe(TranslationGlossaryTerm::keyOf("\u{FB06}ar"))
+        ->and(TranslationGlossary::used("\u{FB06}ar", ["A \u{FB05}ar"]))->toBeTrue()
+        ->and(TranslationGlossary::used('star', ['A Starlet']))->toBeFalse()
         ->and(app(TranslationGlossary::class)->for($target, ['A star on the οδος']))->toBe(['star' => 'Stern', 'ΟΔΟΣ' => 'Weg']);
     // A dotted "İ" is a letter of its own there, as it is here.
     $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'İzmir', 'İzmir', null);

@@ -55,9 +55,10 @@ final class TranslationGlossary
     public static function usedBy(array $glossary, array $texts): array
     {
         $used = [];
+        $folded = array_map(TranslationGlossaryTerm::folded(...), $texts);
 
         foreach ($glossary as $term => $form) {
-            if (is_string($form) && self::used((string) $term, $texts)) {
+            if (is_string($form) && self::foundIn((string) $term, $folded)) {
                 $used[(string) $term] = $form;
             }
         }
@@ -72,11 +73,22 @@ final class TranslationGlossary
      */
     public static function used(string $term, array $texts): bool
     {
-        // Both composed: a text whose "é" was typed in two characters still uses "Café".
-        $pattern = '/(?<![\p{L}\p{N}])'.preg_quote(TranslationGlossaryTerm::composed($term), '/').'(?![\p{L}\p{N}])/iu';
+        return self::foundIn($term, array_map(TranslationGlossaryTerm::folded(...), $texts));
+    }
 
-        foreach ($texts as $text) {
-            if (preg_match($pattern, TranslationGlossaryTerm::composed($text)) === 1) {
+    /**
+     * Both folded as the glossary keys a term (TranslationGlossaryTerm::keyOf()), then compared as they are: a text
+     * whose "é" was typed in two characters still uses "Café", and the search takes for one term just what the
+     * glossary does — whatever Unicode the regular expressions know.
+     *
+     * @param  list<string>  $folded  texts, folded
+     */
+    private static function foundIn(string $term, array $folded): bool
+    {
+        $pattern = '/(?<![\p{L}\p{N}])'.preg_quote(TranslationGlossaryTerm::keyOf($term), '/').'(?![\p{L}\p{N}])/u';
+
+        foreach ($folded as $text) {
+            if (preg_match($pattern, $text) === 1) {
                 return true;
             }
         }
