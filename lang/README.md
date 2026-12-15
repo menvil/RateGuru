@@ -195,6 +195,19 @@ record it writes. A new key needs nothing more than parity already asks; it is
 recorded with the next confirmation. The English-only `admin.php` is not
 recorded.
 
+### Applying a batch of reviewed changes
+
+Changes translators suggested and an administrator accepted come as a batch
+file downloaded from Suggestions → Batches (`rateguru-translation-review/1`).
+Apply it with `php artisan rateguru:translations:apply-reviews <file>`: each
+line is changed only while it reads what it read when the change was accepted;
+one that reads the new text already is left, and one that reads neither is
+reported and left as it is, and the command fails so it is not missed.
+`--check` says what would be done; `--undo` puts back what the batch changed.
+Only the one string is rewritten, the rest of the file as it was. Commit the
+`lang/` files, never the batch file; an English change is then translated again
+in every language and confirmed as above.
+
 ## Emails
 
 Everything a recipient can read lives in `lang/{locale}/mail.php`, including

@@ -1,0 +1,103 @@
+<?php
+
+use App\Support\Translations\LangFileEditor;
+
+/**
+ * One line of a lang/ catalog file read and changed by its path in the file,
+ * nothing else in the file touched: its layout, its quotes, its comments and
+ * every other line stay as written.
+ */
+function langFileScratch(string $code): string
+{
+    $directory = catalogScratchDirectory();
+    file_put_contents("{$directory}/ui.php", $code);
+
+    return "{$directory}/ui.php";
+}
+
+afterEach(fn () => removeCatalogScratchDirectory($this));
+
+const LANG_FILE_EXAMPLE = <<<'PHP'
+<?php
+
+// The site's interface.
+return [
+    'nav' => [
+        'hot' => 'Hot',
+        'new' => "New", // the newest first
+    ],
+    'votes' => '{1} :count vote|[2,*] :count votes',
+];
+
+PHP;
+
+it('reads a line by its path, and nothing for a line or file that is not there', function () {
+    $path = langFileScratch(LANG_FILE_EXAMPLE);
+    $editor = new LangFileEditor;
+
+    expect($editor->read($path, 'nav.hot'))->toBe('Hot')
+        ->and($editor->read($path, 'nav.new'))->toBe('New')
+        ->and($editor->read($path, 'votes'))->toBe('{1} :count vote|[2,*] :count votes')
+        ->and($editor->read($path, 'nav.cold'))->toBeNull()
+        ->and($editor->read($path, 'votes.one'))->toBeNull()
+        ->and($editor->read(dirname($path).'/missing.php', 'nav.hot'))->toBeNull()
+        ->and(fn () => $editor->read($path, 'nav'))->toThrow(RuntimeException::class, 'nav is not a plain string');
+});
+
+it('changes the one string, every other character of the file as it was', function () {
+    $path = langFileScratch(LANG_FILE_EXAMPLE);
+    $editor = new LangFileEditor;
+
+    $editor->write($path, 'nav.new', "Fresh — it's here \\o/");
+    $editor->write($path, 'votes', '{1} :count ballot|[2,*] :count ballots');
+
+    expect(file_get_contents($path))->toBe(str_replace(
+        ['"New"', "'{1} :count vote|[2,*] :count votes'"],
+        ["'Fresh — it\\'s here \\\\o/'", "'{1} :count ballot|[2,*] :count ballots'"],
+        LANG_FILE_EXAMPLE,
+    ))
+        ->and($editor->read($path, 'nav.new'))->toBe("Fresh — it's here \\o/")
+        ->and((require $path)['nav']['new'])->toBe("Fresh — it's here \\o/");
+});
+
+it('adds a line a file lacks as the last of its group, nested groups written out, at the file\'s indentation', function () {
+    $path = langFileScratch(LANG_FILE_EXAMPLE);
+    $editor = new LangFileEditor;
+
+    $editor->write($path, 'nav.top', 'Top');
+    $editor->write($path, 'feed.sort.newest', "Newest\nfirst");
+
+    expect(require $path)->toBe([
+        'nav' => ['hot' => 'Hot', 'new' => 'New', 'top' => 'Top'],
+        'votes' => '{1} :count vote|[2,*] :count votes',
+        'feed' => ['sort' => ['newest' => "Newest\nfirst"]],
+    ])
+        ->and(file_get_contents($path))->toContain("        'new' => \"New\", // the newest first\n        'top' => 'Top',\n    ],")
+        ->and(file_get_contents($path))->toContain("    'feed' => [\n        'sort' => [\n            'newest' => 'Newest\nfirst',\n        ],\n    ],\n];");
+});
+
+it('starts a file a language lacks', function () {
+    $path = dirname(langFileScratch(LANG_FILE_EXAMPLE)).'/fresh/mail.php';
+    $editor = new LangFileEditor;
+
+    $editor->write($path, 'verify.action', 'Потвърдете');
+
+    expect(file_get_contents($path))->toBe("<?php\n\nreturn [\n    'verify' => [\n        'action' => 'Потвърдете',\n    ],\n];\n");
+});
+
+it('takes a line out, its line of the file with it', function () {
+    $path = langFileScratch(LANG_FILE_EXAMPLE);
+    $editor = new LangFileEditor;
+
+    $editor->remove($path, 'nav.hot');
+    $editor->remove($path, 'nav.cold');
+
+    expect(file_get_contents($path))->toBe(str_replace("        'hot' => 'Hot',\n", '', LANG_FILE_EXAMPLE));
+});
+
+it('refuses a file that is not a catalog, and writes nothing that would not parse', function () {
+    $path = langFileScratch("<?php\n\necho 'hi';\n");
+
+    expect(fn () => (new LangFileEditor)->write($path, 'nav.hot', 'Hot'))->toThrow(RuntimeException::class, 'does not return an array of lines')
+        ->and(file_get_contents($path))->toBe("<?php\n\necho 'hi';\n");
+});
