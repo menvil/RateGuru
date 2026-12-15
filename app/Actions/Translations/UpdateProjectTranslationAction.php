@@ -6,6 +6,7 @@ use App\Exceptions\Translations\CannotSaveTranslationException;
 use App\Models\User;
 use App\Support\Locale\LocaleManager;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\Text\Placeholders;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
@@ -170,7 +171,8 @@ final class UpdateProjectTranslationAction
             throw CannotSaveTranslationException::becauseItIsTooLong($over);
         }
 
-        $lost = array_values(array_filter($unit->placeholders(), fn (string $placeholder): bool => ! str_contains($text, $placeholder)));
+        // Kept in every form, where it may give one for each number.
+        $lost = Placeholders::lost($unit->placeholders(), $text, $unit->pluralForms);
 
         if ($lost !== []) {
             throw CannotSaveTranslationException::becausePlaceholdersAreMissing($lost);

@@ -3,7 +3,10 @@
 use App\Actions\Engagement\AwardMedalsAction;
 use App\Actions\Engagement\ManageMedalsAction;
 use App\Actions\Engagement\TellMedalSummariesAction;
+use App\Actions\Translations\UpdateProjectTranslationAction;
 use App\Enums\EngagementSignal;
+use App\Exceptions\Translations\CannotSaveTranslationException;
+use App\Filament\Pages\TranslationCenterPage;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Livewire\Account\GuruJourneyPage;
 use App\Livewire\Engagement\EngagementMoment;
@@ -365,4 +368,80 @@ it('gives quietly a medal a member’s facts earn while its history is still bei
 
     expect(EngagementMedalAward::query()->where('medal_id', $firstImpression->id)->pluck('source')->all())->toBe([EngagementMedalAward::FROM_HISTORY])
         ->and($this->member->notifications()->exists())->toBeFalse();
+});
+
+it('gives a tier’s description the form for its number, by the rules of the language it is in', function () {
+    $russian = 'Отдайте {count} голос|Отдайте {count} голоса|Отдайте {count} голосов';
+
+    expect(SiteMedals::counted($russian, 1, 'ru'))->toBe('Отдайте 1 голос')
+        ->and(SiteMedals::counted($russian, 3, 'ru'))->toBe('Отдайте 3 голоса')
+        ->and(SiteMedals::counted($russian, 25, 'ru'))->toBe('Отдайте 25 голосов')
+        ->and(SiteMedals::counted('Cast one vote|Cast {count} votes', 1, 'en'))->toBe('Cast one vote')
+        ->and(SiteMedals::counted('Cast one vote|Cast {count} votes', 1000, 'en'))->toBe('Cast 1,000 votes')
+        // By the site's own rules: Montenegrin as Serbian, its few form for 2 to 4; the spaces around a | let go.
+        ->and(SiteMedals::counted('Daj {count} glas|Daj {count} glasa|Daj {count} glasova', 3, 'cnr'))->toBe('Daj 3 glasa')
+        ->and(SiteMedals::counted('Cast {count} vote | Cast {count} votes', 5, 'en'))->toBe('Cast 5 votes')
+        ->and(SiteMedals::counted('Cast {count} votes', 10, 'en'))->toBe('Cast 10 votes');
+});
+
+it('reads a translated description by its own language’s rules, even one that reads as the English does', function () {
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    // The same in English and Russian: 21 is a "one" in Russian, an "other" in English.
+    $medal->forceFill(['type' => EngagementMedal::TIERS, 'description' => '{count} 🏆|{count} 🏆🏆', 'description_translations' => ['ru' => '{count} 🏆|{count} 🏆🏆']])->save();
+    $medal->tiers()->create(['position' => 1, 'threshold' => 21]);
+    app()->setLocale('ru');
+
+    expect(app(SiteMedals::class)->present($medal->fresh(['tiers']), 1)['description'])->toBe('21 🏆');
+
+    app()->setLocale('en');
+
+    expect(app(SiteMedals::class)->present($medal->fresh(['tiers']), 1)['description'])->toBe('21 🏆🏆');
+});
+
+it('keeps a tier’s description able to give forms as a translation of it is saved', function () {
+    [$target] = twoTranslatedLocales();
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->forceFill(['type' => EngagementMedal::TIERS, 'status' => EngagementMedal::ACTIVE, 'description' => 'Cast {count} vote|Cast {count} votes'])->save();
+
+    $saved = app(UpdateProjectTranslationAction::class)->handle(User::factory()->admin()->create(), "engagement_medals:{$medal->id}:description", $target, 'Отдайте {count} голос|Отдайте {count} голоса|Отдайте {count} голосов');
+
+    expect($saved->pluralForms)->toBeTrue();
+});
+
+it('refuses a translation of a tier’s description that leaves its threshold out of one of its forms', function () {
+    [$target] = twoTranslatedLocales();
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->forceFill(['type' => EngagementMedal::TIERS, 'status' => EngagementMedal::ACTIVE, 'description' => 'Cast {count} vote|Cast {count} votes'])->save();
+    $unit = "engagement_medals:{$medal->id}:description";
+    $save = fn (string $text) => app(UpdateProjectTranslationAction::class)->handle(User::factory()->admin()->create(), $unit, $target, $text);
+
+    // Its count of 2, 3 or 4 would show no number.
+    expect(fn () => $save('Отдайте {count} голос|Отдайте голоса|Отдайте {count} голосов'))->toThrow(CannotSaveTranslationException::class);
+
+    $save('Отдайте {count} голос|Отдайте {count} голоса|Отдайте {count} голосов');
+
+    expect($medal->fresh()->description_translations[$target])->toBe('Отдайте {count} голос|Отдайте {count} голоса|Отдайте {count} голосов');
+});
+
+it('reads an English description by English rules for a reader whose language has none', function () {
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->forceFill(['type' => EngagementMedal::TIERS, 'description' => 'Cast one vote|Cast {count} votes', 'description_translations' => null])->save();
+    $medal->tiers()->create(['position' => 1, 'threshold' => 5]);
+    app()->setLocale('ru');
+
+    expect(app(SiteMedals::class)->present($medal->fresh(['tiers']), 1)['description'])->toBe('Cast 5 votes');
+});
+
+it('marks every translation of a medal’s name to check again when its English changes', function () {
+    [$target] = twoTranslatedLocales();
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->update(['status' => EngagementMedal::ACTIVE]);
+    $unit = "engagement_medals:{$medal->id}:name";
+    app(UpdateProjectTranslationAction::class)->handle(User::factory()->admin()->create(), $unit, $target, 'Разогрев');
+
+    $medal->update(['name' => 'Warming up']);
+    $this->actingAs(User::factory()->admin()->create());
+
+    expect(collect(Livewire::withQueryParams(['locale' => $target])->test(TranslationCenterPage::class)->viewData('rows'))->firstWhere('id', $unit))
+        ->toMatchArray(['stored' => 'Разогрев', 'outdated' => true]);
 });

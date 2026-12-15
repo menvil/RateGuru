@@ -240,6 +240,26 @@ it('saves a medal in tiers, each tier further than the one before', function () 
     expect(EngagementMedal::query()->where('key', 'voter')->sole()->tiers()->pluck('threshold')->all())->toBe([10, 50, 250, 1000, 9000]);
 });
 
+it('says the number in each form of a tier’s description, or keeps it one form', function () {
+    editMedal('voter')
+        ->set('data.description', 'Cast {count} vote|Cast votes')
+        ->dispatch('save-engagement-medal')
+        ->assertHasErrors(['data.description']);
+
+    expect(EngagementMedal::query()->where('key', 'voter')->sole()->description)->not->toBe('Cast {count} vote|Cast votes');
+
+    editMedal('voter')
+        ->set('data.description', 'Cast {count} vote|Cast {count} votes')
+        ->dispatch('save-engagement-medal')
+        ->assertHasNoErrors();
+    editMedal('voter')
+        ->set('data.description', 'Cast votes, many of them.')
+        ->dispatch('save-engagement-medal')
+        ->assertHasNoErrors();
+
+    expect(EngagementMedal::query()->where('key', 'voter')->sole()->description)->toBe('Cast votes, many of them.');
+});
+
 it('starts a medal turned to tiers from five tiers, and gives one by hand only no condition', function () {
     editMedal('game-on')->set('data.type', 'tiers')->assertCount('data.tiers', 5);
 

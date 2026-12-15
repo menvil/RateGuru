@@ -17,6 +17,7 @@ use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Pages\TranslationAiPage;
 use App\Filament\Pages\TranslationCenterPage;
+use App\Filament\Pages\TranslationGlossaryPage;
 use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\Comments\CommentResource;
 use App\Filament\Resources\Games\GameResource;
@@ -58,7 +59,7 @@ const ADMIN_SHELL_DESTINATIONS = [
     'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
     'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources', 'Notifications'],
     'Engagement' => ['Levels and XP', 'Medals', 'Streaks', 'Signals'],
-    'Localization' => ['Languages', 'Translation Center', 'Translation AI'],
+    'Localization' => ['Languages', 'Translation Center', 'Glossary', 'Translation AI'],
     'Configuration' => ['Project settings'],
     'System' => ['Media diagnostics'],
 ];
@@ -167,6 +168,7 @@ it('marks the destination of the current page', function (string $path, string $
     'languages' => ['/admin/languages', 'Languages'],
     'translation center' => ['/admin/translation-center', 'Translation Center'],
     'translation ai' => ['/admin/translation-ai', 'Translation AI'],
+    'translation glossary' => ['/admin/translation-glossary', 'Glossary'],
     'project settings' => ['/admin/project-settings', 'Project settings'],
     'media diagnostics' => ['/admin/media-diagnostics', 'Media diagnostics'],
     'personas' => ['/admin/personas', 'Personas'],
@@ -326,7 +328,7 @@ it('has an Admin v2 icon for every production destination', function () {
 
     $keys = collect(AdminShellNavigation::sections())->flatMap(fn (array $section): array => $section['items'])->pluck('key');
 
-    expect($keys)->toHaveCount(26);
+    expect($keys)->toHaveCount(27);
 
     foreach ($keys as $key) {
         expect(array_key_exists($key, AdminShellNavigation::ICONS))->toBeTrue("{$key} has no Admin v2 icon");
@@ -357,6 +359,7 @@ it('has an Admin v2 icon for every production destination', function () {
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',
         TranslationAiPage::class => 'bot',
+        TranslationGlossaryPage::class => 'book-a',
         ProjectSettingsPage::class => 'settings-2',
         MediaDiagnosticsPage::class => 'hard-drive',
     ]);

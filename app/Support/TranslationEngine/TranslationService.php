@@ -3,6 +3,7 @@
 namespace App\Support\TranslationEngine;
 
 use App\Support\Observability\DomainLogger;
+use App\Support\Text\Placeholders;
 use App\Support\TranslationEngine\Contracts\TranslationProvider;
 use App\Support\TranslationEngine\Data\TranslationBatchRequest;
 use App\Support\TranslationEngine\Data\TranslationBatchResult;
@@ -189,10 +190,8 @@ final class TranslationService
             $violations[] = "The translation is {$over} characters over the limit of {$item->maxLength}.";
         }
 
-        $lost = array_values(array_filter(
-            $item->placeholders,
-            static fn (string $placeholder): bool => ! str_contains($text, $placeholder),
-        ));
+        // Kept in every form, where it may give one for each number.
+        $lost = Placeholders::lost($item->placeholders, $text, $item->pluralForms);
 
         if ($lost !== []) {
             $violations[] = 'The translation lost '.implode(', ', $lost).'.';

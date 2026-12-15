@@ -18,6 +18,7 @@ use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Pages\TranslationAiPage;
 use App\Filament\Pages\TranslationCenterPage;
+use App\Filament\Pages\TranslationGlossaryPage;
 use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\Comments\CommentResource;
 use App\Filament\Resources\Games\GameResource;
@@ -77,6 +78,7 @@ final class AdminShellNavigation
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',
         TranslationAiPage::class => 'bot',
+        TranslationGlossaryPage::class => 'book-a',
         ProjectSettingsPage::class => 'settings-2',
         MediaDiagnosticsPage::class => 'hard-drive',
     ];

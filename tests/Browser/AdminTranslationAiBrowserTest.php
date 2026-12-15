@@ -130,7 +130,9 @@ it('draws Translation AI in Admin v2, inside the shell, in the Localization sect
     $screen = $page->script("[...document.querySelectorAll('#rg-admin-sidebar .rg-admin-nav-item__label')].map((label) => label.textContent.trim())");
     $tops = $page->script("[...document.querySelectorAll('.rg-admin-translation-ai__section')].map((section) => Math.round(section.getBoundingClientRect().top))");
 
-    expect(array_search('Translation AI', $screen))->toBe(array_search('Translation Center', $screen) + 1)
+    // Next to Translation Center, its glossary between them.
+    expect(array_search('Translation AI', $screen))->toBe(array_search('Translation Center', $screen) + 2)
+        ->and(array_search('Glossary', $screen))->toBe(array_search('Translation Center', $screen) + 1)
         // Health, usage and failures side by side on a wide screen.
         ->and(array_unique($tops))->toHaveCount(1);
 

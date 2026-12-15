@@ -5,11 +5,13 @@ use App\Actions\Translations\UpdateProjectTranslationAction;
 use App\Exceptions\Translations\CannotSuggestTranslationException;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Models\Category;
+use App\Models\EngagementMedal;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\User;
 use App\Support\TranslationEngine\Data\TranslationBatchRequest;
+use App\Support\TranslationEngine\Data\TranslationProviderResponse;
 use App\Support\TranslationEngine\Enums\TranslationDataClassification;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
 use App\Support\Translations\ProjectTranslationCatalog;
@@ -79,6 +81,27 @@ it('sends exactly the request the project factory builds, nothing from the calle
 
     expect($provider->received[0])->toEqual($expected)
         ->and($provider->received[0]->items[0]->existingTranslations)->toBe([$other => 'Кучета']);
+});
+
+it('offers a creative name in the versions that came back, each once, from one request', function () {
+    [$target] = twoTranslatedLocales();
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->update(['status' => EngagementMedal::ACTIVE]);
+    $unit = "engagement_medals:{$medal->id}:name";
+    $provider = useScriptedTranslationProvider(new ScriptedTranslationProvider(
+        fn (TranslationBatchRequest $request): TranslationProviderResponse => scriptedTranslationResponse($request, [
+            ['id' => "{$unit}#1", 'text' => 'Разогрев'],
+            ['id' => "{$unit}#2", 'text' => 'В ударе'],
+            ['id' => "{$unit}#3", 'text' => 'Разогрев'],
+        ]),
+    ));
+
+    $suggestion = suggestTranslation($unit, $target);
+
+    expect($suggestion->text)->toBe('Разогрев')
+        ->and($suggestion->variants)->toBe(['Разогрев', 'В ударе'])
+        ->and($provider->received)->toHaveCount(1)
+        ->and($provider->received[0]->itemIds())->toBe(["{$unit}#1", "{$unit}#2", "{$unit}#3"]);
 });
 
 it('stores nothing: the translation stays missing until an administrator saves it', function () {

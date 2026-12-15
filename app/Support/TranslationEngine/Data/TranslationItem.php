@@ -65,6 +65,7 @@ final readonly class TranslationItem
      * @param  int|null  $maxLength  the most characters (code points) the translation may have; null sets no limit
      * @param  array<mixed>  $placeholders  a list of the strings the translation must keep verbatim, each present in the source text: `{name}`
      * @param  array<mixed>  $existingTranslations  locale => non-blank translation, as context only — never a source
+     * @param  bool  $pluralForms  whether the translation may give one form for each number, separated by `|`: each form then keeps every placeholder
      */
     public function __construct(
         public string $id,
@@ -76,6 +77,7 @@ final readonly class TranslationItem
         public ?int $maxLength = null,
         array $placeholders = [],
         array $existingTranslations = [],
+        public bool $pluralForms = false,
     ) {
         $this->context = $context !== null && trim($context) !== '' ? $context : null;
 

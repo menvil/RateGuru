@@ -6,6 +6,7 @@ use App\Exceptions\Translations\CannotGenerateTranslationsException;
 use App\Exceptions\Translations\CannotSuggestTranslationException;
 use App\Support\TranslationEngine\Data\TranslationItem;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
+use App\Support\Translations\TranslationGlossary;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
@@ -636,7 +637,8 @@ final class ProjectTranslationGenerationStore
             'issue' => null,
             'target_locale' => $plan->targetLocale,
             'classification' => $plan->classification,
-            'glossary' => $plan->glossary,
+            // The terms its own items use: a whole language's would repeat in every chunk.
+            'glossary' => TranslationGlossary::usedBy($plan->glossary, array_map(fn (TranslationItem $item): string => $item->sourceText, $items)),
             'running_started_at' => null,
             'finished_at' => null,
             'items' => array_map(fn (TranslationItem $item): array => [

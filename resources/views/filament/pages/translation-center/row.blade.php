@@ -167,6 +167,23 @@
             <span x-text="error(unit)"></span>
         </p>
 
+        {{-- A creative name's other versions from its last suggestion: one click puts it in the field. --}}
+        <div class="rg-admin-translation-row__variants" x-cloak x-show="units[unit].variants.length > 1" role="group" aria-label="Other versions of {{ $row['name'] }}">
+            <span class="rg-admin-translation-row__variants-label">Versions</span>
+            <template x-for="version in units[unit].variants" x-bind:key="version">
+                <button
+                    type="button"
+                    class="rg-admin-translation-row__variant"
+                    lang="{{ $target['code'] }}"
+                    dir="{{ $target['direction'] }}"
+                    x-bind:aria-pressed="units[unit].value === version ? 'true' : 'false'"
+                    x-bind:disabled="held(unit)"
+                    x-on:click="pick(unit, version)"
+                    x-text="version"
+                ></button>
+            </template>
+        </div>
+
         {{-- Why background generation has no suggestion here, or one too old to show: information, never a field error. --}}
         <p id="{{ $dom }}-bulk" class="rg-admin-translation-row__bulk-issue" x-cloak x-show="units[unit].bulkIssue !== null">
             <x-admin.ui.icon name="info" :size="12" />

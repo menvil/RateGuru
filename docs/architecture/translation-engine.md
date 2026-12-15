@@ -87,7 +87,8 @@ place project content is described to it.
   lines of context (section, entity, field, business key and the catalog's own usage text), the unit's maximum
   length, line mode and placeholders exactly as the catalog has them, and what the other installed languages
   store — enabled or not, never English or the target, never a value that is not text — as context only, within
-  20,000 characters in installed order. The glossary is empty for now and is the caller's to pass.
+  20,000 characters in installed order. The glossary is the target language's (see Glossary below): only the terms
+  the units' English uses.
 - **What comes back stays a suggestion.** The action returns a `ProjectTranslationSuggestion` to the browser and
   stores nothing; neither does the engine. A suggestion becomes project content only when an administrator saves
   it, through `UpdateProjectTranslationAction` like any other draft. Reloading the page drops it. Only the provider
@@ -98,6 +99,11 @@ place project content is described to it.
   translation is never context. Before the engine is asked, the action refuses a target that is English or not
   installed, a unit the catalog no longer lists or whose English text is blank, and a stored translation that was
   saved, changed or removed since the page showed it.
+- **A creative name comes in versions.** A medal's, a level's or a collection's name
+  (`ProjectTranslationUnit::isCreativeName()`) is sent as three items of one request (`makeVariants()`), ids
+  `{unit}#1` to `#3`, each context ending with what that version asks for: close to the English, free, short and
+  playful. The suggestion carries the distinct versions that came back — some are enough, none is a failure — the
+  first in the field, the others offered under it; nothing is kept of the ones not chosen.
 - **The context drawer shows the same request.** Translation Center's “What AI translate sends” is read from the
   request the factory builds, so the preview and what is sent cannot drift.
 - **Bulk generation reuses it.** The factory takes a list: translating every missing unit of a language is the
@@ -328,8 +334,17 @@ chosen, let alone paid.
 | `existingTranslations` | `locale => translation`, **context only** | locale keys, non-blank text values |
 
 The batch's `glossary` maps a source term to the form it must take in the translation (`Post => Beitrag`); a term
-mapped to itself (`RateGuru => RateGuru`) stays untranslated. It is a plain array today — there is no glossary
-storage or UI — and consumers may pass `[]`.
+mapped to itself (`RateGuru => RateGuru`) stays untranslated. Project content takes it from the glossary
+(`translation_glossary_terms`, Localization → Glossary): each term is for one language or for every language (`*`),
+a language's own over one for every language, and only the terms a request's English uses go along — as a word of
+its own, in any case (`TranslationGlossary`). A term is one a language whatever its case or however its accents were
+typed: kept composed (NFC) and compared by `term_key`, its case folded as the search folds it, as text — "100" and
+"1e2" are two terms — under a unique index, byte for byte on MySQL and MariaDB so "cafe" and "café" stay two
+(`database-support.md`, "Engine-specific exceptions"). A language reads no more terms than one request carries, a
+term moved to it counted as a new one, one save at a time, a lock held from before the glossary is read until it
+commits; machine translations read it as committed, for each request, so a change counts from the next one on.
+Translation Center's suggestions, Generate missing and the context drawer all read it through
+`ProjectTranslationRequestFactory`.
 
 ### Data classification
 
@@ -338,13 +353,17 @@ never sent to a model:
 
 | Case | Value | For |
 |---|---|---|
-| `PublicContent` | `public_content` | content the project publishes — settings, categories, rating options, static pages |
+| `PublicContent` | `public_content` | content the project publishes or is getting ready to — settings, categories, rating options, static pages, games, a game's draft included |
 | `PublicUserGenerated` | `public_user_generated` | public posts and comments |
 | `PrivateContent` | `private_content` | not public; reserved |
 
 Each provider's registry entry lists the classifications it may receive (`allowed_classifications`). OpenAI lists
 the two public ones; `private_content` sent towards it is refused **before** any request. An entry that lists none
 receives none.
+
+A draft game is `public_content` too, on purpose: Translation Center lists a game from its first draft so it can be
+translated before it is published, and its text is the project's own, written by an administrator who asks for the
+translation. It reaches a provider only when they generate translations, and soon after it is public anyway.
 
 ## Logical batch and provider request
 
@@ -463,8 +482,9 @@ provider:
 - Each text is normalized as Translation Center's save normalizes it (`UpdateProjectTranslationAction`: CRLF and CR
   to LF, outer whitespace trimmed, nothing inside touched) and then held to its item: not blank, within `maxLength`
   counted as code points (`mb_strlen`, as Translation Center counts), no line break when `multiline` is false, every
-  placeholder kept literally. A translation that breaks one is `constraint_violation`, not a success. There is no
-  automatic regeneration.
+  placeholder kept literally — in every form, for an item that may give one for each number separated by `|`
+  (`pluralForms`, a tiered medal's description; `Placeholders::lost()`, as Translation Center's save checks it). A
+  translation that breaks one is `constraint_violation`, not a success. There is no automatic regeneration.
 
 ## Partial failure
 

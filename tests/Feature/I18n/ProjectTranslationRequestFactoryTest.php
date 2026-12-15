@@ -1,16 +1,19 @@
 <?php
 
 use App\Models\Category;
+use App\Models\EngagementMedal;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Tag;
+use App\Models\TranslationGlossaryTerm;
 use App\Support\Locale\LocaleManager;
 use App\Support\TranslationEngine\Data\TranslationItem;
 use App\Support\TranslationEngine\Enums\TranslationDataClassification;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationRequestFactory;
 use App\Support\Translations\ProjectTranslationUnit;
+use App\Support\Translations\TranslationGlossary;
 
 /**
  * Project content described to the translation engine: one logical batch of
@@ -223,10 +226,46 @@ it('names the target so a translator cannot mistake its script or variant', func
     'a language its code pins down' => ['de', 'de'],
 ]);
 
-it('takes a glossary from its caller and passes it on unchanged', function () {
+it('sends the glossary terms the English uses, a language’s own over one for every language', function () {
+    [$target, $other] = twoTranslatedLocales();
+    $category = Category::factory()->create(['name' => 'Guru picks for xp hunters', 'is_active' => true]);
+    TranslationGlossaryTerm::query()->create(['locale' => '*', 'term' => 'Guru', 'form' => 'Guru']);
+    TranslationGlossaryTerm::query()->create(['locale' => '*', 'term' => 'XP', 'form' => 'XP']);
+    TranslationGlossaryTerm::query()->create(['locale' => $target, 'term' => 'XP', 'form' => 'EP']);
+    TranslationGlossaryTerm::query()->create(['locale' => $other, 'term' => 'Guru', 'form' => 'Gourou']);
+    // Not in the English: left out. Nor a part of a word.
+    TranslationGlossaryTerm::query()->create(['locale' => '*', 'term' => 'Duel', 'form' => 'Duel']);
+    TranslationGlossaryTerm::query()->create(['locale' => '*', 'term' => 'pick', 'form' => 'pick']);
+
+    expect(translationRequestFactory()->make([catalogUnit("categories:{$category->id}:name")], $target)->glossary)->toBe(['Guru' => 'Guru', 'XP' => 'EP'])
+        ->and(translationRequestFactory()->make([catalogUnit("categories:{$category->id}:name")], $other)->glossary)->toBe(['Guru' => 'Gourou', 'XP' => 'XP']);
+});
+
+it('lets a language’s own term win over one for every language, whatever its case', function () {
     [$target] = twoTranslatedLocales();
+    $category = Category::factory()->create(['name' => 'Earn XP fast', 'is_active' => true]);
+    TranslationGlossaryTerm::query()->create(['locale' => '*', 'term' => 'XP', 'form' => 'XP']);
+    TranslationGlossaryTerm::query()->create(['locale' => $target, 'term' => 'xp', 'form' => 'EP']);
 
-    $request = translationRequestFactory()->make([catalogUnit('project_settings:site_tagline')], $target, ['RateGuru' => 'RateGuru']);
+    expect(translationRequestFactory()->make([catalogUnit("categories:{$category->id}:name")], $target)->glossary)->toBe(['xp' => 'EP']);
+});
 
-    expect($request->glossary)->toBe(['RateGuru' => 'RateGuru']);
+it('keeps of a glossary only the terms a chunk’s own texts use', function () {
+    expect(TranslationGlossary::usedBy(['Guru' => 'Guru', 'XP' => 'EP', 'Duel' => 'Duell'], ['A guru’s duel', 'Nothing else']))->toBe(['Guru' => 'Guru', 'Duel' => 'Duell'])
+        ->and(TranslationGlossary::usedBy(['XP' => 'EP'], ['XPLORE']))->toBe([]);
+});
+
+it('asks for a creative name in three versions in one request, each saying which it is', function () {
+    [$target] = twoTranslatedLocales();
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->update(['status' => EngagementMedal::ACTIVE]);
+    $unit = catalogUnit("engagement_medals:{$medal->id}:name");
+
+    $request = translationRequestFactory()->makeVariants($unit, $target);
+
+    expect($unit->isCreativeName())->toBeTrue()
+        ->and(catalogUnit("engagement_medals:{$medal->id}:description")->isCreativeName())->toBeFalse()
+        ->and($request->itemIds())->toBe(["{$unit->id}#1", "{$unit->id}#2", "{$unit->id}#3"])
+        ->and(array_map(fn (TranslationItem $item): string => $item->sourceText, $request->items))->toBe([$medal->name, $medal->name, $medal->name])
+        ->and($request->items[1]->context)->toEndWith('Creative name: '.ProjectTranslationRequestFactory::VARIANTS[2]);
 });

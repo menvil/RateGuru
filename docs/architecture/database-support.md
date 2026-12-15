@@ -132,6 +132,15 @@ constraints, indexes, and queries must pass the three-engine CI matrix. Any
 engine-specific implementation requires a documented technical exception and a
 shared behavior test.
 
+## Engine-specific exceptions
+
+- **The translation glossary's term key is compared byte for byte on MySQL and MariaDB**
+  (`translation_glossary_terms.term_key`, `utf8mb4_bin`). Their default collation ignores accents, so "cafe" and
+  "café" — two terms to `TranslationGlossaryTerm::keyOf()` — would break the unique index there, where PostgreSQL and
+  SQLite compare the keys as written. The key is lower case and composed already, so "XP" and "xp" stay one term.
+  Shared behavior test: `tests/Feature/Filament/TranslationGlossaryPageTest.php`, "keeps apart terms that differ only
+  by an accent, or that read as one number, on every database".
+
 ## Switching an existing checkout
 
 Changing `DB_CONNECTION` does not move data. Keep the previous database intact,
