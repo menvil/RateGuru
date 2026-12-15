@@ -94,6 +94,8 @@ it('filters in the browser, by search and by area, keeping both in the URL and a
     $page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].area = 'mail'");
 
     waitForScript($page, 'location.search', '?locale=bg&area=mail');
+    // The rows are drawn again after the URL is written: wait for them, not for the URL.
+    waitForScript($page, "[...document.querySelectorAll('[role=\"table\"] [role=\"row\"][data-key]')].filter((row) => getComputedStyle(row).display !== 'none').every((row) => row.dataset.key.startsWith('mail.'))", true);
 
     $rows = siteTextsScreen($page)['rows'];
 
