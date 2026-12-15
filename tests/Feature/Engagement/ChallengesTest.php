@@ -131,7 +131,12 @@ it('joins a member who accepted its rules, due its days from now, once, and only
 
 it('keeps out of joining a member of its control group', function () {
     $challenge = liveChallenge(['control' => 50]);
-    $kept = User::factory()->count(10)->create()->first(fn (User $member): bool => $challenge->keepsOut($member->id));
+    // Kept out by their id: a member made until one is, whatever ids the database gives.
+    $kept = User::factory()->create();
+
+    while (! $challenge->keepsOut($kept->id)) {
+        $kept = User::factory()->create();
+    }
 
     expect(fn () => joinChallenge($kept, $challenge))->toThrow(fn (CannotJoinChallengeException $e) => expect($e->reason)->toBe(CannotJoinChallengeException::NOT_FOR_THEM))
         ->and(challengeEntry($kept, $challenge)->group)->toBe('control');
