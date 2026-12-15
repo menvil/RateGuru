@@ -1,0 +1,9 @@
+composer.lock
+  ai_agent 10702,10706,10710-10711,10715,10727,10771,10779
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "861866df0a631266b9cbdeb4c05c76a8f41a6446",
+  "prompts": {}
+}
