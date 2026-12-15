@@ -54,7 +54,7 @@
             <x-admin.ui.icon name="info" :size="14" />
             Context<span class="rg-admin-sr-only">: {{ $row['key'] }}</span>
         </button>
-        <button type="button" class="rg-admin-translation-row__context rg-admin-site-text__ask" x-bind:disabled="editing !== null" x-bind:aria-disabled="drafting !== null ? 'true' : null" x-on:click="startSuggest({{ $key }}, 'question')">
+        <button type="button" class="rg-admin-site-text__ask" x-bind:disabled="editing !== null" x-bind:aria-disabled="drafting !== null ? 'true' : null" x-on:click="startSuggest({{ $key }}, 'question')">
             <x-admin.ui.icon name="circle-help" :size="14" />
             Ask<span class="rg-admin-sr-only">: {{ $row['key'] }}</span>
         </button>

@@ -10256,7 +10256,9 @@
         font-family: var(--rg-admin-font-mono);
     }
 
-    .rg-admin-translation-row__context {
+    /* Context, and Ask beside it, drawn alike. */
+    .rg-admin-translation-row__context,
+    .rg-admin-site-text__ask {
         display: inline-flex;
         align-items: center;
         gap: 6px;
@@ -10272,18 +10274,20 @@
         cursor: pointer;
     }
 
-    .rg-admin-translation-row__context:hover {
+    .rg-admin-translation-row__context:hover,
+    .rg-admin-site-text__ask:hover {
         color: var(--rg-admin-text-secondary);
     }
 
     /* Waiting while another form is open, or while an AI draft is on its way. */
-    .rg-admin-translation-row__context:disabled,
-    .rg-admin-translation-row__context[aria-disabled='true'] {
+    .rg-admin-site-text__ask:disabled,
+    .rg-admin-site-text__ask[aria-disabled='true'] {
         color: var(--rg-admin-text-tertiary);
         cursor: not-allowed;
     }
 
     .rg-admin-translation-row__context:focus-visible,
+    .rg-admin-site-text__ask:focus-visible,
     .rg-admin-translation-row__source:focus-visible,
     .rg-admin-translation-row__previous-text:focus-visible {
         outline: 2px solid var(--rg-admin-focus-ring);
