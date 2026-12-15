@@ -1,0 +1,34 @@
+app/Policies/TranslationPolicy.php
+  s_7f3b20ddfe5511::t_8ecc7995f6a0cb 1-22
+app/Enums/UserRole.php
+  s_7f3b20ddfe5511::t_7a2a38f894c85d 12-15,21
+  s_7f3b20ddfe5511::t_ff30ec0c90da9c 43
+app/Models/User.php
+  s_7f3b20ddfe5511::t_ef1dfee29ad6b2 551-553,555
+  s_7f3b20ddfe5511::t_b92a788865fd1d 339-343
+tests/Feature/Admin/TranslatorRoleTest.php
+  s_7f3b20ddfe5511::t_58bea515e743ca 161-179
+  s_7f3b20ddfe5511::t_ea8db4802e7da1 9
+  s_7f3b20ddfe5511::t_1cf8805093f8ce 77
+  s_7f3b20ddfe5511::t_35623fcee2877a 57-58
+  s_7f3b20ddfe5511::t_9bdec6d1853aed 1-4,6-8,12,15-56,59-76,78-160,187
+  s_7f3b20ddfe5511::t_5cc8287f159f7b 5
+  s_7f3b20ddfe5511::t_620c853497da72 10-11,13-14
+  s_7f3b20ddfe5511::t_265e8a4564ff7a 180-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "bcbaabbac1d28103fa7fc10fb83dd38558215238",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
