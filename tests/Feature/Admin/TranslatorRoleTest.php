@@ -13,6 +13,10 @@ use App\Filament\Resources\Personas\PersonaResource;
 use App\Filament\Resources\RatingGroups\RatingGroupResource;
 use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Filament\Resources\Users\UserResource;
+use App\Filament\Widgets\PendingPostsWidget;
+use App\Filament\Widgets\ReportedCommentsWidget;
+use App\Filament\Widgets\ReportedPostsWidget;
+use App\Filament\Widgets\SuspiciousUsersWidget;
 use App\Livewire\Admin\UserEditor;
 use App\Models\Comment;
 use App\Models\Game;
@@ -238,16 +242,15 @@ it('keeps the panel\'s lists of posts, comments, reports, tags and people to sta
 });
 
 it('draws the moderation counts only for whoever may moderate, a role changed on an open dashboard included', function () {
-    $widgets = [App\Filament\Widgets\PendingPostsWidget::class, App\Filament\Widgets\ReportedPostsWidget::class, App\Filament\Widgets\ReportedCommentsWidget::class, App\Filament\Widgets\SuspiciousUsersWidget::class];
+    $widgets = [PendingPostsWidget::class, ReportedPostsWidget::class, ReportedCommentsWidget::class, SuspiciousUsersWidget::class];
     $moderator = User::factory()->moderator()->create();
 
     $this->actingAs($moderator);
 
     expect(collect($widgets)->every(fn (string $widget): bool => $widget::canView()))->toBeTrue();
 
-    $moderator->update(['role' => App\Enums\UserRole::Translator]);
+    $moderator->update(['role' => UserRole::Translator]);
     $this->actingAs($moderator->fresh());
 
     expect(collect($widgets)->contains(fn (string $widget): bool => $widget::canView()))->toBeFalse();
 });
-
