@@ -1786,7 +1786,7 @@ Deviations from the fifth delivery, each for the reason given:
 
 `PushNotificationsPage` (`/admin/notifications`, `bell-ring`), for active administrators
 (`manage-push-notifications`); web push is described in `docs/architecture/push.md`. Three tabs, Setup,
-Messages and Asking, kept in the address (`?tab=`). Setup's cards, top to bottom: Who
+Messages, Asking and Stats, kept in the address (`?tab=`). Setup's cards, top to bottom: Who
 gets notifications — FRM-08 Off, Test (administrators' devices only) and On, every option off until the keys
 exist; Keys — Create keys, then the creation time, the count of active subscriptions and the public key as a
 locked identifier, with Replace keys only while no browser is subscribed; My devices — Subscribe this browser,
@@ -1801,7 +1801,10 @@ the app — FRM-08 Off, Test and On for who is offered the app, a checkbox per k
 computers) and Save — then the window's four texts in English, read only. A game's Versions tab carries Tell players
 about a new duel (`docs/architecture/push.md`, "Duel pushes") for those who may manage notifications: FRM-09 for whom
 it tells, the push's English preview, a warning while it can't be sent, and Tell players — or, while a campaign runs,
-which version and rival it tells about, to whom and until when. Every change answers with a toast; a refused one (no keys, a stale save,
+which version and rival it tells about, to whom and until when. Stats: FRM-08 7, 30 or 90 days (`?days=`); Subscribed now —
+stats of devices, members', guests' and the installed app's, with a line by device and by language; a table for each offer,
+the asking window and the install offer, of its steps by moment with the share that said yes; a table of pushes by kind
+with a link to Analytics; and the installed app's people by kind of device with a line of the days opened. Every change answers with a toast; a refused one (no keys, a stale save,
 too many tests) names why.
 
 ## Engagement

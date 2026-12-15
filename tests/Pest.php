@@ -16552,6 +16552,14 @@ function tarOf(array $files): string
     return $archive.str_repeat("\0", 1024);
 }
 
+/** The arrival a page printed for its script, as the tracker reads it back; null when it printed none. */
+function printedArrival(TestResponse $page, string $token = 'browserAbrowserAbrowserAbrowserAbrowserA'): ?array
+{
+    preg_match('/<meta name="rg-arrival" content="([^"]+)">/', (string) $page->getContent(), $meta);
+
+    return isset($meta[1]) ? ArrivalToken::read(html_entity_decode($meta[1]), browserHashOf($token), now()->getTimestamp()) : null;
+}
+
 /**
  * Switches the traffic tracker's recording (and, if asked, its postbacks and
  * the visits of the site's own pages) on or off, as the administrator does

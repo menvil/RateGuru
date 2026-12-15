@@ -50,6 +50,10 @@ The site is run by its operator, who decides what is collected and why. For anyt
 
 **Games.** Your answers and results, and whether you chose to leave an email address in a game — we never send anything to an address left there. A member's result page shows their username.
 
+**Notifications.** If you turn notifications on, your browser gives the site an address at its push service and keys to encrypt notifications with. For each device we keep them — the address and the shared secret encrypted, the public key as it is — with its language, time zone, kind of device and browser, your account if you are signed in, and this browser's identifier while measurement is on; which notifications it gets and whether they are paused; and when it last visited. For each notification we keep what it said and when it was due, sent, shown and opened; a visit that starts from one is recorded as such. How often the site asked about notifications or installing it, and what the answer was, is counted with the kind of device and browser only, nothing about who.
+
+**The installed app.** If you add the site to your home screen or install it as an app, the app records once a day that it was opened — while measurement is on, with your account or this browser's identifier — and a visit that starts in it is recorded as such. On an iPhone, iPad or Mac, Safari can hand the new app a one-time code so that it starts with this browser's identifier, your choices about measurement and the note about cookies, and your language — never your sign-in. The site keeps the code as a hash, and in this browser's session with the site, until it has run out and a later page drops it, or until the session ends; it works once and only on the same kind of device, and runs out after 30 minutes.
+
 **Security and logs.** Our servers keep technical logs of requests — the address, the page asked for, the referring page and the browser — and a security log of suspicious attempts, such as unusual sign-ups. While you are signed in, your session also records your address and browser. Sign-up checks look at how fast a form was filled in, how many sign-ups come from one network and whether an address is a throwaway one. A bot check from Cloudflare (Turnstile) runs on the email sign-up form.
 
 **Messages you send us.** Your name, email address and message from the contact form, delivered to the site's administrators by email.
@@ -57,6 +61,7 @@ The site is run by its operator, who decides what is collected and why. For anyt
 ## Why we use it, and on what basis
 
 - **To run your account and the site** — sign-in, posting, showing your profile and content, notifications: because you asked for the service (performance of a contract).
+- **To send the notifications you turned on** — at most one a day: because you allowed them (consent). You can turn them off at any time on the [Notifications](/notifications) page or in your browser's settings.
 - **To keep the site safe** — fighting spam, bots, fake accounts and abuse, enforcing our rules, keeping logs: our legitimate interest in a site that works and is safe.
 - **To measure and improve the site** — counting visits, learning what brings people and what they do next, testing versions of games, telling people from bots, paying for advertising only for real visits: our legitimate interest in running and growing the site. You can turn measurement off at any time on the [Cookies](/cookies) page.
 - **To answer you** — replying to messages and requests: our legitimate interest, or a legal obligation where one applies.
@@ -71,6 +76,7 @@ We do not sell your personal data and we do not use it for automated decisions t
 - **Sign-in providers.** Google and Facebook, when you choose to sign in with them. Where the site shows Google's own sign-in button or card, Google's sign-in script runs on that page: Google sees that the page was opened and shows you — only you — the name, email address and picture of your Google account; when you choose to continue, it tells us what a sign-in with Google does.
 - **Bot protection.** Cloudflare, through Turnstile on the email sign-up form.
 - **Content rating.** To tell whether a picture or video is safe for work, the site first checks it on its own server. One that check does not find explicit may then be sent to OpenAI's moderation service — the picture, or a few frames of a video, without your name, account or anything you wrote — which only rates it, and does not keep it to train its models.
+- **Push services.** A notification goes to your browser's push service — Google's, Mozilla's, Apple's or Microsoft's — encrypted so that only your browser can read it. The service sees the address it gave your browser, when the notification was sent and how long to keep it for a device that is offline.
 - **AI services.** We use AI service providers, such as OpenAI, to detect the language of posts and comments (their text, with links, addresses and names removed) and to translate the site's own pages. They process the text for us and do not keep it to train their models.
 - **Advertising networks.** When an ad brought you, we tell the network that its click reached a step — for example that it led to an account — with the network's own click identifier and a value. We never send your name, email address, IP address or account to them.
 - **When the law requires it.** To authorities or courts when we must, or to protect people's safety or our rights.
@@ -85,13 +91,15 @@ Some of these providers are outside your country, including in the United States
 - **Visit records:** 400 days; their details — the click identifier, the hashed address, the landing page's measurements — 90 days.
 - **Server logs:** 14 days; the security log: 30 days; a session's address and browser: until it ends, 2 hours after your last visit.
 - **Email addresses left in games:** 365 days.
+- **Notifications:** a device's subscription as long as notifications are on, and 400 days after they are turned off or stop working; each notification sent: 400 days.
+- **The installed app:** its daily opens: 400 days; a hand-over code: a day after it runs out.
 - **Messages to us:** as long as needed to answer them.
 - **Reports and moderation records:** as long as needed for moderation and to defend against claims.
 - **Backups:** up to 90 days after the data is deleted from the site.
 
 ## Deleting your account
 
-You can delete your account in your profile settings at any time. Your name, username, email address, profile, places, sign-in links, follows, saved posts and notifications are deleted or replaced. Your public posts and comments stay, shown as written by a deleted user, unless you delete them first.
+You can delete your account in your profile settings at any time. Your name, username, email address, profile, places, sign-in links, follows, saved posts and notifications, the subscriptions of the devices that get notifications and the installed app's opens are deleted or replaced. Your public posts and comments stay, shown as written by a deleted user, unless you delete them first.
 
 ## Your rights
 
@@ -131,9 +139,13 @@ Cookies are small files a site stores in your browser. This page lists every coo
 
 All of them are set by this site only, and none is used to follow you on other sites.
 
+On an iPhone, iPad or Mac, the app Safari adds to the home screen or the Dock keeps cookies of its own. When you add it while the site shows how, a one-time code gives it this browser's rg_game_visitor, rg_measurement, rg_cookie_notice and locale, so that it starts where you were — never your sign-in.
+
 ## Storage in your browser
 
 The site remembers whether you chose a light or dark theme in your browser's local storage. It stays until you clear it.
+
+Where the site may ask about notifications or offer to install it as an app, it also keeps there the day of your first visit (rg.push.first-day) and until when each of those windows stays quiet after you closed it (rg.push.quiet-until, rg.install.quiet-until); and, until you close the tab, how many votes you cast (rg.push.votes). Once the site is installed as an app on this device, it keeps there that it is (rg.app.installed) and the day the app last said it was opened (rg.app.opened). Once you turn notifications on, the browser runs the site's service worker (/sw.js) to show them. It keeps no copies of pages; when the browser renews its notifications address, it keeps the old and the new address and their keys in its own cache (rg-push) until the site has taken them. The site also keeps the day the browser last told it they still work (rg.push.seen). You can turn them off on the [Notifications](/notifications) page or in your browser's settings.
 
 ## Other sites' cookies
 

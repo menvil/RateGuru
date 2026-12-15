@@ -6,6 +6,7 @@ use App\Enums\InstallPlatform;
 use App\Enums\UserStatus;
 use App\Models\AppOpen;
 use App\Models\User;
+use App\Support\Privacy\MeasurementSwitchNote;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -13,8 +14,8 @@ use Illuminate\Support\Facades\DB;
  * The installed app opened today (docs/architecture/push.md, "Installing the
  * app"): one row a person a day on each kind of device, the account's or
  * else the browser's — nothing for a browser that doesn't let the site
- * measure — nor for one whose report left before it turned measurement off —
- * nor for an account being deleted.
+ * measure, the account's included — nor for one whose report left before it
+ * turned measurement off — nor for an account being deleted.
  */
 final class RecordAppOpenAction
 {
@@ -37,6 +38,19 @@ final class RecordAppOpenAction
             return AppOpen::query()->where('owner_key', 'b:'.$browserHash)->where('day', $now->toDateString())->where('platform', $platform->value)->exists();
         }
 
+        if ($browserHash === null) {
+            return $this->recordForAccount($userId, $platform, $now);
+        }
+
+        // Told with the cookies from before the browser turned measurement off: the switch leaves the account's
+        // opens alone, so the account's is written only under the switch's lock, after a look at its note. An open
+        // written before the switch took the lock was told while the browser measured.
+        return MeasurementSwitchNote::holding($browserHash, fn (): bool => ! MeasurementSwitchNote::turnedOff($browserHash)
+            && $this->recordForAccount($userId, $platform, $now));
+    }
+
+    private function recordForAccount(int $userId, InstallPlatform $platform, CarbonImmutable $now): bool
+    {
         // The account's lock, which deleting it holds while its opens go: an open told meanwhile finds it gone.
         return DB::transaction(function () use ($userId, $platform, $now): bool {
             $account = User::query()->whereKey($userId)->lockForUpdate()->first();

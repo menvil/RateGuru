@@ -18,7 +18,7 @@ enum PushAskMoment: string
         return match ($this) {
             self::Result => 'After a game result',
             self::Duel => 'After a duel win',
-            self::Votes => 'After the 5th vote in the feed',
+            self::Votes => 'After the 5th vote of a visit',
             self::Visit => 'On a visit on another day',
         };
     }

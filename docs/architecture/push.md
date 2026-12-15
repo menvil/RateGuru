@@ -280,8 +280,9 @@ that offer):
 
 1. **Shown**, then Notify me, Not now or Show me how.
 2. After Notify me, what the browser answered: **Allowed**, **Blocked** or
-   **No answer**. No answer means its question closed, or was never shown at
-   all — Chrome's quiet mode.
+   **No answer**. No answer means its question closed, or was never shown
+   at all — Chrome's quiet mode is one cause. A subscription that fails
+   after Allow is still Allowed: the answer is the browser's.
 
 ## Installing the app
 
@@ -328,13 +329,19 @@ then installed or cancelled.
 its script tells it — the server can't, an iPad reading as a Mac. That
 writes one row in `app_opens` per person per day per kind of device — the
 account's, under its lock so an account being deleted gets none, else the
-browser's — and nothing for a browser that doesn't let the site measure. The
+browser's — and nothing for a browser that doesn't let the site measure,
+the account's included. One sent with the cookies from before the browser
+turned measurement off leaves nothing: the browser's is forgotten again
+under the switch's lock, and the account's — which the switch leaves alone —
+is written only under that lock, after a look at the switch's note. A
+browser with no visitor token has no note: a member's report already on its
+way as such a browser turns measurement off still writes the day's open. The
 answer says whether the site has the day's open and whether the browser
 lets it measure: the script keeps the day only once the site has it, and
 tells it again on the next page, or, with measurement off, once it is turned
 back on. Any turn of the switch starts the day over, and an answer to a
-report sent before it is not trusted. A person with an open on this kind of device in the last
-90 days has the app here (`AppInstallQuery`, `GET /app/installed`): an app
+report sent before it is not trusted. A person with an open on this kind of
+device in the last 90 days has the app here (`AppInstallQuery`, `GET /app/installed`): an app
 on a computer is no app on a phone. The offer asks before it shows, and stays
 quiet for the quiet days when the answer is yes. The opens also count how
 much the app is used.
@@ -691,6 +698,46 @@ so it is never cached forever. Its scope is the whole site.
     what they do next can be credited to it.
   - It then leads on to the push's path, only ever a path of this site.
 
+## Statistics
+
+**Their own channels.** A visit a notification opened, or the installed app
+started, is a channel of its own in Traffic and Analytics
+(`TrafficChannel::Push`, `TrafficChannel::App`; sources `push` —
+Notifications — and `app` — Installed app — in `AnalyticsSource`), never
+Direct:
+
+- **Push.** Opening a push leaves a mark in the session (`push.opened`, with
+  the push's kind). The first site page within two minutes takes it once
+  (`CaptureTrafficArrival`), its origin the kind.
+- **App.** The installed app starts on the feed with `source=app`. Like
+  campaign tags, the address says so of itself: a link could claim it, and
+  only the feed reads it. Started again within a session, it continues that
+  session, as a bookmark would.
+
+The mark is spent only on a page: a redirect on the way — the guest-viewing
+check, a sign-in — keeps it for the page after, and a member sent to sign in
+by a rematch link has ten minutes more.
+
+So what people did after a notification or the app — played, voted, signed
+up — is read in Analytics like any source's.
+
+**Growth → Notifications → Stats** (`PushStatsQuery`) counts over 7, 30 or
+90 days (`?days=`):
+
+- **Subscribed now** — devices with notifications on: members' and guests',
+  in the installed app, by device and by language;
+- **the asking window and the install offer** — each step by moment, with
+  the share of those shown who said yes (the main button, or Show me how),
+  the share of Notify me or Install the browser then allowed or installed,
+  and, for notifications, the share of Notify me the browser never answered;
+- **pushes** by kind — sent, shown, opened, opened of sent, waiting, and
+  those that didn't go;
+- **the installed app** — the people who opened it and the days they did,
+  by kind of device.
+
+Grouped counts, a handful of queries whatever the numbers, read only on that
+tab.
+
 ## Privacy and accounts
 
 - **Sentry and Nightwatch.** An outgoing request to a push service is
@@ -713,7 +760,7 @@ so it is never cached forever. Its scope is the whole site.
 ## Retention
 
 `push:purge` runs daily (`PurgePushRecordsAction`). It deletes the counts of
-asks (`push_asks`) and the app's daily opens (`app_opens`) after 400 days,
-and hand-over codes (`app_handovers`) a day after they ran out. Deliveries
-are kept for the statistics
-until those are rolled up by day.
+asks (`push_asks`), the pushes sent (`push_deliveries`) and the app's daily
+opens (`app_opens`) after 400 days, a subscription 400 days after it ended,
+and hand-over codes (`app_handovers`) a day after they ran out. Stats and the
+daily push read far less than that. The privacy policy states these periods.

@@ -19,6 +19,9 @@ final class OpenPushController extends Controller
 {
     public const string SESSION_KEY = 'push.opened';
 
+    /** How long the mark waits for the page the push leads to: the redirects on the way, never a later visit of the session. */
+    public const int MARK_SECONDS = 120;
+
     public function __invoke(Request $request, int $delivery, MarkPushOpenedAction $mark): RedirectResponse
     {
         $opened = $mark->handle($delivery);
@@ -28,7 +31,8 @@ final class OpenPushController extends Controller
         }
 
         if ($opened['first']) {
-            $request->session()->put(self::SESSION_KEY, ['delivery' => $delivery, 'at' => now()->getTimestamp()]);
+            // The kind too: the visit it starts is a notification's, of this kind (CaptureTrafficArrival).
+            $request->session()->put(self::SESSION_KEY, ['delivery' => $delivery, 'kind' => $opened['kind'], 'at' => now()->getTimestamp()]);
         }
 
         return redirect(self::onward($opened['path']));
