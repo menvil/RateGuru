@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Filament\Pages\SiteTextsPage;
 use App\Models\ProjectSettings;
 use App\Models\SiteTextReview;
@@ -332,6 +333,30 @@ it('drops an AI draft that comes after its form was discarded, and opens no othe
     expect($page->script('window.rgOpened'))->toBe('ui.voting.votes_count')
         ->and($page->script('Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\')).editing'))->toBeNull()
         ->and($page->script("document.querySelector('.rg-admin-site-text__editor')"))->toBeNull();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('opens a translator\'s notices from the top bar above the whole screen, and hands focus back to the bell', function () {
+    $translator = User::factory()->translator()->create();
+    app(DecideSiteTextSuggestionAction::class)->reject(User::factory()->admin()->create(), suggestFor($translator, 'ui.nav.hot', 'bg', 'translation', 'Актуални')->id, 'One word is enough.');
+    $this->actingAs($translator);
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
+
+    expect($page->script("document.querySelector('.rg-admin-translation-notices__bell').getAttribute('aria-label')"))->toBe('Translation notices, 1 not read');
+
+    $page->click('.rg-admin-translation-notices__bell');
+    waitForScript($page, "document.querySelector('#rg-admin-translation-notices') !== null", true);
+
+    // Drawn at the end of the page, not inside the top bar, and on top of what is at its centre.
+    expect($page->script("document.querySelector('#rg-admin-translation-notices').closest('.rg-admin-shell-topbar') === null"))->toBeTrue()
+        ->and($page->script("(() => { const drawer = document.querySelector('#rg-admin-translation-notices'); const box = drawer.getBoundingClientRect(); return drawer.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)) })()"))->toBeTrue()
+        ->and($page->script("document.querySelector('#rg-admin-translation-notices').textContent"))->toContain('was not accepted.')->toContain('One word is enough.');
+
+    $page->keys('#rg-admin-translation-notices', 'Escape');
+    waitForScript($page, "document.querySelector('#rg-admin-translation-notices') === null && document.activeElement?.classList.contains('rg-admin-translation-notices__bell')", true);
+
+    expect($page->script("document.querySelector('.rg-admin-translation-notices__bell').getAttribute('aria-label')"))->toBe('Translation notices');
 
     $page->assertNoJavaScriptErrors();
 });
