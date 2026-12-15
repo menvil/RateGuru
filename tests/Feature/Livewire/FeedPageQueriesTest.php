@@ -5,6 +5,7 @@ use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\User;
+use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\DB;
 
@@ -83,7 +84,7 @@ it('reads no saved posts while saving posts is off, and reads them once while it
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'show_saved_posts' => true]])->save();
     app(ProjectSettingsManager::class)->flush();
 
-    expect(readsOf(feedPageSql($member, 12), 'post_saves'))->toBeGreaterThan(0);
+    expect(readsOf(feedPageSql($member, 12), 'post_saves'))->toBe(1);
 });
 
 it('names each card\'s vote listeners for its own post, never the vote of any post', function () {
@@ -99,4 +100,50 @@ it('names each card\'s vote listeners for its own post, never the vote of any po
 
     expect($html)->not->toContain('"rating-voted"')
         ->not->toContain('"post-voted"');
+});
+
+it('reads the questions afresh in the same request once a question or an answer is saved or deleted', function (Closure $change, Closure $expect) {
+    $manager = app(RatingConfigurationManager::class);
+    $before = $manager->activeGroups();
+
+    $change();
+
+    expect($expect($before, $manager->activeGroups()))->toBeTrue();
+})->with([
+    'a question saved' => [
+        fn () => RatingGroup::query()->where('key', 'mood')->firstOrFail()->update(['sort_order' => -1]),
+        fn ($before, $after): bool => $before->first()->key === 'type' && $after->first()->key === 'mood',
+    ],
+    'a question deleted' => [
+        fn () => RatingGroup::query()->where('key', 'mood')->firstOrFail()->delete(),
+        fn ($before, $after): bool => $before->count() === 2 && $after->pluck('key')->all() === ['type'],
+    ],
+    'an answer saved' => [
+        fn () => RatingOption::query()->whereHas('group', fn ($group) => $group->where('key', 'type'))->firstOrFail()->update(['is_active' => false]),
+        fn ($before, $after): bool => $before->firstWhere('key', 'type')->options->count() === 3 && $after->firstWhere('key', 'type')->options->count() === 2,
+    ],
+    'an answer deleted' => [
+        fn () => RatingOption::query()->whereHas('group', fn ($group) => $group->where('key', 'type'))->firstOrFail()->delete(),
+        fn ($before, $after): bool => $before->firstWhere('key', 'type')->options->count() === 3 && $after->firstWhere('key', 'type')->options->count() === 2,
+    ],
+]);
+
+it('keeps the questions for the rest of the request while nothing is saved', function () {
+    $manager = app(RatingConfigurationManager::class);
+    $manager->activeGroups();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $manager->activeGroups();
+    $manager->activeGroupByKey('type');
+    DB::disableQueryLog();
+
+    expect(DB::getQueryLog())->toBe([]);
+});
+
+it('finds a question by its key exactly, not by a key that only compares equal', function () {
+    RatingOption::factory()->for(RatingGroup::factory()->create(['key' => '01', 'sort_order' => 5]), 'group')->create();
+
+    expect(app(RatingConfigurationManager::class)->activeGroupByKey('1'))->toBeNull()
+        ->and(app(RatingConfigurationManager::class)->activeGroupByKey('01')?->key)->toBe('01');
 });

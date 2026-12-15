@@ -43,7 +43,8 @@ class RatingConfigurationManager
 
     public function activeGroupByKey(string $key): ?RatingGroup
     {
-        return $this->activeGroups()->firstWhere('key', $key);
+        // Compared as the strings they are: a loose comparison would take "1" for "01".
+        return $this->activeGroups()->first(fn (RatingGroup $group): bool => (string) $group->key === $key);
     }
 
     /** A question or an answer was saved or deleted: the next read is fresh. */

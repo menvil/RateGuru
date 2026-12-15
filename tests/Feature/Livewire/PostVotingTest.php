@@ -152,15 +152,23 @@ it('stops rail vote clicks from bubbling to the feed card', function () {
 });
 
 it('refreshes matching post voting instances after another rail votes', function () {
-    $post = Post::factory()->published()->create([
-        'upvotes_count' => 1,
-        'downvotes_count' => 0,
-    ]);
+    $post = Post::factory()->published()->create(['upvotes_count' => 1, 'downvotes_count' => 0]);
 
-    Livewire::test(PostVoting::class, ['postId' => $post->id, 'variant' => 'rail'])
-        ->assertSee('1')
-        ->dispatch('post-voted.'.$post->id, postId: $post->id)
-        ->assertSee('1');
+    $component = Livewire::test(PostVoting::class, [
+        'postId' => $post->id,
+        'variant' => 'rail',
+        'hasPreloadedState' => true,
+        'preloadedUpvotes' => 1,
+        'preloadedDownvotes' => 0,
+    ])->assertSeeHtml('data-testid="post-upvote-count-'.$post->id.'"');
+
+    // Another rail's vote counts the post anew.
+    $post->forceFill(['upvotes_count' => 7])->save();
+
+    $component->dispatch('post-voted.'.$post->id, postId: $post->id)
+        ->assertSet('hasPreloadedState', false);
+
+    expect($component->html())->toMatch('/data-testid="post-upvote-count-'.$post->id.'"[^>]*>\s*7\s*</');
 });
 
 it('renders distinct test ids for rail and pill variants', function () {
