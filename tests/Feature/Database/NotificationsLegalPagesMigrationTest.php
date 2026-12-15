@@ -85,7 +85,9 @@ it('leaves a line the project added to, and finds the lines of a page saved with
     // The text it could not place is named in the deploy's log, for the operator to write in by hand.
     Log::shouldHaveReceived('warning')->once();
     Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $message === 'legal_pages.notifications_text_missing'
-        && $context['page'] === 'privacy' && str_starts_with($games, $context['after']));
+        && $context['page'] === 'privacy' && str_starts_with($games, $context['line']) && $context['how'] === 'add after'
+        // It carries the text to write in by hand, as the shipped page has it.
+        && str_contains((string) config('static-pages.defaults.privacy.en.content'), $games."\n\n".$context['text']));
 
     expect($pages['privacy']['en']['content'])->toContain($games.' Results go after 30 days.')
         ->not->toContain('**The installed app.**')
@@ -115,4 +117,18 @@ it('leaves a project without settings, or without the pages, as it is', function
     notificationsLegalPagesMigration()->up();
 
     expect(ProjectSettings::query()->sole()->static_pages)->toBe([]);
+});
+
+it('says to replace a rewritten line the deploy would have replaced, with the line as shipped', function () {
+    $deletion = 'You can delete your account in your profile settings at any time.';
+    $page = pageBeforeNotifications('privacy');
+    $line = collect(explode("\n", $page))->first(fn (string $text): bool => str_starts_with($text, $deletion));
+    ProjectSettings::factory()->create(['static_pages' => ['privacy' => ['en' => ['content' => str_replace($line, $line.' We answer within a week.', $page)]]]]);
+    Log::spy();
+
+    notificationsLegalPagesMigration()->up();
+
+    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $context['how'] === 'replace with'
+        && str_starts_with($context['text'], $deletion)
+        && str_contains((string) config('static-pages.defaults.privacy.en.content'), $context['text']));
 });

@@ -123,10 +123,20 @@ notifications and the installed app keep, why, who else receives it, for how
 long, and what they leave in the browser. The release that brings this guide
 adds those lines to the project's English pages on deploy, next to the lines
 they extend. Where a page was rewritten and the line is no longer there, the
-new text is left out, and the deploy's output — and `storage/logs/laravel.log`,
-as a `legal_pages.notifications_text_missing` warning — names the page and the
-line: write that text into the page by hand. Each page that changed loses its
-translations, and Translation Center then shows them as missing.
+new text is left out. The deploy's output says so, and so does the
+application log as a `legal_pages.notifications_text_missing` warning: by
+default `storage/logs/laravel.log`, and with production's daily log
+(`LOG_STACK=daily`) `storage/logs/laravel-YYYY-MM-DD.log`, kept 14 days. Each
+warning names the page and the line, says whether to **add after** it or
+**replace** it, and carries the text; the same text is in
+`config/static-pages.php`, the pages as shipped. Make that change to the
+English page in Project settings, then translate the page again in
+Translation Center: a page the deploy left alone keeps its translations,
+which then lack the text — once the English is saved, Translation Center
+shows them as outdated.
+
+Each page the deploy did change loses its translations, and Translation
+Center then shows them as missing.
 
 Before switching notifications **On**, read both pages. Check that every
 line below is there:

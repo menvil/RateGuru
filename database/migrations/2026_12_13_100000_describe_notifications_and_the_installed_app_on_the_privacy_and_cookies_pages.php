@@ -95,7 +95,9 @@ return new class extends Migration
                         $written = (string) preg_replace_callback($line, fn (): string => $after, $written, 1);
                     } else {
                         // The project rewrote the line this extends: its text stays, and the deploy's output and log say what to add by hand.
-                        $missing[] = ['page' => $page, 'after' => mb_substr($before, 0, 80)];
+                        // The text to write in: what follows the line, or the line itself where it is rewritten.
+                        $adds = str_starts_with($after, $before);
+                        $missing[] = ['page' => $page, 'line' => mb_substr($before, 0, 80), 'how' => $adds ? 'add after' : 'replace with', 'text' => $adds ? trim(substr($after, strlen($before))) : $after];
                     }
                 }
 
@@ -119,12 +121,14 @@ return new class extends Migration
         });
 
         foreach ($missing as $place) {
-            $fix = 'The project rewrote this line, so its notifications and installed-app text was not added: write it into the page in Project settings (docs/admin/notifications.md).';
-            Log::warning('legal_pages.notifications_text_missing', ['page' => $place['page'], 'after' => $place['after'], 'fix' => $fix]);
+            $fix = $place['how'] === 'add after'
+                ? 'The project rewrote this line, so the text was not added after it: write it in after the line in Project settings, then translate the page again (docs/admin/notifications.md).'
+                : 'The project rewrote this line, so it was not replaced: replace it with the text in Project settings, then translate the page again (docs/admin/notifications.md).';
+            Log::warning('legal_pages.notifications_text_missing', [...$place, 'fix' => $fix]);
 
             // In the deploy's own output too: the log alone is read only by someone looking for it.
             if (app()->runningInConsole() && ! app()->runningUnitTests()) {
-                fwrite(STDERR, "WARNING: the {$place['page']} page: \"{$place['after']}…\" — {$fix}\n");
+                fwrite(STDERR, "WARNING: the {$place['page']} page, {$place['how']} \"{$place['line']}…\": {$fix}\n{$place['text']}\n\n");
             }
         }
     }
