@@ -26,6 +26,14 @@ updates:
         update-types:
           - minor
           - patch
+    # The Pest browser plugin starts Playwright's server with `--mode
+    # launchServer` and sets the browser's launch options itself. Playwright
+    # 1.66 dropped that mode and refuses those options unless the server runs
+    # with `--unsafe`, so every browser test times out. Lift this once the
+    # plugin starts a 1.66 server.
+    ignore:
+      - dependency-name: playwright
+        versions: [">=1.66.0"]
 
   # The workflows, and the composite actions they run, which pin actions of
   # their own: without them listed their pins fall behind the workflows'.
