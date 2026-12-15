@@ -1,0 +1,19 @@
+app/Actions/Translations/DecideSiteTextSuggestionAction.php
+  s_7f3b20ddfe5511::t_a61981a2ebf92b 16,27-35,59-60,68-71,77,79,82-84,102-106,108-110,113,124,127-132,137,140-146,151,154-157,159-160,166,173-210,212
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "40ca37b4aa0e9bc2f33c60a6c8d95d1a18094e1b",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

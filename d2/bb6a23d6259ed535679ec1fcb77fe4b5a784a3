@@ -1,0 +1,19 @@
+app/Support/Translations/LangFileEditor.php
+  s_7f3b20ddfe5511::t_2b7e3ec7722c41 7,20-21,23-28,63,75-76,78,81,84-88,95,98-106,109-114,126,143-148,152,155-156,160-164,169-170,174,186,195-196,200,203-204,223,270-271,273,276-302,306-309,314-316
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "d2bb6a23d6259ed535679ec1fcb77fe4b5a784a3",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

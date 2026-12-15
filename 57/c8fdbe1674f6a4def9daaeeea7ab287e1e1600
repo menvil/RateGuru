@@ -1,0 +1,22 @@
+tests/Feature/I18n/SiteTextCatalogTest.php
+  s_7f3b20ddfe5511::t_b303655c408a6b 110-112
+app/Support/Locale/PluralForms.php
+  s_7f3b20ddfe5511::t_b303655c408a6b 92-94,105-107,110
+  s_7f3b20ddfe5511::t_ed8a0f97bcbbc5 108-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "57c8fdbe1674f6a4def9daaeeea7ab287e1e1600",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

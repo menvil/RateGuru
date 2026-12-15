@@ -1,0 +1,21 @@
+app/Support/Translations/LangFileEditor.php
+  s_7f3b20ddfe5511::t_c9c87322a9bbf0 1-253
+app/Console/Commands/ApplySiteTextReviewsCommand.php
+  s_7f3b20ddfe5511::t_f0f396e4104f48 1-149
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "86dfc4badaa84c3ac84edf6a2219adc898ce1638",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,23 @@
+tests/Browser/AdminSiteTextsBrowserTest.php
+  s_7f3b20ddfe5511::t_b9e1862674b063 1-96,99-164,193-195,200-206,169,178,185,187,189-192
+  s_7f3b20ddfe5511::t_7b65b3f9ab7cc3 165-166,167-168,170-172,175-177,179-184,186,188
+  s_7f3b20ddfe5511::t_2857a9ddf782e1 196-199
+  s_7f3b20ddfe5511::t_ec19d80185eaf6 173-174
+  ai_agent 97-98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0f75f734725657fa432ed423904fc4aac430bf17",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
