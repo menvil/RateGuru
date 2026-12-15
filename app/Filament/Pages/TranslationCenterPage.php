@@ -27,6 +27,7 @@ use App\Support\Translations\ProjectTranslationCompleteness;
 use App\Support\Translations\ProjectTranslationReport;
 use App\Support\Translations\ProjectTranslationRequestFactory;
 use App\Support\Translations\ProjectTranslationUnit;
+use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslatableField;
 use Closure;
 use Filament\Pages\Page;
@@ -74,6 +75,10 @@ use UnitEnum;
  * installed languages now; UpdateProjectTranslationAction is the final
  * safeguard for a write.
  *
+ * The application's own text — menus, buttons, emails — is Translation
+ * Center's second list (SiteTextsPage), behind a tab beside this one: it is
+ * read from the release's files, so it is shown there, not edited here.
+ *
  * @phpstan-type TargetLanguage array{code: string, label: string, native: string, flag: string, direction: 'ltr'|'rtl', enabled: bool}
  */
 final class TranslationCenterPage extends Page
@@ -115,6 +120,12 @@ final class TranslationCenterPage extends Page
     public static function canAccess(): bool
     {
         return Gate::allows('manage-project-settings');
+    }
+
+    /** The navigation item stays this one on the second list, the site's own text (SiteTextsPage). */
+    public static function getNavigationItemActiveRoutePattern(): array
+    {
+        return [self::getRouteName(), SiteTextsPage::getRouteName()];
     }
 
     public function mount(): void
@@ -515,6 +526,7 @@ final class TranslationCenterPage extends Page
             'games' => $games,
             'rows' => $rows,
             'filters' => $filters,
+            'tabs' => SiteTextsPage::tabs($locale, count($rows), app(SiteTextCatalog::class)->count()),
             'client' => [
                 'locale' => $locale,
                 'label' => $targets[$locale]['label'],

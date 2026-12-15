@@ -111,7 +111,7 @@ it('draws the screen in Admin v2, without Filament\'s table, sections, modals or
         ->toContain('rg-admin-translation-center__header')
         ->toContain('role="table"')
         ->toContain('rg-admin-main')
-        ->toContain('Application interface strings are release-managed and not listed here.')
+        ->toContain('The site’s own texts — menus, buttons, emails — come with a release and are under Site texts.')
         ->not->toContain('fi-ta-')
         ->not->toContain('fi-section')
         ->not->toContain('fi-header-heading')

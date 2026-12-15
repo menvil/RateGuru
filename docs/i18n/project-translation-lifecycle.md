@@ -17,7 +17,10 @@ Three kinds of localized text, kept apart on purpose:
 and the backfill never touches it: a release that changes `lang/de/mail.php`
 changes the next mail. In-app notifications store their message key and
 parameters, not a rendered sentence, and are rendered with the catalog of the
-running release in the reader's language.
+running release in the reader's language. Translation Center shows it read
+only, under Site texts (`SiteTextsPage`): every line each language translates,
+English beside one language, with where the code names it and what every other
+language says — to be checked there, and changed with a release.
 
 **Project content** is the database's. Visitors are served from it and from
 nothing else: a category name is its `name` and `name_translations`, what a
@@ -145,8 +148,8 @@ guidelines", "Copyright", "Contact" — and is application text:
 `lang/{locale}/ui.php` `page_titles`, translated once in the repository into
 every installed language, beside the links that lead to the pages
 (`ui.nav`). A project neither edits nor translates it: the Project Settings
-form has no title field, and Translation Center and Languages neither list nor
-count one.
+form has no title field, and Translation Center shows it read only, among the
+site texts, as it shows every line of the application's text.
 
 What a page says is the project's. Its content is Markdown — headings, lists,
 links, tables — shown with any HTML stripped (`PageMarkdown`), so a

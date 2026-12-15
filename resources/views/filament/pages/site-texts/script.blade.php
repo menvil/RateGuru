@@ -1,0 +1,204 @@
+{{--
+    The browser's half of Translation Center's site texts: the lines of the
+    target language as the server drew them, the filters and the URL.
+
+    Filtering never asks the server: the search and the area run over the
+    lines already on the page and are kept in the URL with replaceState. A
+    link with ?key= shows that line, loosening the filters if they would hide
+    it. Opening a line's context asks the server for that line alone; choosing
+    another target language is the one thing that re-renders the page. Nothing
+    here writes a text: they come with a release.
+
+    Registered once, before Alpine starts; a re-render keeps the registration.
+--}}
+<script>
+    (() => {
+        const register = () => window.Alpine.data('rgAdminSiteTexts', (config) => ({
+            locale: config.locale,
+            texts: {},
+            order: [],
+            query: '',
+            area: '',
+            linked: null,
+            context: null,
+            // Counts the openings of the drawer asked for, so only the latest one's answer is shown.
+            contextAsked: 0,
+            // The drawer's own search among the other languages.
+            others: '',
+            switching: false,
+
+            init() {
+                const wire = this.$wire
+                const dispatch = this.$dispatch
+
+                this.server = () => wire
+                this.notify = (name, detail) => dispatch(name, detail)
+
+                // What the search looks in: the key, then the English and the language's text as the row draws them.
+                for (const text of config.texts) {
+                    const shown = document.getElementById(text.dom)?.querySelectorAll('div.rg-admin-translation-row__source, .rg-admin-site-text__forms dd') ?? []
+
+                    this.texts[text.key] = { ...text, search: [text.key, ...[...shown].map((element) => element.textContent)].join(' ').toLowerCase() }
+                    this.order.push(text.key)
+                }
+
+                const params = new URLSearchParams(location.search)
+                const area = params.get('area') ?? ''
+
+                this.query = (params.get('q') ?? '').trim().slice(0, config.queryLimit)
+                this.area = config.areas.includes(area) ? area : ''
+
+                this.$watch('query', () => this.remember())
+                this.$watch('area', () => this.remember())
+                this.$nextTick(() => {
+                    this.remember()
+                    this.follow(params.get('key'))
+
+                    // A new target language was chosen: focus goes back to where it was chosen.
+                    if (window.rgAdminSiteTextsRefocus) {
+                        delete window.rgAdminSiteTextsRefocus
+                        document.getElementById('rg-admin-site-texts-target-trigger')?.focus()
+                    }
+                })
+            },
+
+            // Filters -------------------------------------------------------------
+
+            get needle() {
+                return this.query.trim().toLowerCase()
+            },
+            shows(key) {
+                const text = this.texts[key]
+
+                if (this.area !== '' && text.area !== this.area) {
+                    return false
+                }
+
+                return this.needle === '' || text.search.includes(this.needle)
+            },
+            get shown() {
+                return this.order.filter((key) => this.shows(key)).length
+            },
+            get resultText() {
+                return `${this.figure(this.shown)} of ${this.figure(this.order.length)} ${this.order.length === 1 ? 'text' : 'texts'}`
+            },
+            figure(number) {
+                return Number(number).toLocaleString('en-US')
+            },
+            clearFilters() {
+                this.query = ''
+                this.area = ''
+                this.$nextTick(() => document.getElementById('rg-admin-site-texts-search')?.focus())
+            },
+            remember() {
+                const url = new URL(location.href)
+                const query = this.query.trim()
+
+                query === '' ? url.searchParams.delete('q') : url.searchParams.set('q', query)
+                this.area === '' ? url.searchParams.delete('area') : url.searchParams.set('area', this.area)
+                // A link to one text is followed once, not again on every reload or language.
+                url.searchParams.delete('key')
+
+                // Livewire keeps what it needs in history.state; it stays as it is.
+                if (url.href !== location.href) {
+                    history.replaceState(history.state, '', url)
+                }
+            },
+
+            // A link to one text: shown, scrolled to, and its Context button focused.
+            follow(key) {
+                // Its own keys only: "constructor" is on every object.
+                if (! key || ! Object.hasOwn(this.texts, key)) {
+                    return
+                }
+
+                if (! this.shows(key)) {
+                    this.query = ''
+                    this.area = ''
+                }
+
+                this.linked = key
+                this.focusWhenShown(key)
+                setTimeout(() => this.linked === key && (this.linked = null), 4000)
+            },
+            // The page is still starting: the row appears once Alpine has applied the filters and lifted
+            // x-cloak, which is not before this runs, so focus waits for the row to be drawn.
+            focusWhenShown(key, frames = 30) {
+                const button = document.getElementById(this.texts[key].dom)?.querySelector('.rg-admin-translation-row__context')
+
+                if (button && button.getClientRects().length > 0) {
+                    button.closest('[role="row"]').scrollIntoView({ block: 'center' })
+                    button.focus({ preventScroll: true })
+
+                    return
+                }
+
+                if (frames > 0) {
+                    requestAnimationFrame(() => this.focusWhenShown(key, frames - 1))
+                }
+            },
+
+            // Context -------------------------------------------------------------
+
+            // Only the latest opening is shown: an answer to one asked before another, or before the
+            // drawer was closed, is dropped instead of opening the drawer again.
+            async openContext(key) {
+                const asked = ++this.contextAsked
+                const context = await this.server().context(key, this.locale).catch(() => null)
+
+                if (asked !== this.contextAsked) {
+                    return
+                }
+
+                if (! context) {
+                    this.toast('This text is not in the release any more. Reload the page to see the current texts.', 'error')
+
+                    return
+                }
+
+                this.others = ''
+                this.context = context
+            },
+            closeContext() {
+                this.contextAsked++
+                // After the drawer has let go of focus and handed it back.
+                this.$nextTick(() => this.context = null)
+            },
+            get otherLanguages() {
+                const needle = this.others.trim().toLowerCase()
+
+                if (! this.context) {
+                    return []
+                }
+
+                return needle === '' ? this.context.others : this.context.others.filter((other) => other.search.includes(needle))
+            },
+
+            // Target language -----------------------------------------------------
+
+            chooseTarget(code) {
+                if (code === this.locale || this.switching) {
+                    return
+                }
+
+                const from = this.locale
+
+                this.switching = true
+                window.rgAdminSiteTextsRefocus = true
+
+                // On success the server draws the new language and this component is replaced.
+                Promise.resolve(this.server().$set('locale', code)).catch(() => {
+                    this.server().$set('locale', from, false)
+                    this.switching = false
+                    delete window.rgAdminSiteTextsRefocus
+                    this.toast('The language was not switched: the server did not answer. Try again.', 'error')
+                })
+            },
+            toast(message, tone = 'success') {
+                this.notify('rg-admin-toast', { message, tone })
+            },
+        }))
+
+        window.Alpine ? register() : document.addEventListener('alpine:init', register)
+    })()
+</script>
