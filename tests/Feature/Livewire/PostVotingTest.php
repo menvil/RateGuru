@@ -159,7 +159,7 @@ it('refreshes matching post voting instances after another rail votes', function
 
     Livewire::test(PostVoting::class, ['postId' => $post->id, 'variant' => 'rail'])
         ->assertSee('1')
-        ->dispatch('post-voted', postId: $post->id)
+        ->dispatch('post-voted.'.$post->id, postId: $post->id)
         ->assertSee('1');
 });
 

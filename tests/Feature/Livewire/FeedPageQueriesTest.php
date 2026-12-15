@@ -1,0 +1,102 @@
+<?php
+
+use App\Models\Post;
+use App\Models\ProjectSettings;
+use App\Models\RatingGroup;
+use App\Models\RatingOption;
+use App\Models\User;
+use App\Support\Settings\ProjectSettingsManager;
+use Illuminate\Support\Facades\DB;
+
+/*
+ * What one page of the feed costs the database: the rating questions read
+ * once however many cards ask for them, no post read again for each card,
+ * nothing read for a feature that is off, and no query more for each card.
+ * A vote reaches only its own post's copies: the listeners each card's
+ * components declare are named for their post.
+ */
+
+beforeEach(function () {
+    foreach (['type', 'mood'] as $position => $key) {
+        RatingOption::factory()->count(3)->for(RatingGroup::factory()->create(['key' => $key, 'sort_order' => $position]), 'group')->create();
+    }
+});
+
+/** @return list<string> the SQL the feed's page ran, in order */
+function feedPageSql(?User $viewer, int $cards): array
+{
+    Post::factory()->count($cards - Post::query()->count())->published()->create();
+
+    if ($viewer !== null) {
+        test()->actingAs($viewer);
+    }
+
+    // Measured warm, as most pages are drawn: the menus' and the settings' caches filled by a page before.
+    test()->get('/')->assertOk();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    test()->get('/')->assertOk();
+    DB::disableQueryLog();
+
+    return array_map(fn (array $query): string => $query['query'], DB::getQueryLog());
+}
+
+/** @param  list<string>  $sql */
+function readsOf(array $sql, string $table): int
+{
+    return count(array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*\bfrom\W+'.$table.'\b/i', $query) === 1));
+}
+
+it('reads the rating questions once a page, however many cards and copies draw them', function (string $who) {
+    $viewer = match ($who) {
+        'guest' => null,
+        'member' => User::factory()->create(),
+        'moderator' => User::factory()->moderator()->create(),
+    };
+
+    $sql = feedPageSql($viewer, 12);
+
+    expect(readsOf($sql, 'rating_groups'))->toBe(1)
+        ->and(readsOf($sql, 'rating_options'))->toBe(1);
+})->with(['guest', 'member', 'moderator']);
+
+it('asks no more of the database for twelve cards than for one', function (string $who) {
+    $viewer = match ($who) {
+        'guest' => null,
+        'member' => User::factory()->create(),
+        'moderator' => User::factory()->moderator()->create(),
+    };
+
+    $one = count(feedPageSql($viewer, 1));
+    $twelve = count(feedPageSql($viewer, 12));
+
+    expect($twelve)->toBe($one);
+})->with(['guest', 'member', 'moderator']);
+
+it('reads no saved posts while saving posts is off, and reads them once while it is on', function () {
+    $member = User::factory()->create();
+
+    expect(readsOf(feedPageSql($member, 12), 'post_saves'))->toBe(0);
+
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'show_saved_posts' => true]])->save();
+    app(ProjectSettingsManager::class)->flush();
+
+    expect(readsOf(feedPageSql($member, 12), 'post_saves'))->toBeGreaterThan(0);
+});
+
+it('names each card\'s vote listeners for its own post, never the vote of any post', function () {
+    $posts = Post::factory()->count(2)->published()->create();
+
+    $html = html_entity_decode((string) test()->get('/')->assertOk()->getContent());
+
+    foreach ($posts as $post) {
+        expect($html)->toContain('"rating-voted.'.$post->id.'.type"')
+            ->toContain('"rating-voted.'.$post->id.'.mood"')
+            ->toContain('"post-voted.'.$post->id.'"');
+    }
+
+    expect($html)->not->toContain('"rating-voted"')
+        ->not->toContain('"post-voted"');
+});

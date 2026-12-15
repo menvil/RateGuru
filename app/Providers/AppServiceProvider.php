@@ -61,6 +61,7 @@ use App\Support\Import\PinnedImportHttpTransport;
 use App\Support\Observability\DomainLogger;
 use App\Support\Push\LinkPushSubscriptionsOnSignIn;
 use App\Support\Push\PushServiceHosts;
+use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\OpenAiStudioPostWriter;
 use App\Support\StudioAi\OpenAiStudioSampleReader;
@@ -125,6 +126,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(SiteLevels::class);
         // How rare each medal is, read once a request however many medals a page draws.
         $this->app->scoped(SiteMedals::class);
+        // The rating questions in use, read once a request however many cards draw them.
+        $this->app->scoped(RatingConfigurationManager::class);
         $this->app->scoped(ThemeManager::class);
         // Whether Analytics reads its own rows of the visits, decided once a request.
         $this->app->scoped(AnalyticsRollupGate::class);
