@@ -89,8 +89,9 @@ final class PluralForms
 
     /**
      * The numbers tried for a line: every number up to SAMPLE, which reaches
-     * each form of every rule, and every number its own conditions name —
-     * "{1000}" is chosen at 1000 alone — in order.
+     * each form of every rule, and every number its own conditions name with
+     * those either side of it — "{1000}" is chosen at 1000 alone, and an
+     * "[1000,*]" after it only from 1001 — in order.
      *
      * @param  list<string>  $forms
      * @return list<int>
@@ -101,7 +102,12 @@ final class PluralForms
 
         foreach ($forms as $form) {
             preg_match_all('/-?\d+/', self::condition($form), $named);
-            array_push($numbers, ...array_map(intval(...), $named[0]));
+
+            // Each number, and those either side of it: "[1000,*]" after "{1000}" first shows at 1001.
+            foreach (array_map(intval(...), $named[0]) as $number) {
+                // A count is never below zero.
+                array_push($numbers, ...array_filter([$number - 1, $number, $number + 1], fn (int $near): bool => $near >= 0));
+            }
         }
 
         $numbers = array_values(array_unique($numbers));

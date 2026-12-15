@@ -107,7 +107,9 @@ it('names the forms as Laravel chooses them: a condition first, then the rule, t
         // A form no number reaches says so.
         ->and($forms->names('en', 'a|b|c'))->toBe(['1', '0, 2, 3…', 'Never used'])
         // A form its condition gives a number past the usual ones is used, at that number.
-        ->and($forms->names('en', 'one|other|{1000} milestone'))->toBe(['1', '0, 2, 3…', '1000']);
+        ->and($forms->names('en', 'one|other|{1000} milestone'))->toBe(['1', '0, 2, 3…', '1000'])
+        // Conditions that overlap: the exact one wins at 1000, the interval from 1001 on.
+        ->and($forms->names('en', 'one|other|{1000} exact|[1000,*] large'))->toBe(['1', '0, 2, 3…', '1000', '1001']);
 });
 
 it('finds the files that write a key out whole, and none for a key the code puts together', function () {
