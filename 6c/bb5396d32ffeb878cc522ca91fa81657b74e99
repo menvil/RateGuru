@@ -1,0 +1,24 @@
+tests/Feature/Livewire/FeedPageQueriesTest.php
+  s_4b9dc6ab6b25d3::t_dae0aa63d5781f 8,87,104-148
+app/Support/Rating/RatingConfigurationManager.php
+  s_4b9dc6ab6b25d3::t_dae0aa63d5781f 46-47
+tests/Feature/Livewire/PostVotingTest.php
+  s_4b9dc6ab6b25d3::t_dae0aa63d5781f 155,157-168
+  s_4b9dc6ab6b25d3::t_d564321d5ba210 169-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6cbb5396d32ffeb878cc522ca91fa81657b74e99",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
