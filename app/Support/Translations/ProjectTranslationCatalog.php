@@ -767,11 +767,11 @@ final class ProjectTranslationCatalog
     /** @return list<ProjectTranslationUnit> */
     private function medalUnits(EngagementMedal $medal): array
     {
-        $tiers = $medal->type === EngagementMedal::TIERS ? ' {count} is the tier’s threshold, filled in for each tier: keep it.' : '';
+        $tiers = $medal->type === EngagementMedal::TIERS ? ' {count} is the tier’s threshold, filled in for each tier: keep it in every form. Where the words change with the number, give each form the language’s plural rules have, in their order, separated by |, each with {count} — never a number in words, as a form stands for many numbers: “Cast {count} vote|Cast {count} votes”. A language whose words do not change gives one form.' : '';
 
         return [
             $this->unit(ProjectContentSection::EngagementMedals, "engagement_medals:{$medal->id}:name", $medal->id, null, $medal->key, $medal->name, 'name', $medal->name, $medal->name_translations, 'The medal’s name on a member’s profile, in the notification that they earned it, and next to their nickname. Short: it sits beside a name.'),
-            $this->unit(ProjectContentSection::EngagementMedals, "engagement_medals:{$medal->id}:description", $medal->id, null, $medal->key, $medal->name, 'description', $medal->description, $medal->description_translations, 'What it takes to earn the medal, under its name on its page and in the showcase.'.$tiers),
+            $this->unit(ProjectContentSection::EngagementMedals, "engagement_medals:{$medal->id}:description", $medal->id, null, $medal->key, $medal->name, 'description', $medal->description, $medal->description_translations, 'What it takes to earn the medal, under its name on its page and in the showcase.'.$tiers, pluralForms: $medal->type === EngagementMedal::TIERS),
         ];
     }
 
@@ -892,6 +892,7 @@ final class ProjectTranslationCatalog
         mixed $translations,
         string $usage,
         array $location = [],
+        bool $pluralForms = false,
     ): ProjectTranslationUnit {
         [$maxLength, $multiline] = self::FIELDS[$section->value][$field];
 
@@ -909,6 +910,7 @@ final class ProjectTranslationCatalog
             $multiline,
             $usage,
             $location,
+            $pluralForms,
         );
     }
 

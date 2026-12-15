@@ -37,7 +37,7 @@
                 id="rg-admin-engagement-medal-description"
                 :value="$data['description']"
                 :limit="160"
-                :hint="$type === 'tiers' ? '{count} is the tier’s threshold: “Cast {count} votes” reads “Cast 50 votes” at Silver.' : 'What it takes to earn it, as the member reads it.'"
+                :hint="$type === 'tiers' ? '{count} is the tier’s threshold: “Cast {count} votes” reads “Cast 50 votes” at Silver. A | separates a form for each number: “Cast {count} vote|Cast {count} votes”.' : 'What it takes to earn it, as the member reads it.'"
                 :error="$errors->first('data.description') ?: null"
                 wire:model="data.description"
             />

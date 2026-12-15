@@ -168,7 +168,7 @@ dialog and lightbox 300 → toasts 400.
 - Colour inherits `currentColor`; navigation gray-600 (secondary), rows tertiary.
 - Navigation icons: `layout-grid` Dashboard · `image` Posts · `message-square` Comments · `flag` Reports ·
   `users` Users · `folder` Categories · `tag` Tags · `star` Rating groups · `globe` Languages · `languages`
-  Translation Center · `bot` Translation AI · `settings-2` Project settings · `hard-drive` Media diagnostics.
+  Translation Center · `book-a` Glossary · `bot` Translation AI · `settings-2` Project settings · `hard-drive` Media diagnostics.
 - No emoji in the interface. Country flags appear only next to language names.
 - Every icon-only control has a text label: `aria-label` and a tooltip. Decorative icons are `aria-hidden`.
 
@@ -192,7 +192,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
   | Engagement | Levels and XP · Medals · Streaks · Signals |
-  | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
+  | Localization | Languages · Translation Center (missing count, neutral) · Glossary · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
 
@@ -1917,6 +1917,19 @@ the breadcrumb:
   Notification, 20 Next to a nickname.
 - **Preview:** a bar a tier (or Would have it), members and their share, with what switching it on does.
 - **Access:** an active administrator's (`manage-engagement`).
+
+`TranslationGlossaryPage` (`/admin/translation-glossary`, `book-a`): the terms machine translations give a set form.
+
+- **Header band:** “Glossary” with Terms, For every language and Languages with their own.
+- **Add a term / Change a term (card):** Language (every language first, then each installed one), English term,
+  Required form, Note; Add term, or Save term and Cancel while changing one.
+- **Terms (TBL-01):** English term (opens it in the card), Language, Required form, Note, and Change and Remove;
+  filtered by language.
+- **Access:** an administrator who manages project settings (`manage-project-settings`).
+
+**Translation Center, creative names:** a medal's, a level's or a collection's name comes from AI translate in three
+versions; the first fills the field and the rest sit under it as Versions — pill buttons, the one in the field
+pressed — and one click puts another in the field as the AI suggestion.
 
 `EngagementStreaksPage` (`/admin/engagement/streaks`, `flame`): the streaks' rules, one draft saved from the top bar
 (`save-engagement-streaks`).

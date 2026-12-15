@@ -10449,6 +10449,79 @@
         margin-top: 2px;
     }
 
+    /* Glossary: the term's fields side by side where they fit, one under another on a phone. */
+    .rg-admin-glossary__form {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: var(--rg-admin-space-4);
+        align-items: start;
+    }
+
+    .rg-admin-glossary__actions {
+        display: flex;
+        grid-column: 1 / -1;
+        justify-content: flex-end;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-glossary__list-header {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-glossary__note {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    /* A creative name's versions from its last suggestion, under the field: the one in the field pressed. */
+    .rg-admin-translation-row__variants {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-1);
+    }
+
+    .rg-admin-translation-row__variants-label {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-translation-row__variant {
+        min-height: 28px;
+        padding: 2px var(--rg-admin-space-2);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-surface-card);
+        color: var(--rg-admin-text-strong);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        cursor: pointer;
+    }
+
+    .rg-admin-translation-row__variant:hover:not(:disabled) {
+        background: var(--rg-admin-surface-hover);
+    }
+
+    .rg-admin-translation-row__variant:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 1px;
+    }
+
+    .rg-admin-translation-row__variant[aria-pressed="true"] {
+        border-color: var(--rg-admin-status-info-border);
+        background: var(--rg-admin-status-info-bg);
+        color: var(--rg-admin-status-info-fg);
+    }
+
+    .rg-admin-translation-row__variant:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+
     /* An AI suggestion nobody has saved: the target cell takes the info tint under its info field. */
     .rg-admin-translation-row__target--generated {
         background: var(--rg-admin-status-info-cell);
@@ -10736,6 +10809,75 @@
             grid-template-columns: minmax(0, 1fr);
             gap: 2px;
         }
+    }
+
+    /*
+     * Translation Center's site texts (SiteTextsPage): the rows and drawer of its
+     * second list, read only. A line with a number shows its forms one under another,
+     * each named by the numbers that choose it; a :placeholder is set apart, and
+     * isolated so a right-to-left line keeps it whole.
+     */
+    .rg-admin-site-text__key {
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+        word-break: break-all;
+    }
+
+    .rg-admin-site-text__forms {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: 0;
+    }
+
+    .rg-admin-site-text__form {
+        display: grid;
+        grid-template-columns: minmax(72px, max-content) minmax(0, 1fr);
+        align-items: baseline;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-site-text__form dt {
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        font-variant-numeric: tabular-nums;
+        color: var(--rg-admin-text-tertiary);
+        white-space: nowrap;
+    }
+
+    .rg-admin-site-text__form dd {
+        min-width: 0;
+        margin: 0;
+    }
+
+    .rg-admin-site-text__placeholder {
+        font-family: var(--rg-admin-font-mono);
+        font-size: 0.92em;
+        color: var(--rg-admin-blue-900);
+    }
+
+    .rg-admin-site-text__usages {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: var(--rg-admin-space-2) 0 0;
+        padding: 0;
+        list-style: none;
+        font-family: var(--rg-admin-font-mono);
+        font-size: var(--rg-admin-text-micro);
+        line-height: var(--rg-admin-leading-micro);
+        color: var(--rg-admin-text-secondary);
+        word-break: break-all;
+    }
+
+    .rg-admin-site-text__others-search {
+        margin-bottom: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-site-text__others {
+        max-height: 420px;
+        overflow-y: auto;
     }
 
     /* Translation AI screen (TranslationAiPage): provider health, usage, failures, calls, generations, configuration */

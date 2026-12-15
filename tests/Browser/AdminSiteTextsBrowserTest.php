@@ -1,0 +1,206 @@
+<?php
+
+use App\Filament\Pages\SiteTextsPage;
+use App\Models\ProjectSettings;
+use App\Models\User;
+use App\Support\Translations\SiteTextCatalog;
+
+/*
+ * Translation Center's site texts in a real browser: the Admin v2 layout at
+ * each width, the tabs between its two lists, the filters that never ask the
+ * server, a link to one line, the context drawer with every other language,
+ * and a language read right to left — measured from the page the browser
+ * built.
+ */
+
+beforeEach(function () {
+    ProjectSettings::factory()->create();
+    $this->actingAs(User::factory()->admin()->create());
+});
+
+/** What the site texts screen shows right now. */
+function siteTextsScreen(mixed $page): array
+{
+    return $page->script(<<<'JS'
+        (() => {
+            const visible = (el) => !! el && getComputedStyle(el).display !== 'none' && el.getBoundingClientRect().width > 0
+
+            return {
+                rows: [...document.querySelectorAll('[role="table"] [role="row"][data-key]')].filter((row) => visible(row)).map((row) => row.dataset.key),
+                count: document.querySelector('.rg-admin-toolbar__count')?.textContent.trim() ?? null,
+                search: location.search,
+                drawer: visible(document.querySelector('.rg-admin-drawer')),
+                overflow: document.documentElement.scrollWidth > window.innerWidth,
+            }
+        })()
+    JS);
+}
+
+it('draws the site texts in Admin v2, Translation Center still current, its tabs linking the two lists', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
+
+    expect($page->script(<<<'JS'
+        (() => ({
+            active: document.querySelector('#rg-admin-sidebar a[aria-current="page"] .rg-admin-nav-item__label')?.textContent.trim(),
+            tabs: [...document.querySelectorAll('.rg-admin-tabs .rg-admin-tab')].map((tab) => [tab.firstChild.textContent.trim(), tab.getAttribute('aria-current')]),
+            columns: getComputedStyle(document.querySelector('.rg-admin-translation-row:not(.rg-admin-translation-row--head)')).gridTemplateColumns.split(' ').length,
+            filament: document.querySelectorAll('.fi-ta, .fi-ta-ctn, .fi-section, .fi-header-heading, .fi-modal').length,
+            fields: document.querySelectorAll('[role="table"] input, [role="table"] textarea').length,
+        }))()
+    JS))->toMatchArray([
+        'active' => 'Translation Center',
+        'tabs' => [['Project content', null], ['Site texts', 'page']],
+        'columns' => 3,
+        'filament' => 0,
+        'fields' => 0,
+    ]);
+
+    expect(siteTextsScreen($page))->toMatchArray([
+        'count' => number_format(app(SiteTextCatalog::class)->count()).' of '.number_format(app(SiteTextCatalog::class)->count()).' texts',
+        'overflow' => false,
+    ]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('keeps the text, the English and the language in that order at every width, without the page scrolling sideways', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'uk'], false), 1440, 900);
+
+    foreach (['wide' => [1440, 3], 'rail' => [1024, 3], 'phone' => [390, 1]] as [$width, $columns]) {
+        resizeAndSettle($page, $width, 900);
+
+        expect($page->script(<<<'JS'
+            (() => ({
+                columns: getComputedStyle(document.querySelector('[data-key="ui.voting.votes_count"]')).gridTemplateColumns.split(' ').length,
+                overflow: document.documentElement.scrollWidth > window.innerWidth,
+                forms: [...document.querySelectorAll('[data-key="ui.voting.votes_count"] .rg-admin-site-text__form')].every((form) => form.getBoundingClientRect().width > 0),
+            }))()
+        JS))->toBe(['columns' => $columns, 'overflow' => false, 'forms' => true]);
+    }
+});
+
+it('filters in the browser, by search and by area, keeping both in the URL and asking the server nothing', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
+
+    $page->script('window.rgRequests = 0; Livewire.hook("request", () => { window.rgRequests++ })');
+    $page->type('#rg-admin-site-texts-search', 'votes_count');
+
+    waitForScript($page, "document.querySelector('.rg-admin-toolbar__count').textContent.trim().startsWith('1 of')", true);
+
+    expect(siteTextsScreen($page))->toMatchArray(['rows' => ['ui.voting.votes_count'], 'search' => '?locale=bg&q=votes_count'])
+        ->and($page->script('window.rgRequests'))->toBe(0);
+
+    $page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].query = ''");
+    $page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].area = 'mail'");
+
+    waitForScript($page, 'location.search', '?locale=bg&area=mail');
+    // The rows are drawn again after the URL is written: wait for them, not for the URL.
+    waitForScript($page, "[...document.querySelectorAll('[role=\"table\"] [role=\"row\"][data-key]')].filter((row) => getComputedStyle(row).display !== 'none').every((row) => row.dataset.key.startsWith('mail.'))", true);
+
+    $rows = siteTextsScreen($page)['rows'];
+
+    expect($rows)->not->toBeEmpty()
+        ->and(array_filter($rows, fn (string $key): bool => ! str_starts_with($key, 'mail.')))->toBe([])
+        ->and($page->script('window.rgRequests'))->toBe(0);
+});
+
+it('follows a link to one line, loosening the filters that would hide it', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'area' => 'mail', 'key' => 'ui.nav.hot'], false), 1440, 900);
+
+    expect(siteTextsScreen($page)['search'])->toBe('?locale=bg')
+        ->and($page->script("document.activeElement.closest('[data-key]')?.dataset.key"))->toBe('ui.nav.hot')
+        ->and($page->script("document.querySelector('[data-key=\"ui.nav.hot\"]').classList.contains('rg-admin-translation-row--linked')"))->toBeTrue();
+});
+
+it('opens a line\'s context with where it appears and every other language, searched in the drawer, each read its own way', function () {
+    $rtl = rightToLeftLocales()[0];
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
+
+    $page->click('[data-key="mail.verify.action"] .rg-admin-translation-row__context');
+
+    waitForScript($page, "document.querySelectorAll('.rg-admin-drawer .rg-admin-translation-context__other').length > 0", true);
+
+    $drawer = fn (): array => $page->script(sprintf(<<<'JS'
+        (() => ({
+            usages: [...document.querySelectorAll('.rg-admin-drawer .rg-admin-site-text__usages li')].map((li) => li.textContent.trim()),
+            others: [...document.querySelectorAll('.rg-admin-drawer .rg-admin-translation-context__other-translation')].map((other) => other.getAttribute('lang')),
+            rtl: document.querySelector('.rg-admin-drawer .rg-admin-translation-context__other-translation[lang="%s"]')?.getAttribute('dir') ?? null,
+        }))()
+    JS, $rtl));
+
+    $opened = $drawer();
+
+    expect($opened['usages'])->not->toBeEmpty()
+        ->and($opened['others'])->not->toContain('bg')->not->toContain('en')
+        ->and(count($opened['others']))->toBe(count(translatedLocales()) - 1)
+        ->and($opened['rtl'])->toBe('rtl');
+
+    $page->type('#rg-admin-site-texts-others-search', 'ukr');
+
+    waitForScript($page, "document.querySelectorAll('.rg-admin-drawer .rg-admin-translation-context__other').length === 1", true);
+
+    expect($drawer()['others'])->toBe(['uk'])
+        ->and(siteTextsScreen($page)['drawer'])->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('writes a right-to-left language right to left, each placeholder whole, inside a left-to-right screen', function () {
+    $rtl = rightToLeftLocales()[0];
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => $rtl], false), 1440, 900);
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const text = document.querySelector('[data-key="auth.throttle"] [role="cell"]:last-child .rg-admin-translation-row__source')
+            const placeholder = text.querySelector('.rg-admin-site-text__placeholder')
+
+            return {
+                screen: getComputedStyle(document.querySelector('.rg-admin-translation-center')).direction,
+                text: getComputedStyle(text).direction,
+                placeholder: placeholder.textContent,
+                isolated: getComputedStyle(placeholder).unicodeBidi,
+            }
+        })()
+    JS))->toBe(['screen' => 'ltr', 'text' => 'rtl', 'placeholder' => ':seconds', 'isolated' => 'isolate']);
+});
+
+it('drops the answer to a drawer opening that comes after the drawer was closed', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'q' => 'nav.hot'], false), 1440, 900);
+
+    // The answer is held back until the drawer has been opened and closed again.
+    $page->script(<<<'JS'
+        (() => {
+            // The screen's whole scope, as its own methods see it.
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            let release
+            const held = new Promise((resolve) => release = resolve)
+
+            data.server = () => ({ context: (key, locale) => held.then(() => wire.context(key, locale)) })
+            data.openContext('ui.nav.hot').then(() => window.rgAnswered = true)
+            data.closeContext()
+            release()
+        })()
+    JS);
+
+    waitForScript($page, 'window.rgAnswered === true', true);
+
+    expect($page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].context"))->toBeNull();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('switches the target language on the server, keeping it in the URL', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
+
+    $page->keys('#rg-admin-site-texts-target-trigger', 'Enter');
+    waitForScript($page, 'document.activeElement?.id', 'rg-admin-site-texts-target-search');
+    $page->typeSlowly('#rg-admin-site-texts-target-search', 'Ukrainian', 30);
+    waitForScript($page, "[...document.querySelectorAll('#rg-admin-site-texts-target-listbox [role=option]')].filter((option) => option.style.display !== 'none').map((option) => option.dataset.value).join()", 'uk');
+    $page->keys('#rg-admin-site-texts-target-search', 'Enter');
+
+    waitForScript($page, "new URLSearchParams(location.search).get('locale')", 'uk');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.voting.votes_count\"] [role=\"cell\"]:last-child dd')?.getAttribute('lang')", 'uk');
+
+    $page->assertNoJavaScriptErrors();
+});

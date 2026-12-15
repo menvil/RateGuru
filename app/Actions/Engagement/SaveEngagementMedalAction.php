@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Services\Media\MediaLifecycleService;
 use App\Support\Engagement\Conditions\ConditionRow;
 use App\Support\Engagement\Conditions\EngagementCondition;
+use App\Support\Text\Placeholders;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -55,6 +56,13 @@ final class SaveEngagementMedalAction
      */
     public function handle(User $admin, EngagementMedal $medal, array $data): EngagementMedal
     {
+        // A tier's description in forms, one for each number (SiteMedals::counted()), says the number in each: a form
+        // without it would show none for the thresholds it stands for — as a translation of it must (Placeholders).
+        if ($data['type'] === EngagementMedal::TIERS && str_contains((string) $data['description'], '|')
+            && Placeholders::lost(['{count}'], (string) $data['description'], pluralForms: true) !== []) {
+            throw ValidationException::withMessages(['data.description' => 'Each form, separated by |, says {count}: "Cast {count} vote|Cast {count} votes".']);
+        }
+
         $saved = DB::transaction(function () use ($admin, $medal, $data): EngagementMedal {
             $this->lockAdministrator($admin);
 
