@@ -142,7 +142,12 @@ it('reports who was shown it, kept out, joined and did it, the share who did it,
         'audience' => ['who' => 'everyone', 'countries' => []], 'tasks' => ['match' => 'all', 'rows' => [taskRow('vote.cast', 1, ['type' => 'joined'])]],
         'rewards' => [['type' => 'xp', 'xp' => 10]], 'prize' => 'A code', 'prizes' => 10,
     ]);
-    $members = User::factory()->count(12)->create();
+    // Members enough that, kept out by their id, some are and two are not, whatever ids the database gives.
+    $members = collect();
+
+    while ($members->reject(fn (User $member): bool => $challenge->keepsOut($member->id))->count() < 2 || ! $members->contains(fn (User $member): bool => $challenge->keepsOut($member->id))) {
+        $members->push(User::factory()->create());
+    }
 
     foreach ($members as $member) {
         app(OfferChallengesAction::class)->handle($member, CarbonImmutable::now());
