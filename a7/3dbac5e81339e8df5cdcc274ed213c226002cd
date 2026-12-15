@@ -1,0 +1,27 @@
+resources/views/filament/pages/site-texts/script.blade.php
+  s_7f3b20ddfe5511::t_14c7579e1c0ead 186
+tests/Browser/AdminSiteTextsBrowserTest.php
+  s_7f3b20ddfe5511::t_eef22f39130256 166,193-216
+app/Actions/Translations/DraftSiteTextTranslationAction.php
+  s_7f3b20ddfe5511::t_29a30f65496586 1-34,37,39-68,71-76,79-80,82-92,95-96,98-99,101-102,104-117
+app/Support/Translations/SiteTextTranslationRequestFactory.php
+  s_7f3b20ddfe5511::t_5f3c49e4034131 1-20,27-57,60-61,64-67,69-122,124-133
+tests/Feature/I18n/SiteTextAiDraftTest.php
+  s_7f3b20ddfe5511::t_1fcaad20636c0d 1-109,111-148
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a73dbac5e81339e8df5cdcc274ed213c226002cd",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
