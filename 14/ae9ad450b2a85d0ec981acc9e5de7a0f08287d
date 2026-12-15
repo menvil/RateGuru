@@ -1,0 +1,29 @@
+bootstrap/app.php
+  s_4b9dc6ab6b25d3::t_5e298bd0b72756 11,41-42
+tests/Feature/Http/ServerTimingTest.php
+  s_4b9dc6ab6b25d3::t_950228e2067a2f 1-22
+docs/architecture/content-studio-phase-0.md
+  s_4b9dc6ab6b25d3::t_db31909068ccee 941-945
+app/Http/Middleware/SendServerTiming.php
+  s_4b9dc6ab6b25d3::t_f38aeee1549df6 1-21,24-27,29-34
+  s_4b9dc6ab6b25d3::t_631aba5637034c 23,28
+  s_4b9dc6ab6b25d3::t_8c44afa5a47c4b 22
+docs/architecture/performance.md
+  s_4b9dc6ab6b25d3::t_a0357b7ffb0198 1-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "14ae9ad450b2a85d0ec981acc9e5de7a0f08287d",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
