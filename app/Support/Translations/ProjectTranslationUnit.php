@@ -31,6 +31,7 @@ final readonly class ProjectTranslationUnit
      * @param  array<string, mixed>  $translations  what each language stores, as stored — not necessarily text
      * @param  string  $usage  where a visitor meets the text, for whoever translates it
      * @param  array<string, int>  $location  what the content's own editor is opened at, where a record id alone does not say: a game round's or option's `set` and `round`, a result profile's `set`, a flow step's `flow` and `step`
+     * @param  bool  $pluralForms  whether a translation may give one form for each number, separated by `|` — a tiered medal's description: each form then keeps every placeholder
      */
     public function __construct(
         public string $id,
@@ -46,6 +47,7 @@ final readonly class ProjectTranslationUnit
         public bool $multiline,
         public string $usage,
         public array $location = [],
+        public bool $pluralForms = false,
     ) {}
 
     /** The game a text belongs to: the game's own title and description, or its content's game; none for anything else. */

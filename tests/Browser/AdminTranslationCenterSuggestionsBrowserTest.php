@@ -79,6 +79,33 @@ it('offers a creative name in versions under its field, and puts the one clicked
     expect($page->script("{$versions}.map((button) => button.getAttribute('aria-pressed'))"))->toBe(['false', 'true', 'false']);
 });
 
+it('says when a creative name was generated again once a version is picked after the field was edited', function () {
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->update(['status' => EngagementMedal::ACTIVE]);
+    $unit = "engagement_medals:{$medal->id}:name";
+    useScriptedTranslationProvider(new ScriptedTranslationProvider(
+        fn (TranslationBatchRequest $request): TranslationProviderResponse => scriptedTranslationResponse($request, array_map(
+            fn (TranslationItem $item): array => ['id' => $item->id, 'text' => 'Version '.substr($item->id, -1)],
+            $request->items,
+        )),
+    ));
+    $page = visitTranslationCenter('/admin/translation-center?section=engagement_medals', 1440, 900);
+    $versions = sprintf("[...document.querySelectorAll('[data-unit=\"%s\"] .rg-admin-translation-row__variant')]", $unit);
+    $note = sprintf("Alpine.\$data(document.querySelector('[data-unit=\"%s\"]').closest('[x-data]')).note('%s')", $unit, $unit);
+
+    suggestTranslationIn($page, $unit, 'Version 1');
+    $generated = $page->script($note);
+
+    // Typed over: an edit, its time let go; then a version picked, the suggestion it is again, with its time.
+    $page->script(sprintf("(() => { const field = document.querySelector('[data-unit=\"%s\"] input, [data-unit=\"%s\"] textarea'); field.value = 'Mine'; field.dispatchEvent(new Event('input', { bubbles: true })) })()", $unit, $unit));
+    eventually(fn () => expect(translationAiState($page, $unit)['value'])->toBe('Mine'));
+    $page->script("{$versions}[1].click()");
+
+    eventually(fn () => expect(translationAiState($page, $unit))->toMatchArray(['state' => ['AI suggestion · not saved'], 'value' => 'Version 2']));
+    expect($page->script($note))->toBe($generated)
+        ->and($generated)->toStartWith('Generated ')->not->toContain('just now');
+});
+
 // The screen -------------------------------------------------------------------------
 
 it('keeps a short note beside its badge, and wraps a long one under the badge, never under the count or the actions', function () {

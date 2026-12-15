@@ -20,7 +20,7 @@ use App\Support\TranslationEngine\Enums\TranslationDataClassification;
  */
 final class ProjectTranslationGenerationSnapshot
 {
-    /** @return array{id: string, source_locale: ?string, source_text: string, content_type: string, context: ?string, max_length: ?int, multiline: bool, placeholders: list<string>, existing_translations: array<string, string>} */
+    /** @return array{id: string, source_locale: ?string, source_text: string, content_type: string, context: ?string, max_length: ?int, multiline: bool, placeholders: list<string>, existing_translations: array<string, string>, plural_forms: bool} */
     public static function item(TranslationItem $item): array
     {
         return [
@@ -33,6 +33,7 @@ final class ProjectTranslationGenerationSnapshot
             'multiline' => $item->multiline,
             'placeholders' => $item->placeholders,
             'existing_translations' => $item->existingTranslations,
+            'plural_forms' => $item->pluralForms,
         ];
     }
 
@@ -67,6 +68,7 @@ final class ProjectTranslationGenerationSnapshot
             maxLength: is_int($snapshot['max_length'] ?? null) ? $snapshot['max_length'] : null,
             placeholders: is_array($snapshot['placeholders'] ?? null) ? $snapshot['placeholders'] : [],
             existingTranslations: is_array($snapshot['existing_translations'] ?? null) ? $snapshot['existing_translations'] : [],
+            pluralForms: ($snapshot['plural_forms'] ?? false) === true,
         );
     }
 }

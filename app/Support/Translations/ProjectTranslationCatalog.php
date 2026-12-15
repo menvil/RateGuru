@@ -771,7 +771,7 @@ final class ProjectTranslationCatalog
 
         return [
             $this->unit(ProjectContentSection::EngagementMedals, "engagement_medals:{$medal->id}:name", $medal->id, null, $medal->key, $medal->name, 'name', $medal->name, $medal->name_translations, 'The medal’s name on a member’s profile, in the notification that they earned it, and next to their nickname. Short: it sits beside a name.'),
-            $this->unit(ProjectContentSection::EngagementMedals, "engagement_medals:{$medal->id}:description", $medal->id, null, $medal->key, $medal->name, 'description', $medal->description, $medal->description_translations, 'What it takes to earn the medal, under its name on its page and in the showcase.'.$tiers),
+            $this->unit(ProjectContentSection::EngagementMedals, "engagement_medals:{$medal->id}:description", $medal->id, null, $medal->key, $medal->name, 'description', $medal->description, $medal->description_translations, 'What it takes to earn the medal, under its name on its page and in the showcase.'.$tiers, pluralForms: $medal->type === EngagementMedal::TIERS),
         ];
     }
 
@@ -892,6 +892,7 @@ final class ProjectTranslationCatalog
         mixed $translations,
         string $usage,
         array $location = [],
+        bool $pluralForms = false,
     ): ProjectTranslationUnit {
         [$maxLength, $multiline] = self::FIELDS[$section->value][$field];
 
@@ -909,6 +910,7 @@ final class ProjectTranslationCatalog
             $multiline,
             $usage,
             $location,
+            $pluralForms,
         );
     }
 

@@ -7,6 +7,8 @@ use App\Models\TranslationGlossaryTerm;
 use App\Models\User;
 use App\Support\TranslationEngine\Data\TranslationBatchRequest;
 use App\Support\Translations\TranslationGlossary;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 /*
@@ -141,4 +143,39 @@ it('is an administrator’s who manages the project’s translations', function 
     $this->actingAs(User::factory()->create());
 
     $this->get(TranslationGlossaryPage::getUrl())->assertForbidden();
+});
+
+it('keeps apart terms that differ only by an accent, or that read as one number, on every database', function () {
+    $admin = User::factory()->admin()->create();
+    $glossary = app(ManageTranslationGlossaryAction::class);
+
+    $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'Cafe', 'Cafe', null);
+    $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'Café', 'Café', null);
+    $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, '100', '100', null);
+    $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, '1e2', '1e2', null);
+
+    expect(TranslationGlossaryTerm::query()->orderBy('term')->pluck('term')->all())->toBe(['100', '1e2', 'Cafe', 'Café'])
+        // The same term in another case is still one.
+        ->and(fn () => $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'CAFÉ', 'Café', null))->toThrow(InvalidArgumentException::class);
+});
+
+it('keeps a term as long as the engine takes, its key longer in lower case', function () {
+    // "İ" in lower case is two characters: a term of a hundred makes a key of two hundred.
+    app(ManageTranslationGlossaryAction::class)->save(User::factory()->admin()->create(), null, TranslationGlossary::EVERY_LANGUAGE, str_repeat('İ', 100), 'I', null);
+
+    expect(mb_strlen(TranslationGlossaryTerm::query()->sole()->term_key))->toBe(200);
+});
+
+it('forgets the glossary machine translations read once a change commits, never before', function () {
+    [$target] = twoTranslatedLocales();
+    app(TranslationGlossary::class)->for($target, ['Guru']);
+
+    DB::transaction(function (): void {
+        TranslationGlossaryTerm::query()->create(['locale' => TranslationGlossary::EVERY_LANGUAGE, 'term' => 'Guru', 'form' => 'Guru']);
+
+        // Read meanwhile, it is the glossary as committed.
+        expect(Cache::has('translations.glossary'))->toBeTrue();
+    });
+
+    expect(Cache::has('translations.glossary'))->toBeFalse();
 });

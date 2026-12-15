@@ -338,9 +338,11 @@ mapped to itself (`RateGuru => RateGuru`) stays untranslated. Project content ta
 (`translation_glossary_terms`, Localization → Glossary): each term is for one language or for every language
 (`*`), a language's own over one for every language, and only the terms a request's English uses go along — as a
 word of its own, in any case (`TranslationGlossary`). A term is one a language whatever its case or however its
-accents were typed: kept composed (NFC) and compared by `term_key`, a plain unique index every engine keeps. A
-language reads no more terms than one request carries, a term moved to it counted as a new one, the glossary held
-while one is saved. Translation Center's suggestions, Generate missing and the context drawer all read it through
+accents were typed: kept composed (NFC) and compared by `term_key`, as text — "100" and "1e2" are two terms — under a
+unique index, byte for byte on MySQL and MariaDB so "cafe" and "café" stay two (`database-support.md`,
+"Engine-specific exceptions"). A language reads no more terms than one request carries, a term moved to it counted
+as a new one, one save at a time, a lock held from before the glossary is read until it commits; what machine
+translations read is forgotten once a change commits. Translation Center's suggestions, Generate missing and the context drawer all read it through
 `ProjectTranslationRequestFactory`.
 
 ### Data classification
@@ -479,8 +481,9 @@ provider:
 - Each text is normalized as Translation Center's save normalizes it (`UpdateProjectTranslationAction`: CRLF and CR
   to LF, outer whitespace trimmed, nothing inside touched) and then held to its item: not blank, within `maxLength`
   counted as code points (`mb_strlen`, as Translation Center counts), no line break when `multiline` is false, every
-  placeholder kept literally. A translation that breaks one is `constraint_violation`, not a success. There is no
-  automatic regeneration.
+  placeholder kept literally — in every form, for an item that may give one for each number separated by `|`
+  (`pluralForms`, a tiered medal's description; `Placeholders::lost()`, as Translation Center's save checks it). A
+  translation that breaks one is `constraint_violation`, not a success. There is no automatic regeneration.
 
 ## Partial failure
 

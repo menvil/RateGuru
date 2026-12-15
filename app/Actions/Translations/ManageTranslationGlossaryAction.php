@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\TranslationEngine\Data\TranslationBatchRequest;
 use App\Support\Translations\TranslationGlossary;
 use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
@@ -19,18 +20,24 @@ use InvalidArgumentException;
  */
 final class ManageTranslationGlossaryAction
 {
+    /** The lock one save of a term holds while it counts and writes. */
+    private const string WRITING = 'translations.glossary.writing';
+
     /** @throws InvalidArgumentException when the language has the term already */
     public function save(User $actor, ?int $id, string $locale, string $term, string $form, ?string $note): TranslationGlossaryTerm
     {
         Gate::forUser($actor)->authorize('manage-project-settings');
 
-        return DB::transaction(function () use ($id, $locale, $term, $form, $note): TranslationGlossaryTerm {
-            // The glossary's few hundred rows held while one is written: two saved at once are counted one after the
-            // other, so neither passes the most because the other was not there yet.
-            $rows = TranslationGlossaryTerm::query()->lockForUpdate()->get(['id', 'locale', 'term_key']);
+        // One save at a time, held before the glossary is read and until it commits: two saved at once are counted one
+        // after the other, so neither passes the most because the other was not there yet — a lock on rows there are
+        // would not hold back a row being added, nor anything while the glossary is empty.
+        return Cache::lock(self::WRITING, 10)->block(5, fn (): TranslationGlossaryTerm => DB::transaction(function () use ($id, $locale, $term, $form, $note): TranslationGlossaryTerm {
+            $rows = TranslationGlossaryTerm::query()->get(['id', 'locale', 'term_key']);
             $others = $rows->when($id !== null, fn ($all) => $all->where('id', '!=', $id));
+            $key = TranslationGlossaryTerm::keyOf($term);
 
-            if ($others->where('locale', $locale)->contains('term_key', TranslationGlossaryTerm::keyOf($term))) {
+            // Compared as text: "100" and "1e2" are two terms, never one number.
+            if ($others->where('locale', $locale)->contains(fn (TranslationGlossaryTerm $row): bool => $row->term_key === $key)) {
                 throw new InvalidArgumentException('This term is in the glossary already for that language.');
             }
 
@@ -51,7 +58,7 @@ final class ManageTranslationGlossaryAction
             }
 
             return $entry;
-        });
+        }));
     }
 
     /**

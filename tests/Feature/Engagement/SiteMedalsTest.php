@@ -5,6 +5,7 @@ use App\Actions\Engagement\ManageMedalsAction;
 use App\Actions\Engagement\TellMedalSummariesAction;
 use App\Actions\Translations\UpdateProjectTranslationAction;
 use App\Enums\EngagementSignal;
+use App\Exceptions\Translations\CannotSaveTranslationException;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Livewire\Account\GuruJourneyPage;
@@ -381,6 +382,21 @@ it('gives a tier’s description the form for its number, by the rules of the la
         ->and(SiteMedals::counted('Daj {count} glas|Daj {count} glasa|Daj {count} glasova', 3, 'cnr'))->toBe('Daj 3 glasa')
         ->and(SiteMedals::counted('Cast {count} vote | Cast {count} votes', 5, 'en'))->toBe('Cast 5 votes')
         ->and(SiteMedals::counted('Cast {count} votes', 10, 'en'))->toBe('Cast 10 votes');
+});
+
+it('refuses a translation of a tier’s description that leaves its threshold out of one of its forms', function () {
+    [$target] = twoTranslatedLocales();
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->forceFill(['type' => EngagementMedal::TIERS, 'status' => EngagementMedal::ACTIVE, 'description' => 'Cast {count} vote|Cast {count} votes'])->save();
+    $unit = "engagement_medals:{$medal->id}:description";
+    $save = fn (string $text) => app(UpdateProjectTranslationAction::class)->handle(User::factory()->admin()->create(), $unit, $target, $text);
+
+    // Its count of 2, 3 or 4 would show no number.
+    expect(fn () => $save('Отдайте {count} голос|Отдайте голоса|Отдайте {count} голосов'))->toThrow(CannotSaveTranslationException::class);
+
+    $save('Отдайте {count} голос|Отдайте {count} голоса|Отдайте {count} голосов');
+
+    expect($medal->fresh()->description_translations[$target])->toBe('Отдайте {count} голос|Отдайте {count} голоса|Отдайте {count} голосов');
 });
 
 it('reads an English description by English rules for a reader whose language has none', function () {

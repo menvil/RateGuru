@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\Translations\TranslationGlossary;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\DB;
 use Normalizer;
 
 /**
@@ -29,8 +30,9 @@ class TranslationGlossaryTerm extends Model
             $entry->term = self::composed(trim($entry->term));
             $entry->term_key = self::keyOf($entry->term);
         });
-        static::saved(fn () => TranslationGlossary::forget());
-        static::deleted(fn () => TranslationGlossary::forget());
+        // Once what changed it commits: a request reading the glossary meanwhile would keep it as it was before.
+        static::saved(fn () => DB::afterCommit(fn () => TranslationGlossary::forget()));
+        static::deleted(fn () => DB::afterCommit(fn () => TranslationGlossary::forget()));
     }
 
     /** A text in composed form (NFC): "é" one character, however it was typed. */

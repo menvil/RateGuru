@@ -255,6 +255,18 @@ it('holds every translation to its item\'s constraints', function (array $item, 
         ['sourceText' => 'Hello {name}, write to {contact_email}', 'placeholders' => ['{name}', '{contact_email}']],
         'Hallo {name}, schreiben Sie an {contact_email}', 'Hallo {name}, schreiben Sie an {contact_email}', null,
     ],
+    'a placeholder kept in every form' => [
+        ['sourceText' => 'Cast {count} vote|Cast {count} votes', 'placeholders' => ['{count}'], 'pluralForms' => true],
+        'Отдайте {count} голос|Отдайте {count} голоса|Отдайте {count} голосов', 'Отдайте {count} голос|Отдайте {count} голоса|Отдайте {count} голосов', null,
+    ],
+    'a placeholder lost in one form' => [
+        ['sourceText' => 'Cast {count} vote|Cast {count} votes', 'placeholders' => ['{count}'], 'pluralForms' => true],
+        'Отдайте {count} голос|Отдайте голоса|Отдайте {count} голосов', null, 'The translation lost {count}.',
+    ],
+    'a | in a text without forms, read whole' => [
+        ['sourceText' => 'Win {count} games', 'placeholders' => ['{count}']],
+        'Gagnez {count} parties | sans pause', 'Gagnez {count} parties | sans pause', null,
+    ],
 ]);
 
 it('reports every constraint a translation breaks', function () {

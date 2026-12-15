@@ -83,7 +83,7 @@
                     // other versions from its last suggestion, offered beside the field until the row is saved or reset.
                     this.units[unit.id] = {
                         ...unit, value: unit.stored, error: null, saving: 0, ai: false, generating: false, generatedAt: null, attempt: 0,
-                        persisted: false, bulk: null, bulkPending: false, bulkIssue: null, variants: [],
+                        persisted: false, bulk: null, bulkPending: false, bulkIssue: null, variants: [], variantsAt: null,
                     }
                     this.order.push(unit.id)
                 }
@@ -405,6 +405,7 @@
                 unit.persisted = false
                 unit.bulk = null
                 unit.variants = []
+                unit.variantsAt = null
                 unit.attempt++
             },
             // A draft that came from a background suggestion is let go on the server first, or a
@@ -512,6 +513,7 @@
                 unit.bulk = null
                 unit.bulkIssue = null
                 unit.variants = []
+                unit.variantsAt = null
             },
             // Save & next goes on to the next item the filters show, and the last one
             // simply saves. A row that leaves the view hands focus on the same way.
@@ -581,6 +583,8 @@
                 }
 
                 unit.variants = versions
+                // When they were made, kept with them: typing clears the field's, and a version picked after brings it back.
+                unit.variantsAt = result.generatedAt
                 unit.value = text
                 unit.ai = true
                 unit.generatedAt = result.generatedAt
@@ -600,6 +604,7 @@
 
                 unit.value = text
                 unit.ai = true
+                unit.generatedAt = unit.variantsAt
                 unit.error = null
                 unit.persisted = false
                 this.announce(`${text} in the field. Not saved.`)

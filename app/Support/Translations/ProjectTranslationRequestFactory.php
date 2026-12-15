@@ -97,6 +97,7 @@ final class ProjectTranslationRequestFactory
                 maxLength: $item->maxLength,
                 placeholders: $item->placeholders,
                 existingTranslations: $item->existingTranslations,
+                pluralForms: $item->pluralForms,
             );
         }
 
@@ -130,6 +131,7 @@ final class ProjectTranslationRequestFactory
             maxLength: $unit->maxLength,
             placeholders: $unit->placeholders(),
             existingTranslations: $this->existingTranslations($unit, $targetLocale),
+            pluralForms: $unit->pluralForms,
         );
     }
 
