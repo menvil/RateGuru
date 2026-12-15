@@ -40,6 +40,14 @@ final class CannotSuggestSiteTextChangeException extends DomainException
 
     public const REASON_AI_FAILED = 'ai_failed';
 
+    public const REASON_BATCHED = 'batched';
+
+    public const REASON_NOT_BATCHED = 'not_batched';
+
+    public const REASON_NOTHING_TO_BATCH = 'nothing_to_batch';
+
+    public const REASON_UNKNOWN_BATCH = 'unknown_batch';
+
     private const ABOUT_THE_TEXT = [self::REASON_EMPTY, self::REASON_TOO_LONG, self::REASON_PLACEHOLDERS, self::REASON_FORMS, self::REASON_UNCHANGED];
 
     private function __construct(string $message, public readonly string $reason)
@@ -115,6 +123,31 @@ final class CannotSuggestSiteTextChangeException extends DomainException
     public static function becauseThereIsNoReason(): self
     {
         return new self('Say why: the translator reads it.', self::REASON_NO_REASON);
+    }
+
+    public static function becauseItIsInABatch(int $batch): self
+    {
+        return new self("It is in batch #{$batch}, which may have been handed over already: take it out of the batch first.", self::REASON_BATCHED);
+    }
+
+    public static function becauseTheLineIsInABatch(int $batch): self
+    {
+        return new self("This line's accepted change is in batch #{$batch}: take it out of the batch before accepting another.", self::REASON_BATCHED);
+    }
+
+    public static function becauseItIsNotInABatch(): self
+    {
+        return new self('It is not in a batch. Reload the page to see where it stands.', self::REASON_NOT_BATCHED);
+    }
+
+    public static function becauseNothingWaitsForABatch(): self
+    {
+        return new self('No accepted change waits to be put in a batch.', self::REASON_NOTHING_TO_BATCH);
+    }
+
+    public static function becauseTheBatchIsUnknown(): self
+    {
+        return new self('This batch is not there any more. Reload the page to see the current ones.', self::REASON_UNKNOWN_BATCH);
     }
 
     /** The engine gave no draft; the message is the one Translation Center gives for the same failure. */

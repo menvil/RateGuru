@@ -28,6 +28,11 @@ translation or its English — with why (`site_text_suggestions`); an
 administrator decides on Translation Center's Suggestions page, accepting it as
 proposed or edited, or rejecting it with a reason the translator reads. An
 accepted change waits for a release; nothing the site reads changes until then.
+Accepted changes are put in a batch (`site_text_batches`) and the batch is
+downloaded as a `rateguru-translation-review/1` file — made from the database on
+every download and stored nowhere — for whoever makes the next release to apply
+to `lang/`; only `lang/` is committed, never the file. A change in a batch is
+taken out of it before it is taken back.
 A translator may start from the translation engine's draft of a line (AI
 translate, Suggest alternative): drafted form by form, as many forms as the
 language has, it is stored nowhere and becomes a suggestion only when sent.

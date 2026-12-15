@@ -31,6 +31,10 @@ use Illuminate\Support\Facades\Gate;
  * (SiteTextSuggestion::isOutdatedFor()) — one a release changed first is
  * closed as outdated — and only as a text the line could be
  * (SiteTextProposal).
+ *
+ * An accepted change put in a batch may have been handed over already, so
+ * while it is in one it is not taken back, nor closed by accepting another for
+ * its line: it is taken out of the batch first (BatchSiteTextSuggestionsAction).
  */
 final class DecideSiteTextSuggestionAction
 {
@@ -51,6 +55,12 @@ final class DecideSiteTextSuggestionAction
         $accepted = DB::transaction(function () use ($actor, $id, $edited): ?SiteTextSuggestion {
             [$suggestion, $line] = $this->lockedLine($id);
             $this->mustWait($suggestion);
+
+            $batched = $line->first(fn (SiteTextSuggestion $other): bool => $other->status === SiteTextSuggestionStatus::Accepted && $other->batch_id !== null);
+
+            if ($batched !== null) {
+                throw CannotSuggestSiteTextChangeException::becauseTheLineIsInABatch((int) $batched->batch_id);
+            }
 
             $english = $suggestion->kind === SiteTextSuggestionKind::English;
             $text = $this->catalog->find($suggestion->key, $english ? $this->anyTarget() : $suggestion->locale);
@@ -117,6 +127,10 @@ final class DecideSiteTextSuggestionAction
 
             if ($suggestion->status !== SiteTextSuggestionStatus::Accepted) {
                 throw CannotSuggestSiteTextChangeException::becauseItWasDecided();
+            }
+
+            if ($suggestion->batch_id !== null) {
+                throw CannotSuggestSiteTextChangeException::becauseItIsInABatch($suggestion->batch_id);
             }
 
             $suggestion->update(['status' => SiteTextSuggestionStatus::Open, 'accepted' => null, 'decided_by' => null, 'decided_at' => null]);

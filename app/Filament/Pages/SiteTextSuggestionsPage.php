@@ -2,31 +2,40 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Translations\BatchSiteTextSuggestionsAction;
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Filament\Support\ListPageNumber;
+use App\Models\SiteTextBatch;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
+use App\Queries\Translations\SiteTextBatchesQuery;
 use App\Queries\Translations\SiteTextSuggestionsQuery;
 use App\Support\Locale\LocaleManager;
+use App\Support\Translations\SiteTextBatchFile;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
+use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Url;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use UnitEnum;
 
 /**
  * Suggestions: the changes translators suggest to the site's own text, for an
  * administrator to decide. Waiting lists what is to be decided — accept as
  * proposed or edited, or reject with a reason the translator reads; Accepted
- * what waits for a release, with Undo accept; History what is closed. Each
- * tab can be narrowed to one language, English included.
+ * what waits for a release, with Undo accept, and puts it in a batch; Batches
+ * the batches made, each downloaded as the file the release is made from,
+ * again whenever it is needed, with what is in it — any of which can be taken
+ * out; History what is closed. Each tab can be narrowed to one language,
+ * English included.
  *
  * Nothing decided here changes the site: these lines come with a release.
  * Every decision is DecideSiteTextSuggestionAction's, on the suggestion read
@@ -35,7 +44,7 @@ use UnitEnum;
 final class SiteTextSuggestionsPage extends Page
 {
     /** The tabs, in order, and their labels. */
-    public const TABS = ['waiting' => 'Waiting', 'accepted' => 'Accepted', 'history' => 'History'];
+    public const TABS = ['waiting' => 'Waiting', 'accepted' => 'Accepted', 'batches' => 'Batches', 'history' => 'History'];
 
     protected string $view = 'filament.pages.site-text-suggestions';
 
@@ -59,6 +68,10 @@ final class SiteTextSuggestionsPage extends Page
     /** The language the list is narrowed to, `en` for the English; none for all. */
     #[Url(as: 'language', except: '')]
     public mixed $language = '';
+
+    /** The batch Accepted is narrowed to, from a batch's Show its changes; none for every accepted change. */
+    #[Url(as: 'batch', except: '')]
+    public mixed $batch = '';
 
     #[Url(as: 'page', except: 1)]
     public mixed $pageNumber = 1;
@@ -103,6 +116,11 @@ final class SiteTextSuggestionsPage extends Page
     {
         if (in_array($property, ['tab', 'language'], true)) {
             $this->pageNumber = 1;
+        }
+
+        // A batch narrows Accepted alone; another tab lets go of it.
+        if ($property === 'tab' && $this->tab !== 'accepted') {
+            $this->batch = '';
         }
 
         $this->normalize();
@@ -160,6 +178,68 @@ final class SiteTextSuggestionsPage extends Page
         $this->decide($id, fn (DecideSiteTextSuggestionAction $decide, User $actor) => $decide->reopen($actor, $id), 'It waits to be decided again, with any it had closed.');
     }
 
+    /** Puts every accepted change not in a batch yet — of the language on the page, when one is — in a new batch. */
+    public function makeBatch(): void
+    {
+        $actor = auth()->user();
+
+        try {
+            if (! $actor instanceof User) {
+                throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+            }
+
+            $batch = app(BatchSiteTextSuggestionsAction::class)->create($actor, (string) $this->language);
+        } catch (CannotSuggestSiteTextChangeException $exception) {
+            $this->dispatch('rg-admin-toast', message: $exception->getMessage(), tone: 'error');
+
+            return;
+        }
+
+        $this->tab = 'batches';
+        $this->batch = '';
+        $this->pageNumber = 1;
+        $this->dispatch('rg-admin-toast', message: "Batch #{$batch->id} made. Download it here and hand it to whoever makes the next release.", tone: 'success');
+    }
+
+    /** Takes an accepted change out of its batch: it waits for the next one, or can be taken back. */
+    public function takeOut(mixed $id): void
+    {
+        $actor = auth()->user();
+
+        try {
+            if (! $actor instanceof User) {
+                throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+            }
+
+            app(BatchSiteTextSuggestionsAction::class)->takeOut($actor, $id);
+        } catch (CannotSuggestSiteTextChangeException $exception) {
+            $this->dispatch('rg-admin-toast', message: $exception->getMessage(), tone: 'error');
+
+            return;
+        }
+
+        $this->dispatch('rg-admin-toast', message: 'Taken out of the batch. A file downloaded before still has it: download the batch again.', tone: 'success');
+    }
+
+    /** The batch as the file the release is made from, made now from what is in it. */
+    public function download(mixed $id): ?StreamedResponse
+    {
+        $batch = is_int($id) || (is_string($id) && ctype_digit($id)) ? SiteTextBatch::query()->find((int) $id) : null;
+
+        if ($batch === null) {
+            $this->dispatch('rg-admin-toast', message: CannotSuggestSiteTextChangeException::becauseTheBatchIsUnknown()->getMessage(), tone: 'error');
+
+            return null;
+        }
+
+        $file = app(SiteTextBatchFile::class);
+        $json = $file->json($batch);
+
+        return response()->streamDownload(function () use ($json): void {
+            echo $json;
+        }, $file->name($batch), ['Content-Type' => 'application/json; charset=UTF-8']);
+    }
+
     public function cancel(): void
     {
         $this->editing = null;
@@ -173,15 +253,20 @@ final class SiteTextSuggestionsPage extends Page
     protected function getViewData(): array
     {
         $query = app(SiteTextSuggestionsQuery::class);
+        $batches = app(SiteTextBatchesQuery::class);
         $language = (string) $this->language;
-        $counts = $query->counts($language);
+        $batch = $this->batch === '' ? null : (int) $this->batch;
+        $counts = [...$query->counts($language), 'batches' => $batches->count($language)];
         $catalog = app(SiteTextCatalog::class);
-        $paginator = $query->paginate((string) $this->tab, $language, (int) $this->pageNumber);
+        $list = fn (): LengthAwarePaginator => $this->tab === 'batches'
+            ? $batches->paginate($language, (int) $this->pageNumber)
+            : $query->paginate((string) $this->tab, $language, (int) $this->pageNumber, $this->tab === 'accepted' ? $batch : null);
+        $paginator = $list();
 
         // The last page emptied while earlier ones still have some: show the last one there is.
         if ($paginator->total() > 0 && $paginator->currentPage() > $paginator->lastPage()) {
             $this->pageNumber = $paginator->lastPage();
-            $paginator = $query->paginate((string) $this->tab, $language, $this->pageNumber);
+            $paginator = $list();
         }
 
         return [
@@ -195,7 +280,12 @@ final class SiteTextSuggestionsPage extends Page
             ])->values()->all(),
             'languages' => self::languageOptions(),
             'paginator' => $paginator,
-            'rows' => array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog), $paginator->items()),
+            'rows' => $this->tab === 'batches'
+                ? array_map(fn (SiteTextBatch $made): array => $this->batchRow($made, $language), $paginator->items())
+                : array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog), $paginator->items()),
+            // Accepted: how many wait to be put in a batch, and the batch narrowed to.
+            'unbatched' => $this->tab === 'accepted' ? $query->unbatchedCount($language) : 0,
+            'batch' => $batch,
         ];
     }
 
@@ -230,9 +320,30 @@ final class SiteTextSuggestionsPage extends Page
             'decider' => $suggestion->decider?->name,
             'when' => $suggestion->created_at->format('j M Y'),
             'decidedWhen' => $suggestion->decided_at?->format('j M Y'),
+            'batch' => $suggestion->batch_id,
             // Open, but a release changed the line since: accepting it closes it instead.
             'outdated' => $suggestion->status === SiteTextSuggestionStatus::Open && $suggestion->isOutdatedFor($text),
             'siteTextsUrl' => $english ? null : SiteTextsPage::getUrl(['locale' => $suggestion->locale, 'key' => $suggestion->key]),
+        ];
+    }
+
+    /**
+     * One batch as the Batches tab shows it: its number, who made it and when,
+     * how many changes it holds and in which languages.
+     *
+     * @return array<string, mixed>
+     */
+    private function batchRow(SiteTextBatch $batch, string $language): array
+    {
+        $locales = $batch->suggestions->countBy('locale')->sortKeys();
+
+        return [
+            'id' => $batch->id,
+            'by' => $batch->creator?->name,
+            'when' => $batch->created_at->format('j M Y'),
+            'changes' => $batch->suggestions->count(),
+            'languages' => $locales->map(fn (int $count, string $locale): string => "{$locale} {$count}")->values()->implode(' · '),
+            'showUrl' => self::getUrl(array_filter(['tab' => 'accepted', 'batch' => $batch->id, 'language' => $language === '' ? null : $language])),
         ];
     }
 
@@ -295,5 +406,6 @@ final class SiteTextSuggestionsPage extends Page
         $this->tab = is_string($this->tab) && array_key_exists($this->tab, self::TABS) ? $this->tab : 'waiting';
         $this->language = is_string($this->language) && in_array($this->language, array_column(self::languageOptions(), 'value'), true) ? $this->language : '';
         $this->pageNumber = ListPageNumber::from($this->pageNumber);
+        $this->batch = $this->tab === 'accepted' && (is_int($this->batch) || (is_string($this->batch) && ctype_digit($this->batch))) ? (string) $this->batch : '';
     }
 }

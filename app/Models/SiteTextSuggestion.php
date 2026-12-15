@@ -15,7 +15,9 @@ use Illuminate\Support\Carbon;
  * A change suggested to one line of the site's own text, and what became of
  * it (site_text_suggestions). Written only by the suggestion actions —
  * SuggestSiteTextChangeAction, and DecideSiteTextSuggestionAction's
- * withdraw and the administrator's accept, reject and Undo accept.
+ * withdraw and the administrator's accept, reject and Undo accept, and
+ * BatchSiteTextSuggestionsAction, which puts an accepted one in a batch and
+ * takes it out.
  *
  * @property int $id
  * @property string $locale
@@ -31,12 +33,14 @@ use Illuminate\Support\Carbon;
  * @property int|null $decided_by
  * @property Carbon|null $decided_at
  * @property string|null $accepted
+ * @property int|null $batch_id
  * @property string|null $reason
  * @property int|null $superseded_by
  * @property Carbon|null $closed_at
  * @property Carbon $created_at
  * @property-read User|null $author
  * @property-read User|null $decider
+ * @property-read SiteTextBatch|null $batch
  */
 class SiteTextSuggestion extends Model
 {
@@ -83,5 +87,11 @@ class SiteTextSuggestion extends Model
     public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /** @return BelongsTo<SiteTextBatch, $this> */
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(SiteTextBatch::class, 'batch_id');
     }
 }

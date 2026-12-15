@@ -78,10 +78,17 @@ final class SiteTextSuggestionsQuery implements StablePaginationBoundary
         return $byKey;
     }
 
-    /** One tab, a page at a time, newest first, narrowed to one language when one is named. */
-    public function paginate(string $tab, string $locale, int $page): LengthAwarePaginator
+    /** How many accepted changes wait to be put in a batch, in the language named or in all. */
+    public function unbatchedCount(string $locale = ''): int
+    {
+        return $this->narrowed('accepted', $locale)->whereNull('batch_id')->count();
+    }
+
+    /** One tab, a page at a time, newest first, narrowed to one language — and one batch — when one is named. */
+    public function paginate(string $tab, string $locale, int $page, ?int $batch = null): LengthAwarePaginator
     {
         return $this->narrowed($tab, $locale)
+            ->when($batch !== null, fn (Builder $query) => $query->where('batch_id', $batch))
             ->with(['author:id,name', 'decider:id,name'])
             // Suggestions made at the same moment keep their place across pages.
             ->orderByDesc('site_text_suggestions.created_at')

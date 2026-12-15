@@ -1,0 +1,40 @@
+<?php
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\Schema;
+
+/**
+ * Batches of accepted changes to the site's own text, handed to whoever makes
+ * the next release as a downloaded file — made again from these rows on every
+ * download, never stored. A batch is its number, who made it and when; the
+ * changes are the accepted suggestions put in it.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('site_text_batches', function (Blueprint $table) {
+            $table->id();
+
+            // Who made it. An account is never deleted, only made a tombstone, so the batch keeps naming it.
+            $table->foreignId('created_by')->index()->constrained('users')->restrictOnDelete();
+
+            $table->timestamps();
+        });
+
+        Schema::table('site_text_suggestions', function (Blueprint $table) {
+            // The batch an accepted suggestion was put in; none until it is, or once taken out.
+            $table->foreignId('batch_id')->nullable()->after('accepted')->index()->constrained('site_text_batches')->nullOnDelete();
+        });
+    }
+
+    public function down(): void
+    {
+        Schema::table('site_text_suggestions', function (Blueprint $table) {
+            $table->dropConstrainedForeignId('batch_id');
+        });
+
+        Schema::dropIfExists('site_text_batches');
+    }
+};

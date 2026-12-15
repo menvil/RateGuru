@@ -3,10 +3,13 @@
      * Suggestions (SiteTextSuggestionsPage): the tabs, then one card — the
      * language filter, the table and its pages. Each row says what the line
      * read, what is proposed and why, and who; Waiting decides, Accepted can
-     * be taken back, History says what became of each. Nothing decided here
-     * changes the site: these lines come with a release.
+     * be taken back or put in a batch, Batches lists the batches to download,
+     * History says what became of each. Nothing decided here changes the
+     * site: these lines come with a release.
      */
     $columns = '--rg-admin-table-columns: 120px minmax(220px, 1fr) minmax(300px, 1.6fr) minmax(180px, 1fr) 260px; --rg-admin-table-min-width: 1120px';
+    $batchColumns = '--rg-admin-table-columns: 140px minmax(200px, 1fr) minmax(240px, 1.4fr) 280px; --rg-admin-table-min-width: 900px';
+    $noun = $tab === 'batches' ? 'batch' : 'suggestion';
     $total = $paginator->total();
 @endphp
 
@@ -27,10 +30,50 @@
             <div class="rg-admin-toolbar">
                 <x-admin.ui.filter-dropdown label="Language" id="rg-admin-suggestions-language" :options="$languages" :value="$language" wire:model.live="language" />
                 {{-- Always present, so a screen reader hears the new count. --}}
-                <span class="rg-admin-toolbar__count" role="status">{{ number_format($total) }} {{ \Illuminate\Support\Str::plural('suggestion', $total) }}</span>
+                <span class="rg-admin-toolbar__count" role="status">{{ number_format($total) }} {{ \Illuminate\Support\Str::plural($noun, $total) }}</span>
+                @if ($tab === 'accepted' && $batch !== null)
+                    <span class="rg-admin-toolbar__count">In batch #{{ $batch }} · <a href="{{ \App\Filament\Pages\SiteTextSuggestionsPage::getUrl(array_filter(['tab' => 'accepted', 'language' => $language === '' ? null : $language])) }}" wire:click.prevent="$set('batch', '')" class="rg-admin-link rg-admin-link--quiet">Show every accepted change</a></span>
+                @endif
+                @if ($tab === 'accepted' && $unbatched > 0)
+                    <x-admin.ui.button size="sm" variant="primary" wire:click="makeBatch" wire:loading.attr="disabled" wire:target="makeBatch">
+                        Put {{ number_format($unbatched) }} in a batch
+                    </x-admin.ui.button>
+                @endif
             </div>
 
-            @if ($rows !== [])
+            @if ($rows !== [] && $tab === 'batches')
+                <div class="rg-admin-table__scroll">
+                    <div class="rg-admin-table__grid" role="table" aria-label="Batches" style="{{ $batchColumns }}">
+                        <div class="rg-admin-table__row rg-admin-table__row--head" role="row">
+                            <div class="rg-admin-table__cell" role="columnheader">Batch</div>
+                            <div class="rg-admin-table__cell" role="columnheader">Made</div>
+                            <div class="rg-admin-table__cell" role="columnheader">Changes</div>
+                            <div class="rg-admin-table__cell rg-admin-table__cell--end" role="columnheader">The file</div>
+                        </div>
+
+                        @foreach ($rows as $row)
+                            <div class="rg-admin-table__row" role="row" wire:key="batch-{{ $row['id'] }}" data-batch="{{ $row['id'] }}">
+                                <div class="rg-admin-table__cell" role="cell"><span class="rg-admin-site-text__key">#{{ $row['id'] }}</span></div>
+                                <div class="rg-admin-table__cell" role="cell">
+                                    <span>{{ $row['when'] }}</span>
+                                    <span class="rg-admin-table__meta">by {{ $row['by'] ?? 'an administrator' }}</span>
+                                </div>
+                                <div class="rg-admin-table__cell" role="cell">
+                                    <span>{{ number_format($row['changes']) }} {{ \Illuminate\Support\Str::plural('change', $row['changes']) }}</span>
+                                    <span class="rg-admin-table__meta">{{ $row['languages'] }}</span>
+                                    <a href="{{ $row['showUrl'] }}" class="rg-admin-link rg-admin-link--quiet">Show its changes<span class="rg-admin-sr-only">: batch #{{ $row['id'] }}</span></a>
+                                </div>
+                                <div class="rg-admin-table__cell rg-admin-table__cell--end" role="cell">
+                                    <x-admin.ui.button size="sm" variant="primary" icon="download" wire:click="download({{ $row['id'] }})">Download<span class="rg-admin-sr-only">: batch #{{ $row['id'] }}</span></x-admin.ui.button>
+                                    <span class="rg-admin-table__meta">Made again from the batch on every download</span>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+                </div>
+
+                <x-admin.ui.pagination :paginator="$paginator" noun="batches" note="newest first" action="goToPage" label="Batches pages" />
+            @elseif ($rows !== [])
                 <div class="rg-admin-table__scroll">
                     <div class="rg-admin-table__grid" role="table" aria-label="Suggestions" style="{{ $columns }}">
                         <div class="rg-admin-table__row rg-admin-table__row--head" role="row">
@@ -49,8 +92,8 @@
 
                 <x-admin.ui.pagination :paginator="$paginator" noun="suggestions" note="newest first" action="goToPage" label="Suggestions pages" />
             @else
-                <x-admin.ui.empty-state icon="check" tone="success" title="{{ ['waiting' => 'Nothing waiting', 'accepted' => 'Nothing waiting for a release', 'history' => 'Nothing decided yet'][$tab] }}">
-                    {{ ['waiting' => 'When a translator suggests a change to a site text, it waits here for you.', 'accepted' => 'Suggestions you accept wait here until a release brings them.', 'history' => 'Rejected, withdrawn and closed suggestions are kept here.'][$tab] }}
+                <x-admin.ui.empty-state icon="check" tone="success" title="{{ ['waiting' => 'Nothing waiting', 'accepted' => 'Nothing waiting for a release', 'batches' => 'No batch yet', 'history' => 'Nothing decided yet'][$tab] }}">
+                    {{ ['waiting' => 'When a translator suggests a change to a site text, it waits here for you.', 'accepted' => 'Suggestions you accept wait here until a release brings them.', 'batches' => 'Put accepted changes in a batch to download them as the file a release is made from.', 'history' => 'Rejected, withdrawn and closed suggestions are kept here.'][$tab] }}
                 </x-admin.ui.empty-state>
             @endif
         </div>

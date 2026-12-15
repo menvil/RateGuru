@@ -75,7 +75,13 @@
             @endif
         @elseif ($tab === 'accepted')
             <span class="rg-admin-table__meta">Accepted by {{ $row['decider'] ?? 'an administrator' }} · {{ $row['decidedWhen'] }}</span>
-            <x-admin.ui.button size="sm" wire:click="reopen({{ $row['id'] }})">Undo accept<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></x-admin.ui.button>
+            @if ($row['batch'] !== null)
+                {{-- Handed over, perhaps: taken out of the batch before anything else. --}}
+                <x-admin.ui.badge tone="info">In batch #{{ $row['batch'] }}</x-admin.ui.badge>
+                <x-admin.ui.button size="sm" wire:click="takeOut({{ $row['id'] }})">Take out of the batch<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></x-admin.ui.button>
+            @else
+                <x-admin.ui.button size="sm" wire:click="reopen({{ $row['id'] }})">Undo accept<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></x-admin.ui.button>
+            @endif
         @else
             <x-admin.ui.badge :tone="$status === \App\Enums\SiteTextSuggestionStatus::Rejected ? 'danger' : 'neutral'">{{ $status->label() }}</x-admin.ui.badge>
             @if ($row['reason'] !== null)

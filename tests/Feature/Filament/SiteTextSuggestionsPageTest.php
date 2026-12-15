@@ -5,8 +5,10 @@ use App\Enums\SiteTextSuggestionStatus;
 use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\SiteTextSuggestionsPage;
 use App\Models\ProjectSettings;
+use App\Models\SiteTextBatch;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
+use App\Support\Translations\SiteTextBatchFile;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
 use Livewire\Features\SupportTesting\Testable;
@@ -224,4 +226,63 @@ it('shows a translator, after a withdrawal, what of theirs the row shows now: an
         ->assertReturned(fn (array $answer): bool => $answer['withdrawn'] === true && array_column($answer['mine'], 'id') === [$rejected->id])
         ->call('context', 'ui.nav.hot', 'bg')
         ->assertReturned(fn (array $context): bool => $context['fingerprint'] === $text->fingerprint());
+});
+
+it('puts the accepted changes in a batch from Accepted, and lists it under Batches to download', function () {
+    $bg = waitingSuggestion(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Актуални']);
+    waitingSuggestion(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'x', 'locale' => 'uk']);
+
+    $page = suggestionsPage(['tab' => 'accepted', 'language' => 'bg']);
+
+    expect($page->html())->toContain('Put 1 in a batch');
+
+    $page->call('makeBatch')
+        ->assertSet('tab', 'batches')
+        ->assertDispatched('rg-admin-toast', tone: 'success');
+
+    $batch = SiteTextBatch::query()->sole();
+    $rows = suggestionsPage(['tab' => 'batches'])->viewData('rows');
+
+    expect($bg->fresh()->batch_id)->toBe($batch->id)
+        ->and(SiteTextSuggestion::query()->whereNull('batch_id')->count())->toBe(1)
+        ->and($rows)->toHaveCount(1)
+        ->and($rows[0])->toMatchArray(['id' => $batch->id, 'changes' => 1, 'languages' => 'bg 1'])
+        ->and(suggestionsPage(['tab' => 'accepted', 'batch' => (string) $batch->id])->viewData('rows'))->toHaveCount(1)
+        ->and(suggestionsPage(['tab' => 'accepted'])->viewData('rows'))->toHaveCount(2);
+});
+
+it('downloads a batch as the file the release is made from', function () {
+    waitingSuggestion(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Актуални']);
+    suggestionsPage(['tab' => 'accepted'])->call('makeBatch');
+    $batch = SiteTextBatch::query()->sole();
+
+    suggestionsPage(['tab' => 'batches'])
+        ->call('download', $batch->id)
+        ->assertFileDownloaded("rateguru-site-texts-batch-{$batch->id}.json", app(SiteTextBatchFile::class)->json($batch));
+
+    suggestionsPage(['tab' => 'batches'])->call('download', 'nope')->assertDispatched('rg-admin-toast', tone: 'error');
+});
+
+it('shows an accepted change in a batch as such, to take out of it before taking it back', function () {
+    $suggestion = waitingSuggestion(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Актуални']);
+    suggestionsPage(['tab' => 'accepted'])->call('makeBatch');
+    $batch = SiteTextBatch::query()->sole();
+
+    $page = suggestionsPage(['tab' => 'accepted']);
+
+    expect($page->html())->toContain("In batch #{$batch->id}")->toContain('Take out of the batch')->not->toContain('Undo accept')
+        ->and($page->html())->not->toContain('in a batch</button>');
+
+    $page->call('reopen', $suggestion->id)->assertDispatched('rg-admin-toast', tone: 'error');
+    $page->call('takeOut', $suggestion->id)->assertDispatched('rg-admin-toast', tone: 'success');
+
+    expect($suggestion->fresh()->batch_id)->toBeNull()
+        ->and(SiteTextBatch::query()->count())->toBe(0)
+        ->and(suggestionsPage(['tab' => 'accepted'])->html())->toContain('Undo accept')->toContain('Put 1 in a batch');
+});
+
+it('lets a batch narrow Accepted alone, and only a batch there is', function () {
+    expect(suggestionsPage(['tab' => 'waiting', 'batch' => '3'])->get('batch'))->toBe('')
+        ->and(suggestionsPage(['tab' => 'accepted', 'batch' => 'x'])->get('batch'))->toBe('')
+        ->and(suggestionsPage(['tab' => 'accepted', 'batch' => '3'])->set('tab', 'history')->get('batch'))->toBe('');
 });
