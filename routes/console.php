@@ -98,6 +98,11 @@ Schedule::command('engagement:record-anniversaries')->dailyAt('12:00')->withoutO
 // Engagement — told in one notice a member (docs/architecture/engagement.md, "On the site").
 Schedule::command('engagement:tell-medal-summaries')->everyTenMinutes()->withoutOverlapping(30)->runInBackground();
 
+// Streaks (docs/architecture/engagement.md, "Streaks"): the week's freezes each Monday, and the evening reminders, in
+// each member's own time, every quarter of an hour.
+Schedule::command('engagement:streaks --freezes')->dailyAt('00:05')->withoutOverlapping(60);
+Schedule::command('engagement:streaks')->everyFifteenMinutes()->withoutOverlapping(15);
+
 // What the tracker recorded (docs/architecture/traffic.md, "Retention"):
 // visits after traffic.retention_days.visits (400) with their conversions,
 // click details and postbacks after 90, spend figures and the block log after

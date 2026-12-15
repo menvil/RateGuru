@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Du har nått nivå :level',
     'medal_earned' => 'Du har fått en ny medalj',
     'medals_earned' => 'Nya medaljer: :count',
+    'streak_at_risk' => 'Din svit tar slut vid midnatt: gör något i dag för att behålla den. Dagar i rad: :days',
     'journey' => [
         'title' => 'Min gururesa',
         'description' => 'Din nivå och dina XP, och vad du har gjort på sajten.',
@@ -14,6 +15,20 @@ return [
         'top' => 'Du har nått den högsta nivån.',
         'active_days' => 'Aktiva dagar',
         'games_played' => 'Spelade spel',
+        'streak' => 'Svit',
+        'streak_days' => 'Dagar i rad: :count',
+        'streak_best' => 'Bästa: :count',
+        'streak_freezes' => 'Frysningar: :count',
+        'streak_hint' => 'En frysning håller din svit över en dag du missar.',
+        'streak_counts' => 'Det här räknas: :acts',
+        'streak_acts' => [
+            'vote' => 'röster',
+            'comment' => 'kommentarer',
+            'post' => 'inlägg',
+            'game' => 'färdigspelade spel',
+            'duel' => 'färdigspelade dueller',
+            'visit' => 'besök',
+        ],
     ],
     'medals' => [
         'title' => 'Medaljer',

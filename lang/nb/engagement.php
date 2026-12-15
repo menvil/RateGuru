@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Du har nådd nivå :level',
     'medal_earned' => 'Du har fått en ny medalje',
     'medals_earned' => 'Nye medaljer: :count',
+    'streak_at_risk' => 'Rekken din slutter ved midnatt: gjør noe i dag for å holde den. Dager på rad: :days',
     'journey' => [
         'title' => 'Min guru-reise',
         'description' => 'Nivået ditt og XP-en din, og hva du har gjort på nettstedet.',
@@ -14,6 +15,20 @@ return [
         'top' => 'Du har nådd det høyeste nivået.',
         'active_days' => 'Aktive dager',
         'games_played' => 'Spilte spill',
+        'streak' => 'Rekke',
+        'streak_days' => 'Dager på rad: :count',
+        'streak_best' => 'Beste: :count',
+        'streak_freezes' => 'Frysninger: :count',
+        'streak_hint' => 'En frysning holder rekken din over en dag du går glipp av.',
+        'streak_counts' => 'Dette teller: :acts',
+        'streak_acts' => [
+            'vote' => 'stemmer',
+            'comment' => 'kommentarer',
+            'post' => 'innlegg',
+            'game' => 'fullførte spill',
+            'duel' => 'fullførte dueller',
+            'visit' => 'besøk',
+        ],
     ],
     'medals' => [
         'title' => 'Medaljer',

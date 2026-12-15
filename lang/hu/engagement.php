@@ -6,6 +6,7 @@ return [
     'level_reached' => 'Elérted a(z) :level. szintet',
     'medal_earned' => 'Új érmet szereztél',
     'medals_earned' => 'Új érmek: :count',
+    'streak_at_risk' => 'A sorozatod éjfélkor véget ér: tegyél ma valamit, hogy megtartsd. Napok egymás után: :days',
     'journey' => [
         'title' => 'Utam guruvá',
         'description' => 'A szinted és az XP-d, és amit az oldalon csináltál.',
@@ -14,6 +15,20 @@ return [
         'top' => 'Elérted a legmagasabb szintet.',
         'active_days' => 'Aktív napok',
         'games_played' => 'Lejátszott játékok',
+        'streak' => 'Sorozat',
+        'streak_days' => 'Napok egymás után: :count',
+        'streak_best' => 'Legjobb: :count',
+        'streak_freezes' => 'Fagyasztások: :count',
+        'streak_hint' => 'Egy fagyasztás átviszi a sorozatodat egy kihagyott napon.',
+        'streak_counts' => 'Mi számít: :acts',
+        'streak_acts' => [
+            'vote' => 'szavazatok',
+            'comment' => 'hozzászólások',
+            'post' => 'bejegyzések',
+            'game' => 'befejezett játékok',
+            'duel' => 'befejezett párbajok',
+            'visit' => 'látogatások',
+        ],
     ],
     'medals' => [
         'title' => 'Érmek',

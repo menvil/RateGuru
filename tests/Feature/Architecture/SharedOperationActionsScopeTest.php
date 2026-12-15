@@ -159,7 +159,6 @@ it('keeps one operator-facing workflow per environment, with no target selector 
         'configure-tits-guru.yml',
         'coverage.yml',
         'deploy-staging.yml',
-        'label-review-bot-prs.yml',
         'prepare-production-host.yml',
         'prepare-staging-host.yml',
         'provision-tits-guru.yml',

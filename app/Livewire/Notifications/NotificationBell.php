@@ -6,6 +6,7 @@ use App\Actions\Engagement\TellMedalSummariesAction;
 use App\Notifications\LevelReachedNotification;
 use App\Notifications\MedalEarnedNotification;
 use App\Notifications\MedalsSummaryNotification;
+use App\Notifications\StreakAtRiskNotification;
 use App\Support\Engagement\EngagementOnSite;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
@@ -65,7 +66,7 @@ final class NotificationBell extends Component
      */
     private function shown(mixed $notices): mixed
     {
-        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->whereNotIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class]);
+        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->whereNotIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class, StreakAtRiskNotification::class]);
     }
 
     public function markAsRead(string $notificationId): void
