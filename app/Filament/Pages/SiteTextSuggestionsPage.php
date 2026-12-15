@@ -190,7 +190,8 @@ final class SiteTextSuggestionsPage extends Page
                 'label' => $label,
                 'count' => number_format($counts[$id]),
                 'href' => self::getUrl(array_filter(['tab' => $id === 'waiting' ? null : $id, 'language' => $language === '' ? null : $language])),
-                'attributes' => ['wire:click.prevent' => "\$set('tab', '{$id}')"],
+                // A tab is a real address: a click with a modifier key opens it in a new tab, as the browser does.
+                'attributes' => ['x-on:click' => "if (! (\$event.metaKey || \$event.ctrlKey || \$event.shiftKey || \$event.altKey)) { \$event.preventDefault(); \$wire.\$set('tab', '{$id}') }"],
             ])->values()->all(),
             'languages' => self::languageOptions(),
             'paginator' => $paginator,
