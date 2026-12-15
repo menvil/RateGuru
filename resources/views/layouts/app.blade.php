@@ -17,8 +17,12 @@
             <meta name="rg-presence" content="1">
         @endif
 
-        {{-- A section given its text inline, and the fallback, come back escaped; they are unescaped first, so the tab reads "Tom & Jerry", not "Tom &amp; Jerry". --}}
-        <title>{{ html_entity_decode(strip_tags($__env->yieldContent('title', $projectSettings->siteName())), ENT_QUOTES | ENT_HTML5) }}</title>
+        {{-- A Livewire page's ->title(), or a view's section; a section comes back escaped, so it is unescaped first and the tab reads "Tom & Jerry", not "Tom &amp; Jerry". Every title ends with the site's name (PageMeta). --}}
+        <title>{{ \App\Support\Seo\PageMeta::title(filled($title ?? null) ? (string) $title : html_entity_decode(strip_tags($__env->yieldContent('title')), ENT_QUOTES | ENT_HTML5), $projectSettings) }}</title>
+        {{-- A page's description given by its component or a section; a page that writes its own meta (a post's, a game's) gives neither. --}}
+        @if ($pageDescription = \App\Support\Seo\PageMeta::description(filled($metaDescription ?? null) ? (string) $metaDescription : html_entity_decode(strip_tags($__env->yieldContent('description')), ENT_QUOTES | ENT_HTML5)))
+            <meta name="description" content="{{ $pageDescription }}">
+        @endif
 
         @include('layouts.partials.favicons')
 

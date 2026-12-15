@@ -108,7 +108,7 @@ final class NotificationSettingsPage extends Component
                 ->values()->all(),
             'resting' => $subscription?->paused_until !== null && $subscription->paused_until->isAfter(CarbonImmutable::now()),
             'guest' => $user === null,
-        ])->layout('layouts.app', app(AppLayoutData::class)->toArray());
+        ])->layout('layouts.app', app(AppLayoutData::class)->toArray())->title(__('push.settings.title'));
     }
 
     private function rest(bool $resting): void

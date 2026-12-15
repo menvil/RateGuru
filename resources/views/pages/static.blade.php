@@ -1,6 +1,7 @@
 @extends('layouts.app')
 
 @section('title', $title)
+@section('description', __('seo.pages.'.$pageKey, ['site' => $siteName]))
 
 @section('content')
     <article

@@ -34,6 +34,7 @@ use App\Filament\Resources\Tags\Pages\ManageTags;
 use App\Filament\Resources\Tags\TagResource;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Http\Middleware\EnsureSessionGenerationIsCurrent;
+use App\Http\Middleware\SendRobotsTag;
 use App\Http\Middleware\SetAdminLocale;
 use App\Livewire\Admin\Sidebar;
 use App\Livewire\Admin\Topbar;
@@ -245,6 +246,8 @@ class AdminPanelProvider extends PanelProvider
                 SetAdminLocale::class,
                 DisableBladeIconComponents::class,
                 DispatchServingFilamentEvent::class,
+                // The admin is no search result (Indexing).
+                SendRobotsTag::class,
             ])
             ->authMiddleware([
                 Authenticate::class,

@@ -34,6 +34,20 @@ final class PostOpenGraph
         return Str::limit($description, 160, '');
     }
 
+    /**
+     * What a search result says of the post: its own description, or — where
+     * it has none — its title, so no two posts read the same; a share card
+     * shows the title beside the description already (description()).
+     */
+    public function searchDescription(Post $post): string
+    {
+        $title = $this->title($post);
+
+        return trim(strip_tags((string) $post->description)) !== '' || $title === ''
+            ? $this->description($post)
+            : Str::limit(__('seo.post.description', ['title' => $title, 'site' => $this->siteName()]), 160, '');
+    }
+
     public function siteName(): string
     {
         return $this->settings->current()->siteName();

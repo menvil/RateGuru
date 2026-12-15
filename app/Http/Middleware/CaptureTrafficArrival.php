@@ -235,6 +235,12 @@ final class CaptureTrafficArrival
         }
 
         $post = $request->route('post');
+
+        // A post its author deleted answers Gone: no view of it is counted.
+        if ($post instanceof Post && $post->trashed()) {
+            return [];
+        }
+
         $id = $post instanceof Post ? (int) $post->getKey() : (is_string($post) && preg_match('/^[1-9][0-9]{0,17}$/', $post) === 1 ? (int) $post : 0);
 
         return $id > 0 ? ['post' => $id] : [];

@@ -23,7 +23,7 @@
         <meta property="og:image:height" content="{{ $ogImage->height }}">
     @endif
     <meta property="og:image:alt" content="{{ $ogImage->alt }}">
-    <meta name="description" content="{{ $ogDescription }}">
+    <meta name="description" content="{{ $searchDescription }}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ $ogTitle }}">
     <meta name="twitter:description" content="{{ $ogDescription }}">

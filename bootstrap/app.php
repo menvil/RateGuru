@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureAccountIsNotTombstoned;
 use App\Http\Middleware\EnsureSessionGenerationIsCurrent;
 use App\Http\Middleware\ReceiveAppHandover;
 use App\Http\Middleware\RecordAccountReturn;
+use App\Http\Middleware\SendRobotsTag;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrackMemberVisit;
 use App\Support\Auth\TurnstileVerifier;
@@ -28,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
-        // What service workers tell the site about pushes, and the web manifest: no session, no cookie, no visit.
+        // What service workers tell the site about pushes, the web manifest and robots.txt: no session, no cookie, no visit.
         then: function (): void {
             Route::group([], __DIR__.'/../routes/push.php');
             Route::group([], __DIR__.'/../routes/manifest.php');
@@ -62,6 +63,8 @@ return Application::configure(basePath: dirname(__DIR__))
             CaptureTrafficArrival::class,
             // A new account coming back on another day is worth more for it.
             RecordAccountReturn::class,
+            // Which pages search engines leave out, by header, once the page has said (Indexing).
+            SendRobotsTag::class,
             // When a member was last seen: where their previous visit ended,
             // which the feed counts fresh posts in their language from.
             TrackMemberVisit::class,

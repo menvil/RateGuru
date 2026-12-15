@@ -556,3 +556,13 @@ it('fills whole an account credited to a click no browser has run, written witho
         ->credited_source_key->toBe($click->fresh()->source_key)
         ->credited_device->toBe(TrafficDevice::Mobile);
 });
+
+it('counts no view of a post its author deleted, whose page is Gone', function () {
+    recordTraffic(site: true);
+    $deleted = Post::factory()->authorDeleted()->create();
+    $deleted->delete();
+
+    $page = clickOn('/posts/'.$deleted->id)->assertStatus(410);
+
+    expect(printedArrival($page) ?? [])->not->toHaveKey('post');
+});
