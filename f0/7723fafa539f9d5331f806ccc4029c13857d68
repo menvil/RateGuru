@@ -1,0 +1,19 @@
+app/Support/Translations/SiteTextBatchFile.php
+  s_7f3b20ddfe5511::t_2bb6e8aa5d9b75 1-20,25-32,34-57,60-89,92-95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f07723fafa539f9d5331f806ccc4029c13857d68",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
