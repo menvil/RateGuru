@@ -372,7 +372,7 @@
                     const result = asked ? { ...answer, suggested: answer?.asked } : answer
 
                     if (! result?.suggested) {
-                        result?.field ? editing.error = result.error : this.toast(result?.error ?? 'The suggestion was not sent. Try again.', 'error')
+                        result?.field ? editing.error = result.error : this.toast(result?.error ?? `The ${editing.kind === 'question' ? 'question' : 'suggestion'} was not sent. Try again.`, 'error')
 
                         return
                     }
@@ -387,7 +387,7 @@
 
                     this.toast(asked ? 'Asked. The answer shows here once an administrator gives it.' : 'Sent. An administrator decides; nothing changes on the site until a release.')
                 } catch {
-                    this.toast('The suggestion was not sent: the server did not answer. Try again.', 'error')
+                    this.toast(`The ${editing.kind === 'question' ? 'question' : 'suggestion'} was not sent: the server did not answer. Try again.`, 'error')
                 } finally {
                     editing.saving = false
                 }
@@ -461,7 +461,8 @@
                 this.savingNote = true
 
                 try {
-                    const result = await this.server().saveNote(context.key, this.noteDraft)
+                    // The note as the drawer opened on it, so one changed meanwhile by someone else is not overwritten.
+                    const result = await this.server().saveNote(context.key, this.noteDraft, context.note?.text ?? '')
 
                     if (! result?.saved) {
                         this.toast(result?.error ?? 'The note was not saved. Try again.', 'error')
@@ -470,7 +471,12 @@
                     }
 
                     context.note = result.note
-                    this.noteDraft = result.note?.text ?? ''
+
+                    // Another line's drawer opened meanwhile keeps its own draft.
+                    if (this.context === context) {
+                        this.noteDraft = result.note?.text ?? ''
+                    }
+
                     this.texts[context.key].lineNote = result.note?.text ?? null
                     this.toast(result.note ? 'Note saved. Every translator of this line sees it.' : 'Note taken away.')
                 } catch {

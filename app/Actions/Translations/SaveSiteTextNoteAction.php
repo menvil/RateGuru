@@ -7,6 +7,7 @@ use App\Filament\Pages\TranslationCenterPage;
 use App\Models\SiteTextNote;
 use App\Models\User;
 use App\Support\Translations\SiteTextCatalog;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -23,7 +24,11 @@ final class SaveSiteTextNoteAction
     public function __construct(private readonly SiteTextCatalog $catalog) {}
 
     /** @throws CannotSuggestSiteTextChangeException */
-    public function handle(User $actor, mixed $key, mixed $note): ?SiteTextNote
+    /**
+     * $was is the note as the writer saw it — "" for none — so one somebody
+     * else changed meanwhile is never overwritten unseen; null skips the check.
+     */
+    public function handle(User $actor, mixed $key, mixed $note, mixed $was = null): ?SiteTextNote
     {
         if (! Gate::forUser($actor)->allows('manage-project-settings')) {
             throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
@@ -41,12 +46,20 @@ final class SaveSiteTextNoteAction
             throw CannotSuggestSiteTextChangeException::becauseTheNoteIsTooLong(self::LIMIT);
         }
 
-        if ($note === '') {
-            SiteTextNote::query()->where('key', $text->key)->delete();
+        return DB::transaction(function () use ($actor, $text, $note, $was): ?SiteTextNote {
+            $now = SiteTextNote::query()->where('key', $text->key)->lockForUpdate()->first();
 
-            return null;
-        }
+            if (is_string($was) && ($now->note ?? '') !== trim(str_replace("\r\n", "\n", $was))) {
+                throw CannotSuggestSiteTextChangeException::becauseTheNoteChanged();
+            }
 
-        return SiteTextNote::query()->updateOrCreate(['key' => $text->key], ['note' => $note, 'updated_by' => $actor->id]);
+            if ($note === '') {
+                $now?->delete();
+
+                return null;
+            }
+
+            return SiteTextNote::query()->updateOrCreate(['key' => $text->key], ['note' => $note, 'updated_by' => $actor->id]);
+        });
     }
 }

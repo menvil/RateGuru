@@ -188,7 +188,7 @@ it('keeps a reason for rejecting that is too long in its field, with why', funct
         ->assertSet('rejecting', $suggestion->id);
 
     expect($suggestion->fresh()->status)->toBe(SiteTextSuggestionStatus::Open)
-        ->and(SiteTextSuggestionsPage::getNavigationBadgeTooltip())->toBe('Waiting for a decision');
+        ->and(SiteTextSuggestionsPage::getNavigationBadgeTooltip())->toBe('Waiting for a decision or an answer');
 });
 
 it('shows a translator their own latest suggestion of each kind in a line\'s row', function () {

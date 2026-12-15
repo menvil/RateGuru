@@ -31,9 +31,9 @@
         <div class="rg-admin-table__cell" role="cell">
             <x-admin.ui.badge tone="info">Question</x-admin.ui.badge>
             <p class="rg-admin-site-text__question">{{ $row['why'] }}</p>
-            <span class="rg-admin-table__meta" lang="{{ $row['locale'] }}" dir="{{ $row['direction'] }}">The line reads: {!! \App\Filament\Pages\SiteTextsPage::marked(str_replace('|', ' | ', $row['current'] === '' ? '—' : $row['current'])) !!}</span>
+            <span class="rg-admin-table__meta">The line reads: <span lang="{{ $row['locale'] }}" dir="{{ $row['direction'] }}">{!! \App\Filament\Pages\SiteTextsPage::marked(str_replace('|', ' | ', $row['current'] === '' ? '—' : $row['current'])) !!}</span></span>
             @if ($row['answer'] !== null)
-                <span class="rg-admin-table__meta">Answer: {{ $row['answer'] }}</span>
+                <span class="rg-admin-table__meta rg-admin-site-text__answer">Answer: {{ $row['answer'] }}</span>
             @endif
         </div>
     @else
@@ -64,10 +64,13 @@
             @if ($this->answering === $row['id'])
                 <div class="rg-admin-site-text__decision">
                     <x-admin.ui.textarea label="Answer (the translator reads this)" id="rg-admin-suggestion-answer-{{ $row['id'] }}" rows="3" :value="$answer" :limit="\App\Actions\Translations\AnswerSiteTextQuestionAction::LIMIT" wire:model="answer" x-init="$nextTick(() => $el.focus())" :error="$errors->first('answer')" />
-                    <x-admin.ui.checkbox label="Keep it as the line’s note, for every translator in every language" id="rg-admin-suggestion-note-{{ $row['id'] }}" :checked="$keepAsNote" wire:model="keepAsNote" />
+                    @if ($row['note'] !== null)
+                        <span class="rg-admin-table__meta rg-admin-site-text__answer">The line’s note now: {{ $row['note'] }}</span>
+                    @endif
+                    <x-admin.ui.checkbox :label="$row['note'] === null ? 'Keep it as the line’s note, for every translator in every language' : 'Replace the line’s note with it, for every translator in every language'" id="rg-admin-suggestion-note-{{ $row['id'] }}" :checked="$keepAsNote" wire:model="keepAsNote" />
                     <div class="rg-admin-site-text__decision-actions">
                         <x-admin.ui.button size="sm" variant="ghost" wire:click="cancel">Cancel</x-admin.ui.button>
-                        <x-admin.ui.button size="sm" variant="primary" wire:click="answerQuestion">Send answer</x-admin.ui.button>
+                        <x-admin.ui.button size="sm" variant="primary" wire:click="answerQuestion" wire:loading.attr="disabled" wire:target="answerQuestion">Send answer</x-admin.ui.button>
                     </div>
                 </div>
             @else

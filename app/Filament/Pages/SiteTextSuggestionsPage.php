@@ -12,9 +12,11 @@ use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Filament\Support\ListPageNumber;
 use App\Models\SiteTextBatch;
+use App\Models\SiteTextNote;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Queries\Translations\SiteTextBatchesQuery;
+use App\Queries\Translations\SiteTextNotesQuery;
 use App\Queries\Translations\SiteTextSuggestionsQuery;
 use App\Support\Locale\LocaleManager;
 use App\Support\Translations\SiteTextBatchFile;
@@ -43,7 +45,9 @@ use UnitEnum;
  *
  * Nothing decided here changes the site: these lines come with a release.
  * Every decision is DecideSiteTextSuggestionAction's, on the suggestion read
- * again under a lock.
+ * again under a lock; a question waits beside the changes and is answered
+ * (AnswerSiteTextQuestionAction), its answer kept as the line's note when
+ * asked to.
  */
 final class SiteTextSuggestionsPage extends Page
 {
@@ -115,7 +119,7 @@ final class SiteTextSuggestionsPage extends Page
 
     public static function getNavigationBadgeTooltip(): string
     {
-        return 'Waiting for a decision';
+        return 'Waiting for a decision or an answer';
     }
 
     public function mount(): void
@@ -150,6 +154,7 @@ final class SiteTextSuggestionsPage extends Page
 
     public function startEdit(mixed $id): void
     {
+        $this->answering = null;
         $suggestion = self::idOf($id) === null ? null : SiteTextSuggestion::query()->find(self::idOf($id));
         $this->rejecting = null;
         $this->editing = $suggestion?->status === SiteTextSuggestionStatus::Open ? $suggestion->id : null;
@@ -169,6 +174,7 @@ final class SiteTextSuggestionsPage extends Page
 
     public function startReject(mixed $id): void
     {
+        $this->answering = null;
         $this->editing = null;
         $this->rejecting = self::idOf($id);
         $this->reason = '';
@@ -285,6 +291,11 @@ final class SiteTextSuggestionsPage extends Page
     /** Answers the question being answered; the translator reads the answer in the line's row. */
     public function answerQuestion(): void
     {
+        // Sent twice — a second click while the first was on its way — the second finds nothing to answer.
+        if ($this->answering === null) {
+            return;
+        }
+
         $actor = auth()->user();
 
         try {
@@ -330,6 +341,7 @@ final class SiteTextSuggestionsPage extends Page
         $batch = $this->batch === '' ? null : (int) $this->batch;
         $counts = [...$query->counts($language), 'batches' => $batches->count($language)];
         $catalog = app(SiteTextCatalog::class);
+        $notes = $this->tab === 'waiting' ? app(SiteTextNotesQuery::class)->all() : [];
         $list = fn (): LengthAwarePaginator => $this->tab === 'batches'
             ? $batches->paginate($language, (int) $this->pageNumber)
             : $query->paginate((string) $this->tab, $language, (int) $this->pageNumber, $this->tab === 'accepted' ? $batch : null);
@@ -354,7 +366,7 @@ final class SiteTextSuggestionsPage extends Page
             'paginator' => $paginator,
             'rows' => $this->tab === 'batches'
                 ? array_map(fn (SiteTextBatch $made): array => $this->batchRow($made, $language), $paginator->items())
-                : array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog), $paginator->items()),
+                : array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog, $notes), $paginator->items()),
             // Accepted: how many wait to be put in a batch, and the batch narrowed to.
             'unbatched' => $this->tab === 'accepted' ? $query->unbatchedCount($language) : 0,
             'batch' => $batch,
@@ -367,7 +379,8 @@ final class SiteTextSuggestionsPage extends Page
      *
      * @return array<string, mixed>
      */
-    private static function row(SiteTextSuggestion $suggestion, SiteTextCatalog $catalog): array
+    /** @param  array<string, SiteTextNote>  $notes */
+    private static function row(SiteTextSuggestion $suggestion, SiteTextCatalog $catalog, array $notes = []): array
     {
         $english = $suggestion->kind === SiteTextSuggestionKind::English;
         $locales = app(LocaleManager::class);
@@ -388,6 +401,8 @@ final class SiteTextSuggestionsPage extends Page
             'fromAi' => $suggestion->from_ai,
             'question' => $suggestion->kind === SiteTextSuggestionKind::Question,
             'answer' => $suggestion->answer,
+            // A question's line's note, which keeping the answer as the note replaces.
+            'note' => $suggestion->kind === SiteTextSuggestionKind::Question ? ($notes[$suggestion->key]->note ?? null) : null,
             'reason' => $suggestion->reason,
             'status' => $suggestion->status,
             'author' => $suggestion->author?->name,

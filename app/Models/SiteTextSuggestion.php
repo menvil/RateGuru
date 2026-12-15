@@ -14,7 +14,8 @@ use Illuminate\Support\Carbon;
 /**
  * A change suggested to one line of the site's own text, and what became of
  * it (site_text_suggestions). Written only by the suggestion actions —
- * SuggestSiteTextChangeAction, and DecideSiteTextSuggestionAction's
+ * SuggestSiteTextChangeAction and AskAboutSiteTextAction,
+ * AnswerSiteTextQuestionAction, and DecideSiteTextSuggestionAction's
  * withdraw and the administrator's accept, reject and Undo accept;
  * BatchSiteTextSuggestionsAction, which puts an accepted one in a batch and
  * takes it out; SettleSiteTextSuggestionsAction, which marks one on the site;
@@ -37,6 +38,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $accepted
  * @property int|null $batch_id
  * @property string|null $reason
+ * @property string|null $answer
  * @property int|null $superseded_by
  * @property Carbon|null $closed_at
  * @property Carbon $created_at

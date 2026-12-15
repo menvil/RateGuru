@@ -18,7 +18,7 @@
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-suggestions-title" class="rg-admin-page-header__title">Suggestions</h1>
             <p class="rg-admin-page-header__description">
-                Changes translators suggest to the site’s own texts. Accepted ones wait for a release; until then the site says what it said.
+                Changes translators suggest to the site’s own texts, and their questions about them. Accepted changes wait for a release; until then the site says what it said.
             </p>
         </div>
     </section>
@@ -79,7 +79,7 @@
                         <div class="rg-admin-table__row rg-admin-table__row--head" role="row">
                             <div class="rg-admin-table__cell" role="columnheader">Language</div>
                             <div class="rg-admin-table__cell" role="columnheader">Text</div>
-                            <div class="rg-admin-table__cell" role="columnheader">Now → suggested</div>
+                            <div class="rg-admin-table__cell" role="columnheader">Now → suggested, or the question</div>
                             <div class="rg-admin-table__cell" role="columnheader">Why · by</div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--end" role="columnheader">{{ $tab === 'history' ? 'What became of it' : 'Decide' }}</div>
                         </div>

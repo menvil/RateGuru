@@ -23,7 +23,7 @@ return new class extends Migration
             // The language changed, `en` for the English itself, and the line's key as __() takes it.
             $table->string('locale', 35);
             $table->string('key', 191);
-            // translation | english (SiteTextSuggestionKind).
+            // translation | english | question (SiteTextSuggestionKind).
             $table->string('kind', 20);
 
             // What the line read when it was suggested — and, for a translation, the English it

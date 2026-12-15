@@ -20,7 +20,9 @@ only, under Site texts, so a language's lines can be checked where they are
 used — each line marked checked on the English and the text it has, and
 shown as changed since once a release changes either. A translator may suggest
 a change to a line, its translation or its English; an administrator accepts or
-rejects it on the Suggestions page beside Site texts. An accepted change is an
+rejects it on the Suggestions page beside Site texts, where a translator's
+question about a line is answered too. A line's note for translators lives in
+the database, never in these files nor in a batch file. An accepted change is an
 input to a release, not a change: the lines still change only here, with a
 release.
 

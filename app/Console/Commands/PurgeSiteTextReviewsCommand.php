@@ -10,8 +10,8 @@ use Illuminate\Console\Command;
 
 /**
  * Deletes the suggested changes to the site's own text that closed more than
- * RETENTION_MONTHS ago — on the site, rejected, withdrawn, outdated or
- * superseded — and then the batches left with nothing in them. A suggestion
+ * RETENTION_MONTHS ago — on the site, answered, rejected, withdrawn,
+ * outdated or superseded — and then the batches left with nothing in them. A suggestion
  * still waiting or accepted is never deleted, however old, nor one closed by
  * a change still accepted, which Undo accept opens again; nor is a check a
  * translator made (site_text_reviews), which says where a line stands now.

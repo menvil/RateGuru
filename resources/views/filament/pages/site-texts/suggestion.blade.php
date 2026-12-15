@@ -10,17 +10,20 @@
 <template x-for="mine in (editing?.key === {{ $key }} ? [] : texts[{{ $key }}].mine)" x-bind:key="mine.id">
     <div class="rg-admin-site-text__mine">
         <span class="rg-admin-site-text__mine-label" x-text="mine.note"></span>
-        <span x-bind:lang="mine.kind === 'english' ? 'en' : locale" x-bind:dir="mine.kind === 'english' ? 'ltr' : direction" x-text="mine.proposed"></span>
+        <span class="rg-admin-site-text__mine-text" x-bind:lang="mine.kind === 'translation' ? locale : 'en'" x-bind:dir="mine.kind === 'translation' ? direction : 'ltr'" x-text="mine.proposed"></span>
+        <template x-if="mine.answer">
+            <span class="rg-admin-site-text__mine-text" lang="en" dir="ltr" x-text="'Answer: ' + mine.answer"></span>
+        </template>
         <template x-if="mine.open">
             <div class="rg-admin-site-text__decision-actions">
-                <button type="button" class="rg-admin-button rg-admin-button--ghost rg-admin-button--sm" x-bind:disabled="withdrawing" x-on:click="withdraw({{ $key }}, mine.id)">Withdraw<span class="rg-admin-sr-only" x-text="(mine.kind === 'english' ? ': the English suggestion for ' : ': ') + {{ $key }}"></span></button>
+                <button type="button" class="rg-admin-button rg-admin-button--ghost rg-admin-button--sm" x-bind:disabled="withdrawing" x-on:click="withdraw({{ $key }}, mine.id)">Withdraw<span class="rg-admin-sr-only" x-text="({ english: ': the English suggestion for ', question: ': the question about ' }[mine.kind] ?? ': ') + {{ $key }}"></span></button>
             </div>
         </template>
     </div>
 </template>
 
 <template x-if="editing?.key === {{ $key }}">
-    <div class="rg-admin-site-text__editor" role="group" x-bind:aria-label="editing.kind === 'english' ? 'Suggest an English change' : 'Suggest a change'">
+    <div class="rg-admin-site-text__editor" role="group" x-bind:aria-label="{ english: 'Suggest an English change', question: 'Ask about this line' }[editing.kind] ?? 'Suggest a change'">
         <span class="rg-admin-site-text__mine-label" x-show="editing.kind !== 'question'" x-text="editing.kind === 'english' ? 'Your English' : 'Your ' + label"></span>
         <template x-for="(form, index) in (editing.kind === 'question' ? [] : editing.forms)" x-bind:key="index">
             <label class="rg-admin-site-text__decision">
@@ -31,7 +34,7 @@
         </template>
         <label class="rg-admin-site-text__decision">
             <span class="rg-admin-site-text__mine-label" x-text="editing.kind === 'question' ? 'Your question (an administrator answers it)' : 'Why (the administrator reads this)'"></span>
-            <textarea class="rg-admin-textarea rg-admin-textarea--compact" rows="2" maxlength="{{ \App\Actions\Translations\SuggestSiteTextChangeAction::WHY_LIMIT }}" x-model="editing.why" x-bind:aria-invalid="editing.kind === 'question' && editing.error ? 'true' : null" x-bind:aria-describedby="editing.kind === 'question' && editing.error ? '{{ $row['dom'] }}-suggestion-error' : null"></textarea>
+            <textarea class="rg-admin-textarea rg-admin-textarea--compact" rows="2" x-bind:maxlength="editing.kind === 'question' ? {{ \App\Actions\Translations\AskAboutSiteTextAction::LIMIT }} : {{ \App\Actions\Translations\SuggestSiteTextChangeAction::WHY_LIMIT }}" x-model="editing.why" x-bind:aria-invalid="editing.kind === 'question' && editing.error ? 'true' : null" x-bind:aria-describedby="editing.kind === 'question' && editing.error ? '{{ $row['dom'] }}-suggestion-error' : null"></textarea>
         </label>
         <p class="rg-admin-site-text__ai-note" id="{{ $row['dom'] }}-suggestion-ai" x-show="editing.ai" x-text="aiNote()"></p>
         <p class="rg-admin-translation-context__explainer" x-show="editing.kind === 'english'">An English change reaches every language: each is translated again and checked again once it comes with a release.</p>

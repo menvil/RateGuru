@@ -10276,6 +10276,13 @@
         color: var(--rg-admin-text-secondary);
     }
 
+    /* Waiting while another form is open, or while an AI draft is on its way. */
+    .rg-admin-translation-row__context:disabled,
+    .rg-admin-translation-row__context[aria-disabled='true'] {
+        color: var(--rg-admin-text-tertiary);
+        cursor: not-allowed;
+    }
+
     .rg-admin-translation-row__context:focus-visible,
     .rg-admin-translation-row__source:focus-visible,
     .rg-admin-translation-row__previous-text:focus-visible {
@@ -11115,7 +11122,11 @@
         margin-top: 3px;
     }
 
-    .rg-admin-site-text__question {
+    /* Questions, answers and notes keep the line breaks they were written with. */
+    .rg-admin-site-text__question,
+    .rg-admin-site-text__note,
+    .rg-admin-site-text__mine-text,
+    .rg-admin-site-text__answer {
         margin: 0;
         white-space: pre-line;
     }

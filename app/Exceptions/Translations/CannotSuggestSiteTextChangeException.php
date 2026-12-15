@@ -66,6 +66,8 @@ final class CannotSuggestSiteTextChangeException extends DomainException
 
     public const REASON_TOO_LONG_NOTE = 'note_too_long';
 
+    public const REASON_NOTE_CHANGED = 'note_changed';
+
     private const ABOUT_THE_TEXT = [self::REASON_EMPTY, self::REASON_TOO_LONG, self::REASON_PLACEHOLDERS, self::REASON_FORMS, self::REASON_UNCHANGED, self::REASON_NO_QUESTION, self::REASON_NO_ANSWER, self::REASON_TOO_LONG_NOTE];
 
     private function __construct(string $message, public readonly string $reason)
@@ -181,6 +183,11 @@ final class CannotSuggestSiteTextChangeException extends DomainException
     public static function becauseThereIsNoAnswer(int $limit): self
     {
         return new self("Write the answer, in under {$limit} characters.", self::REASON_NO_ANSWER);
+    }
+
+    public static function becauseTheNoteChanged(): self
+    {
+        return new self('Someone changed this note since you opened it. Open the line again to see it.', self::REASON_NOTE_CHANGED);
     }
 
     public static function becauseTheNoteIsTooLong(int $limit): self

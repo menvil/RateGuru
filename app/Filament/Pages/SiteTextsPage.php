@@ -226,7 +226,7 @@ final class SiteTextsPage extends Page
      * @return array{saved: true, note: ?array{text: string, by: ?string, when: string}}|array{saved: false, error: string}
      */
     #[Renderless]
-    public function saveNote(mixed $key = null, mixed $note = null): array
+    public function saveNote(mixed $key = null, mixed $note = null, mixed $was = null): array
     {
         $user = auth()->user();
 
@@ -235,7 +235,7 @@ final class SiteTextsPage extends Page
                 throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
             }
 
-            $saved = app(SaveSiteTextNoteAction::class)->handle($user, $key, $note);
+            $saved = app(SaveSiteTextNoteAction::class)->handle($user, $key, $note, is_string($was) ? $was : '');
         } catch (CannotSuggestSiteTextChangeException $exception) {
             return ['saved' => false, 'error' => $exception->getMessage()];
         }
@@ -476,19 +476,21 @@ final class SiteTextsPage extends Page
      * was proposed, whether it waits, was accepted — as accepted, which may be
      * an administrator's edit — or not, and why not.
      *
-     * @return array{id: int, kind: string, proposed: string, note: string, open: bool}
+     * @return array{id: int, kind: string, proposed: string, note: string, open: bool, answer?: ?string}
      */
     private static function mine(SiteTextSuggestion $suggestion): array
     {
         $english = $suggestion->kind === SiteTextSuggestionKind::English;
 
         if ($suggestion->kind === SiteTextSuggestionKind::Question) {
+            // The question first, then the answer under it once there is one.
             return [
                 'id' => $suggestion->id,
                 'kind' => $suggestion->kind->value,
                 'proposed' => (string) $suggestion->why,
+                'answer' => $suggestion->answer,
                 'open' => $suggestion->status === SiteTextSuggestionStatus::Open,
-                'note' => 'Your question · '.($suggestion->status === SiteTextSuggestionStatus::Answered ? 'answered: '.$suggestion->answer : 'waiting for an answer'),
+                'note' => 'Your question · '.($suggestion->status === SiteTextSuggestionStatus::Answered ? 'answered' : 'waiting for an answer'),
             ];
         }
 

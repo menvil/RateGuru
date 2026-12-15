@@ -2,6 +2,7 @@
 
 use App\Actions\Translations\AnswerSiteTextQuestionAction;
 use App\Actions\Translations\AskAboutSiteTextAction;
+use App\Actions\Translations\BatchSiteTextSuggestionsAction;
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Actions\Translations\SaveSiteTextNoteAction;
 use App\Actions\Translations\SuggestSiteTextChangeAction;
@@ -105,7 +106,7 @@ it('lets a translator ask from a line\'s row and read the answer there, the line
 
     $text = collect(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('client')['texts'])->firstWhere('key', 'ui.nav.hot');
 
-    expect(collect($text['mine'])->firstWhere('kind', 'question')['note'])->toBe('Your question · answered: Yes.')
+    expect(collect($text['mine'])->firstWhere('kind', 'question'))->toMatchArray(['note' => 'Your question · answered', 'proposed' => 'Popularity?', 'answer' => 'Yes.'])
         ->and($text['lineNote'])->toBe('Means popular right now.')
         ->and((string) livewireFragment(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class), "//*[@role='row'][@data-key='ui.nav.hot']"))->toContain('Means popular right now.');
 
@@ -137,4 +138,88 @@ it('lets an administrator write a line\'s note in the drawer, and answer a quest
     expect($question->fresh()->status)->toBe(SiteTextSuggestionStatus::Answered)
         ->and(SiteTextNote::query()->sole()->note)->toBe('Yes, what many read now.')
         ->and(Livewire::withQueryParams(['tab' => 'history'])->test(SiteTextSuggestionsPage::class)->html())->toContain('Answer: Yes, what many read now.');
+});
+
+it('leaves a question open while a change to its line is accepted, and lets its asker withdraw it', function () {
+    $admin = User::factory()->admin()->create();
+    $asker = User::factory()->translator()->create();
+    $question = askAbout($asker, 'ui.nav.hot', 'bg', 'Popularity?');
+    $change = app(SuggestSiteTextChangeAction::class)->handle(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'translation', 'Актуални', null, siteText('ui.nav.hot', 'bg')->fingerprint());
+
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, $change->id);
+
+    expect($question->fresh()->status)->toBe(SiteTextSuggestionStatus::Open)
+        ->and(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->withdraw(User::factory()->translator()->create(), $question->id)))->toBe('not_allowed');
+
+    app(DecideSiteTextSuggestionAction::class)->withdraw($asker, $question->id);
+
+    expect($question->fresh()->status)->toBe(SiteTextSuggestionStatus::Withdrawn);
+});
+
+it('keeps an answer as the line\'s note only when asked to, replacing the note there was', function () {
+    $admin = User::factory()->admin()->create();
+    SiteTextNote::query()->create(['key' => 'ui.nav.hot', 'note' => 'The old note.', 'updated_by' => $admin->id]);
+
+    app(AnswerSiteTextQuestionAction::class)->handle($admin, askAbout(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'A?')->id, 'Not kept.');
+
+    expect(SiteTextNote::query()->sole()->note)->toBe('The old note.');
+
+    app(AnswerSiteTextQuestionAction::class)->handle($admin, askAbout(User::factory()->translator()->create(), 'ui.nav.hot', 'uk', 'B?')->id, 'Kept.', true);
+
+    expect(SiteTextNote::query()->sole()->note)->toBe('Kept.');
+});
+
+it('saves a note only over the note its writer saw', function () {
+    $admin = User::factory()->admin()->create();
+    app(SaveSiteTextNoteAction::class)->handle($admin, 'ui.nav.hot', 'First.', '');
+
+    expect(siteTextRefusal(fn () => app(SaveSiteTextNoteAction::class)->handle($admin, 'ui.nav.hot', 'Mine.', '')))->toBe('note_changed')
+        ->and(siteTextRefusal(fn () => app(SaveSiteTextNoteAction::class)->handle($admin, 'ui.nav.hot', '', 'Not what it says.')))->toBe('note_changed')
+        ->and(SiteTextNote::query()->sole()->note)->toBe('First.');
+
+    app(SaveSiteTextNoteAction::class)->handle($admin, 'ui.nav.hot', 'Second.', 'First.');
+
+    expect(SiteTextNote::query()->sole()->note)->toBe('Second.');
+});
+
+it('puts no note in a batch file', function () {
+    $admin = User::factory()->admin()->create();
+    app(SaveSiteTextNoteAction::class)->handle($admin, 'ui.nav.hot', 'A note nobody ships.');
+    $change = app(SuggestSiteTextChangeAction::class)->handle(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'translation', 'Актуални', null, siteText('ui.nav.hot', 'bg')->fingerprint());
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, $change->id);
+    $batch = app(BatchSiteTextSuggestionsAction::class)->create($admin);
+
+    expect(app(SiteTextBatchFile::class)->json($batch))->not->toContain('A note nobody ships.')->toContain('Актуални');
+});
+
+it('deletes an answered question 12 months after it was answered, and not before', function () {
+    $admin = User::factory()->admin()->create();
+    $old = app(AnswerSiteTextQuestionAction::class)->handle($admin, askAbout(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'Old?')->id, 'Yes.');
+    $old->update(['closed_at' => now()->subMonths(12)->subDay()]);
+    $recent = app(AnswerSiteTextQuestionAction::class)->handle($admin, askAbout(User::factory()->translator()->create(), 'ui.nav.hot', 'uk', 'Recent?')->id, 'Yes.');
+
+    $this->artisan('translations:purge-reviews')->assertSuccessful();
+
+    expect($old->fresh())->toBeNull()
+        ->and($recent->fresh())->not->toBeNull();
+});
+
+it('offers a waiting question an answer, never a decision, and answers it once however often it is sent', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    $question = askAbout(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'Popularity?');
+    $page = Livewire::test(SiteTextSuggestionsPage::class);
+    $row = (string) livewireFragment($page, "//*[@data-suggestion='{$question->id}']");
+
+    expect($row)->toContain('Answer')->not->toContain('accept(')->not->toContain('startReject(');
+
+    $page->call('startAnswer', $question->id)->call('cancel')->assertSet('answering', null);
+
+    $page->call('startAnswer', $question->id)
+        ->set('answer', 'Yes.')
+        ->call('answerQuestion')
+        ->assertDispatched('rg-admin-toast', tone: 'success')
+        ->call('answerQuestion')
+        ->assertNotDispatched('rg-admin-toast', tone: 'error');
+
+    expect($question->fresh()->status)->toBe(SiteTextSuggestionStatus::Answered);
 });

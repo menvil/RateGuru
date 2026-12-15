@@ -47,6 +47,7 @@
         {{-- The note for translators, an administrator's; the browser's from the start, so one saved in the drawer shows at once. --}}
         <p class="rg-admin-site-text__note" @if ($row['note'] === null) x-cloak @endif x-show="texts[{{ $key }}].lineNote">
             <x-admin.ui.icon name="message-square" :size="12" />
+            <span class="rg-admin-sr-only">Note for translators: </span>
             <span x-text="texts[{{ $key }}].lineNote">{{ $row['note'] }}</span>
         </p>
         <button type="button" class="rg-admin-translation-row__context" x-on:click="openContext({{ $key }})">
@@ -110,7 +111,7 @@
                 </span>
                 <div class="rg-admin-translation-row__actions">
                     @if ($row['waiting'] > 0 && $suggestionsUrl !== null)
-                        <a href="{{ $suggestionsUrl }}" class="rg-admin-link rg-admin-link--quiet">{{ $row['waiting'] }} {{ \Illuminate\Support\Str::plural('suggestion', $row['waiting']) }} waiting</a>
+                        <a href="{{ $suggestionsUrl }}" class="rg-admin-link rg-admin-link--quiet">{{ $row['waiting'] }} waiting<span class="rg-admin-sr-only">: suggestions and questions about {{ $row['key'] }}</span></a>
                     @endif
                     <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__suggest" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-bind:aria-disabled="drafting !== null ? 'true' : null" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest change<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
                     <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__ai" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-bind:aria-disabled="drafting !== null ? 'true' : null" x-bind:aria-busy="drafting === {{ $key }} ? 'true' : null" x-on:click="draftWithAi({{ $key }})"><x-admin.ui.icon name="sparkles" :size="14" /><span x-text="drafting === {{ $key }} ? 'Asking AI…' : '{{ $aiLabel }}'">{{ $aiLabel }}</span><span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
