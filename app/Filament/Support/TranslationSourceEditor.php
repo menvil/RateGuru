@@ -47,6 +47,7 @@ final class TranslationSourceEditor
             ProjectContentSection::EngagementQuests => EngagementQuestPage::canAccess(),
             ProjectContentSection::EngagementBoards => EngagementBoardPage::canAccess(),
             ProjectContentSection::EngagementTitles => EngagementTitlePage::canAccess(),
+            ProjectContentSection::EngagementChallenges => EngagementChallengePage::canAccess(),
         };
     }
 
