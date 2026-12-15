@@ -43,6 +43,9 @@ final class TranslationSourceEditor
             ProjectContentSection::EngagementMedals => EngagementMedalPage::canAccess(),
             ProjectContentSection::EngagementLevels => EngagementLevelsPage::canAccess(),
             ProjectContentSection::EngagementCollections => EngagementMedalsPage::canAccess(),
+            ProjectContentSection::EngagementQuests => EngagementQuestPage::canAccess(),
+            ProjectContentSection::EngagementBoards => EngagementBoardPage::canAccess(),
+            ProjectContentSection::EngagementTitles => EngagementTitlePage::canAccess(),
         };
     }
 
