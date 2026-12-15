@@ -225,10 +225,10 @@ counted whenever measurement is on, whatever the switches.
   one-time code the page asks for while Safari shows how to add the site,
   its hash kept with the browser's visitor token, measurement and cookie
   notice choices and language, encrypted, the token's hash and the kind of
-  device. The code itself stays in the asking browser's session — until the
-  first page after it ran out, or the session's end — so its pages can name
-  it in the manifest link; being in that
-  address, it is also in the nginx access log like any URL. It lives 30
+  device. The code itself stays in the asking browser's session — until it
+  has run out and a later page drops it, or the session ends — so its pages
+  can name it in the manifest link; being in that address, it is also in
+  the nginx access log like any URL. It lives 30
   minutes, works once in the Home Screen app's first start, and is deleted
   a day after it ran out — or at once when the browser's measurement switch
   changes. It never hands over the session or a sign-in.

@@ -181,8 +181,8 @@ What is kept, in short:
   the account or by the browser, only while the browser lets the site
   measure, for 400 days;
 - a hand-over code, as a hash, for a day after it ran out, and the code
-  itself in the asking browser's session — until the first page after it
-  ran out, or the session's end.
+  itself in the asking browser's session — until it has run out and a
+  later page of the site drops it, or the session ends.
 
 Nothing is sent to anyone but the browser's own push service (Google's,
 Mozilla's, Apple's or Microsoft's), and then encrypted so that only the
