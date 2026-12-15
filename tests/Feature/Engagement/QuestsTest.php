@@ -257,7 +257,7 @@ it('refuses a task met by doing nothing, a season on a day the calendar has not,
         ->and($save(['status' => 'archived'])->status)->toBe('archived');
 });
 
-it('asks a draft switched on for a medal there is, while a quest members were offered keeps its own', function () {
+it('asks a quest switched on for a medal there is, while one only saved or archived keeps its own', function () {
     $admin = User::factory()->admin()->create();
     EngagementMedal::query()->where('key', 'getting-warm')->update(['status' => EngagementMedal::ACTIVE]);
     $quest = EngagementQuest::query()->where('key', 'daily-set')->sole();
@@ -268,14 +268,23 @@ it('asks a draft switched on for a medal there is, while a quest members were of
     EngagementMedal::query()->where('key', 'getting-warm')->update(['status' => EngagementMedal::ARCHIVED]);
 
     expect(fn () => $save(['status' => 'active']))->toThrow(CannotManageEngagementException::class)
-        ->and($quest->fresh()->status)->toBe('draft');
+        ->and($quest->fresh()->status)->toBe('draft')
+        // Saved as a draft, or put away archived, it keeps the reward it has.
+        ->and($save(['name' => 'Daily set again'])->name)->toBe('Daily set again');
 
-    // Switched on while the medal was there, it keeps it, archived since, and can still be renamed.
+    // Switched on while the medal was there, it keeps it, archived since: renamed, archived, but not switched on again.
     EngagementMedal::query()->where('key', 'getting-warm')->update(['status' => EngagementMedal::ACTIVE]);
     $save(['status' => 'active']);
     EngagementMedal::query()->where('key', 'getting-warm')->update(['status' => EngagementMedal::ARCHIVED]);
 
-    expect($save(['status' => 'active', 'name' => 'Daily round'])->name)->toBe('Daily round');
+    expect($save(['status' => 'active', 'name' => 'Daily round'])->name)->toBe('Daily round')
+        ->and($save(['status' => 'archived', 'name' => 'Daily round'])->status)->toBe('archived')
+        ->and(fn () => $save(['status' => 'active', 'name' => 'Daily round']))->toThrow(CannotManageEngagementException::class);
+
+    // A draft archived with its medal archived too.
+    $draft = app(SaveEngagementQuestAction::class)->duplicate($admin, $quest->fresh());
+
+    expect(app(SaveEngagementQuestAction::class)->handle($admin, $draft, [...$values, 'name' => $draft->name, 'status' => 'archived'])->status)->toBe('archived');
 });
 
 it('offers an account deleted since it was read nothing', function () {

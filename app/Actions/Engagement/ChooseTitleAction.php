@@ -17,6 +17,12 @@ final class ChooseTitleAction
     public function handle(User $member, ?int $titleId): void
     {
         DB::transaction(function () use ($member, $titleId): void {
+            // The member first, then their holding, as an account's cleanup takes them: the two never wait on each
+            // other the other way round. An account gone meanwhile chooses nothing.
+            if (User::query()->whereKey($member->id)->whereNull('anonymized_at')->lockForUpdate()->first() === null) {
+                throw new InvalidArgumentException('That title is not one you hold.');
+            }
+
             // The holding held while it is chosen: a close passing the title on waits, and then takes it off the name.
             // Read as a row, not an EXISTS: a lock inside a subquery is one not every engine takes.
             if ($titleId !== null && EngagementTitleHolder::query()->held()->where('user_id', $member->id)->where('title_id', $titleId)->lockForUpdate()->first() === null) {

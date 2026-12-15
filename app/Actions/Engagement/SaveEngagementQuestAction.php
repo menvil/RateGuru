@@ -74,9 +74,11 @@ final class SaveEngagementQuestAction
             $current = EngagementQuest::query()->lockForUpdate()->find($quest->id) ?? throw CannotManageEngagementException::because('The quest is no longer there.');
 
             try {
-                // The medal a quest members were offered gives already stays, whatever became of it since: it can still be
-                // renamed or archived. A draft's is checked as any new one is — switched on, it must give one there is.
-                $kept = $current->status === EngagementQuest::DRAFT ? [] : array_values(array_map(fn (array $reward): string => (string) ($reward['medal'] ?? ''), array_filter($current->rewards ?? [], fn (array $reward): bool => ($reward['type'] ?? null) === QuestRewards::MEDAL)));
+                // The medal a quest gives already stays, whatever became of it since — an active quest can still be
+                // renamed or archived, a draft saved or archived — but a quest switched on, from a draft or from archived,
+                // must give one there is.
+                $switchedOn = $current->status !== EngagementQuest::ACTIVE && $values['status'] === EngagementQuest::ACTIVE;
+                $kept = $switchedOn ? [] : array_values(array_map(fn (array $reward): string => (string) ($reward['medal'] ?? ''), array_filter($current->rewards ?? [], fn (array $reward): bool => ($reward['type'] ?? null) === QuestRewards::MEDAL)));
                 $checked = self::checked($values, $kept);
             } catch (InvalidArgumentException $exception) {
                 throw CannotManageEngagementException::because($exception->getMessage());
