@@ -41,7 +41,6 @@ it('adds exactly one restore action, two operator workflows and one server wrapp
         // The installation of the inbound listener's certificate and its
         // renewal hook, guarded by MailInboundTlsTest.
         'install-tits-guru-inbound-mail-tls.yml',
-        'label-review-bot-prs.yml',
         'prepare-production-host.yml',
         'prepare-staging-host.yml',
         // tits-guru's public HTTP site: its preparation, read-only
@@ -180,7 +179,7 @@ it('adds no second build, deployment or restore implementation', function () {
     foreach (glob(base_path('.github/workflows/*.yml')) ?: [] as $path) {
         $name = basename($path);
 
-        if (in_array($name, ['ci.yml', 'coverage.yml', 'label-review-bot-prs.yml'], true)) {
+        if (in_array($name, ['ci.yml', 'coverage.yml'], true)) {
             continue;
         }
 

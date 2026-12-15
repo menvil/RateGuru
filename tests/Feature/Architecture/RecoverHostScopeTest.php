@@ -558,7 +558,6 @@ it('adds no rehearsal harness and no host provisioner', function () {
         // The installation of the inbound listener's certificate and its
         // renewal hook, guarded by MailInboundTlsTest.
         'install-tits-guru-inbound-mail-tls.yml',
-        'label-review-bot-prs.yml',
         'prepare-production-host.yml',
         'prepare-staging-host.yml',
         // tits-guru's public HTTP site: its preparation, read-only

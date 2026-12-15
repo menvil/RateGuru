@@ -35,7 +35,6 @@ it('adds exactly the operator-facing workflows Prepare Host is meant to add', fu
         'ci.yml',
         'coverage.yml',
         'deploy-staging.yml',
-        'label-review-bot-prs.yml',
         'prepare-production-host.yml',
         'prepare-staging-host.yml',
         'release.yml',
