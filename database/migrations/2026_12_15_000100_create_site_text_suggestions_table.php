@@ -34,7 +34,7 @@ return new class extends Migration
             $table->text('proposed');
             $table->text('why')->nullable();
 
-            // open | accepted | live | rejected | withdrawn | outdated | superseded (SiteTextSuggestionStatus).
+            // open | accepted | live | answered | rejected | withdrawn | outdated | superseded (SiteTextSuggestionStatus).
             $table->string('status', 20);
             // Who suggested and who decided. An account is never deleted, only made a tombstone, so both keep naming it.
             $table->foreignId('author_id')->nullable()->index()->constrained('users')->restrictOnDelete();

@@ -51,6 +51,8 @@ final class SuggestSiteTextChangeAction
         }
 
         $kind = is_string($kind) ? SiteTextSuggestionKind::tryFrom($kind) : null;
+        // A question is asked (AskAboutSiteTextAction), never suggested as a change.
+        $kind = $kind === SiteTextSuggestionKind::Question ? null : $kind;
         $text = $kind === null ? null : $this->catalog->find($key, $locale);
 
         if ($kind === null || $text === null) {

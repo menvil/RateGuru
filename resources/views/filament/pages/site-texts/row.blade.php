@@ -44,9 +44,18 @@
                 @endforeach
             </ul>
         @endif
+        {{-- The note for translators, an administrator's; the browser's from the start, so one saved in the drawer shows at once. --}}
+        <p class="rg-admin-site-text__note" @if ($row['note'] === null) x-cloak @endif x-show="texts[{{ $key }}].lineNote">
+            <x-admin.ui.icon name="message-square" :size="12" />
+            <span x-text="texts[{{ $key }}].lineNote">{{ $row['note'] }}</span>
+        </p>
         <button type="button" class="rg-admin-translation-row__context" x-on:click="openContext({{ $key }})">
             <x-admin.ui.icon name="info" :size="14" />
             Context<span class="rg-admin-sr-only">: {{ $row['key'] }}</span>
+        </button>
+        <button type="button" class="rg-admin-translation-row__context rg-admin-site-text__ask" x-bind:disabled="editing !== null" x-bind:aria-disabled="drafting !== null ? 'true' : null" x-on:click="startSuggest({{ $key }}, 'question')">
+            <x-admin.ui.icon name="circle-help" :size="14" />
+            Ask<span class="rg-admin-sr-only">: {{ $row['key'] }}</span>
         </button>
     </div>
 

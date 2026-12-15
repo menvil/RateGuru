@@ -30,8 +30,8 @@ it('lists each tab its own suggestions, in one language or in all', function () 
         ->and(siteTextSuggestionsPage(locale: 'bg'))->toBe([$open->id])
         ->and(siteTextSuggestionsPage('accepted'))->toBe([$accepted->id])
         ->and(siteTextSuggestionsPage('history'))->toEqualCanonicalizing($closed->values()->all())
-        ->and(app(SiteTextSuggestionsQuery::class)->counts())->toBe(['waiting' => 2, 'accepted' => 1, 'history' => 5])
-        ->and(app(SiteTextSuggestionsQuery::class)->counts('uk'))->toBe(['waiting' => 0, 'accepted' => 0, 'history' => 5]);
+        ->and(app(SiteTextSuggestionsQuery::class)->counts())->toBe(['waiting' => 2, 'accepted' => 1, 'history' => 6])
+        ->and(app(SiteTextSuggestionsQuery::class)->counts('uk'))->toBe(['waiting' => 0, 'accepted' => 0, 'history' => 6]);
 });
 
 it('keeps suggestions made at the same moment in their place across pages', function () {

@@ -2,6 +2,7 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Translations\AnswerSiteTextQuestionAction;
 use App\Actions\Translations\BatchSiteTextSuggestionsAction;
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Actions\Translations\RevertSiteTextSuggestionAction;
@@ -84,6 +85,14 @@ final class SiteTextSuggestionsPage extends Page
     public ?int $rejecting = null;
 
     public string $reason = '';
+
+    /** The question being answered, the answer, and whether it is kept as the line's note. */
+    #[Locked]
+    public ?int $answering = null;
+
+    public string $answer = '';
+
+    public bool $keepAsNote = false;
 
     /** The suggestion being edited before it is accepted, and the edit. */
     #[Locked]
@@ -263,10 +272,50 @@ final class SiteTextSuggestionsPage extends Page
         }, $file->name($batch), ['Content-Type' => 'application/json; charset=UTF-8']);
     }
 
+    public function startAnswer(mixed $id): void
+    {
+        $this->editing = null;
+        $this->rejecting = null;
+        $this->answering = self::idOf($id);
+        $this->answer = '';
+        $this->keepAsNote = false;
+        $this->resetErrorBag();
+    }
+
+    /** Answers the question being answered; the translator reads the answer in the line's row. */
+    public function answerQuestion(): void
+    {
+        $actor = auth()->user();
+
+        try {
+            if (! $actor instanceof User) {
+                throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+            }
+
+            app(AnswerSiteTextQuestionAction::class)->handle($actor, $this->answering, $this->answer, $this->keepAsNote);
+        } catch (CannotSuggestSiteTextChangeException $exception) {
+            if ($exception->reason === CannotSuggestSiteTextChangeException::REASON_NO_ANSWER) {
+                $this->addError('answer', $exception->getMessage());
+
+                return;
+            }
+
+            $this->dispatch('rg-admin-toast', message: $exception->getMessage(), tone: 'error');
+            $this->cancel();
+
+            return;
+        }
+
+        $note = $this->keepAsNote;
+        $this->cancel();
+        $this->dispatch('rg-admin-toast', message: $note ? 'Answered, and kept as the line’s note for every translator.' : 'Answered. The translator reads it in the line’s row.', tone: 'success');
+    }
+
     public function cancel(): void
     {
         $this->editing = null;
         $this->rejecting = null;
+        $this->answering = null;
         $this->resetErrorBag();
     }
 
@@ -337,6 +386,8 @@ final class SiteTextSuggestionsPage extends Page
             'accepted' => $suggestion->accepted,
             'why' => $suggestion->why,
             'fromAi' => $suggestion->from_ai,
+            'question' => $suggestion->kind === SiteTextSuggestionKind::Question,
+            'answer' => $suggestion->answer,
             'reason' => $suggestion->reason,
             'status' => $suggestion->status,
             'author' => $suggestion->author?->name,

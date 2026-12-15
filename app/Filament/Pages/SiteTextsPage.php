@@ -2,17 +2,21 @@
 
 namespace App\Filament\Pages;
 
+use App\Actions\Translations\AskAboutSiteTextAction;
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Actions\Translations\DraftSiteTextTranslationAction;
 use App\Actions\Translations\MarkSiteTextReviewedAction;
+use App\Actions\Translations\SaveSiteTextNoteAction;
 use App\Actions\Translations\SuggestSiteTextChangeAction;
 use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Exceptions\Translations\CannotReviewSiteTextException;
 use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
+use App\Models\SiteTextNote;
 use App\Models\SiteTextReview;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
+use App\Queries\Translations\SiteTextNotesQuery;
 use App\Queries\Translations\SiteTextReviewsQuery;
 use App\Queries\Translations\SiteTextSuggestionsQuery;
 use App\Support\Locale\PluralForms;
@@ -27,6 +31,7 @@ use App\Support\Translations\SiteTextUsages;
 use App\Support\Translations\TranslationCatalogInspector;
 use Filament\Pages\Page;
 use Filament\Support\Enums\Width;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\Renderless;
@@ -190,6 +195,55 @@ final class SiteTextsPage extends Page
     }
 
     /**
+     * Ask: a question about one line, without proposing text, for an
+     * administrator to answer; shown in the row from the answer, as a
+     * suggestion is.
+     *
+     * @return array{asked: true, mine: array<string, mixed>}|array{asked: false, error: string, field: bool}
+     */
+    #[Renderless]
+    public function askQuestion(mixed $key = null, mixed $locale = null, mixed $question = null, mixed $fingerprint = null): array
+    {
+        $user = auth()->user();
+
+        try {
+            if (! $user instanceof User) {
+                throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+            }
+
+            $asked = app(AskAboutSiteTextAction::class)->handle($user, $key, $locale, $question, $fingerprint);
+        } catch (CannotSuggestSiteTextChangeException $exception) {
+            return ['asked' => false, 'error' => $exception->getMessage(), 'field' => $exception->isAboutTheText()];
+        }
+
+        return ['asked' => true, 'mine' => self::mine($asked)];
+    }
+
+    /**
+     * The note for translators on a line, written in the drawer by an
+     * administrator; an empty one takes it away.
+     *
+     * @return array{saved: true, note: ?array{text: string, by: ?string, when: string}}|array{saved: false, error: string}
+     */
+    #[Renderless]
+    public function saveNote(mixed $key = null, mixed $note = null): array
+    {
+        $user = auth()->user();
+
+        try {
+            if (! $user instanceof User) {
+                throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+            }
+
+            $saved = app(SaveSiteTextNoteAction::class)->handle($user, $key, $note);
+        } catch (CannotSuggestSiteTextChangeException $exception) {
+            return ['saved' => false, 'error' => $exception->getMessage()];
+        }
+
+        return ['saved' => true, 'note' => $saved === null ? null : self::noteView($saved)];
+    }
+
+    /**
      * Withdraw: its author takes a suggestion back while it waits; the answer
      * says what of theirs the row shows now, in the page's language — an
      * earlier suggestion, decided, shows again.
@@ -299,6 +353,8 @@ final class SiteTextsPage extends Page
             // The text the check above is about, for the browser to tell it from the text its row shows.
             'fingerprint' => $text->fingerprint(),
             'mail' => app(SiteTextMailPreview::class)->supports($text->key),
+            'note' => ($note = app(SiteTextNotesQuery::class)->find($text->key)) === null ? null : self::noteView($note),
+            'canEditNote' => Gate::allows('manage-project-settings'),
         ];
     }
 
@@ -337,6 +393,7 @@ final class SiteTextsPage extends Page
         $waiting = $suggestions->waitingOn($locale);
         $viewer = auth()->user();
         $mine = $viewer instanceof User ? $suggestions->latestOf($viewer, $locale) : [];
+        $notes = app(SiteTextNotesQuery::class)->all();
         $rows = [];
 
         foreach ($texts as $index => $text) {
@@ -344,6 +401,7 @@ final class SiteTextsPage extends Page
                 ...self::row($text, $index, $target, $forms, SiteTextReviewStatus::of($text, $reviews[$text->key] ?? null)),
                 'waiting' => $waiting[$text->key] ?? 0,
                 'mine' => array_map(self::mine(...), $mine[$text->key] ?? []),
+                'note' => $notes[$text->key]->note ?? null,
             ];
         }
 
@@ -374,7 +432,7 @@ final class SiteTextsPage extends Page
                 'modes' => self::MODES,
                 // The forms a new translation of a line with a number takes, named, for a line the language lacks.
                 'formNames' => $forms->names($locale, implode('|', array_fill(0, $forms->count($locale), 'x'))),
-                'texts' => array_map(fn (array $row): array => ['key' => $row['key'], 'dom' => $row['dom'], 'area' => $row['catalog'], 'fingerprint' => $row['fingerprint'], 'plural' => $row['plural'], 'mine' => $row['mine'], ...$row['review']], $rows),
+                'texts' => array_map(fn (array $row): array => ['key' => $row['key'], 'dom' => $row['dom'], 'area' => $row['catalog'], 'fingerprint' => $row['fingerprint'], 'plural' => $row['plural'], 'mine' => $row['mine'], 'lineNote' => $row['note'], ...$row['review']], $rows),
                 'suggestionsUrl' => SiteTextSuggestionsPage::canAccess() ? SiteTextSuggestionsPage::getUrl(['language' => $locale]) : null,
             ],
         ];
@@ -424,6 +482,16 @@ final class SiteTextsPage extends Page
     {
         $english = $suggestion->kind === SiteTextSuggestionKind::English;
 
+        if ($suggestion->kind === SiteTextSuggestionKind::Question) {
+            return [
+                'id' => $suggestion->id,
+                'kind' => $suggestion->kind->value,
+                'proposed' => (string) $suggestion->why,
+                'open' => $suggestion->status === SiteTextSuggestionStatus::Open,
+                'note' => 'Your question · '.($suggestion->status === SiteTextSuggestionStatus::Answered ? 'answered: '.$suggestion->answer : 'waiting for an answer'),
+            ];
+        }
+
         return [
             'id' => $suggestion->id,
             'kind' => $suggestion->kind->value,
@@ -438,8 +506,15 @@ final class SiteTextsPage extends Page
                 SiteTextSuggestionStatus::Superseded => 'closed: another suggestion was accepted',
                 SiteTextSuggestionStatus::Withdrawn => 'withdrawn',
                 SiteTextSuggestionStatus::Live => 'on the site',
+                SiteTextSuggestionStatus::Answered => 'answered: '.$suggestion->answer,
             },
         ];
+    }
+
+    /** @return array{text: string, by: ?string, when: string} a line's note for translators, and who wrote it when */
+    private static function noteView(SiteTextNote $note): array
+    {
+        return ['text' => $note->note, 'by' => $note->author?->name, 'when' => $note->updated_at->format('j M Y')];
     }
 
     /**

@@ -55,6 +55,7 @@ final class DecideSiteTextSuggestionAction
         $accepted = DB::transaction(function () use ($actor, $id, $edited): ?SiteTextSuggestion {
             [$suggestion, $line] = $this->lockedLine($id);
             $this->mustWait($suggestion);
+            $this->mustBeAChange($suggestion);
 
             $english = $suggestion->kind === SiteTextSuggestionKind::English;
             $text = $this->catalog->find($suggestion->key, $english ? $this->anyTarget() : $suggestion->locale);
@@ -104,6 +105,7 @@ final class DecideSiteTextSuggestionAction
         return DB::transaction(function () use ($actor, $id, $reason): SiteTextSuggestion {
             [$suggestion] = $this->lockedLine($id);
             $this->mustWait($suggestion);
+            $this->mustBeAChange($suggestion);
 
             $suggestion->update([
                 'status' => SiteTextSuggestionStatus::Rejected,
@@ -210,6 +212,14 @@ final class DecideSiteTextSuggestionAction
     {
         if ($suggestion->status !== SiteTextSuggestionStatus::Open) {
             throw CannotSuggestSiteTextChangeException::becauseItWasDecided();
+        }
+    }
+
+    /** A question is answered (AnswerSiteTextQuestionAction), never accepted, rejected or taken back. */
+    private function mustBeAChange(SiteTextSuggestion $suggestion): void
+    {
+        if ($suggestion->kind === SiteTextSuggestionKind::Question) {
+            throw CannotSuggestSiteTextChangeException::becauseItIsAQuestion();
         }
     }
 

@@ -28,6 +28,9 @@
             draftAsked: 0,
             // What a screen reader is told, politely.
             announcement: '',
+            // The drawer's note for translators as it is being written, and whether it is on its way.
+            noteDraft: '',
+            savingNote: false,
             texts: {},
             order: [],
             query: '',
@@ -362,7 +365,11 @@
                     // An AI draft goes as its forms joined, in the language's own order, so no condition of the
                     // line as it is now is put back on them by position.
                     const text = editing.ai ? editing.forms.join('|') : editing.forms
-                    const result = await this.server().suggestChange(editing.key, this.locale, editing.kind, text, editing.why, this.texts[editing.key].fingerprint, editing.ai !== null)
+                    const asked = editing.kind === 'question'
+                    const answer = asked
+                        ? await this.server().askQuestion(editing.key, this.locale, editing.why, this.texts[editing.key].fingerprint)
+                        : await this.server().suggestChange(editing.key, this.locale, editing.kind, text, editing.why, this.texts[editing.key].fingerprint, editing.ai !== null)
+                    const result = asked ? { ...answer, suggested: answer?.asked } : answer
 
                     if (! result?.suggested) {
                         result?.field ? editing.error = result.error : this.toast(result?.error ?? 'The suggestion was not sent. Try again.', 'error')
@@ -378,7 +385,7 @@
                         this.closeSuggest(editing)
                     }
 
-                    this.toast('Sent. An administrator decides; nothing changes on the site until a release.')
+                    this.toast(asked ? 'Asked. The answer shows here once an administrator gives it.' : 'Sent. An administrator decides; nothing changes on the site until a release.')
                 } catch {
                     this.toast('The suggestion was not sent: the server did not answer. Try again.', 'error')
                 } finally {
@@ -441,7 +448,36 @@
                     this.toast('A release changed this text since the page was opened. Reload the page to check it as it is now.', 'error')
                 }
 
+                this.noteDraft = context.note?.text ?? ''
                 this.context = context
+            },
+            async saveNote() {
+                const context = this.context
+
+                if (! context || this.savingNote) {
+                    return
+                }
+
+                this.savingNote = true
+
+                try {
+                    const result = await this.server().saveNote(context.key, this.noteDraft)
+
+                    if (! result?.saved) {
+                        this.toast(result?.error ?? 'The note was not saved. Try again.', 'error')
+
+                        return
+                    }
+
+                    context.note = result.note
+                    this.noteDraft = result.note?.text ?? ''
+                    this.texts[context.key].lineNote = result.note?.text ?? null
+                    this.toast(result.note ? 'Note saved. Every translator of this line sees it.' : 'Note taken away.')
+                } catch {
+                    this.toast('The note was not saved: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.savingNote = false
+                }
             },
             closeContext() {
                 this.contextAsked++

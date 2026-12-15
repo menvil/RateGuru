@@ -40,6 +40,11 @@ it as on the site; Revert takes one back by accepting the change back, to come
 with a release in turn. `translations:purge-reviews` (daily) deletes what
 closed more than 12 months ago, and the batches it leaves empty; a change
 waiting or accepted is never deleted, nor a translator's check of a line.
+A translator may ask about a line instead (Ask): the question waits on the
+Suggestions page beside the changes and is answered there; the answer may be
+kept as the line's note (`site_text_notes`), which every translator of the line
+reads in every language and an administrator edits in Site texts' drawer. A
+note never goes into `lang/` or a batch file.
 A translator may start from the translation engine's draft of a line (AI
 translate, Suggest alternative): drafted form by form, as many forms as the
 language has, it is stored nowhere and becomes a suggestion only when sent.

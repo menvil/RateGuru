@@ -27,21 +27,32 @@
         @endif
     </div>
 
-    <div class="rg-admin-table__cell" role="cell">
-        <div class="rg-admin-site-text__change" lang="{{ $row['locale'] }}" dir="{{ $row['direction'] }}">
-            <del><span class="rg-admin-sr-only">Now: </span>{!! \App\Filament\Pages\SiteTextsPage::marked(str_replace('|', ' | ', $row['current'] === '' ? '—' : $row['current'])) !!}</del>
-            <ins><span class="rg-admin-sr-only">Suggested: </span>{!! \App\Filament\Pages\SiteTextsPage::marked(str_replace('|', ' | ', $row['accepted'] ?? $row['proposed'])) !!}</ins>
+    @if ($row['question'])
+        <div class="rg-admin-table__cell" role="cell">
+            <x-admin.ui.badge tone="info">Question</x-admin.ui.badge>
+            <p class="rg-admin-site-text__question">{{ $row['why'] }}</p>
+            <span class="rg-admin-table__meta" lang="{{ $row['locale'] }}" dir="{{ $row['direction'] }}">The line reads: {!! \App\Filament\Pages\SiteTextsPage::marked(str_replace('|', ' | ', $row['current'] === '' ? '—' : $row['current'])) !!}</span>
+            @if ($row['answer'] !== null)
+                <span class="rg-admin-table__meta">Answer: {{ $row['answer'] }}</span>
+            @endif
         </div>
-        @if ($row['accepted'] !== null && $row['accepted'] !== $row['proposed'])
-            <span class="rg-admin-table__meta">Edited when accepted; suggested: {{ str_replace('|', ' | ', $row['proposed']) }}</span>
-        @endif
-        @if ($row['outdated'])
-            <x-admin.ui.inline-notice tone="warning">A release changed this line since it was suggested. Accepting closes it as outdated.</x-admin.ui.inline-notice>
-        @endif
-    </div>
+    @else
+        <div class="rg-admin-table__cell" role="cell">
+            <div class="rg-admin-site-text__change" lang="{{ $row['locale'] }}" dir="{{ $row['direction'] }}">
+                <del><span class="rg-admin-sr-only">Now: </span>{!! \App\Filament\Pages\SiteTextsPage::marked(str_replace('|', ' | ', $row['current'] === '' ? '—' : $row['current'])) !!}</del>
+                <ins><span class="rg-admin-sr-only">Suggested: </span>{!! \App\Filament\Pages\SiteTextsPage::marked(str_replace('|', ' | ', $row['accepted'] ?? $row['proposed'])) !!}</ins>
+            </div>
+            @if ($row['accepted'] !== null && $row['accepted'] !== $row['proposed'])
+                <span class="rg-admin-table__meta">Edited when accepted; suggested: {{ str_replace('|', ' | ', $row['proposed']) }}</span>
+            @endif
+            @if ($row['outdated'])
+                <x-admin.ui.inline-notice tone="warning">A release changed this line since it was suggested. Accepting closes it as outdated.</x-admin.ui.inline-notice>
+            @endif
+        </div>
+    @endif
 
     <div class="rg-admin-table__cell" role="cell">
-        <span>{{ $row['why'] ?? '—' }}</span>
+        <span>{{ $row['question'] ? '—' : ($row['why'] ?? '—') }}</span>
         <span class="rg-admin-table__meta">{{ $row['author'] ?? 'Someone' }} · {{ $row['when'] }}</span>
         @if ($row['fromAi'])
             <span class="rg-admin-table__meta"><x-admin.ui.icon name="sparkles" :size="12" /> From an AI draft</span>
@@ -49,7 +60,22 @@
     </div>
 
     <div class="rg-admin-table__cell rg-admin-table__cell--end" role="cell">
-        @if ($tab === 'waiting')
+        @if ($tab === 'waiting' && $row['question'])
+            @if ($this->answering === $row['id'])
+                <div class="rg-admin-site-text__decision">
+                    <x-admin.ui.textarea label="Answer (the translator reads this)" id="rg-admin-suggestion-answer-{{ $row['id'] }}" rows="3" :value="$answer" :limit="\App\Actions\Translations\AnswerSiteTextQuestionAction::LIMIT" wire:model="answer" x-init="$nextTick(() => $el.focus())" :error="$errors->first('answer')" />
+                    <x-admin.ui.checkbox label="Keep it as the line’s note, for every translator in every language" id="rg-admin-suggestion-note-{{ $row['id'] }}" :checked="$keepAsNote" wire:model="keepAsNote" />
+                    <div class="rg-admin-site-text__decision-actions">
+                        <x-admin.ui.button size="sm" variant="ghost" wire:click="cancel">Cancel</x-admin.ui.button>
+                        <x-admin.ui.button size="sm" variant="primary" wire:click="answerQuestion">Send answer</x-admin.ui.button>
+                    </div>
+                </div>
+            @else
+                <div class="rg-admin-site-text__decision-actions">
+                    <x-admin.ui.button size="sm" variant="primary" wire:click="startAnswer({{ $row['id'] }})">Answer<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></x-admin.ui.button>
+                </div>
+            @endif
+        @elseif ($tab === 'waiting')
             @if ($this->editing === $row['id'])
                 <div class="rg-admin-site-text__decision">
                     <x-admin.ui.textarea label="Accept as" id="rg-admin-suggestion-edit-{{ $row['id'] }}" rows="2" :value="$edited" :limit="\App\Support\Translations\SiteTextProposal::LIMIT" wire:model="edited" x-init="$nextTick(() => $el.focus())" :error="$errors->first('edited') ?: null" />

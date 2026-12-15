@@ -21,8 +21,8 @@
 
 <template x-if="editing?.key === {{ $key }}">
     <div class="rg-admin-site-text__editor" role="group" x-bind:aria-label="editing.kind === 'english' ? 'Suggest an English change' : 'Suggest a change'">
-        <span class="rg-admin-site-text__mine-label" x-text="editing.kind === 'english' ? 'Your English' : 'Your ' + label"></span>
-        <template x-for="(form, index) in editing.forms" x-bind:key="index">
+        <span class="rg-admin-site-text__mine-label" x-show="editing.kind !== 'question'" x-text="editing.kind === 'english' ? 'Your English' : 'Your ' + label"></span>
+        <template x-for="(form, index) in (editing.kind === 'question' ? [] : editing.forms)" x-bind:key="index">
             <label class="rg-admin-site-text__decision">
                 {{-- A single form is still named, for assistive technology: the field has no other name. --}}
                 <span x-bind:class="editing.forms.length > 1 ? 'rg-admin-site-text__mine-label' : 'rg-admin-sr-only'" x-text="editing.forms.length > 1 ? editing.names[index] : (editing.kind === 'english' ? 'Your English' : 'Your ' + label)"></span>
@@ -30,8 +30,8 @@
             </label>
         </template>
         <label class="rg-admin-site-text__decision">
-            <span class="rg-admin-site-text__mine-label">Why (the administrator reads this)</span>
-            <textarea class="rg-admin-textarea rg-admin-textarea--compact" rows="2" maxlength="{{ \App\Actions\Translations\SuggestSiteTextChangeAction::WHY_LIMIT }}" x-model="editing.why"></textarea>
+            <span class="rg-admin-site-text__mine-label" x-text="editing.kind === 'question' ? 'Your question (an administrator answers it)' : 'Why (the administrator reads this)'"></span>
+            <textarea class="rg-admin-textarea rg-admin-textarea--compact" rows="2" maxlength="{{ \App\Actions\Translations\SuggestSiteTextChangeAction::WHY_LIMIT }}" x-model="editing.why" x-bind:aria-invalid="editing.kind === 'question' && editing.error ? 'true' : null" x-bind:aria-describedby="editing.kind === 'question' && editing.error ? '{{ $row['dom'] }}-suggestion-error' : null"></textarea>
         </label>
         <p class="rg-admin-site-text__ai-note" id="{{ $row['dom'] }}-suggestion-ai" x-show="editing.ai" x-text="aiNote()"></p>
         <p class="rg-admin-translation-context__explainer" x-show="editing.kind === 'english'">An English change reaches every language: each is translated again and checked again once it comes with a release.</p>
@@ -39,7 +39,7 @@
         <div class="rg-admin-site-text__decision-actions">
             <button type="button" class="rg-admin-button rg-admin-button--ghost rg-admin-button--sm" x-bind:disabled="editing.saving" x-on:click="cancelSuggest()" x-text="editing.ai ? 'Discard' : 'Cancel'">Cancel</button>
             <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm" x-show="editing.ai" x-bind:aria-disabled="drafting !== null || editing.saving ? 'true' : null" x-bind:aria-busy="drafting === editing.key ? 'true' : null" x-on:click="draftWithAi(editing.key)" x-text="drafting === editing.key ? 'Asking AI…' : 'Regenerate'">Regenerate</button>
-            <button type="button" class="rg-admin-button rg-admin-button--primary rg-admin-button--sm" x-bind:disabled="editing.saving" x-on:click="sendSuggestion()">Send suggestion</button>
+            <button type="button" class="rg-admin-button rg-admin-button--primary rg-admin-button--sm" x-bind:disabled="editing.saving" x-on:click="sendSuggestion()" x-text="editing.kind === 'question' ? 'Send question' : 'Send suggestion'">Send suggestion</button>
         </div>
     </div>
 </template>

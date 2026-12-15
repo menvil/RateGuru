@@ -56,7 +56,17 @@ final class CannotSuggestSiteTextChangeException extends DomainException
 
     public const REASON_ON_SITE = 'on_site';
 
-    private const ABOUT_THE_TEXT = [self::REASON_EMPTY, self::REASON_TOO_LONG, self::REASON_PLACEHOLDERS, self::REASON_FORMS, self::REASON_UNCHANGED];
+    public const REASON_NO_QUESTION = 'no_question';
+
+    public const REASON_NOT_A_QUESTION = 'not_a_question';
+
+    public const REASON_A_QUESTION = 'a_question';
+
+    public const REASON_NO_ANSWER = 'no_answer';
+
+    public const REASON_TOO_LONG_NOTE = 'note_too_long';
+
+    private const ABOUT_THE_TEXT = [self::REASON_EMPTY, self::REASON_TOO_LONG, self::REASON_PLACEHOLDERS, self::REASON_FORMS, self::REASON_UNCHANGED, self::REASON_NO_QUESTION, self::REASON_NO_ANSWER, self::REASON_TOO_LONG_NOTE];
 
     private function __construct(string $message, public readonly string $reason)
     {
@@ -151,6 +161,31 @@ final class CannotSuggestSiteTextChangeException extends DomainException
     public static function becauseNothingWaitsForABatch(): self
     {
         return new self('No accepted change waits to be put in a batch.', self::REASON_NOTHING_TO_BATCH);
+    }
+
+    public static function becauseThereIsNoQuestion(int $limit): self
+    {
+        return new self("Ask the question, in under {$limit} characters.", self::REASON_NO_QUESTION);
+    }
+
+    public static function becauseItIsNotAQuestion(): self
+    {
+        return new self('This is not a question waiting for an answer. Reload the page to see where it stands.', self::REASON_NOT_A_QUESTION);
+    }
+
+    public static function becauseItIsAQuestion(): self
+    {
+        return new self('A question is answered, not accepted or rejected.', self::REASON_A_QUESTION);
+    }
+
+    public static function becauseThereIsNoAnswer(int $limit): self
+    {
+        return new self("Write the answer, in under {$limit} characters.", self::REASON_NO_ANSWER);
+    }
+
+    public static function becauseTheNoteIsTooLong(int $limit): self
+    {
+        return new self("Keep the note under {$limit} characters.", self::REASON_TOO_LONG_NOTE);
     }
 
     public static function becauseItIsNotOnTheSite(): self
