@@ -7,6 +7,7 @@ use App\Models\TranslationGlossaryTerm;
 use App\Models\User;
 use App\Support\TranslationEngine\Data\TranslationBatchRequest;
 use App\Support\Translations\TranslationGlossary;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -139,10 +140,36 @@ it('filters the terms by language', function () {
         ->assertSet('language', '');
 });
 
+it('keeps the language chosen for a term being written while the list is filtered', function () {
+    [$target, $other] = twoTranslatedLocales();
+
+    Livewire::test(TranslationGlossaryPage::class)
+        ->set('language', $target)
+        ->assertSet('draft.locale', $target)
+        ->set('draft.term', 'XP')
+        ->set('language', $other)
+        ->assertSet('draft.locale', $target)
+        ->set('draft.form', 'EP')
+        ->call('saveTerm')
+        ->assertHasNoErrors()
+        // Saved, the next one starts in the language looked at again.
+        ->assertSet('draft.locale', $other);
+
+    expect(TranslationGlossaryTerm::query()->sole()->locale)->toBe($target);
+});
+
 it('is an administrator’s who manages the project’s translations', function () {
     $this->actingAs(User::factory()->create());
+    $member = User::factory()->create();
+    $term = TranslationGlossaryTerm::query()->create(['locale' => '*', 'term' => 'Guru', 'form' => 'Guru']);
+    $glossary = app(ManageTranslationGlossaryAction::class);
 
     $this->get(TranslationGlossaryPage::getUrl())->assertForbidden();
+    // Refused by the change itself, whoever asks it: nothing added, nothing removed.
+    expect(fn () => $glossary->save($member, null, '*', 'XP', 'XP', null))->toThrow(AuthorizationException::class)
+        ->and(fn () => $glossary->save($member, $term->id, '*', 'Guru', 'Gurú', null))->toThrow(AuthorizationException::class)
+        ->and(fn () => $glossary->remove($member, $term->id))->toThrow(AuthorizationException::class)
+        ->and(TranslationGlossaryTerm::query()->get(['term', 'form'])->toArray())->toBe([['term' => 'Guru', 'form' => 'Guru']]);
 });
 
 it('keeps apart terms that differ only by an accent, or that read as one number, on every database', function () {
@@ -154,30 +181,50 @@ it('keeps apart terms that differ only by an accent, or that read as one number,
     $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, '100', '100', null);
     $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, '1e2', '1e2', null);
 
-    expect(TranslationGlossaryTerm::query()->orderBy('term')->pluck('term')->all())->toBe(['100', '1e2', 'Cafe', 'Café'])
+    // Each database orders accents its own way: compared as a set.
+    expect(TranslationGlossaryTerm::query()->pluck('term')->sort(fn (string $a, string $b): int => strcmp($a, $b))->values()->all())->toBe(['100', '1e2', 'Cafe', 'Café'])
         // The same term in another case is still one.
         ->and(fn () => $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'CAFÉ', 'Café', null))->toThrow(InvalidArgumentException::class);
 });
 
-it('keeps a term as long as the engine takes, its key longer in lower case', function () {
-    // "İ" in lower case is two characters: a term of a hundred makes a key of two hundred.
-    app(ManageTranslationGlossaryAction::class)->save(User::factory()->admin()->create(), null, TranslationGlossary::EVERY_LANGUAGE, str_repeat('İ', 100), 'I', null);
+it('takes a term for the one it matches in a text in any case, and no other', function () {
+    [$target] = twoTranslatedLocales();
+    $admin = User::factory()->admin()->create();
+    $glossary = app(ManageTranslationGlossaryAction::class);
+    $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'star', 'Stern', null);
+    $glossary->save($admin, null, $target, 'ΟΔΟΣ', 'Weg', null);
 
-    expect(mb_strlen(TranslationGlossaryTerm::query()->sole()->term_key))->toBe(200);
+    // A long "ſ" is an "s" in any case, a final "ς" a "σ": the same terms, as a text found to use them.
+    expect(fn () => $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'ſtar', 'Stern', null))->toThrow(InvalidArgumentException::class, 'in the glossary already')
+        ->and(TranslationGlossary::used('ſtar', ['A star']))->toBeTrue()
+        ->and(app(TranslationGlossary::class)->for($target, ['A star on the οδος']))->toBe(['star' => 'Stern', 'ΟΔΟΣ' => 'Weg']);
+    // A dotted "İ" is a letter of its own there, as it is here.
+    $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'İzmir', 'İzmir', null);
+    $glossary->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'izmir', 'Izmir', null);
+
+    expect(TranslationGlossaryTerm::query()->count())->toBe(4);
 });
 
-it('forgets the glossary machine translations read once a change commits, never before', function () {
-    [$target] = twoTranslatedLocales();
-    app(TranslationGlossary::class)->for($target, ['Guru']);
+it('keeps a term as long as the engine takes, measured as it is kept', function () {
+    // A hundred characters, its key folded one for one.
+    app(ManageTranslationGlossaryAction::class)->save(User::factory()->admin()->create(), null, TranslationGlossary::EVERY_LANGUAGE, str_repeat('İ', 100), 'I', null);
 
-    DB::transaction(function (): void {
-        TranslationGlossaryTerm::query()->create(['locale' => TranslationGlossary::EVERY_LANGUAGE, 'term' => 'Guru', 'form' => 'Guru']);
+    expect(mb_strlen(TranslationGlossaryTerm::query()->sole()->term_key))->toBe(100);
 
-        // Read meanwhile, it is the glossary as committed.
-        expect(Cache::has('translations.glossary'))->toBeTrue();
-    });
+    // "̈́" composes into two characters: after 99 "a", one goes into an "ä" — a hundred, taken; after 99 "b", a
+    // hundred and one, refused before the database would.
+    Livewire::test(TranslationGlossaryPage::class)
+        ->set('draft.term', str_repeat('a', 99)."\u{0344}")
+        ->set('draft.form', 'A')
+        ->call('saveTerm')
+        ->assertHasNoErrors()
+        ->set('draft.term', str_repeat('b', 99)."\u{0344}")
+        ->set('draft.form', 'B')
+        ->call('saveTerm')
+        ->assertHasErrors(['draft.term' => 'max']);
 
-    expect(Cache::has('translations.glossary'))->toBeFalse();
+    expect(TranslationGlossaryTerm::query()->count())->toBe(2)
+        ->and(mb_strlen(TranslationGlossaryTerm::query()->where('form', 'A')->sole()->term))->toBe(100);
 });
 
 it('refuses a save while another change to the glossary holds it, to be tried again', function () {

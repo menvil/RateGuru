@@ -49,7 +49,7 @@ final class TranslationGlossaryPage extends Page
     #[Locked]
     public ?int $editing = null;
 
-    /** @var array{locale: string, term: string, form: string, note: string} */
+    /** @var array{locale: mixed, term: mixed, form: mixed, note: mixed} each field as the browser sends it, checked on save */
     public array $draft = ['locale' => TranslationGlossary::EVERY_LANGUAGE, 'term' => '', 'form' => '', 'note' => ''];
 
     public static function canAccess(): bool
@@ -74,8 +74,9 @@ final class TranslationGlossaryPage extends Page
             $this->language = '';
         }
 
-        // A new term starts in the language looked at.
-        if ($this->editing === null && $this->language !== '') {
+        // A new term starts in the language looked at — until anything is typed into it: one being written keeps the
+        // language chosen for it, whatever the list shows meanwhile.
+        if ($this->editing === null && $this->language !== '' && ! $this->begun()) {
             $this->draft['locale'] = $this->language;
         }
     }
@@ -102,6 +103,12 @@ final class TranslationGlossaryPage extends Page
 
     public function saveTerm(): void
     {
+        // Measured as it is kept: composed, so a term typed in decomposed form is as long as it reads, and one that
+        // composes longer is refused here rather than by the database.
+        if (is_string($this->draft['term'])) {
+            $this->draft['term'] = TranslationGlossaryTerm::composed(trim($this->draft['term']));
+        }
+
         $draft = $this->validate([
             'draft.locale' => ['required', 'string', Rule::in(array_keys(self::languages()))],
             'draft.term' => ['required', 'string', 'max:'.TranslationBatchRequest::MAX_GLOSSARY_ENTRY_LENGTH],
@@ -149,6 +156,18 @@ final class TranslationGlossaryPage extends Page
         }
 
         $this->dispatch('rg-admin-toast', message: 'Term removed.', tone: 'success');
+    }
+
+    /** Whether anything is typed into the term being added. */
+    private function begun(): bool
+    {
+        foreach (['term', 'form', 'note'] as $field) {
+            if (is_string($this->draft[$field]) && trim($this->draft[$field]) !== '') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

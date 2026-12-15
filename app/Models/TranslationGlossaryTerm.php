@@ -2,9 +2,7 @@
 
 namespace App\Models;
 
-use App\Support\Translations\TranslationGlossary;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Support\Facades\DB;
 use Normalizer;
 
 /**
@@ -30,9 +28,6 @@ class TranslationGlossaryTerm extends Model
             $entry->term = self::composed(trim($entry->term));
             $entry->term_key = self::keyOf($entry->term);
         });
-        // Once what changed it commits: a request reading the glossary meanwhile would keep it as it was before.
-        static::saved(fn () => DB::afterCommit(fn () => TranslationGlossary::forget()));
-        static::deleted(fn () => DB::afterCommit(fn () => TranslationGlossary::forget()));
     }
 
     /** A text in composed form (NFC): "é" one character, however it was typed. */
@@ -43,9 +38,13 @@ class TranslationGlossaryTerm extends Model
         return is_string($composed) ? $composed : $text;
     }
 
-    /** A term as the glossary compares it: composed and in lower case. */
+    /**
+     * A term as the glossary compares it: composed, its case folded as a text is searched for it in any case
+     * (TranslationGlossary::used()) — "ſ" is an "s" there and "ς" a "σ", so here too — one character for one, so as
+     * long as the term.
+     */
     public static function keyOf(string $term): string
     {
-        return mb_strtolower(self::composed(trim($term)));
+        return mb_convert_case(self::composed(trim($term)), MB_CASE_FOLD_SIMPLE);
     }
 }

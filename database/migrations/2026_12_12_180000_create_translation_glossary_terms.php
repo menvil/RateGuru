@@ -21,11 +21,11 @@ return new class extends Migration
             $table->string('locale', 16);
             // As long as the translation engine takes a glossary entry (TranslationBatchRequest::MAX_GLOSSARY_ENTRY_LENGTH).
             $table->string('term', 100);
-            // The term as it is compared — composed, in lower case (TranslationGlossaryTerm::keyOf()) — so "XP" and "xp",
-            // or "Café" typed two ways, are one term a language, kept so by a unique index. Twice the term's length: "İ"
-            // in lower case is two characters. Compared byte for byte on MySQL and MariaDB, whose default collation would
-            // take "cafe" and "café" for one key (docs/architecture/database-support.md, "Engine-specific exceptions").
-            $key = $table->string('term_key', 200);
+            // The term as it is compared — composed, its case folded (TranslationGlossaryTerm::keyOf()), one character
+            // for one — so "XP" and "xp", or "Café" typed two ways, are one term a language, kept so by a unique index.
+            // Compared byte for byte on MySQL and MariaDB, whose default collation would take "cafe" and "café" for one
+            // key (docs/architecture/database-support.md, "Engine-specific exceptions").
+            $key = $table->string('term_key', 100);
 
             if (in_array(DB::getDriverName(), ['mysql', 'mariadb'], true)) {
                 $key->collation('utf8mb4_bin');

@@ -3,27 +3,20 @@
 namespace App\Support\Translations;
 
 use App\Models\TranslationGlossaryTerm;
-use Illuminate\Support\Facades\Cache;
 
 /**
  * The translation glossary (docs/architecture/translation-engine.md, "The request"), as
  * a machine translation reads it: for one language, each term the English uses
  * and the form the translation must give it — the language's own entry over
  * one for every language. Only the terms the texts use go along, so a request
- * carries a few lines, not the whole glossary. Read from a cache, forgotten
- * whenever a term is saved or removed (TranslationGlossaryTerm).
+ * carries a few lines, not the whole glossary. Read as committed for each
+ * request — a few rows a language, beside a call to the engine — so a term
+ * saved or removed counts from the next request on.
  */
 final class TranslationGlossary
 {
     /** The language of a term every language keeps the same way. */
     public const string EVERY_LANGUAGE = '*';
-
-    private const string CACHE_KEY = 'translations.glossary';
-
-    public static function forget(): void
-    {
-        Cache::forget(self::CACHE_KEY);
-    }
 
     /**
      * @param  list<string>  $texts  the English a request translates
@@ -35,7 +28,7 @@ final class TranslationGlossary
         // language, whichever was read first.
         $terms = [];
 
-        foreach ($this->terms() as $row) {
+        foreach ($this->terms($locale) as $row) {
             $key = TranslationGlossaryTerm::keyOf($row['term']);
 
             if (($row['locale'] === self::EVERY_LANGUAGE && ! isset($terms[$key])) || $row['locale'] === $locale) {
@@ -92,10 +85,10 @@ final class TranslationGlossary
     }
 
     /** @return list<array{locale: string, term: string, form: string}> */
-    private function terms(): array
+    private function terms(string $locale): array
     {
-        return Cache::remember(self::CACHE_KEY, 300, fn (): array => TranslationGlossaryTerm::query()->orderBy('term')->get(['locale', 'term', 'form'])
+        return TranslationGlossaryTerm::query()->whereIn('locale', [$locale, self::EVERY_LANGUAGE])->orderBy('id')->get(['locale', 'term', 'form'])
             ->map(fn (TranslationGlossaryTerm $term): array => ['locale' => $term->locale, 'term' => $term->term, 'form' => $term->form])
-            ->values()->all());
+            ->values()->all();
     }
 }
