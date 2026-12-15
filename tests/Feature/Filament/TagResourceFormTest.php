@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\UserStatus;
 use App\Filament\Resources\Tags\Pages\ManageTags;
 use App\Filament\Resources\Tags\TagResource;
 use App\Models\ProjectSettings;
@@ -7,7 +8,6 @@ use App\Models\Tag;
 use App\Models\User;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * A tag in the drawer: created in English with a slug made from its name
@@ -165,13 +165,15 @@ it('rejects duplicate slug when editing tag', function () {
 
 it('refuses a user who may not curate tags', function () {
     $tag = Tag::factory()->create();
-    $this->actingAs(User::factory()->moderator()->banned()->create());
+    $moderator = User::factory()->moderator()->create();
+    $this->actingAs($moderator);
+    $page = Livewire::test(ManageTags::class);
 
-    // Their standing keeps them out of the panel's lists: the screen itself is refused, and an edit finds no tag to open.
+    // Their standing taken away while the screen is open: the edit is refused, and so is the screen itself.
+    $moderator->update(['status' => UserStatus::Banned]);
+
+    $page->call('edit', $tag->id)->assertForbidden();
     $this->get(TagResource::getUrl())->assertForbidden();
-
-    expect(fn () => Livewire::test(ManageTags::class)->call('edit', $tag->id))->toThrow(NotFoundHttpException::class)
-        ->and($tag->fresh()->updated_at->equalTo($tag->updated_at))->toBeTrue();
 });
 
 it('warns that links break only when the slug a save stores differs, a blank one made from the name again', function () {

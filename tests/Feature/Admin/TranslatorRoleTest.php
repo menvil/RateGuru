@@ -236,3 +236,18 @@ it('keeps the panel\'s lists of posts, comments, reports, tags and people to sta
             ->and(Gate::forUser(User::factory()->moderator()->create(['status' => UserStatus::Limited]))->allows('viewAny', $model))->toBeFalse();
     }
 });
+
+it('draws the moderation counts only for whoever may moderate, a role changed on an open dashboard included', function () {
+    $widgets = [App\Filament\Widgets\PendingPostsWidget::class, App\Filament\Widgets\ReportedPostsWidget::class, App\Filament\Widgets\ReportedCommentsWidget::class, App\Filament\Widgets\SuspiciousUsersWidget::class];
+    $moderator = User::factory()->moderator()->create();
+
+    $this->actingAs($moderator);
+
+    expect(collect($widgets)->every(fn (string $widget): bool => $widget::canView()))->toBeTrue();
+
+    $moderator->update(['role' => App\Enums\UserRole::Translator]);
+    $this->actingAs($moderator->fresh());
+
+    expect(collect($widgets)->contains(fn (string $widget): bool => $widget::canView()))->toBeFalse();
+});
+
