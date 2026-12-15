@@ -51,8 +51,11 @@ final class SiteMedals
         $tierRow = $tier > 0 ? $medal->tiers->firstWhere('position', $tier) : null;
         $threshold = $tierRow->threshold ?? $medal->tiers->first()?->threshold;
         $description = TranslatableField::resolve($medal->description_translations, (string) $medal->description);
-        // The language the description is in: the reader's, or English where it has none.
-        $in = $description === (string) $medal->description ? TranslatableField::REFERENCE_LOCALE : app()->getLocale();
+        // The language the description is in: the reader's where it has one — as resolve() chose it, even one that reads
+        // as the English does — or English.
+        $translated = app()->getLocale() !== TranslatableField::REFERENCE_LOCALE && trim((string) $medal->description) !== ''
+            && TranslatableField::isPresent($medal->description_translations[app()->getLocale()] ?? null);
+        $in = $translated ? app()->getLocale() : TranslatableField::REFERENCE_LOCALE;
 
         return [
             'id' => (int) $medal->id,

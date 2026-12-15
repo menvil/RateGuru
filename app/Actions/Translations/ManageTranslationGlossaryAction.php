@@ -6,6 +6,8 @@ use App\Models\TranslationGlossaryTerm;
 use App\Models\User;
 use App\Support\TranslationEngine\Data\TranslationBatchRequest;
 use App\Support\Translations\TranslationGlossary;
+use Closure;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -31,7 +33,7 @@ final class ManageTranslationGlossaryAction
         // One save at a time, held before the glossary is read and until it commits: two saved at once are counted one
         // after the other, so neither passes the most because the other was not there yet — a lock on rows there are
         // would not hold back a row being added, nor anything while the glossary is empty.
-        return Cache::lock(self::WRITING, 10)->block(5, fn (): TranslationGlossaryTerm => DB::transaction(function () use ($id, $locale, $term, $form, $note): TranslationGlossaryTerm {
+        return self::oneAtATime(fn (): TranslationGlossaryTerm => DB::transaction(function () use ($id, $locale, $term, $form, $note): TranslationGlossaryTerm {
             $rows = TranslationGlossaryTerm::query()->get(['id', 'locale', 'term_key']);
             $others = $rows->when($id !== null, fn ($all) => $all->where('id', '!=', $id));
             $key = TranslationGlossaryTerm::keyOf($term);
@@ -49,7 +51,7 @@ final class ManageTranslationGlossaryAction
                 throw new InvalidArgumentException('The glossary is full for that language: '.TranslationBatchRequest::MAX_GLOSSARY_TERMS.' terms with those for every language. Remove one first.');
             }
 
-            $entry = $id === null ? new TranslationGlossaryTerm : TranslationGlossaryTerm::query()->findOrFail($id);
+            $entry = $id === null ? new TranslationGlossaryTerm : (TranslationGlossaryTerm::query()->find($id) ?? throw new InvalidArgumentException('This term was removed meanwhile.'));
 
             try {
                 $entry->fill(['locale' => $locale, 'term' => $term, 'form' => $form, 'note' => $note === '' ? null : $note])->save();
@@ -81,6 +83,27 @@ final class ManageTranslationGlossaryAction
     {
         Gate::forUser($actor)->authorize('manage-project-settings');
 
-        TranslationGlossaryTerm::query()->whereKey($id)->first()?->delete();
+        // Taken in turn with saves: one never reads a term this removes from under it. One gone already is no matter.
+        self::oneAtATime(fn () => TranslationGlossaryTerm::query()->whereKey($id)->first()?->delete());
+    }
+
+    /**
+     * What changes the glossary, done one at a time; one asked for while another runs for longer than a few seconds is
+     * refused, to be tried again, rather than failing.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $change
+     * @return TResult
+     *
+     * @throws InvalidArgumentException
+     */
+    private static function oneAtATime(Closure $change): mixed
+    {
+        try {
+            return Cache::lock(self::WRITING, 10)->block(5, $change);
+        } catch (LockTimeoutException) {
+            throw new InvalidArgumentException('Another change to the glossary is being saved. Try again in a moment.');
+        }
     }
 }

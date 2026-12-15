@@ -135,7 +135,14 @@ final class TranslationGlossaryPage extends Page
             return;
         }
 
-        app(ManageTranslationGlossaryAction::class)->remove($this->admin(), (int) $id);
+        try {
+            app(ManageTranslationGlossaryAction::class)->remove($this->admin(), (int) $id);
+        } catch (InvalidArgumentException $exception) {
+            // Another change being saved: nothing removed, to be tried again.
+            $this->dispatch('rg-admin-toast', message: $exception->getMessage(), tone: 'error');
+
+            return;
+        }
 
         if ($this->editing === (int) $id) {
             $this->cancel();

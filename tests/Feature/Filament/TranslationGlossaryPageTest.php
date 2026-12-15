@@ -179,3 +179,29 @@ it('forgets the glossary machine translations read once a change commits, never 
 
     expect(Cache::has('translations.glossary'))->toBeFalse();
 });
+
+it('refuses a save while another change to the glossary holds it, to be tried again', function () {
+    $held = Cache::lock('translations.glossary.writing', 10);
+    $held->get();
+
+    expect(fn () => app(ManageTranslationGlossaryAction::class)->save(User::factory()->admin()->create(), null, TranslationGlossary::EVERY_LANGUAGE, 'Guru', 'Guru', null))
+        ->toThrow(InvalidArgumentException::class, 'Another change to the glossary is being saved');
+
+    $held->release();
+});
+
+it('says a term removed while it is being changed was removed, never failing', function () {
+    $admin = User::factory()->admin()->create();
+    $term = app(ManageTranslationGlossaryAction::class)->save($admin, null, TranslationGlossary::EVERY_LANGUAGE, 'Guru', 'Guru', null);
+    // Gone right after the glossary is read for the change.
+    $gone = false;
+    DB::listen(function ($query) use (&$gone, $term): void {
+        if (! $gone && str_contains($query->sql, 'translation_glossary_terms') && str_starts_with(strtolower(ltrim($query->sql)), 'select')) {
+            $gone = true;
+            TranslationGlossaryTerm::query()->whereKey($term->id)->delete();
+        }
+    });
+
+    expect(fn () => app(ManageTranslationGlossaryAction::class)->save($admin, $term->id, TranslationGlossary::EVERY_LANGUAGE, 'Guru', 'Gurú', null))
+        ->toThrow(InvalidArgumentException::class, 'removed meanwhile');
+});

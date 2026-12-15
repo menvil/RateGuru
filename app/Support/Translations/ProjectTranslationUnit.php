@@ -142,7 +142,7 @@ final readonly class ProjectTranslationUnit
 
         return new self(
             $this->id, $this->section, $this->recordId, $this->parentId, $this->key, $this->label, $this->field,
-            $this->reference, $translations, $this->maxLength, $this->multiline, $this->usage, $this->location,
+            $this->reference, $translations, $this->maxLength, $this->multiline, $this->usage, $this->location, $this->pluralForms,
         );
     }
 }

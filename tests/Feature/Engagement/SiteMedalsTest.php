@@ -384,6 +384,30 @@ it('gives a tier’s description the form for its number, by the rules of the la
         ->and(SiteMedals::counted('Cast {count} votes', 10, 'en'))->toBe('Cast 10 votes');
 });
 
+it('reads a translated description by its own language’s rules, even one that reads as the English does', function () {
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    // The same in English and Russian: 21 is a "one" in Russian, an "other" in English.
+    $medal->forceFill(['type' => EngagementMedal::TIERS, 'description' => '{count} 🏆|{count} 🏆🏆', 'description_translations' => ['ru' => '{count} 🏆|{count} 🏆🏆']])->save();
+    $medal->tiers()->create(['position' => 1, 'threshold' => 21]);
+    app()->setLocale('ru');
+
+    expect(app(SiteMedals::class)->present($medal->fresh(['tiers']), 1)['description'])->toBe('21 🏆');
+
+    app()->setLocale('en');
+
+    expect(app(SiteMedals::class)->present($medal->fresh(['tiers']), 1)['description'])->toBe('21 🏆🏆');
+});
+
+it('keeps a tier’s description able to give forms as a translation of it is saved', function () {
+    [$target] = twoTranslatedLocales();
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    $medal->forceFill(['type' => EngagementMedal::TIERS, 'status' => EngagementMedal::ACTIVE, 'description' => 'Cast {count} vote|Cast {count} votes'])->save();
+
+    $saved = app(UpdateProjectTranslationAction::class)->handle(User::factory()->admin()->create(), "engagement_medals:{$medal->id}:description", $target, 'Отдайте {count} голос|Отдайте {count} голоса|Отдайте {count} голосов');
+
+    expect($saved->pluralForms)->toBeTrue();
+});
+
 it('refuses a translation of a tier’s description that leaves its threshold out of one of its forms', function () {
     [$target] = twoTranslatedLocales();
     $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
