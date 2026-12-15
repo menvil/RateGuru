@@ -1,0 +1,59 @@
+resources/views/filament/pages/site-texts/row.blade.php
+  s_7f3b20ddfe5511::t_1ce6329125917b 1-5,11-12,14-20,23-36,38-49
+  s_7f3b20ddfe5511::t_668a4e7ac1f8fb 6-10,13,21-22,37,50-53,57-62
+tests/Browser/AdminSiteTextsBrowserTest.php
+  s_7f3b20ddfe5511::t_b9e1862674b063 1-5,7-97,100-165
+  ai_agent 98-99
+  s_7f3b20ddfe5511::t_7b65b3f9ab7cc3 166-171,174-191
+  s_7f3b20ddfe5511::t_ec19d80185eaf6 172-173
+  s_7f3b20ddfe5511::t_eef22f39130256 195-203,205-222,274-276
+app/Actions/Translations/DecideSiteTextSuggestionAction.php
+  s_7f3b20ddfe5511::t_a61981a2ebf92b 122-127,132,135-138,140-141,161,168-174,176-191,193
+app/Filament/Pages/SiteTextsPage.php
+  s_7f3b20ddfe5511::t_a19b19aee72b8f 1-4,6,10,12,14-15,17-21,23-64,73-80,82-122,125-130,182-185,187-189,193,195-197,200-229,232-239,241-246,248,253-254,256,258-279,284-286,288,310-329,332-334,339-354,356-359,361,365-375,404,406-412
+  s_7f3b20ddfe5511::t_706fbecd9a2c8f 22
+  s_7f3b20ddfe5511::t_a6dcd1edfed9d9 65-72,81
+  s_7f3b20ddfe5511::t_cb256e53d83c91 123-124,191-192,281-282,289-291,301,308
+  s_7f3b20ddfe5511::t_ad05b2eddfd675 186,190,194,199
+  s_7f3b20ddfe5511::t_8b7eae71a53226 198
+  s_7f3b20ddfe5511::t_4dca8c73788069 230-231,247,249-252,255,257
+  s_7f3b20ddfe5511::t_2c189744a418eb 240
+  s_7f3b20ddfe5511::t_d8fca7f85cc4ae 280,283
+  s_7f3b20ddfe5511::t_0423e5d21486e8 287,292-295,300,302,309
+  s_7f3b20ddfe5511::t_7db42164d58562 355,360,362-364
+  s_7f3b20ddfe5511::t_4e17a8df6f8de4 405,413
+lang/README.md
+  s_7f3b20ddfe5511::t_2e317424682b6c 18-20
+resources/views/filament/pages/site-texts/script.blade.php
+  s_7f3b20ddfe5511::t_ad1d4d5f37f6db 1-19,25-28,31-39,41,45-112,115-119,121,138-147,150,152-153,158-167,169-188,190-191,193-195,225-226,252,256,260-261,309-310
+  s_7f3b20ddfe5511::t_c0db63189ae427 29-30,148-149,151,154-157,168
+  s_7f3b20ddfe5511::t_bccf5920e38d20 40,42-44
+  s_7f3b20ddfe5511::t_c8c3885ebb5b2b 113-114
+  s_7f3b20ddfe5511::t_6a7282d4570d2c 120,122-137
+  s_7f3b20ddfe5511::t_14c7579e1c0ead 189,192,370,373,227,258,264,305,308
+tests/Feature/I18n/SiteTextSuggestionTest.php
+  s_7f3b20ddfe5511::t_342ff711936e78 1-6,8-25,37-59,63-65,67-75,77-81,83-116,183-185,187-192,194-201,203-207,209-219,221-227
+app/Support/Locale/PluralForms.php
+  s_7f3b20ddfe5511::t_24db7d8054a0fa 1-5,18-26,32-37,49-51,55-57,59,63-65
+  s_7f3b20ddfe5511::t_47510634568d5a 6-17,27-31,38-48,52-54,58,60-62,66-70,72,74-75
+  s_7f3b20ddfe5511::t_fd78e5cf6cf498 71,80-82,84
+  s_7f3b20ddfe5511::t_c0db63189ae427 73,90-91,95-104
+  s_7f3b20ddfe5511::t_b303655c408a6b 92-94,105-107,110
+  s_7f3b20ddfe5511::t_ed8a0f97bcbbc5 108-109
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "57e868e57f69a205e8f8fb1549c03c589c6e2082",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
