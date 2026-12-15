@@ -1,0 +1,26 @@
+tests/Browser/AdminSiteTextsBrowserTest.php
+  s_7f3b20ddfe5511::t_eef22f39130256 194-205,210-221
+database/migrations/2026_12_14_230000_create_site_text_reviews_table.php
+  s_7f3b20ddfe5511::t_498c873df4edbf 1-27,30-42
+app/Support/Translations/SiteTextReviewStatus.php
+  s_7f3b20ddfe5511::t_0a5944e5b6d35c 1-30,37-52
+app/Actions/Translations/MarkSiteTextReviewedAction.php
+  s_7f3b20ddfe5511::t_6eee4c815cb648 1-7,9,11-26,31-40,43-59,66,69-70
+  s_7f3b20ddfe5511::t_3a51eb78cb7a35 60-65,67-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9bcf82c06128e7cde65c58cc3db5d01de9b7141a",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
