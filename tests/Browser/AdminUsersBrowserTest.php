@@ -109,7 +109,8 @@ it('saves a change of role from the drawer once it is confirmed over it', functi
     $page = visitAdminEditor("/admin/users?user={$this->member->id}");
 
     waitForScript($page, "!! document.getElementById('rg-admin-user-editor')", true, 10.0);
-    $page->click('.rg-admin-user__role [role="radio"]:nth-child(2)');
+    // By its name: the roles come in the editor's order, not a fixed place.
+    $page->script("[...document.querySelectorAll('.rg-admin-user__role [role=\"radio\"]')].find((radio) => radio.textContent.trim() === 'Moderator').click()");
     waitForScript($page, "! document.querySelector('#rg-admin-user-editor .rg-admin-drawer__footer .rg-admin-button--primary').disabled");
     $page->click('#rg-admin-user-editor .rg-admin-drawer__footer .rg-admin-button--primary');
 
