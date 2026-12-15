@@ -111,7 +111,7 @@ it('reads the questions afresh in the same request once a question or an answer 
     expect($expect($before, $manager->activeGroups()))->toBeTrue();
 })->with([
     'a question saved' => [
-        fn () => RatingGroup::query()->where('key', 'mood')->firstOrFail()->update(['sort_order' => -1]),
+        fn () => RatingGroup::query()->where('key', 'type')->firstOrFail()->update(['sort_order' => 9]),
         fn ($before, $after): bool => $before->first()->key === 'type' && $after->first()->key === 'mood',
     ],
     'a question deleted' => [
