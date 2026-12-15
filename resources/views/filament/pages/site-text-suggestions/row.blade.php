@@ -75,6 +75,13 @@
             @endif
         @elseif ($tab === 'accepted')
             <span class="rg-admin-table__meta">Accepted by {{ $row['decider'] ?? 'an administrator' }} · {{ $row['decidedWhen'] }}</span>
+            @if ($row['release'] === 'live')
+                <x-admin.ui.badge tone="success">On the site</x-admin.ui.badge>
+            @elseif ($row['release'] === 'changed')
+                <x-admin.ui.inline-notice tone="warning">A release made this line something else since: it reads {{ $row['reads'] === null ? 'nothing — the line is gone' : '“'.str_replace('|', ' | ', $row['reads']).'”' }}. Take the change back, or leave it for the release that brings it.</x-admin.ui.inline-notice>
+            @else
+                <x-admin.ui.badge tone="outline">Waiting for a release</x-admin.ui.badge>
+            @endif
             @if ($row['batch'] !== null)
                 {{-- Handed over, perhaps: taken out of the batch before anything else. --}}
                 <x-admin.ui.badge tone="info">In batch #{{ $row['batch'] }}</x-admin.ui.badge>
@@ -83,7 +90,10 @@
                 <x-admin.ui.button size="sm" wire:click="reopen({{ $row['id'] }})">Undo accept<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></x-admin.ui.button>
             @endif
         @else
-            <x-admin.ui.badge :tone="$status === \App\Enums\SiteTextSuggestionStatus::Rejected ? 'danger' : 'neutral'">{{ $status->label() }}</x-admin.ui.badge>
+            <x-admin.ui.badge :tone="match ($status) { \App\Enums\SiteTextSuggestionStatus::Rejected => 'danger', \App\Enums\SiteTextSuggestionStatus::Live => 'success', default => 'neutral' }">{{ $status->label() }}</x-admin.ui.badge>
+            @if ($status === \App\Enums\SiteTextSuggestionStatus::Live)
+                <x-admin.ui.button size="sm" icon="rotate-ccw" wire:click="revert({{ $row['id'] }})">Revert<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></x-admin.ui.button>
+            @endif
             @if ($row['reason'] !== null)
                 <span class="rg-admin-table__meta">{{ $row['reason'] }}</span>
             @endif

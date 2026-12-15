@@ -437,6 +437,7 @@ final class SiteTextsPage extends Page
                 SiteTextSuggestionStatus::Outdated => 'closed: a release changed the line first',
                 SiteTextSuggestionStatus::Superseded => 'closed: another suggestion was accepted',
                 SiteTextSuggestionStatus::Withdrawn => 'withdrawn',
+                SiteTextSuggestionStatus::Live => 'on the site',
             },
         ];
     }

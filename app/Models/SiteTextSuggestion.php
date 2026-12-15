@@ -77,6 +77,23 @@ class SiteTextSuggestion extends Model
             : (string) $text->translation !== $this->current || ($this->english !== null && $text->english !== $this->english);
     }
 
+    /**
+     * Where an accepted change stands against the release the site runs:
+     * "live" once the line reads it, "waiting" while the line reads what it
+     * read when it was suggested, "changed" when a release made it something
+     * else again — or took the line away.
+     */
+    public function releaseState(?SiteText $text): string
+    {
+        $reads = $text === null ? null : ($this->kind === SiteTextSuggestionKind::English ? $text->english : (string) $text->translation);
+
+        return match (true) {
+            $reads !== null && $reads === $this->accepted => 'live',
+            $reads !== null && $reads === $this->current => 'waiting',
+            default => 'changed',
+        };
+    }
+
     /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {

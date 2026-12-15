@@ -1,0 +1,52 @@
+<?php
+
+namespace App\Actions\Translations;
+
+use App\Enums\SiteTextSuggestionKind;
+use App\Enums\SiteTextSuggestionStatus;
+use App\Filament\Pages\TranslationCenterPage;
+use App\Models\SiteTextSuggestion;
+use App\Support\Translations\SiteTextCatalog;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Marks the accepted changes to the site's own text that a release brought as
+ * on the site: the release's catalogs are read, and a change whose line reads
+ * the accepted text is closed as Live. Nothing else is decided here — a line a
+ * release made something else again stays accepted, for an administrator to
+ * see and take back. Run by translations:settle-reviews, so the site says so
+ * by itself soon after a deploy.
+ *
+ * Each change is read again under a lock before it is closed, so one taken
+ * back or taken out meanwhile is left as it now is.
+ */
+final class SettleSiteTextSuggestionsAction
+{
+    public function __construct(private readonly SiteTextCatalog $catalog) {}
+
+    /** How many changes it found on the site. */
+    public function handle(): int
+    {
+        $target = (string) array_key_first(TranslationCenterPage::targets());
+        $settled = 0;
+
+        SiteTextSuggestion::query()
+            ->where('status', SiteTextSuggestionStatus::Accepted)
+            ->orderBy('id')
+            ->chunkById(200, function ($suggestions) use ($target, &$settled): void {
+                $live = $suggestions
+                    ->filter(fn (SiteTextSuggestion $suggestion): bool => $suggestion->releaseState($this->catalog->find($suggestion->key, $suggestion->kind === SiteTextSuggestionKind::English ? $target : $suggestion->locale)) === 'live')
+                    ->modelKeys();
+
+                if ($live === []) {
+                    return;
+                }
+
+                $settled += DB::transaction(fn (): int => SiteTextSuggestion::query()
+                    ->whereKey(SiteTextSuggestion::query()->whereKey($live)->where('status', SiteTextSuggestionStatus::Accepted)->orderBy('id')->lockForUpdate()->pluck('id')->all())
+                    ->update(['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]));
+            });
+
+        return $settled;
+    }
+}

@@ -59,7 +59,7 @@
                                     <span class="rg-admin-table__meta">by {{ $row['by'] ?? 'an administrator' }}</span>
                                 </div>
                                 <div class="rg-admin-table__cell" role="cell">
-                                    <span>{{ number_format($row['changes']) }} {{ \Illuminate\Support\Str::plural('change', $row['changes']) }}</span>
+                                    <span>{{ number_format($row['changes']) }} {{ \Illuminate\Support\Str::plural('change', $row['changes']) }}{{ $row['live'] > 0 ? ' · '.number_format($row['live']).' on the site' : '' }}</span>
                                     <span class="rg-admin-table__meta">{{ $row['languages'] }}</span>
                                     <a href="{{ $row['showUrl'] }}" class="rg-admin-link rg-admin-link--quiet">Show its changes<span class="rg-admin-sr-only">: batch #{{ $row['id'] }}</span></a>
                                 </div>

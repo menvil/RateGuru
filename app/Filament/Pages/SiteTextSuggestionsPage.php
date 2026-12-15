@@ -4,6 +4,7 @@ namespace App\Filament\Pages;
 
 use App\Actions\Translations\BatchSiteTextSuggestionsAction;
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
+use App\Actions\Translations\RevertSiteTextSuggestionAction;
 use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
@@ -34,8 +35,10 @@ use UnitEnum;
  * what waits for a release, with Undo accept, and puts it in a batch; Batches
  * the batches made, each downloaded as the file the release is made from,
  * again whenever it is needed, with what is in it — any of which can be taken
- * out; History what is closed. Each tab can be narrowed to one language,
- * English included.
+ * out; History what is closed — a change on the site with Revert, which
+ * accepts the change back. Each tab can be narrowed to one language, English
+ * included. An accepted change says whether the running release reads it
+ * yet; translations:settle-reviews marks the ones it reads as on the site.
  *
  * Nothing decided here changes the site: these lines come with a release.
  * Every decision is DecideSiteTextSuggestionAction's, on the suggestion read
@@ -221,6 +224,26 @@ final class SiteTextSuggestionsPage extends Page
         $this->dispatch('rg-admin-toast', message: 'Taken out of the batch. A file downloaded before still has it: download the batch again.', tone: 'success');
     }
 
+    /** Revert: takes back a change on the site with a new, reverse change, accepted to come with a release. */
+    public function revert(mixed $id): void
+    {
+        $actor = auth()->user();
+
+        try {
+            if (! $actor instanceof User) {
+                throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+            }
+
+            app(RevertSiteTextSuggestionAction::class)->handle($actor, $id);
+        } catch (CannotSuggestSiteTextChangeException $exception) {
+            $this->dispatch('rg-admin-toast', message: $exception->getMessage(), tone: 'error');
+
+            return;
+        }
+
+        $this->dispatch('rg-admin-toast', message: 'Reverted: the change back is accepted and waits under Accepted to be put in a batch.', tone: 'success');
+    }
+
     /** The batch as the file the release is made from, made now from what is in it. */
     public function download(mixed $id): ?StreamedResponse
     {
@@ -323,6 +346,9 @@ final class SiteTextSuggestionsPage extends Page
             'batch' => $suggestion->batch_id,
             // Open, but a release changed the line since: accepting it closes it instead.
             'outdated' => $suggestion->status === SiteTextSuggestionStatus::Open && $suggestion->isOutdatedFor($text),
+            // Accepted: whether the running release reads it yet, still reads what it read, or something else.
+            'release' => $suggestion->status === SiteTextSuggestionStatus::Accepted ? $suggestion->releaseState($text) : null,
+            'reads' => $text === null ? null : ($english ? $text->english : $text->translation),
             'siteTextsUrl' => $english ? null : SiteTextsPage::getUrl(['locale' => $suggestion->locale, 'key' => $suggestion->key]),
         ];
     }
@@ -342,6 +368,7 @@ final class SiteTextSuggestionsPage extends Page
             'by' => $batch->creator?->name,
             'when' => $batch->created_at->format('j M Y'),
             'changes' => $batch->suggestions->count(),
+            'live' => $batch->suggestions->where('status', SiteTextSuggestionStatus::Live)->count(),
             'languages' => $locales->map(fn (int $count, string $locale): string => "{$locale} {$count}")->values()->implode(' · '),
             'showUrl' => self::getUrl(array_filter(['tab' => 'accepted', 'batch' => $batch->id, 'language' => $language === '' ? null : $language])),
         ];

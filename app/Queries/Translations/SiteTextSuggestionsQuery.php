@@ -25,7 +25,7 @@ final class SiteTextSuggestionsQuery implements StablePaginationBoundary
     public const array TABS = [
         'waiting' => [SiteTextSuggestionStatus::Open],
         'accepted' => [SiteTextSuggestionStatus::Accepted],
-        'history' => [SiteTextSuggestionStatus::Rejected, SiteTextSuggestionStatus::Withdrawn, SiteTextSuggestionStatus::Outdated, SiteTextSuggestionStatus::Superseded],
+        'history' => [SiteTextSuggestionStatus::Live, SiteTextSuggestionStatus::Rejected, SiteTextSuggestionStatus::Withdrawn, SiteTextSuggestionStatus::Outdated, SiteTextSuggestionStatus::Superseded],
     ];
 
     /** How many wait to be decided, in every language. */

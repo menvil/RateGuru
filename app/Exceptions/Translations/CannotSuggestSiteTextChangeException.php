@@ -48,6 +48,12 @@ final class CannotSuggestSiteTextChangeException extends DomainException
 
     public const REASON_UNKNOWN_BATCH = 'unknown_batch';
 
+    public const REASON_NOT_LIVE = 'not_live';
+
+    public const REASON_LINE_BUSY = 'line_busy';
+
+    public const REASON_ADDED = 'added';
+
     private const ABOUT_THE_TEXT = [self::REASON_EMPTY, self::REASON_TOO_LONG, self::REASON_PLACEHOLDERS, self::REASON_FORMS, self::REASON_UNCHANGED];
 
     private function __construct(string $message, public readonly string $reason)
@@ -143,6 +149,21 @@ final class CannotSuggestSiteTextChangeException extends DomainException
     public static function becauseNothingWaitsForABatch(): self
     {
         return new self('No accepted change waits to be put in a batch.', self::REASON_NOTHING_TO_BATCH);
+    }
+
+    public static function becauseItIsNotOnTheSite(): self
+    {
+        return new self('Only a change on the site can be reverted. Reload the page to see where it stands.', self::REASON_NOT_LIVE);
+    }
+
+    public static function becauseTheLineHasAChangeWaiting(): self
+    {
+        return new self('This line has a change waiting already: decide it first.', self::REASON_LINE_BUSY);
+    }
+
+    public static function becauseItAddedTheLine(): self
+    {
+        return new self('This change added the line, and a line is not taken out from here: suggest the text it should read instead.', self::REASON_ADDED);
     }
 
     public static function becauseTheBatchIsUnknown(): self

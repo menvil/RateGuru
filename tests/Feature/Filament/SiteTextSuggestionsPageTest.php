@@ -297,3 +297,26 @@ it('narrows Batches to the batches holding a language\'s changes, and starts a n
         ->and(suggestionsPage(['tab' => 'batches'])->viewData('rows'))->toHaveCount(2)
         ->and(suggestionsPage(['tab' => 'accepted', 'page' => '3'])->set('batch', (string) SiteTextBatch::query()->min('id'))->get('pageNumber'))->toBe(1);
 });
+
+it('says of each accepted change whether the running release reads it, and lets a change on the site be reverted', function () {
+    $waiting = waitingSuggestion(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Актуални']);
+    $changed = waitingSuggestion(['status' => SiteTextSuggestionStatus::Accepted, 'key' => 'ui.nav.top', 'current' => 'Something it never read', 'accepted' => 'Върхът']);
+    $live = waitingSuggestion(['status' => SiteTextSuggestionStatus::Live, 'key' => 'ui.nav.home', 'current' => 'Начало!', 'accepted' => trans('ui.nav.home', [], 'bg'), 'closed_at' => now()]);
+
+    $rows = collect(suggestionsPage(['tab' => 'accepted'])->viewData('rows'))->keyBy('id');
+    $accepted = suggestionsPage(['tab' => 'accepted'])->html();
+
+    expect($rows[$waiting->id]['release'])->toBe('waiting')
+        ->and($rows[$changed->id]['release'])->toBe('changed')
+        ->and($accepted)->toContain('Waiting for a release')->toContain('A release made this line something else since');
+
+    $history = suggestionsPage(['tab' => 'history']);
+
+    expect($history->html())->toContain('On the site')->toContain('Revert');
+
+    $history->call('revert', $live->id)->assertDispatched('rg-admin-toast', tone: 'success');
+
+    expect(SiteTextSuggestion::query()->where('key', 'ui.nav.home')->where('status', SiteTextSuggestionStatus::Accepted)->sole()->accepted)->toBe('Начало!');
+
+    $history->call('revert', $live->id)->assertDispatched('rg-admin-toast', tone: 'error');
+});

@@ -32,7 +32,14 @@ Accepted changes are put in a batch (`site_text_batches`) and the batch is
 downloaded as a `rateguru-translation-review/1` file — made from the database on
 every download and stored nowhere — for whoever makes the next release to apply
 to `lang/`; only `lang/` is committed, never the file. A change in a batch is
-taken out of it before it is taken back.
+taken out of it before it is taken back. `php artisan
+rateguru:translations:apply-reviews <file>` applies a batch to `lang/`, each
+line only while it reads what it read when the change was accepted. Once a
+release reads an accepted change, `translations:settle-reviews` (hourly) marks
+it as on the site; Revert takes one back by accepting the change back, to come
+with a release in turn. `translations:purge-reviews` (daily) deletes what
+closed more than 12 months ago, and the batches it leaves empty; a change
+waiting or accepted is never deleted, nor a translator's check of a line.
 A translator may start from the translation engine's draft of a line (AI
 translate, Suggest alternative): drafted form by form, as many forms as the
 language has, it is stored nowhere and becomes a suggestion only when sent.

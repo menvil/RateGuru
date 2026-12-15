@@ -11,7 +11,7 @@ use Illuminate\Database\Eloquent\Builder;
 /**
  * The batches of accepted changes to the site's own text, as the Suggestions
  * page's Batches tab lists them: newest first, each with how many changes it
- * holds and in which languages, narrowed to the batches holding a language's
+ * holds — and how many of them are on the site — and in which languages, narrowed to the batches holding a language's
  * changes when one is named. Read only.
  */
 final class SiteTextBatchesQuery implements StablePaginationBoundary
@@ -22,7 +22,7 @@ final class SiteTextBatchesQuery implements StablePaginationBoundary
     public function paginate(string $locale, int $page): LengthAwarePaginator
     {
         return $this->narrowed($locale)
-            ->with(['creator:id,name', 'suggestions' => fn ($query) => $query->select(['id', 'batch_id', 'locale'])->where('status', SiteTextSuggestionStatus::Accepted)])
+            ->with(['creator:id,name', 'suggestions' => fn ($query) => $query->select(['id', 'batch_id', 'locale', 'status'])->whereIn('status', [SiteTextSuggestionStatus::Accepted, SiteTextSuggestionStatus::Live])])
             // Batches made at the same moment keep their place across pages.
             ->orderByDesc('site_text_batches.created_at')
             ->orderByDesc('site_text_batches.id')

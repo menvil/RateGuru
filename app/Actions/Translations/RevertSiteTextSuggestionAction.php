@@ -1,0 +1,100 @@
+<?php
+
+namespace App\Actions\Translations;
+
+use App\Enums\SiteTextSuggestionKind;
+use App\Enums\SiteTextSuggestionStatus;
+use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
+use App\Filament\Pages\TranslationCenterPage;
+use App\Models\SiteTextSuggestion;
+use App\Models\User;
+use App\Support\Translations\SiteTextCatalog;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * Revert: an administrator takes back a change that is on the site. Nothing
+ * is undone in place — the change stays in History as it was — and a new,
+ * reverse change is accepted instead: from the text the line reads now back
+ * to what it read before, to be put in a batch and come with a release like
+ * any other.
+ *
+ * Only while the line reads the change, and has no other change waiting or
+ * accepted, so the reverse change is the line's one. A change that added a
+ * line the language lacked is not reverted here: a line is not taken out of a
+ * catalog this way.
+ */
+final class RevertSiteTextSuggestionAction
+{
+    public function __construct(private readonly SiteTextCatalog $catalog) {}
+
+    /** @throws CannotSuggestSiteTextChangeException */
+    public function handle(User $actor, mixed $id): SiteTextSuggestion
+    {
+        if (! Gate::forUser($actor)->allows('manage-project-settings')) {
+            throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+        }
+
+        $id = is_int($id) || (is_string($id) && ctype_digit($id)) ? (int) $id : null;
+
+        return DB::transaction(function () use ($actor, $id): SiteTextSuggestion {
+            $live = $id === null ? null : SiteTextSuggestion::query()->find($id);
+
+            if ($live === null) {
+                throw CannotSuggestSiteTextChangeException::becauseTheSuggestionIsUnknown();
+            }
+
+            // The line's changes in id order, as deciding locks them, then this one read again.
+            SiteTextSuggestion::query()
+                ->where('locale', $live->locale)
+                ->where('key', $live->key)
+                ->where('kind', $live->kind)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            $live->refresh();
+
+            if ($live->status !== SiteTextSuggestionStatus::Live || $live->accepted === null) {
+                throw CannotSuggestSiteTextChangeException::becauseItIsNotOnTheSite();
+            }
+
+            if ($live->current === '') {
+                throw CannotSuggestSiteTextChangeException::becauseItAddedTheLine();
+            }
+
+            $english = $live->kind === SiteTextSuggestionKind::English;
+            $text = $this->catalog->find($live->key, $english ? (string) array_key_first(TranslationCenterPage::targets()) : $live->locale);
+
+            if ($live->releaseState($text) !== 'live') {
+                throw CannotSuggestSiteTextChangeException::becauseItChanged();
+            }
+
+            $busy = SiteTextSuggestion::query()
+                ->where('locale', $live->locale)
+                ->where('key', $live->key)
+                ->where('kind', $live->kind)
+                ->whereIn('status', [SiteTextSuggestionStatus::Open, SiteTextSuggestionStatus::Accepted])
+                ->exists();
+
+            if ($busy) {
+                throw CannotSuggestSiteTextChangeException::becauseTheLineHasAChangeWaiting();
+            }
+
+            return SiteTextSuggestion::query()->create([
+                'locale' => $live->locale,
+                'key' => $live->key,
+                'kind' => $live->kind,
+                'current' => $live->accepted,
+                'english' => $english ? null : $text?->english,
+                'proposed' => $live->current,
+                'accepted' => $live->current,
+                'why' => 'Puts back what the line read before the change accepted on '.$live->decided_at?->format('j M Y').'.',
+                'status' => SiteTextSuggestionStatus::Accepted,
+                'author_id' => $actor->id,
+                'decided_by' => $actor->id,
+                'decided_at' => now(),
+            ]);
+        });
+    }
+}

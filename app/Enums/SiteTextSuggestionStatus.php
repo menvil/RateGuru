@@ -4,10 +4,10 @@ namespace App\Enums;
 
 /**
  * Where a suggested change to the site's own text stands. Open waits for an
- * administrator; Accepted waits for a release; the rest are closed: rejected
- * with a reason, withdrawn by its author, outdated because a release changed
- * the line first, or superseded because another suggestion for it was
- * accepted.
+ * administrator; Accepted waits for a release; the rest are closed: on the
+ * site, once a release reads it; rejected with a reason, withdrawn by its
+ * author, outdated because a release changed the line first, or superseded
+ * because another suggestion for it was accepted.
  */
 enum SiteTextSuggestionStatus: string
 {
@@ -17,6 +17,7 @@ enum SiteTextSuggestionStatus: string
     case Withdrawn = 'withdrawn';
     case Outdated = 'outdated';
     case Superseded = 'superseded';
+    case Live = 'live';
 
     public function isClosed(): bool
     {
@@ -32,6 +33,7 @@ enum SiteTextSuggestionStatus: string
             self::Withdrawn => 'Withdrawn',
             self::Outdated => 'Outdated',
             self::Superseded => 'Another accepted',
+            self::Live => 'On the site',
         };
     }
 }

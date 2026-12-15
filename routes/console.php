@@ -68,6 +68,13 @@ Schedule::command('translations:purge-ai-calls')->daily()->withoutOverlapping();
 // adds records, never replaces one, so a change of English stays visible.
 Schedule::command('translations:baseline-sources')->daily()->withoutOverlapping();
 
+// Suggested changes to the site's own text (docs/i18n/project-translation-lifecycle.md):
+// an accepted change the running release reads is marked as on the site, soon
+// after a deploy; and what closed more than 12 months ago is deleted, with the
+// batches it leaves empty. Waiting and accepted changes are never deleted.
+Schedule::command('translations:settle-reviews')->hourly()->withoutOverlapping();
+Schedule::command('translations:purge-reviews')->daily()->withoutOverlapping();
+
 // What playing games recorded (docs/architecture/games.md): game events older
 // than games.retention_days.events (400) and emails left in games older than
 // games.retention_days.email_captures (365) are deleted in small batches.
