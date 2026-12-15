@@ -1,6 +1,7 @@
 {{--
-    Translation notices (TranslationNotices): a bell in the top bar for whoever
-    translates, with how many notices are not read yet, and the list of them in
+    Translation notices (TranslationNotices): a bell in the top bar for a
+    translator — and for an administrator once a suggestion of theirs has been
+    told of — with how many notices are not read yet, and the list of them in
     a drawer — what became of their suggestions and questions, each leading to
     its line. Opening the list reads them; the ones it read are marked new. The
     drawer is moved to the end of the page, above every layer of the screen,

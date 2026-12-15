@@ -33,7 +33,11 @@ return new class extends Migration
     public function down(): void
     {
         Schema::table('site_text_suggestions', function (Blueprint $table) {
-            $table->dropConstrainedForeignId('batch_id');
+            // The foreign key first, as MariaDB holds an index a foreign key uses; then the index, which
+            // SQLite will not drop a column under.
+            $table->dropForeign(['batch_id']);
+            $table->dropIndex(['batch_id']);
+            $table->dropColumn('batch_id');
         });
 
         Schema::dropIfExists('site_text_batches');

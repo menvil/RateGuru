@@ -6,6 +6,7 @@ use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Support\Translations\LangFileEditor;
 use App\Support\Translations\SiteTextBatchFile;
+use Illuminate\Support\Facades\File;
 
 /**
  * rateguru:translations:apply-reviews: a batch file applied to lang/, each
@@ -16,13 +17,8 @@ use App\Support\Translations\SiteTextBatchFile;
 beforeEach(function () {
     $root = catalogScratchDirectory();
 
-    foreach (['bg', 'en', 'uk'] as $locale) {
-        mkdir("{$root}/{$locale}");
-
-        foreach (['ui', 'engagement'] as $catalog) {
-            copy(lang_path("{$locale}/{$catalog}.php"), "{$root}/{$locale}/{$catalog}.php");
-        }
-    }
+    // Every installed language's catalogs, as the release has them.
+    File::copyDirectory(lang_path(), $root);
 
     $this->originalLangPath = lang_path();
     app()->useLangPath($root);

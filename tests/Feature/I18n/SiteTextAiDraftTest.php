@@ -65,7 +65,9 @@ it('drafts a line without a number as one item, with what it is and how the othe
         ->and($item->contentType)->toBe('site_texts.ui')
         ->and($item->context)->toContain('Key: ui.nav.hot')
         ->and($item->existingTranslations)->toHaveKey('uk', trans('ui.nav.hot', [], 'uk'))
-        ->and($item->existingTranslations)->not->toHaveKeys(['en', 'bg']);
+        // Neither English, which is the source, nor the language being drafted.
+        ->and($item->existingTranslations)->not->toHaveKey('en')
+        ->and($item->existingTranslations)->not->toHaveKey('bg');
 });
 
 it('drafts a line with a number form by form, as many as the language has, each from the English its numbers show', function () {

@@ -101,6 +101,18 @@ it('draws no bell for anyone who does not translate', function () {
     expect(Livewire::test(TranslationNotices::class)->html())->not->toContain('Translation notices');
 });
 
+it('draws the bell for an administrator only once there is a notice for them', function () {
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin);
+
+    expect(Livewire::test(TranslationNotices::class)->html())->not->toContain('Translation notices')
+        ->and(Livewire::test(TranslationNotices::class)->html())->not->toContain('<button');
+
+    $admin->notify(new SiteTextReviewNotice(SiteTextSuggestion::factory()->create(['author_id' => $admin->id]), SiteTextReviewNotice::REJECTED));
+
+    expect(Livewire::test(TranslationNotices::class)->html())->toContain('Translation notices');
+});
+
 it('takes back an acceptance\'s notice when the acceptance is taken back, and tells of one replaced by another change', function () {
     $admin = User::factory()->admin()->create();
     $first = User::factory()->translator()->create();
