@@ -1,0 +1,27 @@
+docs/legal/data-inventory.md
+  s_4b9dc6ab6b25d3::t_720a85b273fae0 220-223
+database/migrations/2026_12_13_100000_describe_notifications_and_the_installed_app_on_the_privacy_and_cookies_pages.php
+  s_4b9dc6ab6b25d3::t_73322592661102 20
+  s_4b9dc6ab6b25d3::t_720a85b273fae0 126
+docs/admin/notifications.md
+  s_4b9dc6ab6b25d3::t_7350b8814f3b36 116
+  s_4b9dc6ab6b25d3::t_720a85b273fae0 117-120,136-142
+config/static-pages.php
+  s_4b9dc6ab6b25d3::t_73322592661102 55
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e79308a557d393eeacd57e539e15bb76d7f2981e",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
