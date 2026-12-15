@@ -24,7 +24,8 @@ final class LogContext
         ];
 
         $routeName = optional(request()->route())->getName();
-        if ($routeName !== null) {
+        // A route without a name gets a random one when the routes are cached at deploy: it would change each release.
+        if ($routeName !== null && ! str_starts_with($routeName, 'generated::')) {
             $context['route_name'] = $routeName;
         }
 

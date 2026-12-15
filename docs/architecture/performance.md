@@ -25,7 +25,14 @@ milliseconds (`SendServerTiming`, the outermost global middleware):
 - `db`: the part spent in database queries during it.
 
 The browser's developer tools show the header under Timing, and a page's
-script can read it from `performance.getEntriesByType('navigation')`. The
-time a visitor waits for the first byte, minus `app`, is the network: the
-distance to the server, TLS and any proxy. That split is what decides
-between making the server faster and moving it closer to people (a CDN).
+script can read it from `performance.getEntriesByType('navigation')`.
+
+The time a visitor waits for the first byte, minus `app`, is everything
+outside PHP:
+- the network: the distance to the server, TLS and any proxy;
+- nginx's own time;
+- the wait for a free PHP-FPM worker when every one is busy.
+
+A large difference on a busy server can therefore be the worker pool, not
+the distance. Comparing quiet hours with busy ones tells them apart, before
+deciding between a faster server and one closer to people (a CDN).

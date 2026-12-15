@@ -88,11 +88,13 @@ function deployOpsRunScript(array $arguments, array $env): array
     return [$exit, $output];
 }
 
-function deployOpsFakePhpBin(string $scratch): string
+/** A php that logs each artisan call, and fails the one named by $failing, if any. */
+function deployOpsFakePhpBin(string $scratch, ?string $failing = null): string
 {
     $path = $scratch.'/bin/fake-php';
     file_put_contents($path, "#!/usr/bin/env bash\n"
         .'echo "php $*" >> '.escapeshellarg($scratch.'/artisan.log')."\n"
+        .($failing === null ? '' : 'case " $* " in *'.escapeshellarg(' '.$failing.' ')."*) exit 1 ;; esac\n")
         ."exit 0\n");
     chmod($path, 0o755);
 
@@ -897,6 +899,53 @@ it('runs the Laravel artisan command sequence with the correct --expected-host',
         deployOpsCleanup($scratch);
     }
 });
+
+it('stops a release at whichever Laravel preparation step fails, not only at the last', function (string $failing, string $next) {
+    if (! deployOpsWwwDataAvailable()) {
+        test()->markTestSkipped('no www-data group on this host, or this account is not a member of it — Laravel prep\'s shared/app ownership (install -g www-data, as this non-root test process) needs both');
+    }
+
+    $scratch = deployOpsScratchDir();
+
+    try {
+        $fixture = deployOpsBuildFixture($scratch, laravel: true);
+        $confPath = deployOpsDeploymentConfForFixture($scratch);
+        deployOpsInstallCoreStubs($scratch);
+        deployOpsFakePhpBin($scratch, $failing);
+        file_put_contents($confPath, preg_replace('/^PHP_BIN=.*$/m', 'PHP_BIN='.$scratch.'/bin/fake-php', File::get($confPath)));
+        [$registryPath, $targetsPath] = deployOpsParityRegistry($scratch, $fixture);
+        $healthCheckLog = $scratch.'/hc.log';
+        touch($healthCheckLog);
+        $verifyCliLog = $scratch.'/vc.log';
+        touch($verifyCliLog);
+        $artisanLog = $scratch.'/artisan.log';
+        @unlink($artisanLog);
+
+        [$exit, $output] = deployOpsRunHarness(
+            $scratch,
+            "parse_deploy_args --target parity-target --migrate --release v1.0.0-20260101-000000-abc1234 --artifact {$fixture['artifact']}\nresolve_target\nperform_deploy",
+            deployOpsBaseEnv($scratch, [
+                'RATEGURU_DEPLOYMENT_CONF_FILE' => $confPath,
+                'RATEGURU_TARGET_REGISTRY_FILE' => $registryPath,
+                'RATEGURU_TARGETS_CLI' => $targetsPath,
+                'RATEGURU_HEALTH_CHECK_BIN' => deployOpsHealthCheckStub($scratch, $healthCheckLog),
+                'RATEGURU_VERIFY_REQUIRED_CLIS_BIN' => deployOpsVerifyRequiredClisStub($scratch, $verifyCliLog),
+            ]),
+        );
+
+        expect($exit)->not->toBe(0, $output)
+            ->and($output)->toContain('Laravel release preparation failed')
+            ->and(File::get($artisanLog))->toContain('artisan '.$failing)->not->toContain('artisan '.$next);
+    } finally {
+        deployOpsCleanup($scratch);
+    }
+})->with([
+    'config:cache' => ['config:cache', 'route:cache'],
+    'route:cache' => ['route:cache', 'event:cache'],
+    'event:cache' => ['event:cache', 'rateguru:sharing:verify'],
+    'sharing:verify' => ['rateguru:sharing:verify', 'view:cache'],
+    'view:cache' => ['view:cache', 'migrate'],
+]);
 
 // =============================================================================
 // Failure recovery
