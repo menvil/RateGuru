@@ -217,9 +217,10 @@ counted whenever measurement is on, whatever the switches.
   the offer to install — shown, accepted, the browser's answer — with the
   moment, kind of device and browser family. No member or browser.
 - **The installed app's opens** (`app_opens`, 400 days): the day, the member
-  ID or browser hash and the kind of device — one row a day. Not kept with
-  measurement off, and deleted when it is turned off; deleted or re-hashed
-  with the account as the other tables are.
+  ID or browser hash and the kind of device — one row a day. None is
+  recorded while measurement is off, a member's included. Turning it off
+  deletes the browser's opens; a member's stay with the account and are
+  deleted or re-hashed with it as the other tables are.
 - **Hand-over codes** (`app_handovers`): on an iPhone, iPad or Mac, a
   one-time code the page asks for while Safari shows how to add the site,
   its hash kept with the browser's visitor token, measurement and cookie

@@ -113,8 +113,11 @@ it off in the browser works as well.
 - how many people opened the installed app.
 
 What people did next is in **Analytics**: a visit a notification opened
-shows as the source **Notifications**, and one the installed app started as
-**Installed app**, never as Direct.
+shows as the source **Notifications** when its first page comes within two
+minutes of the open (twelve when a rematch sends the member to sign in
+first), and one the installed app started at its own address as **Installed
+app**. A page that comes later, or an app start at another address, counts
+as any other arrival — Direct when nothing else says where it came from.
 
 ## The privacy and cookies pages
 
@@ -130,10 +133,13 @@ default `storage/logs/laravel.log`, and with production's daily log
 warning names the page and the line, says whether to **add after** it or
 **replace** it, and carries the text; the same text is in
 `config/static-pages.php`, the pages as shipped. Make that change to the
-English page in Project settings, then translate the page again in
-Translation Center: a page the deploy left alone keeps its translations,
-which then lack the text — once the English is saved, Translation Center
-shows them as outdated.
+English page in Project settings. A **replace** is the account-deletion
+line: its text is the whole shipped line with words added inside it (the
+devices' subscriptions and the installed app's opens), so add those words to
+the project's own line rather than pasting over it. Then translate the page
+again in Translation Center: a page the deploy left alone keeps its
+translations, which then lack the text — once the English is saved,
+Translation Center shows them as outdated.
 
 Each page the deploy did change loses its translations, and Translation
 Center then shows them as missing.
