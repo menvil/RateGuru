@@ -1,0 +1,67 @@
+resources/views/filament/pages/site-texts/row.blade.php
+  s_7f3b20ddfe5511::t_1ce6329125917b 1-5,16-17,22-25,27-28,31-44,46-53,61-64
+  s_7f3b20ddfe5511::t_668a4e7ac1f8fb 6-8,14-15,18,29,45,65-74
+docs/i18n/project-translation-lifecycle.md
+  s_7f3b20ddfe5511::t_cbeae5c267aed6 20-22
+  s_7f3b20ddfe5511::t_029f829965d5c6 154-155
+resources/views/filament/pages/site-texts/script.blade.php
+  s_7f3b20ddfe5511::t_ad1d4d5f37f6db 1-4,13-23,27-28,31-39,41,45-54,56-58,60-83,88-101,103-110,112-120,123-127,129,147-154,210-211,214,216-217,222-228,231-233,235-261
+  s_7f3b20ddfe5511::t_c0db63189ae427 29-30,212-213,215,218-221,234
+  s_7f3b20ddfe5511::t_bccf5920e38d20 40,42-44
+  s_7f3b20ddfe5511::t_c8c3885ebb5b2b 121-122
+  s_7f3b20ddfe5511::t_6a7282d4570d2c 128,130,132-146
+tests/Browser/AdminSiteTextsBrowserTest.php
+  s_7f3b20ddfe5511::t_b9e1862674b063 1-4,6-97,100-165
+  ai_agent 98-99
+  s_7f3b20ddfe5511::t_7b65b3f9ab7cc3 166-171,174-190
+  s_7f3b20ddfe5511::t_ec19d80185eaf6 172-173
+  s_7f3b20ddfe5511::t_eef22f39130256 194-205,210-221
+app/Filament/Pages/SiteTextsPage.php
+  s_7f3b20ddfe5511::t_a19b19aee72b8f 1-4,10,12-15,17-21,23-32,40-41,47-54,58-72,81-88,90-96,123-156,159-168,170-172,176,178-180,183,185-213,216-217,219-221,223-224,228-232,234,242-243,245,249-258,260-262,264-270,275,283-284,319,333-372,374-377,379,383-394,396-401,403,282
+  s_7f3b20ddfe5511::t_706fbecd9a2c8f 22
+  s_7f3b20ddfe5511::t_a6dcd1edfed9d9 73-80,89
+  s_7f3b20ddfe5511::t_cb256e53d83c91 157-158,174-175,272-273,320-322,328,331
+  s_7f3b20ddfe5511::t_ad05b2eddfd675 169,173,177,182
+  s_7f3b20ddfe5511::t_8b7eae71a53226 181
+  s_7f3b20ddfe5511::t_4dca8c73788069 214-215,233,238-241,244,246
+  s_7f3b20ddfe5511::t_2c189744a418eb 227
+  s_7f3b20ddfe5511::t_d8fca7f85cc4ae 271,274
+  s_7f3b20ddfe5511::t_0423e5d21486e8 285,323-327,329-330,332
+  s_7f3b20ddfe5511::t_7db42164d58562 373,378,380-382
+  s_7f3b20ddfe5511::t_4e17a8df6f8de4 404
+database/migrations/2026_12_14_230000_create_site_text_reviews_table.php
+  s_7f3b20ddfe5511::t_498c873df4edbf 1-27,30-42
+tests/Feature/Filament/SiteTextsPageTest.php
+  s_7f3b20ddfe5511::t_9b4025740bca89 1-5,7,9-11,14-29,32-43,52-168,170,176-184,188-191,274-293,297-325,46,50
+  s_7f3b20ddfe5511::t_6eee23001689ce 6,12
+  s_7f3b20ddfe5511::t_fec9765052bd06 30-31,341,356
+  s_7f3b20ddfe5511::t_40b48f0ecc532f 294-296
+  s_7f3b20ddfe5511::t_1fdd83423471c2 326-340,342-355,357
+  s_7f3b20ddfe5511::t_865850ccc7f15c 358-390,48,51,237-238,245-247,250-251,255,257,260-261,264,268-269
+lang/README.md
+  s_7f3b20ddfe5511::t_2e317424682b6c 18-19
+app/Actions/Translations/MarkSiteTextReviewedAction.php
+  s_7f3b20ddfe5511::t_6eee4c815cb648 1-7,9,11-26,31-40,43-59,66,69-70
+  s_7f3b20ddfe5511::t_3a51eb78cb7a35 60-65,67-68
+resources/views/filament/pages/site-texts.blade.php
+  s_7f3b20ddfe5511::t_ed00a3e2276b3e 1-3,6-9,11-51,53-58,69-73,81-104,111-131,138,140-148
+  s_7f3b20ddfe5511::t_00e7972ded845b 74-80
+app/Support/Translations/SiteTextReviewStatus.php
+  s_7f3b20ddfe5511::t_0a5944e5b6d35c 1-30,37-52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "bb1ab2dfaca243dd70830fe2b0d0ea4d65bb3f71",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
