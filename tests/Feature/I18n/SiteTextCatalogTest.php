@@ -111,7 +111,10 @@ it('names the forms as Laravel chooses them: a condition first, then the rule, t
         // Conditions that overlap: the exact one wins at 1000, the interval from 1001 on.
         ->and($forms->names('en', 'one|other|{1000} exact|[1000,*] large'))->toBe(['1', '0, 2, 3…', '1000', '1001, 1002, 1003…'])
         // An interval over every number tried by the rule: its forms show past it.
-        ->and($forms->names('uk', '[0,1000] first|second|third'))->toBe(['0, 1, 2…', '1002, 1003, 1004…', '1005, 1006, 1007…']);
+        ->and($forms->names('uk', '[0,1000] first|second|third'))->toBe(['0, 1, 2…', '1002, 1003, 1004…', '1005, 1006, 1007…'])
+        // Slovenian's first forms come back once every 100 numbers: three of them, and more after.
+        ->and($forms->names('sl', 'a|b|c|d'))->toBe(['1, 101, 201…', '2, 102, 202…', '3, 4, 103…', '0, 5, 6…'])
+        ->and($forms->names('sl', 'a|{203} b|c|d')[0])->toBe('1, 101, 201…');
 });
 
 it('finds the files that write a key out whole, and none for a key the code puts together', function () {

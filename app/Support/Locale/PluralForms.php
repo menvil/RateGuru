@@ -18,8 +18,12 @@ namespace App\Support\Locale;
  */
 final class PluralForms
 {
-    /** The numbers tried: enough to reach every form of every rule Laravel has (Arabic's last starts at 100). */
-    private const int SAMPLE = 200;
+    /**
+     * The numbers tried: every rule repeats its forms every 100 numbers, and
+     * the sparsest — Slovenian's 1, 101, 201, 301 — needs 400 to show three
+     * numbers for a form and know a fourth comes after them.
+     */
+    private const int SAMPLE = 400;
 
     /** How many numbers name a form before the list is cut short. */
     private const int SHOWN = 3;
