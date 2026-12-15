@@ -1,0 +1,43 @@
+config/static-pages.php
+  s_4b9dc6ab6b25d3::t_28621956dcb3b9 55
+docs/admin/notifications.md
+  s_4b9dc6ab6b25d3::t_28621956dcb3b9 180-181
+  s_4b9dc6ab6b25d3::t_a8f36a24390286 119-122,176-179
+docs/legal/data-inventory.md
+  s_4b9dc6ab6b25d3::t_28621956dcb3b9 228-230
+  s_4b9dc6ab6b25d3::t_0b6b1238bebf0a 231-234
+  s_4b9dc6ab6b25d3::t_a8f36a24390286 220
+app/Support/Push/AppHandoverCode.php
+  s_4b9dc6ab6b25d3::t_7fd399ff45d244 92-96
+app/Actions/Push/RecordAppOpenAction.php
+  s_4b9dc6ab6b25d3::t_7e8daef6046e25 9
+  s_4b9dc6ab6b25d3::t_aadfc5cdf33c49 17-18
+  s_4b9dc6ab6b25d3::t_64b7b82ae83f9a 41-53
+tests/Feature/Push/AppInstallTest.php
+  s_4b9dc6ab6b25d3::t_1a46c81011f2cc 445,451,453,472,479-480,490,492-494,496-497
+  s_4b9dc6ab6b25d3::t_495e16518fcd97 446-450,452,454-471,473-478,481-482,484-488,498-499
+  s_4b9dc6ab6b25d3::t_ecc0a9a11112fc 24,192-202
+  s_4b9dc6ab6b25d3::t_49a7a9c28a598f 483,489,491,495
+database/migrations/2026_12_13_100000_describe_notifications_and_the_installed_app_on_the_privacy_and_cookies_pages.php
+  s_4b9dc6ab6b25d3::t_28621956dcb3b9 20
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_992cb2b42e189a 332-333
+  s_4b9dc6ab6b25d3::t_49a7a9c28a598f 336-338
+  s_4b9dc6ab6b25d3::t_0b6b1238bebf0a 334-335,343-344
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ce89fa1eebe1b8dc8cb20b6947e80a847031b858",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
