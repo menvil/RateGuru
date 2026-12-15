@@ -5,6 +5,7 @@ namespace App\Support\Translations\Generation;
 use App\Support\TranslationEngine\Data\TranslationBatchRequest;
 use App\Support\TranslationEngine\Data\TranslationItem;
 use App\Support\TranslationEngine\Enums\TranslationDataClassification;
+use App\Support\Translations\TranslationGlossary;
 
 /**
  * The provider-neutral request a batch was planned from, as plain arrays —
@@ -40,18 +41,22 @@ final class ProjectTranslationGenerationSnapshot
     /**
      * The request one chunk's items make, rebuilt from their snapshots; built
      * through the engine's own contract, so a snapshot that is not a valid
-     * item is refused the same way a fresh one would be.
+     * item is refused the same way a fresh one would be. The chunk's glossary
+     * goes with only the terms these items' English uses: what is left of a
+     * chunk once an item is skipped carries none for that item alone.
      *
      * @param  list<array<string, mixed>>  $items  item snapshots
      * @param  array<array-key, mixed>  $glossary
      */
     public static function request(string $targetLocale, string $classification, array $items, array $glossary): TranslationBatchRequest
     {
+        $rebuilt = array_map(self::rebuild(...), $items);
+
         return new TranslationBatchRequest(
             $targetLocale,
             TranslationDataClassification::from($classification),
-            array_map(self::rebuild(...), $items),
-            $glossary,
+            $rebuilt,
+            TranslationGlossary::usedBy($glossary, array_map(fn (TranslationItem $item): string => $item->sourceText, $rebuilt)),
         );
     }
 
