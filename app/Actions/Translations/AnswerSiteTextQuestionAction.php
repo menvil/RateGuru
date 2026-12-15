@@ -8,6 +8,8 @@ use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Models\SiteTextNote;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
+use App\Notifications\SiteTextReviewNotice;
+use App\Support\Translations\SiteTextReviewNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -56,6 +58,8 @@ final class AnswerSiteTextQuestionAction
                 'decided_at' => now(),
                 'closed_at' => now(),
             ]);
+
+            app(SiteTextReviewNotifier::class)->tell($question, SiteTextReviewNotice::ANSWERED, $actor);
 
             if ($keepAsNote === true) {
                 SiteTextNote::query()->updateOrCreate(['key' => $question->key], ['note' => $answer, 'updated_by' => $actor->id]);

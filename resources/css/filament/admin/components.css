@@ -11110,6 +11110,46 @@
         color: var(--rg-admin-text-tertiary);
     }
 
+    /* Translation notices: the top bar's bell, its count, and the list in its drawer. */
+    .rg-admin-translation-notices__bell {
+        position: relative;
+    }
+
+    .rg-admin-translation-notices__count {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        background: var(--rg-admin-orange-500);
+        color: var(--rg-admin-text-inverse);
+        font-size: 10px;
+        font-weight: 600;
+        line-height: 16px;
+        text-align: center;
+    }
+
+    .rg-admin-translation-notices__list {
+        display: grid;
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-translation-notices__item {
+        display: grid;
+        gap: 4px;
+        padding-left: 10px;
+        border-left: 2px solid transparent;
+    }
+
+    .rg-admin-translation-notices__item--unread {
+        border-left-color: var(--rg-admin-orange-500);
+    }
+
     /* A line's note for translators, under its key, and a question asked about a line. */
     .rg-admin-site-text__note {
         display: flex;

@@ -6,7 +6,9 @@ use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Models\SiteTextSuggestion;
+use App\Notifications\SiteTextReviewNotice;
 use App\Support\Translations\SiteTextCatalog;
+use App\Support\Translations\SiteTextReviewNotifier;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,7 +24,10 @@ use Illuminate\Support\Facades\DB;
  */
 final class SettleSiteTextSuggestionsAction
 {
-    public function __construct(private readonly SiteTextCatalog $catalog) {}
+    public function __construct(
+        private readonly SiteTextCatalog $catalog,
+        private readonly SiteTextReviewNotifier $notifier,
+    ) {}
 
     /** How many changes it found on the site. */
     public function handle(): int
@@ -42,9 +47,14 @@ final class SettleSiteTextSuggestionsAction
                     return;
                 }
 
-                $settled += DB::transaction(fn (): int => SiteTextSuggestion::query()
-                    ->whereKey(SiteTextSuggestion::query()->whereKey($live)->where('status', SiteTextSuggestionStatus::Accepted)->orderBy('id')->lockForUpdate()->pluck('id')->all())
-                    ->update(['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]));
+                $settled += DB::transaction(function () use ($live): int {
+                    $locked = SiteTextSuggestion::query()->whereKey($live)->where('status', SiteTextSuggestionStatus::Accepted)->orderBy('id')->lockForUpdate()->get();
+
+                    SiteTextSuggestion::query()->whereKey($locked->modelKeys())->update(['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]);
+                    $locked->each(fn (SiteTextSuggestion $suggestion) => $this->notifier->tell($suggestion, SiteTextReviewNotice::LIVE));
+
+                    return $locked->count();
+                });
             });
 
         return $settled;

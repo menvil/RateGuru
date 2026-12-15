@@ -8,8 +8,10 @@ use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
+use App\Notifications\SiteTextReviewNotice;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\SiteTextProposal;
+use App\Support\Translations\SiteTextReviewNotifier;
 use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -44,6 +46,7 @@ final class DecideSiteTextSuggestionAction
     public function __construct(
         private readonly SiteTextCatalog $catalog,
         private readonly SiteTextProposal $proposal,
+        private readonly SiteTextReviewNotifier $notifier,
     ) {}
 
     /** @throws CannotSuggestSiteTextChangeException */
@@ -75,6 +78,7 @@ final class DecideSiteTextSuggestionAction
             $accepted = $this->proposal->normalize($text, $suggestion->kind, $english ? TranslationCatalogInspector::REFERENCE_LOCALE : $suggestion->locale, is_string($edited) || is_array($edited) ? $edited : $suggestion->proposed);
 
             $suggestion->update(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => $accepted, 'decided_by' => $actor->id, 'decided_at' => now()]);
+            $this->notifier->tell($suggestion, SiteTextReviewNotice::ACCEPTED, $actor);
 
             // The line's others, locked above, closed in one write.
             SiteTextSuggestion::query()
@@ -114,6 +118,7 @@ final class DecideSiteTextSuggestionAction
                 'decided_at' => now(),
                 'closed_at' => now(),
             ]);
+            $this->notifier->tell($suggestion, SiteTextReviewNotice::REJECTED, $actor);
 
             return $suggestion;
         });

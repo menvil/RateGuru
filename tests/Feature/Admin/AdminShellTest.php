@@ -435,7 +435,9 @@ it('runs no queries of its own to draw the shell, only the counts its destinatio
         ->partition(fn (string $query): bool => preg_match('/count\(\*\).* from [`"](posts|comments|reports)[`"] where [`"]status[`"] = \?/', $query) === 1
             || preg_match('/^select [`"]missing_masters[`"] from [`"]media_audit_runs[`"] where [`"]status[`"] = \?/', $query) === 1
             || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]game_traffic_periods[`"] inner join [`"]games[`"]/', $query) === 1
-            || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]site_text_suggestions[`"] where [`"]status[`"] = \?/', $query) === 1);
+            || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]site_text_suggestions[`"] where [`"]status[`"] = \?/', $query) === 1
+            // Translation notices: how many a translator has not read.
+            || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]notifications[`"] where .*[`"]read_at[`"] is null and [`"]type[`"] = \?/', $query) === 1);
 
     expect($counts)->not->toBeEmpty();
 

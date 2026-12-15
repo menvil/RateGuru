@@ -45,6 +45,11 @@ Suggestions page beside the changes and is answered there; the answer may be
 kept as the line's note (`site_text_notes`), which every translator of the line
 reads in every language and an administrator edits in Site texts' drawer. A
 note never goes into `lang/` or a batch file.
+A translator is told what became of their suggestions and questions —
+accepted, not accepted, answered, on the site — by Translation notices, a bell
+in the admin panel's top bar (database notifications of type
+`SiteTextReviewNotice`, never shown in the site's own bell); opening the list
+reads them.
 A translator may start from the translation engine's draft of a line (AI
 translate, Suggest alternative): drafted form by form, as many forms as the
 language has, it is stored nowhere and becomes a suggestion only when sent.

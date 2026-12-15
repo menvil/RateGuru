@@ -48,6 +48,8 @@
 
         <div class="rg-admin-topbar__actions">
             {{ FilamentView::renderHook(PanelsRenderHook::TOPBAR_END, scopes: $renderHookScopes) }}
+            {{-- What became of a translator's suggestions; it draws nothing for anyone else. --}}
+            <livewire:admin.translation-notices />
         </div>
     </header>
 </div>

@@ -10,6 +10,7 @@ use App\Notifications\LevelReachedNotification;
 use App\Notifications\MedalEarnedNotification;
 use App\Notifications\MedalsSummaryNotification;
 use App\Notifications\QuestCompletedNotification;
+use App\Notifications\SiteTextReviewNotice;
 use App\Notifications\StreakAtRiskNotification;
 use App\Notifications\TitleUnlockedNotification;
 use App\Support\Engagement\EngagementOnSite;
@@ -71,6 +72,9 @@ final class NotificationBell extends Component
      */
     private function shown(mixed $notices): mixed
     {
+        // A notice about the administration's own work is the admin panel's, never the site's.
+        $notices = $notices->where('type', '!=', SiteTextReviewNotice::class);
+
         return app(EngagementOnSite::class)->isOn() ? $notices : $notices->whereNotIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class, StreakAtRiskNotification::class, QuestCompletedNotification::class, ChallengeCompletedNotification::class, ChallengePrizeGivenNotification::class, ChallengePrizeRefusedNotification::class, TitleUnlockedNotification::class]);
     }
 
