@@ -257,6 +257,36 @@ it('refuses a task met by doing nothing, a season on a day the calendar has not,
         ->and($save(['status' => 'archived'])->status)->toBe('archived');
 });
 
+it('asks a draft switched on for a medal there is, while a quest members were offered keeps its own', function () {
+    $admin = User::factory()->admin()->create();
+    EngagementMedal::query()->where('key', 'getting-warm')->update(['status' => EngagementMedal::ACTIVE]);
+    $quest = EngagementQuest::query()->where('key', 'daily-set')->sole();
+    $values = ['name' => 'Daily set', 'status' => 'draft', 'kind' => 'daily', 'days' => [1], 'starts_on' => null, 'ends_on' => null, 'audience' => null, 'tasks' => $quest->tasks, 'rewards' => [['type' => 'medal', 'medal' => 'getting-warm']]];
+    $save = fn (array $changed) => app(SaveEngagementQuestAction::class)->handle($admin, $quest->fresh(), [...$values, ...$changed]);
+    $save([]);
+    // Archived while the quest is a draft: switched on, it would give nothing.
+    EngagementMedal::query()->where('key', 'getting-warm')->update(['status' => EngagementMedal::ARCHIVED]);
+
+    expect(fn () => $save(['status' => 'active']))->toThrow(CannotManageEngagementException::class)
+        ->and($quest->fresh()->status)->toBe('draft');
+
+    // Switched on while the medal was there, it keeps it, archived since, and can still be renamed.
+    EngagementMedal::query()->where('key', 'getting-warm')->update(['status' => EngagementMedal::ACTIVE]);
+    $save(['status' => 'active']);
+    EngagementMedal::query()->where('key', 'getting-warm')->update(['status' => EngagementMedal::ARCHIVED]);
+
+    expect($save(['status' => 'active', 'name' => 'Daily round'])->name)->toBe('Daily round');
+});
+
+it('offers an account deleted since it was read nothing', function () {
+    $quest = activeQuest(EngagementQuest::PERSONAL, [taskRow('game.completed', 1, ['type' => 'all'])]);
+    $read = $this->member->fresh();
+    User::query()->whereKey($this->member->id)->update(['anonymized_at' => now()]);
+
+    expect(app(CompleteQuestsAction::class)->offer($read, $quest, CarbonImmutable::now()))->toBeFalse()
+        ->and(EngagementQuestOffer::query()->count())->toBe(0);
+});
+
 it('counts down to the quest’s own Monday in a language whose week starts on another day', function () {
     activeQuest(EngagementQuest::WEEKLY, [taskRow('vote.cast', 1, ['type' => 'week'])]);
     app()->setLocale('ar');
@@ -318,6 +348,15 @@ it('keys a duplicate of a quest of a long name short enough for its facts to nam
 
     expect(mb_strlen($copy->key))->toBeLessThanOrEqual(40)
         ->and(EngagementSubject::of('quest', $copy->key, 'period', '2026-12-10')->key)->toStartWith('quest:');
+
+    // A name all digits: its word before them, and the whole still short enough, a number after it too.
+    $quest->update(['name' => str_repeat('7', 40)]);
+    $first = app(SaveEngagementQuestAction::class)->duplicate($admin, $quest->fresh());
+    $second = app(SaveEngagementQuestAction::class)->duplicate($admin, $quest->fresh());
+
+    expect($first->key)->toBe('quest-'.str_repeat('7', 30))
+        ->and($second->key)->toBe('quest-'.str_repeat('7', 30).'-2')
+        ->and(EngagementSubject::of('quest', $second->key, 'period', '2026-12-10')->key)->toStartWith('quest:');
 });
 
 it('starts with four quests the engine can read, every one', function () {

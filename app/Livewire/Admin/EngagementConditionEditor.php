@@ -112,6 +112,8 @@ class EngagementConditionEditor extends Component
             // A row of a signal no task can be is started again, its period kept.
             $condition['rows'] = array_map(fn (array $row): array => ($signal = EngagementSignal::tryFrom((string) $row['signal'])) !== null && QuestTasks::allows($signal)
                 ? $row : [...self::row(), 'period' => $row['period']], $condition['rows']);
+            // A task is something done: at least once, never "at most" or "exactly", which doing nothing would meet.
+            $condition['rows'] = array_map(fn (array $row): array => [...$row, 'op' => 'gte', 'value' => max(1, (int) $row['value'])], $condition['rows']);
         }
 
         if ($this->period !== null) {

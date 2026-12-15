@@ -38,7 +38,8 @@
                 $isTierRow = $tierRow === $index;
                 $removable = $row['not'] || $positive > 1;
                 $path = 'condition.rows.'.$index;
-                $id = 'rg-admin-condition-'.$index;
+                // A quest's tasks are drawn beside its audience: their controls are named apart.
+                $id = 'rg-admin-condition-'.($tasks ? 'task-' : '').$index;
             @endphp
             {{-- Keyed by whether it counts a share too: its threshold's bounds are drawn anew when that changes. --}}
             <li class="rg-admin-condition__row {{ $row['not'] ? 'rg-admin-condition__row--not' : '' }}" wire:key="condition-row-{{ $index }}-{{ $share ? 'share' : 'count' }}">
@@ -70,14 +71,19 @@
                         {{-- Tiers climb: a member past Silver's threshold is past Bronze's. --}}
                         <span class="rg-admin-condition__fixed">at least each tier’s threshold</span>
                     @else
-                        <label class="rg-admin-sr-only" for="{{ $id }}-op">Comparison of row {{ $index + 1 }}</label>
-                        <select id="{{ $id }}-op" class="rg-admin-condition__select rg-admin-condition__select--narrow" wire:model.live="{{ $path }}.op">
-                            <option value="gte">at least</option>
-                            <option value="eq">exactly</option>
-                            <option value="lte">at most</option>
-                        </select>
+                        @if ($tasks)
+                            {{-- A task is something done: at least once. --}}
+                            <span class="rg-admin-condition__fixed">at least</span>
+                        @else
+                            <label class="rg-admin-sr-only" for="{{ $id }}-op">Comparison of row {{ $index + 1 }}</label>
+                            <select id="{{ $id }}-op" class="rg-admin-condition__select rg-admin-condition__select--narrow" wire:model.live="{{ $path }}.op">
+                                <option value="gte">at least</option>
+                                <option value="eq">exactly</option>
+                                <option value="lte">at most</option>
+                            </select>
+                        @endif
 
-                        <x-admin.ui.number-stepper hide-label :label="'Threshold of row '.($index + 1)" :id="$id.'-value'" :value="$row['value']" :min="0" :max="$share ? 100 : 1000000" wire:model.live.debounce.400ms="{{ $path }}.value">
+                        <x-admin.ui.number-stepper hide-label :label="'Threshold of row '.($index + 1)" :id="$id.'-value'" :value="$row['value']" :min="$tasks ? 1 : 0" :max="$share ? 100 : 1000000" wire:model.live.debounce.400ms="{{ $path }}.value">
                             @if ($share)
                                 <x-slot:unit>%</x-slot:unit>
                             @endif

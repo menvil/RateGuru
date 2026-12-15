@@ -137,10 +137,14 @@ final class EngagementTitlePage extends Page
             'locked' => $this->saved['status'] !== EngagementTitle::DRAFT,
             'by' => EngagementTitlesPage::unlockedBy($title),
             'holders' => EngagementTitleHolder::query()->where('title_id', $title->id)->whereNull('lost_at')->count(),
-            'medals' => EngagementMedal::query()->where('status', '!=', EngagementMedal::ARCHIVED)->orderBy('name')->pluck('name', 'key')->all(),
+            // What a title can come to be unlocked by: nothing archived — but the one it is unlocked by, archived since.
+            'medals' => EngagementMedal::query()->where(fn ($query) => $query->where('status', '!=', EngagementMedal::ARCHIVED)->orWhere('key', $this->saved['medal']))
+                ->orderBy('name')->pluck('name', 'key')->all(),
             'tiers' => $medal?->type === EngagementMedal::TIERS ? $medal->tiers->mapWithKeys(fn ($tier): array => [(int) $tier->position => __('engagement.medals.tier.'.$tier->position, [], 'en')])->all() : [],
             'levels' => collect(app(SiteLevels::class)->steps())->mapWithKeys(fn (array $step): array => [$step['position'] => "Level {$step['position']} · {$step['name']}"])->all(),
-            'boards' => EngagementBoard::query()->where('period', '!=', EngagementBoard::ALL)->orderBy('position')->pluck('name', 'key')->all(),
+            'boards' => EngagementBoard::query()->where('period', '!=', EngagementBoard::ALL)
+                ->where(fn ($query) => $query->where('status', '!=', EngagementBoard::ARCHIVED)->orWhere('key', $this->saved['board']))
+                ->orderBy('position')->pluck('name', 'key')->all(),
             'translations' => [
                 'text' => $translated === 0 ? 'Its name is in English only.' : "Its name is in {$translated} other ".($translated === 1 ? 'language' : 'languages').'.',
                 'href' => app(ProjectTranslationCatalog::class)->find("engagement_titles:{$this->titleId}:name") === null ? null
@@ -162,7 +166,7 @@ final class EngagementTitlePage extends Page
             'medal' => (string) ($unlock['medal'] ?? EngagementMedal::query()->where('status', '!=', EngagementMedal::ARCHIVED)->orderBy('name')->value('key') ?? ''),
             'tier' => (int) ($unlock['tier'] ?? 0),
             'level' => (int) ($unlock['level'] ?? 2),
-            'board' => (string) ($unlock['board'] ?? EngagementBoard::query()->where('period', '!=', EngagementBoard::ALL)->orderBy('position')->value('key') ?? ''),
+            'board' => (string) ($unlock['board'] ?? EngagementBoard::query()->where('period', '!=', EngagementBoard::ALL)->where('status', '!=', EngagementBoard::ARCHIVED)->orderBy('position')->value('key') ?? ''),
             'place' => (int) ($unlock['place'] ?? 1),
         ];
     }

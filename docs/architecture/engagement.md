@@ -344,7 +344,7 @@ happens after, unless an administrator takes it back by hand.
   as drafts, for an administrator to read and switch on. The ones that need leaderboards, quests or referrals come
   with those.
 - **Editing** (`SaveEngagementMedalAction`, from Engagement → Medals): a medal members have keeps its key and how it
-  is given. Every save of an active one gives it from history in the background, so a save that changed nothing asks
+  is given, and so does one a title, a quest or a leaderboard gives by its key, before anyone has it. Every save of an active one gives it from history in the background, so a save that changed nothing asks
   again where asking failed before — a save whose run the cache could not keep stays saved and says to save again,
   no run sent and none taken as under way; nobody loses a medal. One whose condition reads a signal not recorded yet
   stays a draft.

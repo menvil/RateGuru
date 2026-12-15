@@ -3,9 +3,11 @@
 use App\Actions\Engagement\CloseBoardsAction;
 use App\Actions\Engagement\FillBoardsWithPersonasAction;
 use App\Actions\Engagement\ForgetAccountEngagementAction;
+use App\Actions\Engagement\UpdateBoardScoresAction;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
+use App\Jobs\Engagement\EvaluateEngagementJob;
 use App\Models\EngagementBoard;
 use App\Models\EngagementBoardOvertake;
 use App\Models\EngagementBoardPeriod;
@@ -110,6 +112,33 @@ it('ranks a game’s accuracy once a member answered enough rounds, and XP', fun
     engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post(1), '2026-12-10 10:00:00');
 
     expect(scoreOf($xp, $member))->toBeGreaterThan(0);
+});
+
+it('counts XP taken back on an XP board, though no new XP came', function () {
+    $xp = activeBoard(['measure' => EngagementBoard::XP]);
+    $member = User::factory()->create();
+    engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post(1), '2026-12-10 10:00:00');
+
+    expect(scoreOf($xp, $member))->toBeGreaterThan(0);
+
+    // Taken back, as a revoked medal's or a reopened report's facts are: its XP goes with it.
+    EngagementFact::query()->where('user_id', $member->id)->delete();
+    EvaluateEngagementJob::dispatchSync($member->id);
+
+    expect(scoreOf($xp, $member))->toBeNull();
+});
+
+it('keeps no score for an account deleted since it was read', function () {
+    $board = activeBoard();
+    $member = User::factory()->create();
+    pointsFor($member, 120);
+    EngagementBoardScore::query()->delete();
+    $read = $member->fresh();
+    User::query()->whereKey($member->id)->update(['anonymized_at' => now()]);
+
+    app(UpdateBoardScoresAction::class)->handle($read, CarbonImmutable::now());
+
+    expect(scoreOf($board, $member))->toBeNull();
 });
 
 it('ranks only the members of its countries', function () {

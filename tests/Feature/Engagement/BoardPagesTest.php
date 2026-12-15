@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Pages\EngagementBoardPage;
 use App\Filament\Pages\EngagementBoardsPage;
+use App\Livewire\Admin\EngagementConditionEditor;
 use App\Livewire\Engagement\BoardPage;
 use App\Livewire\Engagement\BoardsPage;
 use App\Models\EngagementBoard;
@@ -115,6 +116,18 @@ it('lists the winners of the periods closed before', function () {
         ->assertSee('Players: 1');
 });
 
+it('shows a board no more, to a page kept open, once it is archived or Engagement is switched off', function () {
+    allowEngagementOnSite();
+    $board = Livewire::test(BoardPage::class, ['board' => 'weekly-points'])->assertOk();
+    $list = Livewire::test(BoardsPage::class)->assertOk();
+
+    $this->board->update(['status' => EngagementBoard::ARCHIVED]);
+    $board->call('$refresh')->assertStatus(404);
+
+    allowEngagementOnSite(false);
+    $list->call('$refresh')->assertStatus(404);
+});
+
 it('gives the overtaken push the board’s page', function () {
     [$ann, $bob] = boardScores($this->board, [10, 20]);
     EngagementBoardOvertake::query()->create(['board_id' => $this->board->id, 'period' => '2026-w50', 'user_id' => $ann->id, 'by_user_id' => $bob->id, 'day' => '2026-12-10', 'at' => CarbonImmutable::now()]);
@@ -133,6 +146,25 @@ it('lists the names of the boards members see in Translation Center while they s
 });
 
 // Engagement → Leaderboards ----------------------------------------------------------
+
+it('counts every period a board closed, not the latest the table lists', function () {
+    $this->actingAs(User::factory()->admin()->create());
+
+    foreach (range(43, 49) as $week) {
+        EngagementBoardPeriod::query()->create(['board_id' => $this->board->id, 'period' => "2026-w{$week}", 'closed_at' => CarbonImmutable::now(), 'members' => 3]);
+    }
+
+    Livewire::test(EngagementBoardPage::class, ['board' => 'weekly-points'])->assertViewHas('closedCount', 7)->assertSeeInOrder(['Periods closed', '7']);
+});
+
+it('offers a board made or renamed to the conditions at once', function () {
+    $admin = User::factory()->admin()->create();
+    EngagementConditionEditor::filterValues();
+
+    $made = app(SaveEngagementBoardAction::class)->create($admin);
+
+    expect(EngagementConditionEditor::filterValues()['board']['values'])->toHaveKey($made->key);
+});
 
 it('makes a leaderboard as a draft and opens it', function () {
     $this->actingAs(User::factory()->admin()->create());

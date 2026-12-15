@@ -69,6 +69,14 @@ final class UpdateBoardScoresAction
         $tellPassed = $period === $board->currentPeriod($now);
 
         DB::transaction(function () use ($board, $userId, $period, $now, $readAt, $tellPassed): void {
+            // The member as they are now, held while the score is kept: an account deleted meanwhile, its scores gone
+            // with it, is given none again.
+            $holder = User::query()->whereKey($userId)->sharedLock()->first();
+
+            if ($holder === null || $holder->role !== UserRole::User || $holder->anonymized_at !== null || $holder->status !== UserStatus::Active) {
+                return;
+            }
+
             $row = EngagementBoardScore::query()->where('board_id', $board->id)->where('period', $period)->where('user_id', $userId)->lockForUpdate()->first();
 
             if ($row === null) {

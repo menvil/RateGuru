@@ -16,9 +16,12 @@ use App\Models\User;
 /**
  * What an account gathered for Engagement, gone (docs/architecture/engagement.md):
  * its facts — and with them their XP — its XP and level, the medals it was
- * given, its streak, its quests, its places on the leaderboards, and its titles. For an account deleted, never confirmed, or taken back by the owner
+ * given, its streak, its quests, its places on the leaderboards, and its
+ * titles. For an account deleted, never confirmed, or taken back by the owner
  * of its address from whoever created it. Called inside the caller's
- * transaction, with the account locked.
+ * transaction, with the account locked: what gives a member anything holds the
+ * account while it does and reads it again, so it waits for this and then
+ * finds the account gone.
  */
 final class ForgetAccountEngagementAction
 {

@@ -175,6 +175,24 @@ it('forgets a member’s titles with their account', function () {
 
 // Engagement → Titles ---------------------------------------------------------------
 
+it('offers a new title no archived board to be unlocked by, and shows a switched-on one the board it has', function () {
+    $this->actingAs(User::factory()->admin()->create());
+    $first = EngagementBoard::query()->create(['key' => 'weekly', 'name' => 'Weekly', 'measure' => 'points', 'period' => 'week', 'status' => EngagementBoard::ARCHIVED, 'position' => 1]);
+    EngagementBoard::query()->create(['key' => 'monthly', 'name' => 'Monthly', 'measure' => 'points', 'period' => 'month', 'status' => 'active', 'position' => 2]);
+    $draft = EngagementTitle::query()->create(['key' => 'draft-place', 'name' => 'Draft', 'unlock' => ['type' => 'level', 'level' => 2], 'kind' => 'permanent', 'status' => 'draft']);
+
+    Livewire::test(EngagementTitlePage::class, ['title' => $draft->key])
+        ->assertSet('data.board', 'monthly')
+        ->assertViewHas('boards', fn (array $boards): bool => ! array_key_exists($first->key, $boards));
+
+    // Unlocked by it before it was archived: it is still the one shown.
+    $held = activeTitle(['type' => 'place', 'board' => $first->key, 'place' => 1], EngagementTitle::HOLDER);
+
+    Livewire::test(EngagementTitlePage::class, ['title' => $held->key])
+        ->assertSet('data.board', $first->key)
+        ->assertViewHas('boards', fn (array $boards): bool => array_key_exists($first->key, $boards));
+});
+
 it('makes a title as a draft, saves what unlocks it, and keeps that once it is switched on', function () {
     $this->actingAs($admin = User::factory()->admin()->create());
 
@@ -254,9 +272,14 @@ it('lets a holder title archived go from whoever held it, refuses an archived bo
     expect(fn () => app(SaveEngagementTitleAction::class)->handle($admin, $draft, ['name' => 'Champ', 'status' => 'draft', 'kind' => EngagementTitle::HOLDER, 'unlock' => ['type' => 'place', 'board' => 'weekly', 'place' => 1]]))
         ->toThrow(CannotManageEngagementException::class);
 
-    // A title unlocked by a medal: the medal keeps its key.
+    // A title unlocked by a medal: the medal keeps its key, and how it is given, though no member has it yet.
     activeTitle(['type' => 'medal', 'medal' => 'game-on', 'tier' => 0]);
     $this->actingAs($admin);
 
+    expect(EngagementMedalAward::query()->whereHas('medal', fn ($medal) => $medal->where('key', 'game-on'))->exists())->toBeFalse();
     Livewire::test(EngagementMedalPage::class, ['medal' => 'game-on'])->set('data.key', 'game-on-again')->dispatch('save-engagement-medal')->assertHasErrors(['data.key']);
+    $retyped = Livewire::test(EngagementMedalPage::class, ['medal' => 'game-on'])->set('data.type', 'tiers')->dispatch('save-engagement-medal');
+
+    expect($retyped->errors()->first('data.type'))->toStartWith('A title, a quest or a leaderboard gives this medal')
+        ->and(EngagementMedal::query()->where('key', 'game-on')->sole()->type)->toBe(EngagementMedal::ONCE);
 });

@@ -183,8 +183,9 @@ final class PersonaBoardScores
             return 0;
         }
 
+        // Rounded a play at a time, as a member's XP is.
         $first = $this->rule->option('finished') + $this->rule->xp * $share;
 
-        return (int) round($first + ($plays - 1) * $first * $this->rule->option('replay_percent', 100) / 100);
+        return (int) (round($first) + ($plays - 1) * round($first * $this->rule->option('replay_percent', 100) / 100));
     }
 }

@@ -24,8 +24,10 @@ final class BoardsPage extends Component
         abort_unless($onSite->isOn(), 404);
     }
 
-    public function render(SiteBoards $boards): View
+    public function render(SiteBoards $boards, EngagementOnSite $onSite): View
     {
+        // Asked again on every request, as mount() asks: a page kept open is not shown once Engagement is switched off.
+        abort_unless($onSite->isOn(), 404);
         $now = CarbonImmutable::now();
         $viewer = auth()->user();
         $running = EngagementBoard::query()->active()->with('game')->orderBy('position')->orderBy('id')->get()

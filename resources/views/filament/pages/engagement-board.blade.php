@@ -42,7 +42,7 @@
             </div>
             <div class="rg-admin-stat">
                 <dt class="rg-admin-stat__label">Periods closed</dt>
-                <dd class="rg-admin-stat__value">{{ number_format(count($closed)) }}</dd>
+                <dd class="rg-admin-stat__value">{{ number_format($closedCount) }}</dd>
             </div>
         </dl>
     </section>

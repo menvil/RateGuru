@@ -41,14 +41,15 @@ trait MakesEngagementRecords
     }
 
     /**
-     * Short enough, with a number after it, for a fact to name the record by (EngagementSubject: 40 characters a part).
+     * Short enough, with a number after it, for a fact to name the record by (EngagementSubject: 40 characters a part):
+     * 36 at most, whatever goes before it — a name all digits is the record's word and the digits — and up to "-999".
      *
      * @param  class-string<Model>  $model
      */
     private static function freeKey(string $model, string $name, string $fallback): string
     {
-        $base = Str::limit(Str::slug($name), 36, '') ?: $fallback;
-        $base = ctype_digit($base) ? "{$fallback}-{$base}" : $base;
+        $base = self::cut(Str::slug($name));
+        $base = $base === '' ? $fallback : (ctype_digit($base) ? self::cut("{$fallback}-{$base}") : $base);
         $key = $base;
 
         for ($n = 2; $model::query()->where('key', $key)->exists(); $n++) {
@@ -56,6 +57,12 @@ trait MakesEngagementRecords
         }
 
         return $key;
+    }
+
+    /** A slug cut to 36 characters, never ending on a hyphen. */
+    private static function cut(string $slug): string
+    {
+        return rtrim(Str::limit($slug, 36, ''), '-');
     }
 
     /** A day of the calendar, Y-m-d: 2026-02-31 is not one. */

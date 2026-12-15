@@ -97,7 +97,7 @@
             <fieldset class="mt-3 flex flex-wrap gap-2">
                 <legend class="sr-only">{{ __('engagement.journey.titles') }}</legend>
                 @foreach ([['id' => null, 'name' => __('engagement.journey.title_show_none')], ...$titles] as $title)
-                    <label class="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-sm {{ $shownTitle === $title['id'] ? 'border-rg-accentBorder bg-rg-accentSoft font-semibold text-rg-accent' : 'border-rg-border text-rg-text2 hover:bg-rg-card2' }}">
+                    <label class="inline-flex cursor-pointer items-center gap-2 rounded-full border px-3 py-1 text-sm has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-rg-accent/40 {{ $shownTitle === $title['id'] ? 'border-rg-accentBorder bg-rg-accentSoft font-semibold text-rg-accent' : 'border-rg-border text-rg-text2 hover:bg-rg-card2' }}">
                         <input type="radio" name="journey-title" class="sr-only" value="{{ $title['id'] ?? '' }}" @checked($shownTitle === $title['id']) wire:click="chooseTitle({{ $title['id'] ?? 'null' }})">
                         {{ $title['name'] }}
                     </label>

@@ -37,10 +37,10 @@ it('saves a quest’s tasks, weekdays and reward, the task counted over the ques
 
     waitForScript($page, "document.querySelector('[data-condition-editor] .rg-admin-condition__summary')?.textContent.includes('Done when: Voted on a post')");
     // A daily quest's tasks count its day: no period to choose, no row of what must not be.
-    expect($page->script("document.getElementById('rg-admin-condition-0-period') === null"))->toBeTrue()
+    expect($page->script("document.getElementById('rg-admin-condition-task-0-period') === null && document.getElementById('rg-admin-condition-task-0-signal') !== null"))->toBeTrue()
         ->and($page->script("[...document.querySelectorAll('[data-condition-editor] button')].some((button) => button.textContent.includes('Exclude'))"))->toBeFalse();
 
-    $page->select('#rg-admin-condition-0-signal', 'game.completed');
+    $page->select('#rg-admin-condition-task-0-signal', 'game.completed');
     waitForScript($page, "document.querySelector('[data-condition-editor] .rg-admin-condition__summary')?.textContent.includes('Game completed')");
     // The page's own copy of the tasks has it too, before anything else asks the server: the editor hands it over.
     waitForScript($page, "Livewire.all().some((component) => component.\$wire.data?.tasks?.rows?.[0]?.signal === 'game.completed')");

@@ -6,6 +6,7 @@ use App\Actions\Engagement\SaveEngagementBoardAction;
 use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Filament\Pages\Concerns\ChangesEngagement;
 use App\Models\EngagementBoard;
+use App\Models\EngagementBoardPeriod;
 use App\Models\EngagementMedal;
 use App\Models\Game;
 use App\Support\Engagement\SiteBoards;
@@ -175,6 +176,8 @@ final class EngagementBoardPage extends Page
             'summary' => EngagementBoardsPage::measure($board).' · '.EngagementBoardsPage::period($board),
             'period' => $period,
             'closed' => $boards->closed($board),
+            // Every period closed, not the few latest the table lists.
+            'closedCount' => EngagementBoardPeriod::query()->where('board_id', $board->id)->count(),
             'publicUrl' => $board->status === EngagementBoard::ACTIVE ? route('boards.show', $board->key) : null,
             'translations' => [
                 'text' => $translated === 0 ? 'Its name is in English only.' : "Its name is in {$translated} other ".($translated === 1 ? 'language' : 'languages').'.',

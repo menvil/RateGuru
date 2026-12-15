@@ -123,16 +123,26 @@ final class CompleteQuestsAction
             return false;
         }
 
-        EngagementQuestOffer::query()->insertOrIgnore([
-            'quest_id' => $quest->id,
-            'user_id' => $user->id,
-            'period' => EngagementQuest::ONCE,
-            'offered_at' => $now->utc(),
-            'created_at' => $now->utc(),
-            'updated_at' => $now->utc(),
-        ]);
+        return DB::transaction(function () use ($user, $quest, $now): bool {
+            // The member as they are now, held while the offer is kept: an account deleted meanwhile, its offers gone
+            // with it, is offered nothing again.
+            $holder = User::query()->whereKey($user->id)->sharedLock()->first();
 
-        return true;
+            if ($holder === null || $holder->role !== UserRole::User || $holder->anonymized_at !== null) {
+                return false;
+            }
+
+            EngagementQuestOffer::query()->insertOrIgnore([
+                'quest_id' => $quest->id,
+                'user_id' => $user->id,
+                'period' => EngagementQuest::ONCE,
+                'offered_at' => $now->utc(),
+                'created_at' => $now->utc(),
+                'updated_at' => $now->utc(),
+            ]);
+
+            return true;
+        });
     }
 
     /**

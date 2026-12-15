@@ -5,6 +5,7 @@ namespace App\Actions\Engagement;
 use App\Actions\Engagement\Concerns\LocksEngagementAdministrator;
 use App\Actions\Engagement\Concerns\MakesEngagementRecords;
 use App\Exceptions\Engagement\CannotManageEngagementException;
+use App\Livewire\Admin\EngagementConditionEditor;
 use App\Models\EngagementBoard;
 use App\Models\EngagementMedal;
 use App\Models\Game;
@@ -37,7 +38,7 @@ final class SaveEngagementBoardAction
 
     public function create(User $admin): EngagementBoard
     {
-        return DB::transaction(function () use ($admin): EngagementBoard {
+        return self::offered(DB::transaction(function () use ($admin): EngagementBoard {
             $this->lockAdministrator($admin);
 
             return self::madeWithFreeKey(EngagementBoard::class, 'New leaderboard', 'board', fn (string $key): EngagementBoard => EngagementBoard::query()->create([
@@ -49,7 +50,7 @@ final class SaveEngagementBoardAction
                 'status' => EngagementBoard::DRAFT,
                 'position' => (int) EngagementBoard::query()->max('position') + 1,
             ]));
-        });
+        }));
     }
 
     /**
@@ -59,7 +60,7 @@ final class SaveEngagementBoardAction
      */
     public function handle(User $admin, EngagementBoard $board, array $values): EngagementBoard
     {
-        return DB::transaction(function () use ($admin, $board, $values): EngagementBoard {
+        return self::offered(DB::transaction(function () use ($admin, $board, $values): EngagementBoard {
             $this->lockAdministrator($admin);
             $current = EngagementBoard::query()->lockForUpdate()->find($board->id) ?? throw CannotManageEngagementException::because('The leaderboard is no longer there.');
 
@@ -86,12 +87,12 @@ final class SaveEngagementBoardAction
             $current->fill($checked)->save();
 
             return $current;
-        });
+        }));
     }
 
     public function duplicate(User $admin, EngagementBoard $board): EngagementBoard
     {
-        return DB::transaction(function () use ($admin, $board): EngagementBoard {
+        return self::offered(DB::transaction(function () use ($admin, $board): EngagementBoard {
             $this->lockAdministrator($admin);
             $name = Str::limit($board->name, 52, '').' (copy)';
 
@@ -102,7 +103,7 @@ final class SaveEngagementBoardAction
                 'status' => EngagementBoard::DRAFT,
                 'position' => (int) EngagementBoard::query()->max('position') + 1,
             ]));
-        });
+        }));
     }
 
     /**
@@ -201,5 +202,13 @@ final class SaveEngagementBoardAction
             'personas_until' => $personas,
             'awards' => $awards === [] ? null : $awards,
         ];
+    }
+
+    /** A board saved, and the condition editor told: it offers the boards by name. */
+    private static function offered(EngagementBoard $board): EngagementBoard
+    {
+        EngagementConditionEditor::forgetFilterValues();
+
+        return $board;
     }
 }

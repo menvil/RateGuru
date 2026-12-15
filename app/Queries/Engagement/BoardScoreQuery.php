@@ -5,6 +5,7 @@ namespace App\Queries\Engagement;
 use App\Enums\EngagementSignal;
 use App\Models\EngagementBoard;
 use App\Models\EngagementFact;
+use App\Models\EngagementProfile;
 use App\Models\EngagementXpEntry;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -39,8 +40,11 @@ final class BoardScoreQuery
             return true;
         }
 
+        // XP taken back — a medal revoked, a report reopened — leaves no new entry, but the member's total is counted
+        // again then, and their profile with it.
         if ($board->measure === EngagementBoard::XP) {
-            return EngagementXpEntry::query()->where('user_id', $userId)->where('created_at', '>=', $since)->exists();
+            return EngagementXpEntry::query()->where('user_id', $userId)->where('created_at', '>=', $since)->exists()
+                || EngagementProfile::query()->whereKey($userId)->where('updated_at', '>=', $since)->exists();
         }
 
         $signal = $board->measure === EngagementBoard::POINTS ? EngagementSignal::GamePoints : EngagementSignal::RoundAnswered;

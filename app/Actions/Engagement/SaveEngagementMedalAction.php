@@ -79,12 +79,21 @@ final class SaveEngagementMedalAction
             }
 
             // A title, a quest or a leaderboard names it by its key: it stays while one does, or they would give another.
-            if ($data['key'] !== $current->key && self::namedElsewhere($current->key)) {
+            // So does how it is given — a title unlocked by its third tier has none to unlock it by once it is given once.
+            $renamed = $data['key'] !== $current->key;
+            $regiven = $data['type'] !== $current->type || $repeat !== $current->repeat;
+            $named = ($renamed || $regiven) && self::namedElsewhere($current->key);
+
+            if ($renamed && $named) {
                 throw ValidationException::withMessages(['data.key' => 'A title, a quest or a leaderboard gives this medal by its key: it stays while one does.']);
             }
 
-            if ($given && ($data['type'] !== $current->type || $repeat !== $current->repeat)) {
+            if ($given && $regiven) {
                 throw ValidationException::withMessages(['data.type' => 'Members have this medal: how it is given stays. Make a new medal to give it another way.']);
+            }
+
+            if ($regiven && $named) {
+                throw ValidationException::withMessages(['data.type' => 'A title, a quest or a leaderboard gives this medal: how it is given stays while one does. Make a new medal to give it another way.']);
             }
 
             if ($data['key'] !== $current->key && EngagementMedal::query()->where('key', $data['key'])->exists()) {
