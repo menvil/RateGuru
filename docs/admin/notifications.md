@@ -123,8 +123,10 @@ notifications and the installed app keep, why, who else receives it, for how
 long, and what they leave in the browser. The release that brings this guide
 adds those lines to the project's English pages on deploy, next to the lines
 they extend. Where a page was rewritten and the line is no longer there, the
-new text is left out. Each page that changed loses its translations, and
-Translation Center then shows them as missing.
+new text is left out, and the deploy's output — and `storage/logs/laravel.log`,
+as a `legal_pages.notifications_text_missing` warning — names the page and the
+line: write that text into the page by hand. Each page that changed loses its
+translations, and Translation Center then shows them as missing.
 
 Before switching notifications **On**, read both pages. Check that every
 line below is there:
@@ -135,13 +137,15 @@ line below is there:
   installed app*. Under *Deleting your account*: subscriptions and the app's
   opens.
 - **Cookies**, under *Storage in your browser*: the `rg.push.*` and
-  `rg.app.*` keys and the service worker. After the cookie table: the
+  `rg.app.*` keys, the service worker and its renewal cache `rg-push`. After
+  the cookie table: the
   one-time code that gives the app Safari adds its cookies.
 
 What is kept, in short:
 
 - per device that turned notifications on: the address its push service
-  gave, encrypted, and its key for encrypting notifications; the language,
+  gave and its auth secret, encrypted, and its public key as it is, for
+  encrypting notifications; the language,
   time zone and kind of device and browser; the account, for someone signed
   in; the browser's visitor cookie, only while it lets the site measure; what
   it chose to get. This is kept while notifications are on, and for 400 days

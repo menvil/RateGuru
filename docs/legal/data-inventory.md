@@ -191,10 +191,12 @@ one, the line says so.
 
 `docs/architecture/push.md`. While notifications are Off nothing is
 subscribed, no one is asked about notifications, and nothing is sent but an
-administrator's test to their own devices; while installing is Off no one is
-offered the app, and while both are Off no hand-over code is made either; subscriptions made before stay until their keeping below
-ends, and the installed app's daily opens are counted whenever measurement is
-on, whatever the switches.
+administrator's test to their own devices, though pushes already on their way
+when it is switched Off still go and a browser may still renew a subscription
+it holds. While installing is Off no one is offered the app, and while both
+are Off no hand-over code is made either. Subscriptions made before stay
+until their keeping below ends, and the installed app's daily opens are
+counted whenever measurement is on, whatever the switches.
 
 - **A browser's notifications** (`push_subscriptions`, only once the visitor
   turned them on in the browser's own question): the push service's address

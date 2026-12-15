@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ProjectSettings;
+use Illuminate\Support\Facades\Log;
 
 /*
  * The privacy policy and the cookies page describe notifications and the
@@ -75,9 +76,16 @@ it('leaves a line the project added to, and finds the lines of a page saved with
         'cookies' => ['en' => ['content' => str_replace("\n", "\r\n", pageBeforeNotifications('cookies'))]],
     ]]);
 
+    Log::spy();
+
     notificationsLegalPagesMigration()->up();
 
     $pages = ProjectSettings::query()->sole()->static_pages;
+
+    // The text it could not place is named in the deploy's log, for the operator to write in by hand.
+    Log::shouldHaveReceived('warning')->once();
+    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $message, array $context): bool => $message === 'legal_pages.notifications_text_missing'
+        && $context['page'] === 'privacy' && str_starts_with($games, $context['after']));
 
     expect($pages['privacy']['en']['content'])->toContain($games.' Results go after 30 days.')
         ->not->toContain('**The installed app.**')
