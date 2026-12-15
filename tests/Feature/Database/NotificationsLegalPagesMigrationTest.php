@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\ProjectSettings;
+use Illuminate\Log\Events\MessageLogged;
 use Illuminate\Support\Facades\Log;
 
 /*
@@ -132,3 +133,32 @@ it('says to replace a rewritten line the deploy would have replaced, with the li
         && str_starts_with($context['text'], $deletion)
         && str_contains((string) config('static-pages.defaults.privacy.en.content'), $context['text']));
 });
+
+it('leaves a page that would grow past what Project settings saves as it is, and says each line it would have added', function (int $over) {
+    $page = pageBeforeNotifications('privacy');
+    $lines = (new ReflectionClassConstant(notificationsLegalPagesMigration(), 'LINES'))->getValue()['privacy'];
+    $growth = array_sum(array_map(fn (array $line): int => mb_strlen($line[1]) - mb_strlen($line[0]), $lines));
+    // Padded with a letter of two bytes, so a limit counted in bytes would be caught: the page with the lines is 20,000 characters, or one more.
+    $long = $page."\n\n".str_repeat('é', 20000 + $over - $growth - mb_strlen($page) - 2);
+    ProjectSettings::factory()->create(['static_pages' => ['privacy' => ['en' => ['content' => $long], 'de' => ['content' => 'Übersetzt.']]]]);
+    $warned = [];
+    Log::listen(function (MessageLogged $logged) use (&$warned): void {
+        $warned[] = $logged->context;
+    });
+
+    notificationsLegalPagesMigration()->up();
+
+    $saved = ProjectSettings::query()->sole()->static_pages;
+
+    if ($over === 0) {
+        expect(mb_strlen($saved['privacy']['en']['content']))->toBe(20000)
+            ->and($warned)->toBe([]);
+
+        return;
+    }
+
+    expect($saved)->toBe(['privacy' => ['en' => ['content' => $long], 'de' => ['content' => 'Übersetzt.']]])
+        ->and(array_column($warned, 'reason'))->toBe(array_fill(0, count($lines), 'too_long'))
+        ->and(array_column($warned, 'line'))->toBe(array_map(fn (array $line): string => mb_substr($line[0], 0, 80), $lines))
+        ->and(str_contains($warned[0]['fix'], '20,000'))->toBeTrue();
+})->with(['exactly the limit' => 0, 'one character over' => 1]);

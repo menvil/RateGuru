@@ -114,12 +114,14 @@ it off in the browser works as well.
 
 What people did next is in **Analytics**: a visit a notification opened
 shows as the source **Notifications** when its first page comes within two
-minutes of the open (twelve when a rematch sends the member to sign in
-first), and one the installed app started at its own address as **Installed
-app**. While a notification's mark still waits for its page, the app's
-start counts as **Notifications** too. A page that comes later, or an app
-start at another address, counts as any other arrival — Direct when nothing
-else says where it came from.
+minutes of the open — when a rematch link sends the member to sign in
+first, within twelve minutes of that redirect. A start of the installed app
+at its own address that begins a new visit shows as **Installed app**; one
+within a visit still going on continues it, under that visit's source.
+While a notification's mark still waits for its page, the app's start
+counts as **Notifications** too. A page that comes later, or an app start
+at another address, counts as any other arrival — Direct when nothing else
+says where it came from.
 
 ## The privacy and cookies pages
 
@@ -128,7 +130,9 @@ notifications and the installed app keep, why, who else receives it, for how
 long, and what they leave in the browser. The release that brings this guide
 adds those lines to the project's English pages on deploy, next to the lines
 they extend. Where a page was rewritten and the line is no longer there, the
-new text is left out. The deploy's output says so, and so does the
+new text is left out, and so is all of it on a page it would grow past the
+20,000 characters Project settings saves — shorten that page first. The
+deploy's output says so, and so does the
 application log as a `legal_pages.notifications_text_missing` warning: by
 default `storage/logs/laravel.log`, and with production's daily log
 (`LOG_STACK=daily`) `storage/logs/laravel-YYYY-MM-DD.log`, kept 14 days. Each
@@ -177,8 +181,8 @@ What is kept, in short:
   the account or by the browser, only while the browser lets the site
   measure, for 400 days;
 - a hand-over code, as a hash, for a day after it ran out, and the code
-  itself in the asking browser's session, which drops it once it has run
-  out.
+  itself in the asking browser's session — until the first page after it
+  ran out, or the session's end.
 
 Nothing is sent to anyone but the browser's own push service (Google's,
 Mozilla's, Apple's or Microsoft's), and then encrypted so that only the

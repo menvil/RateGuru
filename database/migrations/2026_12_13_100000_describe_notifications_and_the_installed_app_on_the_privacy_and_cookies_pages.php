@@ -6,6 +6,9 @@ use Illuminate\Support\Facades\Log;
 
 return new class extends Migration
 {
+    /** The longest page Project settings saves when this migration was written (ProjectTranslationCatalog). */
+    private const int EDITOR_LIMIT = 20000;
+
     /**
      * Each page's lines as the repository shipped them before, whole, and what
      * takes their place — written here, not read from config/static-pages.php, so a
@@ -17,7 +20,7 @@ return new class extends Migration
         'privacy' => [
             [
                 '**Games.** Your answers and results, and whether you chose to leave an email address in a game — we never send anything to an address left there. A member\'s result page shows their username.',
-                '**Games.** Your answers and results, and whether you chose to leave an email address in a game — we never send anything to an address left there. A member\'s result page shows their username.'."\n".''."\n".'**Notifications.** If you turn notifications on, your browser gives the site an address at its push service and keys to encrypt notifications with. For each device we keep them — the address and the shared secret encrypted, the public key as it is — with its language, time zone, kind of device and browser, your account if you are signed in, and this browser\'s identifier while measurement is on; which notifications it gets and whether they are paused; and when it last visited. For each notification we keep what it said and when it was due, sent, shown and opened; a visit that starts from one is recorded as such. How often the site asked about notifications or installing it, and what the answer was, is counted with the kind of device and browser only, nothing about who.'."\n".''."\n".'**The installed app.** If you add the site to your home screen or install it as an app, the app records once a day that it was opened — while measurement is on, with your account or this browser\'s identifier — and a visit that starts in it is recorded as such. On an iPhone, iPad or Mac, Safari can hand the new app a one-time code so that it starts with this browser\'s identifier, your choices about measurement and the note about cookies, and your language — never your sign-in. The site keeps the code as a hash, and in this browser\'s session with the site, which drops it once it has run out; it works once and only on the same kind of device, and runs out after 30 minutes.',
+                '**Games.** Your answers and results, and whether you chose to leave an email address in a game — we never send anything to an address left there. A member\'s result page shows their username.'."\n".''."\n".'**Notifications.** If you turn notifications on, your browser gives the site an address at its push service and keys to encrypt notifications with. For each device we keep them — the address and the shared secret encrypted, the public key as it is — with its language, time zone, kind of device and browser, your account if you are signed in, and this browser\'s identifier while measurement is on; which notifications it gets and whether they are paused; and when it last visited. For each notification we keep what it said and when it was due, sent, shown and opened; a visit that starts from one is recorded as such. How often the site asked about notifications or installing it, and what the answer was, is counted with the kind of device and browser only, nothing about who.'."\n".''."\n".'**The installed app.** If you add the site to your home screen or install it as an app, the app records once a day that it was opened — while measurement is on, with your account or this browser\'s identifier — and a visit that starts in it is recorded as such. On an iPhone, iPad or Mac, Safari can hand the new app a one-time code so that it starts with this browser\'s identifier, your choices about measurement and the note about cookies, and your language — never your sign-in. The site keeps the code as a hash, and in this browser\'s session with the site until the first page after it has run out, or until the session ends; it works once and only on the same kind of device, and runs out after 30 minutes.',
             ],
             [
                 '- **To run your account and the site** — sign-in, posting, showing your profile and content, notifications: because you asked for the service (performance of a contract).',
@@ -82,6 +85,7 @@ return new class extends Migration
                 }
 
                 $written = $english;
+                $added = [];
 
                 foreach ($lines as [$before, $after]) {
                     // The whole line, as an editor may have saved the page's lines ending in \r\n.
@@ -93,15 +97,24 @@ return new class extends Migration
 
                     if (preg_match_all($line, $written) === 1) {
                         $written = (string) preg_replace_callback($line, fn (): string => $after, $written, 1);
+                        $added[] = [$before, $after];
                     } else {
                         // The project rewrote the line this extends: its text stays, and the deploy's output and log say what to add by hand.
-                        // The text to write in: what follows the line, or the line itself where it is rewritten.
-                        $adds = str_starts_with($after, $before);
-                        $missing[] = ['page' => $page, 'line' => mb_substr($before, 0, 80), 'how' => $adds ? 'add after' : 'replace with', 'text' => $adds ? trim(substr($after, strlen($before))) : $after];
+                        $missing[] = self::place($page, $before, $after, 'rewritten');
                     }
                 }
 
                 if ($written === $english) {
+                    continue;
+                }
+
+                // Project settings saves no page longer than its editor takes, and checks every page on each save: a
+                // page grown past it would stop the whole form saving. It stays as it was, and each line is said instead.
+                if (mb_strlen($written) > self::EDITOR_LIMIT) {
+                    foreach ($added as [$before, $after]) {
+                        $missing[] = self::place($page, $before, $after, 'too_long');
+                    }
+
                     continue;
                 }
 
@@ -121,9 +134,11 @@ return new class extends Migration
         });
 
         foreach ($missing as $place) {
-            $fix = $place['how'] === 'add after'
-                ? 'The project rewrote this line, so the text was not added after it: write it in after the line in Project settings, then translate the page again (docs/admin/notifications.md).'
-                : 'The project rewrote this line, so it was not replaced: the text is the shipped line with words added inside it; add those words to the project\'s own line in Project settings, then translate the page again (docs/admin/notifications.md).';
+            $fix = match (true) {
+                $place['reason'] === 'too_long' => 'The page would grow past the '.number_format(self::EDITOR_LIMIT).' characters Project settings saves, so nothing was added to it: shorten the page, then make this change in Project settings and translate the page again (docs/admin/notifications.md).',
+                $place['how'] === 'add after' => 'The project rewrote this line, so the text was not added after it: write it in after the line in Project settings, then translate the page again (docs/admin/notifications.md).',
+                default => 'The project rewrote this line, so it was not replaced: the text is the shipped line with words added inside it; add those words to the project\'s own line in Project settings, then translate the page again (docs/admin/notifications.md).',
+            };
             Log::warning('legal_pages.notifications_text_missing', [...$place, 'fix' => $fix]);
 
             // In the deploy's own output too: the log alone is read only by someone looking for it.
@@ -131,6 +146,20 @@ return new class extends Migration
                 fwrite(STDERR, "WARNING: the {$place['page']} page, {$place['how']} \"{$place['line']}…\": {$fix}\n{$place['text']}\n\n");
             }
         }
+    }
+
+    /**
+     * Where a line was left out, and why: the project rewrote the line it
+     * extends, or the page would grow too long.
+     *
+     * @return array{page: string, line: string, how: string, text: string, reason: string}
+     */
+    private static function place(string $page, string $before, string $after, string $reason): array
+    {
+        // The text to write in: what follows the line, or the line itself where it is replaced.
+        $adds = str_starts_with($after, $before);
+
+        return ['page' => $page, 'line' => mb_substr($before, 0, 80), 'how' => $adds ? 'add after' : 'replace with', 'text' => $adds ? trim(substr($after, strlen($before))) : $after, 'reason' => $reason];
     }
 
     public function down(): void
