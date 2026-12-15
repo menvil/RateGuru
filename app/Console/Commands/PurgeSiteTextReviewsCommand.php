@@ -32,18 +32,46 @@ final class PurgeSiteTextReviewsCommand extends Command
 
     protected $description = 'Delete suggested changes to the site texts closed more than 12 months ago, and the batches left empty.';
 
+    /**
+     * The suggestions a change still waiting or accepted closed, and those
+     * each of them closed in turn, down the chain: Undo accept on the change
+     * opens the first again, an Undo accept on that one the next.
+     *
+     * @return list<int>
+     */
+    private function neededForUndo(): array
+    {
+        $needed = [];
+        $closers = SiteTextSuggestion::query()->whereIn('status', [SiteTextSuggestionStatus::Open, SiteTextSuggestionStatus::Accepted])->pluck('id')->all();
+
+        while ($closers !== []) {
+            $closed = SiteTextSuggestion::query()
+                ->where('status', SiteTextSuggestionStatus::Superseded)
+                ->whereIn('superseded_by', $closers)
+                ->whereKeyNot($needed)
+                ->pluck('id')
+                ->all();
+
+            array_push($needed, ...$closed);
+            $closers = $closed;
+        }
+
+        return $needed;
+    }
+
     public function handle(): int
     {
         $cutoff = CarbonImmutable::now()->subMonths(self::RETENTION_MONTHS);
         $deleted = 0;
+        $needed = $this->neededForUndo();
 
         do {
             $ids = SiteTextSuggestion::query()
                 ->whereIn('status', array_filter(SiteTextSuggestionStatus::cases(), fn (SiteTextSuggestionStatus $status): bool => $status->isClosed()))
                 ->whereNotNull('closed_at')
                 ->where('closed_at', '<', $cutoff)
-                // One a change still accepted closed is kept, so Undo accept can open it again.
-                ->whereNot(fn ($query) => $query->where('status', SiteTextSuggestionStatus::Superseded)->whereIn('superseded_by', SiteTextSuggestion::query()->select('id')->whereIn('status', [SiteTextSuggestionStatus::Open, SiteTextSuggestionStatus::Accepted])))
+                // One Undo accept could still open again, through however many acceptances, is kept.
+                ->whereKeyNot($needed)
                 ->orderBy('id')
                 ->limit(self::CHUNK)
                 ->pluck('id')

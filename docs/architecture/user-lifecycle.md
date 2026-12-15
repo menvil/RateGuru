@@ -50,7 +50,7 @@ gives the role, and takes it back, in the user editor. The site texts it
 marks checked (`site_text_reviews`) and the changes it suggests to them and
 questions it asks about them (`site_text_suggestions`, which also name the
 administrator who decided or answered, and are deleted 12 months after they
-close) keep naming the account, a tombstone once it is deleted, as moderation
+close, unless Undo accept may still open them again) keep naming the account, a tombstone once it is deleted, as moderation
 logs do; so does a line's note (`site_text_notes`) the administrator who wrote
 it last.
 

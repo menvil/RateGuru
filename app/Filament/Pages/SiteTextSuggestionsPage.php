@@ -98,6 +98,10 @@ final class SiteTextSuggestionsPage extends Page
 
     public bool $keepAsNote = false;
 
+    /** The line's note as the answer form showed it, which keeping the answer replaces only if it is still so. */
+    #[Locked]
+    public string $noteSeen = '';
+
     /** The suggestion being edited before it is accepted, and the edit. */
     #[Locked]
     public ?int $editing = null;
@@ -283,6 +287,8 @@ final class SiteTextSuggestionsPage extends Page
         $this->editing = null;
         $this->rejecting = null;
         $this->answering = self::idOf($id);
+        $question = $this->answering === null ? null : SiteTextSuggestion::query()->find($this->answering);
+        $this->noteSeen = $question === null ? '' : (string) app(SiteTextNotesQuery::class)->find($question->key)?->note;
         $this->answer = '';
         $this->keepAsNote = false;
         $this->resetErrorBag();
@@ -303,10 +309,19 @@ final class SiteTextSuggestionsPage extends Page
                 throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
             }
 
-            app(AnswerSiteTextQuestionAction::class)->handle($actor, $this->answering, $this->answer, $this->keepAsNote);
+            app(AnswerSiteTextQuestionAction::class)->handle($actor, $this->answering, $this->answer, $this->keepAsNote, $this->noteSeen);
         } catch (CannotSuggestSiteTextChangeException $exception) {
             if ($exception->reason === CannotSuggestSiteTextChangeException::REASON_NO_ANSWER) {
                 $this->addError('answer', $exception->getMessage());
+
+                return;
+            }
+
+            // The note changed while the answer was written: nothing is lost, the note as it is now is shown.
+            if ($exception->reason === CannotSuggestSiteTextChangeException::REASON_NOTE_CHANGED) {
+                $question = SiteTextSuggestion::query()->find($this->answering);
+                $this->noteSeen = $question === null ? '' : (string) app(SiteTextNotesQuery::class)->find($question->key)?->note;
+                $this->addError('answer', 'Someone changed the line’s note while you wrote this: read it again above, then send.');
 
                 return;
             }

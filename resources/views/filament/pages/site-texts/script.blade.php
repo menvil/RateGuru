@@ -462,7 +462,8 @@
 
                 try {
                     // The note as the drawer opened on it, so one changed meanwhile by someone else is not overwritten.
-                    const result = await this.server().saveNote(context.key, this.noteDraft, context.note?.text ?? '')
+                    const sent = this.noteDraft
+                    const result = await this.server().saveNote(context.key, sent, context.note?.text ?? '')
 
                     if (! result?.saved) {
                         this.toast(result?.error ?? 'The note was not saved. Try again.', 'error')
@@ -472,8 +473,8 @@
 
                     context.note = result.note
 
-                    // Another line's drawer opened meanwhile keeps its own draft.
-                    if (this.context === context) {
+                    // Another line's drawer opened meanwhile, or more typed while it was sent, keeps what is in the field.
+                    if (this.context === context && this.noteDraft === sent) {
                         this.noteDraft = result.note?.text ?? ''
                     }
 

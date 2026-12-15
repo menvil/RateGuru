@@ -108,7 +108,14 @@ class ApplySiteTextReviewsCommand extends Command
             }
 
             // The English the translation was made from, against the English the catalogs have now.
-            $now = $change['english'] === null ? null : $editor->read(lang_path('en/'.substr($change['file'], strlen("lang/{$change['locale']}/"))), $change['line']);
+            try {
+                $now = $change['english'] === null ? null : $editor->read(lang_path('en/'.substr($change['file'], strlen("lang/{$change['locale']}/"))), $change['line']);
+            } catch (Exception $exception) {
+                // The translation is written already; the English it is checked against cannot be read. Said, and on.
+                $this->warn("           the English of {$change['key']} could not be read to check it against: {$exception->getMessage()}");
+
+                continue;
+            }
 
             if ($change['english'] !== null && ! $undo && $now !== $change['english']) {
                 $this->warn("           the English of {$change['key']} changed since this was accepted: read the translation against it again.");

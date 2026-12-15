@@ -44,7 +44,7 @@ final class TranslationNotices extends Component
         }
 
         $this->open = true;
-        $this->justRead = app(ReadTranslationNoticesAction::class)->handle($user);
+        $this->justRead = app(ReadTranslationNoticesAction::class)->handle($user, self::SHOWN);
     }
 
     public function closeNotices(): void
@@ -60,15 +60,26 @@ final class TranslationNotices extends Component
         return view('livewire.admin.translation-notices', [
             'shown' => $user !== null,
             'unread' => $user?->unreadNotifications()->where('type', SiteTextReviewNotice::class)->count() ?? 0,
-            'notices' => $user === null || ! $this->open ? [] : $user->notifications()
-                ->where('type', SiteTextReviewNotice::class)
-                ->latest()
-                ->orderByDesc('id')
-                ->limit(self::SHOWN)
-                ->get()
-                ->map(fn (DatabaseNotification $notice): array => self::notice($notice, in_array((string) $notice->id, $this->justRead, true)))
-                ->all(),
+            'notices' => $user === null || ! $this->open ? [] : $this->shownNotices($user),
         ]);
+    }
+
+    /**
+     * The list: the ones this opening read first, newest first, then the
+     * newest others up to SHOWN — so every notice not read yet is reached, a
+     * list's worth at a time.
+     *
+     * @return list<array<string, mixed>>
+     */
+    private function shownNotices(User $user): array
+    {
+        $fresh = $user->notifications()->where('type', SiteTextReviewNotice::class)->whereKey($this->justRead)->latest()->orderByDesc('id')->get();
+        $rest = $user->notifications()->where('type', SiteTextReviewNotice::class)->whereKeyNot($this->justRead)->latest()->orderByDesc('id')->limit(max(0, self::SHOWN - $fresh->count()))->get();
+
+        return $fresh->map(fn (DatabaseNotification $notice): array => self::notice($notice, true))
+            ->concat($rest->map(fn (DatabaseNotification $notice): array => self::notice($notice, false)))
+            ->values()
+            ->all();
     }
 
     /** The viewer, while they translate; nobody else has these notices to read. */

@@ -169,13 +169,8 @@ it('drafts as many forms as Arabic has, each named', function () {
 it('refuses a draft that would not do as the line, or says what it says already', function () {
     useScriptedTranslationProvider(answeringTranslationProvider([trans('ui.nav.hot', [], 'bg'), 'Популярни | горещи']));
 
-    expect(siteTextRefusal(fn () => draftSiteText('ui.nav.hot', 'bg')))->toBe('ai_failed');
-
-    try {
-        draftSiteText('ui.nav.hot', 'bg');
-    } catch (CannotSuggestSiteTextChangeException $exception) {
-        expect($exception->getMessage())->toStartWith('The AI’s draft does not fit the line:');
-    }
+    expect(siteTextRefusal(fn () => draftSiteText('ui.nav.hot', 'bg')))->toBe('ai_failed')
+        ->and(fn () => draftSiteText('ui.nav.hot', 'bg'))->toThrow(CannotSuggestSiteTextChangeException::class, 'The AI’s draft does not fit the line:');
 });
 
 it('says plainly when a line cannot be sent to the AI as it is', function () {

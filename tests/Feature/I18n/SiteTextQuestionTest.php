@@ -218,3 +218,17 @@ it('offers a waiting question an answer, never a decision, and answers it once h
 
     expect($question->fresh()->status)->toBe(SiteTextSuggestionStatus::Answered);
 });
+
+it('keeps an answer as the note only over the note the answer form showed, and refuses a note written first where there was none', function () {
+    $admin = User::factory()->admin()->create();
+    $question = askAbout(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'A?');
+    SiteTextNote::query()->create(['key' => 'ui.nav.hot', 'note' => 'Written meanwhile.', 'updated_by' => $admin->id]);
+
+    expect(siteTextRefusal(fn () => app(AnswerSiteTextQuestionAction::class)->handle($admin, $question->id, 'Kept?', true, '')))->toBe('note_changed')
+        ->and($question->fresh()->status)->toBe(SiteTextSuggestionStatus::Open)
+        ->and(SiteTextNote::query()->sole()->note)->toBe('Written meanwhile.');
+
+    app(AnswerSiteTextQuestionAction::class)->handle($admin, $question->id, 'Kept.', true, 'Written meanwhile.');
+
+    expect(SiteTextNote::query()->sole()->note)->toBe('Kept.');
+});

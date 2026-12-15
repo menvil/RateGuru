@@ -161,3 +161,24 @@ it('keeps a suggestion a change still accepted closed, however old, so Undo acce
 
     expect($closed->fresh())->not->toBeNull();
 });
+
+it('keeps every suggestion a chain of acceptances closed, however old, while its last one still waits or is accepted', function () {
+    $old = now()->subYears(2);
+    $c = acceptedOn('ui.nav.top', 'bg', trans('ui.nav.top', [], 'bg'), 'Върхът');
+    $b = SiteTextSuggestion::factory()->create(['key' => 'ui.nav.top', 'status' => SiteTextSuggestionStatus::Superseded, 'superseded_by' => $c->id, 'closed_at' => $old]);
+    $a = SiteTextSuggestion::factory()->create(['key' => 'ui.nav.top', 'status' => SiteTextSuggestionStatus::Superseded, 'superseded_by' => $b->id, 'closed_at' => $old]);
+
+    $this->artisan('translations:purge-reviews')->assertSuccessful();
+
+    expect($b->fresh())->not->toBeNull()
+        ->and($a->fresh())->not->toBeNull();
+});
+
+it('reverts a change from the text the release reads exactly, spaces and all', function () {
+    $admin = User::factory()->admin()->create();
+    $live = acceptedOn('ui.nav.hot', 'bg', 'Горещи', trim(trans('ui.nav.hot', [], 'bg')), ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]);
+
+    $back = app(RevertSiteTextSuggestionAction::class)->handle($admin, $live->id);
+
+    expect($back->current)->toBe(trans('ui.nav.hot', [], 'bg'));
+});

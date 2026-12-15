@@ -174,3 +174,22 @@ it('opens nothing for someone who does not translate', function () {
 
     Livewire::test(TranslationNotices::class)->call('openNotices')->assertSet('open', false);
 });
+
+it('reads as many notices as the list shows, the older ones left for the next opening', function () {
+    $translator = User::factory()->translator()->create();
+    $admin = User::factory()->admin()->create();
+
+    foreach (range(1, 21) as $n) {
+        $translator->notify(new SiteTextReviewNotice(SiteTextSuggestion::factory()->create(['author_id' => $translator->id]), SiteTextReviewNotice::REJECTED));
+    }
+
+    $this->actingAs($translator);
+    Livewire::test(TranslationNotices::class)->call('openNotices');
+
+    expect($translator->unreadNotifications()->count())->toBe(1);
+
+    $again = Livewire::test(TranslationNotices::class)->call('openNotices');
+
+    expect($translator->unreadNotifications()->count())->toBe(0)
+        ->and(substr_count($again->html(), 'rg-admin-translation-notices__item--unread'))->toBe(1);
+});

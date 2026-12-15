@@ -7,6 +7,7 @@ use App\Filament\Pages\TranslationCenterPage;
 use App\Models\SiteTextNote;
 use App\Models\User;
 use App\Support\Translations\SiteTextCatalog;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -46,20 +47,43 @@ final class SaveSiteTextNoteAction
             throw CannotSuggestSiteTextChangeException::becauseTheNoteIsTooLong(self::LIMIT);
         }
 
-        return DB::transaction(function () use ($actor, $text, $note, $was): ?SiteTextNote {
-            $now = SiteTextNote::query()->where('key', $text->key)->lockForUpdate()->first();
+        return DB::transaction(fn (): ?SiteTextNote => $this->writeOver($text->key, $note, $actor->id, $was));
+    }
 
-            if (is_string($was) && ($now->note ?? '') !== trim(str_replace("\r\n", "\n", $was))) {
-                throw CannotSuggestSiteTextChangeException::becauseTheNoteChanged();
-            }
+    /**
+     * The line's note made the text given — taken away when it is empty —
+     * only over the note $was says was seen ("" for none; null skips the
+     * check). Called inside a transaction: the note is locked while it is
+     * compared, and a note somebody else wrote first, where there was none,
+     * is refused too rather than overwritten.
+     *
+     * @throws CannotSuggestSiteTextChangeException
+     */
+    public function writeOver(string $key, string $note, int $actorId, mixed $was): ?SiteTextNote
+    {
+        $now = SiteTextNote::query()->where('key', $key)->lockForUpdate()->first();
 
-            if ($note === '') {
-                $now?->delete();
+        if (is_string($was) && ($now->note ?? '') !== trim(str_replace("\r\n", "\n", $was))) {
+            throw CannotSuggestSiteTextChangeException::becauseTheNoteChanged();
+        }
 
-                return null;
-            }
+        if ($note === '') {
+            $now?->delete();
 
-            return SiteTextNote::query()->updateOrCreate(['key' => $text->key], ['note' => $note, 'updated_by' => $actor->id]);
-        });
+            return null;
+        }
+
+        if ($now !== null) {
+            $now->update(['note' => $note, 'updated_by' => $actorId]);
+
+            return $now;
+        }
+
+        try {
+            return SiteTextNote::query()->create(['key' => $key, 'note' => $note, 'updated_by' => $actorId]);
+        } catch (UniqueConstraintViolationException) {
+            // Two writers found no note, and the other wrote one first: this one is refused, not laid over it.
+            throw CannotSuggestSiteTextChangeException::becauseTheNoteChanged();
+        }
     }
 }

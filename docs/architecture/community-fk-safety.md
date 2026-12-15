@@ -52,11 +52,11 @@ services only decide HOW to delete an already-approved target safely.
 | moderation_logs.moderator_id | users | SET NULL | **RESTRICT** | keep attribution |
 | media_assets.owner_user_id | users | SET NULL | **RESTRICT** | keep attribution |
 | site_text_reviews.reviewed_by | users | — | **RESTRICT** | a site text's check keeps naming whoever made it (a tombstone once deleted) |
-| site_text_suggestions.author_id / decided_by | users | — | **RESTRICT** | a suggestion keeps naming who made and who decided it, until it is deleted 12 months after it closed |
+| site_text_suggestions.author_id / decided_by | users | — | **RESTRICT** | a suggestion keeps naming who made and who decided it, until it is deleted 12 months after it closed — unless Undo accept may still open it again |
 | site_text_suggestions.superseded_by | site_text_suggestions | — | SET NULL | a suggestion closed when another was accepted points at it, so Undo accept opens it again |
 | site_text_batches.created_by | users | — | **RESTRICT** | a batch keeps naming who made it |
 | site_text_notes.updated_by | users | — | **RESTRICT** | a line's note keeps naming who wrote it |
-| site_text_suggestions.batch_id | site_text_batches | — | SET NULL | a batch is gone once nothing is left in it; what it held waits for the next one |
+| site_text_suggestions.batch_id | site_text_batches | — | **RESTRICT** | a change is taken out of its batch by clearing its batch_id; a batch is deleted only once nothing is left in it |
 | post_tag.post_id / tag_id | posts / tags | CASCADE | CASCADE | pure pivot edge, implementation-owned |
 | rating_options.rating_group_id | rating_groups | CASCADE | CASCADE | config owned by group; history protected one level down |
 | media_variants.media_asset_id | media_assets | CASCADE | CASCADE | derived artifacts, implementation-owned |

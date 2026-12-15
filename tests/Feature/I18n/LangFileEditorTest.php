@@ -161,3 +161,11 @@ it('writes a line added to a file with Windows line endings in them', function (
     expect(file_get_contents($path))->toContain("        'top' => 'Top',\r\n    ],")
         ->and(substr_count(file_get_contents($path), "\n"))->toBe(substr_count(file_get_contents($path), "\r\n"));
 });
+
+it('takes out every definition of a line written twice, so none before it reads again', function () {
+    $path = langFileScratch("<?php\n\nreturn [\n    'nav' => [\n        'hot' => 'older',\n        'hot' => 'Hot',\n        'new' => 'New',\n    ],\n];\n");
+
+    (new LangFileEditor)->remove($path, 'nav.hot');
+
+    expect(require $path)->toBe(['nav' => ['new' => 'New']]);
+});

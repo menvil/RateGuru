@@ -7,14 +7,16 @@ use App\Notifications\SiteTextReviewNotice;
 
 /**
  * Marks a translator's Translation notices read, as opening their list does:
- * theirs alone, and only this panel's notices, never the site's.
+ * theirs alone, only this panel's notices, never the site's, and only as many
+ * as the list shows — the newest not read yet.
  */
 final class ReadTranslationNoticesAction
 {
     /** @return list<string> the notices it marked read, which the list then shows as new */
-    public function handle(User $user): array
+    public function handle(User $user, int $limit): array
     {
-        $unread = $user->unreadNotifications()->where('type', SiteTextReviewNotice::class)->pluck('id')->map(fn (mixed $id): string => (string) $id)->values()->all();
+        // Only as many as the list shows, newest first: older ones stay unread, for the next opening.
+        $unread = $user->unreadNotifications()->where('type', SiteTextReviewNotice::class)->reorder()->latest()->orderByDesc('id')->limit($limit)->pluck('id')->map(fn (mixed $id): string => (string) $id)->values()->all();
 
         $user->notifications()->whereKey($unread)->update(['read_at' => now()]);
 

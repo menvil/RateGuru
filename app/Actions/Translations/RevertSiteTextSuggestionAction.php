@@ -102,7 +102,8 @@ final class RevertSiteTextSuggestionAction
                 'locale' => $live->locale,
                 'key' => $live->key,
                 'kind' => $live->kind,
-                'current' => $live->accepted,
+                // What the release reads, exactly as it reads it — so the change back applies to that text.
+                'current' => $english ? $text->english : (string) $text->translation,
                 'english' => $english ? null : $text->english,
                 'proposed' => $live->current,
                 'accepted' => $live->current,

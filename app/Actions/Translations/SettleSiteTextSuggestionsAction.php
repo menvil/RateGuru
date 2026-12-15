@@ -39,16 +39,16 @@ final class SettleSiteTextSuggestionsAction
             ->where('status', SiteTextSuggestionStatus::Accepted)
             ->orderBy('id')
             ->chunkById(200, function ($suggestions) use ($target, &$settled): void {
-                $live = $suggestions
-                    ->filter(fn (SiteTextSuggestion $suggestion): bool => $suggestion->releaseState($this->catalog->find($suggestion->key, $suggestion->kind === SiteTextSuggestionKind::English ? $target : $suggestion->locale)) === 'live')
-                    ->modelKeys();
+                $isLive = fn (SiteTextSuggestion $suggestion): bool => $suggestion->releaseState($this->catalog->find($suggestion->key, $suggestion->kind === SiteTextSuggestionKind::English ? $target : $suggestion->locale)) === 'live';
+                $live = $suggestions->filter($isLive)->modelKeys();
 
                 if ($live === []) {
                     return;
                 }
 
-                $settled += DB::transaction(function () use ($live): int {
-                    $locked = SiteTextSuggestion::query()->whereKey($live)->where('status', SiteTextSuggestionStatus::Accepted)->orderBy('id')->lockForUpdate()->get();
+                $settled += DB::transaction(function () use ($live, $isLive): int {
+                    // Read again under the lock, and asked again: taken back and accepted otherwise meanwhile, it may not be on the site.
+                    $locked = SiteTextSuggestion::query()->whereKey($live)->where('status', SiteTextSuggestionStatus::Accepted)->orderBy('id')->lockForUpdate()->get()->filter($isLive)->values();
 
                     SiteTextSuggestion::query()->whereKey($locked->modelKeys())->update(['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]);
                     // Never to whoever decided it: a revert an administrator accepted is theirs, not news to them.

@@ -179,7 +179,8 @@ it('reports a line it could not change and goes on with the rest', function () {
         batchChange('bg', 'ui.nav.hot', scratchLine('bg', 'ui.nav.hot'), 'Актуални'),
         batchChange('uk', 'ui.nav.hot', scratchLine('uk', 'ui.nav.hot'), 'Гарячі'),
     ]);
-    chmod(lang_path('uk/ui.php'), 0444);
+    // Its folder closed to writing: the new file cannot be put beside it, so the line cannot be changed.
+    chmod(lang_path('uk'), 0555);
 
     try {
         $this->artisan('rateguru:translations:apply-reviews', ['file' => $path])
@@ -187,7 +188,7 @@ it('reports a line it could not change and goes on with the rest', function () {
             ->expectsOutputToContain('1 could not be changed.')
             ->assertFailed();
     } finally {
-        chmod(lang_path('uk/ui.php'), 0644);
+        chmod(lang_path('uk'), 0755);
     }
 
     expect(scratchLine('bg', 'ui.nav.hot'))->toBe('Актуални')

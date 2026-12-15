@@ -96,6 +96,12 @@ final class LangFileEditor
 
         while (($item = $this->find($this->catalog($code, $path), $keys)) !== null) {
             $code = $this->cut($code, $item);
+
+            // A key written twice: each definition goes, or the one before would read again.
+            while (($shadowed = $this->find($this->catalog($code, $path), $keys)) !== null) {
+                $code = $this->cut($code, $shadowed);
+            }
+
             array_pop($keys);
 
             // The group it was in, when that is left with nothing, goes too; the file's own array stays.
@@ -311,7 +317,22 @@ final class LangFileEditor
             mkdir(dirname($path), 0755, true);
         }
 
-        if (file_put_contents($path, $code) === false) {
+        // Written whole beside it, then put in its place in one step: a write cut short never leaves half a catalog.
+        $temporary = dirname($path).'/.'.basename($path).'.'.bin2hex(random_bytes(4)).'.tmp';
+
+        if (file_put_contents($temporary, $code) !== strlen($code)) {
+            @unlink($temporary);
+
+            throw new RuntimeException("{$path} could not be written.");
+        }
+
+        if (is_file($path)) {
+            @chmod($temporary, fileperms($path) & 0o777);
+        }
+
+        if (! rename($temporary, $path)) {
+            @unlink($temporary);
+
             throw new RuntimeException("{$path} could not be written.");
         }
     }

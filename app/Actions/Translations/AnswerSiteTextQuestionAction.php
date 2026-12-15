@@ -5,7 +5,6 @@ namespace App\Actions\Translations;
 use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
-use App\Models\SiteTextNote;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Notifications\SiteTextReviewNotice;
@@ -26,7 +25,8 @@ final class AnswerSiteTextQuestionAction
     public const int LIMIT = SaveSiteTextNoteAction::LIMIT;
 
     /** @throws CannotSuggestSiteTextChangeException */
-    public function handle(User $actor, mixed $id, mixed $answer, mixed $keepAsNote = false): SiteTextSuggestion
+    /** $noteWas is the line's note as the answer form showed it ("" for none), kept only over that; null does not check. */
+    public function handle(User $actor, mixed $id, mixed $answer, mixed $keepAsNote = false, mixed $noteWas = null): SiteTextSuggestion
     {
         if (! Gate::forUser($actor)->allows('manage-project-settings')) {
             throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
@@ -40,7 +40,7 @@ final class AnswerSiteTextQuestionAction
 
         $id = is_int($id) || (is_string($id) && ctype_digit($id)) ? (int) $id : null;
 
-        return DB::transaction(function () use ($actor, $id, $answer, $keepAsNote): SiteTextSuggestion {
+        return DB::transaction(function () use ($actor, $id, $answer, $keepAsNote, $noteWas): SiteTextSuggestion {
             $question = $id === null ? null : SiteTextSuggestion::query()->lockForUpdate()->find($id);
 
             if ($question === null) {
@@ -62,7 +62,7 @@ final class AnswerSiteTextQuestionAction
             app(SiteTextReviewNotifier::class)->tell($question, SiteTextReviewNotice::ANSWERED, $actor->id);
 
             if ($keepAsNote === true) {
-                SiteTextNote::query()->updateOrCreate(['key' => $question->key], ['note' => $answer, 'updated_by' => $actor->id]);
+                app(SaveSiteTextNoteAction::class)->writeOver($question->key, $answer, $actor->id, $noteWas);
             }
 
             return $question;
