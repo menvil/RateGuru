@@ -217,7 +217,7 @@ counted whenever measurement is on, whatever the switches.
   the offer to install — shown, accepted, the browser's answer — with the
   moment, kind of device and browser family. No member or browser.
 - **The installed app's opens** (`app_opens`, 400 days): the day, the member
-  ID or browser hash and the kind of device — one row a day. None is
+  ID or browser hash and the kind of device — one row a day for each kind. None is
   recorded while measurement is off, a member's included. Turning it off
   deletes the browser's opens; a member's stay with the account and are
   deleted or re-hashed with it as the other tables are.
@@ -225,9 +225,13 @@ counted whenever measurement is on, whatever the switches.
   one-time code the page asks for while Safari shows how to add the site,
   its hash kept with the browser's visitor token, measurement and cookie
   notice choices and language, encrypted, the token's hash and the kind of
-  device. It lives 30 minutes, works once in the Home Screen app's first
-  start, and is deleted a day after it ran out — or at once when the
-  browser's measurement switch changes. Never the session or a sign-in.
+  device. The code itself stays in the asking browser's session — until the
+  first page after it ran out, or the session's end — so its pages can name
+  it in the manifest link; being in that
+  address, it is also in the nginx access log like any URL. It lives 30
+  minutes, works once in the Home Screen app's first start, and is deleted
+  a day after it ran out — or at once when the browser's measurement switch
+  changes. It never hands over the session or a sign-in.
 - **The measurement switch's note** (cache, five minutes): which way the
   Cookies page switch last went, under the browser hash, so a request sent
   with the cookies from before it can't write the browser back into

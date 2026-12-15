@@ -329,13 +329,19 @@ then installed or cancelled.
 its script tells it — the server can't, an iPad reading as a Mac. That
 writes one row in `app_opens` per person per day per kind of device — the
 account's, under its lock so an account being deleted gets none, else the
-browser's — and nothing for a browser that doesn't let the site measure. The
+browser's — and nothing for a browser that doesn't let the site measure,
+the account's included. One sent with the cookies from before the browser
+turned measurement off leaves nothing: the browser's is forgotten again
+under the switch's lock, and the account's — which the switch leaves alone —
+is written only under that lock, after a look at the switch's note. A
+browser with no visitor token has no note: a member's report already on its
+way as such a browser turns measurement off still writes the day's open. The
 answer says whether the site has the day's open and whether the browser
 lets it measure: the script keeps the day only once the site has it, and
 tells it again on the next page, or, with measurement off, once it is turned
 back on. Any turn of the switch starts the day over, and an answer to a
-report sent before it is not trusted. A person with an open on this kind of device in the last
-90 days has the app here (`AppInstallQuery`, `GET /app/installed`): an app
+report sent before it is not trusted. A person with an open on this kind of
+device in the last 90 days has the app here (`AppInstallQuery`, `GET /app/installed`): an app
 on a computer is no app on a phone. The offer asks before it shows, and stays
 quiet for the quiet days when the answer is yes. The opens also count how
 much the app is used.

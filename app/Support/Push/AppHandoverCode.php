@@ -89,6 +89,11 @@ final class AppHandoverCode
             }
         }
 
+        // A code out of time leaves the session at the first look after it ran out: every page looks.
+        if ($kept !== null && $entries !== $kept) {
+            $entries === [] ? $session->forget(self::SESSION_KEY) : $session->put(self::SESSION_KEY, $entries);
+        }
+
         return $entries;
     }
 }

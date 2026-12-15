@@ -21,6 +21,7 @@ use App\Models\User;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Privacy\MeasurementChoice;
 use App\Support\Privacy\MeasurementSwitchNote;
+use App\Support\Push\AppHandoverCode;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockTimeoutException;
@@ -186,6 +187,19 @@ it('makes a code only on an Apple device, and lets only the same kind of device 
     $tablet = $code('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Safari/605.1.15');
     $start(IPHONE_APP, $tablet)->assertCookieMissing((string) config('games.visitor_cookie.name'));
     $start('Mozilla/5.0 (iPad; CPU OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148', $tablet)->assertCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+});
+
+it('lets a code out of time leave the session at the next look', function () {
+    $session = app('session.store');
+    $now = CarbonImmutable::now();
+    AppHandoverCode::remember($session, AppHandoverCode::make(), $now);
+    $later = AppHandoverCode::make();
+    AppHandoverCode::remember($session, $later, $now->addMinutes(20));
+
+    expect(AppHandoverCode::current($session, $now->addMinutes(AppHandover::MINUTES)->addSecond()))->toBe($later)
+        ->and($session->get('app.handover'))->toHaveCount(1)
+        ->and(AppHandoverCode::current($session, $now->addMinutes(20 + AppHandover::MINUTES)->addSecond()))->toBeNull()
+        ->and($session->has('app.handover'))->toBeFalse();
 });
 
 it('takes back the session\'s code once its cookie choices change', function () {
@@ -426,6 +440,61 @@ it('records no open sent with the cookies from before measurement was turned off
     $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertExactJson(['recorded' => true, 'measured' => true]);
 
     expect(AppOpen::query()->sole()->owner_key)->toBe('b:'.hash('sha256', INSTALL_BROWSER));
+});
+
+it('records no member\'s open sent with the cookies from before measurement was turned off, and writes one only under the switch\'s lock', function () {
+    $member = User::factory()->create();
+    $this->actingAs($member)->withCookie((string) config('games.visitor_cookie.name'), INSTALL_BROWSER);
+    $hash = hash('sha256', INSTALL_BROWSER);
+    $held = [];
+
+    // The account's open is written while another request can't take the browser's switch lock.
+    DB::listen(function (QueryExecuted $query) use ($hash, &$held): void {
+        if (preg_match('/^insert\W+(?:(?:or\W+)?ignore\W+)?(?:into\W+)?app_opens\b/i', $query->sql) === 1) {
+            $lock = Cache::lock('measurement-switch:'.$hash.':lock', 10);
+            $free = $lock->get();
+
+            if ($free) {
+                $lock->release();
+            }
+
+            $held[] = ! $free;
+        }
+    });
+
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => false])->assertNoContent();
+    // On its way while the switch was saved: it still carries measurement on.
+    app('cookie')->flushQueuedCookies();
+
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertExactJson(['recorded' => false, 'measured' => true]);
+
+    expect(AppOpen::query()->exists())->toBeFalse()
+        ->and($held)->toBe([]);
+
+    $this->withCredentials()->postJson(route('pages.cookies.measurement'), ['measuring' => true])->assertNoContent();
+    app('cookie')->flushQueuedCookies();
+
+    $this->withCredentials()->postJson('/app/opens', ['platform' => 'ios'])->assertExactJson(['recorded' => true, 'measured' => true]);
+
+    expect(AppOpen::query()->sole()->owner_key)->toBe('u:'.$member->id)
+        ->and($held)->toBe([true]);
+});
+
+it('leaves a member\'s open told before the switch alone, and records one for a browser without a token', function () {
+    $member = User::factory()->create();
+    $hash = hash('sha256', INSTALL_BROWSER);
+
+    expect(app(RecordAppOpenAction::class)->handle((int) $member->id, $hash, InstallPlatform::Iphone, CarbonImmutable::now()))->toBeTrue();
+
+    app(SwitchMeasurementAction::class)->handle($hash, false, app('session.store'), CarbonImmutable::now());
+
+    // The switch leaves the account's opens alone, and a late request from before it writes nothing.
+    expect(app(RecordAppOpenAction::class)->handle((int) $member->id, $hash, InstallPlatform::Android, CarbonImmutable::now()))->toBeFalse()
+        ->and(AppOpen::query()->get(['owner_key', 'platform'])->map(fn (AppOpen $open): array => [$open->owner_key, $open->platform->value])->all())->toBe([['u:'.$member->id, InstallPlatform::Iphone->value]]);
+
+    // A browser with no token has no switch note to look at.
+    expect(app(RecordAppOpenAction::class)->handle((int) $member->id, null, InstallPlatform::Android, CarbonImmutable::now()))->toBeTrue()
+        ->and(AppOpen::query()->count())->toBe(2);
 });
 
 it('notes the switch for longer than php-fpm lets a request on its way run', function () {

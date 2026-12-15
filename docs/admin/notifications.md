@@ -116,8 +116,10 @@ What people did next is in **Analytics**: a visit a notification opened
 shows as the source **Notifications** when its first page comes within two
 minutes of the open (twelve when a rematch sends the member to sign in
 first), and one the installed app started at its own address as **Installed
-app**. A page that comes later, or an app start at another address, counts
-as any other arrival — Direct when nothing else says where it came from.
+app**. While a notification's mark still waits for its page, the app's
+start counts as **Notifications** too. A page that comes later, or an app
+start at another address, counts as any other arrival — Direct when nothing
+else says where it came from.
 
 ## The privacy and cookies pages
 
@@ -171,9 +173,12 @@ What is kept, in short:
 - counts of the asking and install windows (how often they were shown,
   accepted or dismissed), by kind of device and browser only, nothing about
   who, for 400 days;
-- one line a day that the installed app opened, by the account, or by the
-  browser while it lets the site measure, for 400 days;
-- a hand-over code, as a hash only, for a day after it ran out.
+- one line a day for each kind of device that the installed app opened, by
+  the account or by the browser, only while the browser lets the site
+  measure, for 400 days;
+- a hand-over code, as a hash, for a day after it ran out, and the code
+  itself in the asking browser's session, which drops it once it has run
+  out.
 
 Nothing is sent to anyone but the browser's own push service (Google's,
 Mozilla's, Apple's or Microsoft's), and then encrypted so that only the
