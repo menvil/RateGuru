@@ -1,0 +1,32 @@
+docs/i18n/project-translation-lifecycle.md
+  s_7f3b20ddfe5511::t_cbeae5c267aed6 20-23
+  s_7f3b20ddfe5511::t_029f829965d5c6 159-160,162-184,186-187
+app/Actions/Translations/DecideSiteTextSuggestionAction.php
+  s_7f3b20ddfe5511::t_a61981a2ebf92b 16,27-35,59-60,62-66,68-72,77-80,108-116,118-119,121,129-130,132-140,142-143,145-155,158-162,164-203,205,213-261,263
+tests/Feature/I18n/SiteTextSuggestionTest.php
+  s_7f3b20ddfe5511::t_342ff711936e78 1-113,115-120,122-129,131-135,137-147,149-155,163-165,167-172,174-199,201-211,213-219
+resources/css/filament/admin/components.css
+  s_7f3b20ddfe5511::t_5f0c7af6579eae 10814,10817-10893,10899-10900,10906-10907,10910-10911,10988-10989,10996-10997,11009-11010,11017-11018,11020-11021,11024-11025,11028-11029,11032-11033
+  s_7f3b20ddfe5511::t_5064a3623823f9 10815-10816
+tests/Pest.php
+  s_7f3b20ddfe5511::t_7f210a2d0f49e2 9836-9837,9853-9855
+  s_7f3b20ddfe5511::t_2f28727d422ebd 9856-9896
+lang/README.md
+  s_7f3b20ddfe5511::t_2e317424682b6c 18-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "53377c48957b66ec47c40363afa053c284bf1f2e",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
