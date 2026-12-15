@@ -63,7 +63,7 @@
         @if ($tab === 'waiting' && $row['question'])
             @if ($this->answering === $row['id'])
                 <div class="rg-admin-site-text__decision">
-                    <x-admin.ui.textarea label="Answer (the translator reads this)" id="rg-admin-suggestion-answer-{{ $row['id'] }}" rows="3" :value="$answer" :limit="\App\Actions\Translations\AnswerSiteTextQuestionAction::LIMIT" wire:model="answer" x-init="$nextTick(() => $el.focus())" :error="$errors->first('answer')" />
+                    <x-admin.ui.textarea label="Answer (the translator reads this)" id="rg-admin-suggestion-answer-{{ $row['id'] }}" rows="3" :value="$answer" :limit="\App\Actions\Translations\AnswerSiteTextQuestionAction::LIMIT" wire:model="answer" x-init="$nextTick(() => $el.focus())" :error="$errors->first('answer') ?: null" />
                     @if ($row['note'] !== null)
                         <span class="rg-admin-table__meta rg-admin-site-text__answer">The line’s note now: {{ $row['note'] }}</span>
                     @endif
