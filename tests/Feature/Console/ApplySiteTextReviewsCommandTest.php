@@ -4,6 +4,7 @@ use App\Actions\Translations\BatchSiteTextSuggestionsAction;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
+use App\Support\Translations\LangFileEditor;
 use App\Support\Translations\SiteTextBatchFile;
 
 /**
@@ -17,7 +18,10 @@ beforeEach(function () {
 
     foreach (['bg', 'en', 'uk'] as $locale) {
         mkdir("{$root}/{$locale}");
-        copy(lang_path("{$locale}/ui.php"), "{$root}/{$locale}/ui.php");
+
+        foreach (['ui', 'engagement'] as $catalog) {
+            copy(lang_path("{$locale}/{$catalog}.php"), "{$root}/{$locale}/{$catalog}.php");
+        }
     }
 
     $this->originalLangPath = lang_path();
@@ -38,11 +42,11 @@ function batchFileOf(array $changes): string
     return $path;
 }
 
-function batchChange(string $locale, string $key, string $was, string $new, string $kind = 'translation'): array
+function batchChange(string $locale, string $key, string $was, string $new, string $kind = 'translation', ?string $english = null): array
 {
     [$catalog, $line] = explode('.', $key, 2);
 
-    return ['file' => "lang/{$locale}/{$catalog}.php", 'line' => $line, 'key' => $key, 'locale' => $locale, 'kind' => $kind, 'was' => $was, 'new' => $new, 'why' => null];
+    return ['file' => "lang/{$locale}/{$catalog}.php", 'line' => $line, 'key' => $key, 'locale' => $locale, 'kind' => $kind, 'was' => $was, 'new' => $new, 'english' => $english, 'why' => null];
 }
 
 /** What a scratch catalog says for a line now, read from the file afresh. */
@@ -105,16 +109,18 @@ it('says what it would do with --check, and changes nothing', function () {
 });
 
 it('adds a line the language lacks, and --undo takes it out again and puts back what it changed', function () {
+    // Bulgarian made to lack a line its English has.
+    (new LangFileEditor)->remove(lang_path('bg/ui.php'), 'nav.top');
     $hot = scratchLine('bg', 'ui.nav.hot');
     $before = file_get_contents(lang_path('bg/ui.php'));
     $path = batchFileOf([
         batchChange('bg', 'ui.nav.hot', $hot, 'Актуални'),
-        batchChange('bg', 'ui.nav.brand_new_line', '', 'Съвсем нов'),
+        batchChange('bg', 'ui.nav.top', '', 'Върхът'),
     ]);
 
     $this->artisan('rateguru:translations:apply-reviews', ['file' => $path])->assertSuccessful();
 
-    expect(scratchLine('bg', 'ui.nav.brand_new_line'))->toBe('Съвсем нов');
+    expect(scratchLine('bg', 'ui.nav.top'))->toBe('Върхът');
 
     $this->artisan('rateguru:translations:apply-reviews', ['file' => $path, '--undo' => true])
         ->expectsOutputToContain('2 put back')
@@ -158,3 +164,54 @@ it('refuses a file in another format', function () {
         ->expectsOutputToContain('is not a batch file in the rateguru-translation-review/1 format')
         ->assertFailed();
 });
+
+it('applies a line whose key is a number', function () {
+    $path = batchFileOf([batchChange('bg', 'engagement.medals.tier.1', scratchLine('bg', 'engagement.medals.tier.1'), 'Мед')]);
+
+    $this->artisan('rateguru:translations:apply-reviews', ['file' => $path])->assertSuccessful();
+
+    expect(scratchLine('bg', 'engagement.medals.tier.1'))->toBe('Мед')
+        ->and(scratchLine('bg', 'engagement.medals.tier.2'))->toBe('Сребро');
+});
+
+it('reports a line it could not change and goes on with the rest', function () {
+    $path = batchFileOf([
+        batchChange('bg', 'ui.nav.hot', scratchLine('bg', 'ui.nav.hot'), 'Актуални'),
+        batchChange('uk', 'ui.nav.hot', scratchLine('uk', 'ui.nav.hot'), 'Гарячі'),
+    ]);
+    chmod(lang_path('uk/ui.php'), 0444);
+
+    try {
+        $this->artisan('rateguru:translations:apply-reviews', ['file' => $path])
+            ->expectsOutputToContain('failed   lang/uk/ui.php  nav.hot')
+            ->expectsOutputToContain('1 could not be changed.')
+            ->assertFailed();
+    } finally {
+        chmod(lang_path('uk/ui.php'), 0644);
+    }
+
+    expect(scratchLine('bg', 'ui.nav.hot'))->toBe('Актуални')
+        ->and(scratchLine('uk', 'ui.nav.hot'))->not->toBe('Гарячі');
+});
+
+it('says a translation whose English changed since it was accepted is to be read again', function () {
+    $path = batchFileOf([batchChange('bg', 'ui.nav.hot', scratchLine('bg', 'ui.nav.hot'), 'Актуални', 'translation', 'Hottest')]);
+
+    $this->artisan('rateguru:translations:apply-reviews', ['file' => $path])
+        ->expectsOutputToContain('the English of ui.nav.hot changed since this was accepted')
+        ->assertSuccessful();
+});
+
+it('refuses a change to a line the site\'s own texts do not have, an English-only catalog included', function (array $change) {
+    $path = batchFileOf([$change]);
+
+    $this->artisan('rateguru:translations:apply-reviews', ['file' => $path])
+        ->expectsOutputToContain("is not a line of the site's own texts")
+        ->assertFailed();
+
+    expect(is_file(lang_path('bg/zzz.php')))->toBeFalse();
+})->with([
+    'a catalog there is not' => [batchChange('bg', 'zzz.made_up', '', 'Нещо')],
+    'a line English lacks' => [batchChange('bg', 'ui.nav.made_up', '', 'Нещо')],
+    'the admin panel\'s English' => [batchChange('en', 'admin.nav.dashboard', 'Dashboard', 'Home', 'english')],
+]);

@@ -4,6 +4,7 @@ namespace App\Support\Translations;
 
 use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr\Array_;
+use PhpParser\Node\Scalar\Int_;
 use PhpParser\Node\Scalar\String_;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\Parser;
@@ -16,11 +17,15 @@ use RuntimeException;
  * nothing else: the file is parsed, never run, and only the characters of the
  * one string (or the one item, added or taken away) are replaced, so its
  * layout, its comments and every other line stay exactly as written. A file
- * that would not parse afterwards is never written.
+ * that would not parse afterwards is never written; with $save false nothing
+ * is, the change only worked out, so a dry run fails where the real one would.
  *
- * A line is a plain string; anything else there — a number, an expression,
- * a nested array where a line was expected — is refused, as is a file that is
- * not a catalog.
+ * Keys are matched as PHP reads them — `1 => …` is the line "1" — and the last
+ * of two equal keys is the one changed, as it is the one PHP keeps. A string
+ * written double-quoted stays double-quoted, its invisible characters (a
+ * left-to-right mark, say) written as \u{…} escapes, as a new line holding
+ * one is; anything else is written single-quoted. A line is a plain string;
+ * anything else there is refused, as is a file that is not a catalog.
  */
 final class LangFileEditor
 {
@@ -55,7 +60,7 @@ final class LangFileEditor
     }
 
     /** Makes the line read the text given, adding it — and the file — when it is not there. */
-    public function write(string $path, string $line, string $text): void
+    public function write(string $path, string $line, string $text, bool $save = true): void
     {
         $code = is_file($path) ? (string) file_get_contents($path) : "<?php\n\nreturn [\n];\n";
         $root = $this->catalog($code, $path);
@@ -67,29 +72,46 @@ final class LangFileEditor
                 throw new RuntimeException("{$path}: {$line} is not a plain string.");
             }
 
-            $code = $this->splice($code, $item->value->getStartFilePos(), $item->value->getEndFilePos(), self::literal($text));
+            $double = $item->value->getAttribute('kind') === String_::KIND_DOUBLE_QUOTED;
+            $code = $this->splice($code, $item->value->getStartFilePos(), $item->value->getEndFilePos(), self::literal($text, $double));
         } else {
-            $code = $this->add($code, $root, $keys, $text);
+            $code = $this->add($code, $root, $keys, $text, $path);
         }
 
-        $this->save($path, $code);
+        $this->save($path, $code, $save);
     }
 
-    /** Takes the line out of the file, as if it had never been written; nothing when it is not there. */
-    public function remove(string $path, string $line): void
+    /**
+     * Takes the line out of the file, as if it had never been written — and
+     * with it each group the line leaves empty; nothing when it is not there.
+     */
+    public function remove(string $path, string $line, bool $save = true): void
     {
         if (! is_file($path)) {
             return;
         }
 
         $code = (string) file_get_contents($path);
-        $item = $this->find($this->catalog($code, $path), explode('.', $line));
+        $keys = explode('.', $line);
 
-        if ($item === null) {
-            return;
+        while (($item = $this->find($this->catalog($code, $path), $keys)) !== null) {
+            $code = $this->cut($code, $item);
+            array_pop($keys);
+
+            // The group it was in, when that is left with nothing, goes too; the file's own array stays.
+            $parent = $keys === [] ? null : $this->find($this->catalog($code, $path), $keys);
+
+            if (! $parent?->value instanceof Array_ || $parent->value->items !== []) {
+                break;
+            }
         }
 
-        // The item's whole line when it has one to itself, its comma included; else just the item and its comma.
+        $this->save($path, $code, $save);
+    }
+
+    /** The item's whole line when it has one to itself, its comma included; else just the item and its comma. */
+    private function cut(string $code, ArrayItem $item): string
+    {
         $start = $item->getStartFilePos();
         $end = $item->getEndFilePos() + 1;
         $end += strspn($code, ' ', $end);
@@ -101,7 +123,7 @@ final class LangFileEditor
             [$start, $end] = [$lineStart, $end + strlen($match[0])];
         }
 
-        $this->save($path, substr($code, 0, $start).substr($code, $end));
+        return substr($code, 0, $start).substr($code, $end);
     }
 
     /** The catalog's returned array. */
@@ -118,31 +140,38 @@ final class LangFileEditor
         throw new RuntimeException("{$path} does not return an array of lines.");
     }
 
-    /** @param  list<string>  $keys */
+    /**
+     * The item at the path — the last of equal keys, as PHP keeps — matching
+     * a key as PHP reads it, a number or a string.
+     *
+     * @param  list<string>  $keys
+     */
     private function find(Array_ $array, array $keys): ?ArrayItem
     {
         $key = array_shift($keys);
+        $found = null;
 
         foreach ($array->items as $item) {
-            if ($item->key instanceof String_ && $item->key->value === $key) {
-                if ($keys === []) {
-                    return $item;
-                }
-
-                return $item->value instanceof Array_ ? $this->find($item->value, $keys) : null;
+            if (($item->key instanceof String_ || $item->key instanceof Int_) && (string) $item->key->value === $key) {
+                $found = $item;
             }
         }
 
-        return null;
+        if ($found === null || $keys === []) {
+            return $found;
+        }
+
+        return $found->value instanceof Array_ ? $this->find($found->value, $keys) : null;
     }
 
     /**
      * Adds a line inside the deepest array of its path the file has, the rest
-     * of its path written as nested arrays, as the last item there.
+     * of its path written as nested arrays, as the last item there — in the
+     * file's own line endings.
      *
      * @param  list<string>  $keys
      */
-    private function add(string $code, Array_ $array, array $keys, string $text): string
+    private function add(string $code, Array_ $array, array $keys, string $text, string $path): string
     {
         $depth = 1;
 
@@ -154,7 +183,7 @@ final class LangFileEditor
             }
 
             if (! $item->value instanceof Array_) {
-                throw new RuntimeException("{$keys[0]} is a line, not a group of lines.");
+                throw new RuntimeException("{$path}: {$keys[0]} is a line, not a group of lines.");
             }
 
             $array = $item->value;
@@ -163,15 +192,16 @@ final class LangFileEditor
         }
 
         $indent = $this->indentOf($code, $array, $depth);
-        // The text goes in last, so a line break inside it is never indented.
+        $eol = str_contains($code, "\r\n") ? "\r\n" : "\n";
+        // The text goes in last, so a line break inside it is never indented or converted.
         $value = self::TEXT;
 
         foreach (array_reverse(array_slice($keys, 1)) as $key) {
-            $value = "[\n{$indent}    ".self::literal($key)." => {$value},\n{$indent}]";
+            $value = "[\n{$indent}    ".self::key($key)." => {$value},\n{$indent}]";
         }
 
-        $value = str_replace(self::TEXT, self::literal($text), $this->reindent($value, $indent));
-        $entry = $indent.self::literal($keys[0])." => {$value},\n";
+        $entry = str_replace("\n", $eol, $indent.self::key($keys[0]).' => '.$this->reindent($value, $indent).",\n");
+        $entry = str_replace(self::TEXT, self::literal($text, false), $entry);
 
         // Before the closing bracket, on a line of its own; a last item without a comma gets one.
         $close = $array->getEndFilePos();
@@ -190,7 +220,7 @@ final class LangFileEditor
 
         return $closeIsAlone
             ? substr($code, 0, $lineStart).$entry.substr($code, $lineStart)
-            : substr($code, 0, $close)."\n".$entry.substr($code, $close);
+            : substr($code, 0, $close).$eol.$entry.substr($code, $close);
     }
 
     /** The indentation of an array's items: its first item's, or four spaces a level. */
@@ -237,21 +267,52 @@ final class LangFileEditor
         return substr($code, 0, $start).$with.substr($code, $end + 1);
     }
 
-    /** A string as a single-quoted PHP literal: only a backslash and a quote need escaping there. */
-    private static function literal(string $text): string
+    /** A key as PHP reads it back: a whole number unquoted, as the catalogs write one, anything else quoted. */
+    private static function key(string $key): string
     {
-        return "'".str_replace(['\\', "'"], ['\\\\', "\\'"], $text)."'";
+        return preg_match('/^(0|[1-9][0-9]*)$/', $key) === 1 ? $key : self::literal($key, false);
     }
 
-    /** Writes the file only when what is written parses as a catalog. */
-    private function save(string $path, string $code): void
+    /**
+     * A string as a PHP literal: double-quoted when it was, or when it holds a
+     * character nobody would see in the file — each such character, and a
+     * line break, then written as an escape — else single-quoted, where only a
+     * backslash and a quote need escaping.
+     */
+    private static function literal(string $text, bool $double): string
+    {
+        if (! $double && preg_match('/[\p{Cc}\p{Cf}]/u', str_replace("\n", '', $text)) !== 1) {
+            return "'".str_replace(['\\', "'"], ['\\\\', "\\'"], $text)."'";
+        }
+
+        $escaped = (string) preg_replace_callback('/[\\\\"$\p{Cc}\p{Cf}]/u', fn (array $match): string => match ($match[0]) {
+            '\\' => '\\\\',
+            '"' => '\\"',
+            '$' => '\\$',
+            "\n" => '\\n',
+            "\t" => '\\t',
+            "\r" => '\\r',
+            default => sprintf('\\u{%04X}', mb_ord($match[0])),
+        }, $text);
+
+        return '"'.$escaped.'"';
+    }
+
+    /** Writes the file — when it is to be — only when what is written parses as a catalog. */
+    private function save(string $path, string $code, bool $save): void
     {
         $this->catalog($code, $path);
+
+        if (! $save) {
+            return;
+        }
 
         if (! is_dir(dirname($path))) {
             mkdir(dirname($path), 0755, true);
         }
 
-        file_put_contents($path, $code);
+        if (file_put_contents($path, $code) === false) {
+            throw new RuntimeException("{$path} could not be written.");
+        }
     }
 }

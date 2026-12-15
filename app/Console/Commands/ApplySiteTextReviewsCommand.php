@@ -2,10 +2,13 @@
 
 namespace App\Console\Commands;
 
+use App\Filament\Pages\TranslationCenterPage;
 use App\Support\Locale\LocaleManager;
 use App\Support\Translations\LangFileEditor;
 use App\Support\Translations\SiteTextBatchFile;
+use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
+use Exception;
 use Illuminate\Console\Command;
 use RuntimeException;
 
@@ -18,9 +21,11 @@ use RuntimeException;
  * accepted ("was"). One that reads the new text already is left as it is —
  * the batch, or that change, was applied before — and one that reads neither
  * was changed since and is reported, not overwritten: the command fails so
- * nobody misses it, having applied the rest. --check says what would happen
- * and changes nothing; --undo puts back what the batch changed, under the same
- * rule the other way round. Each edit touches the one string (LangFileEditor).
+ * nobody misses it, having applied the rest — as it does for a line it could
+ * not change. --check works every change out and writes none; --undo puts
+ * back what the batch changed, under the same rule the other way round. Each
+ * edit touches the one string (LangFileEditor). A translation whose English
+ * changed since it was accepted is applied, and said so, to be read again.
  */
 class ApplySiteTextReviewsCommand extends Command
 {
@@ -31,10 +36,10 @@ class ApplySiteTextReviewsCommand extends Command
 
     protected $description = 'Apply a batch of accepted changes to the site texts to lang/, each only while its line reads what it read when accepted';
 
-    public function handle(LangFileEditor $editor, LocaleManager $locales): int
+    public function handle(LangFileEditor $editor, LocaleManager $locales, SiteTextCatalog $catalog): int
     {
         try {
-            $changes = $this->changes((string) $this->argument('file'), $locales);
+            $changes = $this->changes((string) $this->argument('file'), $locales, $catalog);
         } catch (RuntimeException $exception) {
             $this->error($exception->getMessage());
 
@@ -43,7 +48,7 @@ class ApplySiteTextReviewsCommand extends Command
 
         $check = (bool) $this->option('check');
         $undo = (bool) $this->option('undo');
-        $counts = ['done' => 0, 'already' => 0, 'changed' => 0];
+        $counts = ['done' => 0, 'already' => 0, 'changed' => 0, 'failed' => 0];
         $english = [];
 
         foreach ($changes as $change) {
@@ -77,8 +82,14 @@ class ApplySiteTextReviewsCommand extends Command
                 continue;
             }
 
-            if (! $check) {
-                $to === '' ? $editor->remove($path, $change['line']) : $editor->write($path, $change['line'], $to);
+            try {
+                $to === '' ? $editor->remove($path, $change['line'], ! $check) : $editor->write($path, $change['line'], $to, ! $check);
+            } catch (Exception $exception) {
+                // A file that would not parse afterwards, a line where a group is wanted, a file not writable.
+                $counts['failed']++;
+                $this->error("  failed   {$change['file']}  {$change['line']}: {$exception->getMessage()} Left as it is.");
+
+                continue;
             }
 
             $counts['done']++;
@@ -87,25 +98,33 @@ class ApplySiteTextReviewsCommand extends Command
             if ($change['kind'] === 'english') {
                 $english[] = $change['key'];
             }
+
+            // The English the translation was made from, against the English the catalogs have now.
+            $now = $change['english'] === null ? null : $editor->read(lang_path('en/'.substr($change['file'], strlen("lang/{$change['locale']}/"))), $change['line']);
+
+            if ($change['english'] !== null && ! $undo && $now !== $change['english']) {
+                $this->warn("           the English of {$change['key']} changed since this was accepted: read the translation against it again.");
+            }
         }
 
         $this->newLine();
-        $this->line(sprintf('%d %s, %d already so, %d changed since and left as they are.', $counts['done'], $check ? 'to change' : ($undo ? 'put back' : 'changed'), $counts['already'], $counts['changed']));
+        $this->line(sprintf('%d %s, %d already so, %d changed since and left as they are.', $counts['done'], $check ? 'to change' : ($undo ? 'put back' : 'changed'), $counts['already'], $counts['changed']).($counts['failed'] > 0 ? " {$counts['failed']} could not be changed." : ''));
 
         if ($english !== [] && ! $check) {
-            $this->warn('The English of '.implode(', ', $english).' changed: translate it again in every other language, then run php artisan rateguru:translations:confirm-english and commit the record it writes.');
+            $this->warn('The English of '.implode(', ', $english).($undo ? ' was put back' : ' changed').': translate it again in every other language, then run php artisan rateguru:translations:confirm-english and commit the record it writes.');
         }
 
-        return $counts['changed'] === 0 ? self::SUCCESS : self::FAILURE;
+        return $counts['changed'] === 0 && $counts['failed'] === 0 ? self::SUCCESS : self::FAILURE;
     }
 
     /**
-     * The file's changes, each one checked to be a line of a catalog of an
-     * installed language — never a path anywhere else.
+     * The file's changes, each one checked to be a line the release's English
+     * has, in a catalog of an installed language — never a path anywhere else,
+     * nor a catalog or line Site texts does not show.
      *
-     * @return list<array{file: string, line: string, key: string, locale: string, kind: string, was: string, new: string}>
+     * @return list<array{file: string, line: string, key: string, locale: string, kind: string, was: string, new: string, english: ?string}>
      */
-    private function changes(string $file, LocaleManager $locales): array
+    private function changes(string $file, LocaleManager $locales, SiteTextCatalog $catalog): array
     {
         $contents = is_file($file) ? json_decode((string) file_get_contents($file), true) : null;
 
@@ -122,21 +141,26 @@ class ApplySiteTextReviewsCommand extends Command
                 throw new RuntimeException("Change {$index} of {$file} is not a change.");
             }
 
-            [$catalog, $line] = array_pad(explode('.', $fields['key'], 2), 2, '');
+            [$catalogName, $line] = array_pad(explode('.', $fields['key'], 2), 2, '');
             $installed = $fields['locale'] === TranslationCatalogInspector::REFERENCE_LOCALE || $locales->isSupported($fields['locale']);
 
             if (! $installed
-                || preg_match('/^[a-z][a-z0-9_]*$/', $catalog) !== 1
+                || preg_match('/^[a-z][a-z0-9_]*$/', $catalogName) !== 1
                 || preg_match('/^[A-Za-z0-9_\-]+(\.[A-Za-z0-9_\-]+)*$/', $line) !== 1
                 || $fields['line'] !== $line
-                || $fields['file'] !== "lang/{$fields['locale']}/{$catalog}.php"
+                || $fields['file'] !== "lang/{$fields['locale']}/{$catalogName}.php"
                 || ! in_array($fields['kind'], ['translation', 'english'], true)
                 || ($fields['kind'] === 'english') !== ($fields['locale'] === TranslationCatalogInspector::REFERENCE_LOCALE)
                 || $fields['new'] === '') {
                 throw new RuntimeException("Change {$index} of {$file} is not a line of a catalog of an installed language.");
             }
 
-            $changes[] = $fields;
+            if ($catalog->find($fields['key'], $fields['kind'] === 'english' ? (string) array_key_first(TranslationCenterPage::targets()) : $fields['locale']) === null) {
+                throw new RuntimeException("Change {$index} of {$file} is not a line of the site's own texts.");
+            }
+
+            $english = $change['english'] ?? null;
+            $changes[] = [...$fields, 'english' => is_string($english) ? $english : null];
         }
 
         return $changes;

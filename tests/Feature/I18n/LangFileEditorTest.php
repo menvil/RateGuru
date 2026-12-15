@@ -53,7 +53,8 @@ it('changes the one string, every other character of the file as it was', functi
 
     expect(file_get_contents($path))->toBe(str_replace(
         ['"New"', "'{1} :count vote|[2,*] :count votes'"],
-        ["'Fresh — it\\'s here \\\\o/'", "'{1} :count ballot|[2,*] :count ballots'"],
+        // A double-quoted line stays double-quoted.
+        ['"Fresh — it\'s here \\\\o/"', "'{1} :count ballot|[2,*] :count ballots'"],
         LANG_FILE_EXAMPLE,
     ))
         ->and($editor->read($path, 'nav.new'))->toBe("Fresh — it's here \\o/")
@@ -100,4 +101,63 @@ it('refuses a file that is not a catalog, and writes nothing that would not pars
 
     expect(fn () => (new LangFileEditor)->write($path, 'nav.hot', 'Hot'))->toThrow(RuntimeException::class, 'does not return an array of lines')
         ->and(file_get_contents($path))->toBe("<?php\n\necho 'hi';\n");
+});
+
+it('reads and writes a line whose key is a number, as PHP reads it, adding one unquoted', function () {
+    $path = langFileScratch("<?php\n\nreturn [\n    'tier' => [\n        1 => 'Bronze',\n        2 => 'Silver',\n    ],\n];\n");
+    $editor = new LangFileEditor;
+
+    $editor->write($path, 'tier.1', 'Copper');
+    $editor->write($path, 'tier.3', 'Gold');
+
+    expect($editor->read($path, 'tier.1'))->toBe('Copper')
+        ->and(require $path)->toBe(['tier' => [1 => 'Copper', 2 => 'Silver', 3 => 'Gold']])
+        ->and(file_get_contents($path))->toContain("        1 => 'Copper',\n        2 => 'Silver',\n        3 => 'Gold',\n");
+});
+
+it('keeps a double-quoted line double-quoted, an invisible character in it written as its escape', function () {
+    $path = langFileScratch("<?php\n\nreturn [\n    'filter' => \"Remove \\u{200E}:tag\",\n    'plain' => 'Plain',\n];\n");
+    $editor = new LangFileEditor;
+
+    $editor->write($path, 'filter', "Take away \u{200E}:tag \$1 \"now\"");
+    $editor->write($path, 'plain', "Mark \u{200F} here");
+
+    expect(file_get_contents($path))->toContain("'filter' => \"Take away \\u{200E}:tag \\\$1 \\\"now\\\"\",")
+        ->and(file_get_contents($path))->toContain("'plain' => \"Mark \\u{200F} here\",")
+        ->and(require $path)->toBe(['filter' => "Take away \u{200E}:tag \$1 \"now\"", 'plain' => "Mark \u{200F} here"]);
+});
+
+it('takes the groups a line leaves empty out with it, never the file\'s own array', function () {
+    $path = langFileScratch(LANG_FILE_EXAMPLE);
+    $editor = new LangFileEditor;
+
+    $editor->write($path, 'feed.sort.newest', 'Newest');
+    $editor->remove($path, 'feed.sort.newest');
+
+    expect(file_get_contents($path))->toBe(LANG_FILE_EXAMPLE);
+
+    $editor->remove($path, 'votes');
+    $editor->remove($path, 'nav.hot');
+    $editor->remove($path, 'nav.new');
+
+    expect(require $path)->toBe([]);
+});
+
+it('works a change out without writing it, failing where writing would', function () {
+    $path = langFileScratch(LANG_FILE_EXAMPLE);
+    $editor = new LangFileEditor;
+
+    $editor->write($path, 'nav.hot', 'Trending', false);
+
+    expect(file_get_contents($path))->toBe(LANG_FILE_EXAMPLE)
+        ->and(fn () => $editor->write($path, 'votes.one', 'x', false))->toThrow(RuntimeException::class, 'votes is a line, not a group of lines');
+});
+
+it('writes a line added to a file with Windows line endings in them', function () {
+    $path = langFileScratch(str_replace("\n", "\r\n", LANG_FILE_EXAMPLE));
+
+    (new LangFileEditor)->write($path, 'nav.top', 'Top');
+
+    expect(file_get_contents($path))->toContain("        'top' => 'Top',\r\n    ],")
+        ->and(substr_count(file_get_contents($path), "\n"))->toBe(substr_count(file_get_contents($path), "\r\n"));
 });

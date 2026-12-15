@@ -21,6 +21,7 @@
         "laravel/tinker": "^3.0",
         "livewire/livewire": "^4.3",
         "maxmind-db/reader": "^1.14",
+        "nikic/php-parser": "^5.9",
         "nitotm/efficient-language-detector": "^3.2",
         "propaganistas/laravel-disposable-email": "^3.0",
         "sentry/sentry-laravel": "^4.27"

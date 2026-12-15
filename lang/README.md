@@ -195,7 +195,7 @@ record it writes. A new key needs nothing more than parity already asks; it is
 recorded with the next confirmation. The English-only `admin.php` is not
 recorded.
 
-### Applying a batch of reviewed changes
+## Applying a batch of reviewed changes
 
 Changes translators suggested and an administrator accepted come as a batch
 file downloaded from Suggestions → Batches (`rateguru-translation-review/1`).
