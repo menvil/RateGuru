@@ -1,0 +1,20 @@
+app/Support/Media/PostImagePresenter.php
+  s_1f43f39fbe0537::t_fb6dc16baf4c12 6,74-78,136,139,148,152,158,160,162,165-166,168,171-172,178,186-187,196,229-232,234,242,258-259,327-328,330,341,372,375,381,384,407-412,182,385,389,391,394-395,403,406
+  s_1f43f39fbe0537::t_2deb15f8a3a30f 413
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "68c1361ddd38217f0cfac8ddb1b13c8d44dca40e",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
