@@ -1,0 +1,49 @@
+app/Livewire/Voting/RatingVoting.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 72-76,78,184,229,233-236
+app/Models/RatingGroup.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 5,34-39
+app/Support/Feed/PostCardViewerState.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 11,27,55-56
+tests/Feature/Livewire/PostVotingTest.php
+  s_4b9dc6ab6b25d3::t_a82419a063d153 162
+app/Livewire/Feed/PostDrawer.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 143-144
+app/Livewire/Posts/PostVoting.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 161,200,204-209
+tests/Feature/Livewire/FeedPageQueriesTest.php
+  s_4b9dc6ab6b25d3::t_4c75ea26342b2c 8,34-36,84
+  s_4b9dc6ab6b25d3::t_8a6c63e7dfe7ab 82-83
+  s_4b9dc6ab6b25d3::t_35e81547fb9080 1-7,9-33,37-81,85-102
+app/Providers/AppServiceProvider.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 64,129-130
+app/Support/Rating/RatingConfigurationManager.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 10-14,17-22,28-41,46-53
+resources/views/components/feed/post-card.blade.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 221
+resources/views/livewire/feed/post-drawer-content.blade.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 180
+resources/views/livewire/posts/post-show.blade.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 223
+tests/Feature/Livewire/RatingVotingActionTest.php
+  s_4b9dc6ab6b25d3::t_a82419a063d153 21-22
+app/Livewire/Moderation/InlinePostModeration.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 35-46
+app/Models/RatingOption.php
+  s_4b9dc6ab6b25d3::t_013820e039fe97 5,23-28
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "69f479946be3a4f6c312275ee111d36c036fec4b",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
