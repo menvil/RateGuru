@@ -66,6 +66,10 @@ final class SuggestSiteTextChangeAction
         $changed = $kind === SiteTextSuggestionKind::English ? TranslationCatalogInspector::REFERENCE_LOCALE : $locale;
 
         return DB::transaction(function () use ($actor, $text, $kind, $line, $why, $changed): SiteTextSuggestion {
+            // One suggestion at a time from one person, so a second sent at once — another tab, a
+            // retry — replaces the first instead of both waiting.
+            User::query()->whereKey($actor->id)->lockForUpdate()->first();
+
             SiteTextSuggestion::query()
                 ->where('author_id', $actor->id)
                 ->where('locale', $changed)
@@ -79,6 +83,8 @@ final class SuggestSiteTextChangeAction
                 'key' => $text->key,
                 'kind' => $kind,
                 'current' => $kind === SiteTextSuggestionKind::English ? $text->english : (string) $text->translation,
+                // The English a translation translates, so a release changing it tells the suggestion outdated.
+                'english' => $kind === SiteTextSuggestionKind::English ? null : $text->english,
                 'proposed' => $line,
                 'why' => $why === '' ? null : mb_substr($why, 0, self::WHY_LIMIT),
                 'status' => SiteTextSuggestionStatus::Open,

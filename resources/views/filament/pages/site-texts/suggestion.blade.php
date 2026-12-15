@@ -1,17 +1,18 @@
 {{--
-    A line's suggestion, in its row: the viewer's own latest one — waiting,
-    with Withdraw, or what became of it — and, while one is being written, the
-    form for it: the line's text form by form, written the language's way (or
-    the English's), and why. Drawn by the browser from its state, so a
-    suggestion sent or withdrawn shows at once; the server never re-renders.
+    A line's suggestions, in its row: the viewer's own latest one of each
+    kind — for the language's text, for the English — waiting, with Withdraw,
+    or what became of it; and, while one is being written, the form for it:
+    the line's text form by form, written the language's way (or the
+    English's), and why. Drawn by the browser from its state, so a suggestion
+    sent or withdrawn shows at once; the server never re-renders.
 --}}
-<template x-if="texts[{{ $key }}].mine && editing?.key !== {{ $key }}">
+<template x-for="mine in (editing?.key === {{ $key }} ? [] : texts[{{ $key }}].mine)" x-bind:key="mine.id">
     <div class="rg-admin-site-text__mine">
-        <span class="rg-admin-site-text__mine-label" x-text="texts[{{ $key }}].mine.note"></span>
-        <span x-bind:lang="texts[{{ $key }}].mine.kind === 'english' ? 'en' : locale" x-bind:dir="texts[{{ $key }}].mine.kind === 'english' ? 'ltr' : direction" x-text="texts[{{ $key }}].mine.proposed"></span>
-        <template x-if="texts[{{ $key }}].mine.open">
+        <span class="rg-admin-site-text__mine-label" x-text="mine.note"></span>
+        <span x-bind:lang="mine.kind === 'english' ? 'en' : locale" x-bind:dir="mine.kind === 'english' ? 'ltr' : direction" x-text="mine.proposed"></span>
+        <template x-if="mine.open">
             <div class="rg-admin-site-text__decision-actions">
-                <button type="button" class="rg-admin-button rg-admin-button--ghost rg-admin-button--sm" x-bind:disabled="withdrawing" x-on:click="withdraw({{ $key }})">Withdraw<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+                <button type="button" class="rg-admin-button rg-admin-button--ghost rg-admin-button--sm" x-bind:disabled="withdrawing" x-on:click="withdraw({{ $key }}, mine.id)">Withdraw<span class="rg-admin-sr-only" x-text="(mine.kind === 'english' ? ': the English suggestion for ' : ': ') + {{ $key }}"></span></button>
             </div>
         </template>
     </div>
@@ -23,15 +24,15 @@
         <template x-for="(form, index) in editing.forms" x-bind:key="index">
             <label class="rg-admin-site-text__decision">
                 <span class="rg-admin-site-text__mine-label" x-show="editing.forms.length > 1" x-text="editing.names[index]"></span>
-                <textarea class="rg-admin-textarea rg-admin-textarea--compact" rows="2" x-model="editing.forms[index]" x-bind:lang="editing.lang" x-bind:dir="editing.dir"></textarea>
+                <textarea class="rg-admin-textarea rg-admin-textarea--compact" rows="2" maxlength="{{ \App\Support\Translations\SiteTextProposal::LIMIT }}" x-model="editing.forms[index]" x-bind:lang="editing.lang" x-bind:dir="editing.dir" x-bind:aria-invalid="editing.error ? 'true' : null" x-bind:aria-describedby="editing.error ? '{{ $row['dom'] }}-suggestion-error' : null"></textarea>
             </label>
         </template>
         <label class="rg-admin-site-text__decision">
             <span class="rg-admin-site-text__mine-label">Why (the administrator reads this)</span>
-            <textarea class="rg-admin-textarea rg-admin-textarea--compact" rows="2" x-model="editing.why"></textarea>
+            <textarea class="rg-admin-textarea rg-admin-textarea--compact" rows="2" maxlength="{{ \App\Actions\Translations\SuggestSiteTextChangeAction::WHY_LIMIT }}" x-model="editing.why"></textarea>
         </label>
         <p class="rg-admin-translation-context__explainer" x-show="editing.kind === 'english'">An English change reaches every language: each is translated again and checked again once it comes with a release.</p>
-        <p class="rg-admin-error" role="alert" x-show="editing.error" x-text="editing.error"></p>
+        <p class="rg-admin-error" id="{{ $row['dom'] }}-suggestion-error" role="alert" x-show="editing.error" x-text="editing.error"></p>
         <div class="rg-admin-site-text__decision-actions">
             <button type="button" class="rg-admin-button rg-admin-button--ghost rg-admin-button--sm" x-on:click="cancelSuggest()">Cancel</button>
             <button type="button" class="rg-admin-button rg-admin-button--primary rg-admin-button--sm" x-bind:disabled="editing.saving" x-on:click="sendSuggestion()">Send suggestion</button>

@@ -49,7 +49,7 @@
         @if ($tab === 'waiting')
             @if ($this->editing === $row['id'])
                 <div class="rg-admin-site-text__decision">
-                    <x-admin.ui.textarea label="Accept as" id="rg-admin-suggestion-edit-{{ $row['id'] }}" rows="2" wire:model="edited" :error="$errors->first('edited')" />
+                    <x-admin.ui.textarea label="Accept as" id="rg-admin-suggestion-edit-{{ $row['id'] }}" rows="2" :value="$edited" :limit="\App\Support\Translations\SiteTextProposal::LIMIT" wire:model="edited" x-init="$nextTick(() => $el.focus())" :error="$errors->first('edited')" />
                     <div class="rg-admin-site-text__decision-actions">
                         <x-admin.ui.button size="sm" variant="ghost" wire:click="cancel">Cancel</x-admin.ui.button>
                         <x-admin.ui.button size="sm" variant="primary" wire:click="acceptEdited">Accept as edited</x-admin.ui.button>
@@ -57,7 +57,7 @@
                 </div>
             @elseif ($this->rejecting === $row['id'])
                 <div class="rg-admin-site-text__decision">
-                    <x-admin.ui.textarea label="Why not (the translator reads this)" id="rg-admin-suggestion-reason-{{ $row['id'] }}" rows="2" wire:model="reason" :error="$errors->first('reason')" />
+                    <x-admin.ui.textarea label="Why not (the translator reads this)" id="rg-admin-suggestion-reason-{{ $row['id'] }}" rows="2" :value="$reason" :limit="\App\Actions\Translations\DecideSiteTextSuggestionAction::REASON_LIMIT" wire:model="reason" x-init="$nextTick(() => $el.focus())" :error="$errors->first('reason')" />
                     <div class="rg-admin-site-text__decision-actions">
                         <x-admin.ui.button size="sm" variant="ghost" wire:click="cancel">Cancel</x-admin.ui.button>
                         <x-admin.ui.button size="sm" variant="primary" wire:click="reject">Reject</x-admin.ui.button>

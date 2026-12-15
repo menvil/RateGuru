@@ -303,7 +303,7 @@ final class SiteTextsPage extends Page
             $rows[] = [
                 ...self::row($text, $index, $target, $forms, SiteTextReviewStatus::of($text, $reviews[$text->key] ?? null)),
                 'waiting' => $waiting[$text->key] ?? 0,
-                'mine' => isset($mine[$text->key]) ? self::mine($mine[$text->key]) : null,
+                'mine' => array_map(self::mine(...), $mine[$text->key] ?? []),
             ];
         }
 
@@ -374,11 +374,11 @@ final class SiteTextsPage extends Page
     }
 
     /**
-     * The viewer's own latest suggestion on a line, as the row says it: what
+     * The viewer's own latest suggestion of one kind on a line, as the row says it: what
      * was proposed, whether it waits, was accepted — as accepted, which may be
      * an administrator's edit — or not, and why not.
      *
-     * @return array{id: int, kind: string, proposed: string, why: ?string, status: string, note: string, open: bool}
+     * @return array{id: int, kind: string, proposed: string, note: string, open: bool}
      */
     private static function mine(SiteTextSuggestion $suggestion): array
     {
@@ -387,9 +387,8 @@ final class SiteTextsPage extends Page
         return [
             'id' => $suggestion->id,
             'kind' => $suggestion->kind->value,
-            'proposed' => str_replace('|', ' | ', $suggestion->accepted ?? $suggestion->proposed),
-            'why' => $suggestion->why,
-            'status' => $suggestion->status->value,
+            // Form by form, as the row draws the line: without the conditions it chooses them by.
+            'proposed' => implode(' | ', array_map(PluralForms::text(...), explode('|', $suggestion->accepted ?? $suggestion->proposed))),
             'open' => $suggestion->status === SiteTextSuggestionStatus::Open,
             'note' => ($english ? 'Your English suggestion' : 'Your suggestion').' · '.match ($suggestion->status) {
                 SiteTextSuggestionStatus::Open => 'waiting for an administrator',

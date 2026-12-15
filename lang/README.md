@@ -18,8 +18,11 @@ touched by the translation backfill — so a release that changes
 `lang/de/mail.php` changes the next mail. Translation Center shows them read
 only, under Site texts, so a language's lines can be checked where they are
 used — each line marked checked on the English and the text it has, and
-shown as changed since once a release changes either; they still change only
-here, with a release.
+shown as changed since once a release changes either. A translator may suggest
+a change to a line, its translation or its English; an administrator accepts or
+rejects it on the Suggestions page beside Site texts. An accepted change is an
+input to a release, not a change: the lines still change only here, with a
+release.
 
 A project's own text — its settings, categories, tags, rating groups and
 options, the content of its static pages — lives in the **database**, which

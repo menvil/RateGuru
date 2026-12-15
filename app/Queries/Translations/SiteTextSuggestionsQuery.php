@@ -2,6 +2,7 @@
 
 namespace App\Queries\Translations;
 
+use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
@@ -26,16 +27,23 @@ final class SiteTextSuggestionsQuery
         'history' => [SiteTextSuggestionStatus::Rejected, SiteTextSuggestionStatus::Withdrawn, SiteTextSuggestionStatus::Outdated, SiteTextSuggestionStatus::Superseded],
     ];
 
+    /** How many wait to be decided, in every language. */
+    public function waitingCount(): int
+    {
+        return SiteTextSuggestion::query()->where('status', SiteTextSuggestionStatus::Open)->count();
+    }
+
     /**
-     * How many suggestions wait on each line of a language — its translation,
-     * and its English, which every language shares — by the line's key.
+     * How many suggestions for a language's translation of each line wait,
+     * by the line's key — the ones the Suggestions page shows for that
+     * language; the English's are under English there.
      *
      * @return array<string, int>
      */
     public function waitingOn(string $locale): array
     {
         return SiteTextSuggestion::query()
-            ->whereIn('locale', [$locale, TranslationCatalogInspector::REFERENCE_LOCALE])
+            ->where('locale', $locale)
             ->where('status', SiteTextSuggestionStatus::Open)
             ->pluck('key')
             ->countBy()
@@ -43,22 +51,30 @@ final class SiteTextSuggestionsQuery
     }
 
     /**
-     * The viewer's latest suggestion on each line of a language, its English
-     * ones included, that is still theirs to see: waiting, accepted,
-     * rejected, outdated or superseded — never one they withdrew. By key.
+     * The viewer's latest suggestion of each kind on each line of a language —
+     * for its translation, and for its English — still theirs to see: waiting,
+     * accepted, rejected, outdated or superseded, never one they withdrew. By
+     * key, the translation's first.
      *
-     * @return array<string, SiteTextSuggestion>
+     * @return array<string, list<SiteTextSuggestion>>
      */
     public function latestOf(User $author, string $locale): array
     {
-        return SiteTextSuggestion::query()
+        $latest = SiteTextSuggestion::query()
             ->where('author_id', $author->id)
             ->whereIn('locale', [$locale, TranslationCatalogInspector::REFERENCE_LOCALE])
             ->where('status', '!=', SiteTextSuggestionStatus::Withdrawn)
             ->orderBy('id')
             ->get()
-            ->keyBy('key')
-            ->all();
+            ->keyBy(fn (SiteTextSuggestion $suggestion): string => $suggestion->key.'|'.$suggestion->kind->value);
+
+        $byKey = [];
+
+        foreach ($latest->sortBy(fn (SiteTextSuggestion $suggestion): int => $suggestion->kind === SiteTextSuggestionKind::English ? 1 : 0) as $suggestion) {
+            $byKey[$suggestion->key][] = $suggestion;
+        }
+
+        return $byKey;
     }
 
     /** One tab, a page at a time, newest first, narrowed to one language when one is named. */

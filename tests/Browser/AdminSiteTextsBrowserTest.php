@@ -201,7 +201,7 @@ it('marks a line right in its row, counting it at once, and lets it leave Not re
     expect($figures())->toContain('REVIEWED 0', 'NOT REVIEWED '.number_format($total))
         ->and(siteTextsScreen($page)['rows'])->toContain('ui.nav.hot');
 
-    $page->click('[data-key="ui.nav.hot"] .rg-admin-translation-row__actions button');
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__looks-right');
 
     waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"]').style.display === 'none'", true);
 
@@ -260,12 +260,16 @@ it('lets a translator suggest a change in a line\'s row, form by form, see it th
 
     waitForScript($page, "document.querySelector('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__mine-label')?.textContent", 'Your suggestion · waiting for an administrator');
 
-    expect(SiteTextSuggestion::query()->sole()->proposed)->toBe(':count голос|:count голоси|:count голосів!');
+    // The form gone, focus is back on what opened it.
+    expect(SiteTextSuggestion::query()->sole()->proposed)->toBe(':count голос|:count голоси|:count голосів!')
+        ->and($page->script('document.activeElement.textContent.trim()'))->toBe('Suggest change: ui.voting.votes_count');
 
     $page->click('[data-key="ui.voting.votes_count"] .rg-admin-site-text__mine button');
     waitForScript($page, "document.querySelector('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__mine') === null", true);
 
-    expect(SiteTextSuggestion::query()->sole()->status->value)->toBe('withdrawn');
+    // Its Withdraw gone with it, focus goes on to the row's Suggest change.
+    expect(SiteTextSuggestion::query()->sole()->status->value)->toBe('withdrawn')
+        ->and($page->script('document.activeElement.textContent.trim()'))->toBe('Suggest change: ui.voting.votes_count');
 
     $page->assertNoJavaScriptErrors();
 });

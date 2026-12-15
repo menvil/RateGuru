@@ -10,10 +10,14 @@ use App\Support\Locale\PluralForms;
  * A proposed text for one line of the site's own text, held to what the line
  * has to be before anyone is asked to look at it — the checks the release's
  * own tests would make, so nothing accepted breaks one: the same
- * :placeholders as the English, every form a line with a number needs in the
- * language (its English keeps the forms it has), and no "|" in a line
- * without one. A proposal arrives as a line, or as its forms one by one;
- * either way it is one line here, forms joined by "|". Pure: no I/O.
+ * :placeholders as the English, the forms a line with a number takes in the
+ * language — every one its rule has, or one for every number, or as many as
+ * the line has now — while its English keeps the forms it has, and no "|" in
+ * a line without one. A proposal arrives as a line, or as its forms one by
+ * one, as the form in a row sends them: those come without the conditions
+ * ("{1}", "[2,*]") the line chooses its forms by, which are given back to
+ * them from the line as it is, form for form. Either way it is one line here,
+ * each form trimmed, joined by "|". Pure: no I/O.
  */
 final class SiteTextProposal
 {
@@ -35,9 +39,16 @@ final class SiteTextProposal
             throw CannotSuggestSiteTextChangeException::becauseItIsEmpty();
         }
 
-        $parts = array_map(fn (string $part): string => trim(str_replace("\r\n", "\n", $part)), $parts);
-        $line = implode('|', $parts);
         $current = $kind === SiteTextSuggestionKind::English ? $text->english : (string) $text->translation;
+        // A line typed whole is read form by form, each trimmed, as the line's own forms are.
+        $parts = ! is_array($proposed) && $text->isPlural() ? explode('|', (string) $parts[0]) : $parts;
+        $parts = array_map(fn (string $part): string => trim(str_replace("\r\n", "\n", $part)), $parts);
+
+        if (is_array($proposed)) {
+            $parts = self::withConditions($parts, $current);
+        }
+
+        $line = implode('|', $parts);
 
         if (array_filter($parts, fn (string $part): bool => $part !== '') === []) {
             throw CannotSuggestSiteTextChangeException::becauseItIsEmpty();
@@ -49,8 +60,11 @@ final class SiteTextProposal
 
         $forms = explode('|', $line);
         $needed = ! $text->isPlural() ? 1 : ($kind === SiteTextSuggestionKind::English ? count($text->englishForms()) : $this->forms->count($locale));
+        $allowed = $kind === SiteTextSuggestionKind::English || ! $text->isPlural()
+            ? [$needed]
+            : array_values(array_unique([$needed, 1, ...($current === '' ? [] : [count(explode('|', $current))])]));
 
-        if (count($forms) !== $needed || in_array('', array_map(fn (string $form): string => trim(PluralForms::text($form)), $forms), true)) {
+        if (! in_array(count($forms), $allowed, true) || in_array('', array_map(fn (string $form): string => trim(PluralForms::text($form)), $forms), true)) {
             throw CannotSuggestSiteTextChangeException::becauseFormsDiffer($needed);
         }
 
@@ -60,11 +74,40 @@ final class SiteTextProposal
             throw CannotSuggestSiteTextChangeException::becausePlaceholdersDiffer($placeholders);
         }
 
-        if ($line === $current) {
+        if ($line === implode('|', array_map(trim(...), explode('|', $current)))) {
             throw CannotSuggestSiteTextChangeException::becauseItIsUnchanged();
         }
 
         return $line;
+    }
+
+    /**
+     * Forms sent one by one, each given back the condition the line's form in
+     * its place has; as they are when the line has other forms, or none.
+     *
+     * @param  list<string>  $parts
+     * @return list<string>
+     */
+    private static function withConditions(array $parts, string $current): array
+    {
+        $now = $current === '' ? [] : explode('|', $current);
+
+        if (count($now) !== count($parts)) {
+            return $parts;
+        }
+
+        return array_map(function (string $part, string $form): string {
+            $condition = PluralForms::condition($form);
+
+            if ($condition === '' || str_starts_with($part, trim($condition))) {
+                return $part;
+            }
+
+            // The condition as the line writes it, the space after it included.
+            $rest = substr($form, strlen($condition));
+
+            return ltrim($condition.substr($rest, 0, strlen($rest) - strlen(ltrim($rest)))).$part;
+        }, $parts, $now);
     }
 
     /** @return list<string> */

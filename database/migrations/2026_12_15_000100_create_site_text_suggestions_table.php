@@ -26,8 +26,11 @@ return new class extends Migration
             // translation | english (SiteTextSuggestionKind).
             $table->string('kind', 20);
 
-            // What the line read when it was suggested, what was proposed, and why.
+            // What the line read when it was suggested — and, for a translation, the English it
+            // translated then, so a release changing either tells the suggestion outdated — what
+            // was proposed, and why.
             $table->text('current');
+            $table->text('english')->nullable();
             $table->text('proposed');
             $table->text('why')->nullable();
 
@@ -40,6 +43,8 @@ return new class extends Migration
             // What was accepted — the proposal, or the administrator's edit of it — and why one was not.
             $table->text('accepted')->nullable();
             $table->text('reason')->nullable();
+            // The suggestion whose acceptance closed this one, so taking that back opens this again.
+            $table->foreignId('superseded_by')->nullable()->index()->constrained('site_text_suggestions')->nullOnDelete();
             $table->timestamp('closed_at')->nullable();
 
             $table->timestamps();

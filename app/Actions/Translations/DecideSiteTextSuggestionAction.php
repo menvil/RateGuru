@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\SiteTextProposal;
 use App\Support\Translations\TranslationCatalogInspector;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -21,12 +22,15 @@ use Illuminate\Support\Facades\Gate;
  * while it waits. Nothing on the site changes either way: an accepted change
  * waits for a release.
  *
- * Each decision is made on the suggestion's row read again under a lock, so
- * two decisions at once do not both land. A suggestion is accepted only while
- * the line still reads as when it was suggested — a release that changed it
- * first makes the suggestion outdated — and only as a text the line could be
- * (SiteTextProposal). Accepting one closes the others still waiting for the
- * same line, as superseded.
+ * A line has one accepted change at most. Each decision locks every waiting
+ * and accepted suggestion for the line, in id order — so two decisions on one
+ * line, made at once, wait for each other instead of crossing — then reads the
+ * one decided again. Accepting closes the line's others, an earlier accepted
+ * one included, as superseded by it; taking it back opens them again. A
+ * suggestion is accepted only while the line reads as when it was suggested
+ * (SiteTextSuggestion::isOutdatedFor()) — one a release changed first is
+ * closed as outdated — and only as a text the line could be
+ * (SiteTextProposal).
  */
 final class DecideSiteTextSuggestionAction
 {
@@ -45,33 +49,25 @@ final class DecideSiteTextSuggestionAction
 
         // Outdated is kept, so it is returned rather than thrown: a throw would roll it back.
         $accepted = DB::transaction(function () use ($actor, $id, $edited): ?SiteTextSuggestion {
-            $suggestion = $this->open($id);
-            $text = $this->catalog->find($suggestion->key, $suggestion->locale === TranslationCatalogInspector::REFERENCE_LOCALE ? $this->anyTarget() : $suggestion->locale);
-            $current = $text === null ? null : ($suggestion->kind === SiteTextSuggestionKind::English ? $text->english : (string) $text->translation);
+            [$suggestion, $line] = $this->lockedLine($id);
+            $this->mustWait($suggestion);
 
-            if ($text === null || $current !== $suggestion->current) {
+            $english = $suggestion->kind === SiteTextSuggestionKind::English;
+            $text = $this->catalog->find($suggestion->key, $english ? $this->anyTarget() : $suggestion->locale);
+
+            if ($text === null || $suggestion->isOutdatedFor($text)) {
                 $suggestion->update(['status' => SiteTextSuggestionStatus::Outdated, 'closed_at' => now()]);
 
                 return null;
             }
 
-            $locale = $suggestion->kind === SiteTextSuggestionKind::English ? TranslationCatalogInspector::REFERENCE_LOCALE : $suggestion->locale;
-            $accepted = $this->proposal->normalize($text, $suggestion->kind, $locale, is_string($edited) || is_array($edited) ? $edited : $suggestion->proposed);
+            $accepted = $this->proposal->normalize($text, $suggestion->kind, $english ? TranslationCatalogInspector::REFERENCE_LOCALE : $suggestion->locale, is_string($edited) || is_array($edited) ? $edited : $suggestion->proposed);
 
-            $suggestion->update([
-                'status' => SiteTextSuggestionStatus::Accepted,
-                'accepted' => $accepted,
-                'decided_by' => $actor->id,
-                'decided_at' => now(),
-            ]);
+            $suggestion->update(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => $accepted, 'decided_by' => $actor->id, 'decided_at' => now()]);
 
-            SiteTextSuggestion::query()
-                ->whereKeyNot($suggestion->id)
-                ->where('locale', $suggestion->locale)
-                ->where('key', $suggestion->key)
-                ->where('kind', $suggestion->kind)
-                ->where('status', SiteTextSuggestionStatus::Open)
-                ->update(['status' => SiteTextSuggestionStatus::Superseded, 'reason' => 'Another suggestion for this line was accepted.', 'closed_at' => now()]);
+            foreach ($line->where('id', '!=', $suggestion->id) as $other) {
+                $other->update(['status' => SiteTextSuggestionStatus::Superseded, 'reason' => 'Another suggestion for this line was accepted.', 'superseded_by' => $suggestion->id, 'closed_at' => now()]);
+            }
 
             return $suggestion->refresh();
         });
@@ -89,11 +85,18 @@ final class DecideSiteTextSuggestionAction
             throw CannotSuggestSiteTextChangeException::becauseThereIsNoReason();
         }
 
+        // Said whole or sent back: a reason cut short is not the one written.
+        if (mb_strlen($reason) > self::REASON_LIMIT) {
+            throw CannotSuggestSiteTextChangeException::becauseTheReasonIsTooLong(self::REASON_LIMIT);
+        }
+
         return DB::transaction(function () use ($actor, $id, $reason): SiteTextSuggestion {
-            $suggestion = $this->open($id);
+            [$suggestion] = $this->lockedLine($id);
+            $this->mustWait($suggestion);
+
             $suggestion->update([
                 'status' => SiteTextSuggestionStatus::Rejected,
-                'reason' => mb_substr($reason, 0, self::REASON_LIMIT),
+                'reason' => $reason,
                 'decided_by' => $actor->id,
                 'decided_at' => now(),
                 'closed_at' => now(),
@@ -103,13 +106,13 @@ final class DecideSiteTextSuggestionAction
         });
     }
 
-    /** Undo accept: an accepted suggestion waits again, as if never decided. */
+    /** Undo accept: an accepted suggestion waits again, as if never decided, and so do those its acceptance closed. */
     public function reopen(User $actor, mixed $id): SiteTextSuggestion
     {
         $this->mayDecide($actor);
 
         return DB::transaction(function () use ($id): SiteTextSuggestion {
-            $suggestion = $this->locked($id);
+            [$suggestion] = $this->lockedLine($id);
 
             if ($suggestion->status !== SiteTextSuggestionStatus::Accepted) {
                 throw CannotSuggestSiteTextChangeException::becauseItWasDecided();
@@ -117,15 +120,25 @@ final class DecideSiteTextSuggestionAction
 
             $suggestion->update(['status' => SiteTextSuggestionStatus::Open, 'accepted' => null, 'decided_by' => null, 'decided_at' => null]);
 
+            SiteTextSuggestion::query()
+                ->where('superseded_by', $suggestion->id)
+                ->where('status', SiteTextSuggestionStatus::Superseded)
+                ->update(['status' => SiteTextSuggestionStatus::Open, 'reason' => null, 'superseded_by' => null, 'closed_at' => null]);
+
             return $suggestion;
         });
     }
 
-    /** Its author takes a suggestion back while it waits. */
+    /** Its author takes a suggestion back while it waits, as long as they still translate. */
     public function withdraw(User $actor, mixed $id): SiteTextSuggestion
     {
+        if (! Gate::forUser($actor)->allows('translate-content')) {
+            throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+        }
+
         return DB::transaction(function () use ($actor, $id): SiteTextSuggestion {
-            $suggestion = $this->open($id);
+            [$suggestion] = $this->lockedLine($id);
+            $this->mustWait($suggestion);
 
             if ($suggestion->author_id !== $actor->id) {
                 throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
@@ -145,24 +158,39 @@ final class DecideSiteTextSuggestionAction
         }
     }
 
-    private function open(mixed $id): SiteTextSuggestion
+    private function mustWait(SiteTextSuggestion $suggestion): void
     {
-        $suggestion = $this->locked($id);
-
         if ($suggestion->status !== SiteTextSuggestionStatus::Open) {
             throw CannotSuggestSiteTextChangeException::becauseItWasDecided();
         }
-
-        return $suggestion;
     }
 
-    private function locked(mixed $id): SiteTextSuggestion
+    /**
+     * The suggestion, and every waiting or accepted one for its line, locked
+     * in id order — itself read again under that lock.
+     *
+     * @return array{0: SiteTextSuggestion, 1: Collection<int, SiteTextSuggestion>}
+     */
+    private function lockedLine(mixed $id): array
     {
-        $suggestion = is_int($id) || (is_string($id) && ctype_digit($id))
-            ? SiteTextSuggestion::query()->lockForUpdate()->find((int) $id)
-            : null;
+        $found = is_int($id) || (is_string($id) && ctype_digit($id)) ? SiteTextSuggestion::query()->find((int) $id) : null;
 
-        return $suggestion ?? throw CannotSuggestSiteTextChangeException::becauseTheSuggestionIsUnknown();
+        if ($found === null) {
+            throw CannotSuggestSiteTextChangeException::becauseTheSuggestionIsUnknown();
+        }
+
+        $line = SiteTextSuggestion::query()
+            ->where('locale', $found->locale)
+            ->where('key', $found->key)
+            ->where('kind', $found->kind)
+            ->whereIn('status', [SiteTextSuggestionStatus::Open, SiteTextSuggestionStatus::Accepted])
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $suggestion = $line->firstWhere('id', $found->id) ?? SiteTextSuggestion::query()->lockForUpdate()->findOrFail($found->id);
+
+        return [$suggestion, $line];
     }
 
     /** A language every line is read through when only its English matters: the English is the same in all. */

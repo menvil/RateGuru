@@ -46,23 +46,26 @@ it('keeps suggestions made at the same moment in their place across pages', func
         ->and([...$first, ...$second])->toBe($expected);
 });
 
-it('counts what waits on each line of a language, its English included', function () {
+it('counts what waits on each line of a language: its translation, as the Suggestions page lists it for the language', function () {
     SiteTextSuggestion::factory()->count(2)->create();
     SiteTextSuggestion::factory()->create(['locale' => 'en', 'kind' => SiteTextSuggestionKind::English]);
     SiteTextSuggestion::factory()->create(['key' => 'ui.nav.new']);
     SiteTextSuggestion::factory()->create(['locale' => 'uk']);
     SiteTextSuggestion::factory()->create(['status' => SiteTextSuggestionStatus::Rejected]);
 
-    expect(app(SiteTextSuggestionsQuery::class)->waitingOn('bg'))->toBe(['ui.nav.hot' => 3, 'ui.nav.new' => 1]);
+    expect(app(SiteTextSuggestionsQuery::class)->waitingOn('bg'))->toBe(['ui.nav.hot' => 2, 'ui.nav.new' => 1])
+        ->and(app(SiteTextSuggestionsQuery::class)->waitingCount())->toBe(5);
 });
 
-it('gives each line the viewer\'s latest suggestion still theirs to see, never a withdrawn one', function () {
+it('gives each line the viewer\'s latest suggestion of each kind still theirs to see, never a withdrawn one', function () {
     $author = User::factory()->translator()->create();
+    $english = SiteTextSuggestion::factory()->create(['author_id' => $author->id, 'locale' => 'en', 'kind' => SiteTextSuggestionKind::English, 'current' => 'Hot', 'english' => null]);
     SiteTextSuggestion::factory()->create(['author_id' => $author->id, 'status' => SiteTextSuggestionStatus::Rejected, 'reason' => 'No']);
     $latest = SiteTextSuggestion::factory()->create(['author_id' => $author->id]);
     SiteTextSuggestion::factory()->create(['author_id' => $author->id, 'key' => 'ui.nav.new', 'status' => SiteTextSuggestionStatus::Withdrawn]);
     SiteTextSuggestion::factory()->create(['key' => 'ui.nav.top']);
 
-    expect(array_map(fn (SiteTextSuggestion $suggestion): int => $suggestion->id, app(SiteTextSuggestionsQuery::class)->latestOf($author, 'bg')))
-        ->toBe(['ui.nav.hot' => $latest->id]);
+    // The translation's first, then the English's — one of each, though the English came first.
+    expect(array_map(fn (array $suggestions): array => array_map(fn (SiteTextSuggestion $suggestion): int => $suggestion->id, $suggestions), app(SiteTextSuggestionsQuery::class)->latestOf($author, 'bg')))
+        ->toBe(['ui.nav.hot' => [$latest->id, $english->id]]);
 });

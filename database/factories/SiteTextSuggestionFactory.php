@@ -25,6 +25,7 @@ class SiteTextSuggestionFactory extends Factory
             'key' => 'ui.nav.hot',
             'kind' => SiteTextSuggestionKind::Translation,
             'current' => 'Популярни',
+            'english' => 'Hot',
             'proposed' => 'Актуални',
             'why' => null,
             'status' => SiteTextSuggestionStatus::Open,

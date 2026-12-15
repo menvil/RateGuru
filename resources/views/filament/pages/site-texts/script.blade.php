@@ -218,8 +218,13 @@
             // Suggestions ---------------------------------------------------------
 
             // Opens the form on a line's text as its row draws it — the language's, or the English —
-            // form by form, each named; a line the language lacks starts empty, with its forms.
+            // form by form, each named; a line the language lacks starts empty, with its forms. One
+            // form at a time: what is typed in one is never thrown away by opening another.
             startSuggest(key, kind) {
+                if (this.editing !== null) {
+                    return
+                }
+
                 const row = document.getElementById(this.texts[key].dom)
                 const cell = row?.querySelectorAll(':scope > [role="cell"]')[kind === 'english' ? 1 : 2]
                 const forms = cell ? [...cell.querySelectorAll(':scope > .rg-admin-site-text__forms .rg-admin-site-text__form')] : []
@@ -236,12 +241,28 @@
                     saving: false,
                     lang: english ? 'en' : this.locale,
                     dir: english ? 'ltr' : this.direction,
+                    // Where focus goes back to once the form closes.
+                    from: document.activeElement,
                 }
 
                 this.$nextTick(() => row?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
             },
             cancelSuggest() {
+                this.closeSuggest(this.editing)
+            },
+            // The form closes and focus goes back to what opened it — or, gone, to the row's Suggest change.
+            closeSuggest(editing) {
                 this.editing = null
+                this.$nextTick(() => {
+                    const back = editing?.from?.isConnected && editing.from.getClientRects().length > 0 ? editing.from : null
+
+                    ;(back ?? this.suggestButton(editing?.key))?.focus()
+                })
+            },
+            suggestButton(key) {
+                const row = key ? document.getElementById(this.texts[key].dom) : null
+
+                return [...(row?.querySelectorAll('.rg-admin-translation-row__actions button') ?? [])].find((button) => ! button.classList.contains('rg-admin-site-text__looks-right') && button.getClientRects().length > 0) ?? null
             },
             async sendSuggestion() {
                 const editing = this.editing
@@ -261,8 +282,10 @@
                         return
                     }
 
-                    this.texts[editing.key].mine = result.mine
-                    this.editing = null
+                    // It replaces the viewer's earlier one of its kind, as the server did.
+                    this.texts[editing.key].mine = [...this.texts[editing.key].mine.filter((mine) => mine.kind !== result.mine.kind), result.mine]
+                        .sort((a, b) => (a.kind === 'english') - (b.kind === 'english'))
+                    this.closeSuggest(editing)
                     this.toast('Sent. An administrator decides; nothing changes on the site until a release.')
                 } catch {
                     this.toast('The suggestion was not sent: the server did not answer. Try again.', 'error')
@@ -270,19 +293,25 @@
                     editing.saving = false
                 }
             },
-            async withdraw(key) {
-                const mine = this.texts[key].mine
-
-                if (! mine || this.withdrawing) {
+            async withdraw(key, id) {
+                if (this.withdrawing) {
                     return
                 }
 
                 this.withdrawing = true
 
                 try {
-                    const result = await this.server().withdrawSuggestion(mine.id)
+                    const result = await this.server().withdrawSuggestion(id)
 
-                    result?.withdrawn ? this.texts[key].mine = null : this.toast(result?.error ?? 'It was not withdrawn. Try again.', 'error')
+                    if (! result?.withdrawn) {
+                        this.toast(result?.error ?? 'It was not withdrawn. Try again.', 'error')
+
+                        return
+                    }
+
+                    // Its Withdraw goes with it: focus goes on to the row's Suggest change.
+                    this.texts[key].mine = this.texts[key].mine.filter((mine) => mine.id !== id)
+                    this.$nextTick(() => this.suggestButton(key)?.focus())
                 } catch {
                     this.toast('It was not withdrawn: the server did not answer. Try again.', 'error')
                 } finally {

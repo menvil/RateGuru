@@ -36,6 +36,8 @@ final class CannotSuggestSiteTextChangeException extends DomainException
 
     public const REASON_NO_REASON = 'no_reason';
 
+    public const REASON_REASON_TOO_LONG = 'reason_too_long';
+
     private const ABOUT_THE_TEXT = [self::REASON_EMPTY, self::REASON_TOO_LONG, self::REASON_PLACEHOLDERS, self::REASON_FORMS, self::REASON_UNCHANGED];
 
     private function __construct(string $message, public readonly string $reason)
@@ -111,5 +113,10 @@ final class CannotSuggestSiteTextChangeException extends DomainException
     public static function becauseThereIsNoReason(): self
     {
         return new self('Say why: the translator reads it.', self::REASON_NO_REASON);
+    }
+
+    public static function becauseTheReasonIsTooLong(int $limit): self
+    {
+        return new self("Keep the reason under {$limit} characters.", self::REASON_REASON_TOO_LONG);
     }
 }

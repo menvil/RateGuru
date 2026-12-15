@@ -83,9 +83,14 @@ final class SiteTextSuggestionsPage extends Page
     /** How many wait to be decided, beside the navigation item. */
     public static function getNavigationBadge(): ?string
     {
-        $waiting = app(SiteTextSuggestionsQuery::class)->counts()['waiting'];
+        $waiting = app(SiteTextSuggestionsQuery::class)->waitingCount();
 
         return $waiting > 0 ? (string) $waiting : null;
+    }
+
+    public static function getNavigationBadgeTooltip(): string
+    {
+        return 'Waiting for a decision';
     }
 
     public function mount(): void
@@ -108,17 +113,18 @@ final class SiteTextSuggestionsPage extends Page
         $this->pageNumber = ListPageNumber::from($page);
     }
 
-    public function accept(int $id): void
+    public function accept(mixed $id): void
     {
-        $this->decide(fn (DecideSiteTextSuggestionAction $decide, User $actor) => $decide->accept($actor, $id), 'Accepted. It comes with the next release that brings it.');
+        $this->decide($id, fn (DecideSiteTextSuggestionAction $decide, User $actor) => $decide->accept($actor, $id), 'Accepted. It comes with the next release that brings it.');
     }
 
-    public function startEdit(int $id): void
+    public function startEdit(mixed $id): void
     {
-        $suggestion = SiteTextSuggestion::query()->find($id);
+        $suggestion = self::idOf($id) === null ? null : SiteTextSuggestion::query()->find(self::idOf($id));
         $this->rejecting = null;
-        $this->editing = $suggestion?->status === SiteTextSuggestionStatus::Open ? $id : null;
+        $this->editing = $suggestion?->status === SiteTextSuggestionStatus::Open ? $suggestion->id : null;
         $this->edited = (string) $suggestion?->proposed;
+        $this->resetErrorBag();
     }
 
     public function acceptEdited(): void
@@ -128,14 +134,15 @@ final class SiteTextSuggestionsPage extends Page
         }
 
         $id = $this->editing;
-        $this->decide(fn (DecideSiteTextSuggestionAction $decide, User $actor) => $decide->accept($actor, $id, $this->edited), 'Accepted as edited. It comes with the next release that brings it.');
+        $this->decide($id, fn (DecideSiteTextSuggestionAction $decide, User $actor) => $decide->accept($actor, $id, $this->edited), 'Accepted as edited. It comes with the next release that brings it.');
     }
 
-    public function startReject(int $id): void
+    public function startReject(mixed $id): void
     {
         $this->editing = null;
-        $this->rejecting = $id;
+        $this->rejecting = self::idOf($id);
         $this->reason = '';
+        $this->resetErrorBag();
     }
 
     public function reject(): void
@@ -145,12 +152,12 @@ final class SiteTextSuggestionsPage extends Page
         }
 
         $id = $this->rejecting;
-        $this->decide(fn (DecideSiteTextSuggestionAction $decide, User $actor) => $decide->reject($actor, $id, $this->reason), 'Rejected. The translator sees why.');
+        $this->decide($id, fn (DecideSiteTextSuggestionAction $decide, User $actor) => $decide->reject($actor, $id, $this->reason), 'Rejected. The translator sees why.');
     }
 
-    public function reopen(int $id): void
+    public function reopen(mixed $id): void
     {
-        $this->decide(fn (DecideSiteTextSuggestionAction $decide, User $actor) => $decide->reopen($actor, $id), 'It waits to be decided again.');
+        $this->decide($id, fn (DecideSiteTextSuggestionAction $decide, User $actor) => $decide->reopen($actor, $id), 'It waits to be decided again, with any it had closed.');
     }
 
     public function cancel(): void
@@ -168,6 +175,7 @@ final class SiteTextSuggestionsPage extends Page
         $query = app(SiteTextSuggestionsQuery::class);
         $language = (string) $this->language;
         $counts = $query->counts($language);
+        $catalog = app(SiteTextCatalog::class);
         $paginator = $query->paginate((string) $this->tab, $language, (int) $this->pageNumber);
 
         // The last page emptied while earlier ones still have some: show the last one there is.
@@ -186,7 +194,7 @@ final class SiteTextSuggestionsPage extends Page
             ])->values()->all(),
             'languages' => self::languageOptions(),
             'paginator' => $paginator,
-            'rows' => array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion), $paginator->items()),
+            'rows' => array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog), $paginator->items()),
         ];
     }
 
@@ -196,12 +204,11 @@ final class SiteTextSuggestionsPage extends Page
      *
      * @return array<string, mixed>
      */
-    private static function row(SiteTextSuggestion $suggestion): array
+    private static function row(SiteTextSuggestion $suggestion, SiteTextCatalog $catalog): array
     {
         $english = $suggestion->kind === SiteTextSuggestionKind::English;
         $locales = app(LocaleManager::class);
-        $text = app(SiteTextCatalog::class)->find($suggestion->key, $english ? (string) array_key_first(TranslationCenterPage::targets()) : $suggestion->locale);
-        $now = $text === null ? null : ($english ? $text->english : $text->translation);
+        $text = $catalog->find($suggestion->key, $english ? (string) array_key_first(TranslationCenterPage::targets()) : $suggestion->locale);
 
         return [
             'id' => $suggestion->id,
@@ -222,7 +229,7 @@ final class SiteTextSuggestionsPage extends Page
             'when' => $suggestion->created_at->format('j M Y'),
             'decidedWhen' => $suggestion->decided_at?->format('j M Y'),
             // Open, but a release changed the line since: accepting it closes it instead.
-            'outdated' => $suggestion->status === SiteTextSuggestionStatus::Open && $now !== $suggestion->current,
+            'outdated' => $suggestion->status === SiteTextSuggestionStatus::Open && $suggestion->isOutdatedFor($text),
             'siteTextsUrl' => $english ? null : SiteTextsPage::getUrl(['locale' => $suggestion->locale, 'key' => $suggestion->key]),
         ];
     }
@@ -239,8 +246,14 @@ final class SiteTextSuggestionsPage extends Page
         return $options;
     }
 
+    /** A suggestion's id as the browser sent it, or null for anything else. */
+    private static function idOf(mixed $id): ?int
+    {
+        return is_int($id) || (is_string($id) && ctype_digit($id)) ? (int) $id : null;
+    }
+
     /** @param  callable(DecideSiteTextSuggestionAction, User): mixed  $decision */
-    private function decide(callable $decision, string $done): void
+    private function decide(mixed $id, callable $decision, string $done): void
     {
         $actor = auth()->user();
 
@@ -251,13 +264,14 @@ final class SiteTextSuggestionsPage extends Page
 
             $decision(app(DecideSiteTextSuggestionAction::class), $actor);
         } catch (CannotSuggestSiteTextChangeException $exception) {
-            if ($exception->isAboutTheText() && $this->editing !== null) {
+            // A text that will not do is said beside the edit it came from; a plain Accept's is a toast.
+            if ($exception->isAboutTheText() && $this->editing !== null && $this->editing === self::idOf($id)) {
                 $this->addError('edited', $exception->getMessage());
 
                 return;
             }
 
-            if ($exception->reason === CannotSuggestSiteTextChangeException::REASON_NO_REASON) {
+            if (in_array($exception->reason, [CannotSuggestSiteTextChangeException::REASON_NO_REASON, CannotSuggestSiteTextChangeException::REASON_REASON_TOO_LONG], true)) {
                 $this->addError('reason', $exception->getMessage());
 
                 return;

@@ -29,10 +29,10 @@ function suggestionsPage(array $query = []): Testable
     return Livewire::withQueryParams($query)->test(SiteTextSuggestionsPage::class);
 }
 
-/** A waiting suggestion for a real line, made on the text it has now. */
+/** A waiting suggestion for a real line, made on the text — and the English — it has now. */
 function waitingSuggestion(array $attributes = []): SiteTextSuggestion
 {
-    return SiteTextSuggestion::factory()->create(['current' => trans('ui.nav.hot', [], 'bg'), ...$attributes]);
+    return SiteTextSuggestion::factory()->create(['current' => trans('ui.nav.hot', [], 'bg'), 'english' => trans($attributes['key'] ?? 'ui.nav.hot', [], 'en'), ...$attributes]);
 }
 
 it('is for administrators only, beside Translation Center, with how many wait', function () {
@@ -114,7 +114,7 @@ it('lets a translator suggest a change from a line\'s row, see it there, and wit
     $suggestion = SiteTextSuggestion::query()->sole();
 
     expect($suggestion->author_id)->toBe($translator->id)
-        ->and(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('client')['texts'][array_search('ui.nav.hot', array_column(app(SiteTextCatalog::class)->texts('bg'), 'key'), true)]['mine']['id'])->toBe($suggestion->id);
+        ->and(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('client')['texts'][array_search('ui.nav.hot', array_column(app(SiteTextCatalog::class)->texts('bg'), 'key'), true)]['mine'][0]['id'])->toBe($suggestion->id);
 
     $page->call('suggestChange', 'ui.nav.hot', 'bg', 'translation', ['Популярни :count'], null, $text->fingerprint())
         ->assertReturned(fn (array $answer): bool => $answer['suggested'] === false && $answer['field'] === true);
@@ -131,8 +131,8 @@ it('tells a translator in the row what became of their suggestion', function () 
     $texts = Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('client')['texts'];
     $hot = collect($texts)->firstWhere('key', 'ui.nav.hot');
 
-    expect($hot['mine']['note'])->toBe('Your suggestion · not accepted: One word is enough.')
-        ->and($hot['mine']['open'])->toBeFalse();
+    expect($hot['mine'][0]['note'])->toBe('Your suggestion · not accepted: One word is enough.')
+        ->and($hot['mine'][0]['open'])->toBeFalse();
 });
 
 it('draws the suggestion form in every row, a line the language lacks included', function () {
@@ -149,4 +149,54 @@ it('draws the suggestion form in every row, a line the language lacks included',
         expect(substr_count($row, 'class="rg-admin-site-text__editor"'))->toBe(1, $key)
             ->and(substr_count($row, 'class="rg-admin-site-text__mine"'))->toBe(1, $key);
     }
+});
+
+it('takes a suggestion for a line the language lacks as made on the line as it is, not as outdated', function () {
+    app()->instance(TranslationCatalogInspector::class, catalogFixture([
+        'en' => ['ui' => ['nav' => ['hot' => 'Hot', 'new' => 'New']]],
+        'bg' => ['ui' => ['nav' => ['hot' => 'Популярни']]],
+    ]));
+    $suggestion = SiteTextSuggestion::factory()->create(['key' => 'ui.nav.new', 'current' => '', 'english' => 'New', 'proposed' => 'Нови']);
+
+    expect(suggestionsPage()->viewData('rows')[0]['outdated'])->toBeFalse();
+
+    suggestionsPage()->call('accept', $suggestion->id);
+
+    expect($suggestion->fresh()->status)->toBe(SiteTextSuggestionStatus::Accepted);
+});
+
+it('answers a forged suggestion id with a refusal, not an error', function () {
+    $suggestion = waitingSuggestion();
+
+    suggestionsPage()->call('accept', 'nope')->assertDispatched('rg-admin-toast', tone: 'error')
+        ->call('startEdit', ['x'])->assertSet('editing', null)
+        ->call('startReject', '1 or 1=1')->assertSet('rejecting', null)
+        ->call('reopen', null)->assertDispatched('rg-admin-toast', tone: 'error');
+
+    expect($suggestion->fresh()->status)->toBe(SiteTextSuggestionStatus::Open);
+});
+
+it('keeps a reason for rejecting that is too long in its field, with why', function () {
+    $suggestion = waitingSuggestion();
+
+    suggestionsPage()->call('startReject', $suggestion->id)
+        ->set('reason', str_repeat('a', 501))
+        ->call('reject')
+        ->assertHasErrors('reason')
+        ->assertSet('rejecting', $suggestion->id);
+
+    expect($suggestion->fresh()->status)->toBe(SiteTextSuggestionStatus::Open)
+        ->and(SiteTextSuggestionsPage::getNavigationBadgeTooltip())->toBe('Waiting for a decision');
+});
+
+it('shows a translator their own latest suggestion of each kind in a line\'s row', function () {
+    $translator = User::factory()->translator()->create();
+    $this->actingAs($translator);
+    $translation = waitingSuggestion(['author_id' => $translator->id]);
+    $english = waitingSuggestion(['author_id' => $translator->id, 'locale' => 'en', 'kind' => SiteTextSuggestionKind::English, 'current' => trans('ui.nav.hot', [], 'en'), 'english' => null, 'proposed' => 'Trending']);
+
+    $text = collect(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('client')['texts'])->firstWhere('key', 'ui.nav.hot');
+
+    expect(array_column($text['mine'], 'id'))->toBe([$translation->id, $english->id])
+        ->and(array_column($text['mine'], 'kind'))->toBe(['translation', 'english']);
 });
