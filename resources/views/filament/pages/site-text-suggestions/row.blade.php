@@ -43,6 +43,9 @@
     <div class="rg-admin-table__cell" role="cell">
         <span>{{ $row['why'] ?? '—' }}</span>
         <span class="rg-admin-table__meta">{{ $row['author'] ?? 'Someone' }} · {{ $row['when'] }}</span>
+        @if ($row['fromAi'])
+            <span class="rg-admin-table__meta"><x-admin.ui.icon name="sparkles" :size="12" /> From an AI draft</span>
+        @endif
     </div>
 
     <div class="rg-admin-table__cell rg-admin-table__cell--end" role="cell">

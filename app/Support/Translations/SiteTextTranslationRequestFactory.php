@@ -18,12 +18,15 @@ use App\Support\TranslationEngine\Exceptions\InvalidTranslationRequestException;
  * A line without a number is one item: its English, what it is (the area it
  * belongs to, its key, the files that use it) and how the other languages say
  * it. A line with a number is one item per form the language needs, in the
- * language's order: each the English a number of that form shows — ":count
- * votes" for Ukrainian's "2, 3, 4…" and again for its "0, 5, 6…" — with which
- * numbers it is for. So the engine translates a text, as it always does, and
- * the forms come back as many as the language has, never parsed out of one
- * answer; the other languages' lines, written in their own forms, are left
- * out there.
+ * language's order, each with which numbers it is for, translated from the
+ * English one of those numbers shows: the one that keeps every placeholder any
+ * of them keeps, then the smallest number above zero. So French's "0, 1"
+ * starts from ":count vote", not from the English for 0, ":count votes"; and
+ * Ukrainian's "1, 21, 31…" starts from what English says for 21, with its
+ * :count, not from an English "{1}" written for exactly one without it. The
+ * engine translates a text, as it always does, and the forms come back as many
+ * as the language has, never parsed out of one answer; the other languages'
+ * lines, written in their own forms, are left out there.
  *
  * Each item lists the placeholders its English has, which the engine keeps
  * literally or refuses.
@@ -55,22 +58,48 @@ final class SiteTextTranslationRequestFactory
     /** @return list<TranslationItem> one per form of the language, in its order */
     private function formItems(SiteText $text, string $locale): array
     {
-        $samples = $this->forms->samples($locale);
-        $names = $this->forms->names($locale, implode('|', array_fill(0, count($samples), 'x')));
+        $numbers = $this->forms->numbersByForm($locale);
+        $names = $this->forms->names($locale, implode('|', array_fill(0, count($numbers), 'x')));
         $items = [];
 
-        foreach ($samples as $index => $number) {
-            $for = count($samples) === 1 ? 'every number' : 'numbers like '.$names[$index];
+        foreach ($numbers as $index => $shown) {
+            $for = count($numbers) === 1 ? 'every number' : 'numbers like '.$names[$index];
 
             $items[] = $this->item(
                 "{$text->key}#{$index}",
                 $text,
-                $this->forms->textFor($text->english, $number, TranslationCatalogInspector::REFERENCE_LOCALE),
+                $this->englishFor($text, $shown),
                 $this->context($text)."\nForm: what the line says for {$for}",
             );
         }
 
         return $items;
+    }
+
+    /**
+     * The English a form of the target is translated from: of what English
+     * says for each of the form's numbers, the one with the most of the line's
+     * placeholders, then the one for the smallest number above zero.
+     *
+     * @param  list<int>  $numbers
+     */
+    private function englishFor(SiteText $text, array $numbers): string
+    {
+        $best = null;
+
+        foreach ($numbers as $number) {
+            $english = $this->forms->textFor($text->english, $number, TranslationCatalogInspector::REFERENCE_LOCALE);
+            $rank = [
+                count(array_filter($text->placeholders(), fn (string $placeholder): bool => str_contains($english, $placeholder))),
+                $number > 0 ? -$number : PHP_INT_MIN,
+            ];
+
+            if ($best === null || $rank > $best[0]) {
+                $best = [$rank, $english];
+            }
+        }
+
+        return $best[1] ?? $text->english;
     }
 
     /** @param  array<string, string>  $others */
@@ -120,7 +149,7 @@ final class SiteTextTranslationRequestFactory
 
             $translation = $this->catalog->find($text->key, $locale)?->translation;
 
-            if ($translation === null || $translation === '' || $used + mb_strlen($translation) > ProjectTranslationRequestFactory::CONTEXT_TRANSLATIONS_BUDGET) {
+            if ($translation === null || trim($translation) === '' || $used + mb_strlen($translation) > ProjectTranslationRequestFactory::CONTEXT_TRANSLATIONS_BUDGET) {
                 continue;
             }
 

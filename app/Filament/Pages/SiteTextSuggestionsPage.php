@@ -223,6 +223,7 @@ final class SiteTextSuggestionsPage extends Page
             'proposed' => $suggestion->proposed,
             'accepted' => $suggestion->accepted,
             'why' => $suggestion->why,
+            'fromAi' => $suggestion->from_ai,
             'reason' => $suggestion->reason,
             'status' => $suggestion->status,
             'author' => $suggestion->author?->name,

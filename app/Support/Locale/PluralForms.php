@@ -123,22 +123,22 @@ final class PluralForms
     }
 
     /**
-     * A number each form of the language's rule is shown for, in form order:
-     * the first number that reaches it — 1, 2 and 0 for Ukrainian's three.
+     * The numbers each form of the language's rule is shown for, in form
+     * order — for Ukrainian's three: 1, 21, 31…; 2, 3, 4…; 0, 5, 6….
      *
-     * @return list<int>
+     * @return list<list<int>>
      */
-    public function samples(string $locale): array
+    public function numbersByForm(string $locale): array
     {
-        $samples = [];
+        $numbers = [];
 
         for ($number = 0; $number <= self::SAMPLE; $number++) {
-            $samples[$this->selector->getPluralIndex($locale, $number)] ??= $number;
+            $numbers[$this->selector->getPluralIndex($locale, $number)][] = $number;
         }
 
-        ksort($samples);
+        ksort($numbers);
 
-        return array_values($samples);
+        return array_values($numbers);
     }
 
     /** What a line says for a number in a language, as visitors read it: the form Laravel chooses, its condition left out. */

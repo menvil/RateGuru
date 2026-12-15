@@ -19,6 +19,8 @@
     $state = $row['review']['state'];
     // One badge, its tone and words following the state: hundreds of rows draw it.
     $badges = ['reviewed' => ['success', 'Reviewed'], 'unreviewed' => ['outline', 'Not reviewed'], 'changed' => ['warning', 'Changed since review']];
+    // The AI's button follows the row, as in Project content: a new version, or the English changed under it.
+    $aiLabel = $row['englishChange'] !== null ? 'Update with AI' : 'Suggest alternative';
 @endphp
 
 <div
@@ -52,7 +54,7 @@
         <span class="rg-admin-translation-row__cell-label">English · reference</span>
         @include('filament.pages.site-texts.forms', ['forms' => $row['english'], 'code' => 'en', 'direction' => 'ltr'])
         <div class="rg-admin-translation-row__meta">
-            <button type="button" class="rg-admin-link rg-admin-link--quiet rg-admin-translation-row__source-link" x-bind:disabled="editing !== null" x-on:click="startSuggest({{ $key }}, 'english')">Suggest English change<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+            <button type="button" class="rg-admin-link rg-admin-link--quiet rg-admin-translation-row__source-link" x-bind:disabled="editing !== null" x-bind:aria-disabled="drafting !== null ? 'true' : null" x-on:click="startSuggest({{ $key }}, 'english')">Suggest English change<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
         </div>
         @if ($row['englishChange'] !== null)
             {{-- What a release changed in the English since the line was checked, until it is checked again. --}}
@@ -72,8 +74,8 @@
                     <span class="rg-admin-translation-row__note">Visitors read the English text</span>
                 </span>
                 <div class="rg-admin-translation-row__actions">
-                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__suggest" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest a translation<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
-                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__ai" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-bind:aria-busy="drafting === {{ $key }} ? 'true' : null" x-on:click="draftWithAi({{ $key }})"><span x-text="drafting === {{ $key }} ? 'Asking AI…' : 'AI translate'">AI translate</span><span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__suggest" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-bind:aria-disabled="drafting !== null ? 'true' : null" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest a translation<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__ai" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-bind:aria-disabled="drafting !== null ? 'true' : null" x-bind:aria-busy="drafting === {{ $key }} ? 'true' : null" x-on:click="draftWithAi({{ $key }})"><x-admin.ui.icon name="sparkles" :size="14" /><span x-text="drafting === {{ $key }} ? 'Asking AI…' : 'AI translate'">AI translate</span><span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
                 </div>
             </div>
             @include('filament.pages.site-texts.suggestion', ['key' => $key, 'row' => $row])
@@ -101,8 +103,8 @@
                     @if ($row['waiting'] > 0 && $suggestionsUrl !== null)
                         <a href="{{ $suggestionsUrl }}" class="rg-admin-link rg-admin-link--quiet">{{ $row['waiting'] }} {{ \Illuminate\Support\Str::plural('suggestion', $row['waiting']) }} waiting</a>
                     @endif
-                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__suggest" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest change<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
-                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__ai" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-bind:aria-busy="drafting === {{ $key }} ? 'true' : null" x-on:click="draftWithAi({{ $key }})"><span x-text="drafting === {{ $key }} ? 'Asking AI…' : 'Suggest alternative'">Suggest alternative</span><span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__suggest" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-bind:aria-disabled="drafting !== null ? 'true' : null" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest change<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__ai" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-bind:aria-disabled="drafting !== null ? 'true' : null" x-bind:aria-busy="drafting === {{ $key }} ? 'true' : null" x-on:click="draftWithAi({{ $key }})"><x-admin.ui.icon name="sparkles" :size="14" /><span x-text="drafting === {{ $key }} ? 'Asking AI…' : '{{ $aiLabel }}'">{{ $aiLabel }}</span><span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
                     <button
                         type="button"
                         class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__looks-right"

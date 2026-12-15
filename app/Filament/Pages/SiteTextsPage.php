@@ -132,15 +132,16 @@ final class SiteTextsPage extends Page
     /**
      * Suggest change: proposes a new text for one line — its translation into
      * the language on the page, or its English — with why. The browser sends
-     * the line, the language, the kind, the text form by form, the reason and
-     * the fingerprint of the text it showed, and shows the suggestion from the
+     * the line, the language, the kind, the text form by form — or, drafted by
+     * the AI, its forms joined in the language's own order — the reason, the
+     * fingerprint of the text it showed and whether it started from an AI draft, and shows the suggestion from the
      * answer; nothing on the page is re-rendered, and nothing on the site
      * changes: an administrator decides, and a release brings it.
      *
      * @return array{suggested: true, mine: array<string, mixed>}|array{suggested: false, error: string, field: bool}
      */
     #[Renderless]
-    public function suggestChange(mixed $key = null, mixed $locale = null, mixed $kind = null, mixed $text = null, mixed $why = null, mixed $fingerprint = null): array
+    public function suggestChange(mixed $key = null, mixed $locale = null, mixed $kind = null, mixed $text = null, mixed $why = null, mixed $fingerprint = null, mixed $fromAi = false): array
     {
         $user = auth()->user();
 
@@ -149,7 +150,7 @@ final class SiteTextsPage extends Page
                 throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
             }
 
-            $suggestion = app(SuggestSiteTextChangeAction::class)->handle($user, $key, $locale, $kind, $text, $why, $fingerprint);
+            $suggestion = app(SuggestSiteTextChangeAction::class)->handle($user, $key, $locale, $kind, $text, $why, $fingerprint, $fromAi);
         } catch (CannotSuggestSiteTextChangeException $exception) {
             return ['suggested' => false, 'error' => $exception->getMessage(), 'field' => $exception->isAboutTheText()];
         }
@@ -183,7 +184,7 @@ final class SiteTextsPage extends Page
         return [
             'drafted' => true,
             'forms' => $draft->forms,
-            'names' => count($draft->forms) > 1 ? app(PluralForms::class)->names($draft->locale, implode('|', array_fill(0, count($draft->forms), 'x'))) : ['Any number'],
+            'names' => $draft->names === [] ? ['Any number'] : $draft->names,
             'by' => implode(' · ', array_filter([$draft->provider, $draft->model])),
         ];
     }

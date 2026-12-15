@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property string|null $english
  * @property string $proposed
  * @property string|null $why
+ * @property bool $from_ai
  * @property SiteTextSuggestionStatus $status
  * @property int|null $author_id
  * @property int|null $decided_by
@@ -49,6 +50,7 @@ class SiteTextSuggestion extends Model
         return [
             'kind' => SiteTextSuggestionKind::class,
             'status' => SiteTextSuggestionStatus::class,
+            'from_ai' => 'boolean',
             'decided_at' => 'datetime',
             'closed_at' => 'datetime',
         ];

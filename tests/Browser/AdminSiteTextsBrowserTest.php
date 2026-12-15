@@ -301,6 +301,41 @@ it('puts an AI draft of a line in its form, marked as one, to send, ask for agai
     $page->assertNoJavaScriptErrors();
 });
 
+it('drops an AI draft that comes after its form was discarded, and opens no other line\'s form while one is on its way', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider([':count голос!']));
+    $this->actingAs(User::factory()->translator()->create());
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'uk', 'q' => 'voting'], false), 1440, 900);
+
+    // The answer is held back until the form has been opened, asked again and discarded.
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            let release
+            const held = new Promise((resolve) => release = resolve)
+
+            data.startSuggest('ui.voting.votes_count', 'translation')
+            data.editing.ai = { by: '', forms: [...data.editing.forms] }
+            data.server = () => ({ aiDraft: (...args) => held.then(() => wire.aiDraft(...args)) })
+            const asked = data.draftWithAi('ui.voting.votes_count')
+
+            // Nothing else opens while it is on its way.
+            window.rgOpened = (data.startSuggest('ui.voting.votes_title', 'translation'), data.editing.key)
+            data.cancelSuggest()
+            release()
+            asked.then(() => window.rgAnswered = true)
+        })()
+    JS);
+
+    waitForScript($page, 'window.rgAnswered === true', true);
+
+    expect($page->script('window.rgOpened'))->toBe('ui.voting.votes_count')
+        ->and($page->script('Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\')).editing'))->toBeNull()
+        ->and($page->script("document.querySelector('.rg-admin-site-text__editor')"))->toBeNull();
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('switches the target language on the server, keeping it in the URL', function () {
     $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
 

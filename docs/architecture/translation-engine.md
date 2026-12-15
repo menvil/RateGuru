@@ -254,13 +254,20 @@ Translation engine  ≠  translation storage  ≠  telemetry storage
 ```
 
 - **Outside the engine, on purpose.** The recorder lives in `App\Support\Translations\Telemetry`, the table is
-  `translation_ai_provider_calls` (`App\Models\TranslationAiProviderCall`), and both consumers call the recorder
-  once `translate()` has returned: `GenerateProjectTranslationSuggestionAction` and
-  `DraftSiteTextTranslationAction` (a draft of a line of the site's own text, form by form) as `interactive_ai`,
-  `GenerateProjectTranslationChunkJob` as `generate_missing`. `TranslationService::translate()` is unchanged, and
+  `translation_ai_provider_calls` (`App\Models\TranslationAiProviderCall`), and every consumer calls the recorder
+  once `translate()` has returned: `GenerateProjectTranslationSuggestionAction` as `interactive_ai`,
+  `GenerateProjectTranslationChunkJob` as `generate_missing`, and `DraftSiteTextTranslationAction` as
+  `site_text_draft`. `TranslationService::translate()` is unchanged, and
   the engine has no database, cache or queue to fail; the architecture guard keeps it that way. A later consumer —
   posts or comments translated automatically — calls the same recorder under a new `TranslationAiConsumer` case;
   the column is a string, so the schema does not change.
+- **Site texts, form by form.** `SiteTextTranslationRequestFactory` describes one line of `lang/` for
+  `DraftSiteTextTranslationAction`. A line without a number is one item, with how the other languages say it. A
+  line with a number is one item per form of the target language's rule (`key#0`, `key#1`, …), each translated
+  from the English that one of the form's numbers shows — the one keeping every placeholder any of them keeps,
+  then the smallest number above zero — and told in its context which numbers it is for, so the forms come back
+  as many as the language has and are never parsed out of one answer. The draft is held to what the line has to
+  be (`SiteTextProposal`) before the translator sees it, and stored nowhere.
 - **One row per physical request.** Not per item, not per click: a batch the engine cut into three provider
   requests is three rows. Only what reached a provider is recorded — a batch refused before anything was sent (no
   API key, over the logical limits) has no calls and records nothing; an item set apart as `request_too_large`

@@ -5,6 +5,7 @@ use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Filament\Pages\SiteTextsPage;
 use App\Models\ProjectSettings;
 use App\Models\SiteTextSuggestion;
+use App\Models\TranslationAiProviderCall;
 use App\Models\User;
 use App\Support\TranslationEngine\Data\TranslationBatchRequest;
 use App\Support\TranslationEngine\Data\TranslationItem;
@@ -13,6 +14,7 @@ use App\Support\TranslationEngine\Enums\TranslationDataClassification;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
 use App\Support\Translations\SiteTextAiDraft;
 use App\Support\Translations\SiteTextCatalog;
+use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -146,4 +148,103 @@ it('hands a draft to the page with its forms named, and a refusal as one', funct
             && $answer['by'] === 'scripted · scripted-model')
         ->call('aiDraft', 'ui.voting.votes_count', 'uk', 'stale')
         ->assertReturned(fn (array $answer): bool => $answer['drafted'] === false && $answer['error'] !== '');
+});
+
+it('translates each form from the English one of its numbers shows that keeps every placeholder, then the smallest above zero', function (string $key, string $locale, array $sources) {
+    $provider = useScriptedTranslationProvider(echoingTranslationProvider());
+
+    draftSiteText($key, $locale);
+
+    expect(array_map(fn (TranslationItem $item): string => $item->sourceText, $provider->received[0]->items))->toBe($sources);
+})->with([
+    // French's first form is for 0 and 1: from the English for one, not the English for none.
+    'French' => ['ui.voting.votes_count', 'fr', [':count vote', ':count votes']],
+    // Ukrainian's first form is for 1, 21, 31…: from what English says for 21, :count kept, not its "{1}" for exactly one.
+    'Ukrainian, a condition for one' => ['ui.waiting_votes.title', 'uk', ['Your :count votes are waiting', 'Your :count votes are waiting', 'Your :count votes are waiting']],
+    'Ukrainian, two placeholders' => ['ui.waiting_votes.confirm_text', 'uk', array_fill(0, 3, 'When you signed up we sent a link to :email. Open it and your :count votes count.')],
+    // One form for every number.
+    'Japanese' => ['ui.voting.votes_count', 'ja', [':count vote']],
+    // Montenegrin counts as Serbian does.
+    'Montenegrin' => ['ui.voting.votes_count', 'cnr', [':count vote', ':count votes', ':count votes']],
+]);
+
+it('drafts as many forms as Arabic has, each named', function () {
+    useScriptedTranslationProvider(echoingTranslationProvider());
+
+    $draft = draftSiteText('ui.voting.votes_count', 'ar');
+
+    expect($draft->forms)->toHaveCount(6)
+        ->and($draft->names)->toHaveCount(6)
+        ->and($draft->names[0])->toBe('0');
+});
+
+it('refuses a draft that would not do as the line, or says what it says already', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider([trans('ui.nav.hot', [], 'bg'), 'Популярни | горещи']));
+
+    expect(siteTextDraftRefusal(fn () => draftSiteText('ui.nav.hot', 'bg')))->toBe('ai_failed');
+
+    try {
+        draftSiteText('ui.nav.hot', 'bg');
+    } catch (CannotSuggestSiteTextChangeException $exception) {
+        expect($exception->getMessage())->toStartWith('The AI’s draft does not fit the line:');
+    }
+});
+
+it('says plainly when a line cannot be sent to the AI as it is', function () {
+    app()->instance(TranslationCatalogInspector::class, catalogFixture([
+        'en' => ['ui' => ['blank' => '   ']],
+        'bg' => ['ui' => ['blank' => 'x']],
+    ]));
+    $provider = useScriptedTranslationProvider(answeringTranslationProvider(['x']));
+
+    try {
+        draftSiteText('ui.blank', 'bg');
+        $message = null;
+    } catch (CannotSuggestSiteTextChangeException $exception) {
+        $message = $exception->getMessage();
+    }
+
+    expect($message)->toBe('This line cannot be sent to the AI as it is. Write the translation instead.')
+        ->and($provider->received)->toBe([]);
+})->afterEach(fn () => removeCatalogScratchDirectory($this));
+
+it('records the call as a site text draft, for the language, with an item a form', function () {
+    useScriptedTranslationProvider(echoingTranslationProvider());
+
+    draftSiteText('ui.voting.votes_count', 'uk');
+
+    expect(TranslationAiProviderCall::query()->sole()->only(['consumer', 'target_locale', 'item_count']))
+        ->toBe(['consumer' => 'site_text_draft', 'target_locale' => 'uk', 'item_count' => 3]);
+});
+
+it('lets one person ask for so many drafts a minute, each a paid call', function () {
+    $provider = useScriptedTranslationProvider(answeringTranslationProvider(['Актуални']));
+    $translator = User::factory()->translator()->create();
+
+    foreach (range(1, DraftSiteTextTranslationAction::PER_MINUTE) as $ask) {
+        draftSiteText('ui.nav.hot', 'bg', $translator);
+    }
+
+    expect(siteTextDraftRefusal(fn () => draftSiteText('ui.nav.hot', 'bg', $translator)))->toBe('ai_failed')
+        ->and($provider->received)->toHaveCount(DraftSiteTextTranslationAction::PER_MINUTE)
+        // Someone else asks as before.
+        ->and(siteTextDraftRefusal(fn () => draftSiteText('ui.nav.hot', 'bg')))->toBeNull();
+});
+
+it('sends an AI draft as the translator\'s suggestion, its forms in the language\'s order, marked as started from one', function () {
+    useScriptedTranslationProvider(echoingTranslationProvider());
+    $translator = User::factory()->translator()->create();
+    $this->actingAs($translator);
+    $text = app(SiteTextCatalog::class)->find('ui.voting.votes_count', 'uk');
+    $page = Livewire::withQueryParams(['locale' => 'uk'])->test(SiteTextsPage::class);
+    $forms = draftSiteText('ui.voting.votes_count', 'uk', $translator)->forms;
+
+    $page->call('suggestChange', 'ui.voting.votes_count', 'uk', 'translation', implode('|', $forms), null, $text->fingerprint(), true)
+        ->assertReturned(fn (array $answer): bool => $answer['suggested'] === true);
+
+    // An English suggestion is never one the AI drafted.
+    $page->call('suggestChange', 'ui.voting.votes_count', 'uk', 'english', [':count ballot', ':count ballots'], null, $text->fingerprint(), true);
+
+    expect(SiteTextSuggestion::query()->where('kind', 'translation')->sole()->only(['proposed', 'from_ai']))->toBe(['proposed' => implode('|', $forms), 'from_ai' => true])
+        ->and(SiteTextSuggestion::query()->where('kind', 'english')->sole()->from_ai)->toBeFalse();
 });
