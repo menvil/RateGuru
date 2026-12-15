@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
+use App\Actions\Translations\DraftSiteTextTranslationAction;
 use App\Actions\Translations\MarkSiteTextReviewedAction;
 use App\Actions\Translations\SuggestSiteTextChangeAction;
 use App\Enums\SiteTextSuggestionKind;
@@ -154,6 +155,37 @@ final class SiteTextsPage extends Page
         }
 
         return ['suggested' => true, 'mine' => self::mine($suggestion)];
+    }
+
+    /**
+     * AI translate and Suggest alternative: the translation engine's draft of
+     * one line in the page's language, form by form, with what to call each
+     * form. The browser puts it in the line's form, where the translator reads
+     * it before sending it as their suggestion; nothing is stored here.
+     *
+     * @return array{drafted: true, forms: list<string>, names: list<string>, by: string}|array{drafted: false, error: string}
+     */
+    #[Renderless]
+    public function aiDraft(mixed $key = null, mixed $locale = null, mixed $fingerprint = null): array
+    {
+        $user = auth()->user();
+
+        try {
+            if (! $user instanceof User) {
+                throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
+            }
+
+            $draft = app(DraftSiteTextTranslationAction::class)->handle($user, $key, $locale, $fingerprint);
+        } catch (CannotSuggestSiteTextChangeException $exception) {
+            return ['drafted' => false, 'error' => $exception->getMessage()];
+        }
+
+        return [
+            'drafted' => true,
+            'forms' => $draft->forms,
+            'names' => count($draft->forms) > 1 ? app(PluralForms::class)->names($draft->locale, implode('|', array_fill(0, count($draft->forms), 'x'))) : ['Any number'],
+            'by' => implode(' · ', array_filter([$draft->provider, $draft->model])),
+        ];
     }
 
     /**

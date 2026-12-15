@@ -11099,6 +11099,14 @@
         color: var(--rg-admin-text-tertiary);
     }
 
+    /* An AI draft in a line's form: said as one, in the same tone as its fields. */
+    .rg-admin-site-text__ai-note {
+        margin: 0;
+        color: var(--rg-admin-status-info-fg);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
     .rg-admin-site-text__mail {
         display: grid;
         gap: var(--rg-admin-space-2);

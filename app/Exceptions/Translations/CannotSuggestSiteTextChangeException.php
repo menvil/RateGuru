@@ -38,6 +38,8 @@ final class CannotSuggestSiteTextChangeException extends DomainException
 
     public const REASON_REASON_TOO_LONG = 'reason_too_long';
 
+    public const REASON_AI_FAILED = 'ai_failed';
+
     private const ABOUT_THE_TEXT = [self::REASON_EMPTY, self::REASON_TOO_LONG, self::REASON_PLACEHOLDERS, self::REASON_FORMS, self::REASON_UNCHANGED];
 
     private function __construct(string $message, public readonly string $reason)
@@ -113,6 +115,12 @@ final class CannotSuggestSiteTextChangeException extends DomainException
     public static function becauseThereIsNoReason(): self
     {
         return new self('Say why: the translator reads it.', self::REASON_NO_REASON);
+    }
+
+    /** The engine gave no draft; the message is the one Translation Center gives for the same failure. */
+    public static function becauseTheAiFailed(string $message): self
+    {
+        return new self($message, self::REASON_AI_FAILED);
     }
 
     public static function becauseTheReasonIsTooLong(int $limit): self

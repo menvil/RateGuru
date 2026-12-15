@@ -28,6 +28,9 @@ translation or its English — with why (`site_text_suggestions`); an
 administrator decides on Translation Center's Suggestions page, accepting it as
 proposed or edited, or rejecting it with a reason the translator reads. An
 accepted change waits for a release; nothing the site reads changes until then.
+A translator may start from the translation engine's draft of a line (AI
+translate, Suggest alternative): drafted form by form, as many forms as the
+language has, it is stored nowhere and becomes a suggestion only when sent.
 
 **Project content** is the database's. Visitors are served from it and from
 nothing else: a category name is its `name` and `name_translations`, what a

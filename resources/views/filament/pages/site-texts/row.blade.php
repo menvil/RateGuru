@@ -72,7 +72,8 @@
                     <span class="rg-admin-translation-row__note">Visitors read the English text</span>
                 </span>
                 <div class="rg-admin-translation-row__actions">
-                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest a translation<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__suggest" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest a translation<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__ai" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-bind:aria-busy="drafting === {{ $key }} ? 'true' : null" x-on:click="draftWithAi({{ $key }})"><span x-text="drafting === {{ $key }} ? 'Asking AI…' : 'AI translate'">AI translate</span><span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
                 </div>
             </div>
             @include('filament.pages.site-texts.suggestion', ['key' => $key, 'row' => $row])
@@ -100,7 +101,8 @@
                     @if ($row['waiting'] > 0 && $suggestionsUrl !== null)
                         <a href="{{ $suggestionsUrl }}" class="rg-admin-link rg-admin-link--quiet">{{ $row['waiting'] }} {{ \Illuminate\Support\Str::plural('suggestion', $row['waiting']) }} waiting</a>
                     @endif
-                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest change<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__suggest" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-on:click="startSuggest({{ $key }}, 'translation')">Suggest change<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
+                    <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__ai" x-show="editing?.key !== {{ $key }}" x-bind:disabled="editing !== null" x-bind:aria-busy="drafting === {{ $key }} ? 'true' : null" x-on:click="draftWithAi({{ $key }})"><span x-text="drafting === {{ $key }} ? 'Asking AI…' : 'Suggest alternative'">Suggest alternative</span><span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
                     <button
                         type="button"
                         class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm rg-admin-site-text__looks-right"

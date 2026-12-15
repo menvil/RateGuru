@@ -248,7 +248,7 @@ it('lets a translator suggest a change in a line\'s row, form by form, see it th
     $this->actingAs(User::factory()->translator()->create());
     $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'uk', 'q' => 'votes_count'], false), 1440, 900);
 
-    $page->click('[data-key="ui.voting.votes_count"] .rg-admin-translation-row__actions button:not(.rg-admin-site-text__looks-right)');
+    $page->click('[data-key="ui.voting.votes_count"] .rg-admin-site-text__suggest');
     waitForScript($page, "document.querySelectorAll('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__editor textarea').length", 4);
 
     // Three forms, each named, already holding the text the row shows; focus in the first.
@@ -270,6 +270,33 @@ it('lets a translator suggest a change in a line\'s row, form by form, see it th
     // Its Withdraw gone with it, focus goes on to the row's Suggest change.
     expect(SiteTextSuggestion::query()->sole()->status->value)->toBe('withdrawn')
         ->and($page->script('document.activeElement.textContent.trim()'))->toBe('Suggest change: ui.voting.votes_count');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('puts an AI draft of a line in its form, marked as one, to send, ask for again or discard', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider([':count голос!', ':count голос?']));
+    $this->actingAs(User::factory()->translator()->create());
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'uk', 'q' => 'votes_count'], false), 1440, 900);
+    $row = '[data-key="ui.voting.votes_count"]';
+
+    $page->click("{$row} .rg-admin-site-text__ai");
+    waitForScript($page, "document.querySelectorAll('{$row} .rg-admin-site-text__editor textarea').length", 4);
+
+    // The language's three forms, each the AI's, marked as a draft; focus in the first.
+    expect($page->script("[...document.querySelectorAll('{$row} .rg-admin-site-text__editor textarea')].slice(0, 3).map((field) => field.value)"))->toBe([':count голос!', ':count голос!', ':count голос!'])
+        ->and($page->script("document.querySelector('{$row} .rg-admin-site-text__ai-note').textContent"))->toStartWith('AI draft · scripted · scripted-model.')
+        ->and($page->script('document.activeElement.value'))->toBe(':count голос!');
+
+    $page->script("[...document.querySelectorAll('{$row} .rg-admin-site-text__editor button')].find((button) => button.textContent.trim() === 'Regenerate').click()");
+    waitForScript($page, "document.querySelector('{$row} .rg-admin-site-text__editor textarea').value", ':count голос?');
+
+    $page->script("[...document.querySelectorAll('{$row} .rg-admin-site-text__editor button')].find((button) => button.textContent.trim() === 'Discard').click()");
+    waitForScript($page, "document.querySelector('{$row} .rg-admin-site-text__editor') === null", true);
+
+    // Nothing was sent, and focus is back on the button that asked.
+    expect(SiteTextSuggestion::query()->count())->toBe(0)
+        ->and($page->script('document.activeElement.textContent.trim()'))->toBe('Suggest alternative: ui.voting.votes_count');
 
     $page->assertNoJavaScriptErrors();
 });

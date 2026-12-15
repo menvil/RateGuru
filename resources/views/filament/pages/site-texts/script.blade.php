@@ -22,6 +22,8 @@
             // The suggestion being written: its line, kind, text form by form and why.
             editing: null,
             withdrawing: false,
+            // The key whose AI draft is on its way: one at a time, every request may be a paid one.
+            drafting: null,
             texts: {},
             order: [],
             query: '',
@@ -243,9 +245,49 @@
                     dir: english ? 'ltr' : this.direction,
                     // Where focus goes back to once the form closes.
                     from: document.activeElement,
+                    // Who drafted it, when the AI did.
+                    ai: null,
                 }
 
                 this.$nextTick(() => row?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
+            },
+            // AI translate (a line the language lacks) and Suggest alternative (one it has) ask the engine
+            // for a draft of the line, form by form, and put it in the line's form, marked as the AI's;
+            // Regenerate asks again. Nothing is stored or sent until the translator sends it. The button
+            // stays enabled while it asks, so focus stays on it; a second ask waits for the first.
+            async draftWithAi(key) {
+                if (this.drafting !== null || (this.editing !== null && this.editing.key !== key)) {
+                    return
+                }
+
+                this.drafting = key
+
+                try {
+                    const result = await this.server().aiDraft(key, this.locale, this.texts[key].fingerprint)
+
+                    if (! result?.drafted) {
+                        this.toast(result?.error ?? 'No draft came back. Try again.', 'error')
+
+                        return
+                    }
+
+                    // Another line's form was opened meanwhile: that one is the translator's now.
+                    if (this.editing !== null && this.editing.key !== key) {
+                        return
+                    }
+
+                    if (this.editing === null) {
+                        this.startSuggest(key, 'translation')
+                    } else {
+                        this.$nextTick(() => document.getElementById(this.texts[key].dom)?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
+                    }
+
+                    Object.assign(this.editing, { forms: result.forms, names: result.names, ai: { by: result.by }, error: null })
+                } catch {
+                    this.toast('No draft came back: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.drafting = null
+                }
             },
             cancelSuggest() {
                 this.closeSuggest(this.editing)
@@ -262,7 +304,7 @@
             suggestButton(key) {
                 const row = key ? document.getElementById(this.texts[key].dom) : null
 
-                return [...(row?.querySelectorAll('.rg-admin-translation-row__actions button') ?? [])].find((button) => ! button.classList.contains('rg-admin-site-text__looks-right') && button.getClientRects().length > 0) ?? null
+                return row?.querySelector('.rg-admin-site-text__suggest') ?? null
             },
             async sendSuggestion() {
                 const editing = this.editing

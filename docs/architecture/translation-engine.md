@@ -255,7 +255,8 @@ Translation engine  ≠  translation storage  ≠  telemetry storage
 
 - **Outside the engine, on purpose.** The recorder lives in `App\Support\Translations\Telemetry`, the table is
   `translation_ai_provider_calls` (`App\Models\TranslationAiProviderCall`), and both consumers call the recorder
-  once `translate()` has returned: `GenerateProjectTranslationSuggestionAction` as `interactive_ai`,
+  once `translate()` has returned: `GenerateProjectTranslationSuggestionAction` and
+  `DraftSiteTextTranslationAction` (a draft of a line of the site's own text, form by form) as `interactive_ai`,
   `GenerateProjectTranslationChunkJob` as `generate_missing`. `TranslationService::translate()` is unchanged, and
   the engine has no database, cache or queue to fail; the architecture guard keeps it that way. A later consumer —
   posts or comments translated automatically — calls the same recorder under a new `TranslationAiConsumer` case;
