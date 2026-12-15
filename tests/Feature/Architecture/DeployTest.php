@@ -878,13 +878,15 @@ it('runs the Laravel artisan command sequence with the correct --expected-host',
         $artisanCalls = array_values(array_filter(explode("\n", trim(File::get($artisanLog)))));
         // This fixture's php lists no commands, so the translation backfill is
         // detected as absent and skipped, as for any release that predates it.
-        expect($artisanCalls)->toHaveCount(6, 'config:cache, sharing:verify, view:cache, migrate, list --raw, queue:restart');
+        expect($artisanCalls)->toHaveCount(8, 'config:cache, route:cache, event:cache, sharing:verify, view:cache, migrate, list --raw, queue:restart');
         expect($artisanCalls[0])->toContain('artisan config:cache');
-        expect($artisanCalls[1])->toContain('artisan rateguru:sharing:verify')->toContain("--expected-host={$expectedHost}");
-        expect($artisanCalls[2])->toContain('artisan view:cache');
-        expect($artisanCalls[3])->toContain('artisan migrate --force');
-        expect($artisanCalls[4])->toContain('artisan list --raw');
-        expect($artisanCalls[5])->toContain('artisan queue:restart');
+        expect($artisanCalls[1])->toContain('artisan route:cache');
+        expect($artisanCalls[2])->toContain('artisan event:cache');
+        expect($artisanCalls[3])->toContain('artisan rateguru:sharing:verify')->toContain("--expected-host={$expectedHost}");
+        expect($artisanCalls[4])->toContain('artisan view:cache');
+        expect($artisanCalls[5])->toContain('artisan migrate --force');
+        expect($artisanCalls[6])->toContain('artisan list --raw');
+        expect($artisanCalls[7])->toContain('artisan queue:restart');
 
         $verifyLog = trim(File::get($verifyCliLog));
 

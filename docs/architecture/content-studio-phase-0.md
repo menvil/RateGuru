@@ -938,10 +938,11 @@ restrict; только роль `Persona` — решение), создател�
 `infrastructure/scripts/deploy` (`perform_deploy`):
 
 1. **Подготовка и миграции** в каталоге нового релиза: `config:cache`,
-   `rateguru:sharing:verify`, `view:cache`, `migrate --force` при `--migrate`
-   (`deploy:1945-1961`), затем backfill переводов, обнаруживаемый через `list --raw`
-   (`:486`). Порядок artisan-вызовов закреплён `DeployTest.php:893`.
-2. **Атомарное переключение `current`** — `ln -sfn` + `mv -Tf` (`:1987-1995`).
+   `route:cache`, `event:cache`, `rateguru:sharing:verify`, `view:cache`,
+   `migrate --force` при `--migrate` (`deploy:1945-1971`), затем backfill
+   переводов, обнаруживаемый через `list --raw` (`:486`). Порядок artisan-вызовов
+   закреплён `DeployTest.php:881`.
+2. **Атомарное переключение `current`** — `ln -sfn` + `mv -Tf` (`:1997-2005`).
 3. **Перезагрузка PHP-FPM** — `systemctl reload` (`:1999`): веб-запросы и cron
    (`cd …/current && artisan schedule:run`, `infrastructure/config/cron/rateguru-staging-scheduler:4`)
    с этого момента выполняются кодом нового релиза.

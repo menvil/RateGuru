@@ -1944,6 +1944,16 @@ perform_deploy() {
                 -u "${RUNTIME_USER}" \
                 -- "${PHP_BIN}" artisan config:cache
 
+            # The routes and the event listeners, compiled once per release
+            # instead of on every request; the old files are removed above.
+            runuser \
+                -u "${RUNTIME_USER}" \
+                -- "${PHP_BIN}" artisan route:cache
+
+            runuser \
+                -u "${RUNTIME_USER}" \
+                -- "${PHP_BIN}" artisan event:cache
+
             runuser \
                 -u "${RUNTIME_USER}" \
                 -- "${PHP_BIN}" artisan rateguru:sharing:verify \
