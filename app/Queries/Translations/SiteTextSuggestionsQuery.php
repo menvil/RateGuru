@@ -88,7 +88,8 @@ final class SiteTextSuggestionsQuery implements StablePaginationBoundary
     public function paginate(string $tab, string $locale, int $page, ?int $batch = null): LengthAwarePaginator
     {
         return $this->narrowed($tab, $locale)
-            ->when($batch !== null, fn (Builder $query) => $query->where('batch_id', $batch))
+            // A batch is shown whole: what is on the site from it too.
+            ->when($batch !== null, fn (Builder $query) => $query->where('batch_id', $batch)->orWhere(fn (Builder $live) => $live->where('batch_id', $batch)->where('status', SiteTextSuggestionStatus::Live)->when($locale !== '', fn (Builder $narrow) => $narrow->where('locale', $locale))))
             ->with(['author:id,name', 'decider:id,name'])
             // Suggestions made at the same moment keep their place across pages.
             ->orderByDesc('site_text_suggestions.created_at')

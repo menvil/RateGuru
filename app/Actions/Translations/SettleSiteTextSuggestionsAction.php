@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\DB;
  * see and take back. Run by translations:settle-reviews, so the site says so
  * by itself soon after a deploy.
  *
- * Each change is read again under a lock before it is closed, so one taken
- * back or taken out meanwhile is left as it now is.
+ * Each change's status is read again under a lock before it is closed, so
+ * one taken back meanwhile is left as it now is.
  */
 final class SettleSiteTextSuggestionsAction
 {

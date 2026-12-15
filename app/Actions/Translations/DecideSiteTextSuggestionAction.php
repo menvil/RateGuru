@@ -133,6 +133,13 @@ final class DecideSiteTextSuggestionAction
                 throw CannotSuggestSiteTextChangeException::becauseItIsInABatch($suggestion->batch_id);
             }
 
+            // A release brought it before the hourly settling said so: it is reverted, not taken back.
+            $english = $suggestion->kind === SiteTextSuggestionKind::English;
+
+            if ($suggestion->releaseState($this->catalog->find($suggestion->key, $english ? $this->anyTarget() : $suggestion->locale)) === 'live') {
+                throw CannotSuggestSiteTextChangeException::becauseItIsOnTheSiteAlready();
+            }
+
             $suggestion->update(['status' => SiteTextSuggestionStatus::Open, 'accepted' => null, 'decided_by' => null, 'decided_at' => null]);
 
             // Those its acceptance closed wait again, undecided — an acceptance of their own, edited, forgotten too.

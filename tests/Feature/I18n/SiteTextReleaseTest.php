@@ -6,7 +6,6 @@ use App\Actions\Translations\RevertSiteTextSuggestionAction;
 use App\Actions\Translations\SettleSiteTextSuggestionsAction;
 use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
-use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Models\SiteTextBatch;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
@@ -32,17 +31,6 @@ function acceptedOn(string $key, string $locale, string $was, string $accepted, 
         'decided_at' => now()->subDay(),
         ...$attributes,
     ]);
-}
-
-function releaseRefusal(Closure $attempt): string
-{
-    try {
-        $attempt();
-    } catch (CannotSuggestSiteTextChangeException $exception) {
-        return $exception->reason;
-    }
-
-    return 'done';
 }
 
 it('marks what the running release reads as on the site, and leaves the rest accepted', function () {
@@ -74,7 +62,7 @@ it('keeps a change on the site in its batch and its file', function () {
     app(SettleSiteTextSuggestionsAction::class)->handle();
 
     expect(array_column(app(SiteTextBatchFile::class)->contents($batch)['changes'], 'key'))->toBe(['ui.nav.hot'])
-        ->and(releaseRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->takeOut($admin, $live->id)))->toBe('not_batched');
+        ->and(siteTextRefusal(fn () => app(BatchSiteTextSuggestionsAction::class)->takeOut($admin, $live->id)))->toBe('not_batched');
 });
 
 it('reverts a change on the site by accepting the change back, to come with a release', function () {
@@ -95,7 +83,7 @@ it('reverts a change on the site by accepting the change back, to come with a re
         ->and($back->status)->toBe(SiteTextSuggestionStatus::Accepted)
         ->and($live->fresh()->status)->toBe(SiteTextSuggestionStatus::Live)
         // The line has its change back waiting now: a second revert would cross it.
-        ->and(releaseRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $live->id)))->toBe('line_busy')
+        ->and(siteTextRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $live->id)))->toBe('line_busy')
         // And it can be taken back as any accepted change.
         ->and(app(DecideSiteTextSuggestionAction::class)->reopen($admin, $back->id)->status)->toBe(SiteTextSuggestionStatus::Open);
 });
@@ -107,11 +95,11 @@ it('reverts only a change on the site, still read, that did not add its line, an
     $added = acceptedOn('ui.nav.new', 'bg', '', trans('ui.nav.new', [], 'bg'), ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]);
     $live = acceptedOn('ui.nav.home', 'bg', 'Начало!', trans('ui.nav.home', [], 'bg'), ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]);
 
-    expect(releaseRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $accepted->id)))->toBe('not_live')
-        ->and(releaseRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $changedSince->id)))->toBe('changed')
-        ->and(releaseRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $added->id)))->toBe('added')
-        ->and(releaseRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle(User::factory()->translator()->create(), $live->id)))->toBe('not_allowed')
-        ->and(releaseRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, 'nope')))->toBe('unknown_suggestion')
+    expect(siteTextRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $accepted->id)))->toBe('not_live')
+        ->and(siteTextRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $changedSince->id)))->toBe('changed')
+        ->and(siteTextRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $added->id)))->toBe('added')
+        ->and(siteTextRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle(User::factory()->translator()->create(), $live->id)))->toBe('not_allowed')
+        ->and(siteTextRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, 'nope')))->toBe('unknown_suggestion')
         ->and(SiteTextSuggestion::query()->count())->toBe(4);
 });
 
@@ -139,4 +127,37 @@ it('settles hourly and purges daily', function () {
 
     expect($commands->get('translations:settle-reviews'))->toBe('0 * * * *')
         ->and($commands->get('translations:purge-reviews'))->toBe('0 0 * * *');
+});
+
+it('marks a change on the site as such in its batch file, and applying the file again leaves it, a revert since kept', function () {
+    $admin = User::factory()->admin()->create();
+    $live = acceptedOn('ui.nav.hot', 'bg', 'Горещи', trans('ui.nav.hot', [], 'bg'));
+    $batch = app(BatchSiteTextSuggestionsAction::class)->create($admin);
+    app(SettleSiteTextSuggestionsAction::class)->handle();
+
+    expect(app(SiteTextBatchFile::class)->contents($batch)['changes'][0]['on_site'])->toBeTrue();
+});
+
+it('refuses to revert a translation whose English changed since, or to put back a text the line could not be now', function () {
+    $admin = User::factory()->admin()->create();
+    $englishChanged = acceptedOn('ui.nav.hot', 'bg', 'Горещи', trans('ui.nav.hot', [], 'bg'), ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now(), 'english' => 'Hottest']);
+    $placeholders = acceptedOn('auth.throttle', 'bg', 'Твърде много опити.', trans('auth.throttle', [], 'bg'), ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]);
+
+    expect(siteTextRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $englishChanged->id)))->toBe('changed')
+        ->and(siteTextRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $placeholders->id)))->toBe('placeholders');
+});
+
+it('takes back no accepted change a release brought before settling said so', function () {
+    $accepted = acceptedOn('ui.nav.hot', 'bg', 'Горещи', trans('ui.nav.hot', [], 'bg'));
+
+    expect(siteTextRefusal(fn () => app(DecideSiteTextSuggestionAction::class)->reopen(User::factory()->admin()->create(), $accepted->id)))->toBe('on_site');
+});
+
+it('keeps a suggestion a change still accepted closed, however old, so Undo accept can open it again', function () {
+    $accepted = acceptedOn('ui.nav.top', 'bg', trans('ui.nav.top', [], 'bg'), 'Върхът', ['decided_at' => now()->subYears(2)]);
+    $closed = SiteTextSuggestion::factory()->create(['key' => 'ui.nav.top', 'status' => SiteTextSuggestionStatus::Superseded, 'superseded_by' => $accepted->id, 'closed_at' => now()->subYears(2)]);
+
+    $this->artisan('translations:purge-reviews')->assertSuccessful();
+
+    expect($closed->fresh())->not->toBeNull();
 });

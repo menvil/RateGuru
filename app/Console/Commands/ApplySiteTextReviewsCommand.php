@@ -52,6 +52,14 @@ class ApplySiteTextReviewsCommand extends Command
         $english = [];
 
         foreach ($changes as $change) {
+            // On the site already: applying it again could bring back a change reverted since.
+            if ($change['on_site']) {
+                $counts['already']++;
+                $this->line("  on site  {$change['file']}  {$change['line']}: left as it is.");
+
+                continue;
+            }
+
             [$from, $to] = $undo ? [$change['new'], $change['was']] : [$change['was'], $change['new']];
             // "lang/bg/ui.php" is bg/ui.php in the application's lang directory.
             $path = lang_path(substr($change['file'], strlen('lang/')));
@@ -122,7 +130,7 @@ class ApplySiteTextReviewsCommand extends Command
      * has, in a catalog of an installed language — never a path anywhere else,
      * nor a catalog or line Site texts does not show.
      *
-     * @return list<array{file: string, line: string, key: string, locale: string, kind: string, was: string, new: string, english: ?string}>
+     * @return list<array{file: string, line: string, key: string, locale: string, kind: string, was: string, new: string, english: ?string, on_site: bool}>
      */
     private function changes(string $file, LocaleManager $locales, SiteTextCatalog $catalog): array
     {
@@ -160,7 +168,7 @@ class ApplySiteTextReviewsCommand extends Command
             }
 
             $english = $change['english'] ?? null;
-            $changes[] = [...$fields, 'english' => is_string($english) ? $english : null];
+            $changes[] = [...$fields, 'english' => is_string($english) ? $english : null, 'on_site' => ($change['on_site'] ?? false) === true];
         }
 
         return $changes;

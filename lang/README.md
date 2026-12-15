@@ -208,6 +208,12 @@ Only the one string is rewritten, the rest of the file as it was. Commit the
 `lang/` files, never the batch file; an English change is then translated again
 in every language and confirmed as above.
 
+Once a release reads an accepted change, the site marks it as on the site by
+itself (`translations:settle-reviews`, hourly), and the batch file says so: such
+a change is never applied again, so a batch downloaded later cannot bring back
+a change reverted since. Revert, on the Suggestions page, accepts the change
+back, to come with a release like any other.
+
 ## Emails
 
 Everything a recipient can read lives in `lang/{locale}/mail.php`, including

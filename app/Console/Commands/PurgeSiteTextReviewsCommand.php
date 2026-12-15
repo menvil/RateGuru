@@ -2,6 +2,7 @@
 
 namespace App\Console\Commands;
 
+use App\Enums\SiteTextSuggestionStatus;
 use App\Models\SiteTextBatch;
 use App\Models\SiteTextSuggestion;
 use Carbon\CarbonImmutable;
@@ -11,7 +12,8 @@ use Illuminate\Console\Command;
  * Deletes the suggested changes to the site's own text that closed more than
  * RETENTION_MONTHS ago — on the site, rejected, withdrawn, outdated or
  * superseded — and then the batches left with nothing in them. A suggestion
- * still waiting or accepted is never deleted, however old; nor is a check a
+ * still waiting or accepted is never deleted, however old, nor one closed by
+ * a change still accepted, which Undo accept opens again; nor is a check a
  * translator made (site_text_reviews), which says where a line stands now.
  *
  * In small batches by primary key; the cutoff is fixed when the run starts,
@@ -34,8 +36,11 @@ final class PurgeSiteTextReviewsCommand extends Command
 
         do {
             $ids = SiteTextSuggestion::query()
+                ->whereIn('status', array_filter(SiteTextSuggestionStatus::cases(), fn (SiteTextSuggestionStatus $status): bool => $status->isClosed()))
                 ->whereNotNull('closed_at')
                 ->where('closed_at', '<', $cutoff)
+                // One a change still accepted closed is kept, so Undo accept can open it again.
+                ->whereNot(fn ($query) => $query->where('status', SiteTextSuggestionStatus::Superseded)->whereIn('superseded_by', SiteTextSuggestion::query()->select('id')->whereIn('status', [SiteTextSuggestionStatus::Open, SiteTextSuggestionStatus::Accepted])))
                 ->orderBy('id')
                 ->limit(self::CHUNK)
                 ->pluck('id')

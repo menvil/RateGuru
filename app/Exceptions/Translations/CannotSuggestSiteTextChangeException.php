@@ -54,6 +54,8 @@ final class CannotSuggestSiteTextChangeException extends DomainException
 
     public const REASON_ADDED = 'added';
 
+    public const REASON_ON_SITE = 'on_site';
+
     private const ABOUT_THE_TEXT = [self::REASON_EMPTY, self::REASON_TOO_LONG, self::REASON_PLACEHOLDERS, self::REASON_FORMS, self::REASON_UNCHANGED];
 
     private function __construct(string $message, public readonly string $reason)
@@ -159,6 +161,11 @@ final class CannotSuggestSiteTextChangeException extends DomainException
     public static function becauseTheLineHasAChangeWaiting(): self
     {
         return new self('This line has a change waiting already: decide it first.', self::REASON_LINE_BUSY);
+    }
+
+    public static function becauseItIsOnTheSiteAlready(): self
+    {
+        return new self('It is on the site already: revert it from History instead, once it shows there.', self::REASON_ON_SITE);
     }
 
     public static function becauseItAddedTheLine(): self

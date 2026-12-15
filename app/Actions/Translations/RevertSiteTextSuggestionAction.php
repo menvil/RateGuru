@@ -9,6 +9,8 @@ use App\Filament\Pages\TranslationCenterPage;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Support\Translations\SiteTextCatalog;
+use App\Support\Translations\SiteTextProposal;
+use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -19,14 +21,19 @@ use Illuminate\Support\Facades\Gate;
  * to what it read before, to be put in a batch and come with a release like
  * any other.
  *
- * Only while the line reads the change, and has no other change waiting or
- * accepted, so the reverse change is the line's one. A change that added a
+ * Only while the line reads the change — a translation still translating the
+ * English it did — and has no other change waiting or accepted, so the
+ * reverse change is the line's one; and only as a text the line could be
+ * now (SiteTextProposal). A change that added a
  * line the language lacked is not reverted here: a line is not taken out of a
  * catalog this way.
  */
 final class RevertSiteTextSuggestionAction
 {
-    public function __construct(private readonly SiteTextCatalog $catalog) {}
+    public function __construct(
+        private readonly SiteTextCatalog $catalog,
+        private readonly SiteTextProposal $proposal,
+    ) {}
 
     /** @throws CannotSuggestSiteTextChangeException */
     public function handle(User $actor, mixed $id): SiteTextSuggestion
@@ -66,9 +73,13 @@ final class RevertSiteTextSuggestionAction
             $english = $live->kind === SiteTextSuggestionKind::English;
             $text = $this->catalog->find($live->key, $english ? (string) array_key_first(TranslationCenterPage::targets()) : $live->locale);
 
-            if ($live->releaseState($text) !== 'live') {
+            // Still read as the change left it — and, for a translation, still translating the English it did.
+            if ($text === null || $live->releaseState($text) !== 'live' || (! $english && $live->english !== null && $text->english !== $live->english)) {
                 throw CannotSuggestSiteTextChangeException::becauseItChanged();
             }
+
+            // What it read before is held to what the line has to be now, as any accepted text is.
+            $this->proposal->normalize($text, $live->kind, $english ? TranslationCatalogInspector::REFERENCE_LOCALE : $live->locale, $live->current);
 
             $busy = SiteTextSuggestion::query()
                 ->where('locale', $live->locale)
@@ -86,7 +97,7 @@ final class RevertSiteTextSuggestionAction
                 'key' => $live->key,
                 'kind' => $live->kind,
                 'current' => $live->accepted,
-                'english' => $english ? null : $text?->english,
+                'english' => $english ? null : $text->english,
                 'proposed' => $live->current,
                 'accepted' => $live->current,
                 'why' => 'Puts back what the line read before the change accepted on '.$live->decided_at?->format('j M Y').'.',

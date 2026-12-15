@@ -48,8 +48,9 @@ levels, medals and their facts, the retention and journey analytics, a paid
 visit's activation — leaves it out, as it leaves them out. An administrator
 gives the role, and takes it back, in the user editor. The site texts it
 marks checked (`site_text_reviews`) and the changes it suggests to them
-(`site_text_suggestions`, which also name the administrator who decided) keep
-naming the account, a tombstone once it is deleted, as moderation logs do.
+(`site_text_suggestions`, which also name the administrator who decided, and
+are deleted 12 months after they close) keep naming the account, a tombstone
+once it is deleted, as moderation logs do.
 
 ### Persona
 

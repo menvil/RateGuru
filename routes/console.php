@@ -72,7 +72,7 @@ Schedule::command('translations:baseline-sources')->daily()->withoutOverlapping(
 // an accepted change the running release reads is marked as on the site, soon
 // after a deploy; and what closed more than 12 months ago is deleted, with the
 // batches it leaves empty. Waiting and accepted changes are never deleted.
-Schedule::command('translations:settle-reviews')->hourly()->withoutOverlapping();
+Schedule::command('translations:settle-reviews')->hourly()->withoutOverlapping(60);
 Schedule::command('translations:purge-reviews')->daily()->withoutOverlapping();
 
 // What playing games recorded (docs/architecture/games.md): game events older

@@ -73,16 +73,22 @@
                     <x-admin.ui.button size="sm" variant="primary" wire:click="accept({{ $row['id'] }})">Accept<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></x-admin.ui.button>
                 </div>
             @endif
+        @elseif ($tab === 'accepted' && $status === \App\Enums\SiteTextSuggestionStatus::Live)
+            {{-- A batch shown whole: what of it is on the site, with its Revert in History. --}}
+            <span class="rg-admin-table__meta">Accepted by {{ $row['decider'] ?? 'an administrator' }} · {{ $row['decidedWhen'] }}</span>
+            <x-admin.ui.badge tone="success">On the site</x-admin.ui.badge>
         @elseif ($tab === 'accepted')
             <span class="rg-admin-table__meta">Accepted by {{ $row['decider'] ?? 'an administrator' }} · {{ $row['decidedWhen'] }}</span>
             @if ($row['release'] === 'live')
                 <x-admin.ui.badge tone="success">On the site</x-admin.ui.badge>
             @elseif ($row['release'] === 'changed')
-                <x-admin.ui.inline-notice tone="warning">A release made this line something else since: it reads {{ $row['reads'] === null ? 'nothing — the line is gone' : '“'.str_replace('|', ' | ', $row['reads']).'”' }}. Take the change back, or leave it for the release that brings it.</x-admin.ui.inline-notice>
+                <x-admin.ui.inline-notice tone="warning">A release made this line something else since: {{ $row['lineGone'] ? 'the release has no such line any more' : ($row['reads'] === null ? 'the language lacks it now' : 'it reads “'.str_replace('|', ' | ', $row['reads']).'”') }}. A batch applies a change only to the text it was accepted on, so this one will not be applied: take it back, and suggest it again if it is still wanted.</x-admin.ui.inline-notice>
             @else
                 <x-admin.ui.badge tone="outline">Waiting for a release</x-admin.ui.badge>
             @endif
-            @if ($row['batch'] !== null)
+            @if ($row['release'] === 'live')
+                <span class="rg-admin-table__meta">Shown as on the site within the hour; revert it from History then.</span>
+            @elseif ($row['batch'] !== null)
                 {{-- Handed over, perhaps: taken out of the batch before anything else. --}}
                 <x-admin.ui.badge tone="info">In batch #{{ $row['batch'] }}</x-admin.ui.badge>
                 <x-admin.ui.button size="sm" wire:click="takeOut({{ $row['id'] }})">Take out of the batch<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></x-admin.ui.button>
@@ -91,7 +97,7 @@
             @endif
         @else
             <x-admin.ui.badge :tone="match ($status) { \App\Enums\SiteTextSuggestionStatus::Rejected => 'danger', \App\Enums\SiteTextSuggestionStatus::Live => 'success', default => 'neutral' }">{{ $status->label() }}</x-admin.ui.badge>
-            @if ($status === \App\Enums\SiteTextSuggestionStatus::Live)
+            @if ($row['revertable'])
                 <x-admin.ui.button size="sm" icon="rotate-ccw" wire:click="revert({{ $row['id'] }})">Revert<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></x-admin.ui.button>
             @endif
             @if ($row['reason'] !== null)

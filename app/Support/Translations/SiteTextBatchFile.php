@@ -31,7 +31,7 @@ final class SiteTextBatchFile
     /** What a reader of the file — a person or Claude — is to do with it. */
     public const array INSTRUCTIONS = [
         'Each change is one line of a lang/ catalog: in "file", the line at "line" (dots are nested array keys) reads "was"; make it read "new". A line with a number keeps its forms separated by "|", as written. A "was" of "" means the language lacks the line: add it.',
-        'Change a line only while it reads "was". A line that reads "new" already was applied; one that reads neither was changed since and is to be looked at, not overwritten. php artisan rateguru:translations:apply-reviews <this file> does exactly this, and --check says what it would do.',
+        'Change a line only while it reads "was", and never one marked "on_site": that change is on the site already, and may have been reverted since. A line that reads "new" already was applied; one that reads neither was changed since and is to be looked at, not overwritten. php artisan rateguru:translations:apply-reviews <this file> does exactly this, and --check says what it would do.',
         'A change of kind "english" rewords the English: translate that line again in every other language, then run php artisan rateguru:translations:confirm-english and commit the record it writes.',
         'Commit the lang/ files (and resources/translations/confirmed-english.json after an English change). Do not commit this file.',
     ];
@@ -50,7 +50,7 @@ final class SiteTextBatchFile
      * The batch as the file has it: its changes in the order of their files
      * and lines.
      *
-     * @return array{format: string, batch: int, made: string, instructions: list<string>, changes: list<array<string, string|null>>}
+     * @return array{format: string, batch: int, made: string, instructions: list<string>, changes: list<array<string, string|bool|null>>}
      */
     public function contents(SiteTextBatch $batch): array
     {
@@ -74,7 +74,7 @@ final class SiteTextBatchFile
         ];
     }
 
-    /** @return array<string, string|null> */
+    /** @return array<string, string|bool|null> */
     private static function change(SiteTextSuggestion $suggestion): array
     {
         [$catalog, $line] = explode('.', $suggestion->key, 2);
@@ -89,6 +89,8 @@ final class SiteTextBatchFile
             'new' => (string) $suggestion->accepted,
             // The English a translation was made from; none for a change to the English itself.
             'english' => $suggestion->kind === SiteTextSuggestionKind::English ? null : $suggestion->english,
+            // On the site already: never applied again, so a change reverted since is not brought back.
+            'on_site' => $suggestion->status === SiteTextSuggestionStatus::Live,
             'why' => $suggestion->why,
         ];
     }

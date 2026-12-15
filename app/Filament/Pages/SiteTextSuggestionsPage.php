@@ -349,6 +349,10 @@ final class SiteTextSuggestionsPage extends Page
             // Accepted: whether the running release reads it yet, still reads what it read, or something else.
             'release' => $suggestion->status === SiteTextSuggestionStatus::Accepted ? $suggestion->releaseState($text) : null,
             'reads' => $text === null ? null : ($english ? $text->english : $text->translation),
+            'lineGone' => $text === null,
+            // On the site, still read as it left the line, and not one that added it: Revert can take it back.
+            'revertable' => $suggestion->status === SiteTextSuggestionStatus::Live && $suggestion->current !== '' && $suggestion->releaseState($text) === 'live'
+                && ($english || $suggestion->english === null || $text?->english === $suggestion->english),
             'siteTextsUrl' => $english ? null : SiteTextsPage::getUrl(['locale' => $suggestion->locale, 'key' => $suggestion->key]),
         ];
     }

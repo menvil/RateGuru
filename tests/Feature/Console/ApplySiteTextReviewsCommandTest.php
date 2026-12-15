@@ -215,3 +215,14 @@ it('refuses a change to a line the site\'s own texts do not have, an English-onl
     'a line English lacks' => [batchChange('bg', 'ui.nav.made_up', '', 'Нещо')],
     'the admin panel\'s English' => [batchChange('en', 'admin.nav.dashboard', 'Dashboard', 'Home', 'english')],
 ]);
+
+it('never applies again a change on the site already, so one reverted since stays reverted', function () {
+    $hot = scratchLine('bg', 'ui.nav.hot');
+    $path = batchFileOf([[...batchChange('bg', 'ui.nav.hot', $hot, 'Актуални'), 'on_site' => true]]);
+
+    $this->artisan('rateguru:translations:apply-reviews', ['file' => $path])
+        ->expectsOutputToContain('on site  lang/bg/ui.php  nav.hot: left as it is.')
+        ->assertSuccessful();
+
+    expect(scratchLine('bg', 'ui.nav.hot'))->toBe($hot);
+});

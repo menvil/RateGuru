@@ -122,6 +122,7 @@ it('hands a batch over as a file of its changes — which line of which file, wh
             'was' => trans('ui.nav.hot', [], 'bg'),
             'new' => 'Актуални',
             'english' => 'Hot',
+            'on_site' => false,
             'why' => null,
         ])
         // A line the language lacks is added.
