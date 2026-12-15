@@ -1,0 +1,22 @@
+config/import.php
+  s_1f43f39fbe0537::t_05eb4514bae540 25,32-33
+docs/architecture/media.md
+  ai_agent 573,575,585,594,618
+  s_1f43f39fbe0537::t_05eb4514bae540 576-577
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "fe3648c4f9be85fd4ab6f6f544aa6955f37c9c27",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

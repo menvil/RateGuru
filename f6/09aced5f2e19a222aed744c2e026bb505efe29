@@ -1,0 +1,23 @@
+app/Jobs/ImportVideoAssetJob.php
+  s_1f43f39fbe0537::t_985b1999019a7e 142,243,174,148-149,151-153,155,157-162,164,168,176-177,180-182,184,276-277,281,104
+  s_1f43f39fbe0537::t_ebf428c6d2b787 254,244,143-146,150,156,163,166-167,169-173,175,186-187,255-264,266-267,269-270,154,165,178-179,183,185,102,109,222-223
+  s_1f43f39fbe0537::t_f14b6e7be6b907 12-13,24
+app/Livewire/Feed/UploadPostForm.php
+  s_1f43f39fbe0537::t_c3881adf6725a5 172,174,245,247-248,361,365,367,384,391,396,399,404,407
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f609aced5f2e19a222aed744c2e026bb505efe29",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

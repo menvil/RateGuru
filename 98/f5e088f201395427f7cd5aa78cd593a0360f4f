@@ -1,0 +1,116 @@
+lang/sl/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/vi/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+app/Jobs/ImportVideoAssetJob.php
+  s_1f43f39fbe0537::t_985b1999019a7e 117,194,135,141
+  s_1f43f39fbe0537::t_ebf428c6d2b787 205,195,118-121,124,128,130,133-134,136-140,142-144,206-215,217-218,220-221
+  s_1f43f39fbe0537::t_f14b6e7be6b907 12-13,21
+lang/bn/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/et/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/ro/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/el/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/hi/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/th/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/ms/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/en/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/cnr/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/sv/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/tr/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/zh/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/he/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 278
+lang/cs/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/sk/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/it/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/da/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/fr/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/ru/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 275
+lang/pt/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/lt/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 273
+lang/nl/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/sr/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/sq/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/ja/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+tests/Feature/Import/VideoImportTest.php
+  s_1f43f39fbe0537::t_d4256bcf8f011b 153-154,158,163,165,168,170-171,174,180,247-248,252,255-257,259,261,266-267,270-271,274,277-278,280,282,285,287-289,291,295,297,299,302,305-306,308,312,316,322,326,329,332,334,187-188,192,196,198,201,203-204,207,213,215-216,218-220,224,226-231,236-237,239-240,242,245
+  s_1f43f39fbe0537::t_f14b6e7be6b907 169,172,175,177-179,254,156,161-162,182-184,186,189-191,193-195,197,199-200,202,205-206,208-212,214,217,221-223,225,232-235,238,241,243-244,246
+lang/hu/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/fil/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/bg/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/hr/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/is/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/ka/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/nb/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/lv/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 274
+lang/ar/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 281
+app/Support/Import/SafeImportHttpClient.php
+  s_1f43f39fbe0537::t_f14b6e7be6b907 53,62,66,72,75,150-153
+lang/bs/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/pl/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/mk/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/de/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/id/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/uk/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/ur/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 279
+lang/es/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+lang/fi/ui.php
+  s_1f43f39fbe0537::t_5f507e81a9e825 271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "98f5e088f201395427f7cd5aa78cd593a0360f4f",
+  "prompts": {},
+  "sessions": {
+    "s_1f43f39fbe0537": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "526787d0-f443-4ad7-9610-cf9811fec895",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
