@@ -1,0 +1,21 @@
+tests/Browser/PostDrawerBrowserTest.php
+  s_4b9dc6ab6b25d3::t_50751b10cc9d57 475
+resources/views/components/feed/post-card.blade.php
+  s_4b9dc6ab6b25d3::t_1481e809faea0e 82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "94fecdc0815dc0061b1fcf120db4e2cb40854cd4",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,38 @@
+app/Http/Controllers/Seo/RobotsTxtController.php
+  s_4b9dc6ab6b25d3::t_a7e6f495423653 6,28
+app/Http/Controllers/Seo/SitemapController.php
+  s_4b9dc6ab6b25d3::t_73c0482024c858 98-100,104-107
+  s_4b9dc6ab6b25d3::t_a7e6f495423653 8,34,53,64,74,76,97,101-103
+docs/architecture/seo.md
+  s_4b9dc6ab6b25d3::t_cbef8650a16f6b 135-136,153-157
+app/Support/Urls/SiteUrl.php
+  s_4b9dc6ab6b25d3::t_a7e6f495423653 1-15,20-21
+  s_4b9dc6ab6b25d3::t_73c0482024c858 16-19
+tests/Browser/PaginationBrowserTest.php
+  s_4b9dc6ab6b25d3::t_cb5ddd7c8a810e 24-48
+tests/Feature/Seo/ShareMetaTest.php
+  s_4b9dc6ab6b25d3::t_73c0482024c858 94-95
+  s_4b9dc6ab6b25d3::t_db7bff02449d38 5,7,62,64,92-93,96-104
+resources/views/vendor/livewire/tailwind.blade.php
+  ai_agent 94,107-108,144-145
+app/Queries/Seo/SitemapQuery.php
+  s_4b9dc6ab6b25d3::t_a7e6f495423653 10,15,18,47-49,53,74,91
+tests/Feature/Seo/SitemapTest.php
+  s_4b9dc6ab6b25d3::t_db7bff02449d38 9,89,124-165
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "73368cdcc88f333589cf5003dca2b2ce59780e23",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

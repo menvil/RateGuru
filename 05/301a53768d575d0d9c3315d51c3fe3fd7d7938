@@ -1,0 +1,28 @@
+tests/Feature/Architecture/InstallBootstrapServicesTest.php
+  s_4b9dc6ab6b25d3::t_d61cf157e19562 1800
+tests/Feature/Architecture/InstallNginxBrotliTest.php
+  s_4b9dc6ab6b25d3::t_d61cf157e19562 801-836,1001-1024
+  s_4b9dc6ab6b25d3::t_5a075d6a5a6b38 1068
+infrastructure/scripts/install-nginx-brotli
+  s_4b9dc6ab6b25d3::t_0ccc9576f77b62 203-204,787-789,797-801,805-806,809-817,823-824,826-831,836,1128-1132,1138-1140,1156,1158-1159,1171-1174
+infrastructure/scripts/install-bootstrap-services
+  s_4b9dc6ab6b25d3::t_844196454e7130 2299-2300
+infrastructure/runbooks/bootstrap-host.md
+  s_4b9dc6ab6b25d3::t_d61cf157e19562 1540-1550
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "05301a53768d575d0d9c3315d51c3fe3fd7d7938",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
