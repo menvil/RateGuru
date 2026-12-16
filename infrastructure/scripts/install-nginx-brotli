@@ -200,8 +200,8 @@ nginx this host runs and nginx -t accepts them — otherwise disabled, for a
 stated reason, while nginx goes on serving gzip.
 
 --disable-unfit takes out a brotli whose installed modules no longer fit the
-nginx this host runs, that is half-installed, or that nginx -t refuses, and
-changes nothing else; it never installs.
+nginx this host runs, whose files are not what --apply writes, or that nginx -t
+refuses, and changes nothing else; it never installs.
 USAGE
 }
 
@@ -784,8 +784,9 @@ keep_backup() {
     done
     path="$(physical "${logical}")"
     if [[ -e "${path}" || -L "${path}" ]]; then
-        mkdir -p "${BACKUP}$(dirname "${logical}")"
-        cp -P -p "${path}" "${BACKUP}${logical}"
+        mkdir -p "${BACKUP}$(dirname "${logical}")" \
+            && cp -P -p "${path}" "${BACKUP}${logical}" \
+            || return 1
     fi
     TOUCHED+=("${logical}")
 }
@@ -793,34 +794,46 @@ keep_backup() {
 # install_file CANDIDATE LOGICAL — whole: written beside it, root:root 0644,
 # then renamed over it. Its directory is made when missing and never
 # re-permissioned.
+#
+# Each step is chained to the last, never left to errexit: bash ignores
+# errexit inside a function called on the left of || or && or in an if, and a
+# copy that failed halfway (a full disk) would otherwise still be renamed over
+# the good file. A failure removes the copy and returns non-zero.
 install_file() {
     local candidate="$1" logical="$2" path tmp
     path="$(physical "${logical}")"
-    keep_backup "${logical}"
-    [[ -d "$(dirname "${path}")" ]] || install -d -m 0755 "$(dirname "${path}")"
+    keep_backup "${logical}" || return 1
+    [[ -d "$(dirname "${path}")" ]] || install -d -m 0755 "$(dirname "${path}")" || return 1
     tmp="${path}.rateguru-tmp.$$"
-    cp "${candidate}" "${tmp}"
-    chown "${FILE_OWNER}:${FILE_GROUP}" "${tmp}"
-    chmod 0644 "${tmp}"
     # -T: a link at the path is replaced, never followed into a directory.
-    mv -fT -- "${tmp}" "${path}"
+    if cp -- "${candidate}" "${tmp}" \
+        && chown "${FILE_OWNER}:${FILE_GROUP}" "${tmp}" \
+        && chmod 0644 "${tmp}" \
+        && mv -fT -- "${tmp}" "${path}"
+    then
+        return 0
+    fi
+    rm -f -- "${tmp}"
+    return 1
 }
 
 install_link() {
     local path tmp
     path="$(physical "${LOAD_LINK}")"
-    keep_backup "${LOAD_LINK}"
-    [[ -d "$(dirname "${path}")" ]] || install -d -m 0755 "$(dirname "${path}")"
+    keep_backup "${LOAD_LINK}" || return 1
+    [[ -d "$(dirname "${path}")" ]] || install -d -m 0755 "$(dirname "${path}")" || return 1
     tmp="${path}.rateguru-tmp.$$"
-    rm -f "${tmp}"
-    ln -s "${LOAD_CONF}" "${tmp}"
-    mv -fT "${tmp}" "${path}"
+    rm -f -- "${tmp}"
+    if ln -s "${LOAD_CONF}" "${tmp}" && mv -fT -- "${tmp}" "${path}"; then
+        return 0
+    fi
+    rm -f -- "${tmp}"
+    return 1
 }
 
 remove_path() {
     local logical="$1"
-    keep_backup "${logical}"
-    rm -f "$(physical "${logical}")"
+    keep_backup "${logical}" && rm -f -- "$(physical "${logical}")"
 }
 
 # remove_brotli — every brotli path but the state, as a disabled brotli leaves
@@ -1112,16 +1125,19 @@ run_apply() {
     (( COUNT_FAIL + COUNT_DRIFT == 0 )) || fail "brotli is not as this bundle leaves it after --apply (above)"
 }
 
-# load_path_intact — what the installed brotli loads is what --apply installed,
-# so nginx -t cannot fail on it: the modules under their names, the load
-# configuration naming them, its link.
-load_path_intact() {
+# installed_as_rendered — every file of brotli on the host is exactly what
+# --apply writes: the modules under their names, the load configuration naming
+# them, its link, and the http configuration. Only then is a refusal by nginx
+# -t one of brotli itself, rather than of a file someone changed.
+installed_as_rendered() {
     local name logical
     for name in "${MODULES[@]}"; do
         logical="$(module_file "${name}" "${PLAN_SHA[${name}]}")"
         [[ "$(file_state "${logical}" "${WORK}/modules/${name}.so")" == PASS ]] || return 1
     done
-    [[ "$(file_state "${LOAD_CONF}" "${WORK}/load.conf")" == PASS && "$(link_state)" == PASS ]]
+    [[ "$(file_state "${LOAD_CONF}" "${WORK}/load.conf")" == PASS \
+        && "$(link_state)" == PASS \
+        && "$(file_state "${HTTP_CONF}" "${WORK}/http.conf")" == PASS ]]
 }
 
 # run_disable_unfit — brotli that the host's nginx would refuse comes out before
@@ -1137,9 +1153,10 @@ run_disable_unfit() {
         return 0
     fi
 
-    if [[ "${PLAN}" == enabled ]] && load_path_intact; then
+    if [[ "${PLAN}" == enabled ]] && installed_as_rendered; then
         # Files that match are not yet proof: the nginx installed now loads
-        # them, and reads the http configuration, or it does not.
+        # them, and reads the http configuration, or it does not. Only a
+        # refusal of files exactly as --apply writes them is recorded as one.
         if nginx_test; then
             action "the installed brotli modules fit nginx ${HOST_NGINX_VERSION}, and nginx -t passes with them — nothing taken out"
             return 0
@@ -1151,7 +1168,10 @@ run_disable_unfit() {
         disable_plan "nginx -t refused it: $(nginx_test_finding)"
         record_json disabled "${PLAN_REASON}" "${HOST_NGINX_PACKAGE}" > "${WORK}/state.json"
     elif [[ "${PLAN}" == enabled ]]; then
-        disable_plan "the installed brotli files are not what --apply installed, so nginx might refuse them"
+        # A file someone changed, or a run that stopped short: out, and no
+        # refusal recorded — the --apply after the sites writes every file
+        # again, and tests them then.
+        disable_plan "the installed brotli files are not what --apply installs, so nginx might refuse them; the --apply after the Nginx sites writes them again"
         record_json disabled "${PLAN_REASON}" > "${WORK}/state.json"
     fi
 

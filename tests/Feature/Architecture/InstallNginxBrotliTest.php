@@ -798,6 +798,42 @@ it('puts back the build, the configuration, the link and the record exactly as t
     }, 'Permission denied'],
 ]);
 
+it('leaves the previous record whole when writing the new one fails partway, as on a full disk', function () {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    [$status] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0);
+    $record = (string) file_get_contents($host['fs'].NGINX_BROTLI_STATE);
+
+    // A cp that creates its copy of the record and then fails writing it, as
+    // cp does when the disk fills; every other copy is the real cp.
+    file_put_contents($host['bin'].'/cp', <<<'SH'
+        #!/bin/bash
+        for last; do :; done
+        if [[ "${last}" == *state.json.rateguru-tmp.* ]]; then
+            : > "${last}"
+            echo "cp: error writing '${last}': No space left on device" >&2
+            exit 1
+        fi
+        PATH="${REAL_PATH}" exec cp "$@"
+        SH."\n");
+    chmod($host['bin'].'/cp', 0o755);
+
+    nginxBrotliBundle($host, '1.18.0', 'two');
+    [$status, $output] = nginxBrotliRun($host, 'apply', ['PATH' => $host['bin'].':'.getenv('PATH'), 'REAL_PATH' => getenv('PATH')]);
+
+    expect($status)->not->toBe(0)
+        ->and($output)->toContain('No space left on device')
+        ->and($output)->toContain('its record could not be written')
+        ->and((string) file_get_contents($host['fs'].NGINX_BROTLI_STATE))->toBe($record)
+        ->and(glob($host['fs'].'/var/lib/rateguru-nginx-brotli/*.rateguru-tmp.*'))->toBe([]);
+
+    // With room again, the next run records what nginx runs.
+    unlink($host['bin'].'/cp');
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0, $output)
+        ->and(nginxBrotliState($host)['modules']['ngx_http_brotli_filter_module.so'] ?? null)->toBe(hash_file('sha256', $host['bundle'].'/ngx_http_brotli_filter_module.so'));
+});
+
 it('never takes out a file it could not first copy aside', function () {
     if (testProcessIsRoot()) {
         test()->markTestSkipped('root reads through the permissions this test takes away');
@@ -958,12 +994,34 @@ it('takes out, before the sites, an intact brotli that nginx -t refuses — and 
     [$status, $output] = nginxBrotliRun($host, 'apply');
     expect($status)->toBe(0, $output)->and($output)->toContain('nothing changed, nothing reloaded');
 })->with([
-    'an http configuration edited by hand' => [function (array $host): void {
-        file_put_contents($host['fs'].NGINX_BROTLI_HTTP_CONF, "brotli invalid;\n");
-    }, true, 'BROTLI disabled (nginx -t refused it: [emerg] invalid value "invalid" in /etc/nginx/conf.d/rateguru-brotli.conf:7)'],
     'a package nginx will not load the modules into' => [fn (array $host) => touch($host['state'].'/nginx-t-refuse-brotli'), true, 'BROTLI disabled (nginx -t refused it: [emerg] module'],
     'a site\'s own mistake' => [fn (array $host) => touch($host['state'].'/nginx-t-fail'), false, 'nginx -t fails, and not because of brotli ([emerg] unexpected "}" in /etc/nginx/sites-enabled/someone-else:9) — brotli stays'],
 ]);
+
+it('takes out, before the sites, a brotli file someone changed — recording no refusal, so the --apply after them writes it again and enables brotli', function () {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    [$status] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0);
+    $http = (string) file_get_contents($host['fs'].NGINX_BROTLI_HTTP_CONF);
+
+    // An http configuration edited by hand, which nginx -t refuses by name.
+    file_put_contents($host['fs'].NGINX_BROTLI_HTTP_CONF, "brotli invalid;\n");
+    [$status, $output] = nginxBrotliRun($host, 'disable-unfit');
+
+    expect($status)->toBe(0, $output)
+        ->and($output)->toContain('BROTLI disabled (the installed brotli files are not what --apply installs')
+        ->and(nginxBrotliInstalled($host))->toBe([])
+        ->and(nginxBrotliState($host))->toMatchArray(['state' => 'disabled'])
+        ->and(nginxBrotliState($host))->not->toHaveKey('nginx_package')
+        ->and(nginxBrotliState($host)['reason'] ?? '')->not->toStartWith('nginx -t refused it');
+
+    // The same build, the same package: written again from the bundle, tested,
+    // and on.
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0, $output)
+        ->and($output)->toContain('BROTLI enabled')
+        ->and((string) file_get_contents($host['fs'].NGINX_BROTLI_HTTP_CONF))->toBe($http);
+});
 
 it('keeps an unfit brotli out before the sites converge even when nginx -t still fails, and reloads nothing onto it', function () {
     $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
@@ -1007,7 +1065,7 @@ it('takes out a half-installed brotli before anything tests nginx, and leaves a 
     [$status, $output] = nginxBrotliRun($host, 'disable-unfit');
     expect($status)->toBe(0, $output)
         ->and(nginxBrotliInstalled($host))->toBe([])
-        ->and($output)->toContain('BROTLI disabled (the installed brotli files are not what --apply installed');
+        ->and($output)->toContain('BROTLI disabled (the installed brotli files are not what --apply installs');
 });
 
 // =============================================================================

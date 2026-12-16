@@ -1797,7 +1797,7 @@ it('stops before the first change when the brotli installer refuses its plan', f
         // --check says so as a conflict, not as something --apply would do.
         [$checkExit, $checkOutput] = bsvcRun(['--check'], $env);
         expect($checkExit)->not->toBe(0)
-            ->and($checkOutput)->toContain('CONFLICT nginx-brotli:install-nginx-brotli — install-nginx-brotli --check refuses')
+            ->and($checkOutput)->toContain('CONFLICT nginx-brotli:install-nginx-brotli — install-nginx-brotli --check refuses its plan')
             ->and($checkOutput)->not->toContain('MISSING  nginx-brotli:install-nginx-brotli');
 
         [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);

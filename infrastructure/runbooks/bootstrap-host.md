@@ -1537,11 +1537,17 @@ while nginx goes on serving gzip.
   into): that would fail the sites' `nginx -t`, and with it the very
   preparation that could take it out. So in the host run
   `install-bootstrap-services` first runs `install-nginx-brotli
-  --disable-unfit`, before the Nginx sites are touched. Files that are what
-  `--apply` installed are also put to `nginx -t` there, with the nginx
-  installed now. It takes out only what does not fit or what `nginx -t` refuses
-  as brotli's — tested, reloaded and recorded as above — and installs nothing;
-  the `--apply` after the sites then installs what the bundle carries, if that
+  --disable-unfit`, before the Nginx sites are touched. It installs nothing,
+  and takes out — tested, reloaded and recorded as above — only:
+  - modules that do not fit the nginx installed now;
+  - any brotli file that is not exactly what `--apply` writes (edited by hand,
+    or left by a run that stopped short). No refusal is recorded for these: the
+    `--apply` after the sites writes every file again and tests it then;
+  - files exactly as `--apply` writes them that `nginx -t`, run there with the
+    nginx installed now, refuses as brotli's. That is recorded as a refusal on
+    that nginx package, as above.
+
+  The `--apply` after the sites then installs what the bundle carries, if that
   fits. A failure that names something else leaves brotli where it is. If
   `nginx -t` still fails with brotli out, the failure is not brotli's and may
   be a site the next step repairs: brotli stays out, nothing is reloaded or
