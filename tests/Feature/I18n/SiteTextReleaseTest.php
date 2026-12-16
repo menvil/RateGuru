@@ -6,6 +6,7 @@ use App\Actions\Translations\RevertSiteTextSuggestionAction;
 use App\Actions\Translations\SettleSiteTextSuggestionsAction;
 use App\Enums\SiteTextSuggestionKind;
 use App\Enums\SiteTextSuggestionStatus;
+use App\Filament\Pages\SiteTextSuggestionsPage;
 use App\Models\SiteTextBatch;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
@@ -15,6 +16,7 @@ use App\Support\Translations\SiteTextBatchFile;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Livewire\Livewire;
 
 /**
  * After a release: an accepted change the running release reads is marked as
@@ -271,4 +273,18 @@ it('leaves accepted a translation the release reads over English other than the 
 
     expect(app(SettleSiteTextSuggestionsAction::class)->handle())->toBe(0)
         ->and($made->fresh()->status)->toBe(SiteTextSuggestionStatus::Accepted);
+});
+
+it('lets an acceptance the release reads over English changed since come back for review, and says so', function () {
+    $admin = User::factory()->admin()->create();
+    $made = acceptedOn('ui.nav.hot', 'bg', 'Горещи', trans('ui.nav.hot', [], 'bg'), ['english' => 'Hot, as it read then']);
+
+    app(SettleSiteTextSuggestionsAction::class)->handle();
+    $this->actingAs($admin);
+
+    expect(collect(Livewire::test(SiteTextSuggestionsPage::class, ['tab' => 'accepted'])->viewData('rows'))->keyBy('id')[$made->id]['release'])->toBe('english');
+
+    app(DecideSiteTextSuggestionAction::class)->reopen($admin, $made->id);
+
+    expect($made->fresh()->status)->toBe(SiteTextSuggestionStatus::Open);
 });

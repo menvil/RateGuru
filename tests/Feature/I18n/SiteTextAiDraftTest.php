@@ -7,6 +7,7 @@ use App\Models\ProjectSettings;
 use App\Models\SiteTextSuggestion;
 use App\Models\TranslationAiProviderCall;
 use App\Models\User;
+use App\Support\Locale\PluralForms;
 use App\Support\TranslationEngine\Data\TranslationBatchRequest;
 use App\Support\TranslationEngine\Data\TranslationItem;
 use App\Support\TranslationEngine\Data\TranslationProviderResponse;
@@ -232,4 +233,15 @@ it('sends an AI draft as the translator\'s suggestion, its forms in the language
 
     expect(SiteTextSuggestion::query()->where('kind', 'translation')->sole()->only(['proposed', 'from_ai']))->toBe(['proposed' => implode('|', $forms), 'from_ai' => true])
         ->and(SiteTextSuggestion::query()->where('kind', 'english')->sole()->from_ai)->toBeFalse();
+});
+
+it('names a draft\'s forms from the draft itself, a form written for an exact number named for it', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider(['{2} :count голоси', ':count голоси', ':count голосів']));
+
+    $draft = draftSiteText('ui.voting.votes_count', 'uk');
+
+    // 2 reads the first form, written for it, with 1, 21…; the second is named from 3 on.
+    expect($draft->names)->toBe(app(PluralForms::class)->names('uk', implode('|', $draft->forms)))
+        ->and(explode(', ', rtrim($draft->names[0], '…')))->toContain('2')
+        ->and(explode(', ', rtrim($draft->names[1], '…')))->not->toContain('2');
 });

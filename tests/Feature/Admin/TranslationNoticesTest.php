@@ -281,3 +281,34 @@ it('writes no notice to an account closed between the decision and the notice', 
 
     expect(DatabaseNotification::query()->count())->toBe(0);
 });
+
+it('leaves a Translation notice unread when the site\'s bell is asked to read it', function () {
+    $translator = User::factory()->translator()->create();
+    $translator->notify(new SiteTextReviewNotice(SiteTextSuggestion::factory()->create(['author_id' => $translator->id]), SiteTextReviewNotice::REJECTED));
+    $this->actingAs($translator);
+
+    Livewire::test(NotificationBell::class)->call('markAsRead', $translator->notifications()->sole()->id);
+
+    expect($translator->unreadNotifications()->count())->toBe(1);
+});
+
+it('tells of a replacement only while the change that replaced it is still the one that closed it', function () {
+    $translator = User::factory()->translator()->create();
+    $admin = User::factory()->admin()->create();
+    $line = ['key' => 'ui.nav.hot', 'locale' => 'bg'];
+    $by = SiteTextSuggestion::factory()->create([...$line, 'status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Горещи', 'decided_by' => $admin->id, 'decided_at' => now()]);
+    $other = SiteTextSuggestion::factory()->create([...$line, 'status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Нови', 'decided_by' => $admin->id, 'decided_at' => now()]);
+    $replaced = SiteTextSuggestion::factory()->create([...$line, 'author_id' => $translator->id, 'status' => SiteTextSuggestionStatus::Superseded, 'superseded_by' => $by->id, 'accepted' => 'Актуални', 'decided_by' => $admin->id, 'decided_at' => now(), 'closed_at' => now()]);
+
+    DB::transaction(function () use ($replaced, $admin, $by, $other): void {
+        app(SiteTextReviewNotifier::class)->tell($replaced, SiteTextReviewNotice::REPLACED, $admin->id, $by);
+        // Undone and closed by another change before the notice was written.
+        SiteTextSuggestion::query()->whereKey($replaced->id)->update(['superseded_by' => $other->id]);
+    });
+
+    expect($translator->notifications()->count())->toBe(0);
+
+    app(SiteTextReviewNotifier::class)->tell($replaced->fresh(), SiteTextReviewNotice::REPLACED, $admin->id, $other);
+
+    expect($translator->notifications()->count())->toBe(1);
+});

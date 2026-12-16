@@ -20,6 +20,8 @@ use App\Support\Translations\SiteTextTranslationRequestFactory;
 use App\Support\Translations\Telemetry\TranslationAiCallRecorder;
 use App\Support\Translations\Telemetry\TranslationAiConsumer;
 use App\Support\Translations\TranslationCatalogInspector;
+use Illuminate\Contracts\Cache\LockTimeoutException;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -85,7 +87,15 @@ final class DraftSiteTextTranslationAction
 
         // Taken before the engine is asked, in one step: two drafts asked at once cannot both pass on the
         // same count. One over the limit counts too, and is refused.
-        if (RateLimiter::hit($limit, 60) > self::PER_MINUTE) {
+        // The count read and written under a lock: a cache store whose increment is not atomic (the file
+        // store) gives each of two drafts asked at once its own count too.
+        try {
+            $hits = Cache::lock("{$limit}:counting", 5)->block(5, fn (): int => RateLimiter::hit($limit, 60));
+        } catch (LockTimeoutException) {
+            $hits = self::PER_MINUTE + 1;
+        }
+
+        if ($hits > self::PER_MINUTE) {
             throw CannotSuggestSiteTextChangeException::becauseTheAiFailed('Too many drafts asked for in a minute. Wait a moment, then ask again.');
         }
 
@@ -123,7 +133,8 @@ final class DraftSiteTextTranslationAction
         }
 
         $call = $this->callFor($result->calls, $request->itemIds()[0]);
-        $names = count($forms) > 1 ? $this->plurals->names($locale, implode('|', array_fill(0, count($forms), 'x'))) : [];
+        // Named from the draft itself: a form written for an exact number ("{2} …") is named for that number.
+        $names = count($forms) > 1 ? $this->plurals->names($locale, implode('|', $forms)) : [];
 
         return new SiteTextAiDraft($locale, $forms, $names, $call->provider ?? '', $call->model ?? '');
     }

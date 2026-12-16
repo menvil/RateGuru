@@ -77,7 +77,7 @@ final class RevertSiteTextSuggestionAction
             $text = $this->catalog->find($live->key, $english ? (string) array_key_first(TranslationCenterPage::targets()) : $live->locale);
 
             // Still read as the change left it — and, for a translation, still translating the English it did.
-            if ($text === null || $live->releaseState($text) !== 'live' || (! $english && $live->english !== null && $text->english !== $live->english)) {
+            if ($text === null || ! $live->isOnTheSiteAsReviewed($text)) {
                 throw CannotSuggestSiteTextChangeException::becauseItChanged();
             }
 

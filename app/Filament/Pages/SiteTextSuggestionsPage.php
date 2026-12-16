@@ -445,13 +445,15 @@ final class SiteTextSuggestionsPage extends Page
             // Open, but a release changed the line since: accepting it closes it instead.
             'outdated' => $suggestion->status === SiteTextSuggestionStatus::Open && $suggestion->isOutdatedFor($text),
             // Accepted: whether the running release reads it yet, still reads what it read, or something else.
-            'release' => $suggestion->status === SiteTextSuggestionStatus::Accepted ? $suggestion->releaseState($text) : null,
+            // "english": the release reads it, over English changed since it was accepted — not on the site as reviewed.
+            'release' => $suggestion->status === SiteTextSuggestionStatus::Accepted
+                ? ($suggestion->releaseState($text) === 'live' && ! $suggestion->isOnTheSiteAsReviewed($text) ? 'english' : $suggestion->releaseState($text))
+                : null,
             'reads' => $text === null ? null : ($english ? $text->english : $text->translation),
             'lineGone' => $text === null,
             // On the site, still read as it left the line, not one that added it, and nothing else waiting for
             // the line: Revert can take it back. The Action asks again, for a change sent meanwhile.
-            'revertable' => $suggestion->status === SiteTextSuggestionStatus::Live && $suggestion->current !== '' && $suggestion->releaseState($text) === 'live'
-                && ($english || $suggestion->english === null || $text?->english === $suggestion->english)
+            'revertable' => $suggestion->status === SiteTextSuggestionStatus::Live && $suggestion->current !== '' && $suggestion->isOnTheSiteAsReviewed($text)
                 && ! in_array(SiteTextSuggestionsQuery::line($suggestion), $busy, true),
             'siteTextsUrl' => $english ? null : SiteTextsPage::getUrl(['locale' => $suggestion->locale, 'key' => $suggestion->key]),
         ];

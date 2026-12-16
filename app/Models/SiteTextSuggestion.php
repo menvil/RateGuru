@@ -82,6 +82,17 @@ class SiteTextSuggestion extends Model
     }
 
     /**
+     * Whether the release reads the change as it was reviewed: the accepted
+     * text, and — for a translation — over the English it was made from. What
+     * settling, Undo accept, Revert and the page all go by.
+     */
+    public function isOnTheSiteAsReviewed(?SiteText $text): bool
+    {
+        return $this->releaseState($text) === 'live'
+            && ($this->kind === SiteTextSuggestionKind::English || $this->english === null || $text?->english === $this->english);
+    }
+
+    /**
      * Where an accepted change stands against the release the site runs:
      * "live" once the line reads it, "waiting" while the line reads what it
      * read when it was suggested, "changed" when a release made it something

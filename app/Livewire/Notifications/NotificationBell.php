@@ -84,9 +84,11 @@ final class NotificationBell extends Component
             return;
         }
 
+        // Only what this bell shows: a Translation notice is read in the admin panel, never here.
         $notification = auth()->user()
             ->notifications()
             ->whereKey($notificationId)
+            ->where('type', '!=', SiteTextReviewNotice::class)
             ->first();
 
         if ($notification === null) {

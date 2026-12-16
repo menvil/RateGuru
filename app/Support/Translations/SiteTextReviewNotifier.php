@@ -30,14 +30,17 @@ final class SiteTextReviewNotifier
         SiteTextReviewNotice::REVERTED => SiteTextSuggestionStatus::Live,
     ];
 
-    /** $reverse: for REVERTED, the change back, which has to stand too. */
-    public function tell(SiteTextSuggestion $suggestion, string $event, ?int $actorId = null, ?SiteTextSuggestion $reverse = null): void
+    /**
+     * $by: the other change the notice is about, which has to stand too — for
+     * REVERTED the change back, for REPLACED the change accepted over this one.
+     */
+    public function tell(SiteTextSuggestion $suggestion, string $event, ?int $actorId = null, ?SiteTextSuggestion $by = null): void
     {
-        // The decision told of, as it is now: one undone and made again meanwhile is another decision, with its own notice.
+        // The decisions told of, as they are now: one undone and made again meanwhile is another decision, with its own notice.
         $decided = self::decision($suggestion);
-        $reversed = $reverse === null ? null : self::decision($reverse);
+        $byDecided = $by === null ? null : self::decision($by);
 
-        DB::afterCommit(function () use ($suggestion, $event, $actorId, $reverse, $decided, $reversed): void {
+        DB::afterCommit(function () use ($suggestion, $event, $actorId, $by, $decided, $byDecided): void {
             try {
                 $author = $suggestion->author_id === null || $suggestion->author_id === $actorId ? null : User::query()->find($suggestion->author_id);
 
@@ -48,7 +51,7 @@ final class SiteTextReviewNotifier
                 // Told only while it still stands, the suggestion locked as deciding locks it: an Undo accept
                 // made between the decision and this notice either waits for it and takes it back, or came
                 // first and the notice is not written.
-                DB::transaction(function () use ($suggestion, $event, $author, $reverse, $decided, $reversed): void {
+                DB::transaction(function () use ($suggestion, $event, $author, $by, $decided, $byDecided): void {
                     // The recipient first, locked as closing an account locks it, and asked again: one closed
                     // since it was read is never written to.
                     $author = User::query()->lockForUpdate()->find($author->id);
@@ -58,18 +61,22 @@ final class SiteTextReviewNotifier
                     }
 
                     $now = SiteTextSuggestion::query()->lockForUpdate()->find($suggestion->id);
-                    // A revert stands while its change back is accepted, or on the site.
-                    $back = $reverse === null ? null : SiteTextSuggestion::query()->lockForUpdate()->find($reverse->id);
-                    $backStands = $reverse === null
-                        || (in_array($back?->status, [SiteTextSuggestionStatus::Accepted, SiteTextSuggestionStatus::Live], true) && self::decision($back) === $reversed);
+                    // The other change stands while it is accepted, or on the site, as the very decision told of —
+                    // and, for a replacement, while it is still the one that closed this one.
+                    $other = $by === null ? null : SiteTextSuggestion::query()->lockForUpdate()->find($by->id);
+                    $otherStands = $by === null || (
+                        in_array($other?->status, [SiteTextSuggestionStatus::Accepted, SiteTextSuggestionStatus::Live], true)
+                        && self::decision($other) === $byDecided
+                        && ($event !== SiteTextReviewNotice::REPLACED || $now?->superseded_by === $other->id)
+                    );
 
-                    if ($now === null || $now->status !== self::STANDS[$event] || self::decision($now) !== $decided || ! $backStands) {
+                    if ($now === null || $now->status !== self::STANDS[$event] || self::decision($now) !== $decided || ! $otherStands) {
                         return;
                     }
 
                     // Once a decision: an acceptance undone and made again the same, within the same second, is
                     // told of once though both callbacks find it standing.
-                    $stamp = sha1((string) $decided."\0".(string) $reversed);
+                    $stamp = sha1((string) $decided."\0".(string) $byDecided);
                     $told = $author->notifications()
                         ->where('type', SiteTextReviewNotice::class)
                         ->where('data->suggestion_id', $now->id)
@@ -78,7 +85,7 @@ final class SiteTextReviewNotifier
                         ->exists();
 
                     if (! $told) {
-                        $author->notify(new SiteTextReviewNotice($now, $event, $back?->id, $stamp));
+                        $author->notify(new SiteTextReviewNotice($now, $event, $event === SiteTextReviewNotice::REVERTED ? $other?->id : null, $stamp));
                     }
                 });
             } catch (Throwable $exception) {

@@ -84,8 +84,8 @@ final class DecideSiteTextSuggestionAction
 
             // An acceptance its author was told of is no longer one: they are told it was replaced. A change back
             // replaced puts nothing back, so the revert it told of is taken back too.
-            $others->where('status', SiteTextSuggestionStatus::Accepted)->each(function (SiteTextSuggestion $other) use ($actor): void {
-                $this->notifier->tell($other, SiteTextReviewNotice::REPLACED, $actor->id);
+            $others->where('status', SiteTextSuggestionStatus::Accepted)->each(function (SiteTextSuggestion $other) use ($actor, $suggestion): void {
+                $this->notifier->tell($other, SiteTextReviewNotice::REPLACED, $actor->id, $suggestion);
                 $this->notifier->retractRevertBy($other);
             });
 
@@ -152,10 +152,11 @@ final class DecideSiteTextSuggestionAction
                 throw CannotSuggestSiteTextChangeException::becauseItIsInABatch($suggestion->batch_id);
             }
 
-            // A release brought it before the hourly settling said so: it is reverted, not taken back.
+            // A release brought it, as reviewed, before the hourly settling said so: it is reverted, not taken
+            // back. One the release reads over English changed since was never settled, and comes back for review.
             $english = $suggestion->kind === SiteTextSuggestionKind::English;
 
-            if ($suggestion->releaseState($this->catalog->find($suggestion->key, $english ? $this->anyTarget() : $suggestion->locale)) === 'live') {
+            if ($suggestion->isOnTheSiteAsReviewed($this->catalog->find($suggestion->key, $english ? $this->anyTarget() : $suggestion->locale))) {
                 throw CannotSuggestSiteTextChangeException::becauseItIsOnTheSiteAlready();
             }
 

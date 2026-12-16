@@ -113,6 +113,8 @@
             <span class="rg-admin-table__meta">Accepted by {{ $row['decider'] ?? 'an administrator' }} · {{ $row['decidedWhen'] }}</span>
             @if ($row['release'] === 'live')
                 <x-admin.ui.badge tone="success">On the site</x-admin.ui.badge>
+            @elseif ($row['release'] === 'english')
+                <x-admin.ui.inline-notice tone="warning">The release reads it, but its English changed since it was accepted, so it is not counted as on the site. Undo accept to look at it again against the English now.</x-admin.ui.inline-notice>
             @elseif ($row['release'] === 'changed')
                 <x-admin.ui.inline-notice tone="warning">A release made this line something else since: {{ $row['lineGone'] ? 'the release has no such line any more' : ($row['reads'] === null ? 'the language lacks it now' : 'it reads “'.str_replace('|', ' | ', $row['reads']).'”') }}. A batch applies a change only to the text it was accepted on, so this one will not be applied: take it back, and suggest it again if it is still wanted.</x-admin.ui.inline-notice>
             @else
