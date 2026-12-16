@@ -51,16 +51,32 @@ window.rgAskEmailStep = async function (form, email, messages) {
     return { step: body.step, providers: Array.isArray(body.providers) ? body.providers : [] };
 };
 
-// Focuses a field once it is on screen: a step shown by x-show may take a frame or two to be.
-window.rgFocusWhenShown = function (field, attemptsLeft = 10) {
-    if (! field) {
+// How often, and how long, a field that is not on screen yet is looked for again: a step shown by x-show takes a frame
+// or two, and a busy phone many more — about a second in all.
+const FOCUS_RETRY_MS = 30;
+const FOCUS_ATTEMPTS = 33;
+
+// Whether the focus is in a field someone types in — not a button, a box or a link — inside this container, and on
+// screen: the field of the step just left, hidden now, may hold the focus a moment longer.
+const typingIn = (container) => {
+    const active = document.activeElement;
+
+    return !! active && container.contains(active) && active.getClientRects().length > 0
+        && active.matches('textarea, select, [contenteditable="true"], input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="image"])');
+};
+
+// Focuses a field once it is on screen. It only ever moves the focus INTO the field's form, never around inside it:
+// once the person is in any field of the form — they tapped one while the step was still showing, or a password
+// manager filled one — the focus is theirs, as taking it back would send what they type next into this field.
+window.rgFocusWhenShown = function (field, attemptsLeft = FOCUS_ATTEMPTS) {
+    if (! field || field === document.activeElement || typingIn(field.closest('form') ?? field.parentElement ?? document.body)) {
         return;
     }
 
     if (field.getClientRects().length > 0) {
         field.focus();
     } else if (attemptsLeft > 0) {
-        window.setTimeout(() => window.rgFocusWhenShown(field, attemptsLeft - 1), 30);
+        window.setTimeout(() => window.rgFocusWhenShown(field, attemptsLeft - 1), FOCUS_RETRY_MS);
     }
 };
 
@@ -143,14 +159,14 @@ window.rgEmailFirst = function ({ step = 'email', email = '', page = false, mess
                 }
 
                 if (! drawn || this.$root.getClientRects().length > 0) {
-                    this.focus(drawn ? 0 : 10);
+                    this.focus(drawn ? 0 : FOCUS_ATTEMPTS);
                 }
             });
         },
 
         // The first field of the step on screen, unless the person is already in one of its fields. The step may
-        // take a frame or two to show, so it is looked for again, for a moment, until it is there.
-        focus(attemptsLeft = 10) {
+        // take a frame or two to show, many more on a busy phone, so it is looked for again, for about a second.
+        focus(attemptsLeft = FOCUS_ATTEMPTS) {
             const step = this.$root.querySelector(`[data-email-first-panel="${this.step}"]`);
             const field = step?.querySelector('[data-auth-initial-focus]');
 
@@ -161,7 +177,7 @@ window.rgEmailFirst = function ({ step = 'email', email = '', page = false, mess
             if (field.getClientRects().length > 0) {
                 field.focus();
             } else if (attemptsLeft > 0) {
-                window.setTimeout(() => this.focus(attemptsLeft - 1), 30);
+                window.setTimeout(() => this.focus(attemptsLeft - 1), FOCUS_RETRY_MS);
             }
         },
 
