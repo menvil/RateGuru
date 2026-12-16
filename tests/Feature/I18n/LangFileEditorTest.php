@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\Translations\LangFileEditor;
+use Illuminate\Support\Arr;
 
 /**
  * One line of a lang/ catalog file read and changed by its path in the file,
@@ -206,4 +207,33 @@ it('writes a number past PHP\'s integers as a quoted key, so the line is the one
 
     expect(require $path)->toBe(['nav' => ['hot' => 'Hot', '9223372036854775808' => 'Big', 7 => 'Seven']])
         ->and(file_get_contents($path))->toContain("'9223372036854775808' => 'Big'")->toContain('7 => \'Seven\'');
+});
+
+it('finds the comma after a comment, adding a line after one and taking one out before one', function () {
+    $path = langFileScratch("<?php\n\nreturn [\n    'hot' => 'Hot' /* the menu's */,\n];\n");
+
+    (new LangFileEditor)->write($path, 'new', 'New');
+
+    expect(require $path)->toBe(['hot' => 'Hot', 'new' => 'New']);
+
+    (new LangFileEditor)->remove($path, 'hot');
+
+    expect(require $path)->toBe(['new' => 'New'])
+        ->and(file_get_contents($path))->toContain("/* the menu's */");
+});
+
+it('reads, changes and takes out a line written whole with its dots, as the translator reads it', function () {
+    $path = langFileScratch("<?php\n\nreturn [\n    'nav.hot' => 'Old',\n    'nav' => [\n        'hot' => 'Nested',\n        'new' => 'New',\n    ],\n];\n");
+
+    expect((new LangFileEditor)->read($path, 'nav.hot'))->toBe(Arr::get(require $path, 'nav.hot'))->toBe('Old');
+
+    (new LangFileEditor)->write($path, 'nav.hot', 'Changed', true, 'Old');
+
+    expect(require $path)->toBe(['nav.hot' => 'Changed', 'nav' => ['hot' => 'Nested', 'new' => 'New']]);
+
+    // Taken out, the line reads nothing: the definition under it goes too, and its group stays for the other line.
+    (new LangFileEditor)->remove($path, 'nav.hot', true, 'Changed');
+
+    expect(Arr::get(require $path, 'nav.hot'))->toBeNull()
+        ->and(require $path)->toBe(['nav' => ['new' => 'New']]);
 });

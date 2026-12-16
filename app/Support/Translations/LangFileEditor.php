@@ -50,7 +50,7 @@ final class LangFileEditor
             return null;
         }
 
-        $item = $this->find($this->catalog((string) file_get_contents($path), $path), explode('.', $line));
+        $item = $this->locate($this->catalog((string) file_get_contents($path), $path), explode('.', $line));
 
         if ($item === null) {
             return null;
@@ -79,7 +79,7 @@ final class LangFileEditor
         $code = $original ?? "<?php\n\nreturn [\n];\n";
         $root = $this->catalog($code, $path);
         $keys = explode('.', $line);
-        $item = $this->find($root, $keys);
+        $item = $this->locate($root, $keys);
 
         if ($item !== null && ! $item->value instanceof String_) {
             throw new RuntimeException("{$path}: {$line} is not a plain string.");
@@ -139,30 +139,32 @@ final class LangFileEditor
         $original = (string) file_get_contents($path);
         $code = $original;
         $keys = explode('.', $line);
-        $found = $this->find($this->catalog($code, $path), $keys);
+        $found = $this->locate($this->catalog($code, $path), $keys);
 
         if ($found !== null && ! $found->value instanceof String_) {
             throw new RuntimeException("{$path}: {$line} is not a plain string.");
         }
 
         self::stillReads($path, $line, $found, $while);
+        $nested = false;
 
-        while (($item = $this->find($this->catalog($code, $path), $keys)) !== null) {
+        // Every definition the translator would read in turn goes — a key written twice, or written whole with
+        // its dots over the same path group by group — or the next would read once this one is gone.
+        while (($item = $this->locate($this->catalog($code, $path), $keys)) !== null) {
+            $whole = ($item->key instanceof String_ || $item->key instanceof Int_) && (string) $item->key->value === implode('.', $keys);
+            $nested = $nested || count($keys) === 1 || ! $whole;
             $code = $this->cut($code, $item);
+        }
 
-            // A key written twice: each definition goes, or the one before would read again.
-            while (($shadowed = $this->find($this->catalog($code, $path), $keys)) !== null) {
-                $code = $this->cut($code, $shadowed);
-            }
-
-            array_pop($keys);
-
-            // The group it was in, when that is left with nothing, goes too; the file's own array stays.
-            $parent = $keys === [] ? null : $this->find($this->catalog($code, $path), $keys);
+        // The groups the line was in, each left with nothing, go too; the file's own array stays.
+        for ($parents = array_slice($keys, 0, -1); $nested && $parents !== []; array_pop($parents)) {
+            $parent = $this->find($this->catalog($code, $path), $parents);
 
             if (! $parent?->value instanceof Array_ || $parent->value->items !== []) {
                 break;
             }
+
+            $code = $this->cut($code, $parent);
         }
 
         $this->save($path, $code, $save, $original);
@@ -183,8 +185,15 @@ final class LangFileEditor
     {
         $start = $item->getStartFilePos();
         $end = $item->getEndFilePos() + 1;
-        $end += strspn($code, ' ', $end);
-        $end += ($code[$end] ?? '') === ',' ? 1 : 0;
+        $comma = self::commaAfter($code, $end);
+
+        // A comment between the item and its comma stays where it is; the comma goes with the item.
+        if ($comma !== null && trim(substr($code, $end, $comma - $end)) !== '') {
+            $code = substr($code, 0, $comma).substr($code, $comma + 1);
+            $comma = null;
+        }
+
+        $end = $comma === null ? $end : $comma + 1;
         $lineStart = strrpos(substr($code, 0, $start), "\n");
         $lineStart = $lineStart === false ? 0 : $lineStart + 1;
 
@@ -207,6 +216,31 @@ final class LangFileEditor
         }
 
         throw new RuntimeException("{$path} does not return an array of lines.");
+    }
+
+    /**
+     * The item the translator reads for a line: a key written whole with its
+     * dots ("nav.hot" => …) first, as Arr::get() looks, then the line group by
+     * group (find()).
+     *
+     * @param  list<string>  $keys
+     */
+    private function locate(Array_ $root, array $keys): ?ArrayItem
+    {
+        if (count($keys) > 1 && ($whole = $this->find($root, [implode('.', $keys)])) !== null) {
+            return $whole;
+        }
+
+        return $this->find($root, $keys);
+    }
+
+    /** Where the comma after $offset is — past spaces, line breaks and comments — or null when anything else comes first. */
+    private static function commaAfter(string $code, int $offset): ?int
+    {
+        preg_match('~\G(?:\s+|/\*.*?\*/|(?://|#)[^\n]*)*~s', $code, $skipped, 0, $offset);
+        $at = $offset + strlen($skipped[0] ?? '');
+
+        return ($code[$at] ?? '') === ',' ? $at : null;
     }
 
     /**
@@ -288,7 +322,7 @@ final class LangFileEditor
 
         if ($lastItem instanceof ArrayItem) {
             $after = $lastItem->getEndFilePos() + 1;
-            $hasComma = preg_match('/\G\s*,/', $code, $comma, 0, $after) === 1;
+            $hasComma = self::commaAfter($code, $after) !== null;
             $code = $hasComma ? $code : $this->splice($code, $after, $after - 1, ',');
             $close += $hasComma ? 0 : 1;
         }

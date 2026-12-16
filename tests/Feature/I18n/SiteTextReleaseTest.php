@@ -226,3 +226,21 @@ it('takes back the notice of a revert when another change replaces the change ba
     expect($back->fresh()->status)->toBe(SiteTextSuggestionStatus::Superseded)
         ->and($translator->notifications()->where('data->event', SiteTextReviewNotice::REVERTED)->count())->toBe(0);
 });
+
+it('takes back what was told of the changes an undone acceptance had replaced, as they wait again', function () {
+    $admin = User::factory()->admin()->create();
+    $translator = User::factory()->translator()->create();
+    $first = SiteTextSuggestion::factory()->create(['key' => 'ui.nav.hot', 'locale' => 'bg', 'author_id' => $translator->id, 'current' => trans('ui.nav.hot', [], 'bg'), 'english' => trans('ui.nav.hot', [], 'en'), 'proposed' => 'Актуални']);
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, $first->id);
+
+    // Sent after the first was accepted, and accepted over it.
+    $second = SiteTextSuggestion::factory()->create(['key' => 'ui.nav.hot', 'locale' => 'bg', 'current' => trans('ui.nav.hot', [], 'bg'), 'english' => trans('ui.nav.hot', [], 'en'), 'proposed' => 'Горещи']);
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, $second->id);
+
+    expect($translator->notifications()->pluck('data')->pluck('event')->sort()->values()->all())->toBe(['accepted', 'replaced']);
+
+    app(DecideSiteTextSuggestionAction::class)->reopen($admin, $second->id);
+
+    expect($first->fresh()->status)->toBe(SiteTextSuggestionStatus::Open)
+        ->and($translator->notifications()->count())->toBe(0);
+});

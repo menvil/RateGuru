@@ -162,9 +162,19 @@ final class DecideSiteTextSuggestionAction
             $this->notifier->retractRevertBy($suggestion);
 
             // Those its acceptance closed wait again, undecided — an acceptance of their own, edited, forgotten too.
-            SiteTextSuggestion::query()
+            $restored = SiteTextSuggestion::query()
                 ->where('superseded_by', $suggestion->id)
                 ->where('status', SiteTextSuggestionStatus::Superseded)
+                ->get();
+
+            // What their authors were told of them — accepted, then replaced — is no longer so: they wait again.
+            $restored->each(function (SiteTextSuggestion $peer): void {
+                $this->notifier->retract($peer, SiteTextReviewNotice::ACCEPTED);
+                $this->notifier->retract($peer, SiteTextReviewNotice::REPLACED);
+            });
+
+            SiteTextSuggestion::query()
+                ->whereKey($restored->modelKeys())
                 ->update(['status' => SiteTextSuggestionStatus::Open, 'reason' => null, 'superseded_by' => null, 'closed_at' => null, 'accepted' => null, 'decided_by' => null, 'decided_at' => null]);
 
             $this->oneWaitingPerAuthor($suggestion);

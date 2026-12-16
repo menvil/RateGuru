@@ -16,6 +16,7 @@ use App\Models\User;
 use App\Notifications\PostApprovedNotification;
 use App\Notifications\SiteTextReviewNotice;
 use App\Support\Translations\SiteTextReviewNotifier;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -188,23 +189,52 @@ it('opens nothing for someone who does not translate', function () {
     Livewire::test(TranslationNotices::class)->call('openNotices')->assertSet('open', false);
 });
 
-it('reads as many notices as the list shows, the older ones left for the next opening', function () {
+it('reads the newest notices the list shows, in one order when they came at the same moment, and the rest on the next opening', function () {
     $translator = User::factory()->translator()->create();
-    $admin = User::factory()->admin()->create();
+    $suggestion = SiteTextSuggestion::factory()->create(['author_id' => $translator->id]);
+    $ids = array_map(fn (int $n): string => sprintf('00000000-0000-4000-8000-%012d', $n), range(1, 21));
 
-    foreach (range(1, 21) as $n) {
-        $translator->notify(new SiteTextReviewNotice(SiteTextSuggestion::factory()->create(['author_id' => $translator->id]), SiteTextReviewNotice::REJECTED));
+    foreach ($ids as $id) {
+        $translator->notifications()->create(['id' => $id, 'type' => SiteTextReviewNotice::class, 'data' => (new SiteTextReviewNotice($suggestion, SiteTextReviewNotice::REJECTED))->toArray($translator)]);
     }
 
+    // All at the same moment: the order is the ids', newest first.
+    DatabaseNotification::query()->update(['created_at' => now()->subMinute(), 'updated_at' => now()->subMinute()]);
     $this->actingAs($translator);
-    Livewire::test(TranslationNotices::class)->call('openNotices');
 
-    expect($translator->unreadNotifications()->count())->toBe(1);
+    $first = Livewire::test(TranslationNotices::class)->call('openNotices');
+
+    expect($first->get('justRead'))->toBe(array_reverse(array_slice($ids, 1)))
+        ->and(array_column($first->viewData('notices'), 'id'))->toBe(array_reverse(array_slice($ids, 1)))
+        ->and($translator->unreadNotifications()->pluck('id')->all())->toBe([$ids[0]]);
 
     $again = Livewire::test(TranslationNotices::class)->call('openNotices');
 
-    expect($translator->unreadNotifications()->count())->toBe(0)
-        ->and(substr_count($again->html(), 'rg-admin-translation-notices__item--unread'))->toBe(1);
+    // The one left first, as read now; then the newest others, as many as the list shows.
+    expect($again->get('justRead'))->toBe([$ids[0]])
+        ->and(array_column($again->viewData('notices'), 'id'))->toBe([$ids[0], ...array_reverse(array_slice($ids, 2))])
+        ->and($translator->unreadNotifications()->count())->toBe(0);
+});
+
+it('asks a translator\'s unread count once a render, and an administrator without notices only whether there is one', function () {
+    $notices = function (): array {
+        DB::flushQueryLog();
+        Livewire::test(TranslationNotices::class);
+
+        return collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query): bool => preg_match('/from [`"]notifications[`"]/', $query) === 1)->values()->all();
+    };
+    DB::enableQueryLog();
+
+    $this->actingAs(User::factory()->translator()->create());
+    $translator = $notices();
+
+    $this->actingAs(User::factory()->admin()->create());
+    $admin = $notices();
+
+    expect($translator)->toHaveCount(1)
+        ->and($translator[0])->toContain('count(*)')
+        ->and($admin)->toHaveCount(1)
+        ->and($admin[0])->toContain('exists');
 });
 
 it('tells of a decision only while it is the one made: undone and made again otherwise meanwhile, the old notice is not written', function () {
