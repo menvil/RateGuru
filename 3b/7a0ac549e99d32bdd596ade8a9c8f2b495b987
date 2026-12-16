@@ -1,0 +1,21 @@
+tests/Browser/ResponsiveMediaBrowserTest.php
+  s_4b9dc6ab6b25d3::t_bdde011e5e8a17 87-88
+  s_4b9dc6ab6b25d3::t_e72eaff9db7e57 103-111
+  s_4b9dc6ab6b25d3::t_87a2e3463c1a6f 82-86,90,102,112-120,149-151,171,193-194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3b7a0ac549e99d32bdd596ade8a9c8f2b495b987",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
