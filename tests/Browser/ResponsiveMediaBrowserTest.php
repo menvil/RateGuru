@@ -89,26 +89,15 @@ function drawnAgainstItsSlot(mixed $page, string $selector): array
 {
     $visible = "[...document.querySelectorAll('{$selector}')].find((img) => img.offsetParent !== null)";
     $page->script("{$visible}?.scrollIntoView({block: 'center'})");
-    $deadline = microtime(true) + 5.0;
 
-    do {
-        $measured = $page->script(<<<JS
-            (() => {
-                const img = {$visible};
-                return img && img.complete && img.naturalWidth > 0
-                    ? { drawn: img.getBoundingClientRect().width, slot: img.naturalWidth }
-                    : null;
-            })()
-        JS);
+    waitForScript($page, "(() => { const img = {$visible}; return !! (img && img.complete && img.naturalWidth > 0); })()", true, 5.0);
 
-        if ($measured === null) {
-            browserTestPause(0.05);
-        }
-    } while ($measured === null && microtime(true) < $deadline);
-
-    expect($measured)->not->toBeNull();
-
-    return $measured;
+    return $page->script(<<<JS
+        (() => {
+            const img = {$visible};
+            return { drawn: img.getBoundingClientRect().width, slot: img.naturalWidth };
+        })()
+    JS);
 }
 
 it('asks for a file as wide as the picture is drawn, never narrower, in the feed, the drawer and on its page', function (int $width, int $height) {
