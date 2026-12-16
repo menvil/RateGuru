@@ -176,3 +176,17 @@ it('refuses a catalog that spreads another array in on the way to the line, whic
     expect(fn () => (new LangFileEditor)->read($path, 'nav.hot'))->toThrow(RuntimeException::class, 'An array spread')
         ->and(fn () => (new LangFileEditor)->write($path, 'nav.hot', 'New'))->toThrow(RuntimeException::class, 'An array spread');
 });
+
+it('changes a line only while it reads what was compared, in the copy it changes', function () {
+    $path = langFileScratch("<?php\n\nreturn [\n    'nav' => [\n        'hot' => 'Hot',\n    ],\n];\n");
+    $before = file_get_contents($path);
+
+    expect(fn () => (new LangFileEditor)->write($path, 'nav.hot', 'New', true, 'Old'))->toThrow(RuntimeException::class, 'changed since it was read')
+        ->and(fn () => (new LangFileEditor)->remove($path, 'nav.hot', true, 'Old'))->toThrow(RuntimeException::class, 'changed since it was read')
+        ->and(file_get_contents($path))->toBe($before);
+
+    (new LangFileEditor)->write($path, 'nav.hot', 'New', true, 'Hot');
+    (new LangFileEditor)->write($path, 'nav.new', 'Fresh', true, '');
+
+    expect(require $path)->toBe(['nav' => ['hot' => 'New', 'new' => 'Fresh']]);
+});

@@ -82,8 +82,12 @@ final class DecideSiteTextSuggestionAction
 
             $others = $line->where('id', '!=', $suggestion->id);
 
-            // An acceptance its author was told of is no longer one: they are told it was replaced.
-            $others->where('status', SiteTextSuggestionStatus::Accepted)->each(fn (SiteTextSuggestion $other) => $this->notifier->tell($other, SiteTextReviewNotice::REPLACED, $actor->id));
+            // An acceptance its author was told of is no longer one: they are told it was replaced. A change back
+            // replaced puts nothing back, so the revert it told of is taken back too.
+            $others->where('status', SiteTextSuggestionStatus::Accepted)->each(function (SiteTextSuggestion $other) use ($actor): void {
+                $this->notifier->tell($other, SiteTextReviewNotice::REPLACED, $actor->id);
+                $this->notifier->retractRevertBy($other);
+            });
 
             // The line's others, locked above, closed in one write.
             SiteTextSuggestion::query()

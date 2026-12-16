@@ -92,7 +92,9 @@ class ApplySiteTextReviewsCommand extends Command
             }
 
             try {
-                $to === '' ? $editor->remove($path, $change['line'], ! $check) : $editor->write($path, $change['line'], $to, ! $check);
+                // Only while it still reads what was compared, checked in the copy that is changed and against
+                // the file as it is when written: another apply or edit meanwhile is reported, never lost.
+                $to === '' ? $editor->remove($path, $change['line'], ! $check, $from) : $editor->write($path, $change['line'], $to, ! $check, $from);
             } catch (Exception $exception) {
                 // A file that would not parse afterwards, a line where a group is wanted, a file not writable.
                 $counts['failed']++;

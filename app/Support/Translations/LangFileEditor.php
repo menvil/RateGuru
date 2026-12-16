@@ -60,18 +60,26 @@ final class LangFileEditor
         return $item->value->value;
     }
 
-    /** Makes the line read the text given, adding it — and the file — when it is not there. */
-    public function write(string $path, string $line, string $text, bool $save = true): void
+    /**
+     * Makes the line read the text given, adding it — and the file — when it
+     * is not there; with $while, only while it reads that ("" for not there),
+     * checked in the very copy of the file that is changed.
+     */
+    public function write(string $path, string $line, string $text, bool $save = true, ?string $while = null): void
     {
-        $code = is_file($path) ? (string) file_get_contents($path) : "<?php\n\nreturn [\n];\n";
+        $original = is_file($path) ? (string) file_get_contents($path) : null;
+        $code = $original ?? "<?php\n\nreturn [\n];\n";
         $root = $this->catalog($code, $path);
         $keys = explode('.', $line);
         $item = $this->find($root, $keys);
 
+        if ($item !== null && ! $item->value instanceof String_) {
+            throw new RuntimeException("{$path}: {$line} is not a plain string.");
+        }
+
+        self::stillReads($path, $line, $item, $while);
+
         if ($item !== null) {
-            if (! $item->value instanceof String_) {
-                throw new RuntimeException("{$path}: {$line} is not a plain string.");
-            }
 
             $double = $item->value->getAttribute('kind') === String_::KIND_DOUBLE_QUOTED;
             $code = $this->splice($code, $item->value->getStartFilePos(), $item->value->getEndFilePos(), self::literal($text, $double));
@@ -79,21 +87,30 @@ final class LangFileEditor
             $code = $this->add($code, $root, $keys, $text, $path);
         }
 
-        $this->save($path, $code, $save);
+        $this->save($path, $code, $save, $original);
     }
 
     /**
      * Takes the line out of the file, as if it had never been written — and
      * with it each group the line leaves empty; nothing when it is not there.
+     * With $while, only while the line reads that, as write() checks it.
      */
-    public function remove(string $path, string $line, bool $save = true): void
+    public function remove(string $path, string $line, bool $save = true, ?string $while = null): void
     {
         if (! is_file($path)) {
             return;
         }
 
-        $code = (string) file_get_contents($path);
+        $original = (string) file_get_contents($path);
+        $code = $original;
         $keys = explode('.', $line);
+        $found = $this->find($this->catalog($code, $path), $keys);
+
+        if ($found !== null && ! $found->value instanceof String_) {
+            throw new RuntimeException("{$path}: {$line} is not a plain string.");
+        }
+
+        self::stillReads($path, $line, $found, $while);
 
         while (($item = $this->find($this->catalog($code, $path), $keys)) !== null) {
             $code = $this->cut($code, $item);
@@ -113,7 +130,17 @@ final class LangFileEditor
             }
         }
 
-        $this->save($path, $code, $save);
+        $this->save($path, $code, $save, $original);
+    }
+
+    /** Refuses a change made over what the caller compared: the line reads something else by now. */
+    private static function stillReads(string $path, string $line, ?ArrayItem $item, ?string $while): void
+    {
+        $reads = $item?->value instanceof String_ ? $item->value->value : '';
+
+        if ($while !== null && $reads !== $while) {
+            throw new RuntimeException("{$path}: {$line} changed since it was read. Nothing written.");
+        }
     }
 
     /** The item's whole line when it has one to itself, its comma included; else just the item and its comma. */
@@ -310,8 +337,13 @@ final class LangFileEditor
         return '"'.$escaped.'"';
     }
 
-    /** Writes the file — when it is to be — only when what is written parses as a catalog. */
-    private function save(string $path, string $code, bool $save): void
+    /**
+     * Writes the file — when it is to be — only when what is written parses
+     * as a catalog, and only over the file as it was read ($original, null
+     * for none): one changed meanwhile, by another apply or anything else, is
+     * left as it is rather than lost under this change.
+     */
+    private function save(string $path, string $code, bool $save, ?string $original): void
     {
         $this->catalog($code, $path);
 
@@ -334,6 +366,14 @@ final class LangFileEditor
 
         if (is_file($path)) {
             @chmod($temporary, fileperms($path) & 0o777);
+        }
+
+        clearstatcache(true, $path);
+
+        if ((is_file($path) ? file_get_contents($path) : null) !== $original) {
+            @unlink($temporary);
+
+            throw new RuntimeException("{$path} changed while it was being edited. Nothing written: run it again.");
         }
 
         if (! rename($temporary, $path)) {

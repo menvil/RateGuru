@@ -211,3 +211,18 @@ it('takes back the notice of a revert when the change back is taken back before 
 
     expect($notice())->toBeNull();
 });
+
+it('takes back the notice of a revert when another change replaces the change back', function () {
+    $admin = User::factory()->admin()->create();
+    $translator = User::factory()->translator()->create();
+    $live = acceptedOn('ui.nav.hot', 'bg', 'Горещи', trans('ui.nav.hot', [], 'bg'), ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now(), 'author_id' => $translator->id]);
+    $back = app(RevertSiteTextSuggestionAction::class)->handle($admin, $live->id);
+    $other = SiteTextSuggestion::factory()->create(['key' => 'ui.nav.hot', 'locale' => 'bg', 'current' => trans('ui.nav.hot', [], 'bg'), 'english' => trans('ui.nav.hot', [], 'en'), 'proposed' => 'Актуални']);
+
+    expect($translator->notifications()->where('data->event', SiteTextReviewNotice::REVERTED)->count())->toBe(1);
+
+    app(DecideSiteTextSuggestionAction::class)->accept($admin, $other->id);
+
+    expect($back->fresh()->status)->toBe(SiteTextSuggestionStatus::Superseded)
+        ->and($translator->notifications()->where('data->event', SiteTextReviewNotice::REVERTED)->count())->toBe(0);
+});
