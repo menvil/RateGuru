@@ -77,3 +77,22 @@ it('moves on from a field of the step just left, hidden now, that still holds th
 
     expect($page->script('document.activeElement.id'))->toBe('rg-late');
 });
+
+it('leaves the focus in a field outside the form the person started typing in, a search box say', function () {
+    $page = visit(route('feed'));
+    focusFixture($page);
+
+    $page->script(<<<'JS'
+        () => {
+            const outside = document.createElement('input');
+            outside.id = 'rg-outside';
+            document.body.append(outside);
+            window.rgFocusWhenShown(document.getElementById('rg-late'));
+            outside.focus();
+            window.setTimeout(() => { document.getElementById('rg-late').style.display = ''; }, 150);
+        }
+        JS);
+    afterTheRetries($page);
+
+    expect($page->script('document.activeElement.id'))->toBe('rg-outside');
+});

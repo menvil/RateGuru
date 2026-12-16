@@ -65,11 +65,11 @@ const typingIn = (container) => {
         && active.matches('textarea, select, [contenteditable="true"], input:not([type="button"]):not([type="submit"]):not([type="reset"]):not([type="checkbox"]):not([type="radio"]):not([type="hidden"]):not([type="file"]):not([type="image"])');
 };
 
-// Focuses a field once it is on screen. It only ever moves the focus INTO the field's form, never around inside it:
-// once the person is in any field of the form — they tapped one while the step was still showing, or a password
-// manager filled one — the focus is theirs, as taking it back would send what they type next into this field.
+// Focuses a field once it is on screen, unless the person is already typing in one — of the form, which they tapped
+// while the step was still showing or a password manager filled, or anywhere else on the page, a search box say.
+// The focus is theirs then: taking it back would send what they type next into this field.
 window.rgFocusWhenShown = function (field, attemptsLeft = FOCUS_ATTEMPTS) {
-    if (! field || field === document.activeElement || typingIn(field.closest('form') ?? field.parentElement ?? document.body)) {
+    if (! field || field === document.activeElement || typingIn(document.body)) {
         return;
     }
 
