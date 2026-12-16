@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Queries\Push\DuelPushFactsQuery;
 use App\Services\Push\PushAttempt;
 use App\Services\Push\PushDeliverer;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Locale\LocaleManager;
 use App\Support\Observability\DomainLogger;
 use App\Support\Push\Base64Url;
@@ -188,6 +189,11 @@ final class SendQueuedPushesAction
 
             if (! $this->settings->current()->guestVotes()->enabled) {
                 $enabled->forget(PushKind::VotesWaiting->value);
+            }
+
+            // Leaderboards are on the site only while Engagement is: nobody is told about one that is gone.
+            if (! $this->settings->featureEnabled(EngagementOnSite::FLAG)) {
+                $enabled->forget(PushKind::Overtaken->value);
             }
 
             foreach ($deliveries as $delivery) {

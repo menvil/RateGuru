@@ -49,6 +49,7 @@ return [
         'done' => 'Instalirano. Naći ćeš ga među aplikacijama.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Rang liste', 'description' => 'Kada te neko prestigne na rang listi.'],
         'new_duel' => ['title' => 'Novi dueli', 'description' => 'Kad izađe novi duel.'],
         'rematch' => ['title' => 'Revanši', 'description' => 'Kad je protivnik koji te je pobijedio spreman za revanš.'],
         'votes_waiting' => ['title' => 'Glasovi na čekanju', 'description' => 'Kad tvoji glasovi kao gosta još čekaju da otvoriš nalog.'],

@@ -49,6 +49,7 @@ return [
         'done' => 'Terinstal. Kamu bisa menemukannya di antara aplikasi.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Papan peringkat', 'description' => 'Saat seseorang menyalip Anda di papan peringkat.'],
         'new_duel' => ['title' => 'Duel baru', 'description' => 'Saat duel baru tersedia.'],
         'rematch' => ['title' => 'Tanding ulang', 'description' => 'Saat rival yang mengalahkanmu siap untuk tanding ulang.'],
         'votes_waiting' => ['title' => 'Vote menunggu', 'description' => 'Saat vote yang kamu berikan sebagai tamu masih menunggu untuk ditautkan ke akun.'],

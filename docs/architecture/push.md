@@ -32,19 +32,22 @@ No mode but Off can be chosen before the keys exist.
 Each kind of push a person can be sent has its texts in `push_messages`, one
 row per kind (`PushKind::messages()`, listed in priority order):
 
-1. new duel;
-2. rematch;
-3. votes waiting;
-4. come back;
-5. top of the day, which is off until an administrator switches it on.
+1. overtaken;
+2. new duel;
+3. rematch;
+4. votes waiting;
+5. come back;
+6. top of the day, which is off until an administrator switches it on.
 
 A row holds a title of up to 60 characters and a text of up to 160, in
 English, with the translations beside them. Placeholders in braces are filled
 when a push is sent:
 
 - `{game}` — the game's title;
-- `{rival}` — the rival's name;
-- `{score}` — the last fight's score.
+- `{rival}` — the rival's name, or for "overtaken" the member who passed them;
+- `{score}` — the last fight's score;
+- `{board}` — for "overtaken", the leaderboard's name in the device's language;
+- `{place}` — for "overtaken", their place on it now.
 
 A language a row has no text for is sent in English (`PushMessage::textIn`).
 
@@ -214,7 +217,8 @@ the user menu and the sidebar wherever notifications are offered
 The browser says which subscription is its own, and the page shows that
 device's choices:
 
-- the kinds it gets, among those an administrator left on;
+- the kinds it gets, among those an administrator left on — leaderboards
+  only for a member while Engagement is on;
 - Pause for 7 days;
 - Turn off on this device.
 
@@ -435,6 +439,14 @@ person's push for the day.
   wants. A device stops wanting a kind when the kind is turned off, while it
   rests, and after five pushes in a row left unopened, so the browser never
   takes the permission back. A visit to the site starts that run again.
+  - **Overtaken** — a member someone passed on a leaderboard
+    (`OvertakesQuery::since`), while Engagement is on the site. It counts a
+    pass made since the start of their yesterday that they weren't told of:
+    the latest one, by whoever and on whichever board. A pass is told once,
+    by its board, its passer and its day (the push's subject), so a rival who
+    passes again another day is news again. Only passes that still hold are
+    counted: a member who won their place back is told nothing. Its link
+    opens the board's page.
   - **New duel** — a "Tell players" campaign that may tell them is running
     (see "Duel pushes").
   - **Rematch** — a fight they lost the day before, its rival still there to
@@ -454,7 +466,7 @@ person's push for the day.
   that device's language.
 - **Checked again at the hour** (`SendQueuedPushesAction`). A push is
   cancelled if an administrator switched its kind off — or, for "votes
-  waiting", guest votes — if its person's account is no longer in good
+  waiting", guest votes, and for "overtaken", Engagement — if its person's account is no longer in good
   standing, if they turned the kind off or rest, if their unopened run reached
   five, or — for "come back" — if they came back since it was queued: on the
   device it is for, on any other of their devices, or in their account.

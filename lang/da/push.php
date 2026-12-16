@@ -49,6 +49,7 @@ return [
         'done' => 'Installeret. Du finder den blandt dine apps.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Ranglister', 'description' => 'Når nogen overhaler dig på en rangliste.'],
         'new_duel' => ['title' => 'Nye dueller', 'description' => 'Når en ny duel er klar.'],
         'rematch' => ['title' => 'Revanchekampe', 'description' => 'Når en rival, du har tabt til, er klar på revanche.'],
         'votes_waiting' => ['title' => 'Stemmer venter', 'description' => 'Når dine stemmer som gæst stadig venter på at blive knyttet til en konto.'],

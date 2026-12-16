@@ -49,6 +49,7 @@ return [
         'done' => 'Dah dipasang. Cari dalam senarai apl.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Papan pendahulu', 'description' => 'Apabila seseorang memintas anda di papan pendahulu.'],
         'new_duel' => ['title' => 'Duel baharu', 'description' => 'Apabila duel baharu tersedia.'],
         'rematch' => ['title' => 'Duel semula', 'description' => 'Apabila pencabar yang pernah mengalahkan awak sedia untuk berlawan semula.'],
         'votes_waiting' => ['title' => 'Undian menunggu', 'description' => 'Apabila undian tetamu awak masih menunggu untuk dipautkan ke akaun.'],

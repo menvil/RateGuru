@@ -49,6 +49,7 @@ return [
         'done' => 'Đã cài đặt. Bạn sẽ tìm thấy ứng dụng trong danh sách ứng dụng.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Bảng xếp hạng', 'description' => 'Khi có người vượt bạn trên bảng xếp hạng.'],
         'new_duel' => ['title' => 'Đối đầu mới', 'description' => 'Khi có một trận đối đầu mới.'],
         'rematch' => ['title' => 'Tái đấu', 'description' => 'Khi đối thủ từng thắng bạn sẵn sàng tái đấu.'],
         'votes_waiting' => ['title' => 'Lượt bình chọn đang chờ', 'description' => 'Khi lượt bình chọn của bạn với tư cách khách vẫn đang chờ được liên kết với tài khoản.'],

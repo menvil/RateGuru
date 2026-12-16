@@ -12,11 +12,14 @@ use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Queries\Engagement\OvertakesQuery;
 use App\Queries\Push\DailyPushFactsQuery;
 use App\Queries\Push\DuelPushFactsQuery;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Push\DailyPushChooser;
 use App\Support\Push\DailySlot;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\Translations\TranslatableField;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -50,10 +53,14 @@ final class PlanDailyPushesAction
     /** Days a rematch push's link resumes the lost attempt. */
     public const int REMATCH_LINK_DAYS = 7;
 
+    /** How far back a batch reads the leaderboards' passes: each person's own window, from their yesterday, is narrower. */
+    private const int OVERTAKEN_LOOKBACK_HOURS = 48;
+
     public function __construct(
         private readonly DailyPushFactsQuery $facts,
         private readonly DuelPushFactsQuery $duels,
         private readonly ProjectSettingsManager $settings,
+        private readonly OvertakesQuery $overtakes,
     ) {}
 
     /** @return int the pushes queued */
@@ -92,9 +99,11 @@ final class PlanDailyPushesAction
         $queued = 0;
 
         $votesWait = $this->settings->current()->guestVotes()->enabled;
+        // Leaderboards are on the site only while Engagement is.
+        $boardsOn = in_array(PushKind::Overtaken, $offered, true) && $this->settings->featureEnabled(EngagementOnSite::FLAG);
 
         foreach ($open->chunk(self::BATCH) as $batch) {
-            $queued += $this->planBatch($batch, $offered, $messages, $campaigns, $votesWait, $now);
+            $queued += $this->planBatch($batch, $offered, $messages, $campaigns, $votesWait, $boardsOn, $now);
         }
 
         return $queued;
@@ -106,7 +115,7 @@ final class PlanDailyPushesAction
      * @param  Collection<string, PushMessage>  $messages
      * @param  Collection<int, PushCampaign>  $campaigns
      */
-    private function planBatch(Collection $batch, array $offered, Collection $messages, Collection $campaigns, bool $votesWait, CarbonImmutable $now): int
+    private function planBatch(Collection $batch, array $offered, Collection $messages, Collection $campaigns, bool $votesWait, bool $boardsOn, CarbonImmutable $now): int
     {
         $deviceIds = $batch->flatMap(fn (array $person): Collection => $person['devices']->pluck('id'))->map(intval(...))->values()->all();
         $history = $this->facts->history($deviceIds, $now)->groupBy('subscription_id');
@@ -121,6 +130,10 @@ final class PlanDailyPushesAction
         $told = $this->duels->told($campaigns, [...$keys, ...$allOwners]);
         $toldGuests = $this->duels->told($campaigns, $guests, $guests);
         $rematches = in_array(PushKind::Rematch, $offered, true) ? $this->duels->rematches($allOwners, $now) : ['losses' => [], 'latest' => []];
+        // Only members rank on the leaderboards: the passes of the batch's accounts, read at once.
+        $memberIds = $batch->keys()->map(fn (int|string $key): string => (string) $key)->filter(fn (string $key): bool => str_starts_with($key, 'u:'))
+            ->map(fn (string $key): int => (int) substr($key, 2))->values()->all();
+        $overtakes = $boardsOn && $memberIds !== [] ? $this->overtakes->since($memberIds, $now->subHours(self::OVERTAKEN_LOOKBACK_HOURS)) : [];
         $stopAfter = (int) config('push.stop_after_unopened');
         $rows = [];
 
@@ -166,7 +179,16 @@ final class PlanDailyPushesAction
                     && $playedOn($loss)->isNotEmpty())
                 ->sortByDesc(fn (array $loss): int => $loss['lostAt']->getTimestamp())->first();
 
+            // The latest pass since the start of their yesterday that they weren't told of — by whoever, on whichever board.
+            $lastOvertaken = $ofKind(PushKind::Overtaken)->max('due_at');
+            $overtake = ! $member ? null : collect($overtakes[(int) substr((string) $key, 2)] ?? [])
+                ->filter(fn (array $pass): bool => self::passedAt($pass)->greaterThanOrEqualTo($slot->yesterdayStart)
+                    && ($lastOvertaken === null || self::passedAt($pass)->greaterThan($lastOvertaken))
+                    && ! $subjects->has(self::overtakenSubject($pass)))
+                ->sortByDesc(fn (array $pass): int => self::passedAt($pass)->getTimestamp())->first();
+
             $kind = DailyPushChooser::choose($wanted, [
+                'overtaken' => $overtake !== null,
                 'newDuel' => $campaign !== null,
                 'rematch' => $rematch !== null,
                 'newestWaitingVote' => $newestVote,
@@ -183,13 +205,25 @@ final class PlanDailyPushesAction
             $message = $messages->get($kind->value);
             $due = $slot->dueAt($now);
             $about = match ($kind) {
+                PushKind::Overtaken => $overtake === null ? null : [
+                    'subject' => self::overtakenSubject($overtake),
+                    'url' => route('boards.show', ['board' => $overtake['board_key']], false),
+                    'board' => ['name' => (string) $overtake['name'], 'translations' => $overtake['name_translations']],
+                    'rival' => (string) $overtake['by_name'] !== '' ? (string) $overtake['by_name'] : '@'.$overtake['by_username'],
+                    'place' => (string) $overtake['place'],
+                ],
                 PushKind::NewDuel => $campaign === null ? null : ['subject' => $campaign->subject(), 'url' => '/games/'.$campaign->game->slug, 'game' => ['title' => (string) $campaign->game->title, 'translations' => $campaign->game->title_translations], 'rival' => $campaign->rival, 'score' => ''],
                 PushKind::Rematch => $rematch === null ? null : [...$rematch, 'url' => URL::temporarySignedRoute('push.rematch', $now->addDays(self::REMATCH_LINK_DAYS), ['attempt' => $rematch['publicId']], absolute: false)],
                 default => null,
             };
 
             foreach ($kind === PushKind::Rematch && $rematch !== null ? $playedOn($rematch) : $wanting($kind) as $device) {
-                $fill = $about === null ? [] : ['{game}' => DuelPushFactsQuery::title($about['game'], $device->locale), '{rival}' => $about['rival'], '{score}' => $about['score']];
+                $fill = match (true) {
+                    $about === null => [],
+                    // The board's name in the device's language, as its page shows it.
+                    $kind === PushKind::Overtaken => ['{rival}' => $about['rival'], '{board}' => TranslatableField::resolve($about['board']['translations'], $about['board']['name'], $device->locale), '{place}' => $about['place']],
+                    default => ['{game}' => DuelPushFactsQuery::title($about['game'], $device->locale), '{rival}' => $about['rival'], '{score}' => $about['score']],
+                };
                 $rows[] = [
                     'subscription_id' => $device->id,
                     'person_key' => $key,
@@ -337,6 +371,23 @@ final class PlanDailyPushesAction
         }
 
         return array_values(array_unique($owners));
+    }
+
+    /** @param  array<string, mixed>  $pass */
+    private static function passedAt(array $pass): CarbonImmutable
+    {
+        return CarbonImmutable::make($pass['at']) ?? CarbonImmutable::createFromTimestamp(0);
+    }
+
+    /**
+     * A pass is told once: by its board, its passer and its day, so a rival
+     * who passes again another day is news again.
+     *
+     * @param  array<string, mixed>  $pass
+     */
+    private static function overtakenSubject(array $pass): string
+    {
+        return 'overtaken:'.$pass['board_id'].':'.$pass['by_user_id'].':'.self::passedAt($pass)->toDateString();
     }
 
     /** The site's own page a kind of push opens. */

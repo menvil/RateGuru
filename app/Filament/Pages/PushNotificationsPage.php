@@ -125,7 +125,7 @@ final class PushNotificationsPage extends Page
     public array $installPlatforms = [];
 
     /** Example values the previews fill the placeholders with. */
-    private const array EXAMPLES = ['{game}' => 'Trust Your Taste', '{rival}' => '@mia', '{score}' => '5 : 7'];
+    private const array EXAMPLES = ['{game}' => 'Trust Your Taste', '{rival}' => '@mia', '{score}' => '5 : 7', '{board}' => 'Top voters', '{place}' => '4'];
 
     public static function canAccess(): bool
     {
