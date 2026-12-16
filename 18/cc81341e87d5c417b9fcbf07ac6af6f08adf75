@@ -1,0 +1,35 @@
+tests/Feature/Traffic/CaptureTrafficArrivalTest.php
+  s_4b9dc6ab6b25d3::t_c225984c5f962f 560,567-569
+bootstrap/app.php
+  s_4b9dc6ab6b25d3::t_337ff9aaf917fd 35-36
+resources/views/errors/410.blade.php
+  s_4b9dc6ab6b25d3::t_337ff9aaf917fd 3-5
+docs/architecture/seo.md
+  ai_agent 39-40,51-52
+app/Support/Seo/PageMeta.php
+  s_4b9dc6ab6b25d3::t_337ff9aaf917fd 38-39
+app/Support/Seo/PostOpenGraph.php
+  s_4b9dc6ab6b25d3::t_337ff9aaf917fd 46-51
+tests/Feature/Seo/PageTitlesTest.php
+  s_4b9dc6ab6b25d3::t_c225984c5f962f 100-106
+tests/Feature/Seo/RobotsTxtTest.php
+  s_4b9dc6ab6b25d3::t_c225984c5f962f 4-5,32-52
+app/Http/Controllers/Seo/RobotsTxtController.php
+  s_4b9dc6ab6b25d3::t_337ff9aaf917fd 18-19
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "18cc81341e87d5c417b9fcbf07ac6af6f08adf75",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
