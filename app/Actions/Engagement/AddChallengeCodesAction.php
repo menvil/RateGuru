@@ -50,7 +50,11 @@ final class AddChallengeCodesAction
         return DB::transaction(function () use ($admin, $challenge, $codes): int {
             $this->lockAdministrator($admin);
 
-            if (! EngagementChallenge::query()->whereKey($challenge->id)->where('prizes', '>', 0)->exists()) {
+            // The challenge held while its codes are loaded, as giving a prize holds it: a code loaded here and the same
+            // one typed for a prize meanwhile are taken in turn, the second found loaded already.
+            $current = EngagementChallenge::query()->whereKey($challenge->id)->lockForUpdate()->first();
+
+            if ($current === null || $current->prizes <= 0) {
                 throw CannotManageEngagementException::because('This challenge is no longer there, or has no prize to give codes for.');
             }
 

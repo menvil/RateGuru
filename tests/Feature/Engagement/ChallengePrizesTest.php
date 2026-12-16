@@ -103,6 +103,21 @@ it('refuses a member, and an administrator demoted meanwhile, at the prize actio
     Notification::assertNothingSent();
 });
 
+it('holds the challenge as its codes are loaded, as giving a prize does', function () {
+    $statements = [];
+    DB::listen(function ($query) use (&$statements): void {
+        $statements[] = strtolower($query->sql);
+    });
+
+    app(AddChallengeCodesAction::class)->handle($this->admin, $this->challenge, 'CODE-ONE');
+
+    $held = collect($statements)->search(fn (string $sql): bool => preg_match('/from\s+[`"]?engagement_challenges[`"]?\s/', $sql) === 1
+        && (DB::getDriverName() === 'sqlite' || str_contains($sql, 'for update')));
+    $written = collect($statements)->search(fn (string $sql): bool => str_contains($sql, 'insert') && str_contains($sql, 'engagement_challenge_codes'));
+
+    expect($held)->not->toBeFalse()->and($written)->not->toBeFalse()->and($held)->toBeLessThan($written);
+});
+
 it('loads a code that holds a letter whose bytes include a line break’s, as one code', function () {
     // "Å" is C3 85 in UTF-8: 85 alone is a line break where the text is read byte by byte.
     expect(app(AddChallengeCodesAction::class)->handle($this->admin, $this->challenge, "CODE-Å-1\nCODE-2"))->toBe(2)
