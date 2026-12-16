@@ -49,7 +49,7 @@ return [
         'done' => 'Nainstalováno. Najdeš ji mezi aplikacemi.',
     ],
     'kinds' => [
-        'overtaken' => ['title' => 'Žebříčky', 'description' => 'Když vás někdo předběhne v žebříčku.'],
+        'overtaken' => ['title' => 'Žebříčky', 'description' => 'Když tě někdo předběhne v žebříčku.'],
         'new_duel' => ['title' => 'Nové duely', 'description' => 'Když vyjde nový duel.'],
         'rematch' => ['title' => 'Odvety', 'description' => 'Když je soupeř, který tě porazil, připravený na odvetu.'],
         'votes_waiting' => ['title' => 'Čekající hlasy', 'description' => 'Když tvoje hlasy jako hosta čekají na přiřazení k účtu.'],

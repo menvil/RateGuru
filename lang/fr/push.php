@@ -49,7 +49,7 @@ return [
         'done' => 'Installée. Tu la trouveras parmi tes apps.',
     ],
     'kinds' => [
-        'overtaken' => ['title' => 'Classements', 'description' => 'Quand quelqu’un vous dépasse dans un classement.'],
+        'overtaken' => ['title' => 'Classements', 'description' => 'Quand quelqu’un te dépasse dans un classement.'],
         'new_duel' => ['title' => 'Nouveaux duels', 'description' => 'Quand un nouveau duel est disponible.'],
         'rematch' => ['title' => 'Revanche', 'description' => 'Quand un adversaire qui t’a battu est prêt pour une revanche.'],
         'votes_waiting' => ['title' => 'Votes en attente', 'description' => 'Quand tes votes en tant qu’invité attendent toujours d’être associés à un compte.'],

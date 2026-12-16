@@ -49,7 +49,7 @@ return [
         'done' => 'Įdiegta. Rasi ją tarp savo programėlių.',
     ],
     'kinds' => [
-        'overtaken' => ['title' => 'Lyderių lentelės', 'description' => 'Kai kas nors aplenkia jus lyderių lentelėje.'],
+        'overtaken' => ['title' => 'Lyderių lentelės', 'description' => 'Kai kas nors aplenkia tave lyderių lentelėje.'],
         'new_duel' => ['title' => 'Naujos dvikovos', 'description' => 'Kai pasirodo nauja dvikova.'],
         'rematch' => ['title' => 'Revanšai', 'description' => 'Kai varžovas, kuriam pralaimėjai, pasiruošęs revanšui.'],
         'votes_waiting' => ['title' => 'Laukiantys balsai', 'description' => 'Kai tavo, kaip svečio, balsai laukia paskyros.'],

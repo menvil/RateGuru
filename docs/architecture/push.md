@@ -444,9 +444,10 @@ person's push for the day.
     pass made since the start of their yesterday that they weren't told of:
     the latest one, by whoever and on whichever board. A pass is told once,
     by its board, its passer and its day (the push's subject), so a rival who
-    passes again another day is news again. Only passes that still hold are
-    counted: a member who won their place back is told nothing. Its link
-    opens the board's page.
+    passes again another day is news again; a pass in the hour between the
+    planning and the push is told the next evening. Only passes that still
+    hold are counted: a member who won their place back is told nothing. Its
+    link opens the board's page.
   - **New duel** — a "Tell players" campaign that may tell them is running
     (see "Duel pushes").
   - **Rematch** — a fight they lost the day before, its rival still there to
@@ -466,7 +467,8 @@ person's push for the day.
   that device's language.
 - **Checked again at the hour** (`SendQueuedPushesAction`). A push is
   cancelled if an administrator switched its kind off — or, for "votes
-  waiting", guest votes, and for "overtaken", Engagement — if its person's account is no longer in good
+  waiting", guest votes, and for "overtaken", Engagement, or the pass no
+  longer holding, its board archived or the device no longer its member's — if its person's account is no longer in good
   standing, if they turned the kind off or rest, if their unopened run reached
   five, or — for "come back" — if they came back since it was queued: on the
   device it is for, on any other of their devices, or in their account.

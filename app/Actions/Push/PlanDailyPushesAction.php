@@ -180,7 +180,8 @@ final class PlanDailyPushesAction
                 ->sortByDesc(fn (array $loss): int => $loss['lostAt']->getTimestamp())->first();
 
             // The latest pass since the start of their yesterday that they weren't told of — by whoever, on whichever board.
-            $lastOvertaken = $ofKind(PushKind::Overtaken)->max('due_at');
+            // Counted from when the last one was planned, not when it went: a pass in the hour between is news the next evening.
+            $lastOvertaken = $ofKind(PushKind::Overtaken)->max('created_at');
             $overtake = ! $member ? null : collect($overtakes[(int) substr((string) $key, 2)] ?? [])
                 ->filter(fn (array $pass): bool => self::passedAt($pass)->greaterThanOrEqualTo($slot->yesterdayStart)
                     && ($lastOvertaken === null || self::passedAt($pass)->greaterThan($lastOvertaken))

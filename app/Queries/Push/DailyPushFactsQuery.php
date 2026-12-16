@@ -66,7 +66,7 @@ final class DailyPushFactsQuery
             ->where('kind', '!=', PushKind::Test->value)
             ->whereIn('status', [PushDeliveryStatus::Pending->value, PushDeliveryStatus::Sending->value, PushDeliveryStatus::Sent->value])
             ->where('due_at', '>', $now->subDays(self::HISTORY_DAYS))
-            ->get(['subscription_id', 'kind', 'local_day', 'subject', 'due_at'])
+            ->get(['subscription_id', 'kind', 'local_day', 'subject', 'due_at', 'created_at'])
             ->toBase();
     }
 

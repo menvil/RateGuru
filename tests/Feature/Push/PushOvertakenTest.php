@@ -66,11 +66,12 @@ it('names the board in the device\'s language', function () {
 
     planDailyPushesAt('2026-12-12 18:30');
 
-    expect(PushDelivery::query()->sole()->title)->toBe('Bob hat dich in Wochenpunkte überholt');
+    expect(PushDelivery::query()->sole()->title)->toBe('Bob hat dich in der Bestenliste „Wochenpunkte“ überholt');
 });
 
 it('tells a pass once, and a new pass by the same rival another day again', function () {
-    overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-11 20:00');
+    // Still inside the next evening's window: only what was told keeps it from being told again.
+    overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-12 09:00');
 
     $told = fn (): array => PushDelivery::query()->where('kind', PushKind::Overtaken->value)->orderBy('id')->pluck('subject')->all();
 
@@ -78,19 +79,20 @@ it('tells a pass once, and a new pass by the same rival another day again', func
     // The next evening something else may go, never the same pass again.
     planDailyPushesAt('2026-12-13 18:30');
 
-    expect($told())->toBe(['overtaken:'.$this->board->id.':'.$this->bob->id.':2026-12-11']);
+    expect($told())->toBe(['overtaken:'.$this->board->id.':'.$this->bob->id.':2026-12-12']);
 
     // A new week by then: the pass is on the board's period running that day.
     overtakenOn($this->board, $this->board->currentPeriod(CarbonImmutable::parse('2026-12-14 18:30', 'UTC')), $this->ann, $this->bob, 15, 25, '2026-12-14 09:00');
     planDailyPushesAt('2026-12-14 18:30');
 
-    expect($told())->toBe(['overtaken:'.$this->board->id.':'.$this->bob->id.':2026-12-11', 'overtaken:'.$this->board->id.':'.$this->bob->id.':2026-12-14']);
+    expect($told())->toBe(['overtaken:'.$this->board->id.':'.$this->bob->id.':2026-12-12', 'overtaken:'.$this->board->id.':'.$this->bob->id.':2026-12-14']);
 });
 
 it('tells nothing of a pass that no longer holds, one older than yesterday, or one while Engagement is off', function (string $case) {
     match ($case) {
         'won back' => overtakenOn($this->board, $this->period, $this->ann, $this->bob, 30, 20, '2026-12-12 09:00'),
-        'too old' => overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-10 09:00'),
+        // Read by the batch, which looks two days back, but before the start of their yesterday.
+        'too old' => overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-10 20:00'),
         'engagement off' => [overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-12 09:00'), allowEngagementOnSite(false)],
     };
 
@@ -125,3 +127,35 @@ it('offers leaderboards among the kinds to a member while Engagement is on, and 
 
     expect($kinds())->not->toContain(PushKind::Overtaken);
 });
+
+it('tells the next evening of a pass made in the hour between planning and sending', function () {
+    $carol = User::factory()->create(['display_name' => 'Carol']);
+    overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-12 09:00');
+    planDailyPushesAt('2026-12-12 18:30');
+    // Carol passes Ann at 18:45, after this evening's push was planned and before it is due.
+    EngagementBoardScore::query()->create(['board_id' => $this->board->id, 'period' => $this->period, 'user_id' => $carol->id, 'score' => 15]);
+    EngagementBoardOvertake::query()->create(['board_id' => $this->board->id, 'period' => $this->period, 'user_id' => $this->ann->id, 'by_user_id' => $carol->id, 'day' => '2026-12-12', 'at' => CarbonImmutable::parse('2026-12-12 18:45', 'UTC')]);
+
+    planDailyPushesAt('2026-12-13 18:30');
+
+    expect(PushDelivery::query()->where('kind', PushKind::Overtaken->value)->orderBy('id')->pluck('title')->all())
+        ->toBe(['Bob passed you on Weekly points', 'Carol passed you on Weekly points']);
+});
+
+it('cancels a queued pass that no longer holds when it goes, or a device that is no longer its member\'s', function (string $case) {
+    Http::fake();
+    overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-12 09:00');
+    planDailyPushesAt('2026-12-12 18:30');
+
+    match ($case) {
+        'won back' => EngagementBoardScore::query()->where('user_id', $this->ann->id)->update(['score' => 30]),
+        'board archived' => $this->board->forceFill(['status' => 'archived'])->save(),
+        'signed out' => $this->device->forceFill(['user_id' => null])->save(),
+    };
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect(PushDelivery::query()->sole()->status)->toBe(PushDeliveryStatus::Cancelled);
+    Http::assertNothingSent();
+})->with(['won back', 'board archived', 'signed out']);

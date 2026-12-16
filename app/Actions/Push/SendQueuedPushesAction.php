@@ -16,6 +16,7 @@ use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Queries\Engagement\OvertakesQuery;
 use App\Queries\Push\DuelPushFactsQuery;
 use App\Services\Push\PushAttempt;
 use App\Services\Push\PushDeliverer;
@@ -63,6 +64,7 @@ final class SendQueuedPushesAction
         private readonly DomainLogger $log,
         private readonly ProjectSettingsManager $settings,
         private readonly DuelPushFactsQuery $duels,
+        private readonly OvertakesQuery $overtakes,
     ) {}
 
     /** Claims that died with their process, queued again. */
@@ -278,6 +280,10 @@ final class SendQueuedPushesAction
                 && $this->duels->told(collect([$campaign]), [(string) $delivery->person_key, ...$owners], $browsers, $delivery) === [];
         }
 
+        if (str_starts_with($subject, 'overtaken:')) {
+            return $this->passStillHolds($delivery, $subject);
+        }
+
         if (str_starts_with($subject, 'rematch:')) {
             $loss = GameDuel::query()->with('attempt')->find((int) substr($subject, 8));
 
@@ -288,6 +294,23 @@ final class SendQueuedPushesAction
         }
 
         return true;
+    }
+
+    /**
+     * A pass the push tells of still stands as it goes: the device still its member's, the board still active, its
+     * passer still ranked and still ahead (OvertakesQuery). A member who won their place back is told nothing.
+     */
+    private function passStillHolds(PushDelivery $delivery, string $subject): bool
+    {
+        [, $boardId, $byUserId, $day] = array_pad(explode(':', $subject, 4), 4, '');
+        $userId = str_starts_with((string) $delivery->person_key, 'u:') ? (int) substr((string) $delivery->person_key, 2) : 0;
+
+        if ($userId === 0 || (int) $delivery->subscription->user_id !== $userId || $day === '') {
+            return false;
+        }
+
+        return collect($this->overtakes->since([$userId], CarbonImmutable::parse($day, 'UTC')->subDay())[$userId] ?? [])
+            ->contains(fn (array $pass): bool => $pass['board_id'] === (int) $boardId && $pass['by_user_id'] === (int) $byUserId);
     }
 
     /**
