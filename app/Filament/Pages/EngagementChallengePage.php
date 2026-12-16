@@ -65,7 +65,7 @@ final class EngagementChallengePage extends Page
      * Its effect against its control group as last measured in the background (MeasureChallengeEffectJob), read as
      * the page opens; null until it first is.
      *
-     * @var array{shown: float|null, control: float|null, sample: int, measured_at: string}|null
+     * @var array{shown: float|null, control: float|null, measured: array{shown: int, control: int}, measured_at: string}|null
      */
     #[Locked]
     public ?array $effect = null;

@@ -36,7 +36,15 @@ final class JoinChallengeAction
         // Entered before anything is decided — shown it, or kept out in its control group — so a refusal keeps that.
         $found = $this->offers->entryFor($member, $challenge, $now);
 
-        return DB::transaction(function () use ($challenge, $now, $found): EngagementChallengeEntry {
+        return DB::transaction(function () use ($member, $challenge, $now, $found): EngagementChallengeEntry {
+            // The member as they are now, held while they join — before the challenge, as an account's cleanup takes
+            // them: an account deleted meanwhile, its entries gone with it, joins nothing.
+            $holder = User::query()->whereKey($member->id)->sharedLock()->first();
+
+            if ($holder === null || ! ChallengeAudience::member($holder)) {
+                throw CannotJoinChallengeException::notForThem();
+            }
+
             // The challenge held while its seats are counted: two members joining at once never take its last seat both.
             $current = EngagementChallenge::query()->whereKey($challenge->id)->lockForUpdate()->first();
 

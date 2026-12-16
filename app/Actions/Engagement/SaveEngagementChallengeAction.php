@@ -38,6 +38,8 @@ final class SaveEngagementChallengeAction
     /** What a challenge members were entered in keeps. */
     private const array KEPT = ['audience', 'days', 'tasks', 'rewards', 'control', 'opens_at', 'prize'];
 
+    public function __construct(private readonly PassChallengePrizeOnAction $passOn) {}
+
     /** The longest description and rules, in characters. */
     public const int MOST_DESCRIPTION = 300;
 
@@ -98,7 +100,16 @@ final class SaveEngagementChallengeAction
                 self::keep($current, $checked, (clone $entries)->whereNotNull('joined_at')->exists());
             }
 
+            $more = (int) $checked['prizes'] - (int) $current->prizes;
             $current->fill($checked)->save();
+
+            // Prizes added go first to those who did it once they had run out, earliest first, as a prize refused does —
+            // never to whoever does it next instead.
+            for ($added = 0; $added < $more; $added++) {
+                if (! $this->passOn->handle((int) $current->id)) {
+                    break;
+                }
+            }
 
             return $current;
         });

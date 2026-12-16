@@ -96,7 +96,7 @@
                 @endif
                 @if ($effect !== null)
                     <p class="rg-admin-hint">
-                        Did its tasks in its days: {{ $percent($effect['shown']) }} of members shown it, {{ $percent($effect['control']) }} of those kept out — the latest {{ $effect['sample'] }} of each whose days are over. Measured {{ CarbonImmutable::parse($effect['measured_at'])->utc()->format('j M, H:i') }} UTC.
+                        Did its tasks in its days: {{ $percent($effect['shown']) }} of members shown it, {{ $percent($effect['control']) }} of those kept out — of the latest whose days are over, {{ number_format($effect['measured']['shown']) }} shown it and {{ number_format($effect['measured']['control']) }} kept out. Measured {{ CarbonImmutable::parse($effect['measured_at'])->utc()->format('j M, H:i') }} UTC.
                     </p>
                 @elseif ($measuring)
                     {{-- Measured in the background: it reads the facts of every member sampled. --}}

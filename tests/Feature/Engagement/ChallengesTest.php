@@ -110,6 +110,16 @@ it('joins a member who accepted its rules, due its days from now, once, and only
         ->and(fn () => joinChallenge($this->member, $german))->toThrow(fn (CannotJoinChallengeException $e) => expect($e->reason)->toBe(CannotJoinChallengeException::NOT_FOR_THEM));
 });
 
+it('enters and lets join no account deleted since it was read', function () {
+    $challenge = liveChallenge();
+    $read = $this->member->fresh();
+    User::query()->whereKey($this->member->id)->update(['anonymized_at' => now()]);
+
+    expect(app(OfferChallengesAction::class)->entryFor($read, $challenge, CarbonImmutable::now()))->toBeNull()
+        ->and(fn () => app(JoinChallengeAction::class)->handle($read, $challenge, true, CarbonImmutable::now()))->toThrow(CannotJoinChallengeException::class)
+        ->and(EngagementChallengeEntry::query()->exists())->toBeFalse();
+});
+
 it('keeps out of joining a member of its control group', function () {
     $challenge = liveChallenge(['control' => 50]);
     // Kept out by their id: a member made until one is, whatever ids the database gives.

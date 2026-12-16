@@ -251,7 +251,9 @@ class EngagementConditionEditor extends Component
         }
 
         $preview = app(EngagementConditionPreviewQuery::class);
-        $first = $parsed === null ? null : collect($parsed->rows)->first(fn (ConditionRow $row): bool => ! $row->not);
+        // A challenge's tasks count each member's own days from joining: what members have done so far is no preview of
+        // that, so none is shown.
+        $first = $parsed === null || $this->inChallenge() ? null : collect($parsed->rows)->first(fn (ConditionRow $row): bool => ! $row->not);
 
         return view('livewire.admin.engagement-condition-editor', [
             'rows' => $this->condition['rows'],
@@ -261,7 +263,7 @@ class EngagementConditionEditor extends Component
             'errorsByRow' => $errors,
             'summary' => $parsed?->describe($this->tiers ? 'each tier’s threshold' : null),
             // Tiers have a count each: the editor shows how the values spread, not one count.
-            'matching' => $parsed === null || $this->tiers ? null : $preview->matching($parsed, CarbonImmutable::now()),
+            'matching' => $parsed === null || $this->tiers || $this->inChallenge() ? null : $preview->matching($parsed, CarbonImmutable::now()),
             'members' => $parsed === null ? null : $preview->members(),
             'histogram' => $first === null ? [] : $preview->histogram($first, CarbonImmutable::now()),
             'histogramRow' => $first,

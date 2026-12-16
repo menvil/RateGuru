@@ -44,7 +44,7 @@ final class MeasureChallengeEffectJob implements ShouldBeUnique, ShouldQueue
      * Its effect as last measured — asked for again in the background once it is older than STANDS_FOR — or null until
      * it first is.
      *
-     * @return array{shown: float|null, control: float|null, sample: int, measured_at: string}|null
+     * @return array{shown: float|null, control: float|null, measured: array{shown: int, control: int}, measured_at: string}|null
      */
     public static function latest(EngagementChallenge $challenge, CarbonImmutable $now): ?array
     {
@@ -72,7 +72,7 @@ final class MeasureChallengeEffectJob implements ShouldBeUnique, ShouldQueue
         Cache::put(self::KEY.$challenge->id, [...$report->measureEffect($challenge, $now), 'measured_at' => $now->utc()->toIso8601String()], self::KEPT_FOR);
     }
 
-    /** @return array{shown: float|null, control: float|null, sample: int, measured_at: string}|null */
+    /** @return array{shown: float|null, control: float|null, measured: array{shown: int, control: int}, measured_at: string}|null */
     private static function known(int $challengeId): ?array
     {
         $known = Cache::get(self::KEY.$challengeId);

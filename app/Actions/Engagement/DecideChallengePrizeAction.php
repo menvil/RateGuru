@@ -56,6 +56,12 @@ final class DecideChallengePrizeAction
                 throw CannotManageEngagementException::because('This account is no longer a member’s: refuse the prize to pass it on.');
             }
 
+            // Its code goes by email: only to an address the member confirmed — one changed since joining is confirmed
+            // first.
+            if (! $member->hasVerifiedEmail()) {
+                throw CannotManageEngagementException::because('This member changed their address and has not confirmed the new one yet: give the prize once they do, so its code reaches them.');
+            }
+
             $now = CarbonImmutable::now()->utc();
             $code = $typed !== '' ? $this->typed($current, $typed, $now) : $this->next($current, $now);
 

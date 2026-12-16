@@ -258,6 +258,16 @@ it('passes on the prize waiting of an account deleted', function () {
         ->and($missed->fresh()->prize)->toBe('review');
 });
 
+it('gives a prize only to an address the member confirmed, one changed since waiting for it', function () {
+    Notification::fake();
+    $entry = prizeWaiting($this->challenge);
+    $entry->user->forceFill(['email' => 'new-address@example.com', 'email_verified_at' => null])->save();
+
+    expect(fn () => app(DecideChallengePrizeAction::class)->give($this->admin, $entry, 'MY-CODE'))->toThrow(CannotManageEngagementException::class, 'not confirmed')
+        ->and($entry->fresh()->prize)->toBe('review');
+    Notification::assertNothingSent();
+});
+
 it('keeps a prize given to an account since deleted as given, never giving it again', function () {
     Notification::fake();
     $challenge = liveChallenge(['prize' => 'A $5 gift card', 'prizes' => 1, 'rules' => 'One a person.']);

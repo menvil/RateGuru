@@ -2,6 +2,7 @@
 
 namespace App\Queries\Engagement;
 
+use App\Actions\Engagement\CompleteChallengesAction;
 use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
 use Carbon\CarbonImmutable;
@@ -30,8 +31,12 @@ final class ChallengeReportQuery
         $prize = fn (string $state): int => $entries()->whereNotNull('completed_at')->where('prize', $state)->count();
         $completed = $entries()->whereNotNull('completed_at')->count();
         $expired = $entries()->whereNotNull('expired_at')->whereNull('completed_at')->count();
-        // Of the members whose time is up, the share who did its tasks: what fills its prizes, entries overbooked.
-        $finishing = $completed + $expired > 0 ? $completed / ($completed + $expired) : null;
+        // Of the members whose time is up — settled, their days over — the share who did its tasks: what fills its
+        // prizes, entries overbooked. One who did them early is counted once their time is up too, as one still at it
+        // may yet run out of it.
+        $settledBy = CarbonImmutable::now()->subMinutes(CompleteChallengesAction::LATE_MINUTES)->utc();
+        $doneInTime = $entries()->whereNotNull('completed_at')->where('due_at', '<=', $settledBy)->count();
+        $finishing = $doneInTime + $expired > 0 ? $doneInTime / ($doneInTime + $expired) : null;
 
         return [
             'shown' => $entries()->where('group', EngagementChallengeEntry::SHOWN)->count(),
@@ -41,15 +46,16 @@ final class ChallengeReportQuery
             'completed' => $completed,
             'expired' => $expired,
             'review' => $prize(EngagementChallengeEntry::IN_REVIEW),
-            'approved' => $prize(EngagementChallengeEntry::APPROVED),
+            // Given — to an account since deleted too, its code kept as given.
+            'approved' => $prize(EngagementChallengeEntry::APPROVED) + $challenge->codes()->givenAway()->count(),
             'rejected' => $prize(EngagementChallengeEntry::REJECTED),
             'missed' => $prize(EngagementChallengeEntry::MISSED),
             'seats' => $challenge->seats(),
             'seated' => $entries()->seated()->count(),
             'finishing' => $finishing,
             // 1 / finishing − 1 is those whose time ran out for each who did it: counted whole, never a float's 19.99… for 20.
-            'overbooking' => $completed === 0 || $challenge->prizes === 0 ? null
-                : (int) min(EngagementChallenge::MOST_OVERBOOKING, intdiv(100 * $expired, $completed)),
+            'overbooking' => $doneInTime === 0 || $challenge->prizes === 0 ? null
+                : (int) min(EngagementChallenge::MOST_OVERBOOKING, intdiv(100 * $expired, $doneInTime)),
         ];
     }
 
@@ -58,20 +64,23 @@ final class ChallengeReportQuery
      * over, the share who did its tasks in those days. Null for a group with none yet. It reads each sampled member's
      * facts, so it is measured in the background (MeasureChallengeEffectJob), never as an editor is drawn.
      *
-     * @return array{shown: float|null, control: float|null, sample: int}
+     * @return array{shown: float|null, control: float|null, measured: array{shown: int, control: int}}
      */
     public function measureEffect(EngagementChallenge $challenge, CarbonImmutable $now): array
     {
         try {
             $tasks = $challenge->parsedTasks();
         } catch (InvalidArgumentException) {
-            return ['shown' => null, 'control' => null, 'sample' => self::SAMPLE];
+            return ['shown' => null, 'control' => null, 'measured' => ['shown' => 0, 'control' => 0]];
         }
 
         $conditions = app(EngagementConditionQuery::class);
-        $share = function (string $group) use ($challenge, $tasks, $now, $conditions): ?float {
+        $measured = ['shown' => 0, 'control' => 0];
+        $share = function (string $group) use ($challenge, $tasks, $now, $conditions, &$measured): ?float {
             $entries = EngagementChallengeEntry::query()->with('user')->where('challenge_id', $challenge->id)->where('group', $group)
                 ->where('seen_at', '<=', $now->subDays($challenge->days)->utc())->orderByDesc('seen_at')->orderByDesc('id')->limit(self::SAMPLE)->get();
+
+            $measured[$group === EngagementChallengeEntry::SHOWN ? 'shown' : 'control'] = $entries->count();
 
             if ($entries->isEmpty()) {
                 return null;
@@ -86,6 +95,10 @@ final class ChallengeReportQuery
             return $did / $entries->count();
         };
 
-        return ['shown' => $share(EngagementChallengeEntry::SHOWN), 'control' => $share(EngagementChallengeEntry::CONTROL), 'sample' => self::SAMPLE];
+        $shown = $share(EngagementChallengeEntry::SHOWN);
+        $control = $share(EngagementChallengeEntry::CONTROL);
+
+        // How many were measured in each group: the latest SAMPLE at most.
+        return ['shown' => $shown, 'control' => $control, 'measured' => $measured];
     }
 }

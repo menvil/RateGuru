@@ -18,13 +18,14 @@ use Illuminate\Support\Facades\DB;
  */
 final class PassChallengePrizeOnAction
 {
-    public function handle(int $challengeId): void
+    /** @return bool whether a member who did it was waiting for one */
+    public function handle(int $challengeId): bool
     {
         $next = EngagementChallengeEntry::query()->where('challenge_id', $challengeId)->where('prize', EngagementChallengeEntry::MISSED)
             ->orderBy('completed_at')->orderBy('id')->lockForUpdate()->first();
 
         if ($next === null) {
-            return;
+            return false;
         }
 
         $next->forceFill(['prize' => EngagementChallengeEntry::IN_REVIEW])->save();
@@ -33,5 +34,7 @@ final class PassChallengePrizeOnAction
         if ($member !== null && app(EngagementOnSite::class)->isOn()) {
             DB::afterCommit(fn () => $member->notify(new ChallengeCompletedNotification($challengeId, EngagementChallengeEntry::IN_REVIEW)));
         }
+
+        return true;
     }
 }

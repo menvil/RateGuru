@@ -100,7 +100,8 @@ final class QuestRewards
      */
     public static function medalNamesFor(iterable $rewardLists): array
     {
-        $keys = collect($rewardLists)->flatMap(fn (array $rewards): array => self::medalKeys($rewards))->filter()->unique()->values()->all();
+        // Every key but none — "0" is a key as good as any.
+        $keys = collect($rewardLists)->flatMap(fn (array $rewards): array => self::medalKeys($rewards))->reject(fn (string $key): bool => $key === '')->unique()->values()->all();
 
         return $keys === [] ? [] : EngagementMedal::query()->whereIn('key', $keys)->active()->where('hidden', false)->get()
             ->mapWithKeys(fn (EngagementMedal $medal): array => [$medal->key => TranslatableField::resolve($medal->name_translations, $medal->name)])->all();

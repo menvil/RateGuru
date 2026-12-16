@@ -2,6 +2,7 @@
 
 use App\Actions\Engagement\JoinChallengeAction;
 use App\Actions\Engagement\OfferChallengesAction;
+use App\Actions\Engagement\SaveEngagementChallengeAction;
 use App\Filament\Pages\EngagementChallengePage;
 use App\Filament\Pages\EngagementChallengesPage;
 use App\Jobs\Engagement\MeasureChallengeEffectJob;
@@ -160,6 +161,49 @@ it('refuses a prize switched on with none to give, rather than switching it off 
     expect($challenge->fresh())->prizes->toBe(5)->prize->toBe('A $5 gift card');
 });
 
+it('gives prizes added to a live challenge to those who did it after the prizes ran out, earliest first', function () {
+    $challenge = EngagementChallenge::query()->create([
+        'key' => 'grows', 'name' => 'Grows', 'status' => 'live', 'opens_at' => '2026-12-01 00:00:00', 'days' => 2, 'rules' => 'One a person.',
+        'audience' => ['who' => 'everyone', 'countries' => []], 'tasks' => ['match' => 'all', 'rows' => [taskRow('vote.cast', 1, ['type' => 'joined'])]],
+        'rewards' => [['type' => 'xp', 'xp' => 10]], 'prize' => 'A code', 'prizes' => 1,
+    ]);
+    $entered = fn (string $prize, string $done): EngagementChallengeEntry => EngagementChallengeEntry::query()->create([
+        'challenge_id' => $challenge->id, 'user_id' => User::factory()->create()->id, 'group' => 'shown', 'seen_at' => now(), 'joined_at' => now(),
+        'consented_at' => now(), 'due_at' => now()->addDay(), 'completed_at' => $done, 'prize' => $prize,
+    ]);
+    $entered('review', '2026-12-10 09:00:00');
+    $second = $entered('missed', '2026-12-10 10:00:00');
+    $third = $entered('missed', '2026-12-10 11:00:00');
+
+    savedChallenge($challenge, ['prizes' => 2])->assertHasNoErrors();
+
+    expect($second->fresh()->prize)->toBe('review')
+        ->and($third->fresh()->prize)->toBe('missed');
+});
+
+it('refuses a member, and an administrator demoted meanwhile, at the challenge actions themselves, changing nothing', function () {
+    $member = User::factory()->create();
+    $stale = User::factory()->admin()->create();
+    // Demoted after the screen read them: the copy in hand still says administrator.
+    User::query()->whereKey($stale->id)->update(['role' => 'moderator']);
+    $challenge = draftChallenge();
+    $challenges = app(SaveEngagementChallengeAction::class);
+    $count = EngagementChallenge::query()->count();
+    $values = ['name' => 'Renamed', 'description' => '', 'rules' => '', 'status' => 'draft', 'opens_at' => null, 'closes_at' => null, 'days' => 7,
+        'audience' => ['who' => 'everyone', 'away_days' => 30, 'countries' => []], 'tasks' => $challenge->tasks, 'rewards' => $challenge->rewards,
+        'prize' => null, 'prizes' => 0, 'overbooking' => 0, 'control' => 0];
+
+    foreach ([$member, $stale] as $actor) {
+        expect(refusedEngagementChangeAsNotAllowed(fn () => $challenges->create($actor)))->toBeTrue()
+            ->and(refusedEngagementChangeAsNotAllowed(fn () => $challenges->handle($actor, $challenge, $values)))->toBeTrue()
+            ->and(refusedEngagementChangeAsNotAllowed(fn () => $challenges->duplicate($actor, $challenge)))->toBeTrue();
+    }
+
+    expect(EngagementChallenge::query()->count())->toBe($count)
+        ->and($challenge->fresh()->name)->toBe($challenge->name);
+    $this->actingAs($member)->get(EngagementChallengePage::getUrl(['challenge' => $challenge->key]))->assertForbidden();
+});
+
 it('suggests the overbooking that leaves room for those who run out of time, counted whole', function () {
     $challenge = EngagementChallenge::query()->create([
         'key' => 'whole', 'name' => 'Whole', 'status' => 'live', 'opens_at' => '2026-12-01 00:00:00', 'days' => 2,
@@ -171,7 +215,7 @@ it('suggests the overbooking that leaves room for those who run out of time, cou
     foreach ([...array_fill(0, 5, 'completed_at'), 'expired_at'] as $ended) {
         EngagementChallengeEntry::query()->create([
             'challenge_id' => $challenge->id, 'user_id' => User::factory()->create()->id, 'group' => 'shown', 'seen_at' => now(), 'joined_at' => now(),
-            'consented_at' => now(), 'due_at' => now(), $ended => now(),
+            'consented_at' => now(), 'due_at' => now()->subHour(), $ended => now(),
         ]);
     }
 

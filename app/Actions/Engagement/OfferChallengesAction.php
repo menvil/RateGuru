@@ -63,9 +63,12 @@ final class OfferChallengesAction
         }
 
         return DB::transaction(function () use ($member, $challenge, $now): ?EngagementChallengeEntry {
+            // The member as they are now, held before the challenge as an account's cleanup takes them: an account
+            // deleted meanwhile is entered in nothing again.
+            $holder = User::query()->whereKey($member->id)->sharedLock()->first();
             $current = EngagementChallenge::query()->whereKey($challenge->id)->sharedLock()->first();
 
-            if ($current === null || ! $current->takesEntries($now) || ! ChallengeAudience::includes($current, $member, $now)) {
+            if ($holder === null || $current === null || ! $current->takesEntries($now) || ! ChallengeAudience::includes($current, $holder, $now)) {
                 return null;
             }
 

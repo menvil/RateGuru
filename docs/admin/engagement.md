@@ -278,8 +278,10 @@ A challenge's page edits, saved together from the top bar:
 Once members were shown a challenge — or kept out — who it is for, its days,
 tasks, reward, control group, opening and prize stay, and once one joined, its
 rules: **Duplicate** copies it into a new draft. Its name, description,
-closing, overbooking and status still change, its prizes only grow, and it
-never goes back to a draft; a finished one stays finished.
+closing, overbooking and status still change, its prizes only grow — those
+added go first to the members who did it after the prizes had run out,
+earliest first — and it never goes back to a draft; a finished one stays
+finished.
 
 **Codes**, under a challenge with a prize, loads its prize codes ahead — one a
 line, a gift card's code or a link to claim it, kept encrypted — and says how
