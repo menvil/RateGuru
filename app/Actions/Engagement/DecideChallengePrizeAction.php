@@ -67,7 +67,7 @@ final class DecideChallengePrizeAction
 
             $current->forceFill(['prize' => EngagementChallengeEntry::APPROVED, 'decided_at' => $now, 'decided_by_user_id' => $admin->id, 'decision_reason' => null])->save();
             // Told once it commits: the code is theirs then, and the mail queued with it.
-            DB::afterCommit(fn () => $member->notify(new ChallengePrizeGivenNotification((int) $current->challenge_id)));
+            DB::afterCommit(fn () => $member->notify(new ChallengePrizeGivenNotification((int) $current->challenge_id, (int) $current->id)));
 
             return $current->setRelation('code', $code);
         });

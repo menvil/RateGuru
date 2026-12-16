@@ -8,6 +8,7 @@ use App\Support\Engagement\EngagementOnSite;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Translations\TranslatableField;
 use Illuminate\Bus\Queueable;
+use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
@@ -28,16 +29,21 @@ final class ChallengePrizeGivenNotification extends Notification implements Shou
     /** Inside the Redis queue's retry window, like every class the application queues. */
     public int $timeout = 80;
 
-    public function __construct(public readonly int $challengeId) {}
+    /** The prize given: its entry, whose code the email carries — never another of the same account and challenge. */
+    public function __construct(public readonly int $challengeId, public readonly int $entryId) {}
 
     /**
-     * The email always — a prize won is theirs, Engagement switched on or off — and the bell while members see it.
+     * The email — a prize won is theirs, Engagement switched on or off — while their address is one they confirmed, as it
+     * is when it goes out; and the bell while members see it. An address changed since the prize was given gets no code
+     * by email: it waits on their journey.
      *
      * @return list<string>
      */
     public function via(object $notifiable): array
     {
-        return app(EngagementOnSite::class)->isOn() ? ['database', 'mail'] : ['mail'];
+        $mail = $notifiable instanceof MustVerifyEmail && $notifiable->hasVerifiedEmail() ? ['mail'] : [];
+
+        return app(EngagementOnSite::class)->isOn() ? ['database', ...$mail] : $mail;
     }
 
     /** @return array<string, mixed> */
@@ -56,7 +62,7 @@ final class ChallengePrizeGivenNotification extends Notification implements Shou
     {
         $siteName = app(ProjectSettingsManager::class)->current()->siteName();
         $challenge = EngagementChallenge::query()->find($this->challengeId);
-        $code = EngagementChallengeEntry::query()->with('code')->where('challenge_id', $this->challengeId)->where('user_id', $notifiable->getKey())->first()?->code?->code;
+        $code = EngagementChallengeEntry::query()->with('code')->whereKey($this->entryId)->where('user_id', $notifiable->getKey())->first()?->code?->code;
         $name = $challenge === null ? '' : TranslatableField::resolve($challenge->name_translations, $challenge->name);
 
         $mail = (new MailMessage)

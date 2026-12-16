@@ -268,6 +268,34 @@ it('gives a prize only to an address the member confirmed, one changed since wai
     Notification::assertNothingSent();
 });
 
+it('emails a prize’s code only to an address confirmed when it goes out, and only the code of that prize', function () {
+    Notification::fake();
+    $entry = prizeWaiting($this->challenge);
+    app(DecideChallengePrizeAction::class)->give($this->admin, $entry, 'FIRST-CODE');
+    $notice = new ChallengePrizeGivenNotification((int) $this->challenge->id, (int) $entry->id);
+
+    expect($notice->via($entry->user->fresh()))->toBe(['database', 'mail']);
+
+    // Their address changed after the prize was given, before the email went out: the code waits on their journey.
+    $entry->user->forceFill(['email' => 'changed@example.com', 'email_verified_at' => null])->save();
+
+    expect($notice->via($entry->user->fresh()))->toBe(['database']);
+
+    // A later prize of the same account and challenge — its entry made anew after the first was wiped — is its own: the
+    // first prize's email, sent late, never carries the later code.
+    $entry->user->forceFill(['email_verified_at' => now()])->save();
+    $member = $entry->user;
+    $entry->delete();
+    $again = EngagementChallengeEntry::query()->create([
+        'challenge_id' => $this->challenge->id, 'user_id' => $member->id, 'group' => 'shown', 'seen_at' => now(), 'joined_at' => now(),
+        'consented_at' => now(), 'due_at' => now()->addDays(7), 'completed_at' => now(), 'prize' => EngagementChallengeEntry::IN_REVIEW,
+    ]);
+    app(DecideChallengePrizeAction::class)->give($this->admin, $again, 'LATER-CODE');
+
+    expect($notice->toMail($member->fresh())->render()->toHtml())->not->toContain('LATER-CODE')
+        ->and((new ChallengePrizeGivenNotification((int) $this->challenge->id, (int) $again->id))->toMail($member->fresh())->render()->toHtml())->toContain('LATER-CODE');
+});
+
 it('keeps a prize given to an account since deleted as given, never giving it again', function () {
     Notification::fake();
     $challenge = liveChallenge(['prize' => 'A $5 gift card', 'prizes' => 1, 'rules' => 'One a person.']);

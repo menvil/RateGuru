@@ -130,7 +130,7 @@ final class SiteTextMailPreview
             str_starts_with($key, 'mail.social.disconnected.') => (new SocialAccountDisconnectedNotification(SocialProvider::Google, 'alex.morgan@example.com'))->toMail($reader),
             str_starts_with($key, 'mail.social.') => (new SocialAccountConnectedNotification(SocialProvider::Google, 'alex.morgan@example.com'))->toMail($reader),
             // A prize's email, of no challenge there is: its lines drawn without a challenge's name or a code.
-            str_starts_with($key, 'mail.challenge_prize.') => (new ChallengePrizeGivenNotification(0))->toMail($reader),
+            str_starts_with($key, 'mail.challenge_prize.') => (new ChallengePrizeGivenNotification(0, 0))->toMail($reader),
             default => (new ResetPassword('preview'))->toMail($reader),
         };
 
