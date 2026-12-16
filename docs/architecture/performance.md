@@ -15,7 +15,20 @@ directory, before `current` switches to it (`infrastructure/scripts/deploy`):
 - the admin panel's components and the Blade icon sets (`filament:optimize`).
 
 The previous files are removed first, so a release never reads another
-release's list.
+release's list. The compiled Blade views are the exception to "its own
+directory": they live in the shared `storage/framework/views`, and
+`view:cache` empties that directory before it compiles. A compiled view is
+named after its source's path, which differs per release, so no release reads
+another's; the release still being served just compiles its views again on
+their first use until `current` switches.
+
+The deploy script that does this is the one Prepare Host installed on the
+server, not the one in the release. A server not yet prepared from a version
+with these steps still deploys that version, just without them: the caches
+are a speed-up the release does not depend on, so the deployment protocol
+(`infrastructure/runbooks/prepare-host.md`, "Deployment protocol
+compatibility") is not raised for them. Preparing the host before the deploy,
+as a release does, is what brings them.
 
 ## Server timing
 
@@ -28,11 +41,16 @@ milliseconds (`SendServerTiming`, the outermost global middleware):
 The browser's developer tools show the header under Timing, and a page's
 script can read it from `performance.getEntriesByType('navigation')`.
 
-The time a visitor waits for the first byte, minus `app`, is everything
-outside PHP:
+The time a visitor waits for the first byte, minus `app`, is mostly what
+happens outside PHP:
 - the network: the distance to the server, TLS and any proxy;
 - nginx's own time;
 - the wait for a free PHP-FPM worker when every one is busy.
+
+It also holds any PHP work after the response is made, while PHP sends it:
+a streamed response, such as a withdrawn file read through
+`WithdrawnMediaController`, is read only then, and its first byte waits for
+it when output is buffered.
 
 A large difference on a busy server can therefore be the worker pool, not
 the distance. Comparing quiet hours with busy ones tells them apart, before
