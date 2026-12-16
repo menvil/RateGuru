@@ -1,0 +1,19 @@
+tests/Feature/I18n/SiteTextAiDraftTest.php
+  s_7f3b20ddfe5511::t_1fcaad20636c0d 1-7,9-16,18-67,69-109,111-122,124-152,154-155,157-161,163,167-171,173-174,176,178-180,183,185-188,190-194,196,198-201,203,205-211,213-215,218,220-224,226-227,229,232-233,235-236,238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "605875c6205800f79434fc9d4b803b7734d089cb",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

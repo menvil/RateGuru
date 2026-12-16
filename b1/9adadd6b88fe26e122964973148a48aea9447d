@@ -1,0 +1,25 @@
+infrastructure/scripts/deploy
+  s_4b9dc6ab6b25d3::t_31987a578ddc98 1938-1940,1971,1973-1975
+  s_4b9dc6ab6b25d3::t_561a7aa8210e56 1972
+  ai_agent 2043
+docs/architecture/performance.md
+  s_4b9dc6ab6b25d3::t_5f4476230312a2 14-15
+tests/Feature/Architecture/DeployTest.php
+  s_4b9dc6ab6b25d3::t_31987a578ddc98 857,863-866,919-920
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b19adadd6b88fe26e122964973148a48aea9447d",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
