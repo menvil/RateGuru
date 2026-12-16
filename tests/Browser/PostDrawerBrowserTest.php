@@ -472,7 +472,7 @@ it('leaves the panel shut when the title is clicked to open the post in a new ta
         link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
     JS);
 
-    $page->wait(1);
+    proveNothingHappensFor($page, 1, 'the panel opening behind the new tab');
 
     expect($page->script('document.querySelector(\'[data-testid="post-detail-column"] [data-testid="post-drawer-title"]\') === null'))->toBeTrue();
 });
