@@ -1420,6 +1420,159 @@ After the first Prepare host run, check the boot once:
   the directory. The account could not write in the parent directory. Before
   the ACL, it could not write at all.
 
+### Nginx brotli
+
+Brotli beside gzip for every site on the host: a browser that accepts `br`
+gets it, every other one gets gzip as before. Ubuntu 22.04 ships no brotli
+module for its nginx (1.18.0), and the host carries no compiler, so the
+module is built on GitHub and only installed here.
+
+**Where it is built.** In the shared prepare action — so every Prepare
+staging host, Prepare tits.guru host and both host recoveries build it the
+same way — by the step "Build the Nginx brotli modules", before the bundle is
+packed. The recipe is `.github/actions/prepare-rateguru-host/build-nginx-brotli`;
+it stays on the runner and never reaches a host. It runs in a container of the
+host's own release, `ubuntu:22.04` pinned by digest, and everything it fetches
+is pinned in `infrastructure/config/nginx-brotli.json`: the nginx source
+tarball and its SHA-256, the google/ngx_brotli commit and the commit of its
+brotli submodule (which must also be the one that ngx_brotli commit records).
+It installs the release's own `nginx` package in the container and refuses to
+build when that nginx is another version than the pinned source, or is not
+configured `--with-compat`. It builds with
+`./configure --with-compat --add-dynamic-module=ngx_brotli && make modules`,
+then has the release's nginx load both modules and serve a stylesheet, and
+fails unless the answer is brotli. What it writes —
+`ngx_http_brotli_filter_module.so`, `ngx_http_brotli_static_module.so` and a
+`manifest.json` naming the nginx version and each module's SHA-256 — lands in
+`infrastructure/build/nginx-brotli`, which the bundle carries and git ignores.
+
+The build is reproducible: it always compiles in `/rateguru/build`, with every
+path it compiles in mapped to a fixed one, so the same pins give the same
+bytes — two builds from the same pins had the same SHA-256 — and a second
+preparation installs nothing and reloads nothing.
+
+Nothing in it waits forever. Every download is bounded (apt, the source
+tarball, each git fetch); the container run is stopped after 12 minutes and
+the whole step after 15, inside the job's 45; and the container is named, so
+the script removes it whenever it ends — finished, timed out or stopped. A
+failed build does not stop the preparation either: the step is marked failed,
+a warning and a job-summary note say the bundle carries no modules, and
+everything else runs as before.
+
+**How it is installed.** `install-nginx-brotli`, a child of
+`install-bootstrap-services` in the host run, right after the Nginx sites have
+passed `nginx -t`. A target-scoped repair never touches it.
+
+| What | Where | Held to |
+|---|---|---|
+| the modules | `/usr/lib/nginx/modules/ngx_http_brotli_{filter,static}_module-<sha12>.so`, root:root 0644 | byte for byte the bundle's, each checked against the manifest's SHA-256, and named after the first twelve hex digits of it |
+| the load configuration | `/etc/nginx/modules-available/rateguru-brotli.conf`, root:root 0644 | `load_module` for both, by those names |
+| its link | `/etc/nginx/modules-enabled/50-rateguru-brotli.conf` → the load configuration | beside the release's own module links, which `nginx.conf` includes above its `http` block |
+| the http configuration | `/etc/nginx/conf.d/rateguru-brotli.conf`, root:root 0644 | `brotli on`, `brotli_comp_level 5`, `brotli_min_length 1024`, `brotli_types` the same as every site's `gzip_types`, `brotli_static off`. `nginx.conf` includes `conf.d` inside its `http` block, so it covers every site; no site configuration changes |
+| the record | `/var/lib/rateguru-nginx-brotli/state.json`, root:root 0644 | what `--apply` concluded — enabled, for which modules and which nginx, or disabled and why |
+
+Why each build has its own file names, and is linked `-Bsymbolic`: nginx
+reuses a module it has already loaded from the same path, so a reload would
+keep running the old build if a new one were installed under the old name. A
+new name is not enough on its own either. nginx loads modules into one global
+namespace, and in a rehearsal on Ubuntu 22.04's nginx, traced with
+`LD_DEBUG=bindings`, a new build loaded by a reload bound its own module
+structure (`ngx_http_brotli_filter_module`) and the brotli encoder
+(`BrotliEncoderCreateInstance`, `BrotliEncoderCompressStream`) to the build
+loaded before it — running the old code from the new file, while the old file,
+deleted, stayed mapped in the master. The build therefore links each module
+`-Bsymbolic`, with the brotli library's symbols kept inside it
+(`--exclude-libs,ALL`), and refuses a module linked any other way. Traced
+again, nothing of the new build bound to the old one, and after the reload the
+master's `/proc/<pid>/maps` held the new build's two files and nothing of the
+old. So a new build goes in beside the old one, the load configuration
+switches to the new names, nginx reloads, and only then are the old build's
+files removed. If the reload fails, they stay — nginx still runs them — and
+the next `--apply` reloads and removes them.
+
+`--apply` replaces every file whole (written beside it, then renamed), tests
+nginx with brotli in place, and reloads only when a file nginx reads changed
+and `nginx -t` passed; it never starts or restarts nginx.
+
+If `nginx -t` fails with brotli in place, how it fails decides:
+
+- **It is brotli's** — nginx names `rateguru-brotli` or an `ngx_http_brotli_`
+  module; or `nginx -t` dies by a signal, or fails without any error line,
+  which is what a module that crashes while nginx loads it leaves: brotli's
+  files come out again, the http configuration first and the modules last;
+  nginx is tested again; and the record says brotli is disabled — with
+  nginx's own words, or the signal, or that it said nothing — for those
+  modules on that nginx package (`nginx-core`'s version, which an Ubuntu
+  update changes while `nginx -v` stays 1.18.0). The preparation goes on
+  without brotli. The same modules are not tried again on the same package.
+  They are tried again — by the next Prepare Host, whose own check of the
+  host then fails until it has — when the bundle carries another build (a new
+  pin) or the nginx package has changed. Verify infrastructure carries no
+  modules, so it goes on passing the recorded refusal until then.
+- **Its error names something else** — a certificate missing for a moment
+  during a renewal, a site's own mistake: that is not brotli's to answer for.
+  Everything the run changed goes back exactly as it was, no refusal is
+  recorded, and the run fails with nginx's error line; the next run that finds
+  nginx passing its test installs brotli as usual.
+
+Any other failure puts back everything the run changed; if even that fails,
+it keeps what each path held under
+`/var/lib/rateguru-nginx-brotli/rollback-<time>-<pid>/` and says so.
+
+**When nginx changes.** A dynamic module loads only into the nginx version it
+was built from. Brotli is therefore enabled only while the manifest's version
+is the version `nginx -v` reports here and that nginx is configured
+`--with-compat`; otherwise it is disabled and every file of it is removed,
+while nginx goes on serving gzip.
+
+- **An Ubuntu update.** The only nginx `install-bootstrap-runtime` accepts is
+  Ubuntu 22.04's series, `1.18.0-6ubuntu…`, and every update in it is nginx
+  1.18.0. The modules go on fitting it, so the runtime step's restart onto an
+  upgraded binary, after its own `nginx -t`, loads them as before.
+- **A build for another nginx.** `--apply` installs nothing of it:
+  `disabled (module built for nginx X, host runs nginx Y)`.
+- **A brotli that no longer fits the installed nginx, or is half installed**
+  (a run that stopped partway): that would fail the sites' `nginx -t`, and with
+  it the very preparation that could take it out. So in the host run
+  `install-bootstrap-services` first runs `install-nginx-brotli
+  --disable-unfit`, before the Nginx sites are touched. It takes out only what
+  does not fit — tested, reloaded and recorded as above — and installs
+  nothing; the `--apply` after the sites then installs what the bundle
+  carries, if that fits. If `nginx -t` still fails with brotli out, the
+  failure is not brotli's and may be a site the next step repairs: brotli
+  stays out, nothing is reloaded, and the sites' own `nginx -t` decides.
+- **An nginx from outside Ubuntu 22.04's series** (nginx.org, a PPA).
+  `install-bootstrap-runtime` reports `CONFLICT nginx-version … is not the
+  Ubuntu jammy series` and its `--apply` never replaces it, so Prepare Host
+  stops at its runtime step, before anything of brotli runs, and Verify
+  infrastructure fails there too. That nginx also refuses the installed
+  brotli modules when it next starts or reloads. Nothing of brotli is edited by
+  hand: on the host, remove the apt source that brought the other nginx and
+  put Ubuntu's back —
+  `apt-get install --allow-downgrades nginx=V nginx-core=V nginx-common=V`,
+  with `V` the version `apt-cache policy nginx` lists from the Ubuntu archive —
+  then run Prepare Host. With nginx 1.18.0 back, the installed modules fit
+  again, and Prepare installs a newer build if the bundle carries one.
+- **No modules bundled** (the build failed): installed modules that still fit
+  stay as they are; a host that never had brotli stays without:
+  `disabled (not bundled …)`.
+
+If Ubuntu ever moves 22.04's nginx to another upstream version, the build
+refuses until `nginx-brotli.json` pins that version's tarball and SHA-256.
+
+**How to see its state.** Every `--verify` ends with one line, `BROTLI enabled
+— …` or `BROTLI disabled (reason) — nginx serves gzip`. Verify staging or
+production infrastructure shows it in the "Nginx compression" group, and
+`install-bootstrap-services` in its child contracts
+(`nginx-brotli:install-nginx-brotli`). On the host,
+`/var/lib/rateguru-nginx-brotli/state.json` holds the same, and a response
+shows it directly:
+`curl -sI -H 'Accept-Encoding: br' https://<host>/build/assets/<file>.css`
+carries `Content-Encoding: br` while brotli is enabled. A disabled brotli
+passes verification; a file missing, changed or left behind, another build's
+modules, or modules built for another nginx fail it — the next Prepare Host
+converges them.
+
 ## Slice 5.6: the clean-VPS acceptance — passed
 
 Slice 5.5 built the machinery; 5.6 proved it in reality, on a disposable

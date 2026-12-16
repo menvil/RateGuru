@@ -1,0 +1,1153 @@
+#!/usr/bin/env bash
+#
+# install-nginx-brotli — brotli compression for the host's Nginx, from the
+# modules the prepare action built for it, or none at all.
+#
+#   install-nginx-brotli --check           read-only: what --apply would change
+#   install-nginx-brotli --apply           enable brotli, or take it away (root)
+#   install-nginx-brotli --verify          read-only: enabled, or disabled for a stated reason
+#   install-nginx-brotli --disable-unfit   take out a brotli that no longer fits
+#                                          the host's nginx; never installs
+#
+# Ubuntu 22.04 ships no brotli module, and a host carries no compiler. The
+# shared prepare action builds google/ngx_brotli's two dynamic modules for the
+# release's nginx (.github/actions/prepare-rateguru-host/build-nginx-brotli,
+# which stays on the runner) and packs them into the bundle this runs from,
+# with a manifest of the nginx version they were built for and each module's
+# SHA-256:
+#
+#   infrastructure/build/nginx-brotli/manifest.json
+#   infrastructure/build/nginx-brotli/ngx_http_brotli_{filter,static}_module.so
+#
+# What brotli on this host is, every file root:root 0644:
+#
+#   /usr/lib/nginx/modules/ngx_http_brotli_filter_module-<sha12>.so
+#   /usr/lib/nginx/modules/ngx_http_brotli_static_module-<sha12>.so
+#                                the modules, beside the release's own, each
+#                                named after the first twelve hex digits of its
+#                                SHA-256. nginx reuses a module it has already
+#                                loaded from the same path, so a reload would
+#                                never pick up a new build installed under the
+#                                old name; under its own name it does — and,
+#                                linked -Bsymbolic by the build, runs its own
+#                                code rather than binding to the build before.
+#                                The previous build's files go once nginx has
+#                                reloaded onto the new one
+#   /etc/nginx/modules-available/rateguru-brotli.conf
+#                                load_module for both
+#   /etc/nginx/modules-enabled/50-rateguru-brotli.conf
+#                                the link to it, beside the release's own
+#                                module links, which nginx.conf includes above
+#                                its http block
+#   /etc/nginx/conf.d/rateguru-brotli.conf
+#                                brotli on for every site of the host, at the
+#                                level, threshold and types each site's gzip
+#                                uses; pre-compressed .br files are never
+#                                looked for (brotli_static off)
+#   /var/lib/rateguru-nginx-brotli/state.json
+#                                what --apply concluded, for which modules and
+#                                which nginx — what --verify holds the host to
+#                                when the bundle it runs from carries none
+#
+# BROTLI NEVER BREAKS NGINX. A dynamic module loads only into the nginx
+# version it was built from, and a module that does not load stops nginx from
+# starting. So brotli is ENABLED only when the bundle's modules were built for
+# the nginx this host runs, that nginx is configured --with-compat, and
+# nginx -t accepts them. Anything else DISABLES it, for a reason it states,
+# with every file above but the state removed, and nginx goes on serving
+# gzip as it always has:
+#
+#   module built for nginx X, host runs nginx Y
+#   the host's nginx is not configured --with-compat
+#   nginx -t refused it      the files went in and nginx -t failed — naming
+#                            one of brotli's files or modules, or dying by a
+#                            signal, or failing without an error line, as a
+#                            module that crashes while it loads does — and
+#                            brotli's files came out again and nginx -t passed.
+#                            Tried again when the bundle carries another build
+#                            (a new pin) or the nginx package changes (an
+#                            Ubuntu update); never with the same modules on
+#                            the same package. A failure whose error names
+#                            something else — a site, a certificate — is not
+#                            brotli's: the run puts back what it changed,
+#                            records nothing, and fails with nginx's own words
+#   not bundled              the bundle carries no modules — a preparation
+#                            whose build failed, or a bundle no build ran for.
+#                            Modules already installed stay while they still
+#                            fit this host's nginx; a host that never had them
+#                            stays without.
+#
+# A disabled brotli is not a failure: --verify passes it, and says why. What
+# --verify fails is a host that is not what --apply would leave: a file
+# missing, changed or left behind, modules other than this bundle's, or
+# modules no longer built for the nginx the host now runs.
+#
+# Every file is replaced whole (written beside it, then renamed over it), and
+# removed in the reverse of the order nginx reads them — the http
+# configuration, the link, the load configuration, the modules — so no moment
+# leaves a load_module naming a file that is gone. A step that fails puts back
+# everything this run changed.
+#
+# Nginx is reloaded only when a file it reads changed and nginx -t passes; it
+# is never started or restarted here — install-bootstrap-services owns whether
+# it runs.
+#
+# Host-wide, one configuration for every site, and run by
+# install-bootstrap-services in the host run only: --disable-unfit before the
+# Nginx sites are tested, so a brotli the host's nginx would refuse can never
+# fail that test, and --apply once they have converged. A target-scoped run
+# never touches it. Every mode needs root: the modules directory, the nginx
+# configuration and nginx -t are root's.
+#
+# Test overrides: the RATEGURU_NGINXBROTLI_* variables below are honoured only
+# alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
+
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
+REPO_ROOT="$(cd -- "${SCRIPT_DIR}/../.." >/dev/null 2>&1 && pwd -P)"
+
+# --- Test override gate -------------------------------------------------------
+
+rateguru_test_overrides_allowed() {
+    [[ "${RATEGURU_ALLOW_TEST_OVERRIDES:-false}" == true ]]
+}
+
+gated_default() {
+    local var_name="$1" default_value="$2"
+
+    if rateguru_test_overrides_allowed && [[ -n "${!var_name:-}" ]]; then
+        printf '%s\n' "${!var_name}"
+    else
+        printf '%s\n' "${default_value}"
+    fi
+}
+
+EFFECTIVE_UID="$(gated_default RATEGURU_NGINXBROTLI_EUID "${EUID}")"
+FS_ROOT="$(gated_default RATEGURU_NGINXBROTLI_FS_ROOT '')"
+BUNDLE_DIR="$(gated_default RATEGURU_NGINXBROTLI_BUNDLE_DIR "${REPO_ROOT}/infrastructure/build/nginx-brotli")"
+
+NGINX_BIN="$(gated_default RATEGURU_NGINXBROTLI_NGINX_BIN nginx)"
+SYSTEMCTL_BIN="$(gated_default RATEGURU_NGINXBROTLI_SYSTEMCTL_BIN systemctl)"
+DPKG_QUERY_BIN="$(gated_default RATEGURU_NGINXBROTLI_DPKG_QUERY_BIN dpkg-query)"
+
+FILE_OWNER="$(gated_default RATEGURU_NGINXBROTLI_FILE_OWNER root)"
+FILE_GROUP="$(gated_default RATEGURU_NGINXBROTLI_FILE_GROUP root)"
+
+# The two modules, by the names the build gives them; installed as
+# <name>-<sha12>.so.
+MODULES=(ngx_http_brotli_filter_module ngx_http_brotli_static_module)
+
+MODULES_DIR="/usr/lib/nginx/modules"
+LOAD_CONF="/etc/nginx/modules-available/rateguru-brotli.conf"
+LOAD_LINK="/etc/nginx/modules-enabled/50-rateguru-brotli.conf"
+HTTP_CONF="/etc/nginx/conf.d/rateguru-brotli.conf"
+STATE_DIR="/var/lib/rateguru-nginx-brotli"
+STATE_FILE="${STATE_DIR}/state.json"
+
+# The level, threshold and types every site's gzip uses — in
+# infrastructure/config/nginx/rateguru-staging and in the public sites
+# prepare-public-https renders — so a browser gets the same responses
+# compressed whichever of the two it accepts.
+BROTLI_COMP_LEVEL=5
+BROTLI_MIN_LENGTH=1024
+BROTLI_TYPES="text/css text/plain text/xml text/javascript application/javascript application/json application/xml image/svg+xml"
+
+# --- Output ---------------------------------------------------------------------
+
+MODE=""
+COUNT_PASS=0
+COUNT_FAIL=0
+COUNT_DRIFT=0
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+action() {
+    printf '[apply] %s\n' "$*"
+}
+
+item() {
+    local status="$1" name="$2" detail="$3"
+    printf '  %-8s %-66s %s\n' "${status}" "${name}" "${detail}"
+    case "${status}" in
+        PASS) COUNT_PASS=$((COUNT_PASS + 1)) ;;
+        FAIL) COUNT_FAIL=$((COUNT_FAIL + 1)) ;;
+        DRIFT|MISSING) COUNT_DRIFT=$((COUNT_DRIFT + 1)) ;;
+    esac
+}
+
+info() {
+    printf '  %-8s %-66s %s\n' INFO "$1" "$2"
+}
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  install-nginx-brotli --check
+  install-nginx-brotli --apply
+  install-nginx-brotli --verify
+  install-nginx-brotli --disable-unfit
+
+Brotli compression for the host's Nginx, from the modules this bundle carries
+(infrastructure/build/nginx-brotli), enabled only when they were built for the
+nginx this host runs and nginx -t accepts them — otherwise disabled, for a
+stated reason, while nginx goes on serving gzip.
+
+--disable-unfit takes out a brotli whose installed modules no longer fit the
+nginx this host runs, or that is half-installed, and changes nothing else; it
+never installs.
+USAGE
+}
+
+physical() {
+    printf '%s%s\n' "${FS_ROOT}" "$1"
+}
+
+require_root() {
+    [[ "${EFFECTIVE_UID}" == 0 ]] || fail "--${MODE} must run as root"
+}
+
+require_tools() {
+    local tool
+    for tool in jq cmp stat sha256sum readlink install "${NGINX_BIN}" "${SYSTEMCTL_BIN}"; do
+        command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool}"
+    done
+}
+
+sha256_of() {
+    sha256sum "$1" | cut -d' ' -f1
+}
+
+# module_file NAME SHA — where the module of that build is installed.
+module_file() {
+    printf '%s/%s-%s.so\n' "${MODULES_DIR}" "$1" "${2:0:12}"
+}
+
+# installed_module_files — every brotli module file of any build on the host.
+installed_module_files() {
+    local name path
+    for name in "${MODULES[@]}"; do
+        for path in "$(physical "${MODULES_DIR}")/${name}-"*.so; do
+            [[ -e "${path}" || -L "${path}" ]] || continue
+            [[ "${path##*/}" =~ ^${name}-[0-9a-f]{12}\.so$ ]] || continue
+            printf '%s\n' "${path#"${FS_ROOT}"}"
+        done
+    done
+}
+
+# config_paths — brotli's configuration, in the order it is taken out: what
+# turns brotli on first, what loads the modules last.
+config_paths() {
+    printf '%s\n' "${HTTP_CONF}" "${LOAD_LINK}" "${LOAD_CONF}"
+}
+
+# brotli_paths — every path of brotli on this host but the state, in removal
+# order: the configuration, then the modules.
+brotli_paths() {
+    config_paths
+    installed_module_files
+}
+
+# --- The host's nginx ------------------------------------------------------------------
+
+HOST_NGINX_VERSION=""
+HOST_NGINX_COMPAT=false
+HOST_NGINX_PACKAGE=""
+
+read_host_nginx() {
+    local version_line flags
+
+    if version_line="$("${NGINX_BIN}" -v 2>&1)"; then
+        HOST_NGINX_VERSION="$(sed -n 's#^.*nginx/\([0-9][0-9.]*\).*$#\1#p' <<<"${version_line}" | head -n 1)"
+    fi
+
+    if flags="$("${NGINX_BIN}" -V 2>&1)" && grep -q -- '--with-compat' <<<"${flags}"; then
+        HOST_NGINX_COMPAT=true
+    fi
+
+    HOST_NGINX_PACKAGE="$(nginx_package_version)"
+}
+
+# nginx_package_version — the version of the package the nginx binary comes
+# from (nginx-core, on Ubuntu 22.04): what an Ubuntu update changes while
+# nginx -v stays 1.18.0. Empty when it cannot be told.
+nginx_package_version() {
+    local binary owners owner
+
+    command -v "${DPKG_QUERY_BIN}" >/dev/null 2>&1 || return 0
+    binary="$(command -v "${NGINX_BIN}" 2>/dev/null)" || return 0
+    binary="$(readlink -f "${binary}" 2>/dev/null || printf '%s' "${binary}")"
+    owners="$("${DPKG_QUERY_BIN}" -S "${binary}" 2>/dev/null)" || return 0
+    owner="${owners%%$'\n'*}"
+    owner="${owner%%:*}"
+    [[ -n "${owner}" ]] || return 0
+    # shellcheck disable=SC2016 # ${Version} is dpkg-query's field, not the shell's
+    "${DPKG_QUERY_BIN}" -W -f='${Version}' "${owner}" 2>/dev/null || true
+}
+
+# --- The bundle -----------------------------------------------------------------------------
+
+BUNDLE_STATE=""        # absent | invalid | present
+BUNDLE_PROBLEM=""
+BUNDLE_VERSION=""
+declare -A BUNDLE_SHA=()
+
+load_bundle() {
+    local manifest="${BUNDLE_DIR}/manifest.json" name sha
+
+    if [[ ! -e "${BUNDLE_DIR}" ]]; then
+        BUNDLE_STATE=absent
+        return 0
+    fi
+
+    BUNDLE_STATE=invalid
+
+    if [[ ! -f "${manifest}" ]] \
+        || ! jq -e '.schema_version == 1
+                and (.nginx_version | type == "string" and test("^[0-9]+\\.[0-9]+\\.[0-9]+$"))
+                and (.modules | type == "object" and (keys == ["ngx_http_brotli_filter_module.so", "ngx_http_brotli_static_module.so"]))
+                and (.modules | all(.[]; type == "string" and test("^[0-9a-f]{64}$")))' "${manifest}" >/dev/null 2>&1
+    then
+        BUNDLE_PROBLEM="its manifest is missing or is not a brotli module manifest"
+        return 0
+    fi
+
+    BUNDLE_VERSION="$(jq -r '.nginx_version' "${manifest}")"
+    for name in "${MODULES[@]}"; do
+        sha="$(jq -r --arg m "${name}.so" '.modules[$m]' "${manifest}")"
+        if [[ ! -f "${BUNDLE_DIR}/${name}.so" || -L "${BUNDLE_DIR}/${name}.so" ]] || [[ "$(sha256_of "${BUNDLE_DIR}/${name}.so")" != "${sha}" ]]; then
+            BUNDLE_PROBLEM="${name}.so is missing from it or does not match its manifest"
+            return 0
+        fi
+        BUNDLE_SHA[${name}]="${sha}"
+    done
+
+    BUNDLE_STATE=present
+}
+
+# --- What --apply recorded --------------------------------------------------------------------
+
+RECORD_STATE=""        # none | corrupt | enabled | disabled
+RECORD_REASON=""
+RECORD_VERSION=""
+RECORD_PACKAGE=""
+declare -A RECORD_SHA=()
+
+read_record() {
+    local path name
+    path="$(physical "${STATE_FILE}")"
+
+    if [[ ! -e "${path}" && ! -L "${path}" ]]; then
+        RECORD_STATE=none
+        return 0
+    fi
+
+    RECORD_STATE=corrupt
+    [[ -f "${path}" && ! -L "${path}" ]] || return 0
+
+    jq -e '(.state == "enabled" or .state == "disabled")
+        and (.nginx_version | type == "string")
+        and (.modules | type == "object" and all(.[]; type == "string" and test("^[0-9a-f]{64}$")))
+        and (.state == "disabled" or (.modules | keys) == ["ngx_http_brotli_filter_module.so", "ngx_http_brotli_static_module.so"])
+        and (.state == "enabled" or (.reason | type == "string"))
+        and (.nginx_package == null or (.nginx_package | type == "string"))' "${path}" >/dev/null 2>&1 || return 0
+
+    RECORD_STATE="$(jq -r '.state' "${path}")"
+    RECORD_REASON="$(jq -r '.reason // empty' "${path}")"
+    RECORD_VERSION="$(jq -r '.nginx_version' "${path}")"
+    RECORD_PACKAGE="$(jq -r '.nginx_package // empty' "${path}")"
+    for name in "${MODULES[@]}"; do
+        RECORD_SHA[${name}]="$(jq -r --arg m "${name}.so" '.modules[$m] // empty' "${path}")"
+    done
+}
+
+# --- What is installed ----------------------------------------------------------------------
+
+# kind LOGICAL — absent | file | link | other
+kind() {
+    local path
+    path="$(physical "$1")"
+    if [[ -L "${path}" ]]; then
+        printf 'link\n'
+    elif [[ ! -e "${path}" ]]; then
+        printf 'absent\n'
+    elif [[ -f "${path}" ]]; then
+        printf 'file\n'
+    else
+        printf 'other\n'
+    fi
+}
+
+owned_as_rendered() {
+    [[ "$(stat -c '%U:%G %a' "$(physical "$1")" 2>/dev/null)" == "${FILE_OWNER}:${FILE_GROUP} 644" ]]
+}
+
+# file_state LOGICAL EXPECTED — PASS | MISSING | DRIFT | OTHER
+file_state() {
+    local logical="$1" expected="$2"
+    case "$(kind "${logical}")" in
+        absent) printf 'MISSING\n' ;;
+        other)  printf 'OTHER\n' ;;
+        link)   printf 'DRIFT\n' ;;
+        file)
+            if cmp -s "${expected}" "$(physical "${logical}")" && owned_as_rendered "${logical}"; then
+                printf 'PASS\n'
+            else
+                printf 'DRIFT\n'
+            fi
+            ;;
+    esac
+}
+
+link_state() {
+    case "$(kind "${LOAD_LINK}")" in
+        absent) printf 'MISSING\n' ;;
+        link)
+            if [[ "$(readlink "$(physical "${LOAD_LINK}")")" == "${LOAD_CONF}" ]]; then
+                printf 'PASS\n'
+            else
+                printf 'DRIFT\n'
+            fi
+            ;;
+        file)   printf 'DRIFT\n' ;;
+        *)      printf 'OTHER\n' ;;
+    esac
+}
+
+# installed_count — how many of brotli's paths are on the host, in any form.
+installed_count() {
+    local logical count=0
+    while IFS= read -r logical; do
+        [[ "$(kind "${logical}")" == absent ]] || count=$((count + 1))
+    done < <(brotli_paths)
+    printf '%d\n' "${count}"
+}
+
+# installed_modules_match_record — both modules --apply recorded are on the
+# host, byte for byte, under their own names.
+installed_modules_match_record() {
+    local name path
+    [[ "${RECORD_STATE}" == enabled ]] || return 1
+    for name in "${MODULES[@]}"; do
+        path="$(physical "$(module_file "${name}" "${RECORD_SHA[${name}]}")")"
+        [[ -f "${path}" && ! -L "${path}" ]] || return 1
+        [[ "$(sha256_of "${path}")" == "${RECORD_SHA[${name}]}" ]] || return 1
+    done
+}
+
+# --- The plan: what --apply leaves, from this bundle on this host -----------------------------
+
+PLAN=""                # enabled | disabled
+PLAN_REASON=""
+PLAN_RECORD_KEEP=false # the record already says what this plan leaves
+declare -A PLAN_SHA=() # the build an enabled plan installs, or a disabled plan tried
+WORK=""
+
+# record_json STATE REASON [PACKAGE] — the state file --apply writes for a
+# plan: the nginx it judged and the modules it installed, or would have.
+# Nothing in it changes while neither does, so an unchanged build on an
+# unchanged nginx leaves it byte for byte as it was. PACKAGE, the nginx
+# package nginx -t refused brotli on, keys a refusal only.
+record_json() {
+    local state="$1" reason="$2" package="${3:-}" modules='{}' name
+
+    for name in "${MODULES[@]}"; do
+        [[ -n "${PLAN_SHA[${name}]:-}" ]] || continue
+        modules="$(jq -c --arg m "${name}.so" --arg sha "${PLAN_SHA[${name}]}" '. + {($m): $sha}' <<<"${modules}")"
+    done
+
+    if [[ "${state}" == enabled ]]; then
+        jq -n --arg version "${HOST_NGINX_VERSION}" --argjson modules "${modules}" \
+            '{state: "enabled", nginx_version: $version, modules: $modules}'
+    else
+        jq -n --arg reason "${reason}" --arg version "${HOST_NGINX_VERSION}" --arg package "${package}" --argjson modules "${modules}" \
+            '{state: "disabled", reason: $reason, nginx_version: $version}
+             + (if $package == "" then {} else {nginx_package: $package} end)
+             + {modules: $modules}'
+    fi
+}
+
+# stage_modules FROM — copies the modules the plan installs into WORK, from the
+# bundle or from the host itself, so --apply never copies a file onto itself.
+stage_modules() {
+    local from="$1" name
+    mkdir -p "${WORK}/modules"
+    for name in "${MODULES[@]}"; do
+        if [[ "${from}" == bundle ]]; then
+            cp "${BUNDLE_DIR}/${name}.so" "${WORK}/modules/${name}.so"
+        else
+            cp "$(physical "$(module_file "${name}" "${RECORD_SHA[${name}]}")")" "${WORK}/modules/${name}.so"
+        fi
+        PLAN_SHA[${name}]="$(sha256_of "${WORK}/modules/${name}.so")"
+    done
+}
+
+disable_plan() {
+    PLAN=disabled
+    PLAN_REASON="$1"
+}
+
+# bundle_was_refused — --apply already tried exactly these modules on exactly
+# this nginx package, and nginx -t refused them. Another build, or another
+# package of nginx (an Ubuntu update), is tried again; so is any refusal on a
+# package that could not be told.
+bundle_was_refused() {
+    local name
+    [[ "${RECORD_STATE}" == disabled && "${RECORD_VERSION}" == "${HOST_NGINX_VERSION}" && "${RECORD_REASON}" == "nginx -t refused it"* ]] || return 1
+    [[ -n "${HOST_NGINX_PACKAGE}" && "${RECORD_PACKAGE}" == "${HOST_NGINX_PACKAGE}" ]] || return 1
+    for name in "${MODULES[@]}"; do
+        [[ "${RECORD_SHA[${name}]:-}" == "${BUNDLE_SHA[${name}]}" ]] || return 1
+    done
+}
+
+make_plan() {
+    local installed name
+    installed="$(installed_count)"
+    PLAN_RECORD_KEEP=false
+
+    case "${BUNDLE_STATE}" in
+        present)
+            for name in "${MODULES[@]}"; do
+                PLAN_SHA[${name}]="${BUNDLE_SHA[${name}]}"
+            done
+
+            if [[ -z "${HOST_NGINX_VERSION}" ]]; then
+                disable_plan "the host's nginx did not report its version (nginx -v)"
+            elif [[ "${HOST_NGINX_COMPAT}" != true ]]; then
+                disable_plan "the host's nginx ${HOST_NGINX_VERSION} is not configured --with-compat, so no module built outside its package loads into it"
+            elif [[ "${BUNDLE_VERSION}" != "${HOST_NGINX_VERSION}" ]]; then
+                disable_plan "module built for nginx ${BUNDLE_VERSION}, host runs nginx ${HOST_NGINX_VERSION}"
+            elif [[ "${installed}" -eq 0 ]] && bundle_was_refused; then
+                disable_plan "${RECORD_REASON}"
+                PLAN_RECORD_KEEP=true
+            else
+                PLAN=enabled
+                stage_modules bundle
+            fi
+            ;;
+        invalid)
+            disable_plan "the bundle's brotli modules are unusable: ${BUNDLE_PROBLEM}"
+            ;;
+        absent)
+            if [[ "${installed}" -eq 0 ]]; then
+                case "${RECORD_STATE}" in
+                    enabled)
+                        disable_plan "not bundled: the modules --apply installed are gone from the host, and this bundle carries none to put back"
+                        ;;
+                    disabled|none)
+                        # Nothing to install from and nothing installed: what
+                        # was concluded last stands.
+                        disable_plan "${RECORD_REASON:-not bundled: no preparation has brought brotli modules to this host}"
+                        PLAN_RECORD_KEEP=true
+                        ;;
+                    *)
+                        disable_plan "not bundled: no preparation has brought brotli modules to this host"
+                        ;;
+                esac
+            elif ! installed_modules_match_record; then
+                disable_plan "not bundled: the installed brotli files are incomplete or are not what --apply installed, and this bundle carries no modules to put back"
+            elif [[ "${RECORD_VERSION}" != "${HOST_NGINX_VERSION}" || "${HOST_NGINX_COMPAT}" != true ]]; then
+                disable_plan "module built for nginx ${RECORD_VERSION}, host now runs nginx ${HOST_NGINX_VERSION:-of an unknown version}$([[ "${HOST_NGINX_COMPAT}" == true ]] || printf ', not configured --with-compat')"
+            else
+                # The modules --apply installed, still built for this nginx:
+                # kept as they are, with whatever else of brotli put back.
+                PLAN=enabled
+                stage_modules host
+            fi
+            ;;
+    esac
+
+    render_load_conf > "${WORK}/load.conf"
+    render_http_conf > "${WORK}/http.conf"
+    if [[ "${PLAN_RECORD_KEEP}" == true ]]; then
+        if [[ -e "$(physical "${STATE_FILE}")" ]]; then
+            cp "$(physical "${STATE_FILE}")" "${WORK}/state.json"
+        else
+            : > "${WORK}/state.json"
+        fi
+    else
+        record_json "${PLAN}" "${PLAN_REASON}" > "${WORK}/state.json"
+    fi
+}
+
+# --- What is rendered ---------------------------------------------------------------
+
+render_load_conf() {
+    local name
+    printf '# RateGuru — rendered by install-nginx-brotli. Do not edit.\n'
+    printf '#\n'
+    printf '# The brotli modules built for this release'"'"'s nginx, each under its own\n'
+    printf '# build'"'"'s name; disabled, with this file and its link removed, whenever\n'
+    printf '# they no longer fit it.\n'
+    [[ "${PLAN}" == enabled ]] || return 0
+    for name in "${MODULES[@]}"; do
+        printf 'load_module %s;\n' "$(module_file "${name}" "${PLAN_SHA[${name}]}")"
+    done
+}
+
+render_http_conf() {
+    cat <<EOF
+# RateGuru — rendered by install-nginx-brotli. Do not edit.
+#
+# Brotli beside gzip for every site on this host: a browser that accepts br
+# gets it, every other one gets gzip as before. The level, threshold and
+# types are the ones each site's gzip uses. Pre-compressed .br files are not
+# looked for.
+brotli on;
+brotli_comp_level ${BROTLI_COMP_LEVEL};
+brotli_min_length ${BROTLI_MIN_LENGTH};
+brotli_types ${BROTLI_TYPES};
+brotli_static off;
+EOF
+}
+
+# --- The report --------------------------------------------------------------------------------
+
+report_bundle() {
+    case "${BUNDLE_STATE}" in
+        present) info bundle "carries brotli modules built for nginx ${BUNDLE_VERSION}" ;;
+        absent)  info bundle "carries no brotli modules (${BUNDLE_DIR} is absent) — this run installs none" ;;
+        invalid) info bundle "carries brotli modules that cannot be used: ${BUNDLE_PROBLEM}" ;;
+    esac
+    info nginx "${HOST_NGINX_VERSION:-version unknown} (package ${HOST_NGINX_PACKAGE:-unknown}), $([[ "${HOST_NGINX_COMPAT}" == true ]] && echo 'configured --with-compat' || echo 'NOT configured --with-compat')"
+}
+
+# report_path NAME STATE WHAT — one file of an enabled plan.
+report_path() {
+    local logical="$1" state="$2" what="$3"
+    case "${state}" in
+        PASS)    item PASS "${logical}" "${what}" ;;
+        MISSING) item MISSING "${logical}" "absent — --apply installs it" ;;
+        DRIFT)   item DRIFT "${logical}" "differs from what --apply installs (content, owner or mode) — --apply replaces it" ;;
+        OTHER)   item FAIL "${logical}" "is neither a file nor a link — never replaced; remove it by hand" ;;
+    esac
+}
+
+# planned_module_file LOGICAL — one of the module files the plan installs.
+planned_module_file() {
+    local name
+    for name in "${MODULES[@]}"; do
+        [[ "$1" == "$(module_file "${name}" "${PLAN_SHA[${name}]:-}")" ]] && return 0
+    done
+    return 1
+}
+
+report() {
+    local name logical state any=false
+
+    report_bundle
+
+    if [[ "${PLAN}" == enabled ]]; then
+        for name in "${MODULES[@]}"; do
+            logical="$(module_file "${name}" "${PLAN_SHA[${name}]}")"
+            report_path "${logical}" "$(file_state "${logical}" "${WORK}/modules/${name}.so")" \
+                "the module built for nginx ${HOST_NGINX_VERSION}"
+        done
+        while IFS= read -r logical; do
+            planned_module_file "${logical}" && continue
+            item DRIFT "${logical}" "a module of another build — --apply removes it once nginx has reloaded onto this one"
+        done < <(installed_module_files)
+        report_path "${LOAD_CONF}" "$(file_state "${LOAD_CONF}" "${WORK}/load.conf")" "loads both modules"
+        report_path "${LOAD_LINK}" "$(link_state)" "links the load configuration into modules-enabled"
+        report_path "${HTTP_CONF}" "$(file_state "${HTTP_CONF}" "${WORK}/http.conf")" \
+            "brotli on, level ${BROTLI_COMP_LEVEL}, from ${BROTLI_MIN_LENGTH} bytes, gzip's types; brotli_static off"
+    else
+        while IFS= read -r logical; do
+            state="$(kind "${logical}")"
+            case "${state}" in
+                absent) ;;
+                other)  any=true; item FAIL "${logical}" "is neither a file nor a link — never removed; remove it by hand" ;;
+                *)      any=true; item DRIFT "${logical}" "present while brotli is disabled — --apply removes it" ;;
+            esac
+        done < <(brotli_paths)
+        [[ "${any}" == true ]] || item PASS "files" "no brotli module or configuration is installed"
+    fi
+
+    case "$(kind "${STATE_FILE}")" in
+        other|link) item FAIL "${STATE_FILE}" "is not a regular file — never replaced; remove it by hand" ;;
+        *)
+            if [[ "${PLAN_RECORD_KEEP}" == true && "$(kind "${STATE_FILE}")" == absent ]]; then
+                item PASS "${STATE_FILE}" "absent: brotli has never been installed on this host"
+            elif [[ "${PLAN_RECORD_KEEP}" == true ]] || cmp -s "${WORK}/state.json" "$(physical "${STATE_FILE}")"; then
+                item PASS "${STATE_FILE}" "records brotli ${PLAN}"
+            elif [[ "$(kind "${STATE_FILE}")" == absent ]]; then
+                item MISSING "${STATE_FILE}" "absent — --apply records brotli ${PLAN}"
+            else
+                item DRIFT "${STATE_FILE}" "records something other than this plan — --apply records brotli ${PLAN}"
+            fi
+            ;;
+    esac
+}
+
+# brotli_line — the one line a coordinator reads: the state brotli is in when
+# nothing is left to converge, or the state --apply would leave.
+brotli_line() {
+    local state="${PLAN}"
+    [[ "${PLAN}" == disabled ]] && state="disabled (${PLAN_REASON})"
+
+    if (( COUNT_FAIL + COUNT_DRIFT == 0 )); then
+        if [[ "${PLAN}" == enabled ]]; then
+            printf 'BROTLI enabled — nginx %s answers brotli to every browser that accepts it, gzip to the rest\n' "${HOST_NGINX_VERSION}"
+        else
+            printf 'BROTLI %s — nginx serves gzip\n' "${state}"
+        fi
+    else
+        printf 'BROTLI not as this bundle leaves it — --apply makes it %s\n' "${state}"
+    fi
+}
+
+summary() {
+    brotli_line
+    printf 'SUMMARY  pass=%d fail=%d drift=%d\n' "${COUNT_PASS}" "${COUNT_FAIL}" "${COUNT_DRIFT}"
+}
+
+prepare() {
+    require_root
+    require_tools
+    WORK="$(mktemp -d)"
+    trap 'rm -rf "${WORK}"' EXIT
+    read_host_nginx
+    if [[ "${MODE}" == disable-unfit ]]; then
+        # The bundle's modules are --apply's to install, later in the run.
+        BUNDLE_STATE=absent
+    else
+        load_bundle
+    fi
+    read_record
+    make_plan
+}
+
+run_check() {
+    prepare
+    printf 'install-nginx-brotli --check (read-only)\n'
+    report
+    summary
+    (( COUNT_FAIL == 0 ))
+}
+
+run_verify() {
+    prepare
+    printf 'install-nginx-brotli --verify (read-only)\n'
+    report
+    summary
+    (( COUNT_FAIL + COUNT_DRIFT == 0 ))
+}
+
+# --- Apply ----------------------------------------------------------------------------------------
+
+MAIN_BASHPID=""
+BACKUP=""
+TOUCHED=()
+
+# fingerprint — what nginx reads of brotli: each path's content or link, so a
+# reload follows only a change nginx would see.
+fingerprint() {
+    local logical path
+    while IFS= read -r logical; do
+        path="$(physical "${logical}")"
+        if [[ -L "${path}" ]]; then
+            printf '%s link %s\n' "${logical}" "$(readlink "${path}")"
+        elif [[ -f "${path}" ]]; then
+            printf '%s file %s\n' "${logical}" "$(sha256_of "${path}")"
+        else
+            printf '%s absent\n' "${logical}"
+        fi
+    done < <(brotli_paths | LC_ALL=C sort)
+}
+
+# keep_backup LOGICAL — what was there before this run touched it, once.
+keep_backup() {
+    local logical="$1" path seen
+    for seen in "${TOUCHED[@]}"; do
+        [[ "${seen}" == "${logical}" ]] && return 0
+    done
+    TOUCHED+=("${logical}")
+    path="$(physical "${logical}")"
+    if [[ -e "${path}" || -L "${path}" ]]; then
+        mkdir -p "${BACKUP}$(dirname "${logical}")"
+        cp -P -p "${path}" "${BACKUP}${logical}"
+    fi
+}
+
+# install_file CANDIDATE LOGICAL — whole: written beside it, root:root 0644,
+# then renamed over it. Its directory is made when missing and never
+# re-permissioned.
+install_file() {
+    local candidate="$1" logical="$2" path tmp
+    path="$(physical "${logical}")"
+    keep_backup "${logical}"
+    [[ -d "$(dirname "${path}")" ]] || install -d -m 0755 "$(dirname "${path}")"
+    tmp="${path}.rateguru-tmp.$$"
+    cp "${candidate}" "${tmp}"
+    chown "${FILE_OWNER}:${FILE_GROUP}" "${tmp}"
+    chmod 0644 "${tmp}"
+    mv -f "${tmp}" "${path}"
+}
+
+install_link() {
+    local path tmp
+    path="$(physical "${LOAD_LINK}")"
+    keep_backup "${LOAD_LINK}"
+    [[ -d "$(dirname "${path}")" ]] || install -d -m 0755 "$(dirname "${path}")"
+    tmp="${path}.rateguru-tmp.$$"
+    rm -f "${tmp}"
+    ln -s "${LOAD_CONF}" "${tmp}"
+    mv -fT "${tmp}" "${path}"
+}
+
+remove_path() {
+    local logical="$1"
+    keep_backup "${logical}"
+    rm -f "$(physical "${logical}")"
+}
+
+# remove_brotli — every brotli path but the state, as a disabled brotli leaves
+# them: none. The http configuration first and the modules last, so nothing
+# nginx could read in between turns brotli on without its modules.
+remove_brotli() {
+    local logical
+    while IFS= read -r logical; do
+        [[ "$(kind "${logical}")" == absent ]] || remove_path "${logical}"
+    done < <(brotli_paths)
+}
+
+# remove_other_builds — the module files of every build but the one installed
+# now. Only once nginx has reloaded onto it: until then they are what nginx runs.
+remove_other_builds() {
+    local logical
+    while IFS= read -r logical; do
+        planned_module_file "${logical}" && continue
+        action "removing ${logical}, a module of the build nginx ran before"
+        rm -f "$(physical "${logical}")"
+    done < <(installed_module_files)
+}
+
+# rollback — after an unexpected failure: every path this run touched goes
+# back to what it was before it ran. When one cannot be put back, the copies
+# it was to be put back from are kept where the operator is told.
+rollback() {
+    local logical path incomplete=false kept
+    trap - ERR
+    set +e
+    printf '[rollback] restoring what this run changed\n' >&2
+    for logical in "${TOUCHED[@]}"; do
+        path="$(physical "${logical}")"
+        rm -f "${path}.rateguru-tmp.$$"
+        if [[ -e "${BACKUP}${logical}" || -L "${BACKUP}${logical}" ]]; then
+            rm -f "${path}"
+            cp -P -p "${BACKUP}${logical}" "${path}" || incomplete=true
+        else
+            rm -f "${path}" || incomplete=true
+        fi
+    done
+
+    [[ "${incomplete}" == true ]] || return 0
+
+    kept="${STATE_DIR}/rollback-$(date -u '+%Y%m%dT%H%M%SZ')-$$"
+    if mkdir -p "$(physical "${kept}")" && cp -a "${BACKUP}/." "$(physical "${kept}")/"; then
+        printf 'ROLLBACK INCOMPLETE: a file could not be put back. What each path held before this run is kept in %s, under the same paths — put back what differs, then run --apply\n' "${kept}" >&2
+    else
+        printf 'ROLLBACK INCOMPLETE: a file could not be put back, and the copies of what each path held could not be kept either — check %s by hand\n' "$(config_paths | tr '\n' ' ')${MODULES_DIR}/ngx_http_brotli_*" >&2
+    fi
+    return 1
+}
+
+# abort_apply MESSAGE — everything this run changed put back, and the run
+# failed with MESSAGE and what the rollback managed.
+abort_apply() {
+    if rollback; then
+        fail "$1 — what this run changed was restored; nothing was reloaded"
+    fi
+    fail "$1 — and what this run changed could not all be restored (above); nothing was reloaded"
+}
+
+on_apply_error() {
+    local code=$?
+    # set -E carries this trap into $(...) subshells; only the main process
+    # puts anything back.
+    if [[ "${BASHPID}" != "${MAIN_BASHPID}" ]]; then
+        exit "${code}"
+    fi
+    abort_apply "--apply failed"
+}
+
+NGINX_TEST_STATUS=0
+
+# nginx_test — nginx -t, its words kept in WORK/nginx-t.log and its exit
+# status in NGINX_TEST_STATUS.
+nginx_test() {
+    NGINX_TEST_STATUS=0
+    "${NGINX_BIN}" -t >"${WORK}/nginx-t.log" 2>&1 || NGINX_TEST_STATUS=$?
+    (( NGINX_TEST_STATUS == 0 ))
+}
+
+# nginx_error_line — the first line in which nginx -t names an error; empty
+# when it named none.
+nginx_error_line() {
+    grep -m 1 -E '\[emerg\]|\[alert\]|\[crit\]' "${WORK}/nginx-t.log" | sed 's/^nginx: //' || true
+}
+
+# nginx_refusal_is_brotlis — the failure of nginx -t with brotli in place is
+# brotli's: nginx names one of brotli's files or modules, or nginx -t died by
+# a signal, or it failed without an error line at all — what a module that
+# crashes while nginx loads it leaves. Only an error that names something
+# else is not.
+nginx_refusal_is_brotlis() {
+    (( NGINX_TEST_STATUS > 128 )) && return 0
+    grep -qE 'rateguru-brotli|ngx_http_brotli_' "${WORK}/nginx-t.log" && return 0
+    [[ -z "$(nginx_error_line)" ]]
+}
+
+# nginx_test_finding — why the last nginx -t failed, in one line that is
+# never empty: nginx's own error line, the signal that ended it, or that it
+# said nothing.
+nginx_test_finding() {
+    local line said
+    line="$(nginx_error_line)"
+    if [[ -z "${line}" ]]; then
+        said="$(grep -m 1 -v -E '^[[:space:]]*$' "${WORK}/nginx-t.log" || true)"
+        line="${said:+${said#nginx: }}"
+    fi
+    if (( NGINX_TEST_STATUS > 128 )); then
+        printf 'nginx -t died by signal %d%s\n' "$((NGINX_TEST_STATUS - 128))" "${line:+: ${line}}"
+    else
+        printf '%s\n' "${line:-nginx -t exited ${NGINX_TEST_STATUS} without saying why}"
+    fi
+}
+
+nginx_running() {
+    "${SYSTEMCTL_BIN}" is-active --quiet nginx 2>/dev/null
+}
+
+# reload_nginx — after nginx -t passed. False only when a running nginx did
+# not take the reload.
+reload_nginx() {
+    if nginx_running; then
+        action "reloading nginx (nginx -t passed)"
+        "${SYSTEMCTL_BIN}" reload nginx
+    else
+        action "nginx is not running — nothing to reload; it reads this configuration when it starts"
+    fi
+}
+
+install_enabled() {
+    local name logical
+    action "installing brotli: the modules built for nginx ${HOST_NGINX_VERSION}, their load configuration and link, and the http configuration"
+    for name in "${MODULES[@]}"; do
+        logical="$(module_file "${name}" "${PLAN_SHA[${name}]}")"
+        [[ "$(file_state "${logical}" "${WORK}/modules/${name}.so")" == PASS ]] \
+            || install_file "${WORK}/modules/${name}.so" "${logical}"
+        [[ "$(sha256_of "$(physical "${logical}")")" == "${PLAN_SHA[${name}]}" ]] \
+            || abort_apply "${logical} does not have the SHA-256 it was installed with"
+    done
+    [[ "$(file_state "${LOAD_CONF}" "${WORK}/load.conf")" == PASS ]] || install_file "${WORK}/load.conf" "${LOAD_CONF}"
+    [[ "$(link_state)" == PASS ]] || install_link
+    [[ "$(file_state "${HTTP_CONF}" "${WORK}/http.conf")" == PASS ]] || install_file "${WORK}/http.conf" "${HTTP_CONF}"
+}
+
+write_record() {
+    [[ "${PLAN_RECORD_KEEP}" == true ]] && return 0
+    cmp -s "${WORK}/state.json" "$(physical "${STATE_FILE}")" && return 0
+    install_file "${WORK}/state.json" "${STATE_FILE}"
+}
+
+# disable — every brotli file out, nginx -t after it, and why recorded. A
+# configuration nginx -t still refuses is not brotli's doing: it fails, and
+# nothing is reloaded onto it.
+#
+# --disable-unfit runs before the Nginx sites converge, and what fails their
+# test may be exactly what that convergence repairs: there brotli stays out,
+# nothing is reloaded, and the sites' own nginx -t decides.
+RELOAD_BLOCKED=false
+
+disable() {
+    local before="$1"
+    action "disabling brotli: ${PLAN_REASON}"
+    remove_brotli
+    [[ "$(fingerprint)" != "${before}" ]] || return 0
+    nginx_test && return 0
+
+    if [[ "${MODE}" == disable-unfit ]]; then
+        action "nginx -t still fails with brotli removed ($(nginx_test_finding)) — not brotli's doing: brotli stays out, nothing is reloaded, and the Nginx sites' own convergence decides"
+        RELOAD_BLOCKED=true
+        return 0
+    fi
+
+    trap - ERR
+    fail "nginx -t fails with brotli removed ($(nginx_test_finding)) — that is not brotli's doing; nothing was reloaded"
+}
+
+# other_builds_installed — a module file of a build the plan does not install:
+# what nginx may still be running from, if the reload onto the plan's build has
+# not happened yet.
+other_builds_installed() {
+    local logical
+    while IFS= read -r logical; do
+        planned_module_file "${logical}" || return 0
+    done < <(installed_module_files)
+    return 1
+}
+
+# converge — the plan made true; the reload, if nginx reads anything new or
+# may still run another build.
+converge() {
+    local before finding pending=false
+
+    before="$(fingerprint)"
+    if [[ "${PLAN}" == enabled ]] && other_builds_installed; then
+        pending=true
+    fi
+    BACKUP="${WORK}/backup"
+    mkdir -p "${BACKUP}"
+    MAIN_BASHPID="${BASHPID}"
+    trap on_apply_error ERR
+
+    if [[ "${PLAN}" == enabled ]]; then
+        install_enabled
+
+        if ! nginx_test; then
+            finding="$(nginx_test_finding)"
+
+            # A failure whose error names something else — a certificate
+            # missing for a moment, a site's own mistake — is not brotli's to
+            # answer for: everything goes back as it was, and no refusal is
+            # recorded that would keep brotli off when nothing was wrong with
+            # it. One that names brotli, or that dies or says nothing while
+            # the modules load, is brotli's: it comes out, and stays out.
+            nginx_refusal_is_brotlis \
+                || abort_apply "nginx -t fails, and not because of brotli (${finding}) — no refusal of brotli is recorded"
+
+            action "nginx -t refused the brotli configuration (${finding}) — taking brotli's files out again"
+            remove_brotli
+            nginx_test \
+                || { trap - ERR; fail "nginx -t still fails with brotli removed ($(nginx_test_finding)) — that is not brotli's doing; nothing was reloaded"; }
+            disable_plan "nginx -t refused it: ${finding}"
+            record_json disabled "${PLAN_REASON}" "${HOST_NGINX_PACKAGE}" > "${WORK}/state.json"
+        fi
+    else
+        disable "${before}"
+    fi
+
+    write_record
+    trap - ERR
+
+    if [[ "${RELOAD_BLOCKED}" == true ]]; then
+        action "no reload: nginx -t does not pass"
+    elif [[ "$(fingerprint)" != "${before}" || ( "${PLAN}" == enabled && "${pending}" == true ) ]]; then
+        reload_nginx \
+            || fail "nginx did not take the reload — the files are in place and pass nginx -t, and the running nginx still runs what it ran before, so the previous build's modules are kept; run --apply again"
+    else
+        action "nothing nginx reads changed — no reload"
+    fi
+
+    # Only now is nothing running from another build's files.
+    [[ "${PLAN}" != enabled ]] || remove_other_builds
+}
+
+run_apply() {
+    prepare
+    printf 'install-nginx-brotli --apply\n'
+    report >"${WORK}/plan.report"
+
+    if (( COUNT_FAIL > 0 )); then
+        cat "${WORK}/plan.report"
+        fail "a brotli path is held by something that is neither a file nor a link (above) — nothing was changed"
+    fi
+
+    if (( COUNT_DRIFT == 0 )); then
+        cat "${WORK}/plan.report"
+        action "brotli is already as this bundle leaves it — nothing changed, nothing reloaded"
+        summary
+        return 0
+    fi
+
+    converge
+
+    COUNT_PASS=0 COUNT_FAIL=0 COUNT_DRIFT=0
+    report
+    summary
+    (( COUNT_FAIL + COUNT_DRIFT == 0 )) || fail "brotli is not as this bundle leaves it after --apply (above)"
+}
+
+# load_path_intact — what the installed brotli loads is what --apply installed,
+# so nginx -t cannot fail on it: the modules under their names, the load
+# configuration naming them, its link.
+load_path_intact() {
+    local name logical
+    for name in "${MODULES[@]}"; do
+        logical="$(module_file "${name}" "${PLAN_SHA[${name}]}")"
+        [[ "$(file_state "${logical}" "${WORK}/modules/${name}.so")" == PASS ]] || return 1
+    done
+    [[ "$(file_state "${LOAD_CONF}" "${WORK}/load.conf")" == PASS && "$(link_state)" == PASS ]]
+}
+
+# run_disable_unfit — brotli that the host's nginx would refuse comes out before
+# anything tests nginx; brotli that fits is left for --apply, whatever the
+# bundle carries.
+run_disable_unfit() {
+    prepare
+    printf 'install-nginx-brotli --disable-unfit\n'
+    report_bundle
+
+    if [[ "$(installed_count)" -eq 0 ]]; then
+        action "no brotli file is installed — nothing to take out"
+        return 0
+    fi
+
+    if [[ "${PLAN}" == enabled ]] && load_path_intact; then
+        action "the installed brotli modules fit nginx ${HOST_NGINX_VERSION} — nothing taken out"
+        return 0
+    fi
+
+    if [[ "${PLAN}" == enabled ]]; then
+        disable_plan "the installed brotli files are not what --apply installed, so nginx might refuse them"
+        record_json disabled "${PLAN_REASON}" > "${WORK}/state.json"
+    fi
+
+    report >"${WORK}/plan.report"
+    if (( COUNT_FAIL > 0 )); then
+        cat "${WORK}/plan.report"
+        fail "a brotli path is held by something that is neither a file nor a link (above) — nothing was changed"
+    fi
+
+    converge
+    printf 'BROTLI disabled (%s) — nginx serves gzip\n' "${PLAN_REASON}"
+}
+
+# --- Entry point ------------------------------------------------------------------------------------
+
+main() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --check|--apply|--verify|--disable-unfit)
+                [[ -z "${MODE}" ]] || { usage >&2; fail "mode given more than once"; }
+                MODE="${1#--}"
+                shift
+                ;;
+            -h|--help)
+                usage
+                exit 0
+                ;;
+            *)
+                usage >&2
+                fail "unknown argument: $1"
+                ;;
+        esac
+    done
+
+    [[ -n "${MODE}" ]] || { usage >&2; fail "one of --check, --apply, --verify or --disable-unfit is required"; }
+
+    case "${MODE}" in
+        check)         run_check ;;
+        apply)         run_apply ;;
+        verify)        run_verify ;;
+        disable-unfit) run_disable_unfit ;;
+    esac
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    main "$@"
+fi

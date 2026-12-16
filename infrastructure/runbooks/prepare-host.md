@@ -271,6 +271,15 @@ script resolves every file it needs beneath that one directory. No
 application artifact is built or uploaded, and no application ref is ever
 involved.
 
+The one thing built before the bundle is packed is Nginx's brotli modules:
+the action's "Build the Nginx brotli modules" step compiles them in a pinned
+Ubuntu 22.04 container and writes them into `infrastructure/build/nginx-brotli`,
+so the bundle carries them to `install-nginx-brotli` on the host. The build
+is bounded — its container run at 12 minutes, the step at 15 — and its
+container is removed however it ends. A failed or stopped build is reported
+and does not stop the preparation; the bundle then carries no modules and the
+host keeps serving gzip. See bootstrap-host.md, "Nginx brotli".
+
 ## Deployment protocol compatibility
 
 An application artifact can be newer than the privileged operational bundle

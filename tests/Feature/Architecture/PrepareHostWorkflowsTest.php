@@ -212,6 +212,84 @@ it('bundles only infrastructure/, never the application', function () {
     expect($source)->not->toContain('download-artifact');
 });
 
+it('builds the Nginx brotli modules into the bundle, and never lets a failed build stop the preparation', function () {
+    $steps = phwAction()['runs']['steps'];
+    $names = array_column($steps, 'name');
+
+    $buildIndex = array_search('Build the Nginx brotli modules', $names, true);
+
+    expect($buildIndex)->not->toBeFalse()
+        ->and(array_search('Package trusted bootstrap bundle', $names, true))->toBe($buildIndex + 1);
+
+    // The recipe beside the action, the pins from the trusted checkout, no
+    // secret of any kind — a failure that is reported, not fatal, and a bound
+    // of its own: a composite step has no timeout, and the job's 45 minutes
+    // belong to the preparation.
+    $build = $steps[$buildIndex];
+    expect($build['continue-on-error'] ?? false)->toBeTrue()
+        ->and($build)->not->toHaveKey('env')
+        ->and($build['run'])
+        ->toContain('timeout --kill-after=60 900 "${GITHUB_ACTION_PATH}/build-nginx-brotli"')
+        ->toContain('--config "${GITHUB_WORKSPACE}/infrastructure/config/nginx-brotli.json"')
+        ->toContain('output="${GITHUB_WORKSPACE}/infrastructure/build/nginx-brotli"')
+        ->not->toContain('secrets.');
+});
+
+it('packs what the brotli build wrote, and packs none of it when the build failed', function (bool $builds) {
+    $scratch = restoreScratchDir();
+
+    try {
+        mkdir($scratch.'/action');
+        mkdir($scratch.'/workspace/infrastructure/scripts', 0o755, true);
+        file_put_contents($scratch.'/workspace/infrastructure/scripts/prepare-host', "#!/bin/bash\n");
+        chmod($scratch.'/workspace/infrastructure/scripts/prepare-host', 0o755);
+
+        // A build that writes its output, then succeeds or stops partway.
+        file_put_contents($scratch.'/action/build-nginx-brotli', <<<'SH'
+            #!/bin/bash
+            out="${@: -1}"
+            mkdir -p "${out}"
+            echo '{"nginx_version": "1.18.0"}' > "${out}/manifest.json"
+            touch "${out}/ngx_http_brotli_filter_module.so" "${out}/ngx_http_brotli_static_module.so"
+            [[ -e "${BUILD_SUCCEEDS:-}" ]]
+            SH."\n");
+        chmod($scratch.'/action/build-nginx-brotli', 0o755);
+        $builds && touch($scratch.'/builds');
+        touch($scratch.'/github-env');
+
+        $env = actionStepEnv($scratch, [
+            'GITHUB_WORKSPACE' => $scratch.'/workspace',
+            'GITHUB_ACTION_PATH' => $scratch.'/action',
+            'GITHUB_ENV' => $scratch.'/github-env',
+            'BUILD_SUCCEEDS' => $scratch.'/builds',
+        ]);
+
+        $build = runActionStep('.github/actions/prepare-rateguru-host/action.yml', 'Build the Nginx brotli modules', $env);
+        $package = runActionStep('.github/actions/prepare-rateguru-host/action.yml', 'Package trusted bootstrap bundle', $env);
+
+        exec('tar -tzf '.escapeshellarg($scratch.'/rateguru-bootstrap-bundle.tar.gz'), $bundled);
+        $summary = (string) file_get_contents($scratch.'/github-step-summary');
+
+        expect($package['exit'])->toBe(0, $package['output']);
+
+        if ($builds) {
+            expect($build['exit'])->toBe(0, $build['output'])
+                ->and($bundled)->toContain('infrastructure/build/nginx-brotli/ngx_http_brotli_filter_module.so')
+                ->and($package['output'])->toContain('The bundle carries the Nginx brotli modules built for nginx 1.18.0.')
+                ->and($summary)->toBe('');
+        } else {
+            expect($build['exit'])->not->toBe(0)
+                ->and($build['output'])->toContain('::warning title=Nginx brotli modules not built::')
+                ->and(file_exists($scratch.'/workspace/infrastructure/build/nginx-brotli'))->toBeFalse()
+                ->and(implode("\n", $bundled))->not->toContain('nginx-brotli')
+                ->and($package['output'])->toContain('The bundle carries no Nginx brotli modules: this preparation installs none.')
+                ->and($summary)->toContain('## Nginx brotli modules not built')->toContain('The host keeps serving gzip');
+        }
+    } finally {
+        removeScratchDir($scratch);
+    }
+})->with(['a build that succeeds' => [true], 'a build that fails partway' => [false]]);
+
 // =============================================================================
 // Credential separation and strict host verification
 // =============================================================================

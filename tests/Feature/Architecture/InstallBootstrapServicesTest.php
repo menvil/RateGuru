@@ -267,6 +267,12 @@ it('converges a clean PRE_DEPLOY host end to end: files, link, log directory, ch
             // yt-dlp's isolation: host-wide, after the perimeter.
             'media-fetch-installer --verify',
             'media-fetch-installer --apply',
+            // Brotli: host-wide. What no longer fits the installed nginx
+            // comes out before the sites are tested; the rest converges
+            // once they have.
+            'nginx-brotli-installer --disable-unfit',
+            'nginx-brotli-installer --verify',
+            'nginx-brotli-installer --apply',
             'public-storage-installer --verify --target staging-main',
             'public-storage-installer --apply --target staging-main',
             'nightwatch-installer --verify-deployment-marker --target staging-main',
@@ -1667,8 +1673,10 @@ it('is not blocked by a host-wide family whose verify depends on the target bein
         // And it is never converged either — it stays the host bootstrap's.
         expect(bsvcLog($scratch, 'children.log'))->not->toContain('operations-installer --apply');
         expect(bsvcLog($scratch, 'children.log'))->not->toContain('perimeter-installer --apply');
-        // yt-dlp's isolation belongs to every target at once: never asked at all.
+        // yt-dlp's isolation and brotli belong to every target at once: never
+        // asked at all.
         expect(bsvcLog($scratch, 'children.log'))->not->toContain('media-fetch-installer');
+        expect(bsvcLog($scratch, 'children.log'))->not->toContain('nginx-brotli-installer');
 
         // Host mode still owns and converges both.
         foreach (glob($scratch.'/log/*') ?: [] as $log) {
@@ -1681,6 +1689,115 @@ it('is not blocked by a host-wide family whose verify depends on the target bein
         expect(bsvcLog($scratch, 'children.log'))->toContain('operations-installer --apply');
         expect(bsvcLog($scratch, 'children.log'))->toContain('perimeter-installer --apply');
         expect(bsvcLog($scratch, 'children.log'))->toContain('media-fetch-installer --apply');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('converges brotli after the Nginx sites, carries the state it names into the report, and never in a target-scoped run', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+
+        [$verifyExit, $verifyOutput] = bsvcRun(['--verify'], $env);
+        expect($verifyExit)->toBe(0, $verifyOutput)
+            ->and($verifyOutput)->toContain('PASS     nginx-brotli:install-nginx-brotli — child verify passed — brotli enabled — stub');
+
+        @unlink($scratch.'/toggles/nginx-brotli-installer-compliant');
+
+        [$checkExit, $checkOutput] = bsvcRun(['--check'], $env);
+        expect($checkExit)->not->toBe(0)
+            ->and($checkOutput)->toContain('MISSING  nginx-brotli:install-nginx-brotli — child verify does not pass yet — brotli not as this bundle leaves it — --apply makes it enabled');
+
+        foreach (glob($scratch.'/log/*') ?: [] as $log) {
+            file_put_contents($log, '');
+        }
+
+        [$targetExit, $targetOutput] = bsvcRun(['--apply', '--target', 'staging-main'], $env);
+        expect($targetExit)->toBe(0, $targetOutput)
+            ->and(bsvcLog($scratch, 'children.log'))->not->toContain('nginx-brotli-installer');
+
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+        expect($applyExit)->toBe(0, $applyOutput);
+
+        // Its --apply after nginx -t has passed with the sites, never before;
+        // its --disable-unfit before.
+        $children = bsvcLog($scratch, 'children.log');
+        $sites = strpos($applyOutput, 'Nginx sites already byte-identical');
+        expect($children)->toContain('nginx-brotli-installer --check')
+            ->toContain('nginx-brotli-installer --apply')
+            ->and($sites)->not->toBeFalse()
+            ->and(strpos($applyOutput, 'child:install-nginx-brotli --disable-unfit'))->toBeLessThan($sites)
+            ->and(strpos($applyOutput, 'child:install-nginx-brotli --apply'))->toBeGreaterThan($sites);
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('takes out a brotli the installed nginx refuses before the sites\' nginx -t, so the host run can converge', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+
+        // Modules built for another nginx than the one installed now: nginx -t
+        // fails until brotli is taken out.
+        touch($scratch.'/toggles/nginx-unfit-module');
+
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+
+        expect($applyExit)->toBe(0, $applyOutput)
+            ->and(file_exists($scratch.'/toggles/nginx-unfit-module'))->toBeFalse()
+            ->and(bsvcLog($scratch, 'children.log'))->toContain('nginx-brotli-installer --disable-unfit')
+            ->and(bsvcLog($scratch, 'nginx.log'))->toContain('nginx -t');
+
+        // A target-scoped run never asks — and so it cannot get past an nginx
+        // the host run has not converged.
+        touch($scratch.'/toggles/nginx-unfit-module');
+        foreach (glob($scratch.'/log/*') ?: [] as $log) {
+            file_put_contents($log, '');
+        }
+
+        [$targetExit] = bsvcRun(['--apply', '--target', 'staging-main'], $env);
+
+        expect($targetExit)->not->toBe(0)
+            ->and(bsvcLog($scratch, 'children.log'))->not->toContain('nginx-brotli-installer')
+            ->and(file_exists($scratch.'/toggles/nginx-unfit-module'))->toBeTrue();
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('stops before the Nginx sites are touched when brotli cannot be taken out', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        touch($scratch.'/toggles/nginx-brotli-installer-disable-unfit-fail');
+
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+
+        expect($applyExit)->not->toBe(0)
+            ->and($applyOutput)->toContain('install-nginx-brotli --disable-unfit failed — aborting before the Nginx sites are touched')
+            ->and(bsvcLog($scratch, 'nginx.log'))->not->toContain('nginx -t');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('stops before the first change when the brotli installer refuses its plan', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        @unlink($scratch.'/toggles/nginx-brotli-installer-compliant');
+        touch($scratch.'/toggles/nginx-brotli-installer-check-fail');
+
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+        expect($applyExit)->not->toBe(0)
+            ->and($applyOutput)->toContain('install-nginx-brotli --check refuses (run it for the reason) — nothing was changed')
+            ->and(bsvcLog($scratch, 'children.log'))->not->toContain('-installer --apply');
     } finally {
         bsvcCleanup($scratch);
     }
