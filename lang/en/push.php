@@ -49,6 +49,7 @@ return [
         'done' => 'Installed. You’ll find it among your apps.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Leaderboards', 'description' => 'When someone passes you on a leaderboard.'],
         'new_duel' => ['title' => 'New duels', 'description' => 'When a new duel is out.'],
         'rematch' => ['title' => 'Rematches', 'description' => 'When a rival you lost to is ready for a rematch.'],
         'votes_waiting' => ['title' => 'Votes waiting', 'description' => 'When your votes as a guest are still waiting for an account.'],

@@ -16,9 +16,11 @@ use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Queries\Engagement\OvertakesQuery;
 use App\Queries\Push\DuelPushFactsQuery;
 use App\Services\Push\PushAttempt;
 use App\Services\Push\PushDeliverer;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Locale\LocaleManager;
 use App\Support\Observability\DomainLogger;
 use App\Support\Push\Base64Url;
@@ -62,7 +64,11 @@ final class SendQueuedPushesAction
         private readonly DomainLogger $log,
         private readonly ProjectSettingsManager $settings,
         private readonly DuelPushFactsQuery $duels,
+        private readonly OvertakesQuery $overtakes,
     ) {}
+
+    /** The overtaken push's texts, read once a run, as an overtaken push is told again as it goes. */
+    private ?PushMessage $overtakenMessage = null;
 
     /** Claims that died with their process, queued again. */
     public function requeueStale(): void
@@ -190,6 +196,11 @@ final class SendQueuedPushesAction
                 $enabled->forget(PushKind::VotesWaiting->value);
             }
 
+            // Leaderboards are on the site only while Engagement is: nobody is told about one that is gone.
+            if (! $this->settings->featureEnabled(EngagementOnSite::FLAG)) {
+                $enabled->forget(PushKind::Overtaken->value);
+            }
+
             foreach ($deliveries as $delivery) {
                 if ($delivery->status !== PushDeliveryStatus::Pending || $delivery->due_at->greaterThan($now)) {
                     continue;
@@ -272,6 +283,10 @@ final class SendQueuedPushesAction
                 && $this->duels->told(collect([$campaign]), [(string) $delivery->person_key, ...$owners], $browsers, $delivery) === [];
         }
 
+        if (str_starts_with($subject, 'overtaken:')) {
+            return $this->passStillHolds($delivery, $subject);
+        }
+
         if (str_starts_with($subject, 'rematch:')) {
             $loss = GameDuel::query()->with('attempt')->find((int) substr($subject, 8));
 
@@ -279,6 +294,40 @@ final class SendQueuedPushesAction
                 && ! GameDuel::query()->where('attempt_id', $loss->attempt_id)->where('id', '>', $loss->id)->exists()
                 && $this->duels->rematchOpen($loss->attempt)
                 && ! $this->duels->startedAgain($this->owners($delivery), (int) $loss->attempt->game_id, (int) $loss->attempt_id);
+        }
+
+        return true;
+    }
+
+    /**
+     * A pass the push tells of still stands as it goes: the device still its member's, the board still active, the
+     * pass made that day of its running period, its passer still ranked and still ahead (OvertakesQuery::standing). A
+     * member who won their place back is told nothing; one who stands elsewhere now is told their place now.
+     */
+    private function passStillHolds(PushDelivery $delivery, string $subject): bool
+    {
+        [, $boardId, $byUserId, $day] = array_pad(explode(':', $subject, 4), 4, '');
+        $userId = str_starts_with((string) $delivery->person_key, 'u:') ? (int) substr((string) $delivery->person_key, 2) : 0;
+
+        if ($userId === 0 || (int) $delivery->subscription->user_id !== $userId || $day === '') {
+            return false;
+        }
+
+        $pass = $this->overtakes->standing($userId, (int) $boardId, (int) $byUserId, $day);
+
+        if ($pass === null) {
+            return false;
+        }
+
+        // The texts again with the pass as it stands now: saved with the push's claim that follows.
+        $message = $this->overtakenMessage ??= PushMessage::query()->where('kind', PushKind::Overtaken->value)->first();
+
+        if ($message !== null) {
+            $fill = PlanDailyPushesAction::overtakenFill($pass, $delivery->locale);
+            $delivery->forceFill([
+                'title' => mb_substr(strtr($message->textIn('title', $delivery->locale), $fill), 0, 120),
+                'body' => mb_substr(strtr($message->textIn('body', $delivery->locale), $fill), 0, 300),
+            ]);
         }
 
         return true;

@@ -49,6 +49,7 @@ return [
         'done' => 'Yüklendi. Uygulamalarının arasında bulabilirsin.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Sıralamalar', 'description' => 'Biri seni bir sıralamada geçtiğinde.'],
         'new_duel' => ['title' => 'Yeni düellolar', 'description' => 'Yeni bir düello başladığında.'],
         'rematch' => ['title' => 'Rövanşlar', 'description' => 'Yenildiğin bir rakip rövanşa hazır olduğunda.'],
         'votes_waiting' => ['title' => 'Bekleyen oylar', 'description' => 'Misafirken verdiğin oylar bir hesaba bağlanmayı beklediğinde.'],

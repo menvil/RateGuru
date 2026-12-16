@@ -49,6 +49,7 @@ return [
         'done' => '已安装。你可以在应用列表中找到它。',
     ],
     'kinds' => [
+        'overtaken' => ['title' => '排行榜', 'description' => '有人在排行榜上超过你时。'],
         'new_duel' => ['title' => '新对决', 'description' => '有新对决时通知你。'],
         'rematch' => ['title' => '再战一场', 'description' => '你输给过的对手准备好再战时通知你。'],
         'votes_waiting' => ['title' => '待关联的投票', 'description' => '你以访客身份投的票还未关联到账号时通知你。'],

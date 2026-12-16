@@ -49,6 +49,7 @@ return [
         'done' => 'Nameščeno. Najdeš ga med svojimi aplikacijami.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Lestvice', 'description' => 'Ko te nekdo prehiti na lestvici.'],
         'new_duel' => ['title' => 'Novi dvoboji', 'description' => 'Ko je na voljo nov dvoboj.'],
         'rematch' => ['title' => 'Povratni dvoboji', 'description' => 'Ko je nasprotnik, ki te je premagal, pripravljen na povratni dvoboj.'],
         'votes_waiting' => ['title' => 'Nepreneseni glasovi', 'description' => 'Ko tvoji glasovi kot gost še čakajo, da jih povežeš z računom.'],

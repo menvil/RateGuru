@@ -49,6 +49,7 @@ return [
         'done' => 'Geïnstalleerd. Je vindt ’m tussen je apps.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Ranglijsten', 'description' => 'Als iemand je inhaalt op een ranglijst.'],
         'new_duel' => ['title' => 'Nieuwe duels', 'description' => 'Als er een nieuw duel klaarstaat.'],
         'rematch' => ['title' => 'Rematches', 'description' => 'Als een rivaal van wie je verloor klaar is voor een rematch.'],
         'votes_waiting' => ['title' => 'Stemmen in afwachting', 'description' => 'Als je stemmen als gast nog wachten op een account.'],
