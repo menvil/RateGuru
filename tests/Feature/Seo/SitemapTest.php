@@ -6,6 +6,7 @@ use App\Enums\UserStatus;
 use App\Models\Game;
 use App\Models\Post;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The sitemap (docs/architecture/seo.md, "Sitemap"): an index of files, each
@@ -85,8 +86,8 @@ it('lists the live games while games are on, and none while they are off', funct
     expect(sitemapLocations($this->get('/sitemaps/games.xml')->assertOk()->getContent()))->toBe([route('games.play', $live->slug)])
         ->not->toContain(route('games.play', $draft->slug));
 
+    // At once, not within the hour the file is kept.
     allowGames(false);
-    cache()->flush();
 
     $this->get('/sitemaps/games.xml')->assertNotFound();
 });
@@ -119,4 +120,47 @@ it('lists no file there is nothing in: a profile file only once a profile is wor
     foreach ($files as $file) {
         $this->get($file)->assertOk();
     }
+});
+
+it('keeps every file of posts, profiles and games from a crawler the moment guests cannot view the site', function () {
+    allowGames();
+    $author = User::factory()->create(['created_at' => now()->subDays(30), 'trust_level' => 10]);
+    Post::factory()->published()->for($author)->create();
+    Game::factory()->create(['status' => GameStatus::Live]);
+
+    foreach (['posts-1', 'profiles-1', 'games'] as $file) {
+        $this->get("/sitemaps/{$file}.xml")->assertOk();
+    }
+
+    allowGuestViewing(false);
+
+    foreach (['posts-1', 'profiles-1', 'games'] as $file) {
+        $this->get("/sitemaps/{$file}.xml")->assertNotFound();
+    }
+});
+
+it('lists every page at the site\'s own address, whatever host the crawler asked', function () {
+    config(['app.url' => 'https://site.example']);
+    $post = Post::factory()->published()->create();
+
+    $index = sitemapLocations($this->get('http://other.example/sitemap.xml')->assertOk()->getContent());
+    $posts = sitemapLocations($this->get('http://other.example/sitemaps/posts-1.xml')->assertOk()->getContent());
+
+    expect($index)->each->toStartWith('https://site.example/')
+        ->and($posts)->toBe([canonical_post_url($post)])
+        ->and($posts[0])->toStartWith('https://site.example/');
+});
+
+it('loads the posters of a file\'s videos at once, not one video at a time', function () {
+    foreach (range(1, 4) as $video) {
+        videoPostWithPosterVariants([], MediaVariantName::PostFeed640, MediaVariantName::PostDetail1920);
+    }
+
+    DB::enableQueryLog();
+    $xml = $this->get('/sitemaps/posts-1.xml')->assertOk()->getContent();
+    $variantQueries = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains($query['query'], 'media_variants'))->count();
+    DB::disableQueryLog();
+
+    expect(substr_count($xml, '<image:image>'))->toBe(4)
+        ->and($variantQueries)->toBe(1);
 });

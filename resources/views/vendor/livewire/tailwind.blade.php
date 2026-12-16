@@ -91,7 +91,7 @@ $scrollIntoViewJsSnippet = $scrollTo
             }
         @endphp
 
-        {{-- Links, so crawlers and a new tab reach every page at its own address — absolute, as Livewire's paginator path has no leading slash; a click still turns the page in place, and an arrow takes no second click while one is on its way. --}}
+        {{-- Links, so crawlers and a new tab reach every page at its own address — absolute, as Livewire's paginator path has no leading slash; a click still turns the page in place, and an arrow takes no second click or Enter while one is on its way. --}}
         <nav role="navigation" aria-label="{{ __('ui.pagination.label') }}"
              class="flex flex-wrap items-center justify-center gap-1">
 
@@ -104,6 +104,8 @@ $scrollIntoViewJsSnippet = $scrollTo
                 <a href="{{ url($paginator->previousPageUrl()) }}"
                    rel="prev"
                    wire:click.prevent="previousPage('{{ $name }}')"
+                   wire:loading.attr="aria-disabled"
+                   x-on:click.capture="if ($el.hasAttribute('aria-disabled')) { $event.preventDefault(); $event.stopImmediatePropagation() }"
                    wire:loading.class="pointer-events-none"
                    @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
                    class="rg-pgn-btn"
@@ -139,6 +141,8 @@ $scrollIntoViewJsSnippet = $scrollTo
                 <a href="{{ url($paginator->nextPageUrl()) }}"
                    rel="next"
                    wire:click.prevent="nextPage('{{ $name }}')"
+                   wire:loading.attr="aria-disabled"
+                   x-on:click.capture="if ($el.hasAttribute('aria-disabled')) { $event.preventDefault(); $event.stopImmediatePropagation() }"
                    wire:loading.class="pointer-events-none"
                    @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
                    class="rg-pgn-btn"

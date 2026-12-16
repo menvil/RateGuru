@@ -2,7 +2,9 @@
 
 use App\Enums\ContentRating;
 use App\Models\Post;
+use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Support\Settings\ProjectSettingsManager;
 
 /**
  * A page's canonical address and the card it is shared with
@@ -57,8 +59,9 @@ it('keeps a post to its own canonical and card, and marks it adult unless it is 
 
     $html = $this->get(route('posts.show', $post))->assertOk()->getContent();
 
-    expect(canonicalsOf($html))->toHaveCount(1)
+    expect(canonicalsOf($html))->toBe([canonical_post_url($post)])
         ->and(substr_count($html, 'property="og:type"'))->toBe(1)
+        ->and($html)->toContain('<meta property="og:url" content="'.canonical_post_url($post).'">')
         ->and(str_contains($html, '<meta name="rating" content="adult">'))->toBe($adult);
 })->with([
     'not rated yet' => [ContentRating::Unknown, true],
@@ -85,4 +88,18 @@ it('links the pages of a profile\'s posts by their full address, and keeps each 
     // Livewire's paginator path has no leading slash: a relative href would lead to /u/u/pagetester.
     expect($first)->toContain('href="'.route('profile.show', 'pagetester').'?page=2"')
         ->and(canonicalsOf($second))->toBe([route('profile.show', 'pagetester').'?page=2']);
+});
+
+it('cannot be closed by the site\'s name: the home page\'s JSON-LD keeps a script\'s end inside its strings', function () {
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['site_name' => 'Club</script><script>alert(1)</script>'])->save();
+    app(ProjectSettingsManager::class)->flush();
+
+    $html = $this->get('/')->assertOk()->getContent();
+
+    preg_match_all('#<script type="application/ld\+json">(.+?)</script>#s', $html, $blocks);
+
+    expect($html)->not->toContain('<script>alert(1)</script>')
+        ->and($blocks[1])->toHaveCount(1)
+        ->and(json_decode($blocks[1][0], true)[0]['name'])->toBe('Club</script><script>alert(1)</script>');
 });

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Seo;
 use App\Http\Controllers\Controller;
 use App\Queries\Seo\SitemapQuery;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\Urls\SiteUrl;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
@@ -30,7 +31,7 @@ final class SitemapController extends Controller
 
     public function index(): Response
     {
-        $xml = Cache::remember('seo:sitemap:index', self::CACHE_SECONDS, function (): string {
+        $xml = Cache::remember($this->cacheKey('index'), self::CACHE_SECONDS, function (): string {
             $files = ['pages'];
 
             if ($this->guestsMayView()) {
@@ -49,7 +50,7 @@ final class SitemapController extends Controller
                 }
             }
 
-            $entries = array_map(fn (string $file): string => '<sitemap><loc>'.self::escape(route('sitemaps.file', ['file' => $file])).'</loc></sitemap>', $files);
+            $entries = array_map(fn (string $file): string => '<sitemap><loc>'.self::escape(SiteUrl::route('sitemaps.file', ['file' => $file])).'</loc></sitemap>', $files);
 
             return '<?xml version="1.0" encoding="UTF-8"?>'."\n"
                 .'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.implode('', $entries).'</sitemapindex>'."\n";
@@ -60,7 +61,7 @@ final class SitemapController extends Controller
 
     public function file(string $file): Response
     {
-        $xml = Cache::remember('seo:sitemap:'.$file, self::CACHE_SECONDS, fn (): ?string => $this->build($file));
+        $xml = Cache::remember($this->cacheKey($file), self::CACHE_SECONDS, fn (): ?string => $this->build($file));
 
         abort_if($xml === null, 404);
 
@@ -70,9 +71,9 @@ final class SitemapController extends Controller
     private function build(string $file): ?string
     {
         if ($file === 'pages') {
-            $urls = array_map(fn (string $route): array => ['loc' => route($route)], self::STATIC_PAGES);
+            $urls = array_map(fn (string $route): array => ['loc' => SiteUrl::route($route)], self::STATIC_PAGES);
 
-            return self::urlset($this->guestsMayView() ? [['loc' => route('feed')], ...$urls] : $urls);
+            return self::urlset($this->guestsMayView() ? [['loc' => SiteUrl::route('feed')], ...$urls] : $urls);
         }
 
         if (! $this->guestsMayView()) {
@@ -91,6 +92,19 @@ final class SitemapController extends Controller
         $urls = $match[1] === 'posts' ? $this->query->posts($page) : $this->query->profiles($page, CarbonImmutable::now());
 
         return $urls === [] ? null : self::urlset($urls, images: $match[1] === 'posts');
+    }
+
+    /**
+     * Keyed by the switches that decide what is listed — guests viewing the
+     * site, games on — so turning one off takes its pages out at once rather
+     * than within the hour a file is kept.
+     */
+    private function cacheKey(string $file): string
+    {
+        $guests = $this->guestsMayView() ? 'guests' : 'members';
+        $games = $this->settings->featureEnabled('allow_games') ? 'games' : 'no-games';
+
+        return "seo:sitemap:{$guests}:{$games}:{$file}";
     }
 
     private function guestsMayView(): bool

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Seo;
 
 use App\Http\Controllers\Controller;
+use App\Support\Urls\SiteUrl;
 use Illuminate\Http\Response;
 
 /**
@@ -24,7 +25,7 @@ final class RobotsTxtController extends Controller
             ? array_map(fn (string $path): string => 'Disallow: '.$path, self::NEVER_FETCHED)
             : ['Disallow: /'];
         // Where the pages to index are listed, in production alone: anywhere else nothing is fetched.
-        $sitemap = app()->isProduction() ? ['', 'Sitemap: '.route('sitemap')] : [];
+        $sitemap = app()->isProduction() ? ['', 'Sitemap: '.SiteUrl::route('sitemap')] : [];
 
         return response(implode("\n", ['User-agent: *', ...$rules, ...$sitemap])."\n", 200, [
             'Content-Type' => 'text/plain; charset=UTF-8',

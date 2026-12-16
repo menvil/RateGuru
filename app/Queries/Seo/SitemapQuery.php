@@ -7,12 +7,15 @@ use App\Enums\MediaType;
 use App\Enums\PostStatus;
 use App\Enums\UserStatus;
 use App\Models\Game;
+use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Models\User;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Seo\Indexing;
+use App\Support\Urls\SiteUrl;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 
 /**
  * What the sitemap lists: the pages search engines may index, as the pages
@@ -41,13 +44,13 @@ final class SitemapQuery
             ->forPage($file, self::PER_FILE)
             ->get(['id', 'image_asset_id', 'published_at']);
 
-        // A video's picture is its poster, one of its variants; a photo's is its own file.
-        $posts->filter(fn (Post $post): bool => $post->imageAsset !== null && $post->imageAsset->media_type !== MediaType::Image)
-            ->each(fn (Post $post) => $post->imageAsset->load('variants'));
+        // A video's picture is its poster, one of its variants, loaded for all of them at once; a photo's is its own file.
+        (new EloquentCollection($posts->pluck('imageAsset')->filter(fn (?MediaAsset $asset): bool => $asset !== null && $asset->media_type !== MediaType::Image)->values()->all()))
+            ->load('variants');
 
         // Published, not updated: a vote touches a post's row, and a date that always moves is one search engines stop reading.
         return $posts->map(fn (Post $post): array => [
-            'loc' => route('posts.show', $post),
+            'loc' => canonical_post_url($post),
             'lastmod' => $post->published_at?->toAtomString(),
             'image' => $this->images->url($post),
         ])->all();
@@ -68,7 +71,7 @@ final class SitemapQuery
             ->get(['id', 'username', 'status'])
             ->filter(fn (User $user): bool => $user->public_username !== null)
             ->map(fn (User $user): array => [
-                'loc' => route('profile.show', $user->public_username),
+                'loc' => SiteUrl::route('profile.show', $user->public_username),
                 'lastmod' => is_string($user->getAttribute('last_published_at'))
                     ? CarbonImmutable::parse($user->getAttribute('last_published_at'))->toAtomString()
                     : null,
@@ -85,7 +88,7 @@ final class SitemapQuery
             ->orderBy('id')
             ->get(['id', 'slug', 'status_changed_at', 'updated_at'])
             ->map(fn (Game $game): array => [
-                'loc' => route('games.play', $game->slug),
+                'loc' => SiteUrl::route('games.play', $game->slug),
                 'lastmod' => ($game->updated_at ?? $game->status_changed_at)?->toAtomString(),
             ])
             ->all();

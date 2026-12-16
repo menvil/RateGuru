@@ -132,7 +132,8 @@ Crawlers follow links, not clicks:
   page's own full address — Livewire's paginator path has no leading slash, so
   a relative one would lead nowhere off the home page — with
   `rel="prev"`/`rel="next"` on the arrows. A click still turns the page in
-  place, and an arrow takes no second click while the first is on its way.
+  place, and an arrow takes no second click or Enter while the first is on
+  its way (`aria-disabled` while loading).
 
 ## Sitemap
 
@@ -149,7 +150,11 @@ index, by the same rules the pages keep themselves:
   asked of the database).
 
 A file holds at most 5,000 addresses and is built at most once an hour; the
-index lists only files with something in them. While
+index lists only files with something in them. Every address is on the site's
+own origin (`app.url`, `SiteUrl`; a post's is its canonical), whatever host a
+crawler asked. A file is kept per state of the switches that decide it —
+guests viewing the site, games on — so turning one off takes its pages out at
+once. While
 guests cannot view the site, only the static pages are open to a crawler, so
 the index lists only `pages`, without the home page. Like `robots.txt`, the
 sitemap sits outside the web middleware: no session, no cookie, no visit.
