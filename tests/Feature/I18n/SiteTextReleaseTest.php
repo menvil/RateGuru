@@ -265,3 +265,10 @@ it('takes back what was told of every change an undone acceptance reopens in one
     expect($deletes)->toHaveCount(3)
         ->and(SiteTextSuggestion::query()->where('status', SiteTextSuggestionStatus::Open)->count())->toBe(4);
 });
+
+it('leaves accepted a translation the release reads over English other than the one it was made from', function () {
+    $made = acceptedOn('ui.nav.hot', 'bg', 'Горещи', trans('ui.nav.hot', [], 'bg'), ['english' => 'Hot, as it read then']);
+
+    expect(app(SettleSiteTextSuggestionsAction::class)->handle())->toBe(0)
+        ->and($made->fresh()->status)->toBe(SiteTextSuggestionStatus::Accepted);
+});

@@ -83,11 +83,11 @@ final class DraftSiteTextTranslationAction
 
         $limit = "site-text-draft:{$actor->id}";
 
-        if (RateLimiter::tooManyAttempts($limit, self::PER_MINUTE)) {
+        // Taken before the engine is asked, in one step: two drafts asked at once cannot both pass on the
+        // same count. One over the limit counts too, and is refused.
+        if (RateLimiter::hit($limit, 60) > self::PER_MINUTE) {
             throw CannotSuggestSiteTextChangeException::becauseTheAiFailed('Too many drafts asked for in a minute. Wait a moment, then ask again.');
         }
-
-        RateLimiter::hit($limit, 60);
 
         try {
             $request = $this->requests->make($text, $locale);

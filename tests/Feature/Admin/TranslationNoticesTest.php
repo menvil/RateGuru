@@ -8,6 +8,7 @@ use App\Actions\Translations\SettleSiteTextSuggestionsAction;
 use App\Actions\Translations\SuggestSiteTextChangeAction;
 use App\Enums\SiteTextSuggestionStatus;
 use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use App\Livewire\Admin\TranslationNotices;
 use App\Livewire\Notifications\NotificationBell;
 use App\Models\ProjectSettings;
@@ -265,4 +266,18 @@ it('tells of one decision once, however many times it is told', function () {
     app(SiteTextReviewNotifier::class)->tell($suggestion, SiteTextReviewNotice::ACCEPTED, $admin->id);
 
     expect($translator->notifications()->count())->toBe(1);
+});
+
+it('writes no notice to an account closed between the decision and the notice', function () {
+    $translator = User::factory()->translator()->create();
+    $admin = User::factory()->admin()->create();
+    $suggestion = SiteTextSuggestion::factory()->create(['author_id' => $translator->id, 'status' => SiteTextSuggestionStatus::Rejected, 'reason' => 'No.', 'decided_by' => $admin->id, 'decided_at' => now()]);
+
+    DB::transaction(function () use ($suggestion, $admin, $translator): void {
+        app(SiteTextReviewNotifier::class)->tell($suggestion, SiteTextReviewNotice::REJECTED, $admin->id);
+        // The account is closed before the notice is written.
+        User::query()->whereKey($translator->id)->update(['status' => UserStatus::Deleted]);
+    });
+
+    expect(DatabaseNotification::query()->count())->toBe(0);
 });

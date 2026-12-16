@@ -139,6 +139,9 @@ final class DecideSiteTextSuggestionAction
         $this->mayDecide($actor);
 
         return DB::transaction(function () use ($id): SiteTextSuggestion {
+            // Every change to the line, the ones it reopens among them, in id order before anything is read
+            // for the decision — as Revert takes them — so the two never wait on each other.
+            $this->lockWholeLine($id);
             [$suggestion] = $this->lockedLine($id);
 
             if ($suggestion->status !== SiteTextSuggestionStatus::Accepted) {
@@ -249,6 +252,24 @@ final class DecideSiteTextSuggestionAction
         if ($suggestion->kind === SiteTextSuggestionKind::Question) {
             throw CannotSuggestSiteTextChangeException::becauseItIsAQuestion();
         }
+    }
+
+    /** Locks every change to the suggestion's line, whatever became of it, in id order. */
+    private function lockWholeLine(mixed $id): void
+    {
+        $found = is_int($id) || (is_string($id) && ctype_digit($id)) ? SiteTextSuggestion::query()->find((int) $id) : null;
+
+        if ($found === null) {
+            throw CannotSuggestSiteTextChangeException::becauseTheSuggestionIsUnknown();
+        }
+
+        SiteTextSuggestion::query()
+            ->where('locale', $found->locale)
+            ->where('key', $found->key)
+            ->where('kind', $found->kind)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['id']);
     }
 
     /**

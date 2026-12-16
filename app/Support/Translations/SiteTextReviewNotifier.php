@@ -49,6 +49,14 @@ final class SiteTextReviewNotifier
                 // made between the decision and this notice either waits for it and takes it back, or came
                 // first and the notice is not written.
                 DB::transaction(function () use ($suggestion, $event, $author, $reverse, $decided, $reversed): void {
+                    // The recipient first, locked as closing an account locks it, and asked again: one closed
+                    // since it was read is never written to.
+                    $author = User::query()->lockForUpdate()->find($author->id);
+
+                    if ($author === null || $author->isTombstoned() || ! Gate::forUser($author)->allows('translate-content')) {
+                        return;
+                    }
+
                     $now = SiteTextSuggestion::query()->lockForUpdate()->find($suggestion->id);
                     // A revert stands while its change back is accepted, or on the site.
                     $back = $reverse === null ? null : SiteTextSuggestion::query()->lockForUpdate()->find($reverse->id);

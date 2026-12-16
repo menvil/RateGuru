@@ -39,7 +39,14 @@ final class SettleSiteTextSuggestionsAction
             ->where('status', SiteTextSuggestionStatus::Accepted)
             ->orderBy('id')
             ->chunkById(200, function ($suggestions) use ($target, &$settled): void {
-                $isLive = fn (SiteTextSuggestion $suggestion): bool => $suggestion->releaseState($this->catalog->find($suggestion->key, $suggestion->kind === SiteTextSuggestionKind::English ? $target : $suggestion->locale)) === 'live';
+                // On the site as reviewed: the release reads the accepted text, and — for a translation — the English
+                // it was made from, as Revert asks. Read over different English, it stays accepted, to be looked at.
+                $isLive = function (SiteTextSuggestion $suggestion) use ($target): bool {
+                    $english = $suggestion->kind === SiteTextSuggestionKind::English;
+                    $text = $this->catalog->find($suggestion->key, $english ? $target : $suggestion->locale);
+
+                    return $suggestion->releaseState($text) === 'live' && ($english || $suggestion->english === null || $text?->english === $suggestion->english);
+                };
                 $live = $suggestions->filter($isLive)->modelKeys();
 
                 if ($live === []) {
