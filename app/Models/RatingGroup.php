@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Translations\TranslatableField;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -29,6 +30,13 @@ class RatingGroup extends Model
         'is_active',
         'sort_order',
     ];
+
+    /** A saved or deleted question or answer is read again by the rest of the request (RatingConfigurationManager). */
+    protected static function booted(): void
+    {
+        static::saved(fn () => app(RatingConfigurationManager::class)->forget());
+        static::deleted(fn () => app(RatingConfigurationManager::class)->forget());
+    }
 
     protected function casts(): array
     {

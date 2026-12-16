@@ -63,22 +63,32 @@ class RatingVoting extends Component
      */
     protected ?RatingGroup $drawnGroup = null;
 
+    /**
+     * The post this copy hears votes for, fixed when it is drawn: its event
+     * name must not change, nor fail, when the post it holds goes away and
+     * comes back (onRatingVoted).
+     */
+    #[Locked]
+    public int $listenPostId = 0;
+
     public function mount(?RatingGroup $group = null): void
     {
         $this->drawnGroup = $group;
+        $this->listenPostId = (int) $this->post?->id;
     }
 
     /**
-     * Re-sync this component whenever any rating vote happens for the same
-     * post + group, so results stay in sync across the feed card and the
-     * open post drawer / page without reloading the whole card.
+     * Re-sync this component when a rating vote happens for the same post +
+     * group, so results stay in sync across the feed card and the open post
+     * drawer / page without reloading the whole card. The event is named for
+     * the post and the group: only their copies hear it, not every question
+     * on every card of the feed.
      */
-    #[On('rating-voted')]
+    #[On('rating-voted.{listenPostId}.{groupKey}')]
     public function onRatingVoted(int $postId, string $groupKey): void
     {
-        $currentPostId = $this->post instanceof Post ? (int) $this->post->id : 0;
-
-        if ($currentPostId === $postId && $this->groupKey === $groupKey) {
+        // By the post it was drawn for, so a copy whose post went away finds it again once it is back.
+        if ($this->listenPostId === $postId && $this->groupKey === $groupKey) {
             $this->hasPreloadedState = false;
             $this->post = Post::query()->published()->find($postId);
         }
@@ -179,7 +189,7 @@ class RatingVoting extends Component
             app(RecordUserActivityAction::class)->quietly($user, UserActivity::Voted, $postId, app(GameVisitorResolver::class)->browserHash(), $now);
             app(SiteFacts::class)->answeredRating($user, $this->post, (int) $option->rating_group_id, $now);
         }
-        $this->dispatch($this->votedEventName, postId: $this->post->id, groupKey: $this->groupKey);
+        $this->dispatch($this->votedEvent(), postId: $this->post->id, groupKey: $this->groupKey);
     }
 
     /**
@@ -224,8 +234,14 @@ class RatingVoting extends Component
         }
 
         $this->hasPreloadedState = false;
-        $this->dispatch($this->votedEventName, postId: $this->post->id, groupKey: $this->groupKey);
+        $this->dispatch($this->votedEvent(), postId: $this->post->id, groupKey: $this->groupKey);
         $this->dispatch(WaitingVotesBar::CAST);
+    }
+
+    /** The vote's event, named for this post and group (onRatingVoted). */
+    private function votedEvent(): string
+    {
+        return $this->votedEventName.'.'.$this->listenPostId.'.'.$this->groupKey;
     }
 
     /**

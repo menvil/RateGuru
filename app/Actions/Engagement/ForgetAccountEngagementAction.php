@@ -2,17 +2,26 @@
 
 namespace App\Actions\Engagement;
 
+use App\Models\EngagementBoardOvertake;
+use App\Models\EngagementBoardPlace;
+use App\Models\EngagementBoardScore;
 use App\Models\EngagementFact;
 use App\Models\EngagementMedalAward;
 use App\Models\EngagementProfile;
+use App\Models\EngagementQuestOffer;
 use App\Models\EngagementStreak;
+use App\Models\EngagementTitleHolder;
+use App\Models\User;
 
 /**
  * What an account gathered for Engagement, gone (docs/architecture/engagement.md):
  * its facts — and with them their XP — its XP and level, the medals it was
- * given, and its streak. For an account deleted, never confirmed, or taken back by the owner
+ * given, its streak, its quests, its places on the leaderboards, and its
+ * titles. For an account deleted, never confirmed, or taken back by the owner
  * of its address from whoever created it. Called inside the caller's
- * transaction, with the account locked.
+ * transaction, with the account locked: what gives a member anything holds the
+ * account while it does and reads it again, so it waits for this and then
+ * finds the account gone.
  */
 final class ForgetAccountEngagementAction
 {
@@ -22,5 +31,11 @@ final class ForgetAccountEngagementAction
         EngagementProfile::query()->where('user_id', $userId)->delete();
         EngagementMedalAward::query()->where('user_id', $userId)->delete();
         EngagementStreak::query()->where('user_id', $userId)->delete();
+        EngagementQuestOffer::query()->where('user_id', $userId)->delete();
+        EngagementBoardScore::query()->where('user_id', $userId)->delete();
+        EngagementBoardPlace::query()->where('user_id', $userId)->delete();
+        EngagementBoardOvertake::query()->where('user_id', $userId)->orWhere('by_user_id', $userId)->delete();
+        EngagementTitleHolder::query()->where('user_id', $userId)->delete();
+        User::query()->whereKey($userId)->update(['shown_title_id' => null]);
     }
 }

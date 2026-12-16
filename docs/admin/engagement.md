@@ -193,6 +193,87 @@ A medal's page has two tabs, saved together from the top bar:
   saved — each tier for a medal in tiers — and what share of members that is.
   An estimate, as the condition editor's is.
 
+## Overview
+
+Engagement → **Overview** (`/admin/engagement`) opens Engagement: how many
+members have XP, the quests and leaderboards running, how many members show a
+title, and money prizes (off — none are given yet). **Needs attention** lists
+what is waiting on someone, each a link to where it is done: Engagement still
+switched off for members (Project settings), medals waiting for a signal the
+site does not record yet (Signals), translations of Engagement's names made from
+English changed since (Translation Center's Needs update), and leaderboards
+closing within two days with how many play. Beside it, the medals earned most in
+the last 7 days; under them, the quests running with how many completed each in
+the last 7 days.
+
+## Quests
+
+Engagement → **Quests** (`/admin/engagement/quests`) lists the quests of one
+kind at a time — Daily, Weekly, Seasonal, Personal — with their tasks, reward,
+when they are offered or to whom, how many members completed them in the last
+7 days, and their status. **Create quest** in the top bar makes a draft of the
+kind shown and opens it. The header counts the quests completed in the last 7
+days and the members who completed one about games or duels.
+
+A quest's page edits, saved together from the top bar:
+
+- **Quest**: its name (the English; Translation Center has the others) and its
+  status — Draft, Active (offered to members) or Archived (no longer offered;
+  what members got stays).
+- **When it is offered**: the kind; a daily quest's weekdays, a seasonal one's
+  dates, a personal one's audience — everyone, or the members a condition
+  matches, offered once they match and kept after.
+- **Tasks**: built in the condition editor, every one to be done, over the
+  quest's day, week or season — a personal quest's each over its own period.
+  Only what a member can be asked to do is offered.
+- **Reward**: XP, a medal given once or each week or month, streak freezes (up
+  to the most a member holds) — each kind once.
+
+Once members were offered a quest, its kind, schedule, audience, tasks and
+reward stay as they were, and its status moves only between Active and
+Archived: **Duplicate** copies it into a new draft to change. A task asks for
+at least one of something — never "at most", never none.
+
+## Leaderboards
+
+Engagement → **Leaderboards** (`/admin/engagement/boards`) lists every board —
+what it ranks by, its period, how many members play its running period, its
+awards and status. **Create leaderboard** in the top bar makes a draft and opens it.
+
+A board's page edits, saved together from the top bar:
+
+- **Leaderboard**: its name (the English; Translation Center has the others)
+  and its status — Draft, Active (members are ranked and its periods close) or
+  Archived (no longer ranked; its closed periods stay). **Personas**: each
+  period starts full of Personas, scored from their Duel targets, and members
+  push them down as they play; they leave once this many members play the
+  period (50 for a new board; 0 never). It still changes once the board is
+  switched on.
+- **What it ranks**: a game or all games; game points summed, accuracy (a game's,
+  once a member answered the least rounds set in the period) or XP; the period —
+  a week from Monday, a month, two dates, or all time — in UTC days, the same
+  for everyone; the countries (two letters each, empty for every country).
+- **Awards at close**: places 1 to N given a medal (once, or each week or
+  month) when a period closes.
+
+Under them: the running period's standings, the Personas marked, and the
+periods closed with their winners. Once a board is switched on, what its scores are made of stays:
+**Duplicate** copies it into a new draft to change it.
+
+## Titles
+
+Engagement → **Titles** (`/admin/engagement/titles`) lists every title — what
+unlocks it, kept or held by one at a time (and who holds it), how many hold it
+and show it, its status. **Create title** in the top bar makes a draft.
+
+A title's page: its **name** (24 characters at most: it sits by a nickname;
+Translation Center offers its translations in versions), its **status**, what
+**unlocks** it — a medal or a tier of one, a level, or a place on a leaderboard
+when a period closes — and its **kind**: kept once unlocked, or held by one at a
+time (only by a place), passing to the next winners. Once switched on, what
+unlocks it and its kind stay. Members choose the title they show on My Guru
+Journey.
+
 ## Names in other languages
 
 Medal, level and collection names are translated in Translation Center. For a

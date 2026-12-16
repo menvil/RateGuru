@@ -32,12 +32,8 @@ final readonly class StreakTracker
             return;
         }
 
-        // The row made first if there is none — from all the member's streak days so far, the history's included, those
-        // after this day too: a day older than the history's last, a guest's claimed, then takes its place in that run —
-        // so two first actions at once wait for each other on it rather than both making it. An upsert: a second one meets
-        // the row with its own lock, never two shared locks each waiting to be the one that writes.
-        if ($known === null && EngagementStreak::query()->whereKey($userId)->doesntExist()) {
-            EngagementStreak::query()->upsert([['user_id' => $userId, ...self::fromHistory($userId, '9999-12-31'), 'created_at' => now(), 'updated_at' => now()]], ['user_id'], ['user_id']);
+        if ($known === null) {
+            self::ensure($userId);
         }
 
         $streak = EngagementStreak::query()->lockForUpdate()->findOrFail($userId);
@@ -217,6 +213,39 @@ final readonly class StreakTracker
     {
         return EngagementFact::query()->where('user_id', $userId)->where('signal', EngagementSignal::StreakDay->value)
             ->where('local_day', '<', $before)->orderBy('local_day')->distinct()->pluck('local_day')->map(fn (mixed $day): string => (string) $day)->all();
+    }
+
+    /**
+     * Streak freezes a member is given — a quest's reward — up to the most a member holds, never taking any away.
+     * Called inside the caller's transaction.
+     */
+    public function giveFreezes(int $userId, int $count, string $localDay): void
+    {
+        if ($count < 1) {
+            return;
+        }
+
+        self::ensure($userId);
+        $streak = EngagementStreak::query()->lockForUpdate()->findOrFail($userId);
+        $most = StreakSettings::current()->mostFreezes;
+
+        if ($streak->freezes < $most) {
+            $streak->freezes = min($most, $streak->freezes + $count);
+            $streak->save();
+        }
+    }
+
+    /**
+     * The member's streak row, made if there is none — from all their streak days so far, the history's included, those
+     * after the day being counted too: a day older than the history's last, a guest's claimed, then takes its place in
+     * that run — so two first actions at once wait for each other on it rather than both making it. An upsert: a second
+     * one meets the row with its own lock, never two shared locks each waiting to be the one that writes.
+     */
+    private static function ensure(int $userId): void
+    {
+        if (EngagementStreak::query()->whereKey($userId)->doesntExist()) {
+            EngagementStreak::query()->upsert([['user_id' => $userId, ...self::fromHistory($userId, '9999-12-31'), 'created_at' => now(), 'updated_at' => now()]], ['user_id'], ['user_id']);
+        }
     }
 
     /**

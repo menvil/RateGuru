@@ -15,12 +15,13 @@ define lifecycle meaning.
 
 Privileged-panel access requires **both**: a lifecycle-eligible status
 (`UserStatus::canAccessPrivilegedPanel()`, Active only) **and** an allowed
-role (Admin or Moderator) — see `User::canAccessPanel()`.
+role (Admin, Moderator or Translator) — see `User::canAccessPanel()`.
 
 | role \ status | Active | Limited | Banned | Shadowbanned | Deleted |
 | ------------- | ------ | ------- | ------ | ------------ | ------- |
 | Admin         | panel allowed | denied | denied | denied | denied |
 | Moderator     | panel allowed | denied | denied | denied | denied |
+| Translator    | Translation Center only | denied | denied | denied | denied |
 | Persona       | denied | denied | denied | denied | denied |
 | User          | denied | denied | denied | denied | denied |
 
@@ -29,6 +30,26 @@ the role to User — but the panel gate fails closed regardless.)
 
 Staff means Admin and Moderator — `UserRole::isStaff()`, the one definition.
 Nothing treats "not a `User`" as staff.
+
+### Translator
+
+A Translator (`UserRole::Translator`) translates, and administers nothing
+else. The panel lets it in, and every page refuses it by its own gate but
+Translation Center's two lists — the project's content and the site's own
+texts — which ask `translate-content` (`TranslationPolicy`: an Admin or a
+Translator, Active only). There it works in every language, saves the
+project's content and asks the AI as an administrator does; the English it
+translates from, and Translation AI's settings, stay the administrator's.
+The panel opens on Translation Center for it, since it has no dashboard.
+
+A Translator is not staff: it moderates nothing. Like staff and a Persona it
+is one of the project's own accounts, not a member's: what counts members —
+levels, medals and their facts, the retention and journey analytics, a paid
+visit's activation — leaves it out, as it leaves them out. An administrator
+gives the role, and takes it back, in the user editor. The site texts it
+marks checked (`site_text_reviews`) and the changes it suggests to them
+(`site_text_suggestions`, which also name the administrator who decided) keep
+naming the account, a tombstone once it is deleted, as moderation logs do.
 
 ### Persona
 

@@ -2,12 +2,14 @@
     The browser's half of Translation Center's site texts: the lines of the
     target language as the server drew them, the filters and the URL.
 
-    Filtering never asks the server: the search and the area run over the
-    lines already on the page and are kept in the URL with replaceState. A
-    link with ?key= shows that line, loosening the filters if they would hide
-    it. Opening a line's context asks the server for that line alone; choosing
-    another target language is the one thing that re-renders the page. Nothing
-    here writes a text: they come with a release.
+    Filtering never asks the server: the search, the area and Not reviewed /
+    Changed / All run over the lines already on the page and are kept in the
+    URL with replaceState. A link with ?key= shows that line, loosening the
+    filters if they would hide it. Opening a line's context asks the server for
+    that line alone, and Looks right sends one line's key, the language and the
+    fingerprint of the text it showed, the row and the figures then updated from
+    the answer; choosing another target language is the one thing that
+    re-renders the page. Nothing here writes a text: they come with a release.
 
     Registered once, before Alpine starts; a re-render keeps the registration.
 --}}
@@ -15,16 +17,27 @@
     (() => {
         const register = () => window.Alpine.data('rgAdminSiteTexts', (config) => ({
             locale: config.locale,
+            label: config.label,
+            direction: config.direction,
+            // The suggestion being written: its line, kind, text form by form and why.
+            editing: null,
+            withdrawing: false,
             texts: {},
             order: [],
             query: '',
             area: '',
+            mode: 'all',
+            // The key whose check is on its way, so its button waits.
+            marking: null,
             linked: null,
             context: null,
             // Counts the openings of the drawer asked for, so only the latest one's answer is shown.
             contextAsked: 0,
             // The drawer's own search among the other languages.
             others: '',
+            // The drawer's email, once asked for, and whether it is on its way.
+            mail: null,
+            mailLoading: false,
             switching: false,
 
             init() {
@@ -47,9 +60,11 @@
 
                 this.query = (params.get('q') ?? '').trim().slice(0, config.queryLimit)
                 this.area = config.areas.includes(area) ? area : ''
+                this.mode = config.modes.includes(params.get('mode') ?? '') ? params.get('mode') : 'all'
 
                 this.$watch('query', () => this.remember())
                 this.$watch('area', () => this.remember())
+                this.$watch('mode', () => this.remember())
                 this.$nextTick(() => {
                     this.remember()
                     this.follow(params.get('key'))
@@ -74,6 +89,10 @@
                     return false
                 }
 
+                if (this.mode !== 'all' && text.state !== this.mode) {
+                    return false
+                }
+
                 return this.needle === '' || text.search.includes(this.needle)
             },
             get shown() {
@@ -88,6 +107,7 @@
             clearFilters() {
                 this.query = ''
                 this.area = ''
+                this.mode = 'all'
                 this.$nextTick(() => document.getElementById('rg-admin-site-texts-search')?.focus())
             },
             remember() {
@@ -96,6 +116,7 @@
 
                 query === '' ? url.searchParams.delete('q') : url.searchParams.set('q', query)
                 this.area === '' ? url.searchParams.delete('area') : url.searchParams.set('area', this.area)
+                this.mode === 'all' ? url.searchParams.delete('mode') : url.searchParams.set('mode', this.mode)
                 // A link to one text is followed once, not again on every reload or language.
                 url.searchParams.delete('key')
 
@@ -115,6 +136,7 @@
                 if (! this.shows(key)) {
                     this.query = ''
                     this.area = ''
+                    this.mode = 'all'
                 }
 
                 this.linked = key
@@ -138,6 +160,170 @@
                 }
             },
 
+            // Review --------------------------------------------------------------
+
+            state(key) {
+                return this.texts[key].state
+            },
+            note(key) {
+                return this.texts[key].note
+            },
+            // The tone and words of a row's one badge.
+            badge(key) {
+                return { reviewed: ['success', 'Reviewed'], unreviewed: ['outline', 'Not reviewed'], changed: ['warning', 'Changed since review'] }[this.texts[key].state] ?? ['outline', '']
+            },
+            count(state) {
+                return this.order.filter((key) => this.texts[key].state === state).length
+            },
+            async markReviewed(key) {
+                if (this.marking !== null) {
+                    return
+                }
+
+                const text = this.texts[key]
+
+                this.marking = key
+
+                try {
+                    const result = await this.server().markReviewed(key, this.locale, text.fingerprint)
+
+                    if (! result?.reviewed) {
+                        this.toast(result?.error ?? 'The check was not recorded. Try again.', 'error')
+
+                        return
+                    }
+
+                    // Focus goes on to the next line still to check, as the button it was on goes —
+                    // and under Not reviewed or Changed the whole row with it.
+                    const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state !== 'reviewed')
+
+                    Object.assign(text, result.review)
+
+                    if (this.context?.key === key) {
+                        this.context.review = result.review
+                    }
+
+                    this.$nextTick(() => {
+                        const button = next ? document.getElementById(this.texts[next].dom)?.querySelector('.rg-admin-site-text__looks-right') : null
+
+                        ;(button ?? document.getElementById('rg-admin-site-texts-search'))?.focus()
+                    })
+                } catch {
+                    this.toast('The check was not recorded: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.marking = null
+                }
+            },
+
+            // Suggestions ---------------------------------------------------------
+
+            // Opens the form on a line's text as its row draws it — the language's, or the English —
+            // form by form, each named; a line the language lacks starts empty, with its forms. One
+            // form at a time: what is typed in one is never thrown away by opening another.
+            startSuggest(key, kind) {
+                if (this.editing !== null) {
+                    return
+                }
+
+                const row = document.getElementById(this.texts[key].dom)
+                const cell = row?.querySelectorAll(':scope > [role="cell"]')[kind === 'english' ? 1 : 2]
+                const forms = cell ? [...cell.querySelectorAll(':scope > .rg-admin-site-text__forms .rg-admin-site-text__form')] : []
+                const single = cell?.querySelector(':scope > div.rg-admin-translation-row__source')
+                const english = kind === 'english'
+
+                this.editing = {
+                    key,
+                    kind,
+                    forms: forms.length ? forms.map((form) => form.querySelector('dd').textContent) : (single ? [single.textContent] : (this.texts[key].plural ? config.formNames.map(() => '') : [''])),
+                    names: forms.length ? forms.map((form) => form.querySelector('dt').textContent) : config.formNames,
+                    why: '',
+                    error: null,
+                    saving: false,
+                    lang: english ? 'en' : this.locale,
+                    dir: english ? 'ltr' : this.direction,
+                    // Where focus goes back to once the form closes.
+                    from: document.activeElement,
+                }
+
+                this.$nextTick(() => row?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
+            },
+            cancelSuggest() {
+                this.closeSuggest(this.editing)
+            },
+            // The form closes and focus goes back to what opened it — or, gone, to the row's Suggest change.
+            closeSuggest(editing) {
+                this.editing = null
+                this.$nextTick(() => {
+                    const back = editing?.from?.isConnected && editing.from.getClientRects().length > 0 ? editing.from : null
+
+                    ;(back ?? this.suggestButton(editing?.key))?.focus()
+                })
+            },
+            suggestButton(key) {
+                const row = key ? document.getElementById(this.texts[key].dom) : null
+
+                return [...(row?.querySelectorAll('.rg-admin-translation-row__actions button') ?? [])].find((button) => ! button.classList.contains('rg-admin-site-text__looks-right') && button.getClientRects().length > 0) ?? null
+            },
+            async sendSuggestion() {
+                const editing = this.editing
+
+                if (! editing || editing.saving) {
+                    return
+                }
+
+                editing.saving = true
+
+                try {
+                    const result = await this.server().suggestChange(editing.key, this.locale, editing.kind, editing.forms, editing.why, this.texts[editing.key].fingerprint)
+
+                    if (! result?.suggested) {
+                        result?.field ? editing.error = result.error : this.toast(result?.error ?? 'The suggestion was not sent. Try again.', 'error')
+
+                        return
+                    }
+
+                    // It replaces the viewer's earlier one of its kind, as the server did.
+                    this.texts[editing.key].mine = [...this.texts[editing.key].mine.filter((mine) => mine.kind !== result.mine.kind), result.mine]
+                        .sort((a, b) => (a.kind === 'english') - (b.kind === 'english'))
+                    // A form opened meanwhile, after this one was cancelled, is the translator's: it stays.
+                    if (this.editing === editing) {
+                        this.closeSuggest(editing)
+                    }
+
+                    this.toast('Sent. An administrator decides; nothing changes on the site until a release.')
+                } catch {
+                    this.toast('The suggestion was not sent: the server did not answer. Try again.', 'error')
+                } finally {
+                    editing.saving = false
+                }
+            },
+            async withdraw(key, id) {
+                if (this.withdrawing) {
+                    return
+                }
+
+                this.withdrawing = true
+
+                try {
+                    const result = await this.server().withdrawSuggestion(id, this.locale)
+
+                    if (! result?.withdrawn) {
+                        this.toast(result?.error ?? 'It was not withdrawn. Try again.', 'error')
+
+                        return
+                    }
+
+                    // What of the viewer's the row shows now — an earlier one, decided, again — as the server says.
+                    // Its Withdraw goes with it: focus goes on to the row's Suggest change.
+                    this.texts[key].mine = result.mine ?? this.texts[key].mine.filter((mine) => mine.id !== id)
+                    this.$nextTick(() => this.suggestButton(key)?.focus())
+                } catch {
+                    this.toast('It was not withdrawn: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.withdrawing = false
+                }
+            },
+
             // Context -------------------------------------------------------------
 
             // Only the latest opening is shown: an answer to one asked before another, or before the
@@ -157,12 +343,55 @@
                 }
 
                 this.others = ''
+                this.mail = null
+
+                // The drawer reads the check afresh: one made meanwhile, in another tab, shows in the row too —
+                // as long as the row shows the text it was made on; a release since, and the row is to be reloaded.
+                if (context.fingerprint === this.texts[key].fingerprint) {
+                    Object.assign(this.texts[key], context.review)
+                } else {
+                    this.toast('A release changed this text since the page was opened. Reload the page to check it as it is now.', 'error')
+                }
+
                 this.context = context
             },
             closeContext() {
                 this.contextAsked++
                 // After the drawer has let go of focus and handed it back.
-                this.$nextTick(() => this.context = null)
+                this.$nextTick(() => {
+                    this.context = null
+                    this.mail = null
+                })
+            },
+            async loadMail() {
+                const key = this.context?.key
+
+                if (! key || this.mailLoading) {
+                    return
+                }
+
+                this.mailLoading = true
+
+                try {
+                    const mail = await this.server().mailPreview(key, this.locale)
+
+                    // The drawer may have moved on to another line meanwhile.
+                    if (this.context?.key === key) {
+                        if (! mail) {
+                            this.toast('This email could not be drawn. Reload the page and try again.', 'error')
+
+                            return
+                        }
+
+                        this.mail = mail
+                        // The button that had focus is gone: the preview it drew takes it.
+                        this.$nextTick(() => document.getElementById('rg-admin-site-texts-mail-subject')?.focus())
+                    }
+                } catch {
+                    this.toast('The email was not drawn: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.mailLoading = false
+                }
             },
             get otherLanguages() {
                 const needle = this.others.trim().toLowerCase()

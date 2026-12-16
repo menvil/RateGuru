@@ -148,7 +148,7 @@ final class OpenTrafficVisitAction
         }
 
         // Staff checking the site leave no unpaid visit; the paid click holding their browser, above, is credited as anyone's.
-        if ($userId !== null && $this->isStaff($userId)) {
+        if ($userId !== null && $this->isProjectAccount($userId)) {
             return null;
         }
 
@@ -308,8 +308,8 @@ final class OpenTrafficVisitAction
         return UtmTags::fromQuery($visit->only(UtmTags::KEYS));
     }
 
-    /** Whether the signed-in account is one whose unpaid visits aren't counted: staff and personas. */
-    private function isStaff(int $userId): bool
+    /** Whether the signed-in account is the project's own, whose unpaid visits aren't counted: staff, personas and translators. */
+    private function isProjectAccount(int $userId): bool
     {
         $role = User::query()->whereKey($userId)->value('role');
 

@@ -20,6 +20,22 @@ it('starts from one row, and says the condition in words', function () {
         ->assertSee('Voted on a post: count at least 1, all time.');
 });
 
+it('names a quest’s task controls apart from its audience’s, drawn on one page', function () {
+    Livewire::test(EngagementConditionEditor::class)->assertSeeHtml('id="rg-admin-condition-0-signal"');
+    Livewire::test(EngagementConditionEditor::class, ['tasks' => true])
+        ->assertSeeHtml('id="rg-admin-condition-task-0-signal"')
+        ->assertSeeHtml('for="rg-admin-condition-task-0-signal"')
+        ->assertDontSeeHtml('id="rg-admin-condition-0-signal"');
+});
+
+it('keeps a quest’s task to at least once, never at most or exactly', function () {
+    Livewire::test(EngagementConditionEditor::class, ['tasks' => true, 'condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'lte', 'value' => 0, 'filters' => []]]]])
+        ->assertSet('condition.rows.0.op', 'gte')
+        ->assertSet('condition.rows.0.value', 1)
+        ->assertDontSeeHtml('value="lte"');
+    Livewire::test(EngagementConditionEditor::class)->assertSeeHtml('value="lte"');
+});
+
 it('keeps a row to what its signal can be counted and narrowed by', function () {
     Livewire::test(EngagementConditionEditor::class, ['condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'distinct_categories', 'op' => 'gte', 'value' => 3, 'filters' => ['category' => '4']]]]])
         ->call('pickSignal', 0, 'round.answered')

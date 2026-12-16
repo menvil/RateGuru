@@ -258,7 +258,7 @@ final class StudioPlanApprovalPreflight
         } elseif ($plan->author_answer_option_ids !== []) {
             // An answer counts only among the active options of the active
             // rating questions, as a post's author answers do.
-            $active = $this->ratingConfiguration->allActiveOptionIds();
+            $active = $this->ratingConfiguration->allActiveOptionIds($this->ratingConfiguration->freshActiveGroups());
 
             if (array_diff($plan->author_answer_option_ids, $active) !== []) {
                 $problems[] = StudioPlanApprovalProblem::AnswerInactive;
