@@ -10449,6 +10449,149 @@
         margin-top: 2px;
     }
 
+    /* Engagement's overview: what waits, a row a link; the medals earned as bars. */
+    .rg-admin-overview__cards {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(440px, 100%), 1fr));
+        align-items: start;
+        gap: var(--rg-admin-space-6);
+    }
+
+    .rg-admin-overview__none {
+        margin: 0;
+        padding: var(--rg-admin-space-4);
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-overview__attention {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-overview__attention > li + li {
+        border-top: 1px solid var(--rg-admin-border-default);
+    }
+
+    .rg-admin-overview__item {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+        padding: var(--rg-admin-space-3) var(--rg-admin-space-4);
+        color: var(--rg-admin-text-strong);
+        text-decoration: none;
+    }
+
+    .rg-admin-overview__item > span {
+        flex: 1;
+        min-width: 0;
+    }
+
+    .rg-admin-overview__item:hover {
+        background: var(--rg-admin-surface-hover);
+    }
+
+    .rg-admin-overview__item:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: -2px;
+    }
+
+    .rg-admin-overview__bars {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        margin: 0;
+    }
+
+    .rg-admin-overview__bar {
+        display: grid;
+        grid-template-columns: minmax(110px, 0.8fr) minmax(0, 1.6fr);
+        align-items: center;
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-overview__bar dd {
+        display: flex;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+        margin: 0;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .rg-admin-overview__bar dd > span {
+        block-size: 8px;
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-status-info-border);
+    }
+
+    /* Quests: long cells wrap; weekday toggles; the season's dates side by side; rewards one a line. */
+    .rg-admin-quests__wrap {
+        white-space: normal;
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-quests__days {
+        display: flex;
+        flex-wrap: wrap;
+        gap: var(--rg-admin-space-1);
+    }
+
+    .rg-admin-quests__day {
+        min-width: 48px;
+        min-height: 32px;
+        padding: 4px var(--rg-admin-space-2);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-full);
+        background: var(--rg-admin-surface-card);
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        cursor: pointer;
+    }
+
+    .rg-admin-quests__day[aria-pressed="true"] {
+        border-color: var(--rg-admin-text-strong);
+        background: var(--rg-admin-surface-pressed);
+        color: var(--rg-admin-text-strong);
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-quests__day:focus-visible {
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 1px;
+    }
+
+    .rg-admin-quests__day:disabled {
+        cursor: default;
+        opacity: 0.6;
+    }
+
+    .rg-admin-quests__dates {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+        gap: var(--rg-admin-space-3);
+    }
+
+    .rg-admin-quests__rows {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: 0;
+        padding-left: var(--rg-admin-space-4);
+    }
+
+    .rg-admin-quests__rewards {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        margin: 0 0 var(--rg-admin-space-2);
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-quests__reward {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--rg-admin-space-2);
+    }
+
     /* Glossary: the term's fields side by side where they fit, one under another on a phone. */
     .rg-admin-glossary__form {
         display: grid;
@@ -10878,6 +11021,87 @@
     .rg-admin-site-text__others {
         max-height: 420px;
         overflow-y: auto;
+    }
+
+    /* A suggested change: what the line reads, struck, then what is proposed. */
+    .rg-admin-site-text__change {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+        overflow-wrap: anywhere;
+    }
+
+    .rg-admin-site-text__change del {
+        color: var(--rg-admin-text-secondary);
+    }
+
+    .rg-admin-site-text__change ins {
+        text-decoration: none;
+        font-weight: var(--rg-admin-weight-medium);
+    }
+
+    .rg-admin-site-text__decision {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        width: 100%;
+    }
+
+    .rg-admin-site-text__decision-actions {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: flex-end;
+        gap: var(--rg-admin-space-2);
+    }
+
+    /* The translator's own suggestion in a row, and the form a new one is written in. */
+    .rg-admin-site-text__mine,
+    .rg-admin-site-text__editor {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+        padding: 10px var(--rg-admin-space-3);
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-sunken);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-site-text__mine-label {
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-site-text__mail {
+        display: grid;
+        gap: var(--rg-admin-space-2);
+    }
+
+    .rg-admin-site-text__mail-subject {
+        margin: 0;
+        font-size: var(--rg-admin-text-body);
+        line-height: var(--rg-admin-leading-body);
+    }
+
+    .rg-admin-site-text__mail-mark {
+        background: var(--rg-admin-amber-50);
+        outline: 1px solid var(--rg-admin-orange-500);
+        color: inherit;
+        border-radius: 2px;
+    }
+
+    .rg-admin-site-text__mail-label {
+        font-size: var(--rg-admin-text-overline);
+        letter-spacing: var(--rg-admin-tracking-overline);
+        text-transform: uppercase;
+        color: var(--rg-admin-text-tertiary);
+    }
+
+    .rg-admin-site-text__mail-frame {
+        width: 100%;
+        height: 520px;
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-control);
+        background: var(--rg-admin-surface-card);
     }
 
     /* Translation AI screen (TranslationAiPage): provider health, usage, failures, calls, generations, configuration */

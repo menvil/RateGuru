@@ -6,6 +6,7 @@ use App\Enums\UserRole;
 use App\Filament\Support\AdminShellNavigation;
 use App\Models\User;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -40,7 +41,8 @@ final class Sidebar extends Component
             'sections' => AdminShellNavigation::sections(),
             'account' => $this->account(),
             'logoutUrl' => filament()->getLogoutUrl(),
-            'hasGlobalSearch' => filament()->isGlobalSearchEnabled(),
+            // It searches posts, comments and people, none of which a translator may open.
+            'hasGlobalSearch' => filament()->isGlobalSearchEnabled() && Gate::allows('moderate-content'),
         ]);
     }
 
@@ -63,6 +65,7 @@ final class Sidebar extends Component
             'role' => match ($user->role) {
                 UserRole::Admin => 'Administrator',
                 UserRole::Moderator => 'Moderator',
+                UserRole::Translator => 'Translator',
                 default => null,
             },
             'initials' => Str::of($name)

@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Levels and XP · Medals · Streaks · Signals |
+  | Engagement | Overview · Levels and XP · Medals · Streaks · Quests · Leaderboards · Titles · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Glossary · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1917,6 +1917,63 @@ the breadcrumb:
   Notification, 20 Next to a nickname.
 - **Preview:** a bar a tier (or Would have it), members and their share, with what switching it on does.
 - **Access:** an active administrator's (`manage-engagement`).
+
+`EngagementQuestsPage` (`/admin/engagement/quests`, `list-checks`): the quests by kind.
+
+- **Top bar:** Create quest — a draft of the kind shown, opened.
+- **Header band:** “Quests” with Completed, 7 days and Members who played from a quest, 7 days.
+- **Tabs:** Daily · Weekly · Seasonal · Personal, each with its count.
+- **Table (TBL-01):** Quest (opens it), Tasks, Reward, When — Offered to for personal quests — Completed, 7 days,
+  Status.
+
+`EngagementQuestPage` (`/admin/engagement/quests/{key}`): one quest, one draft saved from the top bar
+(`save-engagement-quest`).
+
+- **Header band:** the name with its status badge, its kind and reward; Offered to (personal), Completed, Completed,
+  7 days.
+- **Cards:** Quest — Name, Status (Draft · Active · Archived), the translations footer; When it is offered — Kind,
+  then the weekdays as pill toggles, the season's From and To, or Offered to everyone; Offered to (the condition
+  editor) for a personal quest not for everyone; Tasks (the condition editor in its tasks mode: every row required,
+  no Exclude, the period the kind sets hidden); Reward — a row a reward: its kind, its value, remove; Add reward.
+- **Offered already:** an info notice with Duplicate; the kind, schedule, audience, tasks and reward read as text.
+
+`EngagementBoardsPage` (`/admin/engagement/boards`, `trophy`): every leaderboard.
+
+- **Top bar:** Create leaderboard — a draft, opened.
+- **Header band:** “Leaderboards” with Active.
+- **Table (TBL-01):** Board (opens it; its game and countries under it), Ranks by, Period, Players (the running
+  period's), Awards, Status.
+
+`EngagementBoardPage` (`/admin/engagement/boards/{key}`): one board, one draft saved from the top bar
+(`save-engagement-board`).
+
+- **Header band:** the name with its status badge, what it ranks by and its period, a link to its page on the site
+  while active; Playing now, Periods closed.
+- **Cards:** Leaderboard — Name, Status, the translations footer; What it ranks — Game, Ranks by (segmented), Least
+  rounds for accuracy, Period, a season's From and To, Countries; Awards at close — a row an award: places 1 to N and
+  the medal, remove; Add award.
+- **Tables (TBL-01):** Standings — Place, Member, Score; Closed periods — Period, Winner, Score, Members.
+- **Switched on:** an info notice with Duplicate; what it ranks is read-only.
+
+`EngagementOverviewPage` (`/admin/engagement`, `gauge`): Engagement at a glance.
+
+- **Header band:** “Engagement” with Members with XP, Quests running, Leaderboards running, Showing a title, Money
+  prizes (Off).
+- **Cards side by side:** Needs attention (flush) — a row a link: its icon, what waits, a chevron; Medals earned, last
+  7 days — a bar a medal, most first.
+- **Table (TBL-01):** Quests running — Quest, Kind, Completed, 7 days.
+
+`EngagementTitlesPage` (`/admin/engagement/titles`, `crown`): every title.
+
+- **Top bar:** Create title — a draft, opened.
+- **Header band:** “Titles” with Titles and Members showing a title.
+- **Table (TBL-01):** Title (opens it; who holds a holder title under it), Unlocked by, Kind, Holders, Showing it,
+  Status.
+
+`EngagementTitlePage` (`/admin/engagement/titles/{key}`): one title, one draft saved from the top bar
+(`save-engagement-title`). Cards: Title — Name (24), Status, the translations footer; Unlocked by — A medal · A level
+· A place on a leaderboard (segmented), then the medal and its tier, the level, or the board and the place; Kind —
+Kept once unlocked · Held by one at a time. Switched on: an info notice, what unlocks it read-only.
 
 `TranslationGlossaryPage` (`/admin/translation-glossary`, `book-a`): the terms machine translations give a set form.
 

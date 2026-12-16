@@ -52,6 +52,7 @@ use SensitiveParameter;
  * @property string|null $visit_city
  * @property string|null $timezone
  * @property bool $show_level
+ * @property int|null $shown_title_id
  * @property-read EngagementProfile|null $engagementProfile
  */
 #[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'content_mode', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password', 'terms_accepted_at'])]
@@ -336,6 +337,11 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
         return $this->role === UserRole::Persona;
     }
 
+    public function isTranslator(): bool
+    {
+        return $this->role === UserRole::Translator;
+    }
+
     /** Admin or Moderator, as UserRole::isStaff() defines it; no role is no staff. */
     public function isStaff(): bool
     {
@@ -470,6 +476,12 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
         return $this->hasOne(PersonaProfile::class);
     }
 
+    /** The title the member chose to show by their nickname (docs/architecture/engagement.md, "Titles"). */
+    public function shownTitle(): BelongsTo
+    {
+        return $this->belongsTo(EngagementTitle::class, 'shown_title_id');
+    }
+
     /**
      * The member's XP and site level (docs/architecture/engagement.md, "XP and levels"): none before their first XP.
      *
@@ -543,8 +555,10 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
 
         // Two independent dimensions: lifecycle eligibility (status) AND
         // role. A banned/limited/shadowbanned admin fails closed; an active
-        // regular user is lifecycle-eligible but lacks the role.
+        // regular user is lifecycle-eligible but lacks the role. A translator
+        // is let in to translate, and every page but Translation Center's
+        // refuses it by its own gate.
         return ($this->status?->canAccessPrivilegedPanel() ?? false)
-            && ($this->isAdmin() || $this->isModerator());
+            && ($this->isAdmin() || $this->isModerator() || $this->isTranslator());
     }
 }

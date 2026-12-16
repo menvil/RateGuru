@@ -93,7 +93,8 @@ final class CreatePostAction
             );
         }
 
-        $ratingGroups = $this->ratingConfiguration->activeGroups();
+        // Read afresh, not the copy the form drew from: the answers are checked against the questions as they are now.
+        $ratingGroups = $this->ratingConfiguration->freshActiveGroups();
         $categoryId = $this->validatedCategoryId($data->categoryId);
         $authorAnswers = $this->validatedAuthorAnswers($data->authorAnswerOptionIds, $ratingGroups);
 

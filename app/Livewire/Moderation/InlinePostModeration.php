@@ -32,6 +32,18 @@ final class InlinePostModeration extends Component
 
     private ?Post $cachedPost = null;
 
+    /**
+     * The post as the page that draws this loaded it, for the first render
+     * only — a card of the feed would read it again for each card. Private,
+     * so every later request, an action's above all, reads it afresh.
+     */
+    public function mount(?Post $post = null): void
+    {
+        if ($post !== null && (int) $post->getKey() === $this->postId) {
+            $this->cachedPost = $post;
+        }
+    }
+
     #[Computed]
     public function canModerate(): bool
     {

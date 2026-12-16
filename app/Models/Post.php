@@ -175,7 +175,7 @@ class Post extends Model
     public function scopeWithAuthorLevels(Builder $query): void
     {
         if (app(EngagementOnSite::class)->isOn()) {
-            $query->with('user.engagementProfile');
+            $query->with(['user.engagementProfile', 'user.shownTitle']);
         }
     }
 

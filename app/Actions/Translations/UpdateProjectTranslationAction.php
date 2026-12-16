@@ -93,7 +93,7 @@ final class UpdateProjectTranslationAction
      */
     private function save(User $actor, mixed $unitId, mixed $locale, mixed $text, ?Closure $guard): ProjectTranslationUnit
     {
-        if (! Gate::forUser($actor)->allows('manage-project-settings')) {
+        if (! Gate::forUser($actor)->allows('translate-content')) {
             throw CannotSaveTranslationException::becauseUserIsNotAllowed();
         }
 

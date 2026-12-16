@@ -158,6 +158,7 @@ final class PostVoting extends Component
         }
 
         $this->dispatch('post-voted', postId: $this->postId);
+        $this->dispatch('post-voted.'.$this->postId, postId: $this->postId);
     }
 
     /**
@@ -196,10 +197,16 @@ final class PostVoting extends Component
         }
 
         $this->dispatch('post-voted', postId: $this->postId);
+        $this->dispatch('post-voted.'.$this->postId, postId: $this->postId);
         $this->dispatch(WaitingVotesBar::CAST);
     }
 
-    #[On('post-voted')]
+    /**
+     * Its post's other copies — the card and the drawer — hear the vote by
+     * the event named for the post; every card of the feed would hear the
+     * plain one, which the page's own script and the post page listen to.
+     */
+    #[On('post-voted.{postId}')]
     public function refreshAfterPostVote(int $postId): void
     {
         if ($postId === $this->postId) {

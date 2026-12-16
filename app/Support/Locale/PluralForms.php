@@ -129,7 +129,7 @@ final class PluralForms
     }
 
     /** A form's condition as written, or nothing. */
-    private static function condition(string $form): string
+    public static function condition(string $form): string
     {
         return preg_match(self::CONDITION, $form, $match) === 1 ? $match[0] : '';
     }

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PostStatus;
 use App\Livewire\Voting\RatingVoting;
 use App\Models\Post;
 use App\Models\RatingGroup;
@@ -18,7 +19,8 @@ it('allows an authenticated user to vote through rating voting', function () {
         ->test(RatingVoting::class, ['post' => $post, 'groupKey' => 'type'])
         ->call('vote', $option->id)
         ->assertHasNoErrors()
-        ->assertDispatched('rating-voted', postId: $post->id, groupKey: 'type')
+        ->assertDispatched('rating-voted.'.$post->id.'.type', postId: $post->id, groupKey: 'type')
+        ->assertNotDispatched('rating-voted')
         ->assertSee('data-testid="rating-option-'.$post->id.'-'.$option->id.'"', false)
         ->assertSee('text-rg-accent', false);
 
@@ -85,4 +87,20 @@ it('does not allow an option from a different rating group', function () {
         ->assertNotDispatched('open-auth-modal');
 
     expect(RatingVote::query()->count())->toBe(0);
+});
+
+it('keeps hearing its post\'s votes after the post went away and came back', function () {
+    $post = Post::factory()->published()->create();
+    $group = RatingGroup::factory()->create(['key' => 'type']);
+    RatingOption::factory()->for($group, 'group')->create();
+    $component = Livewire::test(RatingVoting::class, ['post' => $post, 'groupKey' => 'type']);
+
+    // Hidden while its copy re-read it: the copy now holds no post.
+    $post->update(['status' => PostStatus::Hidden]);
+    $component->dispatch('rating-voted.'.$post->id.'.type', postId: $post->id, groupKey: 'type')
+        ->assertSet('post', null);
+
+    $post->update(['status' => PostStatus::Published]);
+    $component->dispatch('rating-voted.'.$post->id.'.type', postId: $post->id, groupKey: 'type')
+        ->assertSet('post.id', $post->id);
 });

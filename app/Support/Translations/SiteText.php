@@ -56,6 +56,16 @@ final readonly class SiteText
     }
 
     /**
+     * The line as a page showed it: its key, English and the language's text.
+     * A check sent back with it is recorded only while the release still says
+     * the same, so nobody marks right a text they never saw.
+     */
+    public function fingerprint(): string
+    {
+        return hash('sha256', implode("\0", [$this->key, $this->english, $this->translation ?? '']));
+    }
+
+    /**
      * The :placeholders the English carries, which every language has to keep
      * as they are — the ones TranslationCatalogInspector holds them to.
      *

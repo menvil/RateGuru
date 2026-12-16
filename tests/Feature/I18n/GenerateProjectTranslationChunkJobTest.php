@@ -2,6 +2,7 @@
 
 use App\Actions\Translations\UpdateProjectTranslationAction;
 use App\Enums\UserRole;
+use App\Enums\UserStatus;
 use App\Jobs\Translations\GenerateProjectTranslationChunkJob;
 use App\Models\Category;
 use App\Models\ProjectSettings;
@@ -263,7 +264,7 @@ it('skips, without sending, an item whose English was cleared since', function (
         ->toMatchArray(['status' => 'skipped', 'issue' => 'nothing_to_translate']);
 });
 
-it('sends nothing once whoever started it may no longer manage project settings', function (Closure $revoke) {
+it('sends nothing once whoever started it may no longer translate', function (Closure $revoke) {
     $provider = useScriptedTranslationProvider(ScriptedTranslationProvider::translating());
     $batch = startTranslationGeneration($this->admin, $this->target)['batch'];
 
@@ -279,6 +280,20 @@ it('sends nothing once whoever started it may no longer manage project settings'
     'demoted' => fn (User $admin) => $admin->update(['role' => UserRole::Moderator]),
     'deleted' => fn (User $admin) => DB::table('users')->where('id', $admin->id)->delete(),
 ]);
+
+it('sends nothing for a translator who started a batch and was limited before it ran', function () {
+    $provider = useScriptedTranslationProvider(ScriptedTranslationProvider::translating());
+    $translator = User::factory()->translator()->create();
+    $batch = startTranslationGeneration($translator, $this->target)['batch'];
+
+    $translator->update(['status' => UserStatus::Limited]);
+    runTranslationGenerationJobs();
+
+    $after = app(ProjectTranslationGenerationStore::class)->read($batch, CarbonImmutable::now());
+
+    expect($provider->received)->toBe([])
+        ->and(collect(ProjectTranslationGenerationStore::items($after))->pluck('issue')->unique()->all())->toBe(['not_allowed']);
+});
 
 it('sends nothing when the provider or its limits changed after the batch was planned', function () {
     useScriptedTranslationProvider(ScriptedTranslationProvider::translating());

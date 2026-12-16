@@ -89,8 +89,9 @@ afterEach(fn () => removeCatalogScratchDirectory($this));
 
 // Access and the screen -------------------------------------------------------------
 
-it('is for administrators only, as Languages is', function () {
+it('is for administrators and translators, never moderators or members', function () {
     $this->get(TranslationCenterPage::getUrl())->assertOk();
+    $this->actingAs(User::factory()->translator()->create())->get(TranslationCenterPage::getUrl())->assertOk();
 
     foreach ([User::factory()->moderator()->create(), User::factory()->create()] as $user) {
         $this->actingAs($user)->get(TranslationCenterPage::getUrl())->assertForbidden();

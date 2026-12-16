@@ -85,7 +85,8 @@ final class ClaimGuestEngagementFactsAction
                     'local_day' => EngagementDay::of(CarbonImmutable::instance($fact->occurred_at), $zone),
                     'value' => $fact->value,
                     'filters' => $fact->filters === null ? null : json_encode($fact->filters, JSON_THROW_ON_ERROR),
-                    'created_at' => $fact->created_at->utc(),
+                    // Written for the account now: what reads facts by when they came — a leaderboard's score — sees them.
+                    'created_at' => CarbonImmutable::now()->utc(),
                 ])->values()->all());
 
                 EngagementFact::query()->whereKey($chunk->modelKeys())->delete();

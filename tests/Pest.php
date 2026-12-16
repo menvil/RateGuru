@@ -59,8 +59,10 @@ use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficSpendOrigin;
 use App\Enums\VoteType;
+use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Translations\CannotGenerateTranslationsException;
+use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Filament\Support\ReportPeriodMemory;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\ExecuteStudioActionJob;
@@ -192,6 +194,8 @@ use App\Support\TranslationEngine\Enums\TranslationDataClassification;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
 use App\Support\TranslationEngine\Exceptions\TranslationProviderException;
 use App\Support\Translations\Generation\ProjectTranslationGenerationPlan;
+use App\Support\Translations\SiteText;
+use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
 use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanImageAnalysisFactory;
@@ -9829,6 +9833,24 @@ function removeCatalogScratchDirectory(TestCase $test): void
     }
 }
 
+/** Why an action on the site's own text refused — the reason it gave — or null when it did not. */
+function siteTextRefusal(Closure $attempt): ?string
+{
+    try {
+        $attempt();
+    } catch (CannotSuggestSiteTextChangeException $exception) {
+        return $exception->reason;
+    }
+
+    return null;
+}
+
+/** One line of the site's own text in one language, as the catalogs read it now; it has to be there. */
+function siteText(string $key, string $locale): SiteText
+{
+    return app(SiteTextCatalog::class)->find($key, $locale) ?? throw new RuntimeException("No site text [{$key}] in [{$locale}].");
+}
+
 /**
  * Language catalogs built for the case — lines by language and catalog, and
  * the languages given a JSON catalog — and an inspector reading them, so what
@@ -17192,6 +17214,21 @@ function engagementSignalsOf(User|string $owner): array
 
     return EngagementFact::query()->where('owner', $key)->pluck('signal')
         ->map(fn (EngagementSignal $signal): string => $signal->value)->unique()->sort()->values()->all();
+}
+
+/**
+ * Whether an Engagement change was refused because whoever asked may not make
+ * it — not for another reason a change can be refused.
+ */
+function refusedEngagementChangeAsNotAllowed(callable $change): bool
+{
+    try {
+        $change();
+    } catch (CannotManageEngagementException $exception) {
+        return $exception->isNotAllowed();
+    }
+
+    return false;
 }
 
 /** A member's Engagement fact, written at once as a job or a test writes one (RecordEngagementFactAction::forMember()). */
