@@ -320,3 +320,13 @@ it('says of each accepted change whether the running release reads it, and lets 
 
     $history->call('revert', $live->id)->assertDispatched('rg-admin-toast', tone: 'error');
 });
+
+it('offers Revert only while no other change to the line waits or is accepted', function () {
+    $live = waitingSuggestion(['status' => SiteTextSuggestionStatus::Live, 'key' => 'ui.nav.home', 'current' => 'Начало!', 'accepted' => trans('ui.nav.home', [], 'bg'), 'closed_at' => now()]);
+
+    expect(collect(suggestionsPage(['tab' => 'history'])->viewData('rows'))->keyBy('id')[$live->id]['revertable'])->toBeTrue();
+
+    waitingSuggestion(['key' => 'ui.nav.home', 'current' => trans('ui.nav.home', [], 'bg'), 'proposed' => 'Начало']);
+
+    expect(collect(suggestionsPage(['tab' => 'history'])->viewData('rows'))->keyBy('id')[$live->id]['revertable'])->toBeFalse();
+});

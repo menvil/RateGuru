@@ -30,9 +30,10 @@ final class SiteTextReviewNotifier
         SiteTextReviewNotice::REVERTED => SiteTextSuggestionStatus::Live,
     ];
 
-    public function tell(SiteTextSuggestion $suggestion, string $event, ?int $actorId = null): void
+    /** $reverse: for REVERTED, the change back, which has to stand too. */
+    public function tell(SiteTextSuggestion $suggestion, string $event, ?int $actorId = null, ?SiteTextSuggestion $reverse = null): void
     {
-        DB::afterCommit(function () use ($suggestion, $event, $actorId): void {
+        DB::afterCommit(function () use ($suggestion, $event, $actorId, $reverse): void {
             try {
                 $author = $suggestion->author_id === null || $suggestion->author_id === $actorId ? null : User::query()->find($suggestion->author_id);
 
@@ -43,17 +44,30 @@ final class SiteTextReviewNotifier
                 // Told only while it still stands, the suggestion locked as deciding locks it: an Undo accept
                 // made between the decision and this notice either waits for it and takes it back, or came
                 // first and the notice is not written.
-                DB::transaction(function () use ($suggestion, $event, $author): void {
+                DB::transaction(function () use ($suggestion, $event, $author, $reverse): void {
                     $now = SiteTextSuggestion::query()->lockForUpdate()->find($suggestion->id);
+                    // A revert stands while its change back is accepted, or on the site.
+                    $back = $reverse === null ? null : SiteTextSuggestion::query()->lockForUpdate()->find($reverse->id);
+                    $backStands = $reverse === null || in_array($back?->status, [SiteTextSuggestionStatus::Accepted, SiteTextSuggestionStatus::Live], true);
 
-                    if ($now !== null && $now->status === self::STANDS[$event]) {
-                        $author->notify(new SiteTextReviewNotice($now, $event));
+                    if ($now !== null && $now->status === self::STANDS[$event] && $backStands) {
+                        $author->notify(new SiteTextReviewNotice($now, $event, $back?->id));
                     }
                 });
             } catch (Throwable $exception) {
                 report($exception);
             }
         });
+    }
+
+    /** Takes back the revert told of through this change back: its acceptance undone, the line stays as it is. */
+    public function retractRevertBy(SiteTextSuggestion $reverse): void
+    {
+        DatabaseNotification::query()
+            ->where('type', SiteTextReviewNotice::class)
+            ->where('data->event', SiteTextReviewNotice::REVERTED)
+            ->where('data->reverse_id', $reverse->id)
+            ->delete();
     }
 
     /** Takes back what was told of a suggestion: an acceptance undone is no longer a promise. */

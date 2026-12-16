@@ -60,7 +60,7 @@ final class TranslationNotices extends Component
         return view('livewire.admin.translation-notices', [
             // A translator's always; an administrator's only once there is something to tell them, so the
             // top bar of every other screen stays as it was.
-            'shown' => $user !== null && ($user->isTranslator() || $user->notifications()->where('type', SiteTextReviewNotice::class)->exists()),
+            'shown' => $user !== null && (Gate::forUser($user)->allows('keep-translation-notices') || $user->notifications()->where('type', SiteTextReviewNotice::class)->exists()),
             'unread' => $user?->unreadNotifications()->where('type', SiteTextReviewNotice::class)->count() ?? 0,
             'notices' => $user === null || ! $this->open ? [] : $this->shownNotices($user),
         ]);

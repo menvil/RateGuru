@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Filament\Pages\TranslationCenterPage;
 use App\Support\Locale\LocaleManager;
 use App\Support\Translations\LangFileEditor;
 use App\Support\Translations\SiteTextBatchFile;
@@ -11,6 +10,7 @@ use App\Support\Translations\TranslationCatalogInspector;
 use Exception;
 use Illuminate\Console\Command;
 use RuntimeException;
+use Throwable;
 
 /**
  * Applies a batch of accepted changes to the site's own text — the file
@@ -40,7 +40,8 @@ class ApplySiteTextReviewsCommand extends Command
     {
         try {
             $changes = $this->changes((string) $this->argument('file'), $locales, $catalog);
-        } catch (RuntimeException $exception) {
+        } catch (Throwable $exception) {
+            // A file that is not a batch, or an English catalog that would not load: nothing is applied.
             $this->error($exception->getMessage());
 
             return self::FAILURE;
@@ -170,7 +171,8 @@ class ApplySiteTextReviewsCommand extends Command
                 throw new RuntimeException("Change {$index} of {$file} is not a line of a catalog of an installed language.");
             }
 
-            if ($catalog->find($fields['key'], $fields['kind'] === 'english' ? (string) array_key_first(TranslationCenterPage::targets()) : $fields['locale']) === null) {
+            // Asked of the English catalog alone: a target catalog that would not load is met entry by entry, reported there.
+            if ($catalog->find($fields['key'], TranslationCatalogInspector::REFERENCE_LOCALE) === null) {
                 throw new RuntimeException("Change {$index} of {$file} is not a line of the site's own texts.");
             }
 

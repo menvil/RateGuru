@@ -317,6 +317,14 @@ final class SiteTextSuggestionsPage extends Page
                 return;
             }
 
+            // The line left the release while the answer was written: it is sent again without the note.
+            if ($exception->reason === CannotSuggestSiteTextChangeException::REASON_UNKNOWN_TEXT && $this->keepAsNote) {
+                $this->keepAsNote = false;
+                $this->addError('answer', 'This line is no longer in the release, so the answer cannot be its note. Send it as an answer alone.');
+
+                return;
+            }
+
             // The note changed while the answer was written: nothing is lost, the note as it is now is shown.
             if ($exception->reason === CannotSuggestSiteTextChangeException::REASON_NOTE_CHANGED) {
                 $question = SiteTextSuggestion::query()->find($this->answering);
@@ -357,6 +365,7 @@ final class SiteTextSuggestionsPage extends Page
         $counts = [...$query->counts($language), 'batches' => $batches->count($language)];
         $catalog = app(SiteTextCatalog::class);
         $notes = $this->tab === 'waiting' ? app(SiteTextNotesQuery::class)->all() : [];
+        $busy = [];
         $list = fn (): LengthAwarePaginator => $this->tab === 'batches'
             ? $batches->paginate($language, (int) $this->pageNumber)
             : $query->paginate((string) $this->tab, $language, (int) $this->pageNumber, $this->tab === 'accepted' ? $batch : null);
@@ -366,6 +375,11 @@ final class SiteTextSuggestionsPage extends Page
         if ($paginator->total() > 0 && $paginator->currentPage() > $paginator->lastPage()) {
             $this->pageNumber = $paginator->lastPage();
             $paginator = $list();
+        }
+
+        // History: a change on the site is offered Revert only while no other change to its line waits.
+        if ($this->tab === 'history') {
+            $busy = $query->linesWithAChangeWaiting($paginator->items());
         }
 
         return [
@@ -381,7 +395,7 @@ final class SiteTextSuggestionsPage extends Page
             'paginator' => $paginator,
             'rows' => $this->tab === 'batches'
                 ? array_map(fn (SiteTextBatch $made): array => $this->batchRow($made, $language), $paginator->items())
-                : array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog, $notes), $paginator->items()),
+                : array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog, $notes, $busy), $paginator->items()),
             // Accepted: how many wait to be put in a batch, and the batch narrowed to.
             'unbatched' => $this->tab === 'accepted' ? $query->unbatchedCount($language) : 0,
             'batch' => $batch,
@@ -394,8 +408,11 @@ final class SiteTextSuggestionsPage extends Page
      *
      * @return array<string, mixed>
      */
-    /** @param  array<string, SiteTextNote>  $notes */
-    private static function row(SiteTextSuggestion $suggestion, SiteTextCatalog $catalog, array $notes = []): array
+    /**
+     * @param  array<string, SiteTextNote>  $notes
+     * @param  list<string>  $busy  the lines with a change waiting or accepted (SiteTextSuggestionsQuery::line())
+     */
+    private static function row(SiteTextSuggestion $suggestion, SiteTextCatalog $catalog, array $notes = [], array $busy = []): array
     {
         $english = $suggestion->kind === SiteTextSuggestionKind::English;
         $locales = app(LocaleManager::class);
@@ -431,9 +448,11 @@ final class SiteTextSuggestionsPage extends Page
             'release' => $suggestion->status === SiteTextSuggestionStatus::Accepted ? $suggestion->releaseState($text) : null,
             'reads' => $text === null ? null : ($english ? $text->english : $text->translation),
             'lineGone' => $text === null,
-            // On the site, still read as it left the line, and not one that added it: Revert can take it back.
+            // On the site, still read as it left the line, not one that added it, and nothing else waiting for
+            // the line: Revert can take it back. The Action asks again, for a change sent meanwhile.
             'revertable' => $suggestion->status === SiteTextSuggestionStatus::Live && $suggestion->current !== '' && $suggestion->releaseState($text) === 'live'
-                && ($english || $suggestion->english === null || $text?->english === $suggestion->english),
+                && ($english || $suggestion->english === null || $text?->english === $suggestion->english)
+                && ! in_array(SiteTextSuggestionsQuery::line($suggestion), $busy, true),
             'siteTextsUrl' => $english ? null : SiteTextsPage::getUrl(['locale' => $suggestion->locale, 'key' => $suggestion->key]),
         ];
     }

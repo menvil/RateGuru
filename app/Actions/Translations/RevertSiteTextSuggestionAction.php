@@ -95,10 +95,7 @@ final class RevertSiteTextSuggestionAction
                 throw CannotSuggestSiteTextChangeException::becauseTheLineHasAChangeWaiting();
             }
 
-            // Whoever suggested the change is told it is being taken back.
-            $this->notifier->tell($live, SiteTextReviewNotice::REVERTED, $actor->id);
-
-            return SiteTextSuggestion::query()->create([
+            $reverse = SiteTextSuggestion::query()->create([
                 'locale' => $live->locale,
                 'key' => $live->key,
                 'kind' => $live->kind,
@@ -113,6 +110,11 @@ final class RevertSiteTextSuggestionAction
                 'decided_by' => $actor->id,
                 'decided_at' => now(),
             ]);
+
+            // Whoever suggested the change is told it is being taken back — while the change back stands.
+            $this->notifier->tell($live, SiteTextReviewNotice::REVERTED, $actor->id, $reverse);
+
+            return $reverse;
         });
     }
 }

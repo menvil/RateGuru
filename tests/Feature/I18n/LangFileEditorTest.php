@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\Translations\LangFileEditor;
+use RuntimeException;
 
 /**
  * One line of a lang/ catalog file read and changed by its path in the file,
@@ -168,4 +169,11 @@ it('takes out every definition of a line written twice, so none before it reads 
     (new LangFileEditor)->remove($path, 'nav.hot');
 
     expect(require $path)->toBe(['nav' => ['new' => 'New']]);
+});
+
+it('refuses a catalog that spreads another array in on the way to the line, which may set it unseen', function () {
+    $path = langFileScratch("<?php\n\nreturn [\n    'nav' => ['hot' => 'Old'],\n    ...['nav' => ['hot' => 'Intervening']],\n];\n");
+
+    expect(fn () => (new LangFileEditor)->read($path, 'nav.hot'))->toThrow(RuntimeException::class, 'An array spread')
+        ->and(fn () => (new LangFileEditor)->write($path, 'nav.hot', 'New'))->toThrow(RuntimeException::class, 'An array spread');
 });

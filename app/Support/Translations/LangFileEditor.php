@@ -25,7 +25,8 @@ use RuntimeException;
  * written double-quoted stays double-quoted, its invisible characters (a
  * left-to-right mark, say) written as \u{…} escapes, as a new line holding
  * one is; anything else is written single-quoted. A line is a plain string;
- * anything else there is refused, as is a file that is not a catalog.
+ * anything else there is refused, as is a file that is not a catalog, and an
+ * array spread (`...$other`) on the way to the line, which may set it unseen.
  */
 final class LangFileEditor
 {
@@ -158,6 +159,11 @@ final class LangFileEditor
         $found = null;
 
         foreach ($array->items as $item) {
+            // Another array spread in may set the very key, after or over it: what PHP reads cannot be told here.
+            if ($item->unpack) {
+                throw new RuntimeException("An array spread into this catalog ({$key}) is not read or changed here: write its lines out.");
+            }
+
             if (($item->key instanceof String_ || $item->key instanceof Int_) && (string) $item->key->value === $key) {
                 $found = $item;
             }

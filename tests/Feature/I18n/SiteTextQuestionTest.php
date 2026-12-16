@@ -232,3 +232,17 @@ it('keeps an answer as the note only over the note the answer form showed, and r
 
     expect(SiteTextNote::query()->sole()->note)->toBe('Kept.');
 });
+
+it('answers a question about a line the release took out, but never keeps the answer as that line\'s note', function () {
+    $admin = User::factory()->admin()->create();
+    $question = askAbout(User::factory()->translator()->create(), 'ui.nav.hot', 'bg', 'A?');
+    SiteTextSuggestion::query()->whereKey($question->id)->update(['key' => 'ui.nav.taken_out']);
+
+    expect(siteTextRefusal(fn () => app(AnswerSiteTextQuestionAction::class)->handle($admin, $question->id, 'Kept?', true, '')))->toBe('unknown_text')
+        ->and($question->fresh()->status)->toBe(SiteTextSuggestionStatus::Open)
+        ->and(SiteTextNote::query()->count())->toBe(0);
+
+    app(AnswerSiteTextQuestionAction::class)->handle($admin, $question->id, 'Answered.');
+
+    expect($question->fresh()->status)->toBe(SiteTextSuggestionStatus::Answered);
+});

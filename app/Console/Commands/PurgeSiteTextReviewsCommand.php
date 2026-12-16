@@ -9,6 +9,7 @@ use App\Notifications\SiteTextReviewNotice;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Command;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Deletes the suggested changes to the site's own text that closed more than
@@ -41,22 +42,27 @@ final class PurgeSiteTextReviewsCommand extends Command
      */
     private function neededForUndo(): array
     {
-        $needed = [];
-        $closers = SiteTextSuggestion::query()->whereIn('status', [SiteTextSuggestionStatus::Open, SiteTextSuggestionStatus::Accepted])->pluck('id')->all();
+        // The waiting and accepted ones locked while the chains are followed: an Undo accept or an acceptance
+        // waits for the walk, so no link of a chain moves between two of its reads. Rows a later Undo accept
+        // reopens are in the set already; the deleting after it needs no lock.
+        return DB::transaction(function (): array {
+            $needed = [];
+            $closers = SiteTextSuggestion::query()->whereIn('status', [SiteTextSuggestionStatus::Open, SiteTextSuggestionStatus::Accepted])->orderBy('id')->lockForUpdate()->pluck('id')->all();
 
-        while ($closers !== []) {
-            $closed = SiteTextSuggestion::query()
-                ->where('status', SiteTextSuggestionStatus::Superseded)
-                ->whereIn('superseded_by', $closers)
-                ->whereKeyNot($needed)
-                ->pluck('id')
-                ->all();
+            while ($closers !== []) {
+                $closed = SiteTextSuggestion::query()
+                    ->where('status', SiteTextSuggestionStatus::Superseded)
+                    ->whereIn('superseded_by', $closers)
+                    ->whereKeyNot($needed)
+                    ->pluck('id')
+                    ->all();
 
-            array_push($needed, ...$closed);
-            $closers = $closed;
-        }
+                array_push($needed, ...$closed);
+                $closers = $closed;
+            }
 
-        return $needed;
+            return $needed;
+        });
     }
 
     public function handle(): int

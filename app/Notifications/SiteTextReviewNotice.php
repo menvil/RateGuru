@@ -33,9 +33,11 @@ final class SiteTextReviewNotice extends Notification
     /** A change on the site taken back by an administrator, the line to read as before. */
     public const string REVERTED = 'reverted';
 
+    /** $reverse: for REVERTED, the accepted change that puts the line back, which an Undo accept takes the notice back with. */
     public function __construct(
         public readonly SiteTextSuggestion $suggestion,
         public readonly string $event,
+        public readonly ?int $reverse = null,
     ) {}
 
     /** @return array<int, string> */
@@ -53,6 +55,7 @@ final class SiteTextReviewNotice extends Notification
             'kind' => $this->suggestion->kind->value,
             'key' => $this->suggestion->key,
             'locale' => $this->suggestion->locale,
+            'reverse_id' => $this->reverse,
             // Why it was not accepted, or the answer: the administrator's words, read with the notice.
             'reason' => match ($this->event) {
                 self::REJECTED => $this->suggestion->reason,

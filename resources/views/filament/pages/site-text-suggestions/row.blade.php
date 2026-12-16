@@ -67,7 +67,10 @@
                     @if ($row['note'] !== null)
                         <span class="rg-admin-table__meta rg-admin-site-text__answer">The line’s note now: {{ $row['note'] }}</span>
                     @endif
-                    <x-admin.ui.checkbox :label="$row['note'] === null ? 'Keep it as the line’s note, for every translator in every language' : 'Replace the line’s note with it, for every translator in every language'" id="rg-admin-suggestion-note-{{ $row['id'] }}" :checked="$keepAsNote" wire:model="keepAsNote" />
+                    {{-- A line the release took out has nowhere to keep a note. --}}
+                    @unless ($row['lineGone'])
+                        <x-admin.ui.checkbox :label="$row['note'] === null ? 'Keep it as the line’s note, for every translator in every language' : 'Replace the line’s note with it, for every translator in every language'" id="rg-admin-suggestion-note-{{ $row['id'] }}" :checked="$keepAsNote" wire:model="keepAsNote" />
+                    @endunless
                     <div class="rg-admin-site-text__decision-actions">
                         <x-admin.ui.button size="sm" variant="ghost" wire:click="cancel">Cancel</x-admin.ui.button>
                         <x-admin.ui.button size="sm" variant="primary" wire:click="answerQuestion" wire:loading.attr="disabled" wire:target="answerQuestion">Send answer</x-admin.ui.button>

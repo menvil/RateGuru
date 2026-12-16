@@ -11167,6 +11167,15 @@
         margin-top: 3px;
     }
 
+    /* A long key or address with no space in it wraps inside the column, never across the next one. */
+    .rg-admin-site-text__note {
+        max-width: 100%;
+    }
+
+    .rg-admin-site-text__note > span {
+        min-width: 0;
+    }
+
     /* Questions, answers and notes keep the line breaks they were written with. */
     .rg-admin-site-text__question,
     .rg-admin-site-text__note,
@@ -11174,6 +11183,7 @@
     .rg-admin-site-text__answer {
         margin: 0;
         white-space: pre-line;
+        overflow-wrap: anywhere;
     }
 
     /* An AI draft in a line's form: said as one, in the same tone as its fields. */

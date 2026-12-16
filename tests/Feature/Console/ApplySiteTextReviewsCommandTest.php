@@ -223,3 +223,17 @@ it('never applies again a change on the site already, so one reverted since stay
 
     expect(scratchLine('bg', 'ui.nav.hot'))->toBe($hot);
 });
+
+it('reports a language\'s catalog that would not load and applies the rest of the batch', function () {
+    file_put_contents(lang_path('bg/ui.php'), "<?php\n\nreturn [\n    'nav' => [\n");
+    $path = batchFileOf([
+        batchChange('bg', 'ui.nav.hot', 'Популярни', 'Актуални'),
+        batchChange('uk', 'ui.nav.hot', scratchLine('uk', 'ui.nav.hot'), 'Гарячі!'),
+    ]);
+
+    $this->artisan('rateguru:translations:apply-reviews', ['file' => $path])
+        ->expectsOutputToContain('changed  lang/uk/ui.php  nav.hot')
+        ->assertFailed();
+
+    expect(scratchLine('uk', 'ui.nav.hot'))->toBe('Гарячі!');
+});

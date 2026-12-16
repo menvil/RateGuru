@@ -9,8 +9,11 @@ use App\Enums\SiteTextSuggestionStatus;
 use App\Models\SiteTextBatch;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
+use App\Notifications\SiteTextReviewNotice;
+use App\Support\Translations\LangFileEditor;
 use App\Support\Translations\SiteTextBatchFile;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\File;
 
 /**
  * After a release: an accepted change the running release reads is marked as
@@ -176,9 +179,35 @@ it('keeps every suggestion a chain of acceptances closed, however old, while its
 
 it('reverts a change from the text the release reads exactly, spaces and all', function () {
     $admin = User::factory()->admin()->create();
-    $live = acceptedOn('ui.nav.hot', 'bg', 'Горещи', trim(trans('ui.nav.hot', [], 'bg')), ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]);
+    $root = catalogScratchDirectory();
+    File::copyDirectory(lang_path(), $root);
+    $original = lang_path();
+    app()->useLangPath($root);
+
+    try {
+        // Applied by hand with a space either side: still the accepted text, as a release reads it.
+        (new LangFileEditor)->write(lang_path('bg/ui.php'), 'nav.hot', ' Актуални ');
+        $live = acceptedOn('ui.nav.hot', 'bg', 'Горещи', 'Актуални', ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()]);
+
+        $back = app(RevertSiteTextSuggestionAction::class)->handle($admin, $live->id);
+
+        expect($back->current)->toBe(' Актуални ');
+    } finally {
+        app()->useLangPath($original);
+    }
+});
+
+it('takes back the notice of a revert when the change back is taken back before a release', function () {
+    $admin = User::factory()->admin()->create();
+    $translator = User::factory()->translator()->create();
+    $live = acceptedOn('ui.nav.hot', 'bg', 'Горещи', trans('ui.nav.hot', [], 'bg'), ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now(), 'author_id' => $translator->id]);
 
     $back = app(RevertSiteTextSuggestionAction::class)->handle($admin, $live->id);
+    $notice = fn () => $translator->notifications()->where('data->event', SiteTextReviewNotice::REVERTED)->first();
 
-    expect($back->current)->toBe(trans('ui.nav.hot', [], 'bg'));
+    expect($notice()?->data['reverse_id'])->toBe($back->id);
+
+    app(DecideSiteTextSuggestionAction::class)->reopen($admin, $back->id);
+
+    expect($notice())->toBeNull();
 });

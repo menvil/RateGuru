@@ -8,7 +8,9 @@ use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Notifications\SiteTextReviewNotice;
+use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\SiteTextReviewNotifier;
+use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -49,6 +51,12 @@ final class AnswerSiteTextQuestionAction
 
             if ($question->kind !== SiteTextSuggestionKind::Question || $question->status !== SiteTextSuggestionStatus::Open) {
                 throw CannotSuggestSiteTextChangeException::becauseItIsNotAQuestion();
+            }
+
+            // Kept as a note only on a line the release still has: a note on one it took out could never be
+            // opened. A question about such a line is still answered, its answer not kept.
+            if ($keepAsNote === true && app(SiteTextCatalog::class)->find($question->key, TranslationCatalogInspector::REFERENCE_LOCALE) === null) {
+                throw CannotSuggestSiteTextChangeException::becauseTheTextIsUnknown();
             }
 
             $question->update([

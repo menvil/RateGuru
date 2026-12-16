@@ -153,8 +153,9 @@ final class DecideSiteTextSuggestionAction
             }
 
             $suggestion->update(['status' => SiteTextSuggestionStatus::Open, 'accepted' => null, 'decided_by' => null, 'decided_at' => null]);
-            // Its author was told it was accepted; that is no longer so.
+            // Its author was told it was accepted; that is no longer so. A change back undone: the revert it told of neither.
             $this->notifier->retract($suggestion, SiteTextReviewNotice::ACCEPTED);
+            $this->notifier->retractRevertBy($suggestion);
 
             // Those its acceptance closed wait again, undecided — an acceptance of their own, edited, forgotten too.
             SiteTextSuggestion::query()

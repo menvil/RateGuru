@@ -78,6 +78,37 @@ final class SiteTextSuggestionsQuery implements StablePaginationBoundary
         return $byKey;
     }
 
+    /**
+     * Of the lines the suggestions given change, those with a change waiting
+     * or accepted — which Revert leaves alone — each as line() names it.
+     *
+     * @param  iterable<SiteTextSuggestion>  $suggestions
+     * @return list<string>
+     */
+    public function linesWithAChangeWaiting(iterable $suggestions): array
+    {
+        $keys = collect($suggestions)->map(fn (SiteTextSuggestion $suggestion): string => $suggestion->key)->unique()->values()->all();
+
+        if ($keys === []) {
+            return [];
+        }
+
+        return SiteTextSuggestion::query()
+            ->whereIn('key', $keys)
+            ->whereIn('status', [SiteTextSuggestionStatus::Open, SiteTextSuggestionStatus::Accepted])
+            ->get(['locale', 'key', 'kind'])
+            ->map(fn (SiteTextSuggestion $suggestion): string => self::line($suggestion))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** A suggestion's line, in its language and of its kind: what two suggestions share when they change the same text. */
+    public static function line(SiteTextSuggestion $suggestion): string
+    {
+        return "{$suggestion->locale}|{$suggestion->kind->value}|{$suggestion->key}";
+    }
+
     /** How many accepted changes wait to be put in a batch, in the language named or in all. */
     public function unbatchedCount(string $locale = ''): int
     {
