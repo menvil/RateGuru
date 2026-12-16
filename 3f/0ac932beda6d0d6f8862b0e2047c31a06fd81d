@@ -1,0 +1,21 @@
+tests/Browser/FocusWhenShownBrowserTest.php
+  s_4b9dc6ab6b25d3::t_ec1a9f6e9727fb 80-98
+resources/js/email-first.js
+  s_4b9dc6ab6b25d3::t_ec1a9f6e9727fb 68-70,72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3f0ac932beda6d0d6f8862b0e2047c31a06fd81d",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
