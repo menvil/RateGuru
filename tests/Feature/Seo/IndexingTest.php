@@ -92,3 +92,16 @@ it('leaves everything out anywhere but production, and follows nothing there', f
 
     expect($this->get('/')->headers->get(Indexing::HEADER))->toBe('noindex, nofollow');
 });
+
+it('says so on every routed answer anywhere but production: a guard\'s early redirect, a push route, the manifest', function () {
+    app()['env'] = 'staging';
+
+    // The Home Screen app's start with a code it cannot use, sent on before any page is drawn.
+    $redirect = $this->get('/?source=app&handover=not-a-code');
+    $push = $this->postJson('/push/subscriptions/renew', []);
+
+    expect($redirect->isRedirect())->toBeTrue()
+        ->and($redirect->headers->get(Indexing::HEADER))->toBe('noindex, nofollow')
+        ->and($push->headers->get(Indexing::HEADER))->toBe('noindex, nofollow')
+        ->and($this->get('/site.webmanifest')->headers->get(Indexing::HEADER))->toBe('noindex, nofollow');
+});

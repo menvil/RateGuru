@@ -42,7 +42,8 @@ use Throwable;
  * and one that turns out to be none (a redirect, an error) takes its cookie
  * back. The administration, a game's preview, share redirects and the health
  * check are never among them, nor a game page opened by a valid test link to
- * one of its versions (VersionTestLink). A post's own page carries its post
+ * one of its versions (VersionTestLink), nor a post its author deleted, whose
+ * page answers Gone: not even a paid click is recorded for it. A post's own page carries its post
  * as well, paid click or not, counted opened when the page's script runs.
  *
  * A page without rg_src that is neither costs nothing: no query, no cookie.
@@ -88,6 +89,13 @@ final class CaptureTrafficArrival
             return false;
         }
 
+        // A post its author deleted answers Gone and records nothing (notice()).
+        $post = $route->getName() === 'posts.show' ? $route->parameter('post') : null;
+
+        if (is_string($post) && Post::onlyTrashed()->whereKey($post)->exists()) {
+            return false;
+        }
+
         return self::landsPaidClicks($route->getName());
     }
 
@@ -128,6 +136,13 @@ final class CaptureTrafficArrival
         $key = $request->query('rg_src');
         $route = $request->route()?->getName();
         $route = is_string($route) ? $route : null;
+        $post = $request->route('post');
+
+        // A post its author deleted answers Gone: no paid click lands on it,
+        // and it is no arrival — nothing is written, no token is printed.
+        if ($route === 'posts.show' && $post instanceof Post && $post->trashed()) {
+            return false;
+        }
         $onGame = in_array($route, self::GAME_ROUTES, true);
         $onSite = in_array($route, self::SITE_ROUTES, true);
         // A paid click lands on a page an ad can point at — a game, or one of
@@ -235,12 +250,6 @@ final class CaptureTrafficArrival
         }
 
         $post = $request->route('post');
-
-        // A post its author deleted answers Gone: no view of it is counted.
-        if ($post instanceof Post && $post->trashed()) {
-            return [];
-        }
-
         $id = $post instanceof Post ? (int) $post->getKey() : (is_string($post) && preg_match('/^[1-9][0-9]{0,17}$/', $post) === 1 ? (int) $post : 0);
 
         return $id > 0 ? ['post' => $id] : [];

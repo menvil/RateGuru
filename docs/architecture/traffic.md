@@ -39,7 +39,10 @@ turns out to be none, a redirect or an error, takes back the cookie it gave.
 The administration, a game's preview, a game page opened by a valid test link
 to one of its versions (`VersionTestLink`, docs/architecture/games.md "Test
 links"), share redirects and the health check are never among them, and any
-other page reads nothing at all. Both switches come
+other page reads nothing at all. Nor is a post its author deleted: its page
+answers `410 Gone` (docs/architecture/seo.md), and a click on a link to it,
+paid or not, records nothing — as when such a post was not found at all.
+"Check a link" says so too (`CaptureTrafficArrival::takesPaidClickAt()`). Both switches come
 from one read of the cache (`TrafficSetting::captureFlags()`), which every
 save of the row stores afresh once it is committed
 (`refreshCaptureFlags()`), so with recording off such a page asks the

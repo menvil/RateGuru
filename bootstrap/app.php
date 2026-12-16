@@ -32,13 +32,16 @@ return Application::configure(basePath: dirname(__DIR__))
         // What service workers tell the site about pushes, the web manifest and robots.txt: no session, no cookie, no visit.
         then: function (): void {
             Route::group([], __DIR__.'/../routes/push.php');
-            // Left out of the index anywhere but production, as every page is (SendRobotsTag), with no session either.
-            Route::middleware(SendRobotsTag::class)->group(__DIR__.'/../routes/manifest.php');
+            Route::group([], __DIR__.'/../routes/manifest.php');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // That the visitor dismissed the cookie notice, written by the page's own script, which cannot encrypt it.
         $middleware->encryptCookies(except: [MeasurementChoice::NOTICE_COOKIE]);
+        // Which answers search engines leave out, by header, once the page has
+        // said (Indexing): around every route, so a redirect a guard returns
+        // early, a push or manifest route and the admin are told too.
+        $middleware->append(SendRobotsTag::class);
         $middleware->web(prepend: [
             AttachRequestId::class,
             AttachStructuredLogContext::class,
@@ -64,8 +67,6 @@ return Application::configure(basePath: dirname(__DIR__))
             CaptureTrafficArrival::class,
             // A new account coming back on another day is worth more for it.
             RecordAccountReturn::class,
-            // Which pages search engines leave out, by header, once the page has said (Indexing).
-            SendRobotsTag::class,
             // When a member was last seen: where their previous visit ended,
             // which the feed counts fresh posts in their language from.
             TrackMemberVisit::class,

@@ -1,8 +1,6 @@
 @extends('layouts.app')
 
-{{-- A page that is gone is no arrival to measure: the layout prints no token for it (TrafficArrival). --}}
-@php(app(\App\Support\Traffic\Capture\TrafficArrival::class)->take())
-
+{{-- No arrival is measured here: the capture leaves a deleted post's request alone (CaptureTrafficArrival), so the layout has no token to print and no presence to ask for. --}}
 {{-- A post its author deleted: gone, which search engines are told by the status; people read it as the post that is no more. --}}
 @section('title', __('ui.post.not_found_title'))
 

@@ -15,9 +15,11 @@ use App\Models\GameResultProfile;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\TrafficCampaign;
+use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitDetail;
+use App\Models\TrafficVisitPost;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Traffic\Capture\ArrivalToken;
@@ -509,6 +511,12 @@ it('tells Check a link the pages a paid click lands on, as it records them', fun
         ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.reset', ['token' => 'a-reset-token'], false)))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.request', [], false)))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt('/no-such-page'))->toBeFalse();
+
+    // A post its author deleted answers Gone, and its page records no click.
+    $deleted = Post::factory()->authorDeleted()->create();
+    $deleted->delete();
+
+    expect(CaptureTrafficArrival::takesPaidClickAt(route('posts.show', $deleted, false)))->toBeFalse();
 });
 
 it('records nothing for a HEAD request', function () {
@@ -557,14 +565,30 @@ it('fills whole an account credited to a click no browser has run, written witho
         ->credited_device->toBe(TrafficDevice::Mobile);
 });
 
-it('counts no visit and no view of a post its author deleted, whose page is Gone', function () {
-    recordTraffic(site: true);
+it('counts no paid click, no visit and no view of a post its author deleted, whose page is Gone', function () {
+    // Presence on too, so a measured page would say so.
+    recordTraffic(site: true)->forceFill(['presence_enabled' => true])->save();
+    TrafficSetting::captureFlags();
     $deleted = Post::factory()->authorDeleted()->create();
     $deleted->delete();
+    // The browser has a visit already, which a counted view would be added to.
+    TrafficVisit::factory()->unpaid()->create(['visitor_hash' => browserHashOf('browserAbrowserAbrowserAbrowserAbrowserA')]);
 
-    $page = clickOn('/posts/'.$deleted->id)->assertStatus(410);
+    $paid = clickOn('/posts/'.$deleted->id.'?rg_src=exo&cid=gone-post')->assertStatus(410);
+    $unpaid = clickOn('/posts/'.$deleted->id)->assertStatus(410);
 
-    // A page that is gone is no arrival at all: no token for its script to open a visit with.
-    expect(printedArrival($page))->toBeNull()
-        ->and((string) $page->getContent())->not->toContain('name="rg-arrival"');
+    // No paid click lands on a page that is gone, and it is no arrival at all:
+    // no token for its script to open a visit with, nothing for it to measure.
+    expect(TrafficVisit::query()->count())->toBe(1)
+        ->and(TrafficVisitPost::query()->count())->toBe(0);
+
+    foreach ([$paid, $unpaid] as $page) {
+        expect(printedArrival($page))->toBeNull()
+            ->and((string) $page->getContent())->not->toContain('name="rg-arrival"')->not->toContain('name="rg-presence"');
+    }
+
+    // A live post's page, asked for the same way, is an arrival whose visitor is measured.
+    $live = clickOn('/posts/'.Post::factory()->published()->create()->id);
+
+    expect((string) $live->getContent())->toContain('name="rg-arrival"')->toContain('name="rg-presence"');
 });

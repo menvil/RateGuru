@@ -36,8 +36,9 @@ layouts, Filament and any response that is no page at all.
   decides this itself while it is drawn, through `Indexing::leaveOut()`.
 - **A post its author deleted after it was public** answers `410 Gone`, so
   search engines drop it at once. The `posts.show` route binds trashed posts
-  for this, `PostShow` refuses them, and the Gone page is no arrival: no
-  visit or view is counted for it. A post
+  for this, `PostShow` refuses them, and the Gone page is no arrival: the
+  traffic capture leaves its request alone (`CaptureTrafficArrival`), so no
+  paid click, visit or view is counted for it. A post
   that is hidden, rejected or awaiting review, or deleted before it was ever
   public, still answers `404`, as before.
 
@@ -48,8 +49,10 @@ profiles it links to.
 
 `/robots.txt` is a route (`RobotsTxtController`), not a file, so it follows
 the environment. Like the web manifest, it sits outside the web middleware:
-a crawler gets no session, no cookie and no visit for it. Both still get the
-noindex header anywhere but production.
+a crawler gets no session, no cookie and no visit for it. The noindex header
+comes from global middleware (`SendRobotsTag`), so these too, the push
+routes, the admin and a redirect a guard returns early all carry it anywhere
+but production.
 
 - **Production** keeps crawlers only off addresses that are never pages:
   - shares on their way to a provider;
@@ -60,8 +63,10 @@ noindex header anywhere but production.
   header is never seen.
 - **Anywhere else**, nothing is fetched (`Disallow: /`).
 
-Links that lead away from the site carry `rel="nofollow"`: the share buttons,
-and a member's own website on their profile, which is also marked `ugc`.
+Links that lead away from the site carry `rel="nofollow"`: the share buttons
+of a post and of a game's result, and a member's own website on their
+profile, which is also marked `ugc`. A game's onward links lead to the site's
+own posts and games, so crawlers follow them.
 
 ## Titles and descriptions
 
@@ -76,8 +81,10 @@ one of three ways:
 Titles that already name the site, a post's or a game's, are left as they
 are.
 
-Descriptions are one line of plain text, at most 160 characters. Pages that
-write their own meta, a post's and a game's, give none to the layout.
+The layout's descriptions are one line of plain text, at most 160
+characters. Pages that write their own meta give none to the layout: a post's
+is cut to the same 160 (`PostOpenGraph::searchDescription()`), and a game's is
+the description its editor wrote, as long as `GameGeneralRules` lets it be.
 
 - **Home page.** The project's own site description, or its tagline. Both
   are translated in Translation Center.
