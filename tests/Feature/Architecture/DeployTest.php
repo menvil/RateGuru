@@ -854,15 +854,16 @@ it('runs the Laravel artisan command sequence with the correct --expected-host',
         $artisanCalls = array_values(array_filter(explode("\n", trim(File::get($artisanLog)))));
         // This fixture's php lists no commands, so the translation backfill is
         // detected as absent and skipped, as for any release that predates it.
-        expect($artisanCalls)->toHaveCount(8, 'config:cache, route:cache, event:cache, sharing:verify, view:cache, migrate, list --raw, queue:restart');
+        expect($artisanCalls)->toHaveCount(9, 'config:cache, route:cache, event:cache, sharing:verify, view:cache, filament:optimize, migrate, list --raw, queue:restart');
         expect($artisanCalls[0])->toContain('artisan config:cache');
         expect($artisanCalls[1])->toContain('artisan route:cache');
         expect($artisanCalls[2])->toContain('artisan event:cache');
         expect($artisanCalls[3])->toContain('artisan rateguru:sharing:verify')->toContain("--expected-host={$expectedHost}");
         expect($artisanCalls[4])->toContain('artisan view:cache');
-        expect($artisanCalls[5])->toContain('artisan migrate --force');
-        expect($artisanCalls[6])->toContain('artisan list --raw');
-        expect($artisanCalls[7])->toContain('artisan queue:restart');
+        expect($artisanCalls[5])->toContain('artisan filament:optimize');
+        expect($artisanCalls[6])->toContain('artisan migrate --force');
+        expect($artisanCalls[7])->toContain('artisan list --raw');
+        expect($artisanCalls[8])->toContain('artisan queue:restart');
 
         $verifyLog = trim(File::get($verifyCliLog));
 
@@ -915,7 +916,8 @@ it('stops a release at whichever Laravel preparation step fails, not only at the
     'route:cache' => ['route:cache', 'event:cache'],
     'event:cache' => ['event:cache', 'rateguru:sharing:verify'],
     'sharing:verify' => ['rateguru:sharing:verify', 'view:cache'],
-    'view:cache' => ['view:cache', 'migrate'],
+    'view:cache' => ['view:cache', 'filament:optimize'],
+    'filament:optimize' => ['filament:optimize', 'migrate'],
 ]);
 
 // =============================================================================

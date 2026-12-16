@@ -11,7 +11,8 @@ directory, before `current` switches to it (`infrastructure/scripts/deploy`):
 - the routes (`route:cache`): no route depends on the environment or the
   settings, so the compiled list is the one every request would build;
 - the event listeners (`event:cache`);
-- the Blade views (`view:cache`).
+- the Blade views (`view:cache`);
+- the admin panel's components and the Blade icon sets (`filament:optimize`).
 
 The previous files are removed first, so a release never reads another
 release's list.
