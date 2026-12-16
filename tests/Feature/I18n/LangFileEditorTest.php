@@ -190,3 +190,20 @@ it('changes a line only while it reads what was compared, in the copy it changes
 
     expect(require $path)->toBe(['nav' => ['hot' => 'New', 'new' => 'Fresh']]);
 });
+
+it('refuses a catalog with a key PHP works out on the way to the line, which may set it unseen', function () {
+    $path = langFileScratch("<?php\n\n\$group = 'nav';\n\nreturn [\n    'nav' => ['hot' => 'Old'],\n    \$group => ['hot' => 'Intervening'],\n];\n");
+
+    expect(fn () => (new LangFileEditor)->read($path, 'nav.hot'))->toThrow(RuntimeException::class, 'A key not written out')
+        ->and(fn () => (new LangFileEditor)->write($path, 'nav.hot', 'New'))->toThrow(RuntimeException::class, 'A key not written out');
+});
+
+it('writes a number past PHP\'s integers as a quoted key, so the line is the one asked for', function () {
+    $path = langFileScratch("<?php\n\nreturn [\n    'nav' => [\n        'hot' => 'Hot',\n    ],\n];\n");
+
+    (new LangFileEditor)->write($path, 'nav.9223372036854775808', 'Big');
+    (new LangFileEditor)->write($path, 'nav.7', 'Seven');
+
+    expect(require $path)->toBe(['nav' => ['hot' => 'Hot', '9223372036854775808' => 'Big', 7 => 'Seven']])
+        ->and(file_get_contents($path))->toContain("'9223372036854775808' => 'Big'")->toContain('7 => \'Seven\'');
+});

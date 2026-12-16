@@ -15,6 +15,7 @@ use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Notifications\PostApprovedNotification;
 use App\Notifications\SiteTextReviewNotice;
+use App\Support\Translations\SiteTextReviewNotifier;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -204,4 +205,22 @@ it('reads as many notices as the list shows, the older ones left for the next op
 
     expect($translator->unreadNotifications()->count())->toBe(0)
         ->and(substr_count($again->html(), 'rg-admin-translation-notices__item--unread'))->toBe(1);
+});
+
+it('tells of a decision only while it is the one made: undone and made again otherwise meanwhile, the old notice is not written', function () {
+    $translator = User::factory()->translator()->create();
+    $admin = User::factory()->admin()->create();
+    $suggestion = SiteTextSuggestion::factory()->create(['author_id' => $translator->id, 'status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Актуални', 'decided_by' => $admin->id, 'decided_at' => now()]);
+
+    DB::transaction(function () use ($suggestion, $admin): void {
+        app(SiteTextReviewNotifier::class)->tell($suggestion, SiteTextReviewNotice::ACCEPTED, $admin->id);
+        // Another administrator took it back and accepted it edited before the notice was written.
+        SiteTextSuggestion::query()->whereKey($suggestion->id)->update(['accepted' => 'Горещи']);
+    });
+
+    expect($translator->notifications()->count())->toBe(0);
+
+    app(SiteTextReviewNotifier::class)->tell($suggestion->fresh(), SiteTextReviewNotice::ACCEPTED, $admin->id);
+
+    expect($translator->notifications()->count())->toBe(1);
 });

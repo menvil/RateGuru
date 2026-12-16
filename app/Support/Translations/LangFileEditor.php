@@ -2,6 +2,7 @@
 
 namespace App\Support\Translations;
 
+use Closure;
 use PhpParser\Node\ArrayItem;
 use PhpParser\Node\Expr\Array_;
 use PhpParser\Node\Scalar\Int_;
@@ -26,7 +27,9 @@ use RuntimeException;
  * left-to-right mark, say) written as \u{…} escapes, as a new line holding
  * one is; anything else is written single-quoted. A line is a plain string;
  * anything else there is refused, as is a file that is not a catalog, and an
- * array spread (`...$other`) on the way to the line, which may set it unseen.
+ * array spread (`...$other`) or a key PHP works out (`$group =>`) on the way
+ * to the line, either of which may set it unseen. One change to a file runs
+ * at a time, and never over the file changed since it was read.
  */
 final class LangFileEditor
 {
@@ -67,6 +70,11 @@ final class LangFileEditor
      */
     public function write(string $path, string $line, string $text, bool $save = true, ?string $while = null): void
     {
+        $this->exclusively($path, fn () => $this->writeLocked($path, $line, $text, $save, $while));
+    }
+
+    private function writeLocked(string $path, string $line, string $text, bool $save, ?string $while): void
+    {
         $original = is_file($path) ? (string) file_get_contents($path) : null;
         $code = $original ?? "<?php\n\nreturn [\n];\n";
         $root = $this->catalog($code, $path);
@@ -96,6 +104,33 @@ final class LangFileEditor
      * With $while, only while the line reads that, as write() checks it.
      */
     public function remove(string $path, string $line, bool $save = true, ?string $while = null): void
+    {
+        $this->exclusively($path, fn () => $this->removeLocked($path, $line, $save, $while));
+    }
+
+    /**
+     * Runs one change to a catalog alone: another change to it through this
+     * editor — another apply on the same checkout — waits from its reading of
+     * the file to its writing. The check in save() stays for anything else.
+     */
+    private function exclusively(string $path, Closure $change): void
+    {
+        $directory = realpath(dirname($path)) ?: dirname($path);
+        $lock = fopen(sys_get_temp_dir().'/rateguru-catalog-'.sha1($directory.'/'.basename($path)).'.lock', 'c');
+
+        if ($lock === false || ! flock($lock, LOCK_EX)) {
+            throw new RuntimeException("{$path} could not be locked to change it.");
+        }
+
+        try {
+            $change();
+        } finally {
+            flock($lock, LOCK_UN);
+            fclose($lock);
+        }
+    }
+
+    private function removeLocked(string $path, string $line, bool $save, ?string $while): void
     {
         if (! is_file($path)) {
             return;
@@ -191,7 +226,12 @@ final class LangFileEditor
                 throw new RuntimeException("An array spread into this catalog ({$key}) is not read or changed here: write its lines out.");
             }
 
-            if (($item->key instanceof String_ || $item->key instanceof Int_) && (string) $item->key->value === $key) {
+            // So may a key PHP works out — a variable, a constant, an expression — or one left to count up.
+            if (! $item->key instanceof String_ && ! $item->key instanceof Int_) {
+                throw new RuntimeException("A key not written out as a string or a number in this catalog ({$key}) is not read or changed here: write it out.");
+            }
+
+            if ((string) $item->key->value === $key) {
                 $found = $item;
             }
         }
@@ -309,7 +349,8 @@ final class LangFileEditor
     /** A key as PHP reads it back: a whole number unquoted, as the catalogs write one, anything else quoted. */
     private static function key(string $key): string
     {
-        return preg_match('/^(0|[1-9][0-9]*)$/', $key) === 1 ? $key : self::literal($key, false);
+        // Unquoted only while PHP reads it back as that very number: past the integer range it would be another key.
+        return preg_match('/^(0|[1-9][0-9]*)$/', $key) === 1 && (string) (int) $key === $key ? $key : self::literal($key, false);
     }
 
     /**
