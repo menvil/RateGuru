@@ -287,6 +287,26 @@ it('asks a quest switched on for a medal there is, while one only saved or archi
     expect(app(SaveEngagementQuestAction::class)->handle($admin, $draft, [...$values, 'name' => $draft->name, 'status' => 'archived'])->status)->toBe('archived');
 });
 
+it('refuses a member, and an administrator demoted meanwhile, at the quest actions themselves, changing nothing', function () {
+    $member = User::factory()->create();
+    $stale = User::factory()->admin()->create();
+    // Demoted after the screen read them: the copy in hand still says administrator.
+    User::query()->whereKey($stale->id)->update(['role' => 'moderator']);
+    $quest = EngagementQuest::query()->where('key', 'daily-set')->sole();
+    $values = ['name' => 'Renamed', 'status' => $quest->status, 'kind' => $quest->kind, 'days' => $quest->days, 'starts_on' => null, 'ends_on' => null, 'audience' => $quest->audience, 'tasks' => $quest->tasks, 'rewards' => $quest->rewards];
+    $quests = app(SaveEngagementQuestAction::class);
+    $count = EngagementQuest::query()->count();
+
+    foreach ([$member, $stale] as $actor) {
+        expect(refusedEngagementChangeAsNotAllowed(fn () => $quests->create($actor, EngagementQuest::DAILY)))->toBeTrue()
+            ->and(refusedEngagementChangeAsNotAllowed(fn () => $quests->handle($actor, $quest, $values)))->toBeTrue()
+            ->and(refusedEngagementChangeAsNotAllowed(fn () => $quests->duplicate($actor, $quest)))->toBeTrue();
+    }
+
+    expect(EngagementQuest::query()->count())->toBe($count)
+        ->and($quest->fresh()->name)->toBe($quest->name);
+});
+
 it('offers an account deleted since it was read nothing', function () {
     $quest = activeQuest(EngagementQuest::PERSONAL, [taskRow('game.completed', 1, ['type' => 'all'])]);
     $read = $this->member->fresh();

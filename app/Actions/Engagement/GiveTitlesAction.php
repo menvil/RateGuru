@@ -102,6 +102,14 @@ final class GiveTitlesAction
             if ($title->kind === EngagementTitle::HOLDER && $winners !== []) {
                 DB::transaction(function () use ($title, $winners, $now): void {
                     $losers = EngagementTitleHolder::query()->where('title_id', $title->id)->whereNull('lost_at')->whereNotIn('user_id', $winners)->pluck('user_id');
+
+                    if ($losers->isEmpty()) {
+                        return;
+                    }
+
+                    // Their members first, then their holdings: the order choosing a title and an account's cleanup take
+                    // them in, so none waits on another the other way round.
+                    User::query()->whereKey($losers)->orderBy('id')->lockForUpdate()->pluck('id');
                     EngagementTitleHolder::query()->where('title_id', $title->id)->whereIn('user_id', $losers)->update(['lost_at' => $now->utc(), 'updated_at' => $now->utc()]);
                     User::query()->whereKey($losers)->where('shown_title_id', $title->id)->update(['shown_title_id' => null]);
                 });
@@ -148,8 +156,12 @@ final class GiveTitlesAction
             return;
         }
 
-        EngagementTitleHolder::query()->where('user_id', $userId)->whereIn('title_id', $titles)->delete();
-        User::query()->whereKey($userId)->whereIn('shown_title_id', $titles)->update(['shown_title_id' => null]);
+        // The member first, then their holdings, as everything else that changes both takes them.
+        DB::transaction(function () use ($userId, $titles): void {
+            User::query()->whereKey($userId)->lockForUpdate()->first();
+            EngagementTitleHolder::query()->where('user_id', $userId)->whereIn('title_id', $titles)->delete();
+            User::query()->whereKey($userId)->whereIn('shown_title_id', $titles)->update(['shown_title_id' => null]);
+        });
     }
 
     /** A title given a member — again, for a holder title they had lost — and told. */

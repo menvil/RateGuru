@@ -78,6 +78,9 @@ final class SaveEngagementTitleAction
             // A holder title archived is held by nobody: switched on again, it goes to the next winners, never back to
             // who held it before.
             if ($archived && $current->kind === EngagementTitle::HOLDER) {
+                // Its holders' members first, then their holdings, as everything else that changes both takes them.
+                $holders = EngagementTitleHolder::query()->where('title_id', $current->id)->whereNull('lost_at')->pluck('user_id');
+                User::query()->whereKey($holders)->orderBy('id')->lockForUpdate()->pluck('id');
                 EngagementTitleHolder::query()->where('title_id', $current->id)->whereNull('lost_at')->update(['lost_at' => now(), 'updated_at' => now()]);
                 User::query()->where('shown_title_id', $current->id)->update(['shown_title_id' => null]);
             }
