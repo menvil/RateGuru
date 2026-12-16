@@ -101,6 +101,12 @@ final class GiveTitlesAction
 
             if ($title->kind === EngagementTitle::HOLDER && $winners !== []) {
                 DB::transaction(function () use ($title, $winners, $now): void {
+                    // Passed on only to a winner who holds it now: one whose every winner was refused meanwhile — their
+                    // account deleted — stays with whoever held it.
+                    if (EngagementTitleHolder::query()->where('title_id', $title->id)->whereNull('lost_at')->whereIn('user_id', $winners)->doesntExist()) {
+                        return;
+                    }
+
                     $losers = EngagementTitleHolder::query()->where('title_id', $title->id)->whereNull('lost_at')->whereNotIn('user_id', $winners)->pluck('user_id');
 
                     if ($losers->isEmpty()) {

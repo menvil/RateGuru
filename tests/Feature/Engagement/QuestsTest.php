@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Engagement\AwardMedalsAction;
 use App\Actions\Engagement\CompleteQuestsAction;
 use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Engagement\SaveEngagementQuestAction;
@@ -305,6 +306,17 @@ it('refuses a member, and an administrator demoted meanwhile, at the quest actio
 
     expect(EngagementQuest::query()->count())->toBe($count)
         ->and($quest->fresh()->name)->toBe($quest->name);
+});
+
+it('gives no medal a quest or a leaderboard asked for once it is switched off, however late', function () {
+    $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
+    // Archived after the quest or the close read it as on.
+    $medal->update(['status' => EngagementMedal::ARCHIVED]);
+    $awards = app(AwardMedalsAction::class);
+
+    expect($awards->give($this->member, $medal, 0, '', CarbonImmutable::now(), EngagementMedalAward::FROM_QUEST))->toBeFalse()
+        ->and($awards->give($this->member, $medal, 0, '', CarbonImmutable::now(), EngagementMedalAward::FROM_BOARD))->toBeFalse()
+        ->and(EngagementMedalAward::query()->exists())->toBeFalse();
 });
 
 it('offers an account deleted since it was read nothing', function () {

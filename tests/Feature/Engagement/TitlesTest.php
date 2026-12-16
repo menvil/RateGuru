@@ -26,6 +26,7 @@ use App\Notifications\TitleUnlockedNotification;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 /*
@@ -85,6 +86,28 @@ it('passes a holder title to a board’s next winners, off the name of whoever h
 
     expect(EngagementTitleHolder::query()->whereNull('lost_at')->pluck('user_id')->all())->toBe([$other->id])
         ->and($this->member->fresh()->shown_title_id)->toBeNull();
+});
+
+it('keeps a holder title with whoever held it when the period’s winner is gone before it is given', function () {
+    $board = EngagementBoard::query()->create(['key' => 'weekly', 'name' => 'Weekly', 'measure' => 'points', 'period' => 'week', 'status' => 'active']);
+    activeTitle(['type' => 'place', 'board' => 'weekly', 'place' => 1], EngagementTitle::HOLDER);
+    $other = User::factory()->create();
+    EngagementBoardScore::query()->create(['board_id' => $board->id, 'period' => '2026-w50', 'user_id' => $this->member->id, 'score' => 90]);
+    app(CloseBoardsAction::class)->handle(CarbonImmutable::parse('2026-12-14 01:05:00'));
+    EngagementBoardScore::query()->create(['board_id' => $board->id, 'period' => '2026-w51', 'user_id' => $other->id, 'score' => 99]);
+    // Their account deleted right after the close read who won.
+    $gone = false;
+    DB::listen(function ($query) use (&$gone, $other): void {
+        if (! $gone && str_contains($query->sql, 'engagement_board_places') && preg_match('/from\s+[`"]?users[`"]?/i', $query->sql) === 1) {
+            $gone = true;
+            User::query()->whereKey($other->id)->update(['anonymized_at' => now()]);
+        }
+    });
+
+    app(CloseBoardsAction::class)->handle(CarbonImmutable::parse('2026-12-21 01:05:00'));
+
+    expect($gone)->toBeTrue()
+        ->and(EngagementTitleHolder::query()->whereNull('lost_at')->pluck('user_id')->all())->toBe([$this->member->id]);
 });
 
 it('keeps a holder title with the latest period’s winners when an earlier one is told late', function () {
