@@ -199,32 +199,6 @@ function deployOpsStagingTemplateKeyCount(): int
     return count(environmentTemplateKeys('infrastructure/templates/environment/staging.env.example'));
 }
 
-/**
- * Group *existence* alone is not enough: deploy's Laravel-prep step runs
- * `install -g www-data` as this test process, and a non-root process can
- * only chgrp to a group it is itself a member of. The www-data system group
- * exists on GitHub Actions' ubuntu-24.04 runner, but the `runner` account
- * is not a member of it, which `getent group www-data` alone can't see —
- * confirmed via a real CI failure ("Operation not permitted") that only a
- * membership check catches.
- */
-function deployOpsWwwDataAvailable(): bool
-{
-    exec('getent group www-data >/dev/null 2>&1', $output, $exit);
-    if ($exit !== 0) {
-        return false;
-    }
-
-    if (testProcessIsRoot()) {
-        return true;
-    }
-
-    exec('id -nG', $groups);
-    $memberships = preg_split('/\s+/', trim($groups[0] ?? ''));
-
-    return in_array('www-data', $memberships, true);
-}
-
 // =============================================================================
 // Selector contract
 // =============================================================================
@@ -829,21 +803,21 @@ it('refuses an artifact whose unsafe member is followed by a listing longer than
 });
 
 // =============================================================================
-// Laravel-prep command sequence (guarded: this process needs to itself be a
-// member of a real www-data group, not merely have one exist on the host)
+// Laravel-prep command sequence (its groups through the install shim, so it
+// runs on a runner that belongs to neither www-data nor the runtime user's group)
 // =============================================================================
 
 it('runs the Laravel artisan command sequence with the correct --expected-host', function () {
-    if (! deployOpsWwwDataAvailable()) {
-        test()->markTestSkipped('no www-data group on this host, or this account is not a member of it — Laravel prep\'s shared/app ownership (install -g www-data, as this non-root test process) needs both');
-    }
-
     $scratch = deployOpsScratchDir();
 
     try {
         $fixture = deployOpsBuildFixture($scratch, laravel: true);
         $confPath = deployOpsDeploymentConfForFixture($scratch);
         deployOpsInstallCoreStubs($scratch);
+        // A worker already running, as on every deployment after the first: it is signalled to restart.
+        touch($scratch.'/supervisor-state/queue-running');
+        // www-data and the runtime user's group, as the test process's own: the CI runner is a member of neither.
+        deployOpsInstallGroupShimStub($scratch);
         deployOpsFakePhpBin($scratch);
         $conf = preg_replace('/^PHP_BIN=.*$/m', 'PHP_BIN='.$scratch.'/bin/fake-php', File::get($confPath));
         file_put_contents($confPath, $conf);
@@ -901,16 +875,13 @@ it('runs the Laravel artisan command sequence with the correct --expected-host',
 });
 
 it('stops a release at whichever Laravel preparation step fails, not only at the last', function (string $failing, string $next) {
-    if (! deployOpsWwwDataAvailable()) {
-        test()->markTestSkipped('no www-data group on this host, or this account is not a member of it — Laravel prep\'s shared/app ownership (install -g www-data, as this non-root test process) needs both');
-    }
-
     $scratch = deployOpsScratchDir();
 
     try {
         $fixture = deployOpsBuildFixture($scratch, laravel: true);
         $confPath = deployOpsDeploymentConfForFixture($scratch);
         deployOpsInstallCoreStubs($scratch);
+        deployOpsInstallGroupShimStub($scratch);
         deployOpsFakePhpBin($scratch, $failing);
         file_put_contents($confPath, preg_replace('/^PHP_BIN=.*$/m', 'PHP_BIN='.$scratch.'/bin/fake-php', File::get($confPath)));
         [$registryPath, $targetsPath] = deployOpsParityRegistry($scratch, $fixture);
