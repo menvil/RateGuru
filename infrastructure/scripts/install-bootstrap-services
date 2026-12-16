@@ -2292,7 +2292,13 @@ report_nginx_brotli() {
 
     state="$(sed -n 's/^BROTLI //p' <<<"${output}" | head -n 1)"
 
-    if [[ "${MODE}" == check ]]; then
+    # "Not converged yet" and "could never be converged" are different
+    # answers: a plan the child's own --check refuses is one the apply gate
+    # refuses too.
+    if [[ "${MODE}" == check ]] && ! "${NGINX_BROTLI_INSTALLER_BIN}" --check >/dev/null 2>&1; then
+        item CONFLICT "${name}" "install-nginx-brotli --check refuses (a brotli path held by something that is neither a file nor a link)" \
+            "run install-nginx-brotli --check for the path, and remove what holds it by hand; --apply never replaces it"
+    elif [[ "${MODE}" == check ]]; then
         item MISSING "${name}" "child verify does not pass yet — brotli ${state:-state not reported}" \
             "invoke install-nginx-brotli --apply once the Nginx sites converge (what does not fit the host's nginx it disables, never installs)"
     else

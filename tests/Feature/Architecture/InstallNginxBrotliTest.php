@@ -91,6 +91,8 @@ function nginxBrotliHost(array $options = []): array
                             grep -q "built for nginx ${version}\$" "$FS$module" 2>/dev/null \
                                 || { echo "nginx: [emerg] dlopen() \"$module\" failed, or it is not built for nginx ${version}" >&2; exit 1; }
                         done < <(sed -n 's/^load_module \(.*\);$/\1/p' "$conf")
+                        grep -q '^brotli invalid;' "$FS/etc/nginx/conf.d/rateguru-brotli.conf" 2>/dev/null \
+                            && { echo "nginx: [emerg] invalid value \"invalid\" in /etc/nginx/conf.d/rateguru-brotli.conf:7" >&2; exit 1; }
                     elif [[ -f "$FS/etc/nginx/conf.d/rateguru-brotli.conf" ]]; then
                         echo "nginx: [emerg] unknown directive \"brotli\" in /etc/nginx/conf.d/rateguru-brotli.conf:7" >&2; exit 1
                     fi
@@ -114,7 +116,8 @@ function nginxBrotliHost(array $options = []): array
             #!/bin/bash
             echo "systemctl $*" >> "$LOG/systemctl.log"
             case "$1" in
-                is-active) [[ -f "$STATE/nginx-active" ]] ;;
+                is-active) [[ -f "$STATE/systemctl-unreachable" ]] && { echo "Failed to connect to bus: No such file or directory" >&2; exit 1; }
+                    if [[ -f "$STATE/nginx-active" ]]; then echo active; else echo inactive; exit 3; fi ;;
                 reload) [[ -f "$STATE/reload-fail" ]] && exit 1
                     { echo "reload:"; ls "$FS/usr/lib/nginx/modules"; } >> "$LOG/at-reload.log" ;;
                 *) exit 64 ;;
@@ -245,6 +248,7 @@ function nginxBrotliSnapshot(array $host): array
 afterEach(function () {
     foreach ($this->nginxBrotliHosts ?? [] as $host) {
         @chmod($host['fs'].'/var/lib/rateguru-nginx-brotli', 0o755);
+        @chmod($host['fs'].'/etc/nginx/modules-available', 0o755);
         removeScratchDir($host['root']);
     }
 });
@@ -429,6 +433,54 @@ it('takes brotli out in the reverse of the order nginx reads it: what turns it o
         ->and(array_slice($paths, 0, 3))->toBe([NGINX_BROTLI_HTTP_CONF, NGINX_BROTLI_LINK, NGINX_BROTLI_LOAD_CONF])
         ->and(array_slice($paths, 3))->toEqualCanonicalizing(nginxBrotliModuleFiles($host));
 });
+
+it('records nothing until nginx has reloaded onto it, and reloads on the next --apply even when no file changes', function (Closure $setup, Closure $break, Closure $mend, string $finding) {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    $setup($host);
+    $record = is_file($host['fs'].NGINX_BROTLI_STATE) ? (string) file_get_contents($host['fs'].NGINX_BROTLI_STATE) : null;
+
+    $break($host);
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+
+    // The files are in place, nginx may still run what came before: the
+    // record still says what came before, and the host does not verify.
+    expect($status)->not->toBe(0)
+        ->and($output)->toContain($finding)
+        ->and(is_file($host['fs'].NGINX_BROTLI_STATE) ? (string) file_get_contents($host['fs'].NGINX_BROTLI_STATE) : null)->toBe($record);
+    [$status, $output] = nginxBrotliRun($host, 'verify');
+    expect($status)->not->toBe(0, $output);
+
+    $mend($host);
+    @unlink($host['log'].'/at-reload.log');
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+
+    expect($status)->toBe(0, $output)
+        ->and(nginxBrotliLog($host, 'at-reload.log'))->toContain('reload:');
+    [$status, $output] = nginxBrotliRun($host, 'verify');
+    expect($status)->toBe(0, $output);
+})->with([
+    'the first enable, its reload failing' => [
+        fn (array $host) => null,
+        fn (array $host) => touch($host['state'].'/reload-fail'),
+        fn (array $host) => unlink($host['state'].'/reload-fail'),
+        'nginx did not take the reload',
+    ],
+    'a disable, its reload failing' => [
+        fn (array $host) => nginxBrotliRun($host, 'apply'),
+        function (array $host): void {
+            nginxBrotliBundle($host, '1.20.0');
+            touch($host['state'].'/reload-fail');
+        },
+        fn (array $host) => unlink($host['state'].'/reload-fail'),
+        'nginx did not take the reload',
+    ],
+    'the first enable, systemctl unable to say whether nginx runs' => [
+        fn (array $host) => null,
+        fn (array $host) => touch($host['state'].'/systemctl-unreachable'),
+        fn (array $host) => unlink($host['state'].'/systemctl-unreachable'),
+        'systemctl could not say whether nginx runs',
+    ],
+]);
 
 it('installs without reloading an nginx that is not running, and never starts it', function () {
     $host = $this->nginxBrotliHosts[] = nginxBrotliHost(['active' => false]);
@@ -665,14 +717,37 @@ it('tests nginx again after disabling brotli, and never reloads onto a configura
     [$status] = nginxBrotliRun($host, 'apply');
     expect($status)->toBe(0);
 
+    $before = nginxBrotliSnapshot($host);
+
     nginxBrotliBundle($host, '1.20.0');
     touch($host['state'].'/nginx-t-fail');
     [$status, $output] = nginxBrotliRun($host, 'apply');
 
+    // A fallback it cannot validate is no fallback: the host goes back to
+    // exactly what it was, and the record still names files that are there.
     expect($status)->not->toBe(0)
         ->and($output)->toContain('nginx -t fails with brotli removed')
+        ->and($output)->toContain('what this run changed was restored')
         ->and(substr_count(nginxBrotliLog($host, 'nginx.log'), 'nginx -t'))->toBe(2)
-        ->and(substr_count(nginxBrotliLog($host, 'systemctl.log'), 'systemctl reload nginx'))->toBe(1);
+        ->and(substr_count(nginxBrotliLog($host, 'systemctl.log'), 'systemctl reload nginx'))->toBe(1)
+        ->and(nginxBrotliSnapshot($host))->toBe($before);
+});
+
+it('puts the working build back when a new one is refused and nginx -t still fails without it', function () {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    [$status] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0);
+    $before = nginxBrotliSnapshot($host);
+
+    nginxBrotliBundle($host, '1.18.0', 'two');
+    touch($host['state'].'/nginx-t-refuse-brotli');
+    touch($host['state'].'/nginx-t-fail');
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+
+    expect($status)->not->toBe(0)
+        ->and($output)->toContain('nginx -t still fails with brotli removed')
+        ->and($output)->toContain('what this run changed was restored; nothing was reloaded')
+        ->and(nginxBrotliSnapshot($host))->toBe($before);
 });
 
 it('disables brotli when the bundle\'s modules do not match their manifest', function () {
@@ -709,18 +784,94 @@ it('puts back the build, the configuration, the link and the record exactly as t
         ->and($output)->toContain('what this run changed was restored; nothing was reloaded')
         ->and(substr_count(nginxBrotliLog($host, 'systemctl.log'), 'systemctl reload nginx'))->toBe(1);
 
-    @chmod($host['fs'].'/var/lib/rateguru-nginx-brotli', 0o755);
+    @chmod($host['fs'].'/etc/nginx/modules-available', 0o755);
     expect(nginxBrotliSnapshot($host))->toBe($before);
 })->with([
     // The first file it writes.
     'an owner it cannot give the first module' => [fn (array $host): array => ['RATEGURU_NGINXBROTLI_FILE_OWNER' => 'rateguru-no-such-owner'], 'chown'],
-    // The last: the modules, the load configuration and nginx -t are done.
-    'a record it cannot write' => [function (array $host): array {
-        chmod($host['fs'].'/var/lib/rateguru-nginx-brotli', 0o555);
+    // A later one: the new modules are in, and the load configuration that
+    // would name them cannot be written.
+    'a load configuration it cannot write' => [function (array $host): array {
+        chmod($host['fs'].'/etc/nginx/modules-available', 0o555);
 
         return [];
     }, 'Permission denied'],
 ]);
+
+it('never takes out a file it could not first copy aside', function () {
+    if (testProcessIsRoot()) {
+        test()->markTestSkipped('root reads through the permissions this test takes away');
+    }
+
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    [$status] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0);
+
+    // A file the run must replace but cannot read, so cannot keep a copy of:
+    // the rollback must leave it where it is, not remove it as though this
+    // run had made it.
+    chmod($host['fs'].NGINX_BROTLI_HTTP_CONF, 0o000);
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+
+    clearstatcache();
+    expect($status)->not->toBe(0)
+        ->and($output)->toContain('[rollback] restoring what this run changed')
+        ->and(file_exists($host['fs'].NGINX_BROTLI_HTTP_CONF))->toBeTrue()
+        ->and(decoct(fileperms($host['fs'].NGINX_BROTLI_HTTP_CONF) & 0o777))->toBe('0');
+    chmod($host['fs'].NGINX_BROTLI_HTTP_CONF, 0o644);
+});
+
+it('replaces a link at a file\'s path, never writing through it into what it names', function () {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    mkdir($host['root'].'/elsewhere');
+    symlink($host['root'].'/elsewhere', $host['fs'].NGINX_BROTLI_LOAD_CONF);
+
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+
+    expect($status)->toBe(0, $output)
+        ->and(is_link($host['fs'].NGINX_BROTLI_LOAD_CONF))->toBeFalse()
+        ->and((string) file_get_contents($host['fs'].NGINX_BROTLI_LOAD_CONF))->toContain('load_module ')
+        ->and(glob($host['root'].'/elsewhere/*'))->toBe([]);
+});
+
+it('holds the record to root:root 0644, and puts it back so without rewriting what it says', function (bool $refused) {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    if ($refused) {
+        touch($host['state'].'/nginx-t-refuse-brotli');
+    }
+    [$status] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0);
+    $record = (string) file_get_contents($host['fs'].NGINX_BROTLI_STATE);
+    $reloads = substr_count(nginxBrotliLog($host, 'systemctl.log'), 'systemctl reload nginx');
+
+    chmod($host['fs'].NGINX_BROTLI_STATE, 0o666);
+    [$status, $output] = nginxBrotliRun($host, 'verify');
+    expect($status)->not->toBe(0)
+        ->and($output)->toContain('DRIFT    '.NGINX_BROTLI_STATE);
+
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0, $output)
+        ->and(decoct(fileperms($host['fs'].NGINX_BROTLI_STATE) & 0o777))->toBe('644')
+        ->and((string) file_get_contents($host['fs'].NGINX_BROTLI_STATE))->toBe($record)
+        ->and(substr_count(nginxBrotliLog($host, 'systemctl.log'), 'systemctl reload nginx'))->toBe($reloads);
+})->with(['an enabled brotli' => [false], 'a refusal kept as it is' => [true]]);
+
+it('refuses, changing nothing, an earlier build\'s module path held by a directory', function () {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    [$status] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0);
+    $stale = '/usr/lib/nginx/modules/ngx_http_brotli_filter_module-0123456789ab.so';
+    mkdir($host['fs'].$stale);
+    nginxBrotliBundle($host, '1.18.0', 'two');
+
+    [$status, $output] = nginxBrotliRun($host, 'check');
+    expect($status)->not->toBe(0)->and($output)->toContain('FAIL     '.$stale);
+
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+    expect($status)->not->toBe(0)
+        ->and($output)->toContain('nothing was changed')
+        ->and(substr_count(nginxBrotliLog($host, 'systemctl.log'), 'systemctl reload nginx'))->toBe(1);
+});
 
 it('replaces every file whole, never writing into the one nginx reads', function () {
     $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
@@ -757,14 +908,14 @@ it('takes out, before anything tests nginx, a brotli the installed nginx would r
     expect($status)->toBe(0);
     $before = nginxBrotliSnapshot($host);
 
-    // Fits: nothing changes, nothing is tested, nothing reloaded — whatever
-    // the bundle carries, which is --apply's to install.
+    // Fits, and nginx -t passes with it: nothing changes, nothing reloaded —
+    // whatever the bundle carries, which is --apply's to install.
     nginxBrotliBundle($host, '1.18.0', 'two');
     [$status, $output] = nginxBrotliRun($host, 'disable-unfit');
     expect($status)->toBe(0, $output)
-        ->and($output)->toContain('fit nginx 1.18.0 — nothing taken out')
+        ->and($output)->toContain('fit nginx 1.18.0, and nginx -t passes with them — nothing taken out')
         ->and(nginxBrotliSnapshot($host))->toBe($before)
-        ->and(substr_count(nginxBrotliLog($host, 'nginx.log'), 'nginx -t'))->toBe(1);
+        ->and(substr_count(nginxBrotliLog($host, 'nginx.log'), 'nginx -t'))->toBe(2);
 
     // nginx moved on: brotli comes out, nginx passes its test, and reloads.
     file_put_contents($host['state'].'/nginx-version', "1.20.1\n");
@@ -774,7 +925,7 @@ it('takes out, before anything tests nginx, a brotli the installed nginx would r
         ->and($output)->toContain('BROTLI disabled (module built for nginx 1.18.0, host now runs nginx 1.20.1) — nginx serves gzip')
         ->and(nginxBrotliInstalled($host))->toBe([])
         ->and(nginxBrotliState($host))->toMatchArray(['state' => 'disabled'])
-        ->and(substr_count(nginxBrotliLog($host, 'nginx.log'), 'nginx -t'))->toBe(2)
+        ->and(substr_count(nginxBrotliLog($host, 'nginx.log'), 'nginx -t'))->toBe(3)
         ->and(substr_count(nginxBrotliLog($host, 'systemctl.log'), 'systemctl reload nginx'))->toBe(2);
 
     // And --apply with a build for that nginx enables it again.
@@ -782,6 +933,37 @@ it('takes out, before anything tests nginx, a brotli the installed nginx would r
     [$status, $output] = nginxBrotliRun($host, 'apply');
     expect($status)->toBe(0, $output)->and($output)->toContain('BROTLI enabled — nginx 1.20.1');
 });
+
+it('takes out, before the sites, an intact brotli that nginx -t refuses — and leaves it for a failure that names something else', function (Closure $break, bool $refused, string $finding) {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    [$status] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0);
+    $before = nginxBrotliSnapshot($host);
+
+    $break($host);
+    [$status, $output] = nginxBrotliRun($host, 'disable-unfit');
+
+    expect($status)->toBe(0, $output)->and($output)->toContain($finding);
+
+    if (! $refused) {
+        expect(nginxBrotliSnapshot($host))->toBe($before);
+
+        return;
+    }
+
+    // Out, and recorded as refused on this nginx package, so the --apply after
+    // the sites does not put the same modules straight back.
+    expect(nginxBrotliInstalled($host))->toBe([])
+        ->and(nginxBrotliState($host))->toMatchArray(['state' => 'disabled', 'nginx_package' => '1.18.0-6ubuntu14.25']);
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0, $output)->and($output)->toContain('nothing changed, nothing reloaded');
+})->with([
+    'an http configuration edited by hand' => [function (array $host): void {
+        file_put_contents($host['fs'].NGINX_BROTLI_HTTP_CONF, "brotli invalid;\n");
+    }, true, 'BROTLI disabled (nginx -t refused it: [emerg] invalid value "invalid" in /etc/nginx/conf.d/rateguru-brotli.conf:7)'],
+    'a package nginx will not load the modules into' => [fn (array $host) => touch($host['state'].'/nginx-t-refuse-brotli'), true, 'BROTLI disabled (nginx -t refused it: [emerg] module'],
+    'a site\'s own mistake' => [fn (array $host) => touch($host['state'].'/nginx-t-fail'), false, 'nginx -t fails, and not because of brotli ([emerg] unexpected "}" in /etc/nginx/sites-enabled/someone-else:9) — brotli stays'],
+]);
 
 it('keeps an unfit brotli out before the sites converge even when nginx -t still fails, and reloads nothing onto it', function () {
     $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
@@ -794,12 +976,20 @@ it('keeps an unfit brotli out before the sites converge even when nginx -t still
     touch($host['state'].'/nginx-t-fail');
     [$status, $output] = nginxBrotliRun($host, 'disable-unfit');
 
+    // Out, and nothing recorded or reloaded until a run gets nginx onto it:
+    // the --apply after the sites does, and records it then.
     expect($status)->toBe(0, $output)
         ->and($output)->toContain('nginx -t still fails with brotli removed')
         ->and($output)->toContain('no reload: nginx -t does not pass')
         ->and(nginxBrotliInstalled($host))->toBe([])
-        ->and(nginxBrotliState($host))->toMatchArray(['state' => 'disabled'])
+        ->and(nginxBrotliState($host))->toMatchArray(['state' => 'enabled'])
         ->and(substr_count(nginxBrotliLog($host, 'systemctl.log'), 'systemctl reload nginx'))->toBe(1);
+
+    unlink($host['state'].'/nginx-t-fail');
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0, $output)
+        ->and(nginxBrotliState($host))->toMatchArray(['state' => 'disabled'])
+        ->and(substr_count(nginxBrotliLog($host, 'systemctl.log'), 'systemctl reload nginx'))->toBe(2);
 });
 
 it('takes out a half-installed brotli before anything tests nginx, and leaves a host without brotli as it is', function () {

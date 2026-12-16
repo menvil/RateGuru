@@ -452,8 +452,9 @@ runs:
     #
     # Nor can a stalled one: a composite step has no timeout of its own, so
     # the build is bounded twice — its container run inside the script, and
-    # the whole script here, at 15 minutes, a third of the job's 45. Stopped,
-    # the script removes its container before it exits.
+    # the whole script here: TERM at 15 minutes, a third of the job's 45, and
+    # KILL a minute later if it has not ended. Stopped, the script removes its
+    # container before it exits.
     - name: Build the Nginx brotli modules
       continue-on-error: true
       shell: bash

@@ -274,7 +274,11 @@ it('packs what the brotli build wrote, and packs none of it when the build faile
 
         if ($builds) {
             expect($build['exit'])->toBe(0, $build['output'])
+                // Both modules and their manifest: the host installs neither
+                // without all three.
                 ->and($bundled)->toContain('infrastructure/build/nginx-brotli/ngx_http_brotli_filter_module.so')
+                ->and($bundled)->toContain('infrastructure/build/nginx-brotli/ngx_http_brotli_static_module.so')
+                ->and($bundled)->toContain('infrastructure/build/nginx-brotli/manifest.json')
                 ->and($package['output'])->toContain('The bundle carries the Nginx brotli modules built for nginx 1.18.0.')
                 ->and($summary)->toBe('');
         } else {

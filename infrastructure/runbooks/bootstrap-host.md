@@ -1452,8 +1452,9 @@ bytes — two builds from the same pins had the same SHA-256 — and a second
 preparation installs nothing and reloads nothing.
 
 Nothing in it waits forever. Every download is bounded (apt, the source
-tarball, each git fetch); the container run is stopped after 12 minutes and
-the whole step after 15, inside the job's 45; and the container is named, so
+tarball, each git fetch); the container run is stopped after 12 minutes, and
+the whole step is sent TERM after 15 and killed a minute later if it has not
+ended — 16 at most, inside the job's 45; and the container is named, so
 the script removes it whenever it ends — finished, timed out or stopped. A
 failed build does not stop the preparation either: the step is marked failed,
 a warning and a job-summary note say the bundle carries no modules, and
@@ -1531,16 +1532,27 @@ while nginx goes on serving gzip.
   upgraded binary, after its own `nginx -t`, loads them as before.
 - **A build for another nginx.** `--apply` installs nothing of it:
   `disabled (module built for nginx X, host runs nginx Y)`.
-- **A brotli that no longer fits the installed nginx, or is half installed**
-  (a run that stopped partway): that would fail the sites' `nginx -t`, and with
-  it the very preparation that could take it out. So in the host run
+- **A brotli that no longer fits the installed nginx, is half installed, or
+  that nginx refuses** (files edited by hand, a package nginx will not load it
+  into): that would fail the sites' `nginx -t`, and with it the very
+  preparation that could take it out. So in the host run
   `install-bootstrap-services` first runs `install-nginx-brotli
-  --disable-unfit`, before the Nginx sites are touched. It takes out only what
-  does not fit — tested, reloaded and recorded as above — and installs
-  nothing; the `--apply` after the sites then installs what the bundle
-  carries, if that fits. If `nginx -t` still fails with brotli out, the
-  failure is not brotli's and may be a site the next step repairs: brotli
-  stays out, nothing is reloaded, and the sites' own `nginx -t` decides.
+  --disable-unfit`, before the Nginx sites are touched. Files that are what
+  `--apply` installed are also put to `nginx -t` there, with the nginx
+  installed now. It takes out only what does not fit or what `nginx -t` refuses
+  as brotli's — tested, reloaded and recorded as above — and installs nothing;
+  the `--apply` after the sites then installs what the bundle carries, if that
+  fits. A failure that names something else leaves brotli where it is. If
+  `nginx -t` still fails with brotli out, the failure is not brotli's and may
+  be a site the next step repairs: brotli stays out, nothing is reloaded or
+  recorded, and the sites' own `nginx -t` decides.
+
+  Nothing a run of this installer leaves behind can fail `nginx -t` on its
+  own, even a run killed halfway: it installs the http configuration last and
+  removes it first, and a rollback puts the load configuration back before it
+  removes the modules this run added. That matters because
+  `install-bootstrap-runtime` tests nginx too, before brotli's step, when it
+  restarts nginx onto an upgraded package.
 - **An nginx from outside Ubuntu 22.04's series** (nginx.org, a PPA).
   `install-bootstrap-runtime` reports `CONFLICT nginx-version … is not the
   Ubuntu jammy series` and its `--apply` never replaces it, so Prepare Host
@@ -1568,7 +1580,9 @@ production infrastructure shows it in the "Nginx compression" group, and
 `/var/lib/rateguru-nginx-brotli/state.json` holds the same, and a response
 shows it directly:
 `curl -sI -H 'Accept-Encoding: br' https://<host>/build/assets/<file>.css`
-carries `Content-Encoding: br` while brotli is enabled. A disabled brotli
+carries `Content-Encoding: br` while brotli is enabled — a HEAD shows it as a
+GET does on this nginx, which marks a HEAD header-only only after brotli's
+filter has run. A disabled brotli
 passes verification; a file missing, changed or left behind, another build's
 modules, or modules built for another nginx fail it — the next Prepare Host
 converges them.

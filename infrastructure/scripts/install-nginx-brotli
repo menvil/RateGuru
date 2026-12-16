@@ -90,7 +90,10 @@
 #
 # Nginx is reloaded only when a file it reads changed and nginx -t passes; it
 # is never started or restarted here — install-bootstrap-services owns whether
-# it runs.
+# it runs. The record is written only once nginx runs what it records: after a
+# reload that failed it still says what came before, --verify fails, and the
+# next --apply reloads even though no file changes. A state of nginx systemctl
+# cannot tell is not taken for a stopped nginx.
 #
 # Host-wide, one configuration for every site, and run by
 # install-bootstrap-services in the host run only: --disable-unfit before the
@@ -197,8 +200,8 @@ nginx this host runs and nginx -t accepts them — otherwise disabled, for a
 stated reason, while nginx goes on serving gzip.
 
 --disable-unfit takes out a brotli whose installed modules no longer fit the
-nginx this host runs, or that is half-installed, and changes nothing else; it
-never installs.
+nginx this host runs, that is half-installed, or that nginx -t refuses, and
+changes nothing else; it never installs.
 USAGE
 }
 
@@ -648,7 +651,11 @@ report() {
         done
         while IFS= read -r logical; do
             planned_module_file "${logical}" && continue
-            item DRIFT "${logical}" "a module of another build — --apply removes it once nginx has reloaded onto this one"
+            if [[ "$(kind "${logical}")" == other ]]; then
+                item FAIL "${logical}" "is neither a file nor a link — never removed; remove it by hand"
+            else
+                item DRIFT "${logical}" "a module of another build — --apply removes it once nginx has reloaded onto this one"
+            fi
         done < <(installed_module_files)
         report_path "${LOAD_CONF}" "$(file_state "${LOAD_CONF}" "${WORK}/load.conf")" "loads both modules"
         report_path "${LOAD_LINK}" "$(link_state)" "links the load configuration into modules-enabled"
@@ -671,7 +678,9 @@ report() {
         *)
             if [[ "${PLAN_RECORD_KEEP}" == true && "$(kind "${STATE_FILE}")" == absent ]]; then
                 item PASS "${STATE_FILE}" "absent: brotli has never been installed on this host"
-            elif [[ "${PLAN_RECORD_KEEP}" == true ]] || cmp -s "${WORK}/state.json" "$(physical "${STATE_FILE}")"; then
+            elif record_matches_plan && ! owned_as_rendered "${STATE_FILE}"; then
+                item DRIFT "${STATE_FILE}" "records brotli ${PLAN}, but not as root:root 0644 — --apply puts it back so"
+            elif record_matches_plan; then
                 item PASS "${STATE_FILE}" "records brotli ${PLAN}"
             elif [[ "$(kind "${STATE_FILE}")" == absent ]]; then
                 item MISSING "${STATE_FILE}" "absent — --apply records brotli ${PLAN}"
@@ -680,6 +689,12 @@ report() {
             fi
             ;;
     esac
+}
+
+# record_matches_plan — the record on the host says what this plan leaves:
+# byte for byte, or kept as it is.
+record_matches_plan() {
+    [[ "${PLAN_RECORD_KEEP}" == true ]] || cmp -s "${WORK}/state.json" "$(physical "${STATE_FILE}")"
 }
 
 # brotli_line — the one line a coordinator reads: the state brotli is in when
@@ -758,18 +773,21 @@ fingerprint() {
     done < <(brotli_paths | LC_ALL=C sort)
 }
 
-# keep_backup LOGICAL — what was there before this run touched it, once.
+# keep_backup LOGICAL — what was there before this run touched it, once. The
+# path joins the rollback's list only after that copy is safe: a path that
+# could not be copied was never changed, and the rollback must not remove it as
+# though this run had made it.
 keep_backup() {
     local logical="$1" path seen
     for seen in "${TOUCHED[@]}"; do
         [[ "${seen}" == "${logical}" ]] && return 0
     done
-    TOUCHED+=("${logical}")
     path="$(physical "${logical}")"
     if [[ -e "${path}" || -L "${path}" ]]; then
         mkdir -p "${BACKUP}$(dirname "${logical}")"
         cp -P -p "${path}" "${BACKUP}${logical}"
     fi
+    TOUCHED+=("${logical}")
 }
 
 # install_file CANDIDATE LOGICAL — whole: written beside it, root:root 0644,
@@ -784,7 +802,8 @@ install_file() {
     cp "${candidate}" "${tmp}"
     chown "${FILE_OWNER}:${FILE_GROUP}" "${tmp}"
     chmod 0644 "${tmp}"
-    mv -f "${tmp}" "${path}"
+    # -T: a link at the path is replaced, never followed into a directory.
+    mv -fT -- "${tmp}" "${path}"
 }
 
 install_link() {
@@ -833,7 +852,11 @@ rollback() {
     trap - ERR
     set +e
     printf '[rollback] restoring what this run changed\n' >&2
-    for logical in "${TOUCHED[@]}"; do
+    # Last changed, first restored: the load configuration goes back to the
+    # modules it names before the modules this run added go.
+    local i
+    for (( i = ${#TOUCHED[@]} - 1; i >= 0; i-- )); do
+        logical="${TOUCHED[i]}"
         path="$(physical "${logical}")"
         rm -f "${path}.rateguru-tmp.$$"
         if [[ -e "${BACKUP}${logical}" || -L "${BACKUP}${logical}" ]]; then
@@ -918,19 +941,35 @@ nginx_test_finding() {
     fi
 }
 
-nginx_running() {
-    "${SYSTEMCTL_BIN}" is-active --quiet nginx 2>/dev/null
+# nginx_state — running | stopped | unknown. Only a state systemd names is
+# taken for one: a query that fails tells nothing, and a running nginx taken
+# for a stopped one would never be reloaded.
+nginx_state() {
+    local state
+    state="$("${SYSTEMCTL_BIN}" is-active nginx 2>/dev/null || true)"
+    case "${state}" in
+        active|reloading|activating) printf 'running\n' ;;
+        inactive|failed|deactivating) printf 'stopped\n' ;;
+        *) printf 'unknown\n' ;;
+    esac
 }
 
-# reload_nginx — after nginx -t passed. False only when a running nginx did
-# not take the reload.
+# reload_nginx — after nginx -t passed. False when a running nginx did not
+# take the reload, or when whether it runs could not be told.
 reload_nginx() {
-    if nginx_running; then
-        action "reloading nginx (nginx -t passed)"
-        "${SYSTEMCTL_BIN}" reload nginx
-    else
-        action "nginx is not running — nothing to reload; it reads this configuration when it starts"
-    fi
+    case "$(nginx_state)" in
+        running)
+            action "reloading nginx (nginx -t passed)"
+            "${SYSTEMCTL_BIN}" reload nginx
+            ;;
+        stopped)
+            action "nginx is not running — nothing to reload; it reads this configuration when it starts"
+            ;;
+        *)
+            printf 'ERROR: systemctl could not say whether nginx runs\n' >&2
+            return 1
+            ;;
+    esac
 }
 
 install_enabled() {
@@ -949,8 +988,8 @@ install_enabled() {
 }
 
 write_record() {
-    [[ "${PLAN_RECORD_KEEP}" == true ]] && return 0
-    cmp -s "${WORK}/state.json" "$(physical "${STATE_FILE}")" && return 0
+    [[ "${PLAN_RECORD_KEEP}" == true && "$(kind "${STATE_FILE}")" == absent ]] && return 0
+    record_matches_plan && owned_as_rendered "${STATE_FILE}" && return 0
     install_file "${WORK}/state.json" "${STATE_FILE}"
 }
 
@@ -976,30 +1015,15 @@ disable() {
         return 0
     fi
 
-    trap - ERR
-    fail "nginx -t fails with brotli removed ($(nginx_test_finding)) — that is not brotli's doing; nothing was reloaded"
-}
-
-# other_builds_installed — a module file of a build the plan does not install:
-# what nginx may still be running from, if the reload onto the plan's build has
-# not happened yet.
-other_builds_installed() {
-    local logical
-    while IFS= read -r logical; do
-        planned_module_file "${logical}" || return 0
-    done < <(installed_module_files)
-    return 1
+    abort_apply "nginx -t fails with brotli removed ($(nginx_test_finding)) — that is not brotli's doing"
 }
 
 # converge — the plan made true; the reload, if nginx reads anything new or
-# may still run another build.
+# the last run stopped short of the reload.
 converge() {
     local before finding pending=false
 
     before="$(fingerprint)"
-    if [[ "${PLAN}" == enabled ]] && other_builds_installed; then
-        pending=true
-    fi
     BACKUP="${WORK}/backup"
     mkdir -p "${BACKUP}"
     MAIN_BASHPID="${BASHPID}"
@@ -1022,8 +1046,10 @@ converge() {
 
             action "nginx -t refused the brotli configuration (${finding}) — taking brotli's files out again"
             remove_brotli
+            # Still failing without brotli: something else is wrong too, and
+            # the host goes back to exactly what it was.
             nginx_test \
-                || { trap - ERR; fail "nginx -t still fails with brotli removed ($(nginx_test_finding)) — that is not brotli's doing; nothing was reloaded"; }
+                || abort_apply "nginx -t still fails with brotli removed ($(nginx_test_finding)) — that is not brotli's doing"
             disable_plan "nginx -t refused it: ${finding}"
             record_json disabled "${PLAN_REASON}" "${HOST_NGINX_PACKAGE}" > "${WORK}/state.json"
         fi
@@ -1031,17 +1057,31 @@ converge() {
         disable "${before}"
     fi
 
-    write_record
     trap - ERR
 
+    # The record says what nginx runs, so it is written only after the reload.
+    # A record other than this plan's means the run before stopped short of
+    # it — a reload that failed — and nginx may still run what came before:
+    # reloaded now, even though no file changes. Only where brotli was or is
+    # to be on: a host that never had it has nothing of it to reload.
+    if ! record_matches_plan && [[ "${PLAN}" == enabled || "${RECORD_STATE}" == enabled ]]; then
+        pending=true
+    fi
+
     if [[ "${RELOAD_BLOCKED}" == true ]]; then
-        action "no reload: nginx -t does not pass"
-    elif [[ "$(fingerprint)" != "${before}" || ( "${PLAN}" == enabled && "${pending}" == true ) ]]; then
+        # The Nginx sites converge next and decide; until a run reloads,
+        # the record stays what it was.
+        action "no reload: nginx -t does not pass — nothing recorded until nginx runs this"
+        return 0
+    elif [[ "$(fingerprint)" != "${before}" || "${pending}" == true ]]; then
         reload_nginx \
-            || fail "nginx did not take the reload — the files are in place and pass nginx -t, and the running nginx still runs what it ran before, so the previous build's modules are kept; run --apply again"
+            || fail "nginx did not take the reload — the files are in place and pass nginx -t, but nginx may still run what it ran before: the record is left as it was and the previous build's modules are kept, so --verify fails until a run reloads it; run --apply again"
     else
         action "nothing nginx reads changed — no reload"
     fi
+
+    write_record \
+        || fail "nginx runs this configuration, but its record could not be written — run --apply again"
 
     # Only now is nothing running from another build's files.
     [[ "${PLAN}" != enabled ]] || remove_other_builds
@@ -1098,11 +1138,19 @@ run_disable_unfit() {
     fi
 
     if [[ "${PLAN}" == enabled ]] && load_path_intact; then
-        action "the installed brotli modules fit nginx ${HOST_NGINX_VERSION} — nothing taken out"
-        return 0
-    fi
-
-    if [[ "${PLAN}" == enabled ]]; then
+        # Files that match are not yet proof: the nginx installed now loads
+        # them, and reads the http configuration, or it does not.
+        if nginx_test; then
+            action "the installed brotli modules fit nginx ${HOST_NGINX_VERSION}, and nginx -t passes with them — nothing taken out"
+            return 0
+        fi
+        if ! nginx_refusal_is_brotlis; then
+            action "nginx -t fails, and not because of brotli ($(nginx_test_finding)) — brotli stays; the Nginx sites' own convergence decides"
+            return 0
+        fi
+        disable_plan "nginx -t refused it: $(nginx_test_finding)"
+        record_json disabled "${PLAN_REASON}" "${HOST_NGINX_PACKAGE}" > "${WORK}/state.json"
+    elif [[ "${PLAN}" == enabled ]]; then
         disable_plan "the installed brotli files are not what --apply installed, so nginx might refuse them"
         record_json disabled "${PLAN_REASON}" > "${WORK}/state.json"
     fi
