@@ -8,6 +8,7 @@ use App\Models\PostVote;
 use App\Models\User;
 use App\Queries\Votes\WaitingVotesQuery;
 use App\Support\SavedPosts\SavedPostState;
+use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Votes\WaitingVoters;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
@@ -23,6 +24,7 @@ final class PostCardViewerState
         private readonly SavedPostState $savedPosts,
         private readonly WaitingVoters $voters,
         private readonly WaitingVotesQuery $waitingVotes,
+        private readonly ProjectSettingsManager $settings,
     ) {}
 
     /**
@@ -50,7 +52,8 @@ final class PostCardViewerState
             ->map(fn (VoteType|string $type): string => $type instanceof VoteType ? $type->value : $type)
             ->all());
 
-        $saved = $this->savedPosts->forUserAndPosts($viewer, $posts);
+        // Without saved posts no card shows a Save button: there is nothing to read.
+        $saved = $this->savedPosts->forUserAndPosts($viewer, $this->settings->featureEnabled('show_saved_posts') ? $posts : []);
 
         return $posts->mapWithKeys(fn (Post $post): array => [(int) $post->id => [
             'vote' => $votes[$post->id] ?? null,

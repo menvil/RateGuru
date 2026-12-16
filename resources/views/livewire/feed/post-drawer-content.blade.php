@@ -177,6 +177,7 @@
 
                         <livewire:moderation.inline-post-moderation
                             :post-id="$post->id"
+                            :post="$post"
                             variant="menu"
                             :key="'post-drawer-menu-moderation-'.$post->id"
                         />

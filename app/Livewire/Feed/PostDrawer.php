@@ -140,7 +140,8 @@ final class PostDrawer extends Component
 
         return view('livewire.feed.post-drawer', [
             'post' => $post,
-            'activeRatingGroups' => $configuration->activeGroups(),
+            // An empty panel draws no questions.
+            'activeRatingGroups' => $post === null ? collect() : $configuration->activeGroups(),
             'canDeletePost' => $post ? (auth()->user()?->can('deleteFromFeed', $post) ?? false) : false,
             'canReportPost' => $post ? (auth()->user()?->can('report', $post) ?? false) : false,
             'canModeratePost' => $post ? (auth()->user()?->can('hide', $post) ?? false) : false,
