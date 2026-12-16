@@ -49,6 +49,7 @@ return [
         'done' => 'Telepítve. Az appjaid között találod.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Ranglisták', 'description' => 'Amikor valaki megelőz egy ranglistán.'],
         'new_duel' => ['title' => 'Új párbajok', 'description' => 'Ha új párbaj érhető el.'],
         'rematch' => ['title' => 'Visszavágók', 'description' => 'Ha egy ellenfeled, akitől kikaptál, készen áll a visszavágóra.'],
         'votes_waiting' => ['title' => 'Függő szavazatok', 'description' => 'Ha a vendégként leadott szavazataid még nincsenek fiókhoz kötve.'],

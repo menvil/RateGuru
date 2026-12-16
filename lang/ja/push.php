@@ -49,6 +49,7 @@ return [
         'done' => 'インストール完了。アプリ一覧から見つけられるよ。',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'ランキング', 'description' => 'ランキングで誰かに追い抜かれたとき。'],
         'new_duel' => ['title' => '新しい対決', 'description' => '新しい対決が始まったとき。'],
         'rematch' => ['title' => '再戦', 'description' => '負けた相手が再戦できるようになったとき。'],
         'votes_waiting' => ['title' => '投票の保存待ち', 'description' => 'ゲストとして投票した内容が、アカウントへの保存を待っているとき。'],

@@ -49,6 +49,7 @@ return [
         'done' => 'U instalua. Do ta gjesh mes aplikacioneve të tua.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Renditjet', 'description' => 'Kur dikush të kalon në një renditje.'],
         'new_duel' => ['title' => 'Duele të reja', 'description' => 'Kur del një duel i ri.'],
         'rematch' => ['title' => 'Revanshe', 'description' => 'Kur një rival që të mundi është gati për revansh.'],
         'votes_waiting' => ['title' => 'Vota në pritje', 'description' => 'Kur votat e tua si vizitor presin ende të lidhen me një llogari.'],
