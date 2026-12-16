@@ -14,6 +14,8 @@ use App\Notifications\ChallengePrizeGivenNotification;
 use App\Notifications\ChallengePrizeRefusedNotification;
 use App\Queries\Engagement\ChallengeRiskQuery;
 use App\Support\Engagement\SiteChallenges;
+use App\Support\Traffic\Capture\BotSignals;
+use App\Support\Traffic\Capture\PresenceChecks;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
@@ -78,6 +80,35 @@ it('loads codes, one a line, gives each once — the oldest first, or one typed 
     expect(fn () => app(DecideChallengePrizeAction::class)->give($this->admin, $first))->toThrow(CannotManageEngagementException::class);
 });
 
+it('refuses a member, and an administrator demoted meanwhile, at the prize actions themselves, changing nothing', function () {
+    Notification::fake();
+    $member = User::factory()->create();
+    $stale = User::factory()->admin()->create();
+    // Demoted after the screen read them: the copy in hand still says administrator.
+    User::query()->whereKey($stale->id)->update(['role' => 'moderator']);
+    app(AddChallengeCodesAction::class)->handle($this->admin, $this->challenge, 'CODE-ONE');
+    $entry = prizeWaiting($this->challenge);
+    $prizes = app(DecideChallengePrizeAction::class);
+
+    foreach ([$member, $stale] as $actor) {
+        expect(refusedEngagementChangeAsNotAllowed(fn () => app(AddChallengeCodesAction::class)->handle($actor, $this->challenge, 'CODE-TWO')))->toBeTrue()
+            ->and(refusedEngagementChangeAsNotAllowed(fn () => $prizes->give($actor, $entry)))->toBeTrue()
+            ->and(refusedEngagementChangeAsNotAllowed(fn () => $prizes->give($actor, $entry, 'TYPED-CODE')))->toBeTrue()
+            ->and(refusedEngagementChangeAsNotAllowed(fn () => $prizes->refuse($actor, $entry, 'Three accounts on one device.')))->toBeTrue();
+    }
+
+    expect($entry->fresh()->prize)->toBe(EngagementChallengeEntry::IN_REVIEW)
+        ->and(EngagementChallengeCode::query()->where('challenge_id', $this->challenge->id)->count())->toBe(1)
+        ->and(EngagementChallengeCode::query()->whereNotNull('given_at')->exists())->toBeFalse();
+    Notification::assertNothingSent();
+});
+
+it('loads a code that holds a letter whose bytes include a line break’s, as one code', function () {
+    // "Å" is C3 85 in UTF-8: 85 alone is a line break where the text is read byte by byte.
+    expect(app(AddChallengeCodesAction::class)->handle($this->admin, $this->challenge, "CODE-Å-1\nCODE-2"))->toBe(2)
+        ->and(EngagementChallengeCode::query()->count())->toBe(2);
+});
+
 it('refuses to give a prize with no code left and none typed, and refuses one with a reason, its prize back in the challenge', function () {
     Notification::fake();
     $entry = prizeWaiting($this->challenge);
@@ -96,7 +127,7 @@ it('says what to weigh: a browser shared with other accounts, a VPN network, ano
     $other = User::factory()->create();
     AccountBrowser::query()->create(['user_id' => $entry->user_id, 'visitor_hash' => hash('sha256', 'shared-browser'), 'linked_at' => now()]);
     AccountBrowser::query()->create(['user_id' => $other->id, 'visitor_hash' => hash('sha256', 'shared-browser'), 'linked_at' => now()]);
-    analyticsVisit('shared-browser', ['network_day' => '2026-12-10', 'arrived_at' => '2026-12-10 12:05:00', 'country' => 'CA', 'quality_flags' => 32]);
+    analyticsVisit('shared-browser', ['network_day' => '2026-12-10', 'arrived_at' => '2026-12-10 12:05:00', 'country' => 'CA', 'bot_flags' => BotSignals::DATACENTER]);
 
     expect(app(ChallengeRiskQuery::class)->of($entry, CarbonImmutable::now()))->toBe(['level' => 'high', 'factors' => [
         'The same browser as 1 other account',
@@ -106,6 +137,13 @@ it('says what to weigh: a browser shared with other accounts, a VPN network, ano
     ]]);
 
     expect(app(ChallengeRiskQuery::class)->of(prizeWaiting($this->challenge), CarbonImmutable::now()))->toBe(['level' => 'low', 'factors' => []]);
+
+    // A presence check failed is not the network it came from.
+    $screen = prizeWaiting($this->challenge, '2026-12-10 18:00:00');
+    AccountBrowser::query()->create(['user_id' => $screen->user_id, 'visitor_hash' => hash('sha256', 'odd-screen'), 'linked_at' => now()]);
+    analyticsVisit('odd-screen', ['network_day' => '2026-12-10', 'arrived_at' => '2026-12-10 12:05:00', 'quality_flags' => PresenceChecks::SCREEN]);
+
+    expect(app(ChallengeRiskQuery::class)->of($screen, CarbonImmutable::now())['factors'])->not->toContain('Visits from a hosting, cloud or VPN network');
 });
 
 it('shows the member their code on their journey once it is given', function () {
@@ -218,6 +256,63 @@ it('passes on the prize waiting of an account deleted', function () {
 
     expect(EngagementChallengeEntry::query()->whereKey($deleted->id)->exists())->toBeFalse()
         ->and($missed->fresh()->prize)->toBe('review');
+});
+
+it('keeps a prize given to an account since deleted as given, never giving it again', function () {
+    Notification::fake();
+    $challenge = liveChallenge(['prize' => 'A $5 gift card', 'prizes' => 1, 'rules' => 'One a person.']);
+    $winner = prizeWaiting($challenge);
+    app(DecideChallengePrizeAction::class)->give($this->admin, $winner, 'THEIR-CODE');
+
+    DB::transaction(fn () => app(ForgetAccountEngagementAction::class)->handle((int) $winner->user_id));
+
+    // Their entry gone with the account, their code still given: the one prize is out.
+    expect(EngagementChallengeCode::query()->sole())->given_at->not->toBeNull()->entry_id->toBeNull()
+        ->and($challenge->fresh()->claimedPrizes())->toBe(1)
+        ->and($challenge->fresh()->hasRoom(0, $challenge->fresh()->claimedPrizes()))->toBeFalse();
+});
+
+it('reads what waits for a check only once the account’s challenges are held, never passing a prize on twice', function () {
+    Notification::fake();
+    $deleted = prizeWaiting($this->challenge);
+    $next = prizeWaiting($this->challenge, '2026-12-10 14:00:00');
+    $after = prizeWaiting($this->challenge, '2026-12-10 15:00:00');
+    EngagementChallengeEntry::query()->whereKey([$next->id, $after->id])->update(['prize' => EngagementChallengeEntry::MISSED]);
+    // Refused just before the cleanup takes the challenge, passed on to the next: the cleanup finds nothing of theirs
+    // waiting, and passes nothing on again.
+    $refused = false;
+    DB::listen(function ($query) use (&$refused, $deleted, $next): void {
+        if (! $refused && str_contains(strtolower($query->sql), 'for update') && preg_match('/from\s+[`"]?engagement_challenges[`"]?\s/i', $query->sql) === 1) {
+            $refused = true;
+            EngagementChallengeEntry::query()->whereKey($deleted->id)->update(['prize' => EngagementChallengeEntry::REJECTED]);
+            EngagementChallengeEntry::query()->whereKey($next->id)->update(['prize' => EngagementChallengeEntry::IN_REVIEW]);
+        }
+    });
+
+    DB::transaction(fn () => app(ForgetAccountEngagementAction::class)->handle((int) $deleted->user_id));
+
+    // Without row locks — SQLite — nothing was refused meanwhile, and the one waiting is passed on as ever.
+    expect($next->fresh()->prize)->toBe('review')
+        ->and($after->fresh()->prize)->toBe('missed');
+});
+
+it('holds the member before their entry as a prize is given, as an account’s cleanup does', function () {
+    Notification::fake();
+    $entry = prizeWaiting($this->challenge);
+    $statements = [];
+    DB::listen(function ($query) use (&$statements): void {
+        $statements[] = ['sql' => strtolower($query->sql), 'bindings' => $query->bindings];
+    });
+    // Row locks as each engine writes them; SQLite takes none, its statements in the same order all the same.
+    $locked = fn (string $sql, string $kind): bool => DB::getDriverName() === 'sqlite' || str_contains($sql, $kind === 'share' ? 'for share' : 'for update') || ($kind === 'share' && str_contains($sql, 'lock in share mode'));
+
+    app(DecideChallengePrizeAction::class)->give($this->admin, $entry, 'MY-CODE');
+
+    $member = collect($statements)->search(fn (array $statement): bool => preg_match('/from\s+[`"]?users[`"]?\s/', $statement['sql']) === 1
+        && in_array($entry->user_id, $statement['bindings'], false) && $locked($statement['sql'], 'share'));
+    $held = collect($statements)->search(fn (array $statement): bool => str_contains($statement['sql'], 'engagement_challenge_entries') && $locked($statement['sql'], 'update'));
+
+    expect($member)->not->toBeFalse()->and($held)->not->toBeFalse()->and($member)->toBeLessThan($held);
 });
 
 it('tells a code loaded before the app key changed, never loading nor giving it again', function () {

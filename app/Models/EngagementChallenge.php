@@ -205,6 +205,15 @@ class EngagementChallenge extends Model
     }
 
     /**
+     * Its prizes given out or waiting for a check — a prize given to an account since deleted among them: its code stays
+     * given, its entry gone.
+     */
+    public function claimedPrizes(): int
+    {
+        return $this->entries()->whereIn('prize', EngagementChallengeEntry::CLAIMED)->count() + $this->codes()->givenAway()->count();
+    }
+
+    /**
      * Whether a member can still join it, its seats taken and its prizes given out or waiting so far: a seat left, and a
      * prize. What joining checks and what a member's journey offers alike.
      */

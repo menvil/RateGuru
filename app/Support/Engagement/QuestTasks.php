@@ -33,9 +33,13 @@ final class QuestTasks
         EngagementSignal::StreakDay,
     ];
 
-    public static function allows(EngagementSignal $signal): bool
+    /**
+     * Whether a task can ask for the signal — in a challenge, one a member can still do once they joined: joining
+     * asks for a confirmed address, and an address is confirmed once.
+     */
+    public static function allows(EngagementSignal $signal, bool $inChallenge = false): bool
     {
-        return in_array($signal, self::SIGNALS, true);
+        return in_array($signal, self::SIGNALS, true) && ! ($inChallenge && $signal === EngagementSignal::AccountEmailConfirmed);
     }
 
     /**

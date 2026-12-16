@@ -173,6 +173,13 @@ final class EngagementChallengePage extends Page
         $data = $this->data;
         $prized = (bool) $data['has_prize'];
 
+        // A prize switched on gives at least one: none would switch it off unasked and drop what it says.
+        if ($prized && (int) $data['prizes'] < 1) {
+            $this->addError('data', 'A prize has at least 1: switch "A prize" off for none.');
+
+            return;
+        }
+
         try {
             $saved = app(SaveEngagementChallengeAction::class)->handle($this->engagementAdmin(), $challenge, [
                 'name' => (string) $data['name'],

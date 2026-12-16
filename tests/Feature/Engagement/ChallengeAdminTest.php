@@ -5,6 +5,7 @@ use App\Actions\Engagement\OfferChallengesAction;
 use App\Filament\Pages\EngagementChallengePage;
 use App\Filament\Pages\EngagementChallengesPage;
 use App\Jobs\Engagement\MeasureChallengeEffectJob;
+use App\Livewire\Admin\EngagementConditionEditor;
 use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
 use App\Models\ProjectSettings;
@@ -134,6 +135,47 @@ it('duplicates a challenge into a draft to run it again', function () {
         ->assertRedirect(EngagementChallengePage::getUrl(['challenge' => 'winter-copy']));
 
     expect(EngagementChallenge::query()->where('key', 'winter-copy')->sole())->status->toBe('draft')->tasks->toBe($challenge->fresh()->tasks);
+});
+
+it('asks a challenge for no task a member who may join can no longer do', function () {
+    $challenge = draftChallenge();
+
+    // Joining asks for a confirmed address, and an address is confirmed once: never in a member's days.
+    $refused = savedChallenge($challenge, ['tasks' => ['match' => 'all', 'rows' => [taskRow('account.email_confirmed', 1, ['type' => 'joined'], 'first')]]]);
+
+    expect($refused->errors()->first('data'))->toContain('cannot be one');
+
+    $offered = fn (bool $inChallenge): array => collect(EngagementConditionEditor::taskSignals($inChallenge))->flatten(1)->pluck('value')->all();
+
+    expect($offered(true))->not->toContain('account.email_confirmed')->toContain('vote.cast')
+        ->and($offered(false))->toContain('account.email_confirmed');
+});
+
+it('refuses a prize switched on with none to give, rather than switching it off unasked', function () {
+    $challenge = draftChallenge();
+    savedChallenge($challenge, ['has_prize' => true, 'prize' => 'A $5 gift card', 'prizes' => 5])->assertHasNoErrors();
+
+    savedChallenge($challenge, ['has_prize' => true, 'prize' => 'A $5 gift card', 'prizes' => 0])->assertHasErrors('data');
+
+    expect($challenge->fresh())->prizes->toBe(5)->prize->toBe('A $5 gift card');
+});
+
+it('suggests the overbooking that leaves room for those who run out of time, counted whole', function () {
+    $challenge = EngagementChallenge::query()->create([
+        'key' => 'whole', 'name' => 'Whole', 'status' => 'live', 'opens_at' => '2026-12-01 00:00:00', 'days' => 2,
+        'audience' => ['who' => 'everyone', 'countries' => []], 'tasks' => ['match' => 'all', 'rows' => [taskRow('vote.cast', 1, ['type' => 'joined'])]],
+        'rewards' => [['type' => 'xp', 'xp' => 10]], 'prize' => 'A code', 'prizes' => 10,
+    ]);
+
+    // Five did it, one ran out of time: room for one in five more — 20 %, not a float's 19.99… floored to 19.
+    foreach ([...array_fill(0, 5, 'completed_at'), 'expired_at'] as $ended) {
+        EngagementChallengeEntry::query()->create([
+            'challenge_id' => $challenge->id, 'user_id' => User::factory()->create()->id, 'group' => 'shown', 'seen_at' => now(), 'joined_at' => now(),
+            'consented_at' => now(), 'due_at' => now(), $ended => now(),
+        ]);
+    }
+
+    expect(app(ChallengeReportQuery::class)->figures($challenge)['overbooking'])->toBe(20);
 });
 
 it('reports who was shown it, kept out, joined and did it, the share who did it, the overbooking it leaves room for, and its effect', function () {

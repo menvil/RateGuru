@@ -115,9 +115,9 @@ final class AwardMedalsAction
                 return false;
             }
 
-            // Asked again as the quest or the leaderboard asked before giving it: a quest gives a medal that is on, a
-            // leaderboard one not archived — a medal changed since is not given.
-            if (($source === EngagementMedalAward::FROM_QUEST && $current->status !== EngagementMedal::ACTIVE)
+            // Asked again as the quest, the challenge or the leaderboard asked before giving it: a quest or a challenge
+            // gives a medal that is on, a leaderboard one not archived — a medal changed since is not given.
+            if ((in_array($source, [EngagementMedalAward::FROM_QUEST, EngagementMedalAward::FROM_CHALLENGE], true) && $current->status !== EngagementMedal::ACTIVE)
                 || ($source === EngagementMedalAward::FROM_BOARD && $current->status === EngagementMedal::ARCHIVED)) {
                 return false;
             }

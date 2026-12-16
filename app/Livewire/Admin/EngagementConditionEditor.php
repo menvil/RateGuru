@@ -117,7 +117,7 @@ class EngagementConditionEditor extends Component
             $condition['match'] = EngagementCondition::ALL;
             $condition['rows'] = array_values(array_filter($condition['rows'], fn (array $row): bool => ! $row['not'])) ?: [self::row()];
             // A row of a signal no task can be is started again, its period kept.
-            $condition['rows'] = array_map(fn (array $row): array => ($signal = EngagementSignal::tryFrom((string) $row['signal'])) !== null && QuestTasks::allows($signal)
+            $condition['rows'] = array_map(fn (array $row): array => ($signal = EngagementSignal::tryFrom((string) $row['signal'])) !== null && QuestTasks::allows($signal, $this->inChallenge())
                 ? $row : [...self::row(), 'period' => $row['period']], $condition['rows']);
             // A task is something done: at least once, never "at most" or "exactly", which doing nothing would meet.
             $condition['rows'] = array_map(fn (array $row): array => [...$row, 'op' => 'gte', 'value' => max(1, (int) $row['value'])], $condition['rows']);
@@ -169,7 +169,7 @@ class EngagementConditionEditor extends Component
     {
         $picked = EngagementSignal::tryFrom($signal);
 
-        if ($picked === null || ! isset($this->condition['rows'][$index]) || ($this->tasks && ! QuestTasks::allows($picked))) {
+        if ($picked === null || ! isset($this->condition['rows'][$index]) || ($this->tasks && ! QuestTasks::allows($picked, $this->inChallenge()))) {
             return;
         }
 
@@ -256,7 +256,7 @@ class EngagementConditionEditor extends Component
         return view('livewire.admin.engagement-condition-editor', [
             'rows' => $this->condition['rows'],
             'tierRow' => $tierRow,
-            'signals' => $this->tasks ? self::taskSignals() : self::signals(),
+            'signals' => $this->tasks ? self::taskSignals($this->inChallenge()) : self::signals(),
             'filterValues' => self::filterValues(),
             'errorsByRow' => $errors,
             'summary' => $parsed?->describe($this->tiers ? 'each tier’s threshold' : null),
@@ -300,14 +300,14 @@ class EngagementConditionEditor extends Component
     }
 
     /**
-     * The signals a quest's task can be, by group (QuestTasks).
+     * The signals a quest's or a challenge's task can be, by group (QuestTasks).
      *
      * @return array<string, list<array{value: string, label: string, description: string, counts: array<string, string>, filters: list<string>, playable: bool, waiting: string|null}>>
      */
-    public static function taskSignals(): array
+    public static function taskSignals(bool $inChallenge = false): array
     {
         return collect(self::signals())
-            ->map(fn (array $options): array => array_values(array_filter($options, fn (array $option): bool => QuestTasks::allows(EngagementSignal::from($option['value'])))))
+            ->map(fn (array $options): array => array_values(array_filter($options, fn (array $option): bool => QuestTasks::allows(EngagementSignal::from($option['value']), $inChallenge))))
             ->filter(fn (array $options): bool => $options !== [])
             ->all();
     }

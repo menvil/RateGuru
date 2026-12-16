@@ -61,6 +61,12 @@ it('joins a challenge from the journey once its rules are accepted, on a phone a
     $page->assertSee('US Welcome')->assertSee('Prize: A $5 gift card');
     expect($page->script('document.documentElement.scrollWidth > window.innerWidth'))->toBeFalse("the journey scrolls sideways at {$width}");
 
+    // Its rules in a dialog that keeps the keyboard's focus, and gives it back as it closes.
+    $page->click('[data-testid="journey-challenge-rules"]');
+    waitForScript($page, "document.activeElement?.closest('[role=\"dialog\"]') !== null", true);
+    $page->keys(':focus', 'Escape');
+    waitForScript($page, "document.activeElement?.matches('[data-testid=\"journey-challenge-rules\"]') === true", true);
+
     $page->click('[data-testid="journey-challenge-join"]');
     waitForScript($page, "document.querySelector('[data-testid=\"journey-challenge-confirm\"]')?.disabled", true);
     $page->click('[data-testid="journey-challenge-accept"]');

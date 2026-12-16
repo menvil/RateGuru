@@ -88,6 +88,7 @@ final class EngagementChallengesPage extends Page
                 'entries as seated' => fn ($query) => $query->seated(),
                 'entries as completed' => fn ($query) => $query->whereNotNull('completed_at'),
                 'entries as prized' => fn ($query) => $query->whereIn('prize', EngagementChallengeEntry::CLAIMED),
+                'codes as given_away' => fn ($query) => $query->givenAway(),
             ])
             ->orderByDesc('opens_at')->orderByDesc('id')->get();
 
@@ -101,7 +102,8 @@ final class EngagementChallengesPage extends Page
                 'seats' => $challenge->seats(),
                 'seated' => (int) $challenge->getAttribute('seated'),
                 'completed' => (int) $challenge->getAttribute('completed'),
-                'prized' => (int) $challenge->getAttribute('prized'),
+                // A prize given to an account since deleted among them (EngagementChallenge::claimedPrizes()).
+                'prized' => (int) $challenge->getAttribute('prized') + (int) $challenge->getAttribute('given_away'),
                 'stage' => self::stage($challenge, $now),
             ])->all(),
             'live' => $challenges->filter(fn (EngagementChallenge $challenge): bool => self::stage($challenge, $now) === EngagementChallenge::LIVE)->count(),

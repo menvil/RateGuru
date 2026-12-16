@@ -54,7 +54,7 @@ final readonly class SiteChallenges
         EloquentCollection::make($entries->all())->loadMissing('code');
         // Each challenge's seats taken and prizes given out, in one read for all of them.
         $counts = $entries->isEmpty() ? collect() : EngagementChallenge::query()->whereKey($entries->pluck('challenge_id')->unique()->all())
-            ->withCount(['entries as seated' => fn ($query) => $query->seated(), 'entries as claimed' => fn ($query) => $query->whereIn('prize', EngagementChallengeEntry::CLAIMED)])
+            ->withCount(['entries as seated' => fn ($query) => $query->seated(), 'entries as claimed' => fn ($query) => $query->whereIn('prize', EngagementChallengeEntry::CLAIMED), 'codes as given_away' => fn ($query) => $query->givenAway()])
             ->get()->keyBy('id');
 
         // The names of the medals their rewards give, in one read for every card.
@@ -65,7 +65,8 @@ final readonly class SiteChallenges
             $entry,
             $now,
             (int) $counts->get($entry->challenge_id)?->getAttribute('seated'),
-            (int) $counts->get($entry->challenge_id)?->getAttribute('claimed'),
+            // Prizes given to an account since deleted count as given: claimedPrizes(), read for every challenge at once.
+            (int) $counts->get($entry->challenge_id)?->getAttribute('claimed') + (int) $counts->get($entry->challenge_id)?->getAttribute('given_away'),
             $medalNames,
         ))->filter()->values()->all();
     }

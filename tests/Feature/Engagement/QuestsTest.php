@@ -298,13 +298,14 @@ it('refuses a member, and an administrator demoted meanwhile, at the quest actio
         ->and($quest->fresh()->name)->toBe($quest->name);
 });
 
-it('gives no medal a quest or a leaderboard asked for once it is switched off, however late', function () {
+it('gives no medal a quest, a challenge or a leaderboard asked for once it is switched off, however late', function () {
     $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
     // Archived after the quest or the close read it as on.
     $medal->update(['status' => EngagementMedal::ARCHIVED]);
     $awards = app(AwardMedalsAction::class);
 
     expect($awards->give($this->member, $medal, 0, '', CarbonImmutable::now(), EngagementMedalAward::FROM_QUEST))->toBeFalse()
+        ->and($awards->give($this->member, $medal, 0, '', CarbonImmutable::now(), EngagementMedalAward::FROM_CHALLENGE))->toBeFalse()
         ->and($awards->give($this->member, $medal, 0, '', CarbonImmutable::now(), EngagementMedalAward::FROM_BOARD))->toBeFalse()
         ->and(EngagementMedalAward::query()->exists())->toBeFalse();
 });

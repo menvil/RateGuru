@@ -46,8 +46,10 @@ final class DecideChallengePrizeAction
 
         return DB::transaction(function () use ($admin, $entry, $typed): EngagementChallengeEntry {
             $this->lockAdministrator($admin);
+            // The member first, held while their prize is given, then the entry — as an account's cleanup takes them: an
+            // account being deleted is waited for, and found gone.
+            $member = User::query()->whereKey($entry->user_id)->sharedLock()->first();
             $current = self::held($entry);
-            $member = User::query()->find($current->user_id);
 
             // Given only to a member: one whose account is a member's no more can still be refused.
             if ($member === null || $member->role !== UserRole::User || $member->anonymized_at !== null) {

@@ -257,12 +257,9 @@ final class SaveEngagementChallengeAction
             throw new InvalidArgumentException('A challenge has rules members accept as they join, and a prize says what it is, before it goes live.');
         }
 
-        // Something to win, which its notice to the member who does it says is theirs: a reward, a prize or both.
+        // A reward everyone who does it gets, which its notice to the member says is theirs — and a prize, for the
+        // first, where it has one: checked() refuses none.
         $rewards = QuestRewards::checked(is_array($values['rewards'] ?? null) ? $values['rewards'] : [], $keptMedals);
-
-        if ($status !== EngagementChallenge::DRAFT && $prizes === 0 && $rewards === []) {
-            throw new InvalidArgumentException('A challenge gives a reward, a prize or both before it goes live.');
-        }
 
         if ($status !== EngagementChallenge::DRAFT && $opens === null) {
             throw new InvalidArgumentException('A challenge goes live with the moment it opens.');
@@ -328,7 +325,7 @@ final class SaveEngagementChallengeAction
         $condition = EngagementCondition::fromArray($tasks, joined: true);
 
         foreach ($condition->rows as $row) {
-            if ($row->not || ! QuestTasks::allows($row->signal)) {
+            if ($row->not || ! QuestTasks::allows($row->signal, inChallenge: true)) {
                 throw new InvalidArgumentException('A task is something a member is asked to do: '.$row->signal->label().' cannot be one.');
             }
 

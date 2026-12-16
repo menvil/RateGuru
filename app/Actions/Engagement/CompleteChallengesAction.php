@@ -108,7 +108,7 @@ final class CompleteChallengesAction
             $prize = EngagementChallengeEntry::NO_PRIZE;
 
             if ($challenge->prizes > 0) {
-                $claimed = EngagementChallengeEntry::query()->where('challenge_id', $challenge->id)->whereIn('prize', EngagementChallengeEntry::CLAIMED)->count();
+                $claimed = $challenge->claimedPrizes();
                 $prize = $claimed < $challenge->prizes ? EngagementChallengeEntry::IN_REVIEW : EngagementChallengeEntry::MISSED;
             }
 

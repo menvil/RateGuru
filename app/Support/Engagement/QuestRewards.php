@@ -147,7 +147,9 @@ final class QuestRewards
             return $key;
         }
 
-        $medal = is_string($key) ? EngagementMedal::query()->where('key', $key)->first() : null;
+        // Held while what names it is saved: its key cannot change under the reward, as its editor changes it only while
+        // nothing names it.
+        $medal = is_string($key) ? EngagementMedal::query()->where('key', $key)->sharedLock()->first() : null;
 
         // One members can see and earn: switched on, not hidden — a quest's reward is said on the journey.
         if ($medal === null || $medal->status !== EngagementMedal::ACTIVE || $medal->hidden) {

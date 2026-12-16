@@ -48,12 +48,15 @@ final class ForgetAccountEngagementAction
      */
     private function forgetChallenges(int $userId): void
     {
+        // Every challenge they are in held first, in one order, and only then what of theirs waits for a check: a prize
+        // decided or passed on meanwhile is read as it was left. No entry of theirs comes meanwhile — joining and
+        // completing hold the account.
+        $challenges = EngagementChallengeEntry::query()->where('user_id', $userId)->distinct()->pluck('challenge_id')
+            ->map(fn (mixed $id): int => (int) $id)->sort()->values()->all();
+        EngagementChallenge::query()->whereKey($challenges)->orderBy('id')->lockForUpdate()->pluck('id');
+
         $waiting = EngagementChallengeEntry::query()->where('user_id', $userId)->where('prize', EngagementChallengeEntry::IN_REVIEW)
             ->orderBy('challenge_id')->pluck('challenge_id')->map(fn (mixed $id): int => (int) $id)->all();
-
-        foreach ($waiting as $challengeId) {
-            EngagementChallenge::query()->whereKey($challengeId)->lockForUpdate()->first();
-        }
 
         EngagementChallengeEntry::query()->where('user_id', $userId)->delete();
 

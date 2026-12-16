@@ -31,7 +31,7 @@ final class AddChallengeCodesAction
     /** @return int how many codes were added — those loaded already passed over */
     public function handle(User $admin, EngagementChallenge $challenge, string $text): int
     {
-        $codes = array_values(array_unique(array_filter(array_map(trim(...), preg_split('/\R/', $text) ?: []), fn (string $code): bool => $code !== '')));
+        $codes = array_values(array_unique(array_filter(array_map(trim(...), preg_split('/\R/u', $text) ?: []), fn (string $code): bool => $code !== '')));
 
         if ($codes === []) {
             throw CannotManageEngagementException::because('Paste the codes, one a line.');

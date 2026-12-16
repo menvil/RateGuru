@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -24,6 +25,16 @@ class EngagementChallengeCode extends Model
     public const int MOST_LENGTH = 500;
 
     protected $guarded = ['id'];
+
+    /**
+     * Codes given to an account since deleted: given, their entry gone with the account — a prize given all the same.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeGivenAway(Builder $query): void
+    {
+        $query->whereNotNull('given_at')->whereNull('entry_id');
+    }
 
     /** A code's keyed hash, the same for the same code: how a code loaded or typed twice is told, its text encrypted. */
     public static function fingerprint(string $code): string

@@ -67,9 +67,10 @@ final class ChallengeRiskQuery
 
             $visits = $mine === [] || $entry->joined_at === null ? collect() : TrafficVisit::query()->whereIn('visitor_hash', $mine)
                 ->whereBetween('arrived_at', [$entry->joined_at->utc(), ($entry->completed_at ?? $now)->utc()])
-                ->orderByDesc('id')->limit(self::VISITS)->get(['country', 'quality_flags']);
+                ->orderByDesc('id')->limit(self::VISITS)->get(['country', 'bot_flags']);
 
-            if ($visits->contains(fn (TrafficVisit $visit): bool => ($visit->quality_flags & BotSignals::DATACENTER) !== 0)) {
+            // The request's own network, as the visit was opened with it (BotSignals) — never the presence checks.
+            if ($visits->contains(fn (TrafficVisit $visit): bool => ((int) $visit->bot_flags & BotSignals::DATACENTER) !== 0)) {
                 $factors[] = 'Visits from a hosting, cloud or VPN network';
             }
 

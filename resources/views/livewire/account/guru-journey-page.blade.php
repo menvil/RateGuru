@@ -97,7 +97,7 @@
                     class="mt-3 rounded-lg border border-rg-border p-3 {{ $challenge['state'] === 'done' ? 'bg-rg-accentSoft' : '' }}"
                     data-testid="journey-challenge"
                     wire:key="challenge-{{ $challenge['key'] }}"
-                    x-data="{ rules: false, joining: false, accepted: false }"
+                    x-data="{ open: false, joining: false, accepted: false }"
                 >
                     <div class="flex items-start justify-between gap-2">
                         <h3 class="min-w-0 break-words text-sm font-semibold text-rg-text">{{ $challenge['name'] }}</h3>
@@ -180,44 +180,36 @@
                     @endif
                     <div class="mt-3 flex flex-wrap items-center gap-2">
                         @if ($challenge['rules'] !== null)
-                            <x-ui.button variant="secondary" size="sm" x-on:click="rules = true">{{ __('engagement.challenges.rules') }}</x-ui.button>
+                            <x-ui.button variant="secondary" size="sm" x-on:click="joining = false; open = true" data-testid="journey-challenge-rules">{{ __('engagement.challenges.rules') }}</x-ui.button>
                         @endif
                         @if ($challenge['state'] === 'open')
-                            <x-ui.button size="sm" x-on:click="joining = true; accepted = false" data-testid="journey-challenge-join">{{ __('engagement.challenges.join') }}</x-ui.button>
+                            <x-ui.button size="sm" x-on:click="joining = true; accepted = false; open = true" data-testid="journey-challenge-join">{{ __('engagement.challenges.join') }}</x-ui.button>
                         @elseif ($challenge['state'] === 'full')
                             <span class="text-xs text-rg-muted">{{ __('engagement.challenges.full') }}</span>
                         @endif
                     </div>
 
-                    {{-- Its rules, to read; and, as the member joins, to accept with their age. --}}
-                    <div
-                        x-cloak
-                        x-show="rules || joining"
-                        x-on:keydown.escape.window="rules = false; joining = false"
-                        class="fixed inset-0 z-50 flex items-end justify-center bg-rg-overlay px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="journey-challenge-rules-{{ $loop->index }}"
-                    >
-                        <div class="w-full max-w-md rounded-rgCard border border-rg-border bg-rg-card p-5 shadow-rgPopover" x-on:click.outside="rules = false; joining = false">
-                            <h3 id="journey-challenge-rules-{{ $loop->index }}" class="text-base font-semibold text-rg-text">{{ $challenge['name'] }}</h3>
-                            @if ($challenge['rules'] !== null)
-                                <p class="mt-2 max-h-64 overflow-y-auto whitespace-pre-line break-words text-sm text-rg-text2">{{ $challenge['rules'] }}</p>
-                            @endif
-                            <template x-if="joining">
-                                <label class="mt-4 flex items-start gap-2 text-sm text-rg-text">
-                                    <input type="checkbox" class="mt-0.5" x-model="accepted" data-testid="journey-challenge-accept">
-                                    <span>{{ __('engagement.challenges.accept') }}</span>
-                                </label>
-                            </template>
-                            <div class="mt-4 flex flex-wrap justify-end gap-2">
-                                <x-ui.button variant="secondary" size="sm" x-on:click="rules = false; joining = false">{{ __('engagement.challenges.close') }}</x-ui.button>
+                    {{-- Its rules, to read; and, as the member joins, to accept with their age — the shared dialog, focus kept in it and
+                         given back as it closes. --}}
+                    <x-ui.modal state="open" size="md" trap-focus autofocus close-on-escape sheet-on-phones :title="$challenge['name']" title-dir="auto" data-testid="journey-challenge-dialog">
+                        @if ($challenge['rules'] !== null)
+                            <p class="max-h-64 overflow-y-auto whitespace-pre-line break-words text-sm text-rg-text2">{{ $challenge['rules'] }}</p>
+                        @endif
+                        <template x-if="joining">
+                            <label class="mt-4 flex items-start gap-2 text-sm text-rg-text">
+                                <input type="checkbox" class="mt-0.5" x-model="accepted" data-testid="journey-challenge-accept">
+                                <span>{{ __('engagement.challenges.accept') }}</span>
+                            </label>
+                        </template>
+                        <x-slot:footer>
+                            <div class="flex flex-wrap justify-end gap-2">
+                                <x-ui.button variant="secondary" size="sm" x-on:click="open = false">{{ __('engagement.challenges.close') }}</x-ui.button>
                                 <template x-if="joining">
-                                    <x-ui.button size="sm" x-bind:disabled="! accepted" x-on:click="$wire.joinChallenge({{ \Illuminate\Support\Js::from($challenge['key']) }}, accepted); joining = false" data-testid="journey-challenge-confirm">{{ __('engagement.challenges.join') }}</x-ui.button>
+                                    <x-ui.button size="sm" x-bind:disabled="! accepted" x-on:click="$wire.joinChallenge({{ \Illuminate\Support\Js::from($challenge['key']) }}, accepted); open = false" data-testid="journey-challenge-confirm">{{ __('engagement.challenges.join') }}</x-ui.button>
                                 </template>
                             </div>
-                        </div>
-                    </div>
+                        </x-slot:footer>
+                    </x-ui.modal>
                 </article>
             @endforeach
         </section>

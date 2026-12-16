@@ -47,8 +47,9 @@ final class ChallengeReportQuery
             'seats' => $challenge->seats(),
             'seated' => $entries()->seated()->count(),
             'finishing' => $finishing,
-            'overbooking' => $finishing === null || $finishing <= 0 || $challenge->prizes === 0 ? null
-                : (int) min(EngagementChallenge::MOST_OVERBOOKING, max(0, floor((1 / $finishing - 1) * 100))),
+            // 1 / finishing − 1 is those whose time ran out for each who did it: counted whole, never a float's 19.99… for 20.
+            'overbooking' => $completed === 0 || $challenge->prizes === 0 ? null
+                : (int) min(EngagementChallenge::MOST_OVERBOOKING, intdiv(100 * $expired, $completed)),
         ];
     }
 
