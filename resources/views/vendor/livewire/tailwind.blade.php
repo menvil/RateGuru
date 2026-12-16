@@ -91,6 +91,7 @@ $scrollIntoViewJsSnippet = $scrollTo
             }
         @endphp
 
+        {{-- Links, so crawlers and a new tab reach every page at its own address — absolute, as Livewire's paginator path has no leading slash; a click still turns the page in place, and an arrow takes no second click while one is on its way. --}}
         <nav role="navigation" aria-label="{{ __('ui.pagination.label') }}"
              class="flex flex-wrap items-center justify-center gap-1">
 
@@ -100,14 +101,15 @@ $scrollIntoViewJsSnippet = $scrollTo
                     <svg class="rg-mirror-rtl" width="10" height="10" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
                 </span>
             @else
-                <button type="button"
-                        wire:click="previousPage('{{ $name }}')"
-                        @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
-                        wire:loading.attr="disabled"
-                        class="rg-pgn-btn"
-                        aria-label="{{ __('ui.pagination.previous') }}">
+                <a href="{{ url($paginator->previousPageUrl()) }}"
+                   rel="prev"
+                   wire:click.prevent="previousPage('{{ $name }}')"
+                   wire:loading.class="pointer-events-none"
+                   @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
+                   class="rg-pgn-btn"
+                   aria-label="{{ __('ui.pagination.previous') }}">
                     <svg class="rg-mirror-rtl" width="10" height="10" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M12.707 5.293a1 1 0 010 1.414L9.414 10l3.293 3.293a1 1 0 01-1.414 1.414l-4-4a1 1 0 010-1.414l4-4a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                </button>
+                </a>
             @endif
 
             {{-- Page numbers --}}
@@ -121,12 +123,12 @@ $scrollIntoViewJsSnippet = $scrollTo
                     <span class="rg-pgn-btn rg-pgn-active" aria-current="page"
                           wire:key="paginator-{{ $name }}-page{{ $page }}">{{ $page }}</span>
                 @else
-                    <button type="button"
-                            wire:click="gotoPage({{ $page }}, '{{ $name }}')"
-                            @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
-                            class="rg-pgn-btn"
-                            wire:key="paginator-{{ $name }}-page{{ $page }}"
-                            aria-label="{{ __('ui.pagination.go_to_page', ['page' => $page]) }}">{{ $page }}</button>
+                    <a href="{{ url($paginator->url($page)) }}"
+                       wire:click.prevent="gotoPage({{ $page }}, '{{ $name }}')"
+                       @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
+                       class="rg-pgn-btn"
+                       wire:key="paginator-{{ $name }}-page{{ $page }}"
+                       aria-label="{{ __('ui.pagination.go_to_page', ['page' => $page]) }}">{{ $page }}</a>
                 @endif
 
                 @php $prev = $page; @endphp
@@ -134,14 +136,15 @@ $scrollIntoViewJsSnippet = $scrollTo
 
             {{-- Next --}}
             @if ($paginator->hasMorePages())
-                <button type="button"
-                        wire:click="nextPage('{{ $name }}')"
-                        @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
-                        wire:loading.attr="disabled"
-                        class="rg-pgn-btn"
-                        aria-label="{{ __('ui.pagination.next') }}">
+                <a href="{{ url($paginator->nextPageUrl()) }}"
+                   rel="next"
+                   wire:click.prevent="nextPage('{{ $name }}')"
+                   wire:loading.class="pointer-events-none"
+                   @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
+                   class="rg-pgn-btn"
+                   aria-label="{{ __('ui.pagination.next') }}">
                     <svg class="rg-mirror-rtl" width="10" height="10" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
-                </button>
+                </a>
             @else
                 <span class="rg-pgn-btn rg-pgn-off" aria-disabled="true" aria-label="{{ __('ui.pagination.next') }}">
                     <svg class="rg-mirror-rtl" width="10" height="10" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true"><path fill-rule="evenodd" d="M7.293 14.707a1 1 0 010-1.414L10.586 10 7.293 6.707a1 1 0 011.414-1.414l4 4a1 1 0 010 1.414l-4 4a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>

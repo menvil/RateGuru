@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Seo\RobotsTxtController;
+use App\Http\Controllers\Seo\SitemapController;
 use App\Http\Controllers\SiteManifestController;
 use Illuminate\Support\Facades\Route;
 
@@ -17,3 +18,9 @@ Route::get('/site.webmanifest', SiteManifestController::class)->name('site-manif
 // What crawlers are kept off, by the environment the site runs in (RobotsTxtController): asked for by every
 // crawler, which gets no session, no cookie and no visit for it either.
 Route::get('/robots.txt', RobotsTxtController::class)->name('robots');
+
+// The sitemap and its files (SitemapController): asked for by crawlers too, so outside the web middleware like robots.txt.
+Route::get('/sitemap.xml', [SitemapController::class, 'index'])->name('sitemap');
+Route::get('/sitemaps/{file}.xml', [SitemapController::class, 'file'])
+    ->where('file', 'pages|games|(posts|profiles)-[1-9][0-9]{0,4}')
+    ->name('sitemaps.file');

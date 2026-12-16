@@ -1,0 +1,114 @@
+<?php
+
+namespace App\Queries\Seo;
+
+use App\Enums\GameStatus;
+use App\Enums\MediaType;
+use App\Enums\PostStatus;
+use App\Enums\UserStatus;
+use App\Models\Game;
+use App\Models\Post;
+use App\Models\User;
+use App\Support\Media\PostImagePresenter;
+use App\Support\Seo\Indexing;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+
+/**
+ * What the sitemap lists: the pages search engines may index, as the pages
+ * themselves decide it (Indexing). A published post, with its picture; a
+ * profile worth a result — active, trusted, past its first days, with a
+ * published post; a live game. Read a file's worth at a time, in id order.
+ */
+final class SitemapQuery
+{
+    /** URLs in one sitemap file: well under the format's 50,000, so a file stays a small read. */
+    public const int PER_FILE = 5000;
+
+    public function __construct(private readonly PostImagePresenter $images) {}
+
+    public function postFiles(): int
+    {
+        return (int) ceil(self::publishedPosts()->count() / self::PER_FILE);
+    }
+
+    /** @return list<array{loc: string, lastmod: ?string, image: ?string}> */
+    public function posts(int $file): array
+    {
+        $posts = self::publishedPosts()
+            ->with('imageAsset')
+            ->orderBy('id')
+            ->forPage($file, self::PER_FILE)
+            ->get(['id', 'image_asset_id', 'published_at']);
+
+        // A video's picture is its poster, one of its variants; a photo's is its own file.
+        $posts->filter(fn (Post $post): bool => $post->imageAsset !== null && $post->imageAsset->media_type !== MediaType::Image)
+            ->each(fn (Post $post) => $post->imageAsset->load('variants'));
+
+        // Published, not updated: a vote touches a post's row, and a date that always moves is one search engines stop reading.
+        return $posts->map(fn (Post $post): array => [
+            'loc' => route('posts.show', $post),
+            'lastmod' => $post->published_at?->toAtomString(),
+            'image' => $this->images->url($post),
+        ])->all();
+    }
+
+    public function profileFiles(CarbonImmutable $now): int
+    {
+        return (int) ceil(self::indexableProfiles($now)->count() / self::PER_FILE);
+    }
+
+    /** @return list<array{loc: string, lastmod: ?string}> */
+    public function profiles(int $file, CarbonImmutable $now): array
+    {
+        return self::indexableProfiles($now)
+            ->withMax(['posts as last_published_at' => fn (Builder $posts) => $posts->where('status', PostStatus::Published)], 'published_at')
+            ->orderBy('id')
+            ->forPage($file, self::PER_FILE)
+            ->get(['id', 'username', 'status'])
+            ->filter(fn (User $user): bool => $user->public_username !== null)
+            ->map(fn (User $user): array => [
+                'loc' => route('profile.show', $user->public_username),
+                'lastmod' => is_string($user->getAttribute('last_published_at'))
+                    ? CarbonImmutable::parse($user->getAttribute('last_published_at'))->toAtomString()
+                    : null,
+            ])
+            ->values()
+            ->all();
+    }
+
+    /** @return list<array{loc: string, lastmod: ?string}> */
+    public function games(): array
+    {
+        return Game::query()
+            ->where('status', GameStatus::Live)
+            ->orderBy('id')
+            ->get(['id', 'slug', 'status_changed_at', 'updated_at'])
+            ->map(fn (Game $game): array => [
+                'loc' => route('games.play', $game->slug),
+                'lastmod' => ($game->updated_at ?? $game->status_changed_at)?->toAtomString(),
+            ])
+            ->all();
+    }
+
+    /** @return Builder<Post> */
+    private static function publishedPosts(): Builder
+    {
+        return Post::query()->published();
+    }
+
+    /**
+     * The same bar as Indexing::profileIsIndexable(), asked of the database.
+     *
+     * @return Builder<User>
+     */
+    private static function indexableProfiles(CarbonImmutable $now): Builder
+    {
+        return User::query()
+            ->where('status', UserStatus::Active)
+            ->where('trust_level', '>=', 1)
+            ->where('created_at', '<=', $now->subDays(Indexing::PROFILE_NEW_DAYS))
+            ->whereNotNull('username')
+            ->whereHas('posts', fn (Builder $posts) => $posts->published());
+    }
+}

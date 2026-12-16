@@ -97,3 +97,60 @@ the description its editor wrote, as long as `GameGeneralRules` lets it be.
 
 The page-type texts live in `lang/*/seo.php`, in every language the site
 ships. Tabs and search results read the page in the visitor's language.
+
+## Canonical addresses and share cards
+
+Every page names one canonical address and carries one share card. A page that
+writes its own — a post's (`canonical_post_url()`, `PostOpenGraph`), a game's,
+a shared game result — says so with the `own-share-meta` section, and the layout
+writes none. Any other page gets the site's (`layouts/partials/share-meta`):
+
+- **Canonical.** The page's path alone (`App\Support\Seo\Canonical`). A page
+  number stays, so each page of the feed or of a profile's posts is a page of
+  its own; every choice of the visitor's — search, tags, sort — goes, so those
+  all point at the page itself.
+- **Card.** `og:type` website, the page's title and description, the
+  canonical address and the site's own picture
+  (`share.open_graph.fallback_path`), with a large-image Twitter card.
+- **What the site is.** The home page's first page also carries schema.org
+  JSON-LD: the site (`WebSite`) and the organisation behind it with its logo
+  (`Organization`), from `SiteStructuredData`. It is encoded so nothing in the
+  site's name can close its script.
+
+**Adult content.** A post's page carries `<meta name="rating" content="adult">`
+unless the post is known to be safe (`ContentRating::Sfw`): nudity and a post
+not rated yet both stay out of SafeSearch.
+
+## Links crawlers follow
+
+Crawlers follow links, not clicks:
+
+- A post card's title is a link to the post's own page. A plain click still
+  opens the post's panel, as anywhere on the card; a click with a modifier key
+  opens the page itself — in a new tab if asked — and leaves the panel shut.
+- The pagination is links too (`vendor/livewire/tailwind.blade.php`): each
+  page's own full address — Livewire's paginator path has no leading slash, so
+  a relative one would lead nowhere off the home page — with
+  `rel="prev"`/`rel="next"` on the arrows. A click still turns the page in
+  place, and an arrow takes no second click while the first is on its way.
+
+## Sitemap
+
+`/sitemap.xml` is an index of files under `/sitemaps/` (`SitemapController`,
+`SitemapQuery`). Each lists the pages of one kind that search engines may
+index, by the same rules the pages keep themselves:
+
+- `pages` — the home page and the static pages;
+- `games` — the live games, while games are on;
+- `posts-N` — the published posts, each with its picture as an image entry
+  and its publication date as `lastmod` (a vote touches a post's row, and a
+  date that always moves is one search engines stop reading);
+- `profiles-N` — the profiles worth a result (`Indexing::profileIsIndexable()`,
+  asked of the database).
+
+A file holds at most 5,000 addresses and is built at most once an hour; the
+index lists only files with something in them. While
+guests cannot view the site, only the static pages are open to a crawler, so
+the index lists only `pages`, without the home page. Like `robots.txt`, the
+sitemap sits outside the web middleware: no session, no cookie, no visit.
+`robots.txt` names it in production.

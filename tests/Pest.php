@@ -16459,6 +16459,14 @@ function allowGames(bool $allowed = true): void
     app(ProjectSettingsManager::class)->flush();
 }
 
+/** Guests let in to the site, or kept out, as Project settings says. */
+function allowGuestViewing(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_guest_viewing' => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
 /**
  * Every picture of the posts the game rounds show, put on a faked public disk
  * — the master and each variant — so a page that wrongly showed one of them

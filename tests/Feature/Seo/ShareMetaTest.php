@@ -1,0 +1,88 @@
+<?php
+
+use App\Enums\ContentRating;
+use App\Models\Post;
+use App\Models\User;
+
+/**
+ * A page's canonical address and the card it is shared with
+ * (docs/architecture/seo.md, "Canonical addresses and share cards"): every
+ * page has one canonical and one card — the site's unless the page writes
+ * its own, as a post's does — the feed keeps only its page number, the home
+ * page says what the site is, a post that is not known to be safe is marked
+ * adult, and search engines reach every post and every page of the feed by
+ * an ordinary link.
+ */
+function canonicalsOf(string $html): array
+{
+    preg_match_all('#<link rel="canonical" href="([^"]+)">#', $html, $matches);
+
+    return array_map(fn (string $href): string => html_entity_decode($href), $matches[1]);
+}
+
+it('gives the feed its own address with only its page number, whatever the visitor chose', function () {
+    Post::factory()->published()->create();
+
+    expect(canonicalsOf($this->get('/')->getContent()))->toBe([url('/')])
+        ->and(canonicalsOf($this->get('/?page=2')->getContent()))->toBe([url('/').'?page=2'])
+        ->and(canonicalsOf($this->get('/?search=cats&sort=top')->getContent()))->toBe([url('/')]);
+});
+
+it('gives a page without a card of its own the site\'s: its title and description over the site\'s picture', function () {
+    $html = $this->get(route('pages.about'))->assertOk()->getContent();
+
+    expect(canonicalsOf($html))->toBe([route('pages.about')])
+        ->and($html)->toContain('<meta property="og:type" content="website">')
+        ->toContain('<meta property="og:url" content="'.route('pages.about').'">')
+        ->toContain('<meta property="og:image" content="'.asset(config('share.open_graph.fallback_path')).'">')
+        ->toContain('<meta name="twitter:card" content="summary_large_image">')
+        ->toMatch('#<meta property="og:title" content="[^"]+">#')
+        ->not->toContain('application/ld+json');
+});
+
+it('says what the site is on its home page alone', function () {
+    $html = $this->get('/')->getContent();
+
+    preg_match('#<script type="application/ld\+json">(.+?)</script>#s', $html, $match);
+    $data = json_decode($match[1] ?? '[]', true);
+
+    expect(array_column($data, '@type'))->toBe(['WebSite', 'Organization'])
+        ->and($data[0]['url'])->toBe(url('/'))
+        ->and($data[1]['logo'])->toBe(asset('android-chrome-512x512.png'))
+        ->and($this->get('/?page=2')->getContent())->not->toContain('application/ld+json');
+});
+
+it('keeps a post to its own canonical and card, and marks it adult unless it is known to be safe', function (ContentRating $rating, bool $adult) {
+    $post = Post::factory()->published()->create(['content_rating' => $rating]);
+
+    $html = $this->get(route('posts.show', $post))->assertOk()->getContent();
+
+    expect(canonicalsOf($html))->toHaveCount(1)
+        ->and(substr_count($html, 'property="og:type"'))->toBe(1)
+        ->and(str_contains($html, '<meta name="rating" content="adult">'))->toBe($adult);
+})->with([
+    'not rated yet' => [ContentRating::Unknown, true],
+    'nudity' => [ContentRating::Nsfw, true],
+    'safe' => [ContentRating::Sfw, false],
+]);
+
+it('links every post in the feed and every page of it by an ordinary address', function () {
+    $posts = Post::factory()->published()->count(25)->create();
+
+    $html = $this->get('/')->getContent();
+
+    expect($html)->toContain('href="'.route('posts.show', $posts->sortByDesc('id')->first()).'"')
+        ->toMatch('#<a href="[^"]*\?page=2"\s+rel="next"#');
+});
+
+it('links the pages of a profile\'s posts by their full address, and keeps each page\'s own canonical', function () {
+    $author = User::factory()->create(['username' => 'pagetester']);
+    Post::factory()->published()->for($author)->count(30)->create();
+
+    $first = $this->get(route('profile.show', 'pagetester'))->assertOk()->getContent();
+    $second = $this->get(route('profile.show', 'pagetester').'?page=2')->assertOk()->getContent();
+
+    // Livewire's paginator path has no leading slash: a relative href would lead to /u/u/pagetester.
+    expect($first)->toContain('href="'.route('profile.show', 'pagetester').'?page=2"')
+        ->and(canonicalsOf($second))->toBe([route('profile.show', 'pagetester').'?page=2']);
+});

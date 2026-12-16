@@ -1,0 +1,135 @@
+<?php
+
+namespace App\Http\Controllers\Seo;
+
+use App\Http\Controllers\Controller;
+use App\Queries\Seo\SitemapQuery;
+use App\Support\Settings\ProjectSettingsManager;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\Cache;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * The sitemap (docs/architecture/seo.md, "Sitemap"): an index of files, each
+ * the pages of one kind search engines may index — the home page and the
+ * static pages, the live games, the published posts with their pictures,
+ * the profiles worth a result. While guests cannot view the site, only its
+ * static pages are open to a crawler, so only they are listed. A file is
+ * built at most once an hour.
+ */
+final class SitemapController extends Controller
+{
+    private const int CACHE_SECONDS = 3600;
+
+    private const array STATIC_PAGES = ['pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact'];
+
+    public function __construct(
+        private readonly SitemapQuery $query,
+        private readonly ProjectSettingsManager $settings,
+    ) {}
+
+    public function index(): Response
+    {
+        $xml = Cache::remember('seo:sitemap:index', self::CACHE_SECONDS, function (): string {
+            $files = ['pages'];
+
+            if ($this->guestsMayView()) {
+                if ($this->settings->featureEnabled('allow_games')) {
+                    $files[] = 'games';
+                }
+
+                $now = CarbonImmutable::now();
+
+                for ($file = 1, $last = $this->query->postFiles(); $file <= $last; $file++) {
+                    $files[] = "posts-{$file}";
+                }
+
+                for ($file = 1, $last = $this->query->profileFiles($now); $file <= $last; $file++) {
+                    $files[] = "profiles-{$file}";
+                }
+            }
+
+            $entries = array_map(fn (string $file): string => '<sitemap><loc>'.self::escape(route('sitemaps.file', ['file' => $file])).'</loc></sitemap>', $files);
+
+            return '<?xml version="1.0" encoding="UTF-8"?>'."\n"
+                .'<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.implode('', $entries).'</sitemapindex>'."\n";
+        });
+
+        return self::xml($xml);
+    }
+
+    public function file(string $file): Response
+    {
+        $xml = Cache::remember('seo:sitemap:'.$file, self::CACHE_SECONDS, fn (): ?string => $this->build($file));
+
+        abort_if($xml === null, 404);
+
+        return self::xml($xml);
+    }
+
+    private function build(string $file): ?string
+    {
+        if ($file === 'pages') {
+            $urls = array_map(fn (string $route): array => ['loc' => route($route)], self::STATIC_PAGES);
+
+            return self::urlset($this->guestsMayView() ? [['loc' => route('feed')], ...$urls] : $urls);
+        }
+
+        if (! $this->guestsMayView()) {
+            return null;
+        }
+
+        if ($file === 'games') {
+            return $this->settings->featureEnabled('allow_games') ? self::urlset($this->query->games()) : null;
+        }
+
+        if (preg_match('/^(posts|profiles)-([1-9][0-9]{0,4})$/', $file, $match) !== 1) {
+            return null;
+        }
+
+        $page = (int) $match[2];
+        $urls = $match[1] === 'posts' ? $this->query->posts($page) : $this->query->profiles($page, CarbonImmutable::now());
+
+        return $urls === [] ? null : self::urlset($urls, images: $match[1] === 'posts');
+    }
+
+    private function guestsMayView(): bool
+    {
+        return $this->settings->featureEnabled('allow_guest_viewing');
+    }
+
+    /** @param  list<array{loc: string, lastmod?: ?string, image?: ?string}>  $urls */
+    private static function urlset(array $urls, bool $images = false): string
+    {
+        $entries = array_map(function (array $url) use ($images): string {
+            $entry = '<url><loc>'.self::escape($url['loc']).'</loc>';
+
+            if (($url['lastmod'] ?? null) !== null) {
+                $entry .= '<lastmod>'.self::escape($url['lastmod']).'</lastmod>';
+            }
+
+            if ($images && ($url['image'] ?? null) !== null) {
+                $entry .= '<image:image><image:loc>'.self::escape($url['image']).'</image:loc></image:image>';
+            }
+
+            return $entry.'</url>';
+        }, $urls);
+
+        return '<?xml version="1.0" encoding="UTF-8"?>'."\n"
+            .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"'.($images ? ' xmlns:image="http://www.google.com/schemas/sitemap-image/1.1"' : '').'>'
+            .implode('', $entries).'</urlset>'."\n";
+    }
+
+    private static function escape(string $value): string
+    {
+        return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
+    }
+
+    private static function xml(string $xml): Response
+    {
+        return response($xml, 200, [
+            'Content-Type' => 'application/xml; charset=UTF-8',
+            'Cache-Control' => 'public, max-age='.self::CACHE_SECONDS,
+        ]);
+    }
+}

@@ -12,6 +12,8 @@
 @endphp
 <x-app-layout :focused="true">
     @section('title', $shareTitle)
+    {{-- A shared result names its own card below, so the layout writes none. --}}
+    @section('own-share-meta', '1')
 
     @push('meta')
         <meta property="og:type" content="website">
