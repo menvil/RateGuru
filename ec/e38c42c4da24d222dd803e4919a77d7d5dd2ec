@@ -1,0 +1,132 @@
+lang/sv/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/zh/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/lt/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/ms/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+app/Livewire/Push/NotificationSettingsPage.php
+  s_4b9dc6ab6b25d3::t_0b21833d0d9e5b 13,109-110
+lang/sk/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/sq/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+app/Enums/PushKind.php
+  s_4b9dc6ab6b25d3::t_d2762801002fbb 15,26,40,69
+lang/th/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/tr/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/sr/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+app/Filament/Pages/PushNotificationsPage.php
+  s_4b9dc6ab6b25d3::t_d2762801002fbb 128
+lang/uk/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/ur/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+docs/architecture/push.md
+  s_4b9dc6ab6b25d3::t_ebb185c0cae461 220-221
+  s_4b9dc6ab6b25d3::t_b6d8e07f00889b 35-40,47-50,442-449,469
+lang/cs/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_4b9dc6ab6b25d3::t_d2762801002fbb 873-875
+lang/is/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+tests/Feature/Push/PushOvertakenTest.php
+  s_4b9dc6ab6b25d3::t_1ad025995e02c1 1-74,76,80,88-127
+  s_4b9dc6ab6b25d3::t_eafa9638b0bebd 83-84
+  s_4b9dc6ab6b25d3::t_2a05f0477fb438 75,77-79,81-82,85-87
+app/Actions/Push/PlanDailyPushesAction.php
+  s_4b9dc6ab6b25d3::t_985dad65308486 15,18,22,56-58,63,102-103,106,118,133-136,182-189,191,208-214,221-226,376-390
+lang/fil/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/ja/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/pl/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/pt/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/vi/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/ru/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/hi/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/bs/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/bn/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/en/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/mk/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+app/Actions/Push/SendQueuedPushesAction.php
+  s_4b9dc6ab6b25d3::t_d2762801002fbb 22,194-196
+lang/bg/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/cnr/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/da/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/fr/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/sl/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/he/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+resources/translations/confirmed-english.json
+  s_4b9dc6ab6b25d3::t_e1783514b7a188 310-311
+lang/de/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+app/Support/Push/DailyPushChooser.php
+  s_4b9dc6ab6b25d3::t_d2762801002fbb 13,33,46,50
+lang/el/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/es/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/hu/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/ka/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/fi/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/lv/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+config/push_messages.php
+  s_4b9dc6ab6b25d3::t_14af602f8d6ebb 13-14,18-114
+lang/ar/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/id/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/hr/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/it/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/nb/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/et/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/nl/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+lang/ro/push.php
+  s_4b9dc6ab6b25d3::t_d31803109a0f2d 52
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ece38c42c4da24d222dd803e4919a77d7d5dd2ec",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
