@@ -6,6 +6,7 @@ use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Support\Translations\LangFileEditor;
 use App\Support\Translations\SiteTextBatchFile;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -195,8 +196,27 @@ it('says a translation whose English changed since it was accepted is to be read
     $path = batchFileOf([batchChange('bg', 'ui.nav.hot', scratchLine('bg', 'ui.nav.hot'), 'Актуални', 'translation', 'Hottest')]);
 
     $this->artisan('rateguru:translations:apply-reviews', ['file' => $path])
-        ->expectsOutputToContain('the English of ui.nav.hot changed since this was accepted')
+        ->expectsOutputToContain('the English of ui.nav.hot changed since its translation was accepted')
         ->assertSuccessful();
+});
+
+it('says so of a translation applied before, and of one whose English the same batch changes after it', function () {
+    $english = scratchLine('en', 'ui.nav.hot');
+    // Applied by an earlier run: the line reads the new text already.
+    (new LangFileEditor)->write(lang_path('bg/ui.php'), 'nav.hot', 'Актуални');
+    $path = batchFileOf([
+        batchChange('bg', 'ui.nav.hot', 'Популярни', 'Актуални', 'translation', 'Hot, as it read then'),
+        batchChange('uk', 'ui.nav.hot', scratchLine('uk', 'ui.nav.hot'), 'Гарячі!', 'translation', $english),
+        batchChange('en', 'ui.nav.hot', $english, 'Hottest', 'english'),
+    ]);
+
+    $exit = Artisan::call('rateguru:translations:apply-reviews', ['file' => $path]);
+    $output = Artisan::output();
+
+    // Once for the translation applied before, once for the one made from the English the batch then changed.
+    expect($exit)->toBe(0)
+        ->and($output)->toContain('already  lang/bg/ui.php  nav.hot')
+        ->and(substr_count($output, 'the English of ui.nav.hot changed since its translation was accepted'))->toBe(2);
 });
 
 it('refuses a change to a line the site\'s own texts do not have, an English-only catalog included', function (array $change) {

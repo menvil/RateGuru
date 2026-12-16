@@ -9,6 +9,7 @@ use App\Filament\Pages\TranslationCenterPage;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Notifications\SiteTextReviewNotice;
+use App\Queries\Translations\SiteTextSuggestionsQuery;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\SiteTextProposal;
 use App\Support\Translations\SiteTextReviewNotifier;
@@ -93,6 +94,12 @@ final class RevertSiteTextSuggestionAction
 
             if ($busy) {
                 throw CannotSuggestSiteTextChangeException::becauseTheLineHasAChangeWaiting();
+            }
+
+            // Only the line's last change on the site is taken back: an earlier one reading the same, after the line
+            // went elsewhere and came back, would put back what read before it, not before the last decision.
+            if (SiteTextSuggestionsQuery::lastOnTheSite($live)?->id !== $live->id) {
+                throw CannotSuggestSiteTextChangeException::becauseItChanged();
             }
 
             $reverse = SiteTextSuggestion::query()->create([

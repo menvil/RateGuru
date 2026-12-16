@@ -103,6 +103,48 @@ final class SiteTextSuggestionsQuery implements StablePaginationBoundary
             ->all();
     }
 
+    /** The line's last change to go on the site — the one the release reads now — by when it went there. */
+    public static function lastOnTheSite(SiteTextSuggestion $suggestion): ?SiteTextSuggestion
+    {
+        return SiteTextSuggestion::query()
+            ->where('locale', $suggestion->locale)
+            ->where('key', $suggestion->key)
+            ->where('kind', $suggestion->kind)
+            ->where('status', SiteTextSuggestionStatus::Live)
+            ->orderByDesc('closed_at')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /**
+     * Of the Live suggestions given, those that are their line's last on the
+     * site — which Revert may take back — by id.
+     *
+     * @param  iterable<SiteTextSuggestion>  $suggestions
+     * @return list<int>
+     */
+    public function lastOnTheSiteOf(iterable $suggestions): array
+    {
+        $live = collect($suggestions)->filter(fn (SiteTextSuggestion $suggestion): bool => $suggestion->status === SiteTextSuggestionStatus::Live);
+
+        if ($live->isEmpty()) {
+            return [];
+        }
+
+        // Every Live change of the lines shown, latest first; the first of each line is its last on the site.
+        return SiteTextSuggestion::query()
+            ->whereIn('key', $live->pluck('key')->unique()->values()->all())
+            ->where('status', SiteTextSuggestionStatus::Live)
+            ->orderByDesc('closed_at')
+            ->orderByDesc('id')
+            ->get(['id', 'locale', 'key', 'kind'])
+            ->unique(fn (SiteTextSuggestion $suggestion): string => self::line($suggestion))
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
+    }
+
     /** A suggestion's line, in its language and of its kind: what two suggestions share when they change the same text. */
     public static function line(SiteTextSuggestion $suggestion): string
     {

@@ -51,6 +51,8 @@ class ApplySiteTextReviewsCommand extends Command
         $undo = (bool) $this->option('undo');
         $counts = ['done' => 0, 'already' => 0, 'changed' => 0, 'failed' => 0];
         $english = [];
+        // The translations that read their new text by the end — written now or before — to check against the English.
+        $translated = [];
 
         foreach ($changes as $change) {
             // On the site already: applying it again could bring back a change reverted since.
@@ -80,6 +82,7 @@ class ApplySiteTextReviewsCommand extends Command
             if ($reads === $to) {
                 $counts['already']++;
                 $this->line("  already  {$change['file']}  {$change['line']}");
+                $translated[] = $change;
 
                 continue;
             }
@@ -110,18 +113,26 @@ class ApplySiteTextReviewsCommand extends Command
                 $english[] = $change['key'];
             }
 
-            // The English the translation was made from, against the English the catalogs have now.
+            $translated[] = $change;
+        }
+
+        // The English each translation was made from, against the English the catalogs have once the whole batch
+        // is in — an English change later in the batch included — whether the translation was written now or before.
+        foreach ($undo ? [] : $translated as $change) {
+            if ($change['english'] === null) {
+                continue;
+            }
+
             try {
-                $now = $change['english'] === null ? null : $editor->read(lang_path('en/'.substr($change['file'], strlen("lang/{$change['locale']}/"))), $change['line']);
+                $now = $editor->read(lang_path('en/'.substr($change['file'], strlen("lang/{$change['locale']}/"))), $change['line']);
             } catch (Exception $exception) {
-                // The translation is written already; the English it is checked against cannot be read. Said, and on.
-                $this->warn("           the English of {$change['key']} could not be read to check it against: {$exception->getMessage()}");
+                $this->warn("  the English of {$change['key']} could not be read to check the translation against: {$exception->getMessage()}");
 
                 continue;
             }
 
-            if ($change['english'] !== null && ! $undo && $now !== $change['english']) {
-                $this->warn("           the English of {$change['key']} changed since this was accepted: read the translation against it again.");
+            if ($now !== $change['english']) {
+                $this->warn("  the English of {$change['key']} changed since its translation was accepted: read the translation against it again.");
             }
         }
 

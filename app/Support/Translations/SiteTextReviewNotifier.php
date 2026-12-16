@@ -60,15 +60,21 @@ final class SiteTextReviewNotifier
                         return;
                     }
 
-                    $now = SiteTextSuggestion::query()->lockForUpdate()->find($suggestion->id);
-                    // The other change stands while it is accepted, or on the site, as the very decision told of —
-                    // and, for a replacement, while it is still the one that closed this one.
-                    $other = $by === null ? null : SiteTextSuggestion::query()->lockForUpdate()->find($by->id);
-                    $otherStands = $by === null || (
-                        in_array($other?->status, [SiteTextSuggestionStatus::Accepted, SiteTextSuggestionStatus::Live], true)
-                        && self::decision($other) === $byDecided
-                        && ($event !== SiteTextReviewNotice::REPLACED || $now?->superseded_by === $other->id)
-                    );
+                    // Both changes locked in id order, as deciding and Undo accept take a line's, so none waits on another.
+                    $locked = SiteTextSuggestion::query()
+                        ->whereKey(array_values(array_filter([$suggestion->id, $by?->id])))
+                        ->orderBy('id')
+                        ->lockForUpdate()
+                        ->get()
+                        ->keyBy('id');
+                    $now = $locked->get($suggestion->id);
+                    $other = $by === null ? null : $locked->get($by->id);
+                    // The other change stands as the very decision told of: a change back while it is accepted or on
+                    // the site; a replacement while it is still the one that closed this one — replaced itself since
+                    // or not, it did replace it.
+                    $otherStands = $by === null || ($other !== null && self::decision($other) === $byDecided && ($event === SiteTextReviewNotice::REPLACED
+                        ? $now?->superseded_by === $other->id
+                        : in_array($other->status, [SiteTextSuggestionStatus::Accepted, SiteTextSuggestionStatus::Live], true)));
 
                     if ($now === null || $now->status !== self::STANDS[$event] || self::decision($now) !== $decided || ! $otherStands) {
                         return;

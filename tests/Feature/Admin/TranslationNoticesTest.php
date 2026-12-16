@@ -312,3 +312,19 @@ it('tells of a replacement only while the change that replaced it is still the o
 
     expect($translator->notifications()->count())->toBe(1);
 });
+
+it('still tells of a replacement when the change that replaced it was replaced in turn before the notice', function () {
+    $translator = User::factory()->translator()->create();
+    $admin = User::factory()->admin()->create();
+    $line = ['key' => 'ui.nav.hot', 'locale' => 'bg'];
+    $by = SiteTextSuggestion::factory()->create([...$line, 'status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Горещи', 'decided_by' => $admin->id, 'decided_at' => now()]);
+    $next = SiteTextSuggestion::factory()->create([...$line, 'status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Нови', 'decided_by' => $admin->id, 'decided_at' => now()]);
+    $replaced = SiteTextSuggestion::factory()->create([...$line, 'author_id' => $translator->id, 'status' => SiteTextSuggestionStatus::Superseded, 'superseded_by' => $by->id, 'accepted' => 'Актуални', 'decided_by' => $admin->id, 'decided_at' => now(), 'closed_at' => now()]);
+
+    DB::transaction(function () use ($replaced, $admin, $by, $next): void {
+        app(SiteTextReviewNotifier::class)->tell($replaced, SiteTextReviewNotice::REPLACED, $admin->id, $by);
+        SiteTextSuggestion::query()->whereKey($by->id)->update(['status' => SiteTextSuggestionStatus::Superseded, 'superseded_by' => $next->id, 'closed_at' => now()]);
+    });
+
+    expect($translator->notifications()->where('data->event', SiteTextReviewNotice::REPLACED)->count())->toBe(1);
+});

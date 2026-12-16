@@ -366,6 +366,7 @@ final class SiteTextSuggestionsPage extends Page
         $catalog = app(SiteTextCatalog::class);
         $notes = $this->tab === 'waiting' ? app(SiteTextNotesQuery::class)->all() : [];
         $busy = [];
+        $latest = [];
         $list = fn (): LengthAwarePaginator => $this->tab === 'batches'
             ? $batches->paginate($language, (int) $this->pageNumber)
             : $query->paginate((string) $this->tab, $language, (int) $this->pageNumber, $this->tab === 'accepted' ? $batch : null);
@@ -380,6 +381,7 @@ final class SiteTextSuggestionsPage extends Page
         // History: a change on the site is offered Revert only while no other change to its line waits.
         if ($this->tab === 'history') {
             $busy = $query->linesWithAChangeWaiting($paginator->items());
+            $latest = $query->lastOnTheSiteOf($paginator->items());
         }
 
         return [
@@ -395,7 +397,7 @@ final class SiteTextSuggestionsPage extends Page
             'paginator' => $paginator,
             'rows' => $this->tab === 'batches'
                 ? array_map(fn (SiteTextBatch $made): array => $this->batchRow($made, $language), $paginator->items())
-                : array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog, $notes, $busy), $paginator->items()),
+                : array_map(fn (SiteTextSuggestion $suggestion): array => self::row($suggestion, $catalog, $notes, $busy, $latest), $paginator->items()),
             // Accepted: how many wait to be put in a batch, and the batch narrowed to.
             'unbatched' => $this->tab === 'accepted' ? $query->unbatchedCount($language) : 0,
             'batch' => $batch,
@@ -411,8 +413,9 @@ final class SiteTextSuggestionsPage extends Page
     /**
      * @param  array<string, SiteTextNote>  $notes
      * @param  list<string>  $busy  the lines with a change waiting or accepted (SiteTextSuggestionsQuery::line())
+     * @param  list<int>  $latest  the Live suggestions that are their line's last on the site
      */
-    private static function row(SiteTextSuggestion $suggestion, SiteTextCatalog $catalog, array $notes = [], array $busy = []): array
+    private static function row(SiteTextSuggestion $suggestion, SiteTextCatalog $catalog, array $notes = [], array $busy = [], array $latest = []): array
     {
         $english = $suggestion->kind === SiteTextSuggestionKind::English;
         $locales = app(LocaleManager::class);
@@ -454,7 +457,9 @@ final class SiteTextSuggestionsPage extends Page
             // On the site, still read as it left the line, not one that added it, and nothing else waiting for
             // the line: Revert can take it back. The Action asks again, for a change sent meanwhile.
             'revertable' => $suggestion->status === SiteTextSuggestionStatus::Live && $suggestion->current !== '' && $suggestion->isOnTheSiteAsReviewed($text)
-                && ! in_array(SiteTextSuggestionsQuery::line($suggestion), $busy, true),
+                && ! in_array(SiteTextSuggestionsQuery::line($suggestion), $busy, true)
+                // Only the line's last change on the site: an earlier one reading the same would put back the wrong text.
+                && in_array($suggestion->id, $latest, true),
             'siteTextsUrl' => $english ? null : SiteTextsPage::getUrl(['locale' => $suggestion->locale, 'key' => $suggestion->key]),
         ];
     }

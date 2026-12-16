@@ -288,3 +288,20 @@ it('lets an acceptance the release reads over English changed since come back fo
 
     expect($made->fresh()->status)->toBe(SiteTextSuggestionStatus::Open);
 });
+
+it('reverts only a line\'s last change on the site, not an earlier one that read the same', function () {
+    $admin = User::factory()->admin()->create();
+    $reads = trans('ui.nav.hot', [], 'bg');
+    // X to what it reads, then to Z, then back to what it reads.
+    $first = acceptedOn('ui.nav.hot', 'bg', 'Иксове', $reads, ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()->subDays(3)]);
+    acceptedOn('ui.nav.hot', 'bg', $reads, 'Зет', ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()->subDays(2)]);
+    $last = acceptedOn('ui.nav.hot', 'bg', 'Зет', $reads, ['status' => SiteTextSuggestionStatus::Live, 'closed_at' => now()->subDay()]);
+
+    $this->actingAs($admin);
+    $rows = collect(Livewire::test(SiteTextSuggestionsPage::class, ['tab' => 'history'])->viewData('rows'))->keyBy('id');
+
+    expect($rows[$first->id]['revertable'])->toBeFalse()
+        ->and($rows[$last->id]['revertable'])->toBeTrue()
+        ->and(siteTextRefusal(fn () => app(RevertSiteTextSuggestionAction::class)->handle($admin, $first->id)))->toBe('changed')
+        ->and(app(RevertSiteTextSuggestionAction::class)->handle($admin, $last->id)->accepted)->toBe('Зет');
+});
