@@ -79,6 +79,58 @@ final class OvertakesQuery
     }
 
     /**
+     * One pass as it stands now, for a push about it as it goes: the board still
+     * active, the pass made on that day of the running period, both members
+     * still ranked and the passer still ahead — with the member's place now.
+     * Null once any of that no longer holds. A few queries, however large the
+     * board.
+     *
+     * @return array<string, mixed>|null the keys since() gives an item
+     */
+    public function standing(int $userId, int $boardId, int $byUserId, string $day): ?array
+    {
+        $board = EngagementBoard::query()->active()->find($boardId);
+        $period = $board?->currentPeriod(CarbonImmutable::now());
+
+        if ($board === null || $period === null || ! EngagementBoardOvertake::query()->where('board_id', $boardId)->where('period', $period)
+            ->where('user_id', $userId)->where('by_user_id', $byUserId)->where('day', $day)->exists()) {
+            return null;
+        }
+
+        $members = EngagementBoard::ranked(User::query()->whereKey([$userId, $byUserId]))->get(['id', 'username', 'display_name', 'name'])->keyBy('id');
+        $scores = EngagementBoardScore::query()->where('board_id', $boardId)->where('period', $period)->whereIn('user_id', [$userId, $byUserId])->pluck('score', 'user_id');
+
+        if (! $members->has($userId) || ! $members->has($byUserId) || ! isset($scores[$userId], $scores[$byUserId]) || (int) $scores[$byUserId] <= (int) $scores[$userId]) {
+            return null;
+        }
+
+        // The member's score read by the same statement that counts the scores above it, so a score the board's
+        // recount moves in between can't give the push a place no snapshot of the board had. The passer at least
+        // is above a member they passed: nothing above — the member's row gone, or no one ahead any more — is a
+        // snapshot the pass no longer holds in.
+        $above = EngagementBoard::rankedScores($boardId, $period)->where('engagement_board_scores.score', '>', EngagementBoardScore::query()
+            ->from('engagement_board_scores', 'own')->select('own.score')
+            ->where('own.board_id', $boardId)->where('own.period', $period)->where('own.user_id', $userId))->count();
+
+        if ($above === 0) {
+            return null;
+        }
+
+        $by = $members[$byUserId];
+
+        return [
+            'board_id' => (int) $board->id,
+            'board_key' => $board->key,
+            'name' => $board->name,
+            'name_translations' => is_array($board->name_translations) ? $board->name_translations : [],
+            'by_user_id' => (int) $by->id,
+            'by_username' => $by->username,
+            'by_name' => (string) ($by->display_name ?: $by->name),
+            'place' => 1 + $above,
+        ];
+    }
+
+    /**
      * Each member's place now on each board they were passed on: one more than the scores above theirs, counted in the
      * database — once a score, however many members asked about share it — never the board read whole.
      *
