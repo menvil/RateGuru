@@ -1,7 +1,6 @@
 <?php
 
 use App\Support\Translations\LangFileEditor;
-use RuntimeException;
 
 /**
  * One line of a lang/ catalog file read and changed by its path in the file,
