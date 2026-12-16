@@ -55,8 +55,22 @@ final class SiteTextReviewNotifier
                     $backStands = $reverse === null
                         || (in_array($back?->status, [SiteTextSuggestionStatus::Accepted, SiteTextSuggestionStatus::Live], true) && self::decision($back) === $reversed);
 
-                    if ($now !== null && $now->status === self::STANDS[$event] && self::decision($now) === $decided && $backStands) {
-                        $author->notify(new SiteTextReviewNotice($now, $event, $back?->id));
+                    if ($now === null || $now->status !== self::STANDS[$event] || self::decision($now) !== $decided || ! $backStands) {
+                        return;
+                    }
+
+                    // Once a decision: an acceptance undone and made again the same, within the same second, is
+                    // told of once though both callbacks find it standing.
+                    $stamp = sha1((string) $decided."\0".(string) $reversed);
+                    $told = $author->notifications()
+                        ->where('type', SiteTextReviewNotice::class)
+                        ->where('data->suggestion_id', $now->id)
+                        ->where('data->event', $event)
+                        ->where('data->decision', $stamp)
+                        ->exists();
+
+                    if (! $told) {
+                        $author->notify(new SiteTextReviewNotice($now, $event, $back?->id, $stamp));
                     }
                 });
             } catch (Throwable $exception) {
@@ -78,6 +92,26 @@ final class SiteTextReviewNotifier
             ->where('type', SiteTextReviewNotice::class)
             ->where('data->event', SiteTextReviewNotice::REVERTED)
             ->where('data->reverse_id', $reverse->id)
+            ->delete();
+    }
+
+    /**
+     * Takes back what was told of the suggestions given, of the events given,
+     * in one write.
+     *
+     * @param  list<int>  $suggestionIds
+     * @param  list<string>  $events
+     */
+    public function retractAll(array $suggestionIds, array $events): void
+    {
+        if ($suggestionIds === [] || $events === []) {
+            return;
+        }
+
+        DatabaseNotification::query()
+            ->where('type', SiteTextReviewNotice::class)
+            ->whereIn('data->suggestion_id', $suggestionIds)
+            ->whereIn('data->event', $events)
             ->delete();
     }
 

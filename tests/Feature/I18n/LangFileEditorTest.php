@@ -237,3 +237,20 @@ it('reads, changes and takes out a line written whole with its dots, as the tran
     expect(Arr::get(require $path, 'nav.hot'))->toBeNull()
         ->and(require $path)->toBe(['nav' => ['new' => 'New']]);
 });
+
+it('refuses to take out a line where a group of other lines sits under the same path, and writes nothing', function () {
+    $path = langFileScratch("<?php\n\nreturn [\n    'nav.hot' => 'Old',\n    'nav' => [\n        'hot' => [\n            'child' => 'Child',\n        ],\n    ],\n];\n");
+    $before = file_get_contents($path);
+
+    expect(fn () => (new LangFileEditor)->remove($path, 'nav.hot', true, 'Old'))->toThrow(RuntimeException::class, 'also a group of lines')
+        ->and(file_get_contents($path))->toBe($before);
+});
+
+it('takes out a line a group written twice would bring back, and keeps the group\'s other lines', function () {
+    $path = langFileScratch("<?php\n\nreturn [\n    'nav' => [\n        'hot' => 'Older',\n        'cold' => 'Cold',\n    ],\n    'nav' => [\n        'hot' => 'New',\n    ],\n];\n");
+
+    (new LangFileEditor)->remove($path, 'nav.hot', true, 'New');
+
+    expect(Arr::get(require $path, 'nav.hot'))->toBeNull()
+        ->and(require $path)->toBe(['nav' => ['cold' => 'Cold']]);
+});

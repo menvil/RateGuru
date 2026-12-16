@@ -38,6 +38,7 @@ final class SiteTextReviewNotice extends Notification
         public readonly SiteTextSuggestion $suggestion,
         public readonly string $event,
         public readonly ?int $reverse = null,
+        public readonly ?string $decision = null,
     ) {}
 
     /** @return array<int, string> */
@@ -56,6 +57,8 @@ final class SiteTextReviewNotice extends Notification
             'key' => $this->suggestion->key,
             'locale' => $this->suggestion->locale,
             'reverse_id' => $this->reverse,
+            // Which decision it tells of, so it is told once.
+            'decision' => $this->decision,
             // Why it was not accepted, or the answer: the administrator's words, read with the notice.
             'reason' => match ($this->event) {
                 self::REJECTED => $this->suggestion->reason,

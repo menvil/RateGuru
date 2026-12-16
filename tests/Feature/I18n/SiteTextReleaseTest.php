@@ -13,6 +13,7 @@ use App\Notifications\SiteTextReviewNotice;
 use App\Support\Translations\LangFileEditor;
 use App\Support\Translations\SiteTextBatchFile;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 
 /**
@@ -243,4 +244,24 @@ it('takes back what was told of the changes an undone acceptance had replaced, a
 
     expect($first->fresh()->status)->toBe(SiteTextSuggestionStatus::Open)
         ->and($translator->notifications()->count())->toBe(0);
+});
+
+it('takes back what was told of every change an undone acceptance reopens in one write', function () {
+    $admin = User::factory()->admin()->create();
+    $line = ['key' => 'ui.nav.hot', 'locale' => 'bg', 'current' => trans('ui.nav.hot', [], 'bg'), 'english' => trans('ui.nav.hot', [], 'en')];
+    $closer = SiteTextSuggestion::factory()->create([...$line, 'status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Горещи', 'decided_by' => $admin->id, 'decided_at' => now()]);
+
+    foreach (range(1, 3) as $n) {
+        SiteTextSuggestion::factory()->create([...$line, 'author_id' => User::factory()->translator()->create()->id, 'proposed' => "Актуални {$n}", 'status' => SiteTextSuggestionStatus::Superseded, 'superseded_by' => $closer->id, 'closed_at' => now()]);
+    }
+
+    DB::enableQueryLog();
+    DB::flushQueryLog();
+    app(DecideSiteTextSuggestionAction::class)->reopen($admin, $closer->id);
+
+    $deletes = collect(DB::getQueryLog())->pluck('query')->filter(fn (string $query): bool => preg_match('/^delete from [`"]notifications[`"]/', $query) === 1);
+
+    // Its own acceptance's notice, a revert's it may have told of, and every reopened change's at once.
+    expect($deletes)->toHaveCount(3)
+        ->and(SiteTextSuggestion::query()->where('status', SiteTextSuggestionStatus::Open)->count())->toBe(4);
 });

@@ -146,26 +146,35 @@ final class LangFileEditor
         }
 
         self::stillReads($path, $line, $found, $while);
-        $nested = false;
 
-        // Every definition the translator would read in turn goes — a key written twice, or written whole with
-        // its dots over the same path group by group — or the next would read once this one is gone.
-        while (($item = $this->locate($this->catalog($code, $path), $keys)) !== null) {
-            $whole = ($item->key instanceof String_ || $item->key instanceof Int_) && (string) $item->key->value === implode('.', $keys);
-            $nested = $nested || count($keys) === 1 || ! $whole;
-            $code = $this->cut($code, $item);
-        }
+        // Every definition the translator would read in turn goes — a key written twice, written whole with its
+        // dots over the same path group by group, or one in a group written twice that pruning the later group
+        // brings back — or the next would read once this one is gone.
+        do {
+            $nested = false;
 
-        // The groups the line was in, each left with nothing, go too; the file's own array stays.
-        for ($parents = array_slice($keys, 0, -1); $nested && $parents !== []; array_pop($parents)) {
-            $parent = $this->find($this->catalog($code, $path), $parents);
+            while (($item = $this->locate($this->catalog($code, $path), $keys)) !== null) {
+                // A group where the line would be holds other lines: nothing is written rather than lose them.
+                if (! $item->value instanceof String_) {
+                    throw new RuntimeException("{$path}: {$line} is also a group of lines here. Nothing written.");
+                }
 
-            if (! $parent?->value instanceof Array_ || $parent->value->items !== []) {
-                break;
+                $whole = ($item->key instanceof String_ || $item->key instanceof Int_) && (string) $item->key->value === implode('.', $keys);
+                $nested = $nested || count($keys) === 1 || ! $whole;
+                $code = $this->cut($code, $item);
             }
 
-            $code = $this->cut($code, $parent);
-        }
+            // The groups the line was in, each left with nothing, go too; the file's own array stays.
+            for ($parents = array_slice($keys, 0, -1); $nested && $parents !== []; array_pop($parents)) {
+                $parent = $this->find($this->catalog($code, $path), $parents);
+
+                if (! $parent?->value instanceof Array_ || $parent->value->items !== []) {
+                    break;
+                }
+
+                $code = $this->cut($code, $parent);
+            }
+        } while ($this->locate($this->catalog($code, $path), $keys) !== null);
 
         $this->save($path, $code, $save, $original);
     }

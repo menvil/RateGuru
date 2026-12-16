@@ -32,6 +32,7 @@ final class SiteTextBatchFile
     public const array INSTRUCTIONS = [
         'Each change is one line of a lang/ catalog: in "file", the line at "line" (dots are nested array keys) reads "was"; make it read "new". A line with a number keeps its forms separated by "|", as written. A "was" of "" means the language lacks the line: add it.',
         'Change a line only while it reads "was", and never one marked "on_site": that change is on the site already, and may have been reverted since. A line that reads "new" already was applied; one that reads neither was changed since and is to be looked at, not overwritten. php artisan rateguru:translations:apply-reviews <this file> does exactly this, and --check says what it would do.',
+        'Apply only a copy downloaded just before applying it, and never keep one to apply again later: a change that went on the site and was reverted since is marked "on_site" only in a copy downloaded after it went on the site, and an older copy would bring it back.',
         'A change of kind "english" rewords the English: translate that line again in every other language, then run php artisan rateguru:translations:confirm-english and commit the record it writes.',
         'Commit the lang/ files (and resources/translations/confirmed-english.json after an English change). Do not commit this file.',
     ];

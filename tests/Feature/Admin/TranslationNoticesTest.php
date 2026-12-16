@@ -254,3 +254,15 @@ it('tells of a decision only while it is the one made: undone and made again oth
 
     expect($translator->notifications()->count())->toBe(1);
 });
+
+it('tells of one decision once, however many times it is told', function () {
+    $translator = User::factory()->translator()->create();
+    $admin = User::factory()->admin()->create();
+    $suggestion = SiteTextSuggestion::factory()->create(['author_id' => $translator->id, 'status' => SiteTextSuggestionStatus::Accepted, 'accepted' => 'Актуални', 'decided_by' => $admin->id, 'decided_at' => now()]);
+
+    // An acceptance undone and made again the same within one second: both its tellings find it standing.
+    app(SiteTextReviewNotifier::class)->tell($suggestion, SiteTextReviewNotice::ACCEPTED, $admin->id);
+    app(SiteTextReviewNotifier::class)->tell($suggestion, SiteTextReviewNotice::ACCEPTED, $admin->id);
+
+    expect($translator->notifications()->count())->toBe(1);
+});
