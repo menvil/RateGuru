@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\EngagementChallenge;
 use App\Models\EngagementChallengeEntry;
+use App\Models\User;
 use App\Support\Engagement\EngagementOnSite;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Translations\TranslatableField;
@@ -29,8 +30,11 @@ final class ChallengePrizeGivenNotification extends Notification implements Shou
     /** Inside the Redis queue's retry window, like every class the application queues. */
     public int $timeout = 80;
 
-    /** The prize given: its entry, whose code the email carries — never another of the same account and challenge. */
-    public function __construct(public readonly int $challengeId, public readonly int $entryId) {}
+    /**
+     * The prize given: its entry, whose code the email carries — never another of the same account and challenge. Whether
+     * the email links to the journey is asked as it is drawn, unless said: the mail preview draws every line of it.
+     */
+    public function __construct(public readonly int $challengeId, public readonly int $entryId, public readonly ?bool $withJourney = null) {}
 
     /**
      * The email — a prize won is theirs, Engagement switched on or off — while their address is one they confirmed, as it
@@ -73,10 +77,15 @@ final class ChallengePrizeGivenNotification extends Notification implements Shou
         // The code as it is, never read as Markdown: a block of HTML on a line of its own is passed through whole, where
         // text inside an inline tag is still read — so a code with * or _ in it is copied as written.
         if ($code !== null) {
-            $mail->line(new HtmlString('<div style="font-size: 18px; font-weight: bold; word-break: break-all;">'.e($code).'</div>'));
+            $mail->line(new HtmlString('<div style="font-size: 18px; font-weight: bold; word-break: break-all; white-space: pre-wrap;">'.e($code).'</div>'));
         }
 
-        return $mail->action(__('mail.challenge_prize.action'), route('account.journey'))
-            ->salutation(__('mail.salutation', ['app' => $siteName]));
+        // The way to their journey, where the code is kept, only while it opens for them: with Engagement off, the code
+        // above is all there is.
+        if ($this->withJourney ?? ($notifiable instanceof User && app(EngagementOnSite::class)->isForMember($notifiable))) {
+            $mail->action(__('mail.challenge_prize.action'), route('account.journey'));
+        }
+
+        return $mail->salutation(__('mail.salutation', ['app' => $siteName]));
     }
 }

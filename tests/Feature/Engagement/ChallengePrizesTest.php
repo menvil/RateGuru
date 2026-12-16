@@ -192,6 +192,14 @@ it('emails a prize given while Engagement is off, and leaves the bell quiet', fu
     app(DecideChallengePrizeAction::class)->give($this->admin, $entry, 'OFF-CODE');
 
     Notification::assertSentTo($entry->user, ChallengePrizeGivenNotification::class, fn ($notice, array $channels): bool => $channels === ['mail']);
+    // The code is all it carries: no way to a journey that does not open while Engagement is off.
+    $notice = new ChallengePrizeGivenNotification((int) $this->challenge->id, (int) $entry->id);
+
+    expect($notice->toMail($entry->user)->actionUrl)->toBeNull();
+
+    allowEngagementOnSite();
+
+    expect($notice->toMail($entry->user->fresh())->actionUrl)->toBe(route('account.journey'));
 });
 
 it('shows on the journey a prize given or waiting long after the challenge was done, its code with it', function () {
@@ -232,6 +240,13 @@ it('emails a code as it is written, never read as Markdown', function () {
 
         return str_contains($html, 'AB*CD*EF_G_H\\I`J`') && ! str_contains($html, '<em>CD</em>');
     });
+
+    // Its spaces kept as typed, two side by side too.
+    $spaced = prizeWaiting($this->challenge, '2026-12-10 15:00:00');
+    app(DecideChallengePrizeAction::class)->give($this->admin, $spaced, 'AB  CD');
+    $html = (string) (new ChallengePrizeGivenNotification((int) $this->challenge->id, (int) $spaced->id))->toMail($spaced->user)->render();
+
+    expect($html)->toContain('AB  CD')->toContain('white-space: pre-wrap');
 });
 
 it('refuses a code typed for two members at once, given only to the first', function () {

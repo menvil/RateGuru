@@ -49,6 +49,9 @@ final class DecideChallengePrizeAction
             // The member first, held while their prize is given, then the entry — as an account's cleanup takes them: an
             // account being deleted is waited for, and found gone.
             $member = User::query()->whereKey($entry->user_id)->sharedLock()->first();
+            // Then the challenge, as a refusal, joining and loading its codes hold it: a code typed here and the same one
+            // loaded meanwhile are taken in turn.
+            EngagementChallenge::query()->whereKey($entry->challenge_id)->lockForUpdate()->first();
             $current = self::held($entry);
 
             // Given only to a member: one whose account is a member's no more can still be refused.
