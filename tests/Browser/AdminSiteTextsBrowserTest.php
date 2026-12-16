@@ -2,6 +2,8 @@
 
 use App\Filament\Pages\SiteTextsPage;
 use App\Models\ProjectSettings;
+use App\Models\SiteTextReview;
+use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Support\Translations\SiteTextCatalog;
 
@@ -186,6 +188,88 @@ it('drops the answer to a drawer opening that comes after the drawer was closed'
     waitForScript($page, 'window.rgAnswered === true', true);
 
     expect($page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].context"))->toBeNull();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('marks a line right in its row, counting it at once, and lets it leave Not reviewed for the next one', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'mode' => 'unreviewed'], false), 1440, 900);
+    $total = app(SiteTextCatalog::class)->count();
+
+    $figures = fn (): array => $page->script("[...document.querySelectorAll('.rg-admin-stats .rg-admin-stat')].map((stat) => stat.innerText.replace(/\\s+/g, ' ').trim())");
+
+    expect($figures())->toContain('REVIEWED 0', 'NOT REVIEWED '.number_format($total))
+        ->and(siteTextsScreen($page)['rows'])->toContain('ui.nav.hot');
+
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__looks-right');
+
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"]').style.display === 'none'", true);
+
+    // Focus went on to the next line still to check, not to the page.
+    waitForScript($page, "document.activeElement?.classList.contains('rg-admin-site-text__looks-right') && document.activeElement.closest('[data-key]').dataset.key !== 'ui.nav.hot'", true);
+
+    expect($figures())->toContain('REVIEWED 1', 'NOT REVIEWED '.number_format($total - 1))
+        ->and(siteTextsScreen($page))->toMatchArray(['search' => '?locale=bg&mode=unreviewed'])
+        ->and(SiteTextReview::query()->where('locale', 'bg')->where('key', 'ui.nav.hot')->exists())->toBeTrue();
+
+    // Shown again under All, as checked, with who checked it.
+    $page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].mode = 'all'");
+
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-translation-row__note').textContent.startsWith('Checked by')", true);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('draws a line\'s email in the drawer, isolated from the panel, the line marked', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'area' => 'mail'], false), 1440, 900);
+
+    $page->click('[data-key="mail.verify.action"] .rg-admin-translation-row__context');
+    waitForScript($page, "!! document.querySelector('.rg-admin-drawer .rg-admin-site-text__mail-load')", true);
+    $page->click('.rg-admin-drawer .rg-admin-site-text__mail-load');
+
+    waitForScript($page, "!! document.querySelector('.rg-admin-site-text__mail-frame')", true);
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const frame = document.querySelector('.rg-admin-site-text__mail-frame')
+
+            return {
+                sandbox: frame.getAttribute('sandbox'),
+                marked: frame.getAttribute('srcdoc').includes('<mark class="rg-mail-preview-mark">'),
+                subject: document.querySelector('.rg-admin-site-text__mail-subject bdi').textContent.length > 0,
+            }
+        })()
+    JS))->toBe(['sandbox' => '', 'marked' => true, 'subject' => true]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('lets a translator suggest a change in a line\'s row, form by form, see it there and withdraw it', function () {
+    $this->actingAs(User::factory()->translator()->create());
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'uk', 'q' => 'votes_count'], false), 1440, 900);
+
+    $page->click('[data-key="ui.voting.votes_count"] .rg-admin-translation-row__actions button:not(.rg-admin-site-text__looks-right)');
+    waitForScript($page, "document.querySelectorAll('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__editor textarea').length", 4);
+
+    // Three forms, each named, already holding the text the row shows; focus in the first.
+    expect($page->script("[...document.querySelectorAll('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__editor label span')].slice(0, 3).map((name) => name.textContent)"))->toBe(['1, 21, 31…', '2, 3, 4…', '0, 5, 6…'])
+        ->and($page->script('document.activeElement.value'))->toBe(':count голос');
+
+    $page->script("(() => { const field = document.querySelectorAll('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__editor textarea')[2]; field.value = ':count голосів!'; field.dispatchEvent(new Event('input')) })()");
+    $page->click('[data-key="ui.voting.votes_count"] .rg-admin-site-text__editor .rg-admin-button--primary');
+
+    waitForScript($page, "document.querySelector('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__mine-label')?.textContent", 'Your suggestion · waiting for an administrator');
+
+    // The form gone, focus is back on what opened it.
+    expect(SiteTextSuggestion::query()->sole()->proposed)->toBe(':count голос|:count голоси|:count голосів!')
+        ->and($page->script('document.activeElement.textContent.trim()'))->toBe('Suggest change: ui.voting.votes_count');
+
+    $page->click('[data-key="ui.voting.votes_count"] .rg-admin-site-text__mine button');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__mine') === null", true);
+
+    // Its Withdraw gone with it, focus goes on to the row's Suggest change.
+    expect(SiteTextSuggestion::query()->sole()->status->value)->toBe('withdrawn')
+        ->and($page->script('document.activeElement.textContent.trim()'))->toBe('Suggest change: ui.voting.votes_count');
 
     $page->assertNoJavaScriptErrors();
 });

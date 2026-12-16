@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\UserStatus;
 use App\Filament\Resources\Tags\Pages\ManageTags;
+use App\Filament\Resources\Tags\TagResource;
 use App\Models\ProjectSettings;
 use App\Models\Tag;
 use App\Models\User;
@@ -163,9 +165,15 @@ it('rejects duplicate slug when editing tag', function () {
 
 it('refuses a user who may not curate tags', function () {
     $tag = Tag::factory()->create();
-    $this->actingAs(User::factory()->moderator()->banned()->create());
+    $moderator = User::factory()->moderator()->create();
+    $this->actingAs($moderator);
+    $page = Livewire::test(ManageTags::class);
 
-    Livewire::test(ManageTags::class)->call('edit', $tag->id)->assertForbidden();
+    // Their standing taken away while the screen is open: the edit is refused, and so is the screen itself.
+    $moderator->update(['status' => UserStatus::Banned]);
+
+    $page->call('edit', $tag->id)->assertForbidden();
+    $this->get(TagResource::getUrl())->assertForbidden();
 });
 
 it('warns that links break only when the slug a save stores differs, a blank one made from the name again', function () {

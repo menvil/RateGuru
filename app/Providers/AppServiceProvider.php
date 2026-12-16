@@ -20,6 +20,7 @@ use App\Policies\ProjectSettingsPolicy;
 use App\Policies\PushNotificationPolicy;
 use App\Policies\StudioPlanPolicy;
 use App\Policies\TrafficSourcePolicy;
+use App\Policies\TranslationPolicy;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\SocialProvidersInUseQuery;
 use App\Rules\ContainsNoNullCharacter;
@@ -254,6 +255,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('moderate-content', [ModerationPolicy::class, 'moderateContent']);
         Gate::define('ban-user', [ModerationPolicy::class, 'banUser']);
         Gate::define('manage-project-settings', [ProjectSettingsPolicy::class, 'manage']);
+        Gate::define('translate-content', [TranslationPolicy::class, 'translate']);
         Gate::define('view-media-diagnostics', [MediaDiagnosticsPolicy::class, 'view']);
         Gate::define('manage-personas', [PersonaPolicy::class, 'manage']);
         Gate::define('manage-studio-plans', [StudioPlanPolicy::class, 'manage']);

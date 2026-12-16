@@ -61,6 +61,7 @@ use App\Enums\TrafficSpendOrigin;
 use App\Enums\VoteType;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Translations\CannotGenerateTranslationsException;
+use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Filament\Support\ReportPeriodMemory;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\ExecuteStudioActionJob;
@@ -192,6 +193,8 @@ use App\Support\TranslationEngine\Enums\TranslationDataClassification;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
 use App\Support\TranslationEngine\Exceptions\TranslationProviderException;
 use App\Support\Translations\Generation\ProjectTranslationGenerationPlan;
+use App\Support\Translations\SiteText;
+use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
 use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanImageAnalysisFactory;
@@ -9827,6 +9830,24 @@ function removeCatalogScratchDirectory(TestCase $test): void
     if (isset($test->catalogScratchDirectory)) {
         File::deleteDirectory($test->catalogScratchDirectory);
     }
+}
+
+/** Why an action on the site's own text refused — the reason it gave — or null when it did not. */
+function siteTextRefusal(Closure $attempt): ?string
+{
+    try {
+        $attempt();
+    } catch (CannotSuggestSiteTextChangeException $exception) {
+        return $exception->reason;
+    }
+
+    return null;
+}
+
+/** One line of the site's own text in one language, as the catalogs read it now; it has to be there. */
+function siteText(string $key, string $locale): SiteText
+{
+    return app(SiteTextCatalog::class)->find($key, $locale) ?? throw new RuntimeException("No site text [{$key}] in [{$locale}].");
 }
 
 /**

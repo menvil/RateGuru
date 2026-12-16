@@ -21,6 +21,28 @@ use App\Support\Translations\ProjectTranslationUnit;
  */
 final class TranslationSourceEditor
 {
+    /**
+     * Whether whoever is signed in may open that editor — asked of the
+     * editor's own page, so a link to it is offered only to whom it opens:
+     * an administrator, never a translator, who translates the English and
+     * never rewrites it.
+     */
+    public static function canOpen(ProjectTranslationUnit $unit): bool
+    {
+        return match ($unit->section) {
+            ProjectContentSection::ProjectSettings, ProjectContentSection::StaticPages => ProjectSettingsPage::canAccess(),
+            ProjectContentSection::Categories => ManageCategories::canAccess(),
+            ProjectContentSection::Tags => ManageTags::canAccess(),
+            ProjectContentSection::RatingGroups, ProjectContentSection::RatingOptions => RatingGroupResource::canAccess(),
+            ProjectContentSection::Games, ProjectContentSection::GameRounds, ProjectContentSection::GameRoundOptions,
+            ProjectContentSection::GameResultProfiles, ProjectContentSection::GameFlowSteps => GameResource::canAccess(),
+            ProjectContentSection::PushMessages => PushNotificationsPage::canAccess(),
+            ProjectContentSection::EngagementMedals => EngagementMedalPage::canAccess(),
+            ProjectContentSection::EngagementLevels => EngagementLevelsPage::canAccess(),
+            ProjectContentSection::EngagementCollections => EngagementMedalsPage::canAccess(),
+        };
+    }
+
     public static function url(ProjectTranslationUnit $unit): string
     {
         return match ($unit->section) {

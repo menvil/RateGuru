@@ -13,6 +13,7 @@ use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
+use App\Filament\Pages\SiteTextSuggestionsPage;
 use App\Filament\Pages\StudioActionQueue;
 use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
@@ -77,6 +78,7 @@ final class AdminShellNavigation
         EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',
+        SiteTextSuggestionsPage::class => 'clipboard-check',
         TranslationAiPage::class => 'bot',
         TranslationGlossaryPage::class => 'book-a',
         ProjectSettingsPage::class => 'settings-2',

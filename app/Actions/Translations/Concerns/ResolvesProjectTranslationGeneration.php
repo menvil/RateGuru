@@ -13,7 +13,7 @@ use Illuminate\Support\Str;
 
 /**
  * What every background generation operation checks first: the actor may
- * manage project settings; the language is installed and is not English;
+ * translate (TranslationPolicy); the language is installed and is not English;
  * and a batch named by the browser is this actor's batch for this language.
  *
  * A batch id is never authority on its own. One that has expired, never
@@ -26,7 +26,7 @@ trait ResolvesProjectTranslationGeneration
 {
     private function authorize(User $actor): void
     {
-        if (! Gate::forUser($actor)->allows('manage-project-settings')) {
+        if (! Gate::forUser($actor)->allows('translate-content')) {
             throw CannotGenerateTranslationsException::becauseUserIsNotAllowed();
         }
     }

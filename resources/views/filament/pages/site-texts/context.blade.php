@@ -84,6 +84,34 @@
             </template>
         </section>
 
+        <template x-if="context.mail">
+            <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-mail">
+                <div class="rg-admin-section-label">
+                    <h3 id="rg-admin-site-texts-context-mail" class="rg-admin-section-label__text">The email</h3>
+                </div>
+                <template x-if="! mail">
+                    <x-admin.ui.button size="sm" icon="mail" class="rg-admin-site-text__mail-load" x-bind:disabled="mailLoading" x-on:click="loadMail()">Preview the email</x-admin.ui.button>
+                </template>
+                <template x-if="mail">
+                    <div class="rg-admin-site-text__mail">
+                        <p class="rg-admin-site-text__mail-subject" tabindex="-1" id="rg-admin-site-texts-mail-subject"><span class="rg-admin-site-text__mail-label">Subject</span> <bdi x-bind:lang="context.targetCode" x-bind:dir="context.dir"><span x-text="mail.subject[0]"></span><mark class="rg-admin-site-text__mail-mark" x-show="mail.subject[1] !== ''" x-text="mail.subject[1]"></mark><span x-text="mail.subject[2]"></span></bdi></p>
+                        <p class="rg-admin-translation-context__explainer" x-show="mail.unmarked === 'unused'">This line is in no email shown here: it is kept for an error notice, or nothing reads it any more.</p>
+                        <p class="rg-admin-translation-context__explainer" x-show="mail.unmarked === 'missing'">This language lacks the line, so its readers get it in English; nothing is marked.</p>
+                        {{-- The email as its reader gets it, isolated from the panel: no scripts, and its links lead nowhere. --}}
+                        <iframe class="rg-admin-site-text__mail-frame" sandbox="" title="The email in the target language" x-bind:srcdoc="mail.html"></iframe>
+                        <p class="rg-admin-translation-context__explainer">Drawn by the code that sends it, for a sample reader<span x-show="mail.marked">. The marked text is this line</span>.</p>
+                    </div>
+                </template>
+            </section>
+        </template>
+
+        <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-review">
+            <div class="rg-admin-section-label">
+                <h3 id="rg-admin-site-texts-context-review" class="rg-admin-section-label__text">Review</h3>
+            </div>
+            <p class="rg-admin-translation-context__usage" x-text="context.review.note"></p>
+        </section>
+
         <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-constraints">
             <div class="rg-admin-section-label">
                 <h3 id="rg-admin-site-texts-context-constraints" class="rg-admin-section-label__text">Constraints</h3>
