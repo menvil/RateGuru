@@ -32,7 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // What service workers tell the site about pushes, the web manifest and robots.txt: no session, no cookie, no visit.
         then: function (): void {
             Route::group([], __DIR__.'/../routes/push.php');
-            Route::group([], __DIR__.'/../routes/manifest.php');
+            // Left out of the index anywhere but production, as every page is (SendRobotsTag), with no session either.
+            Route::middleware(SendRobotsTag::class)->group(__DIR__.'/../routes/manifest.php');
         },
     )
     ->withMiddleware(function (Middleware $middleware): void {

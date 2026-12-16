@@ -36,7 +36,8 @@ layouts, Filament and any response that is no page at all.
   decides this itself while it is drawn, through `Indexing::leaveOut()`.
 - **A post its author deleted after it was public** answers `410 Gone`, so
   search engines drop it at once. The `posts.show` route binds trashed posts
-  for this, `PostShow` refuses them, and no view of one is counted. A post
+  for this, `PostShow` refuses them, and the Gone page is no arrival: no
+  visit or view is counted for it. A post
   that is hidden, rejected or awaiting review, or deleted before it was ever
   public, still answers `404`, as before.
 
@@ -47,7 +48,8 @@ profiles it links to.
 
 `/robots.txt` is a route (`RobotsTxtController`), not a file, so it follows
 the environment. Like the web manifest, it sits outside the web middleware:
-a crawler gets no session, no cookie and no visit for it.
+a crawler gets no session, no cookie and no visit for it. Both still get the
+noindex header anywhere but production.
 
 - **Production** keeps crawlers only off addresses that are never pages:
   - shares on their way to a provider;

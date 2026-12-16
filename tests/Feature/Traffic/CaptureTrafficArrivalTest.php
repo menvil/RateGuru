@@ -557,12 +557,14 @@ it('fills whole an account credited to a click no browser has run, written witho
         ->credited_device->toBe(TrafficDevice::Mobile);
 });
 
-it('counts no view of a post its author deleted, whose page is Gone', function () {
+it('counts no visit and no view of a post its author deleted, whose page is Gone', function () {
     recordTraffic(site: true);
     $deleted = Post::factory()->authorDeleted()->create();
     $deleted->delete();
 
     $page = clickOn('/posts/'.$deleted->id)->assertStatus(410);
 
-    expect(printedArrival($page) ?? [])->not->toHaveKey('post');
+    // A page that is gone is no arrival at all: no token for its script to open a visit with.
+    expect(printedArrival($page))->toBeNull()
+        ->and((string) $page->getContent())->not->toContain('name="rg-arrival"');
 });

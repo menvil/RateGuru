@@ -15,7 +15,8 @@ use Illuminate\Http\Response;
 final class RobotsTxtController extends Controller
 {
     /** Never pages: each one does something, or leads away. */
-    public const array NEVER_FETCHED = ['/posts/*/share/', '/games/*/share/', '/push/', '/admin/'];
+    // The admin without a trailing slash: its root as well as every page under it.
+    public const array NEVER_FETCHED = ['/posts/*/share/', '/games/*/share/', '/push/', '/admin'];
 
     public function __invoke(): Response
     {

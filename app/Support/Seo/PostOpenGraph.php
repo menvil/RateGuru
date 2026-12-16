@@ -43,9 +43,12 @@ final class PostOpenGraph
     {
         $title = $this->title($post);
 
-        return trim(strip_tags((string) $post->description)) !== '' || $title === ''
-            ? $this->description($post)
-            : Str::limit(__('seo.post.description', ['title' => $title, 'site' => $this->siteName()]), 160, '');
+        if (PageMeta::description($post->description) !== null || $title === '') {
+            return $this->description($post);
+        }
+
+        // A title of several lines reads as one in a search result.
+        return (string) PageMeta::description(__('seo.post.description', ['title' => $title, 'site' => $this->siteName()]));
     }
 
     public function siteName(): string

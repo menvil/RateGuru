@@ -97,3 +97,10 @@ it('keeps a post\'s title, and tells a post without a description apart by its t
         ->and(pageDescription($html))->toBe('Sleepy fox — see and rate this post on Pawrank.')
         ->and(substr_count($html, '<meta name="description"'))->toBe(1);
 });
+
+it('reads a description of spaces alone as none, and a title of several lines as one', function () {
+    $post = Post::factory()->published()->create(['title' => "Sleepy\nfox", 'description' => "\u{00A0} \u{2003}"]);
+
+    expect(pageDescription((string) $this->get(route('posts.show', $post))->assertOk()->getContent()))
+        ->toBe('Sleepy fox — see and rate this post on Pawrank.');
+});

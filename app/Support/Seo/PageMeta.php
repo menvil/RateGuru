@@ -35,7 +35,8 @@ final class PageMeta
     /** One line of plain text, short enough for a search result; none for an empty one. */
     public static function description(?string $text): ?string
     {
-        $text = trim((string) preg_replace('/\s+/u', ' ', strip_tags((string) $text)));
+        // Every kind of space counts, a no-break space too: a text of spaces alone is none.
+        $text = trim((string) preg_replace('/[\s\p{Z}]+/u', ' ', strip_tags((string) $text)));
 
         return $text === '' ? null : Str::limit($text, self::DESCRIPTION_LENGTH, '');
     }
