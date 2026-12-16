@@ -1,0 +1,55 @@
+resources/views/livewire/games/play-game.blade.php
+  s_4b9dc6ab6b25d3::t_786dcdc96d9063 16
+tests/Feature/Seo/ShareMetaTest.php
+  s_4b9dc6ab6b25d3::t_8fe151f1304808 1-75
+resources/views/vendor/livewire/tailwind.blade.php
+  ai_agent 103-108,110,124-129,137-142,144
+tests/Browser/PostDrawerBrowserTest.php
+  s_4b9dc6ab6b25d3::t_b2af7450d3bbc6 447-460
+routes/manifest.php
+  s_4b9dc6ab6b25d3::t_6b1e18ad6e2432 4,21-26
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_5150b57a468e5a 20-27,30-32
+app/Queries/Seo/SitemapQuery.php
+  s_4b9dc6ab6b25d3::t_874d4b3159b499 1-29,31-35,37-50,52-56,58-87,89-97,99-107
+  s_4b9dc6ab6b25d3::t_7aa29eb490771c 30,36,51,57,88,98
+tests/Feature/Seo/RobotsTxtTest.php
+  s_4b9dc6ab6b25d3::t_8fe151f1304808 19-20,53
+resources/views/components/feed/post-card.blade.php
+  s_4b9dc6ab6b25d3::t_3f46810c872e29 79-86
+tests/Feature/Seo/SitemapTest.php
+  s_4b9dc6ab6b25d3::t_1ddfd50af3034f 1-108
+resources/views/layouts/partials/share-meta.blade.php
+  s_4b9dc6ab6b25d3::t_5150b57a468e5a 1-29
+app/Http/Controllers/Seo/SitemapController.php
+  s_4b9dc6ab6b25d3::t_7aa29eb490771c 1-19,21-135
+  s_4b9dc6ab6b25d3::t_e0c2d9c61797cf 20
+resources/views/livewire/posts/post-show.blade.php
+  s_4b9dc6ab6b25d3::t_786dcdc96d9063 3-4,8-11
+app/Support/Seo/SiteStructuredData.php
+  s_4b9dc6ab6b25d3::t_5150b57a468e5a 1-36
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_1d6cadb714c3e6 16462-16469
+app/Support/Seo/Canonical.php
+  s_4b9dc6ab6b25d3::t_af74f3ee0ed1c3 1-30
+app/Http/Controllers/Seo/RobotsTxtController.php
+  s_4b9dc6ab6b25d3::t_6b1e18ad6e2432 26-27,29
+resources/views/games/result.blade.php
+  s_4b9dc6ab6b25d3::t_971c7fb9040b81 15-16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "227b25572ce3e76f0d4f3fea5669847390204970",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
