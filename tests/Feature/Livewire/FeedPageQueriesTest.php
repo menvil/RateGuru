@@ -147,3 +147,15 @@ it('finds a question by its key exactly, not by a key that only compares equal',
     expect(app(RatingConfigurationManager::class)->activeGroupByKey('1'))->toBeNull()
         ->and(app(RatingConfigurationManager::class)->activeGroupByKey('01')?->key)->toBe('01');
 });
+
+it('reads the questions afresh where an answer is written, past the request\'s copy', function () {
+    $manager = app(RatingConfigurationManager::class);
+    $manager->activeGroups();
+
+    // Archived by an administrator in another request, after this one read the questions.
+    RatingOption::query()->whereHas('group', fn ($group) => $group->where('key', 'type'))->limit(1)->update(['archived_at' => now(), 'is_active' => false]);
+
+    expect($manager->activeGroups()->firstWhere('key', 'type')->options)->toHaveCount(3)
+        ->and($manager->freshActiveGroups()->firstWhere('key', 'type')->options)->toHaveCount(2)
+        ->and($manager->activeGroups()->firstWhere('key', 'type')->options)->toHaveCount(2);
+});

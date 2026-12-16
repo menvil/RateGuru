@@ -355,7 +355,7 @@ final class StudioVoteValidationRules
             $data->votes,
         )));
         $options = $optionIds !== [] ? RatingOption::query()->whereKey($optionIds)->get()->keyBy('id') : new Collection;
-        $active = $optionIds !== [] ? $this->ratingConfiguration->allActiveOptionIds() : [];
+        $active = $optionIds !== [] ? $this->ratingConfiguration->allActiveOptionIds($this->ratingConfiguration->freshActiveGroups()) : [];
         $problems = [];
         $targets = [];
         $resolved = [];

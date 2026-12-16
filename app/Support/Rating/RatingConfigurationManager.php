@@ -41,6 +41,21 @@ class RatingConfigurationManager
         return new Collection($this->active->all());
     }
 
+    /**
+     * The questions as they are now, read past the request's copy: what a
+     * write checks an answer against. An option archived since the page
+     * read them is refused, not saved. The rest of the request then reads
+     * this copy.
+     *
+     * @return Collection<int, RatingGroup>
+     */
+    public function freshActiveGroups(): Collection
+    {
+        $this->forget();
+
+        return $this->activeGroups();
+    }
+
     public function activeGroupByKey(string $key): ?RatingGroup
     {
         // Compared as the strings they are: a loose comparison would take "1" for "01".
