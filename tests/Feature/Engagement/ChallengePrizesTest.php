@@ -311,6 +311,10 @@ it('emails a prize’s code only to an address confirmed when it goes out, and o
 
     expect($notice->via($entry->user->fresh()))->toBe(['database']);
 
+    // Queued while it was confirmed, sent after it changed: the job reads the member anew and sends no email.
+    expect($notice->shouldSend($entry->user->fresh(), 'mail'))->toBeFalse()
+        ->and($notice->shouldSend($entry->user->fresh(), 'database'))->toBeTrue();
+
     // A later prize of the same account and challenge — its entry made anew after the first was wiped — is its own: the
     // first prize's email, sent late, never carries the later code.
     $entry->user->forceFill(['email_verified_at' => now()])->save();

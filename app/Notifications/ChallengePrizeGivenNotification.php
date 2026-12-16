@@ -50,6 +50,15 @@ final class ChallengePrizeGivenNotification extends Notification implements Shou
         return app(EngagementOnSite::class)->isOn() ? ['database', ...$mail] : $mail;
     }
 
+    /**
+     * Asked again as each queued channel is sent — the member read anew by the job then: the email goes only to an
+     * address still confirmed, so one changed between the prize given and the worker sending it gets no code.
+     */
+    public function shouldSend(object $notifiable, string $channel): bool
+    {
+        return $channel !== 'mail' || ($notifiable instanceof MustVerifyEmail && $notifiable->hasVerifiedEmail());
+    }
+
     /** @return array<string, mixed> */
     public function toArray(object $notifiable): array
     {
