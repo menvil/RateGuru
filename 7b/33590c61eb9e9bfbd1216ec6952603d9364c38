@@ -1,0 +1,66 @@
+infrastructure/runbooks/prepare-host.md
+  s_4b9dc6ab6b25d3::t_3a53ab9e8c1f30 274-281
+infrastructure/config/nginx-brotli.json
+  s_4b9dc6ab6b25d3::t_63a27cea5b8bf7 1-18
+infrastructure/runbooks/bootstrap-services.md
+  s_4b9dc6ab6b25d3::t_3a53ab9e8c1f30 46,301-302
+tests/Feature/Architecture/PrepareHostWorkflowsTest.php
+  s_4b9dc6ab6b25d3::t_cd9984cbff6443 215-290
+.gitignore
+  s_4b9dc6ab6b25d3::t_9ad2112693c112 123-127
+docs/architecture/performance.md
+  s_4b9dc6ab6b25d3::t_a0cd59576cb694 36-39
+  s_4b9dc6ab6b25d3::t_772681d015b28c 1-35,42-48
+  s_4b9dc6ab6b25d3::t_0ac2fee5508edc 40-41
+infrastructure/config/required-clis.txt
+  s_4b9dc6ab6b25d3::t_f35917a1335a5b 18
+tests/Feature/Architecture/InstallBootstrapServicesTest.php
+  s_4b9dc6ab6b25d3::t_13c14d96ea1045 1725
+  s_4b9dc6ab6b25d3::t_b3c635c270d392 1710-1713
+  s_4b9dc6ab6b25d3::t_ab8b83c13c88b3 270-272,1673-1674,1676,1694-1709,1714-1724,1726-1742
+infrastructure/scripts/install-nginx-brotli
+  s_4b9dc6ab6b25d3::t_605a81717e69d5 754
+  s_4b9dc6ab6b25d3::t_c3f03fb3e109cb 1-471,474-488,490-564,568-753,755-859
+tests/Feature/Architecture/VerifyInfrastructureTest.php
+  s_4b9dc6ab6b25d3::t_3c33767a9fb8a2 359
+  s_4b9dc6ab6b25d3::t_54b845029221ad 14-15,30,52-54,89-92,196,207,234,242,249,266,299,305-324,413,468,495,656,696,850,859,877
+infrastructure/scripts/install-bootstrap-services
+  s_4b9dc6ab6b25d3::t_ac7bc5fb706533 29-31,58-66,298-300,2175-2176,2272-2301,2607,3457-3470,3622-3634,3782,3833-3837
+infrastructure/scripts/verify-infrastructure
+  s_4b9dc6ab6b25d3::t_d5e2c6bf523ce4 31-35,126,366,484-503,765
+.github/actions/prepare-rateguru-host/action.yml
+  s_4b9dc6ab6b25d3::t_63e95b1603590a 437-439,442-443,448-462,467-478
+  s_4b9dc6ab6b25d3::t_99ebe53d34bf19 505-510
+  s_4b9dc6ab6b25d3::t_23a45862c7e824 463-466
+  s_4b9dc6ab6b25d3::t_ad1f01ecb1832c 440-441,444-447
+tests/Feature/Architecture/InstallNginxBrotliTest.php
+  s_4b9dc6ab6b25d3::t_e28de0915269b5 608
+  s_4b9dc6ab6b25d3::t_889dc7f70553da 1-607,609-616
+infrastructure/runbooks/bootstrap-host.md
+  s_4b9dc6ab6b25d3::t_b060a2f10a654f 1489-1490,1494
+  s_4b9dc6ab6b25d3::t_3a53ab9e8c1f30 1423-1488,1495-1507
+  s_4b9dc6ab6b25d3::t_b5508618919f0f 1491-1493
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_c45941e5accfb9 10907,11155,11220,12672,12707-12713,12975,13009
+.github/actions/prepare-rateguru-host/build-nginx-brotli
+  s_4b9dc6ab6b25d3::t_32f94e825666a1 1-214,217-459
+  s_4b9dc6ab6b25d3::t_51c0ec1045a56c 215-216
+infrastructure/runbooks/infrastructure-verification.md
+  s_4b9dc6ab6b25d3::t_3a53ab9e8c1f30 59,127,164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7b33590c61eb9e9bfbd1216ec6952603d9364c38",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
