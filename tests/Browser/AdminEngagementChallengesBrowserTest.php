@@ -40,10 +40,10 @@ it('saves a challenge’s task, counted in a member’s days in it, and its priz
 
     waitForScript($page, "document.querySelector('[data-condition-editor] .rg-admin-condition__summary')?.textContent.includes('during the challenge')");
     // Its tasks count the member's days in it: no period to choose.
-    expect($page->script("document.getElementById('rg-admin-condition-0-period') === null"))->toBeTrue()
+    expect($page->script("document.getElementById('rg-admin-condition-task-0-period') === null && document.getElementById('rg-admin-condition-task-0-signal') !== null"))->toBeTrue()
         ->and($page->script("document.body.textContent.includes('Up to 60 members can be in it at once for 40 prizes.')"))->toBeTrue();
 
-    $page->select('#rg-admin-condition-0-signal', 'game.completed');
+    $page->select('#rg-admin-condition-task-0-signal', 'game.completed');
     waitForScript($page, "Livewire.all().some((component) => component.\$wire.data?.tasks?.rows?.[0]?.signal === 'game.completed')");
     $page->script("Livewire.all().find((component) => component.\$wire.data?.overbooking !== undefined).\$wire.set('data.overbooking', 100)");
     waitForScript($page, "document.body.textContent.includes('Up to 80 members can be in it at once for 40 prizes.')");
