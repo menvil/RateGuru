@@ -1,0 +1,26 @@
+app/Notifications/ChallengePrizeGivenNotification.php
+  s_b888557d4d545d::t_ef024f0cd654ae 11,32-33,36-38,44-46,65
+app/Support/Translations/SiteTextMailPreview.php
+  s_b888557d4d545d::t_ef024f0cd654ae 133
+tests/Feature/Engagement/ChallengePrizesTest.php
+  s_b888557d4d545d::t_f9608e6ef7dd7e 271-283,286,288,294,297-298
+  s_b888557d4d545d::t_49362402432e0b 284-285,287,289-293,295-296
+app/Actions/Engagement/DecideChallengePrizeAction.php
+  s_b888557d4d545d::t_ef024f0cd654ae 70
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c4747050af833cc520a98f3537cf604e874f401c",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
