@@ -83,8 +83,11 @@ A language a row has no text for is sent in English (`PushMessage::textIn`).
   row before the release's `current` switches, and the release running then
   reads the rows as `PushKind`. A kind is therefore added in two releases:
   the first teaches every reader the kind, and the second ships its texts.
-  The kinds that shipped with web push itself, "overtaken" included, came
-  with their readers in one release.
+  "Live" means deployed anywhere — staging, whatever branch or commit it
+  runs, counts as much as production. The kinds that shipped with web push
+  itself, "overtaken" included, came with their readers in one release: when
+  "overtaken" was added, neither staging nor production had ever run a build
+  with web push in it, so no running reader could meet its row.
 
 ## Keys
 

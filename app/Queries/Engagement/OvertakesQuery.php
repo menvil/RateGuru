@@ -104,6 +104,18 @@ final class OvertakesQuery
             return null;
         }
 
+        // The member's score read by the same statement that counts the scores above it, so a score the board's
+        // recount moves in between can't give the push a place no snapshot of the board had. The passer at least
+        // is above a member they passed: nothing above — the member's row gone, or no one ahead any more — is a
+        // snapshot the pass no longer holds in.
+        $above = EngagementBoard::rankedScores($boardId, $period)->where('engagement_board_scores.score', '>', EngagementBoardScore::query()
+            ->from('engagement_board_scores', 'own')->select('own.score')
+            ->where('own.board_id', $boardId)->where('own.period', $period)->where('own.user_id', $userId))->count();
+
+        if ($above === 0) {
+            return null;
+        }
+
         $by = $members[$byUserId];
 
         return [
@@ -114,7 +126,7 @@ final class OvertakesQuery
             'by_user_id' => (int) $by->id,
             'by_username' => $by->username,
             'by_name' => (string) ($by->display_name ?: $by->name),
-            'place' => 1 + EngagementBoard::rankedScores($boardId, $period)->where('engagement_board_scores.score', '>', (int) $scores[$userId])->count(),
+            'place' => 1 + $above,
         ];
     }
 
