@@ -49,6 +49,7 @@ return [
         'done' => 'Uppsett. Þú finnur það meðal forritanna þinna.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Stigatöflur', 'description' => 'Þegar einhver fer fram úr þér á stigatöflu.'],
         'new_duel' => ['title' => 'Ný einvígi', 'description' => 'Þegar nýtt einvígi er komið í loftið.'],
         'rematch' => ['title' => 'Endureinvígi', 'description' => 'Þegar keppinautur sem þú tapaðir fyrir er tilbúinn í annað einvígi.'],
         'votes_waiting' => ['title' => 'Atkvæði bíða', 'description' => 'Þegar gestaatkvæðin þín bíða enn eftir að tengjast aðgangi.'],

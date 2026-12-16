@@ -10,6 +10,7 @@ use Carbon\CarbonImmutable;
  * daily push"): the first kind that is due for them, in the order of the
  * kinds' priority. Pure: the facts are given.
  *
+ * - Overtaken: a member someone passed on a leaderboard, not told yet.
  * - New duel: a campaign running that may tell them (the facts say so).
  * - Rematch: a fight lost the day before, its rival still there to beat.
  * - Votes waiting: a guest's votes still wait for an account, the newest a
@@ -29,7 +30,7 @@ final class DailyPushChooser
 
     /**
      * @param  list<PushKind>  $offered  the kinds switched on, that some device of the person still wants
-     * @param  array{newDuel?: bool, rematch?: bool, newestWaitingVote: ?CarbonImmutable, lastVotesWaiting: ?CarbonImmutable, lastSeen: ?CarbonImmutable, comeBacksSinceSeen: int, lastComeBack: ?CarbonImmutable}  $facts
+     * @param  array{overtaken?: bool, newDuel?: bool, rematch?: bool, newestWaitingVote: ?CarbonImmutable, lastVotesWaiting: ?CarbonImmutable, lastSeen: ?CarbonImmutable, comeBacksSinceSeen: int, lastComeBack: ?CarbonImmutable}  $facts
      */
     public static function choose(array $offered, array $facts, CarbonImmutable $now): ?PushKind
     {
@@ -42,10 +43,11 @@ final class DailyPushChooser
         return null;
     }
 
-    /** @param  array{newDuel?: bool, rematch?: bool, newestWaitingVote: ?CarbonImmutable, lastVotesWaiting: ?CarbonImmutable, lastSeen: ?CarbonImmutable, comeBacksSinceSeen: int, lastComeBack: ?CarbonImmutable}  $facts */
+    /** @param  array{overtaken?: bool, newDuel?: bool, rematch?: bool, newestWaitingVote: ?CarbonImmutable, lastVotesWaiting: ?CarbonImmutable, lastSeen: ?CarbonImmutable, comeBacksSinceSeen: int, lastComeBack: ?CarbonImmutable}  $facts */
     private static function due(PushKind $kind, array $facts, CarbonImmutable $now): bool
     {
         return match ($kind) {
+            PushKind::Overtaken => $facts['overtaken'] ?? false,
             PushKind::NewDuel => $facts['newDuel'] ?? false,
             PushKind::Rematch => $facts['rematch'] ?? false,
             PushKind::VotesWaiting => $facts['newestWaitingVote'] !== null

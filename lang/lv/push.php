@@ -49,6 +49,7 @@ return [
         'done' => 'Lietotne instalēta. Atradīsi to starp savām lietotnēm.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Līderu tabulas', 'description' => 'Kad kāds tevi apsteidz līderu tabulā.'],
         'new_duel' => ['title' => 'Jauni dueļi', 'description' => 'Kad pieejams jauns duelis.'],
         'rematch' => ['title' => 'Revanši', 'description' => 'Kad sāncensis, kuram zaudēji, ir gatavs revanšam.'],
         'votes_waiting' => ['title' => 'Balsojumi gaida', 'description' => 'Kad tavi kā viesa veiktie balsojumi vēl gaida, līdz piesaistīsi tos kontam.'],

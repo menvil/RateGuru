@@ -870,7 +870,9 @@ final class ProjectTranslationCatalog
     private function pushMessageUnits(PushMessage $message): array
     {
         $kind = $message->kind->label();
-        $fill = ' Words in braces are filled when it is sent: {game} the game’s title, {rival} the rival’s name, {score} the last fight’s score.';
+        $fill = $message->kind === PushKind::Overtaken
+            ? ' Words in braces are filled when it is sent: {rival} the member who passed them, {board} the leaderboard’s name, {place} their place on it now.'
+            : ' Words in braces are filled when it is sent: {game} the game’s title, {rival} the rival’s name, {score} the last fight’s score.';
 
         return [
             $this->unit(ProjectContentSection::PushMessages, "push_messages:{$message->id}:title", $message->id, null, $message->kind->value, $kind, 'title', $message->title, $message->title_translations, "The title of the “{$kind}” push, in bold on the lock screen and in the notification shade. Short: phones cut it.".$fill),

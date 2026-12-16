@@ -49,6 +49,7 @@ return [
         'done' => 'Instalat. Îl găsești printre aplicațiile tale.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Clasamente', 'description' => 'Când cineva te depășește într-un clasament.'],
         'new_duel' => ['title' => 'Dueluri noi', 'description' => 'Când apare un duel nou.'],
         'rematch' => ['title' => 'Revanșe', 'description' => 'Când un rival care te-a învins e gata de revanșă.'],
         'votes_waiting' => ['title' => 'Voturi în așteptare', 'description' => 'Când voturile date ca invitat încă așteaptă să fie asociate unui cont.'],

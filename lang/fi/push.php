@@ -49,6 +49,7 @@ return [
         'done' => 'Asennettu. Löydät sen sovellustesi joukosta.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Tulostaulut', 'description' => 'Kun joku ohittaa sinut tulostaululla.'],
         'new_duel' => ['title' => 'Uusia kaksintaisteluja', 'description' => 'Kun uusi kaksintaistelu on pelattavissa.'],
         'rematch' => ['title' => 'Uusintaottelut', 'description' => 'Kun vastustaja, jolle hävisit, on valmis uusintaotteluun.'],
         'votes_waiting' => ['title' => 'Ääniä odottamassa', 'description' => 'Kun vierastilassa antamasi äänet odottavat vielä tiliä.'],

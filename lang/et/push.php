@@ -49,6 +49,7 @@ return [
         'done' => 'Paigaldatud. Leiad selle oma rakenduste seast.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Edetabelid', 'description' => 'Kui keegi möödub sinust edetabelis.'],
         'new_duel' => ['title' => 'Uued duellid', 'description' => 'Kui uus duell on saadaval.'],
         'rematch' => ['title' => 'Kordusduellid', 'description' => 'Kui rivaal, kellele kaotasid, on kordusduelliks valmis.'],
         'votes_waiting' => ['title' => 'Ootel hääled', 'description' => 'Kui sinu külalisena antud hääled ootavad endiselt kontoga sidumist.'],
