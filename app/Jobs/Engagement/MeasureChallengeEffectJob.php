@@ -28,7 +28,8 @@ final class MeasureChallengeEffectJob implements ShouldBeUnique, ShouldQueue
 
     private const string KEY = 'engagement.challenge_effect.';
 
-    public int $timeout = 120;
+    /** Inside the Redis queue's retry window, like every class the application queues: two counts of the challenge's members. */
+    public int $timeout = 80;
 
     public int $uniqueFor = self::STANDS_FOR;
 
