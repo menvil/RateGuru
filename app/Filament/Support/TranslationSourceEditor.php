@@ -2,9 +2,12 @@
 
 namespace App\Filament\Support;
 
+use App\Filament\Pages\EngagementBoardPage;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\EngagementQuestPage;
+use App\Filament\Pages\EngagementTitlePage;
 use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
@@ -40,6 +43,9 @@ final class TranslationSourceEditor
             ProjectContentSection::EngagementMedals => EngagementMedalPage::canAccess(),
             ProjectContentSection::EngagementLevels => EngagementLevelsPage::canAccess(),
             ProjectContentSection::EngagementCollections => EngagementMedalsPage::canAccess(),
+            ProjectContentSection::EngagementQuests => EngagementQuestPage::canAccess(),
+            ProjectContentSection::EngagementBoards => EngagementBoardPage::canAccess(),
+            ProjectContentSection::EngagementTitles => EngagementTitlePage::canAccess(),
         };
     }
 
@@ -68,6 +74,10 @@ final class TranslationSourceEditor
             ProjectContentSection::EngagementLevels => EngagementLevelsPage::getUrl(['tab' => 'levels']),
             // A collection's name opens on Medals, where the collections are edited.
             ProjectContentSection::EngagementCollections => EngagementMedalsPage::getUrl(),
+            // A quest's name opens on its page — by its id, which never changes.
+            ProjectContentSection::EngagementQuests => EngagementQuestPage::getUrl(['quest' => $unit->recordId]),
+            ProjectContentSection::EngagementBoards => EngagementBoardPage::getUrl(['board' => $unit->recordId]),
+            ProjectContentSection::EngagementTitles => EngagementTitlePage::getUrl(['title' => $unit->recordId]),
         };
     }
 }

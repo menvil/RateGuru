@@ -344,7 +344,7 @@ happens after, unless an administrator takes it back by hand.
   as drafts, for an administrator to read and switch on. The ones that need leaderboards, quests or referrals come
   with those.
 - **Editing** (`SaveEngagementMedalAction`, from Engagement → Medals): a medal members have keeps its key and how it
-  is given. Every save of an active one gives it from history in the background, so a save that changed nothing asks
+  is given, and so does one a title, a quest or a leaderboard gives by its key, before anyone has it. Every save of an active one gives it from history in the background, so a save that changed nothing asks
   again where asking failed before — a save whose run the cache could not keep stays saved and says to save again,
   no run sent and none taken as under way; nobody loses a medal. One whose condition reads a signal not recorded yet
   stays a draft.
@@ -353,6 +353,140 @@ happens after, unless an administrator takes it back by hand.
   deleted account. Taken back, its fact goes and its XP with it, and its condition never gives it again.
 - An account deleted, never confirmed, or taken back by the owner of its address from whoever created it loses
   what it gathered for Engagement — facts, XP and level, medals (`ForgetAccountEngagementAction`).
+
+## Quests
+
+A quest asks a member to do something specific, offered in advance, for a reward.
+
+- **Kinds and schedule** (`engagement_quests.kind`): **daily** on the weekdays chosen, **weekly** each week from
+  Monday, **seasonal** every day between two dates — all by the member's own days — and **personal**, offered to a
+  member once its audience (a condition; none for everyone) matches them, and once only.
+- **Tasks** are a condition in the format medals use, every row to be done — at least once or more, never "at
+  most" or none — no row of what must not be; each row a
+  signal a member can be asked to do (`QuestTasks::SIGNALS`), counted over the quest's day, week or season — a
+  personal quest's rows each over their own period. Members read each task from `engagement.quest_tasks.*`, its
+  threshold beside it as progress, never in the words.
+- **Rewards** (`QuestRewards`): XP, a medal given once or each week or month (never one in tiers; switched on and
+  not hidden when chosen, and given only while it is switched on — the medal a quest gives already stays on its
+  saves, whatever became of it), streak freezes up to the most a member holds — each kind once.
+- **Offers** (`engagement_quest_offers`): a quest offered to a member for a period — the day, the week's Monday, the
+  season's first day, `once` — and when they completed it. A personal quest is offered when its audience matches as
+  the member's facts are evaluated, or when it is shown to them on their journey, and stays offered: doing its tasks
+  may well change who matches ("Try the games" is for members who have played none). A member who did a personal
+  quest's tasks before it was ever offered to them — its audience no longer matching by then — is not offered it:
+  it is there to steer a member to what they have not done.
+- **Completing** (`CompleteQuestsAction`, in `EvaluateEngagementJob` after XP and medals): each active quest of the
+  member's period whose tasks are met is completed once — the offer's `completed_at` set under a guard, the member
+  held — with a `quest.completed` fact carrying the quest's XP (its own uncapped XP group, `from_value`), written in
+  the completion's transaction, the medal and the freezes, and a notice in the bell (`QuestCompletedNotification`)
+  while members see Engagement. The member's day just over is judged too for half an hour past their midnight
+  (`LATE_MINUTES`), so a fact of its last moments looked at late completes its quest. A fact of a signal an active
+  quest reads queues the evaluation. A quest's key is short enough for its facts to name it.
+- **A quest members were offered** — active or archived — keeps its kind, schedule, audience, tasks and reward; its
+  name changes, and its status between active and archived, never back to a draft. Duplicate copies it into a new draft to change the rest.
+- **On the journey** (`SiteQuests`): today's, this week's, the season's and the member's own quests, each with its
+  name in their language, its reward, each task's progress, and how long until new ones (their own midnight or
+  Monday) or until a season ends, in their language (Carbon's; Montenegrin as `sr_Latn_ME`).
+- Quest names are translated in Translation Center (Quests) while members see Engagement, active quests only.
+- Four starter quests come as drafts: Daily set, Weekly set, Try the games, Confirm your email.
+- Deleting an account deletes its offers.
+
+## Leaderboards
+
+A board (`engagement_boards`) ranks members by one measure over a period.
+
+- **Measures** (`BoardScoreQuery`): a game's points (the `game.points` facts' values), a game's accuracy — the share
+  of `round.answered` facts that came out right, in hundredths of a percent, once a member answered the board's least
+  number of rounds — or XP (their XP entries, by their facts' time); of one game, or the whole site.
+- **Periods are UTC days**, the same for everyone on a board: a week from Monday (`2026-w50`), a month (`2026-12`), a
+  season between two dates (named by its first day), or all time, which never closes
+  (`EngagementBoard::currentPeriod()`, `bounds()`).
+- **Who**: members of the board's countries (`signup_country`, else `visit_country`; none for every country), and the
+  Personas filling it (below). A board ranks — places at a close, shows on its page, names in the overtaken push — by
+  one rule (`EngagementBoard::ranked()`): active members and Personas with a handle; a member sanctioned since is not
+  named as a past winner.
+- **Scores** (`engagement_board_scores`) are read again as a member's facts are evaluated
+  (`UpdateBoardScoresAction`, in `EvaluateEngagementJob` after quests) — an active member's, where something the board
+  counts came since the score was kept, read under the row's lock so two runs keep the later count — for the running
+  period and, until it closes (two hours at most), the one just over, so a fact of its last moments still counts. A
+  member no longer of a board's countries holds no score on it. A guest's facts claimed are dated as written then. A
+  fact of a signal an active board reads queues the evaluation. A place is one more than the active members' scores
+  above it.
+- **Overtakes** (`engagement_board_overtakes`): when a score rises on the running period, every member whose score
+  was at or above the old one and below the new is recorded as passed by them — the nearest 1,000 at most, a pair
+  once a day; a member's place in the push is counted in the database, never the board read whole. The
+  "overtaken" push reads them through `OvertakesQuery::since()`: on active boards' running periods, by someone still
+  ahead, between active members only, with the member's place now and the board's address once it has a page.
+- **Closing** (`engagement:boards`, hourly, `CloseBoardsAction`): a period of an active board is closed half an hour
+  past its end, once — its record kept (`engagement_board_periods`, with how many members it placed), active members'
+  places fixed (`engagement_board_places`, written a few hundred at a time), ties sharing a place (1, 2, 2, 4), its
+  scores let go. An archived board closes nothing more: what it had not closed is let go. A board's key is short
+  enough for its facts to name it. Then the first 100 places are told
+  as facts dated at the period's last moment: `board.placed` (its value the place, filtered by board) and `board.top`
+  for each of 1st, top 3, top 10 and top 100 a place is within (filtered by board and top) — what medals' conditions
+  count; and the board's awards give places 1 to N a medal (given once, or each week or month — the period's own, by
+  its UTC days). Each fact and medal is written once, and a period is marked told (`told_at`) when all were, so a run
+  that stopped part of the way is taken up again; a board that fails is reported and the others still close.
+  Overtakes of a period are let go 7 days after it closed, and on a running period — all time, a long season — after
+  14 days.
+- **On the site** (`SiteBoards`, while members see Engagement): `/boards` (`boards.index`) lists the boards running
+  now — the game, the period and how long it has left, how many play, the viewer's place — and `/boards/{key}`
+  (`boards.show`) a board's first 50 places, active members and the Personas filling it, ties sharing a place, the
+  viewer's own row marked or their place under the list, and the winners of the six periods closed before. My Guru
+  Journey links to the list.
+  Board names are translated in Translation Center (Leaderboards) while members see Engagement, active boards only.
+- **A board switched on** keeps what its scores are made of — its game, measure, least rounds, period and countries —
+  and moves only between active and archived; its name and awards change. Duplicate copies it into a new draft.
+- **Personas fill a board** until as many members play a period as its `personas_until` (50 for a new board; 0 never),
+  so a period starts full of them and members push them down (`FillBoardsWithPersonasAction`, hourly in
+  `engagement:boards` before periods close). A board of countries is filled too: Personas have none.
+  - Their scores come from their Duel targets (`PersonaBoardScores`). A Persona on a rung of a live game's Duel ladder
+    plays that game as well as it matched on its rung's set — 7 of 10, 70 % of every game.
+  - It has one game played as a period starts, and plays on at the pace of its habits: five games a week for a regular
+    one, two for an occasional one, its games falling on its own days of each period. They are counted from when its
+    game went live, where that is later.
+  - Points are its games so far, each its share of the game's best score. Accuracy is its right answers among all the
+    rounds it played, as a member's is, once its games answered the least rounds. XP is what the rules give its
+    finished games, the first in full and the rest a replay's share. A board of every game counts the average of its
+    games.
+  - Their scores sit with the members', marked as theirs (`engagement_board_scores.persona`), and
+    `EngagementBoard::ranked()` takes Personas too. So a member's place counts the Personas above, on the page, at a
+    close and in the overtaken push.
+  - A close places them, and a Persona can be a period's winner, but no fact, medal or title is ever theirs. A period's
+    record counts members only, and a member passing one records nothing.
+  - The period just over keeps their scores as they stood at its end, from the first hour's run after it. An account no
+    longer a Persona's leaves the boards it filled at the next run.
+- Deleting an account deletes its scores, places and overtakes, either side.
+
+## Titles
+
+A title is status, not points — no XP, no money — a word by a member's nickname (`engagement_titles`).
+
+- **Unlocked by** (`unlock`): a medal, or a tier of one or higher; reaching a site level; or a place on a leaderboard
+  at a close, that place or better. A medal's and a level's are given as a member's facts are evaluated
+  (`GiveTitlesAction`, in `EvaluateEngagementJob` after quests); a place's when the board's period is told
+  (`CloseBoardsAction`).
+- **Kept or held** (`kind`): kept once unlocked, or held by one at a time — only a place unlocks such a title — which
+  passes to the next period's winners: whoever held it and is not among them loses it (`lost_at`) and it leaves their
+  name. Unlocked again, a lost title is held again. Members only: a Persona filling a board holds its place, never a
+  title, and a holder title no member won that period stays with whoever held it. Archived, a holder title is held by
+  nobody, so switched on again it goes to the next winners.
+- **Holders** (`engagement_title_holders`) and the one a member **chose to show** (`users.shown_title_id`,
+  `ChooseTitleAction`, on My Guru Journey: one they hold, active, or none). It is drawn beside their level wherever a
+  name carries one (`x-user.level`), read with it (`Post`/`Comment::scopeWithAuthorLevels()`, the board's standings);
+  an archived title is shown by nobody.
+- A title unlocked is told in the bell (`TitleUnlockedNotification`) while members see Engagement — given with the
+  member held as they are now, so an account deleted meanwhile gets none. A medal taken back takes back the titles it
+  unlocked, where the member no longer has it at their tier. A medal a title, a quest or a leaderboard names keeps its
+  key; a place's title needs a board whose periods close, not archived. Titles that cannot be given at a close are
+  reported, and the period is told all the same.
+- Titles are creative names in Translation Center (Titles): AI offers three versions; active titles only, while
+  members see Engagement.
+- A title switched on keeps what unlocks it and its kind — never checked again, so a medal archived since does not stop
+  it being renamed or archived — and its name and status change. Switched on, a medal's or a level's title is given at
+  once, without a word each, to the members who already meet it (`toThoseWhoMeet()`). A holder title follows the latest
+  period closed: an earlier one told late gives its places, not the title. Deleting an account deletes its titles and
+  the one it showed.
 
 ## Names and plural forms
 

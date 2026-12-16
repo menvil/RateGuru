@@ -388,16 +388,7 @@ it('refuses an administrator demoted meanwhile at the collection and medal actio
     $special = EngagementCollection::query()->where('key', 'special')->sole();
     $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
     $data = ['name' => 'Renamed', 'key' => 'game-on', 'description' => null, 'collection' => 'welcome', 'type' => 'once', 'repeat' => null, 'xp' => 15, 'hidden' => false, 'from' => null, 'to' => null, 'status' => 'draft', 'condition' => $medal->condition, 'tiers' => []];
-    // Refused because they may not, not for another reason a change can be refused.
-    $notAllowed = function (callable $call): bool {
-        try {
-            $call();
-        } catch (CannotManageEngagementException $exception) {
-            return $exception->isNotAllowed();
-        }
-
-        return false;
-    };
+    $notAllowed = refusedEngagementChangeAsNotAllowed(...);
     $collections = app(ManageCollectionsAction::class);
     $order = EngagementCollection::query()->orderBy('position')->pluck('key')->all();
 

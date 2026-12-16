@@ -6,8 +6,10 @@ use App\Enums\EngagementFilter;
 use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
 use App\Jobs\Engagement\EvaluateEngagementJob;
+use App\Models\EngagementBoard;
 use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
+use App\Models\EngagementQuest;
 use App\Models\EngagementXpRule;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
@@ -128,7 +130,7 @@ final class RecordEngagementFactAction
         $written = EngagementFact::query()->insertOrIgnore(self::row($owner, $userId, $signal, $subject, $at, $localDay, $value, $filters)) === 1;
 
         // A member's new fact worth XP, or read by a medal, is looked at for them, once what wrote it commits.
-        if ($written && $userId !== null && (in_array($signal->value, EngagementXpRule::signals(), true) || in_array($signal->value, EngagementMedal::signals(), true))) {
+        if ($written && $userId !== null && (in_array($signal->value, EngagementXpRule::signals(), true) || in_array($signal->value, EngagementMedal::signals(), true) || in_array($signal->value, EngagementQuest::signals(), true) || in_array($signal->value, EngagementBoard::signals(), true))) {
             EvaluateEngagementJob::dispatch($userId)->afterCommit();
         }
 

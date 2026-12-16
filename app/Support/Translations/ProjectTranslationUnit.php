@@ -61,7 +61,7 @@ final readonly class ProjectTranslationUnit
     }
 
     /**
-     * Whether it is a creative name — a medal's, a level's, a collection's — rather than a text: a translation of it
+     * Whether it is a creative name — a medal's, a level's, a collection's, a title's — rather than a text: a translation of it
      * is the name a native speaker would give the thing, so AI offers it in a few versions to choose from
      * (ProjectTranslationRequestFactory::makeVariants()).
      */
@@ -71,6 +71,7 @@ final readonly class ProjectTranslationUnit
             ProjectContentSection::EngagementMedals,
             ProjectContentSection::EngagementLevels,
             ProjectContentSection::EngagementCollections,
+            ProjectContentSection::EngagementTitles,
         ], true);
     }
 

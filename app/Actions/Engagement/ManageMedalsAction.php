@@ -142,6 +142,9 @@ final class ManageMedalsAction
 
             $this->forgetNotices($current);
 
+            // A title the medal unlocked goes with it where the member no longer has it at its tier.
+            app(GiveTitlesAction::class)->takeBackFor((int) $current->user_id, $current->medal, CarbonImmutable::now());
+
             EvaluateEngagementJob::dispatch((int) $current->user_id)->afterCommit();
         });
     }

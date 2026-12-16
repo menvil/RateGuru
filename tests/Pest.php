@@ -59,6 +59,7 @@ use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficSpendOrigin;
 use App\Enums\VoteType;
+use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Translations\CannotGenerateTranslationsException;
 use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
@@ -17213,6 +17214,21 @@ function engagementSignalsOf(User|string $owner): array
 
     return EngagementFact::query()->where('owner', $key)->pluck('signal')
         ->map(fn (EngagementSignal $signal): string => $signal->value)->unique()->sort()->values()->all();
+}
+
+/**
+ * Whether an Engagement change was refused because whoever asked may not make
+ * it — not for another reason a change can be refused.
+ */
+function refusedEngagementChangeAsNotAllowed(callable $change): bool
+{
+    try {
+        $change();
+    } catch (CannotManageEngagementException $exception) {
+        return $exception->isNotAllowed();
+    }
+
+    return false;
 }
 
 /** A member's Engagement fact, written at once as a job or a test writes one (RecordEngagementFactAction::forMember()). */

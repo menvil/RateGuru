@@ -30,7 +30,7 @@
         @enderror
 
         @if (! $data['by_hand'] || $tiers)
-            <livewire:admin.engagement-condition-editor wire:model="data.condition" :tiers="$tiers" :key="'condition-'.$medalId" />
+            <livewire:admin.engagement-condition-editor wire:model="data.condition" :tiers="$tiers" :tasks="false" :period="null" :key="'condition-'.$medalId" />
         @endif
     </div>
 </x-admin.ui.card>

@@ -2,30 +2,50 @@
 
 namespace App\Livewire\Account;
 
+use App\Actions\Engagement\ChooseTitleAction;
 use App\Enums\EngagementSignal;
 use App\Models\EngagementFact;
 use App\Models\EngagementStreak;
+use App\Models\EngagementTitleHolder;
 use App\Models\User;
 use App\Support\Engagement\EngagementDay;
 use App\Support\Engagement\EngagementOnSite;
 use App\Support\Engagement\SiteLevels;
 use App\Support\Engagement\SiteMedals;
+use App\Support\Engagement\SiteQuests;
 use App\Support\Engagement\StreakSettings;
 use App\Support\Engagement\StreakTracker;
+use App\Support\Translations\TranslatableField;
 use App\Support\View\AppLayoutData;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use InvalidArgumentException;
 use Livewire\Component;
 
 /**
  * My Guru Journey (docs/architecture/engagement.md, "On the site"): the
  * member's own level and XP, how far they are towards the next level, their
- * active days and the games they have played, and the medals they are
- * closest to. Theirs alone; there only while
+ * active days and the games they have played, the medals they are closest
+ * to, their quests and streak, and the titles they hold — one to show by their
+ * name. Theirs alone; there only while
  * Engagement is on the site.
  */
 final class GuruJourneyPage extends Component
 {
+    /** The title the member shows by their nickname: one they hold, or none (ChooseTitleAction). */
+    public function chooseTitle(mixed $title = null): void
+    {
+        $user = auth()->user();
+        // A member's, while members see Engagement: a tab left open after it was switched off changes nothing.
+        abort_unless($user instanceof User && app(EngagementOnSite::class)->isForMember($user), 403);
+
+        try {
+            app(ChooseTitleAction::class)->handle($user, is_numeric($title) ? (int) $title : null);
+        } catch (InvalidArgumentException) {
+            return;
+        }
+    }
+
     public function render(SiteLevels $levels, EngagementOnSite $onSite): View
     {
         // Every request, not only the first: an open page stops once Engagement is switched off.
@@ -42,6 +62,11 @@ final class GuruJourneyPage extends Component
             'gamesPlayed' => $count(EngagementSignal::GameCompleted),
             'next' => app(SiteMedals::class)->nextFor($user, CarbonImmutable::now()),
             'streak' => $streak,
+            'quests' => app(SiteQuests::class)->for($user, CarbonImmutable::now()),
+            // The titles they hold, to choose the one shown by their name.
+            'titles' => EngagementTitleHolder::query()->held()->where('user_id', $user->id)->with('title')->orderBy('unlocked_at')->get()
+                ->map(fn (EngagementTitleHolder $held): array => ['id' => (int) $held->title_id, 'name' => TranslatableField::resolve($held->title->name_translations, $held->title->name)])->all(),
+            'shownTitle' => $user->shown_title_id,
             // Both read on one day of the member's: never a midnight between them.
             'streakDays' => StreakTracker::standing($streak, $today),
             'streakFreezes' => StreakTracker::freezesLeft($streak, $today),

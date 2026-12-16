@@ -103,6 +103,10 @@ Schedule::command('engagement:tell-medal-summaries')->everyTenMinutes()->without
 Schedule::command('engagement:streaks --freezes')->dailyAt('00:05')->withoutOverlapping(60);
 Schedule::command('engagement:streaks')->everyFifteenMinutes()->withoutOverlapping(15);
 
+// Leaderboards (docs/architecture/engagement.md, "Leaderboards"): the periods over closed every hour — a week's on
+// Monday's first hour, UTC.
+Schedule::command('engagement:boards')->hourlyAt(5)->withoutOverlapping(60);
+
 // What the tracker recorded (docs/architecture/traffic.md, "Retention"):
 // visits after traffic.retention_days.visits (400) with their conversions,
 // click details and postbacks after 90, spend figures and the block log after
