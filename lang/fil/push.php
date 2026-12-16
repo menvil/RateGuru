@@ -49,6 +49,7 @@ return [
         'done' => 'Naka-install na. Makikita mo ito kasama ng iba mong app.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Mga leaderboard', 'description' => 'Kapag may lumampas sa iyo sa isang leaderboard.'],
         'new_duel' => ['title' => 'Mga bagong duel', 'description' => 'Kapag may bagong duel.'],
         'rematch' => ['title' => 'Mga rematch', 'description' => 'Kapag handa nang makipag-rematch ang karibal na tumalo sa iyo.'],
         'votes_waiting' => ['title' => 'Mga botong naghihintay', 'description' => 'Kapag hindi pa naiuugnay sa account ang mga boto mo bilang guest.'],

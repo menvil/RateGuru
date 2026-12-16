@@ -10,6 +10,7 @@ use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\User;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Privacy\MeasurementChoice;
 use App\Support\Push\PushServiceHosts;
@@ -105,6 +106,8 @@ final class NotificationSettingsPage extends Component
                 ->sortBy(fn (PushMessage $message): int => (int) array_search($message->kind, PushKind::messages(), true))
                 ->map(fn (PushMessage $message): PushKind => $message->kind)
                 ->filter(fn (PushKind $kind): bool => in_array($kind, PushKind::messages(), true))
+                // Leaderboards rank members while Engagement is on the site: a guest, or anyone while it is off, has none.
+                ->reject(fn (PushKind $kind): bool => $kind === PushKind::Overtaken && ! app(EngagementOnSite::class)->isForMember($user))
                 ->values()->all(),
             'resting' => $subscription?->paused_until !== null && $subscription->paused_until->isAfter(CarbonImmutable::now()),
             'guest' => $user === null,

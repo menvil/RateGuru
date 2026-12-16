@@ -49,6 +49,7 @@ return [
         'done' => 'Installiert. Du findest die App unter deinen Apps.',
     ],
     'kinds' => [
+        'overtaken' => ['title' => 'Bestenlisten', 'description' => 'Wenn dich jemand in einer Bestenliste überholt.'],
         'new_duel' => ['title' => 'Neue Duelle', 'description' => 'Wenn ein neues Duell verfügbar ist.'],
         'rematch' => ['title' => 'Revanchen', 'description' => 'Wenn ein Gegner, gegen den du verloren hast, zur Revanche bereit ist.'],
         'votes_waiting' => ['title' => 'Ausstehende Stimmen', 'description' => 'Wenn deine als Gast abgegebenen Stimmen noch nicht mit einem Konto verknüpft sind.'],

@@ -12,6 +12,7 @@ namespace App\Enums;
 enum PushKind: string
 {
     case Test = 'test';
+    case Overtaken = 'overtaken';
     case NewDuel = 'new_duel';
     case Rematch = 'rematch';
     case VotesWaiting = 'votes_waiting';
@@ -22,6 +23,7 @@ enum PushKind: string
     {
         return match ($this) {
             self::Test => 'Test',
+            self::Overtaken => 'Overtaken',
             self::NewDuel => 'New duel',
             self::Rematch => 'Rematch',
             self::VotesWaiting => 'Votes waiting',
@@ -35,6 +37,7 @@ enum PushKind: string
     {
         return match ($this) {
             self::Test => 'Sent by an administrator to their own devices.',
+            self::Overtaken => 'To a member someone passed on a leaderboard since their last evening, while Engagement is on.',
             self::NewDuel => 'When you publish a new duel and tell players about it.',
             self::Rematch => 'The day after a lost fight, while the rival has rematches left.',
             self::VotesWaiting => 'To a guest whose votes still wait for an account, a day after the last one.',
@@ -63,6 +66,6 @@ enum PushKind: string
      */
     public static function messages(): array
     {
-        return [self::NewDuel, self::Rematch, self::VotesWaiting, self::ComeBack, self::TopOfDay];
+        return [self::Overtaken, self::NewDuel, self::Rematch, self::VotesWaiting, self::ComeBack, self::TopOfDay];
     }
 }
