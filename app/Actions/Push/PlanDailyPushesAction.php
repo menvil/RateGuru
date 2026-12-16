@@ -56,6 +56,13 @@ final class PlanDailyPushesAction
     /** How far back a batch reads the leaderboards' passes: each person's own window, from their yesterday, is narrower. */
     private const int OVERTAKEN_LOOKBACK_HOURS = 48;
 
+    /**
+     * Minutes a person's new passes are read back past their last overtaken push's planning: a pass the board's
+     * hourly count wrote while that planning ran, stamped a moment before it, is not lost. Told ones are known by
+     * their subject.
+     */
+    private const int OVERTAKEN_OVERLAP_MINUTES = 15;
+
     public function __construct(
         private readonly DailyPushFactsQuery $facts,
         private readonly DuelPushFactsQuery $duels,
@@ -134,6 +141,9 @@ final class PlanDailyPushesAction
         $memberIds = $batch->keys()->map(fn (int|string $key): string => (string) $key)->filter(fn (string $key): bool => str_starts_with($key, 'u:'))
             ->map(fn (string $key): int => (int) substr($key, 2))->values()->all();
         $overtakes = $boardsOn && $memberIds !== [] ? $this->overtakes->since($memberIds, $now->subHours(self::OVERTAKEN_LOOKBACK_HOURS)) : [];
+        // What each member was told of their passes: by the account, whichever device it went to, never by the
+        // device's — a browser shared with another account carries that account's pushes too.
+        $toldPasses = $overtakes === [] ? collect() : $this->facts->told(PushKind::Overtaken, array_map(fn (int $id): string => 'u:'.$id, array_keys($overtakes)), $now);
         $stopAfter = (int) config('push.stop_after_unopened');
         $rows = [];
 
@@ -180,12 +190,15 @@ final class PlanDailyPushesAction
                 ->sortByDesc(fn (array $loss): int => $loss['lostAt']->getTimestamp())->first();
 
             // The latest pass since the start of their yesterday that they weren't told of — by whoever, on whichever board.
-            // Counted from when the last one was planned, not when it went: a pass in the hour between is news the next evening.
-            $lastOvertaken = $ofKind(PushKind::Overtaken)->max('created_at');
+            // Counted from when the last one was planned, not when it went, so a pass in the hour between is news the
+            // next evening, and a little before that, as one written while that planning ran is too.
+            $toldThis = $toldPasses->get((string) $key, collect());
+            $lastOvertaken = $toldThis->max('created_at');
+            $toldSubjects = $toldThis->pluck('subject')->filter()->flip();
             $overtake = ! $member ? null : collect($overtakes[(int) substr((string) $key, 2)] ?? [])
                 ->filter(fn (array $pass): bool => self::passedAt($pass)->greaterThanOrEqualTo($slot->yesterdayStart)
-                    && ($lastOvertaken === null || self::passedAt($pass)->greaterThan($lastOvertaken))
-                    && ! $subjects->has(self::overtakenSubject($pass)))
+                    && ($lastOvertaken === null || self::passedAt($pass)->greaterThan(CarbonImmutable::make($lastOvertaken)?->subMinutes(self::OVERTAKEN_OVERLAP_MINUTES)))
+                    && ! $toldSubjects->has(self::overtakenSubject($pass)))
                 ->sortByDesc(fn (array $pass): int => self::passedAt($pass)->getTimestamp())->first();
 
             $kind = DailyPushChooser::choose($wanted, [
@@ -206,13 +219,7 @@ final class PlanDailyPushesAction
             $message = $messages->get($kind->value);
             $due = $slot->dueAt($now);
             $about = match ($kind) {
-                PushKind::Overtaken => $overtake === null ? null : [
-                    'subject' => self::overtakenSubject($overtake),
-                    'url' => route('boards.show', ['board' => $overtake['board_key']], false),
-                    'board' => ['name' => (string) $overtake['name'], 'translations' => $overtake['name_translations']],
-                    'rival' => (string) $overtake['by_name'] !== '' ? (string) $overtake['by_name'] : '@'.$overtake['by_username'],
-                    'place' => (string) $overtake['place'],
-                ],
+                PushKind::Overtaken => $overtake === null ? null : ['subject' => self::overtakenSubject($overtake), 'url' => route('boards.show', ['board' => $overtake['board_key']], false), 'pass' => $overtake],
                 PushKind::NewDuel => $campaign === null ? null : ['subject' => $campaign->subject(), 'url' => '/games/'.$campaign->game->slug, 'game' => ['title' => (string) $campaign->game->title, 'translations' => $campaign->game->title_translations], 'rival' => $campaign->rival, 'score' => ''],
                 PushKind::Rematch => $rematch === null ? null : [...$rematch, 'url' => URL::temporarySignedRoute('push.rematch', $now->addDays(self::REMATCH_LINK_DAYS), ['attempt' => $rematch['publicId']], absolute: false)],
                 default => null,
@@ -221,8 +228,7 @@ final class PlanDailyPushesAction
             foreach ($kind === PushKind::Rematch && $rematch !== null ? $playedOn($rematch) : $wanting($kind) as $device) {
                 $fill = match (true) {
                     $about === null => [],
-                    // The board's name in the device's language, as its page shows it.
-                    $kind === PushKind::Overtaken => ['{rival}' => $about['rival'], '{board}' => TranslatableField::resolve($about['board']['translations'], $about['board']['name'], $device->locale), '{place}' => $about['place']],
+                    $kind === PushKind::Overtaken => self::overtakenFill($about['pass'], $device->locale),
                     default => ['{game}' => DuelPushFactsQuery::title($about['game'], $device->locale), '{rival}' => $about['rival'], '{score}' => $about['score']],
                 };
                 $rows[] = [
@@ -378,6 +384,24 @@ final class PlanDailyPushesAction
     private static function passedAt(array $pass): CarbonImmutable
     {
         return CarbonImmutable::make($pass['at']) ?? CarbonImmutable::createFromTimestamp(0);
+    }
+
+    /**
+     * What an overtaken push's placeholders say of a pass, in a device's language: the passer, the board's name as its
+     * page shows it there, and the member's place — at planning, and again as the push goes (SendQueuedPushesAction).
+     *
+     * @param  array<string, mixed>  $pass
+     * @return array{'{rival}': string, '{board}': string, '{place}': string}
+     */
+    public static function overtakenFill(array $pass, ?string $locale): array
+    {
+        $translations = is_array($pass['name_translations'] ?? null) ? $pass['name_translations'] : [];
+
+        return [
+            '{rival}' => (string) ($pass['by_name'] ?? '') !== '' ? (string) $pass['by_name'] : '@'.$pass['by_username'],
+            '{board}' => TranslatableField::resolve($translations, (string) $pass['name'], $locale),
+            '{place}' => (string) $pass['place'],
+        ];
     }
 
     /**

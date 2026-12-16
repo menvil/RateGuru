@@ -50,6 +50,30 @@ final class DailyPushFactsQuery
     }
 
     /**
+     * What these people were told of one kind since the history began: the
+     * pushes queued for them, on any device — replaced or retired ones too —
+     * and never another person's on a device they share. Not cancelled,
+     * dropped or failed ones, which reached nobody.
+     *
+     * @param  list<string>  $personKeys
+     * @return Collection<string, Collection<int, PushDelivery>>
+     */
+    public function told(PushKind $kind, array $personKeys, CarbonImmutable $now): Collection
+    {
+        if ($personKeys === []) {
+            return collect();
+        }
+
+        return PushDelivery::query()->whereIn('person_key', $personKeys)
+            ->where('kind', $kind->value)
+            ->whereIn('status', [PushDeliveryStatus::Pending->value, PushDeliveryStatus::Sending->value, PushDeliveryStatus::Sent->value])
+            ->where('due_at', '>', $now->subDays(self::HISTORY_DAYS))
+            ->get(['person_key', 'subject', 'created_at'])
+            ->toBase()
+            ->groupBy('person_key');
+    }
+
+    /**
      * The pushes these devices were queued since the history began — not
      * cancelled, dropped or failed ones, which reached nobody.
      *
@@ -66,7 +90,7 @@ final class DailyPushFactsQuery
             ->where('kind', '!=', PushKind::Test->value)
             ->whereIn('status', [PushDeliveryStatus::Pending->value, PushDeliveryStatus::Sending->value, PushDeliveryStatus::Sent->value])
             ->where('due_at', '>', $now->subDays(self::HISTORY_DAYS))
-            ->get(['subscription_id', 'kind', 'local_day', 'subject', 'due_at', 'created_at'])
+            ->get(['subscription_id', 'kind', 'local_day', 'subject', 'due_at'])
             ->toBase();
     }
 

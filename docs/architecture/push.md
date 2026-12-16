@@ -79,6 +79,12 @@ A language a row has no text for is sent in English (`PushMessage::textIn`).
     translation it removed.
   - **A release that changes a shipped English text** changes it for new
     installations only; a project keeps its own.
+- **Adding a kind once pushes are live.** The backfill writes the new kind's
+  row before the release's `current` switches, and the release running then
+  reads the rows as `PushKind`. A kind is therefore added in two releases:
+  the first teaches every reader the kind, and the second ships its texts.
+  The kinds that shipped with web push itself, "overtaken" included, came
+  with their readers in one release.
 
 ## Keys
 
@@ -444,10 +450,17 @@ person's push for the day.
     pass made since the start of their yesterday that they weren't told of:
     the latest one, by whoever and on whichever board. A pass is told once,
     by its board, its passer and its day (the push's subject), so a rival who
-    passes again another day is news again; a pass in the hour between the
-    planning and the push is told the next evening. Only passes that still
-    hold are counted: a member who won their place back is told nothing. Its
-    link opens the board's page.
+    passes again another day is news again.
+    - **What they were told** is read by the account (`DailyPushFactsQuery::told`),
+      on any device, a replaced one too, never by a device another account
+      shares.
+    - **No pass is lost.** Passes are read from fifteen minutes before the
+      last one was planned. A pass made in the hour between the planning and
+      the push, or written by the boards' hourly count while that planning
+      ran, is told the next evening.
+    - **Only passes that still hold** are counted: a member who won their
+      place back is told nothing.
+    - **Its link** opens the board's page.
   - **New duel** — a "Tell players" campaign that may tell them is running
     (see "Duel pushes").
   - **Rematch** — a fight they lost the day before, its rival still there to
@@ -468,7 +481,10 @@ person's push for the day.
 - **Checked again at the hour** (`SendQueuedPushesAction`). A push is
   cancelled if an administrator switched its kind off — or, for "votes
   waiting", guest votes, and for "overtaken", Engagement, or the pass no
-  longer holding, its board archived or the device no longer its member's — if its person's account is no longer in good
+  longer holding — its board archived or in a new period, the passer no
+  longer ahead or ranked, the device no longer its member's
+  (`OvertakesQuery::standing`), whose texts are written again then with the
+  member's place as it stands — if its person's account is no longer in good
   standing, if they turned the kind off or rest, if their unopened run reached
   five, or — for "come back" — if they came back since it was queued: on the
   device it is for, on any other of their devices, or in their account.

@@ -159,3 +159,67 @@ it('cancels a queued pass that no longer holds when it goes, or a device that is
     expect(PushDelivery::query()->sole()->status)->toBe(PushDeliveryStatus::Cancelled);
     Http::assertNothingSent();
 })->with(['won back', 'board archived', 'signed out']);
+
+it('knows what a member was told by the account, not by a browser another account shared, nor by the device it went to', function () {
+    $dan = User::factory()->create(['display_name' => 'Dan']);
+    overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-12 09:00');
+    planDailyPushesAt('2026-12-12 18:30');
+
+    // Ann's phone is replaced: the pass she was told of is still told, on the new phone too.
+    $this->device->forceFill(['gone_at' => CarbonImmutable::parse('2026-12-13 08:00', 'UTC')])->save();
+    PushSubscription::factory()->create(['user_id' => $this->ann->id, 'timezone' => 'UTC', 'locale' => 'en', 'last_seen_at' => CarbonImmutable::parse('2026-12-13 09:00', 'UTC')]);
+    // Her old browser now belongs to Dan, passed at 18:00 yesterday, before Ann's push was planned there.
+    $shared = PushSubscription::factory()->create(['user_id' => $dan->id, 'timezone' => 'UTC', 'locale' => 'en', 'last_seen_at' => CarbonImmutable::parse('2026-12-13 09:00', 'UTC')]);
+    PushDelivery::query()->update(['subscription_id' => $shared->id]);
+    overtakenOn($this->board, $this->period, $dan, $this->bob, 12, 20, '2026-12-12 18:00');
+
+    planDailyPushesAt('2026-12-13 18:30');
+
+    expect(PushDelivery::query()->where('kind', PushKind::Overtaken->value)->orderBy('id')->get(['person_key', 'title'])->map(fn (PushDelivery $push): string => $push->person_key.' '.$push->title)->all())
+        ->toBe(['u:'.$this->ann->id.' Bob passed you on Weekly points', 'u:'.$dan->id.' Bob passed you on Weekly points']);
+});
+
+it('tells the next evening of a pass the board\'s count wrote while that evening\'s planning ran, stamped a moment before it', function () {
+    planDailyPushesAt('2026-12-12 18:30');
+    // Committed after the planning read the boards, stamped five minutes before it.
+    overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-12 18:25');
+
+    planDailyPushesAt('2026-12-13 18:30');
+
+    expect(PushDelivery::query()->where('kind', PushKind::Overtaken->value)->pluck('subject')->all())
+        ->toBe(['overtaken:'.$this->board->id.':'.$this->bob->id.':2026-12-12']);
+});
+
+it('tells the member their place as it stands when the push goes', function () {
+    Http::fake(['https://fcm.googleapis.com/*' => Http::response('', 201)]);
+    overtakenOn($this->board, $this->period, $this->ann, $this->bob, 10, 20, '2026-12-12 09:00');
+    planDailyPushesAt('2026-12-12 18:30');
+
+    expect(PushDelivery::query()->sole()->body)->toBe('You’re #2 now. Come back and take your place back.');
+
+    // Another member goes ahead of her before 19:00.
+    EngagementBoardScore::query()->create(['board_id' => $this->board->id, 'period' => $this->period, 'user_id' => User::factory()->create()->id, 'score' => 30]);
+    $this->travelTo(CarbonImmutable::parse('2026-12-12 19:00', 'UTC'));
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect(PushDelivery::query()->sole())
+        ->status->toBe(PushDeliveryStatus::Sent)
+        ->body->toBe('You’re #3 now. Come back and take your place back.');
+});
+
+it('cancels a pass whose board moved on to a new period before it went', function () {
+    Http::fake();
+    // Evening in New York is past midnight in UTC, where a weekly board's week ends.
+    $this->device->forceFill(['timezone' => 'America/New_York'])->save();
+    $sunday = $this->board->currentPeriod(CarbonImmutable::parse('2026-12-13 12:00', 'UTC'));
+    overtakenOn($this->board, $sunday, $this->ann, $this->bob, 10, 20, '2026-12-13 15:00');
+    planDailyPushesAt('2026-12-13 23:30');
+
+    expect(PushDelivery::query()->sole()->kind)->toBe(PushKind::Overtaken);
+
+    $this->travelTo(CarbonImmutable::parse('2026-12-14 00:00', 'UTC'));
+    app(SendQueuedPushesAction::class)->handle();
+
+    expect(PushDelivery::query()->sole()->status)->toBe(PushDeliveryStatus::Cancelled);
+    Http::assertNothingSent();
+});

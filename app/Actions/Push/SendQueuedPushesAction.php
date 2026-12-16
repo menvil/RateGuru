@@ -67,6 +67,9 @@ final class SendQueuedPushesAction
         private readonly OvertakesQuery $overtakes,
     ) {}
 
+    /** The overtaken push's texts, read once a run, as an overtaken push is told again as it goes. */
+    private ?PushMessage $overtakenMessage = null;
+
     /** Claims that died with their process, queued again. */
     public function requeueStale(): void
     {
@@ -297,8 +300,9 @@ final class SendQueuedPushesAction
     }
 
     /**
-     * A pass the push tells of still stands as it goes: the device still its member's, the board still active, its
-     * passer still ranked and still ahead (OvertakesQuery). A member who won their place back is told nothing.
+     * A pass the push tells of still stands as it goes: the device still its member's, the board still active, the
+     * pass made that day of its running period, its passer still ranked and still ahead (OvertakesQuery::standing). A
+     * member who won their place back is told nothing; one who stands elsewhere now is told their place now.
      */
     private function passStillHolds(PushDelivery $delivery, string $subject): bool
     {
@@ -309,8 +313,24 @@ final class SendQueuedPushesAction
             return false;
         }
 
-        return collect($this->overtakes->since([$userId], CarbonImmutable::parse($day, 'UTC')->subDay())[$userId] ?? [])
-            ->contains(fn (array $pass): bool => $pass['board_id'] === (int) $boardId && $pass['by_user_id'] === (int) $byUserId);
+        $pass = $this->overtakes->standing($userId, (int) $boardId, (int) $byUserId, $day);
+
+        if ($pass === null) {
+            return false;
+        }
+
+        // The texts again with the pass as it stands now: saved with the push's claim that follows.
+        $message = $this->overtakenMessage ??= PushMessage::query()->where('kind', PushKind::Overtaken->value)->first();
+
+        if ($message !== null) {
+            $fill = PlanDailyPushesAction::overtakenFill($pass, $delivery->locale);
+            $delivery->forceFill([
+                'title' => mb_substr(strtr($message->textIn('title', $delivery->locale), $fill), 0, 120),
+                'body' => mb_substr(strtr($message->textIn('body', $delivery->locale), $fill), 0, 300),
+            ]);
+        }
+
+        return true;
     }
 
     /**
