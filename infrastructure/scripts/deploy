@@ -1935,30 +1935,51 @@ perform_deploy() {
         rm -f \
             "${RELEASE_ROOT}/bootstrap/cache/config.php" \
             "${RELEASE_ROOT}/bootstrap/cache/events.php" \
-            "${RELEASE_ROOT}/bootstrap/cache/routes-"*.php
+            "${RELEASE_ROOT}/bootstrap/cache/routes-"*.php \
+            "${RELEASE_ROOT}/bootstrap/cache/blade-icons.php"
+        rm -rf "${RELEASE_ROOT}/bootstrap/cache/filament"
 
+        # Each step ends the subshell on failure itself: inside `if ! ( … )`
+        # errexit does not apply, so only the last command's status would
+        # otherwise reach the check below.
         if ! (
-            cd "${RELEASE_ROOT}"
+            cd "${RELEASE_ROOT}" || exit 1
 
             runuser \
                 -u "${RUNTIME_USER}" \
-                -- "${PHP_BIN}" artisan config:cache
+                -- "${PHP_BIN}" artisan config:cache || exit 1
+
+            # The routes and the event listeners, compiled once per release
+            # instead of on every request; the old files are removed above.
+            runuser \
+                -u "${RUNTIME_USER}" \
+                -- "${PHP_BIN}" artisan route:cache || exit 1
+
+            runuser \
+                -u "${RUNTIME_USER}" \
+                -- "${PHP_BIN}" artisan event:cache || exit 1
 
             runuser \
                 -u "${RUNTIME_USER}" \
                 -- "${PHP_BIN}" artisan rateguru:sharing:verify \
-                    --expected-host="${PUBLIC_HOSTNAME}"
+                    --expected-host="${PUBLIC_HOSTNAME}" || exit 1
 
             runuser \
                 -u "${RUNTIME_USER}" \
-                -- "${PHP_BIN}" artisan view:cache
+                -- "${PHP_BIN}" artisan view:cache || exit 1
+
+            # The admin panel's components and the Blade icon sets, discovered
+            # once per release instead of on every request.
+            runuser \
+                -u "${RUNTIME_USER}" \
+                -- "${PHP_BIN}" artisan filament:optimize || exit 1
 
             if [[ "${RUN_MIGRATIONS}" == true ]]; then
                 log "running database migrations"
 
                 runuser \
                     -u "${RUNTIME_USER}" \
-                    -- "${PHP_BIN}" artisan migrate --force
+                    -- "${PHP_BIN}" artisan migrate --force || exit 1
             fi
         ); then
             FAILURE_STATUS="failed-preparation"
@@ -2019,7 +2040,7 @@ perform_deploy() {
         fail "deployment health check failed"
     fi
 
-    # Slice 5.5: the queue transition — activation on a first deployment,
+    # The queue transition — activation on a first deployment,
     # a mandatory restart signal on a normal one. Runs after the HTTP health
     # check and before the success record: both must hold before the
     # deployment may be called successful.

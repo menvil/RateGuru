@@ -938,15 +938,17 @@ restrict; только роль `Persona` — решение), создател�
 `infrastructure/scripts/deploy` (`perform_deploy`):
 
 1. **Подготовка и миграции** в каталоге нового релиза: `config:cache`,
-   `rateguru:sharing:verify`, `view:cache`, `migrate --force` при `--migrate`
-   (`deploy:1945-1961`), затем backfill переводов, обнаруживаемый через `list --raw`
-   (`:486`). Порядок artisan-вызовов закреплён `DeployTest.php:893`.
-2. **Атомарное переключение `current`** — `ln -sfn` + `mv -Tf` (`:1987-1995`).
-3. **Перезагрузка PHP-FPM** — `systemctl reload` (`:1999`): веб-запросы и cron
+   `route:cache`, `event:cache`, `rateguru:sharing:verify`, `view:cache`,
+   `migrate --force` при `--migrate` (`deploy:1946-1975`); каждый шаг сам
+   прерывает подготовку при ошибке (`|| exit 1`), затем backfill
+   переводов, обнаруживаемый через `list --raw` (`:486`). Порядок artisan-вызовов
+   закреплён `DeployTest.php:883`.
+2. **Атомарное переключение `current`** — `ln -sfn` + `mv -Tf` (`:2002-2009`).
+3. **Перезагрузка PHP-FPM** — `systemctl reload` (`:2012`): веб-запросы и cron
    (`cd …/current && artisan schedule:run`, `infrastructure/config/cron/rateguru-staging-scheduler:4`)
    с этого момента выполняются кодом нового релиза.
-4. **HTTP health check** (`:2014-2020`); провал — откат ссылок (`:1474-1536`).
-5. **`queue:restart`** — `perform_queue_transition` (`:2026`, `:505-575`): при уже
+4. **HTTP health check** (`:2028-2034`); провал — откат ссылок (`:1474-1536`).
+5. **`queue:restart`** — `perform_queue_transition` (`:2039`, `:505-575`): при уже
    работающем воркере сигнал обязателен (`issue_queue_restart`, `:450-460`), иначе воркер
    бесконечно обслуживал бы старый релиз.
 6. **Плавная смена процесса Supervisor**: воркер завершает текущее задание и выходит,
