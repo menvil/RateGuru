@@ -1,0 +1,547 @@
+app/Filament/Support/TranslationAiDiagnostics.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 534-535,542-547,549-553
+app/Queries/Translations/SiteTextSuggestionsQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 28,81-161,164-165
+app/Filament/Pages/EngagementChallengePage.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-362
+resources/css/filament/admin/components.css
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6192-6198,6205-6206,6213,6215,6223,6225,6233,6235,6243,6245,6253,6255,6263,6265,6273,6275-6285,6293,6295,6521-6522,6524-6526,6538,6555,6560-6568,6573-6575,10259-10261,10277-10278,10282-10288,10290,10566-10570,11113-11194
+app/Actions/Engagement/OfferChallengesAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-89
+app/Queries/Engagement/EngagementLevelMembersQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6,8,12-13,26-27
+docs/i18n/project-translation-lifecycle.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 31-58
+tests/Feature/Admin/TranslationNoticesTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-330
+tests/Feature/I18n/SiteTextBatchTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-156
+tests/Feature/Filament/PersonaResourceTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 25,114-115,137-138,154-156,159
+lang/cs/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Models/EngagementChallengeCode.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-71
+app/Queries/Engagement/EngagementConditionQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 9,35-36,38,41,46-47,62-65,67,71,110-117,119-120,125-126
+resources/views/filament/pages/engagement-challenge.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-261
+tests/Feature/Queries/SiteTextSuggestionsQueryTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 33-34
+app/Models/SiteTextSuggestion.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 17-23,33,39,41,47,61,84-117,129-133
+lang/cnr/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Enums/SiteTextSuggestionStatus.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 7-11,21-22,38-39
+app/Actions/Engagement/SaveEngagementChallengeAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-365
+tests/Feature/Engagement/ConditionEditorTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 31-37
+tests/Feature/Filament/UserResourceTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 26-28,359,366-371,380-381,384,386
+lang/hr/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/hi/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+docs/architecture/translation-engine.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 257,259-260,264-270
+lang/es/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/da/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+docs/architecture/user-lifecycle.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 50-55
+app/Queries/Engagement/ChallengeReportQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-104
+lang/id/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Livewire/Admin/TranslationNotices.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-132
+tools/phpstan/architecture.neon
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 397-401
+tests/Feature/I18n/SiteTextAiDraftTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-247
+app/Console/Commands/EngagementChallengesCommand.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-29
+app/Support/Engagement/ChallengeAudience.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-59
+app/Support/Engagement/QuestTasks.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40,42-59
+lang/tr/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+tests/Browser/GuruJourneyBrowserTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 3-4,50-81
+docs/architecture/content-studio-phase-0.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 941-947,950-951
+app/Filament/Resources/Personas/Pages/ListPersonas.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 198
+app/Providers/AppServiceProvider.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 259
+tests/Feature/Http/ServerTimingTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-42
+app/Actions/Engagement/SaveEngagementMedalAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 12,82-84,90,98,176,181-182
+app/Livewire/Account/GuruJourneyPage.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6,8-9,16,33-34,53-82,100
+lang/sk/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Actions/Translations/RevertSiteTextSuggestionAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-127
+lang/ru/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+infrastructure/scripts/deploy
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1938-1940,1942-1944,1946,1950-1960,1965-1969,1971-1972,1975,1982,2043
+lang/el/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Exceptions/Engagement/CannotJoinChallengeException.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-53
+lang/nl/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/sr/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+composer.lock
+  ai_agent 7,1844,1848,1852-1853,1859,1951,1967,2055,2059,2063-2064,2156,2172
+tests/Feature/Filament/SiteTextSuggestionsPageTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 8,11,191,230-331
+docs/architecture/performance.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-57
+lang/sq/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+tests/Feature/Admin/AdminShellTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6,10,68,192-193,290-291,355,383-384,434-441
+app/Support/Translations/ProjectContentSection.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 28,51
+resources/views/filament/pages/personas/row.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6-7
+lang/sr/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+docs/architecture/community-fk-safety.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 55,57-59
+app/Actions/Engagement/AwardMedalsAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 118-120,253-265
+app/Jobs/Engagement/EvaluateEngagementJob.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6,20-21,45,60-66
+lang/fi/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+resources/views/livewire/account/guru-journey-page.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 91-217
+bootstrap/app.php
+  ai_agent 12,42,47-50
+app/Jobs/Engagement/MeasureChallengeEffectJob.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-82
+app/Queries/Users/ModerationUsersQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 64
+lang/fi/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Actions/Engagement/CompleteChallengesAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-138
+app/Filament/Pages/EngagementChallengesPage.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-113
+resources/views/filament/pages/site-text-suggestions/row.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 30-37,39-52,55,57-59,63-84,108-111,114-131,133-136
+resources/views/filament/pages/site-texts/suggestion.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6-8,13-16,19,26-28,32,36-37,39,43-45
+database/migrations/2026_12_13_200000_add_user_created_index_to_rating_votes_table.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-29
+lang/en/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/ja/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/ar/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+resources/views/livewire/admin/user-editor.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 33-34,43-45
+app/Filament/Pages/EngagementOverviewPage.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 7,42,114-117
+lang/ro/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+docs/legal/data-inventory.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 179-182
+lang/hu/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Livewire/Notifications/NotificationBell.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6-8,13,75-78,87,91
+app/Actions/Engagement/AddChallengeCodesAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-105
+composer.json
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 24,92
+lang/ru/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+resources/views/filament/pages/site-texts/row.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 22-23,47-52,57-60,67,87-88,114,116-117
+lang/fr/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Actions/Engagement/SaveEngagementQuestAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 81,194,203
+lang/he/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/pt/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/fr/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Models/EngagementMedalAward.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 43-45
+lang/bn/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+database/migrations/2026_12_13_220000_add_challenge_prize_codes.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-52
+app/Filament/Support/AdminShellNavigation.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 7,11,85-86
+routes/console.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 71-77,117-119
+docs/design/admin/design-contract.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 194,1940-1964,2182-2185,2198-2200,2242-2243
+database/migrations/2026_12_13_210000_create_engagement_challenges.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-98
+lang/en/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 13-17,99-129
+lang/hi/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+tests/Browser/AdminSiteTextsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 3,252,275-359
+database/migrations/2026_12_15_000200_create_site_text_batches_table.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-45
+lang/ka/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/ur/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+tests/Feature/Engagement/SiteChallengesTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-129
+app/Actions/Translations/DraftSiteTextTranslationAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-161
+app/Queries/Translations/SiteTextNotesQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-24
+app/Support/Translations/SiteTextMailPreview.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 9,132-133
+lang/el/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Console/Commands/PurgeSiteTextReviewsCommand.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-100
+app/Notifications/ChallengePrizeGivenNotification.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-100
+lang/he/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+tests/Feature/Engagement/ChallengePrizesTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-399
+app/Queries/Users/UserModerationProfileQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 15,118-121
+app/Actions/Engagement/PassChallengePrizeOnAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-40
+app/Support/Engagement/QuestRewards.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6,65-109,151-153
+lang/bs/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/uk/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+tests/Feature/Queries/SiteTextBatchesQueryTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-36
+lang/lt/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Enums/SiteTextSuggestionKind.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 5-9,14
+lang/bn/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Support/Engagement/EngagementDuration.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-22
+lang/is/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Queries/Personas/PersonasQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 37-39,41,45-47,299,320-325,327
+app/Http/Middleware/SendServerTiming.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-34
+app/Support/Locale/PluralForms.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 125-149
+app/Models/SiteTextBatch.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-42
+lang/ur/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Filament/Pages/EngagementPrizesPage.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-205
+lang/ms/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+tests/Feature/Engagement/ChallengeAdminTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-353
+lang/sv/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Actions/Translations/AskAboutSiteTextAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-83
+lang/lv/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Actions/Engagement/DecideChallengePrizeAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-162
+lang/es/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/tr/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+resources/views/livewire/admin/topbar.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 50-52
+tests/Feature/Engagement/QuestsTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 301,308
+tests/Feature/I18n/SiteTextReleaseTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-307
+lang/cnr/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Support/Observability/LogContext.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 27-28
+lang/ar/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/fil/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/lv/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Console/Commands/ApplySiteTextReviewsCommand.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-203
+app/Support/Engagement/SiteQuests.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 43-44,71,73,89
+app/Support/Engagement/Conditions/EngagementCondition.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 45-46,50,60
+app/Support/Translations/Telemetry/TranslationAiConsumer.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 19-21
+app/Providers/Filament/AdminPanelProvider.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 8-9,155-163
+tests/Feature/I18n/LangFileEditorTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-256
+app/Filament/Pages/SiteTextsPage.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 5,7,9,15,19,34,140-142,149,158,166-245,356-357,396,404,435,479,485-496,510-511,516-519
+docs/architecture/engagement.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 347-350,394-469
+app/Livewire/Admin/UserEditor.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 213
+resources/views/filament/pages/site-texts/context.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 108-126
+app/Filament/Pages/EngagementQuestPage.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 229
+lang/nb/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Actions/Engagement/CompleteQuestsAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 35,193
+lang/sv/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Actions/Engagement/JoinChallengeAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-78
+lang/pl/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Support/Engagement/SiteChallenges.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-137
+lang/ms/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Livewire/Admin/EngagementConditionEditor.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 16,85-90,120,172,235,247,254-256,261,266,305,309,312
+lang/de/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/cs/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/bg/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Actions/Engagement/SettleChallengesAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-62
+app/Support/Translations/SiteTextTranslationRequestFactory.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-162
+lang/da/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/ka/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/sk/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/uk/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Filament/Resources/Users/Pages/ListUsers.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 223
+app/Actions/Engagement/RecordEngagementFactAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 10,133-135
+app/Models/User.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 416-422
+lang/id/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/vi/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/lt/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/sq/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/vi/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/mk/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+resources/views/filament/pages/site-texts/script.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 25-33,233,255-256,261-334,340-342,353,365-372,375,388,390,451,454-487
+database/migrations/2026_12_15_000100_create_site_text_suggestions_table.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 26,37
+lang/et/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+resources/views/filament/pages/users.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 86
+app/Actions/Engagement/ForgetAccountEngagementAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 8-9,21-26,37,44-65
+app/Support/Engagement/Conditions/ConditionRow.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 69,85
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 9,163-168,235,470-474,531,541,560,802-812,860-870
+lang/is/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/pl/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Filament/Support/TranslationSourceEditor.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6,50,81
+tests/Browser/AdminUsersBrowserTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 45,53-54,146-177
+lang/bg/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Models/EngagementChallenge.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-238
+resources/views/filament/pages/site-text-suggestions.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 6-8,11-12,21,33-41,44-76,82,95-96
+app/Queries/Translations/SiteTextBatchesQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-44
+tests/Feature/I18n/ProjectTranslationCatalogTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 524,526
+resources/views/livewire/admin/translation-notices.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-55
+tests/Feature/Queries/EngagementLevelMembersQueryTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 26-33
+app/Actions/Translations/ReadTranslationNoticesAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-25
+app/Actions/Translations/SaveSiteTextNoteAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-89
+tests/Feature/Architecture/DeployTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 91-92,97,806-807,817-820,857,859-866,878-921
+app/Enums/EngagementSignal.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 70,87,136,188,220,282
+lang/README.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 23-25,200-218,237-241
+docs/admin/engagement.md
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 237-314
+app/Support/Translations/SiteTextAiDraft.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-27
+lang/th/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/nl/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/sl/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Console/Commands/SettleSiteTextReviewsCommand.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-25
+lang/it/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/pt/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Notifications/ChallengePrizeRefusedNotification.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-34
+app/Notifications/SiteTextReviewNotice.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-70
+app/Support/Translations/LangFileEditor.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-469
+lang/de/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+app/Support/Translations/SiteTextBatchFile.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-98
+lang/ja/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/nb/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/th/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+resources/views/filament/pages/site-texts.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 113-114
+tests/Feature/Engagement/TitlesTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 306
+app/Actions/Translations/BatchSiteTextSuggestionsAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-93
+app/Exceptions/Translations/CannotSuggestSiteTextChangeException.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 41-71,148-226
+tests/Feature/Engagement/ChallengesTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-326
+app/Models/EngagementChallengeEntry.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-121
+app/Models/SiteTextNote.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-30
+lang/bs/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+tests/Feature/I18n/SiteTextQuestionTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-248
+app/Actions/Translations/SuggestSiteTextChangeAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 43,54-55,70-73,95
+database/factories/SiteTextBatchFactory.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-25
+app/Actions/Translations/AnswerSiteTextQuestionAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-79
+app/Queries/Engagement/EngagementConditionPreviewQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 10,154-155
+app/Support/Translations/SiteTextReviewNotifier.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-148
+lang/ro/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+lang/fil/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/hu/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 24,27,86,117,9840-9854,17310-17341
+app/Support/Engagement/Conditions/ConditionPeriod.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 13-15,19-22,39-43,46-49,68-69,85,100
+app/Actions/Engagement/GiveEngagementRewardsAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-31
+database/migrations/2026_12_15_000150_add_ai_draft_to_site_text_suggestions_table.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-26
+resources/views/components/admin/ui/icon.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 81
+app/Actions/Translations/SettleSiteTextSuggestionsAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-65
+database/migrations/2026_12_15_000300_add_questions_and_notes_to_site_texts.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-45
+app/Filament/Pages/SiteTextSuggestionsPage.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 5-6,8,14-15,18-19,22,27,31,38-44,48-50,55,80-83,93-104,126,137,141-145,161,181,203-347,352,362,364-365,367-373,378-384,398-403,413-418,436-440,447,450-462,467-487,547
+app/Actions/Translations/DecideSiteTextSuggestionAction.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11,14,36-39,49,61,72-77,81-90,94,121,130,142-144,151-162,164-166,169-171,174-182,250-273
+tests/Browser/AdminEngagementChallengesBrowserTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-87
+lang/mk/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Support/Engagement/SiteBoards.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 53
+tests/Feature/Console/ApplySiteTextReviewsCommandTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-259
+resources/views/filament/pages/engagement-challenges.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-69
+lang/zh/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+resources/views/filament/pages/engagement-prizes.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-117
+lang/zh/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Policies/TranslationPolicy.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 22-27
+lang/et/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+lang/sl/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+app/Queries/Engagement/ChallengeRiskQuery.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-95
+lang/hr/mail.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 36-40
+resources/views/filament/pages/users/row.blade.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 71-73
+tests/Feature/Queries/PersonasQueryTest.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 9,91,103-105,109-110,112,115,125-126,135-137,139
+app/Notifications/ChallengeCompletedNotification.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 1-40
+lang/it/engagement.php
+  s_4b9dc6ab6b25d3::t_939e0db4516ef6 11-15,96-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "82ee3b7952fc22ef486bbf5f22525b53861f4d33",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
