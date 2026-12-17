@@ -58,16 +58,6 @@ function activeQuest(string $kind, array $rows, array $rewards = [['type' => 'xp
     ]);
 }
 
-function taskRow(string $signal, int $value, array $period = ['type' => 'today'], string $count = 'count', string $op = 'gte'): array
-{
-    return ['signal' => $signal, 'count' => $count, 'op' => $op, 'value' => $value, 'period' => $period];
-}
-
-function voteFor(User $member, int $post, string $at = '2026-12-10 10:00:00'): void
-{
-    engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post($post), $at);
-}
-
 it('completes a daily quest once every task is done today, once a day, its XP on the fact of it', function () {
     $quest = activeQuest(EngagementQuest::DAILY, [taskRow('vote.cast', 2)]);
 
@@ -308,13 +298,14 @@ it('refuses a member, and an administrator demoted meanwhile, at the quest actio
         ->and($quest->fresh()->name)->toBe($quest->name);
 });
 
-it('gives no medal a quest or a leaderboard asked for once it is switched off, however late', function () {
+it('gives no medal a quest, a challenge or a leaderboard asked for once it is switched off, however late', function () {
     $medal = EngagementMedal::query()->where('key', 'getting-warm')->sole();
     // Archived after the quest or the close read it as on.
     $medal->update(['status' => EngagementMedal::ARCHIVED]);
     $awards = app(AwardMedalsAction::class);
 
     expect($awards->give($this->member, $medal, 0, '', CarbonImmutable::now(), EngagementMedalAward::FROM_QUEST))->toBeFalse()
+        ->and($awards->give($this->member, $medal, 0, '', CarbonImmutable::now(), EngagementMedalAward::FROM_CHALLENGE))->toBeFalse()
         ->and($awards->give($this->member, $medal, 0, '', CarbonImmutable::now(), EngagementMedalAward::FROM_BOARD))->toBeFalse()
         ->and(EngagementMedalAward::query()->exists())->toBeFalse();
 });

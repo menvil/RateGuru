@@ -19,4 +19,10 @@ final class TranslationPolicy
     {
         return ($user->isAdmin() || $user->isTranslator()) && $user->canAccessPrivilegedPanel();
     }
+
+    /** Whether the Translation notices bell is always in their top bar: a translator's work is suggesting. */
+    public function keepNotices(User $user): bool
+    {
+        return $user->isTranslator() && $user->canAccessPrivilegedPanel();
+    }
 }

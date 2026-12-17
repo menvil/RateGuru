@@ -22,6 +22,7 @@ use App\Models\MediaAsset;
 use App\Models\PersonaProfile;
 use App\Models\Post;
 use App\Models\PostVote;
+use App\Models\RatingVote;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Services\Media\Exceptions\MediaStorageException;
@@ -110,6 +111,8 @@ it('draws the list in Admin v2, every column read on the server', function () {
     Post::factory()->count(2)->for($persona)->create(['created_at' => '2026-12-05 10:00:00']);
     Comment::factory()->count(3)->for($persona)->create(['created_at' => '2026-12-07 21:15:00']);
     PostVote::factory()->count(4)->create(['user_id' => $persona->id, 'created_at' => '2026-12-06 08:00:00']);
+    // Its answers to posts' questions count as votes, the latest its last activity.
+    RatingVote::factory()->count(2)->create(['user_id' => $persona->id, 'created_at' => '2026-12-07 22:40:00']);
 
     expect($this->get(PersonaResource::getUrl('index'))->assertOk()->getContent())
         ->toContain('<h1 id="rg-admin-personas-title" class="rg-admin-page-header__title">Personas</h1>')
@@ -131,8 +134,8 @@ it('draws the list in Admin v2, every column read on the server', function () {
         'status' => ['label' => 'Limited', 'tone' => 'warning', 'dot' => false],
         'posts' => 2,
         'comments' => 3,
-        'votes' => 4,
-        'lastActive' => '07 Dec 2026, 21:15',
+        'votes' => 6,
+        'lastActive' => '07 Dec 2026, 22:40',
         'avatar' => null,
         'editUrl' => ListPersonas::getUrl(['persona' => $persona->id]),
         'profileUrl' => route('profile.show', ['username' => 'night_owl']),
@@ -148,9 +151,12 @@ it('shows only figures it can count now: the personas, the languages they cover 
     $yesterday = studioPersona(['status' => UserStatus::Banned], ['languages' => [$first]]);
     Post::factory()->for($today)->create(['created_at' => now()->subHour()]);
     Comment::factory()->for($yesterday)->create(['created_at' => now()->subDay()]);
+    // One that only answered a post's question today is active today too.
+    $answered = studioPersona([], ['languages' => [$first]]);
+    RatingVote::factory()->create(['user_id' => $answered->id, 'created_at' => now()->subMinutes(5)]);
 
     Livewire::test(ListPersonas::class)
-        ->assertViewHas('stats', ['total' => '2', 'languages' => '2', 'activeToday' => '1'])
+        ->assertViewHas('stats', ['total' => '3', 'languages' => '2', 'activeToday' => '2'])
         ->assertDontSee('Replies on')
         ->assertDontSee('Plans');
 });

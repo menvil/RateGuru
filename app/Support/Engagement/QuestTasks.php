@@ -33,9 +33,30 @@ final class QuestTasks
         EngagementSignal::StreakDay,
     ];
 
-    public static function allows(EngagementSignal $signal): bool
+    /**
+     * Whether a task can ask for the signal — in a challenge, one a member can still do once they joined: joining
+     * asks for a confirmed address, and an address is confirmed once.
+     */
+    public static function allows(EngagementSignal $signal, bool $inChallenge = false): bool
     {
-        return in_array($signal, self::SIGNALS, true);
+        return in_array($signal, self::SIGNALS, true) && ! ($inChallenge && $signal === EngagementSignal::AccountEmailConfirmed);
+    }
+
+    /**
+     * Tasks as a member reads them, from their rows' progress (EngagementConditionQuery::progress()): each in their
+     * words, how far they are — never past what it asks — and whether it is done; all done where the whole is.
+     *
+     * @param  list<array{row: ConditionRow, counted: int|null, met: bool}>  $progress
+     * @return list<array{text: string, counted: int, needed: int, done: bool}>
+     */
+    public static function progress(array $progress, bool $done): array
+    {
+        return array_map(fn (array $task): array => [
+            'text' => self::phrase($task['row']),
+            'counted' => $done ? max($task['row']->value, 1) : min((int) ($task['counted'] ?? 0), max($task['row']->value, 1)),
+            'needed' => max($task['row']->value, 1),
+            'done' => $done || $task['met'],
+        ], $progress);
     }
 
     /** A task in the reader's words: "Vote on posts". */

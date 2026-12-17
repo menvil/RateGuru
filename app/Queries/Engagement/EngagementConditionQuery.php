@@ -6,6 +6,7 @@ use App\Enums\EngagementCount;
 use App\Enums\EngagementFilter;
 use App\Models\EngagementFact;
 use App\Models\User;
+use App\Support\Engagement\Conditions\ConditionPeriod;
 use App\Support\Engagement\Conditions\ConditionRow;
 use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\EngagementDay;
@@ -31,17 +32,19 @@ final class EngagementConditionQuery
 
     /**
      * Each row with what it counts now and whether it is met: null where it cannot be judged yet — accuracy on too
-     * few facts — and none for a row of one play with no play.
+     * few facts — and none for a row of one play with no play. A challenge's tasks are given the moments the member
+     * joined it and is due.
      *
+     * @param  array{0: CarbonImmutable, 1: CarbonImmutable}|null  $joined
      * @return list<array{row: ConditionRow, counted: int|null, met: bool}>
      */
-    public function progress(User $user, EngagementCondition $condition, CarbonImmutable $now): array
+    public function progress(User $user, EngagementCondition $condition, CarbonImmutable $now, ?array $joined = null): array
     {
         $today = EngagementDay::forUser($user, $now);
         $signedUp = $user->created_at === null ? null : EngagementDay::forUser($user, CarbonImmutable::instance($user->created_at));
 
-        return array_map(function (ConditionRow $row) use ($user, $today, $signedUp): array {
-            $counted = $this->count((int) $user->id, $row, $today, $signedUp);
+        return array_map(function (ConditionRow $row) use ($user, $today, $signedUp, $joined): array {
+            $counted = $this->count((int) $user->id, $row, $today, $signedUp, $joined);
 
             return ['row' => $row, 'counted' => $counted === self::NO_PLAY ? 0 : $counted, 'met' => self::meets($row, $counted)];
         }, $condition->rows);
@@ -56,13 +59,16 @@ final class EngagementConditionQuery
     /**
      * Whether the condition is met: all its rows of what must be true, or any one, as it says — read no further than
      * that decides — and none of its rows of what must not be. A row of what must not be true that cannot be judged
-     * yet holds the condition back: it may still turn out true. One of one play with no play is judged: not met.
+     * yet holds the condition back: it may still turn out true. One of one play with no play is judged: not met. A
+     * challenge's tasks are given the moments the member joined it and is due.
+     *
+     * @param  array{0: CarbonImmutable, 1: CarbonImmutable}|null  $joined
      */
-    public function met(User $user, EngagementCondition $condition, CarbonImmutable $now): bool
+    public function met(User $user, EngagementCondition $condition, CarbonImmutable $now, ?array $joined = null): bool
     {
         $today = EngagementDay::forUser($user, $now);
         $signedUp = $user->created_at === null ? null : EngagementDay::forUser($user, CarbonImmutable::instance($user->created_at));
-        $judge = fn (ConditionRow $row): ?int => $this->count((int) $user->id, $row, $today, $signedUp);
+        $judge = fn (ConditionRow $row): ?int => $this->count((int) $user->id, $row, $today, $signedUp, $joined);
         $any = false;
 
         foreach ($condition->rows as $row) {
@@ -101,15 +107,23 @@ final class EngagementConditionQuery
         return true;
     }
 
-    /** What a row counts for a member now; null where it cannot be judged yet. */
-    public function count(int $userId, ConditionRow $row, string $today, ?string $signedUp): ?int
+    /**
+     * What a row counts for a member now; null where it cannot be judged yet. A row of the member's days in a
+     * challenge counts what they did from the moment they joined it to the moment they are due — never earlier the
+     * day they joined — and nothing where those moments are not given.
+     *
+     * @param  array{0: CarbonImmutable, 1: CarbonImmutable}|null  $joined
+     */
+    public function count(int $userId, ConditionRow $row, string $today, ?string $signedUp, ?array $joined = null): ?int
     {
-        [$from, $to] = $row->period->days($today, $signedUp);
+        $inChallenge = $row->period->type === ConditionPeriod::JOINED;
+        [$from, $to] = $inChallenge ? [null, null] : $row->period->days($today, $signedUp);
         $query = EngagementFact::query()
             ->where('user_id', $userId)
             ->where('signal', $row->signal->value)
             ->when($from !== null, fn ($query) => $query->where('local_day', '>=', $from))
-            ->when($to !== null, fn ($query) => $query->where('local_day', '<=', $to));
+            ->when($to !== null, fn ($query) => $query->where('local_day', '<=', $to))
+            ->when($inChallenge, fn ($query) => $joined === null ? $query->whereIn('id', []) : $query->whereBetween('occurred_at', [$joined[0]->utc(), $joined[1]->utc()]));
 
         foreach (self::filtersInDatabase($row) as $key => $value) {
             $query->where('filters->'.$key, $value);

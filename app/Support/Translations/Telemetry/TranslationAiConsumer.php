@@ -16,4 +16,7 @@ enum TranslationAiConsumer: string
 
     /** Translation Center's Generate missing: one queued chunk of a language's missing translations at a time. */
     case GenerateMissing = 'generate_missing';
+
+    /** Site texts' AI translate, Suggest alternative and Update with AI: one line of the site's own text, form by form. */
+    case SiteTextDraft = 'site_text_draft';
 }

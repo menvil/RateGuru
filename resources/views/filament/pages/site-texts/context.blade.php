@@ -105,6 +105,25 @@
             </section>
         </template>
 
+        <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-note">
+            <div class="rg-admin-section-label">
+                <h3 id="rg-admin-site-texts-context-note" class="rg-admin-section-label__text">Note for translators</h3>
+            </div>
+            <template x-if="! context.canEditNote">
+                <p class="rg-admin-translation-context__usage" x-text="context.note ? context.note.text : 'No note on this line.'"></p>
+            </template>
+            <template x-if="context.canEditNote">
+                <div class="rg-admin-site-text__decision">
+                    <label class="rg-admin-sr-only" for="rg-admin-site-texts-note">Note for translators</label>
+                    <textarea id="rg-admin-site-texts-note" class="rg-admin-textarea rg-admin-textarea--compact" rows="3" maxlength="{{ \App\Actions\Translations\SaveSiteTextNoteAction::LIMIT }}" x-model="noteDraft" placeholder="What every translator should know about this line, in every language"></textarea>
+                    <div class="rg-admin-site-text__decision-actions">
+                        <button type="button" class="rg-admin-button rg-admin-button--secondary rg-admin-button--sm" x-bind:disabled="savingNote || noteDraft.trim() === (context.note?.text ?? '')" x-on:click="saveNote()">Save note</button>
+                    </div>
+                </div>
+            </template>
+            <p class="rg-admin-translation-context__explainer" x-show="context.note" x-text="context.note ? 'Written by ' + (context.note.by ?? 'an administrator') + ' · ' + context.note.when + '. It stays here: it is never part of the site’s texts.' : ''"></p>
+        </section>
+
         <section class="rg-admin-translation-context__section" aria-labelledby="rg-admin-site-texts-context-review">
             <div class="rg-admin-section-label">
                 <h3 id="rg-admin-site-texts-context-review" class="rg-admin-section-label__text">Review</h3>

@@ -7,6 +7,7 @@ use App\Enums\EngagementCount;
 use App\Enums\UserRole;
 use App\Models\EngagementFact;
 use App\Models\User;
+use App\Support\Engagement\Conditions\ConditionPeriod;
 use App\Support\Engagement\Conditions\ConditionRow;
 use App\Support\Engagement\Conditions\EngagementCondition;
 use Carbon\CarbonImmutable;
@@ -150,7 +151,8 @@ final class EngagementConditionPreviewQuery implements RawSqlPersistenceBoundary
     private function read(ConditionRow $row, string $today): array
     {
         $signup = $row->period->type === 'signup';
-        [$from, $to] = $signup ? [null, null] : $row->period->days($today, null);
+        // A challenge's task is counted over all time: whose days in a challenge it reads is not known before they join.
+        [$from, $to] = $signup || $row->period->type === ConditionPeriod::JOINED ? [null, null] : $row->period->days($today, null);
         $query = fn (): Builder => EngagementFact::query()
             ->whereNotNull('user_id')
             ->where('signal', $row->signal->value)
