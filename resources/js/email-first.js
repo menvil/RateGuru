@@ -164,13 +164,14 @@ window.rgEmailFirst = function ({ step = 'email', email = '', page = false, mess
             });
         },
 
-        // The first field of the step on screen, unless the person is already in one of its fields. The step may
-        // take a frame or two to show, many more on a busy phone, so it is looked for again, for about a second.
+        // The first field of the step on screen, unless the person is already in one of its fields, or typing in any
+        // other field on the page (typingIn), whose focus is theirs. The step may take a frame or two to show, many
+        // more on a busy phone, so it is looked for again, for about a second.
         focus(attemptsLeft = FOCUS_ATTEMPTS) {
             const step = this.$root.querySelector(`[data-email-first-panel="${this.step}"]`);
             const field = step?.querySelector('[data-auth-initial-focus]');
 
-            if (! field || step.contains(document.activeElement)) {
+            if (! field || step.contains(document.activeElement) || typingIn(document.body)) {
                 return;
             }
 
