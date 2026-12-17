@@ -164,14 +164,16 @@ window.rgEmailFirst = function ({ step = 'email', email = '', page = false, mess
             });
         },
 
-        // The first field of the step on screen, unless the person is already in one of its fields, or typing in any
-        // other field on the page (typingIn), whose focus is theirs. The step may take a frame or two to show, many
-        // more on a busy phone, so it is looked for again, for about a second.
+        // The first field of the step on screen, unless the person is already in one of its fields, or typing in a
+        // field elsewhere on the page (typingIn), whose focus is theirs. The screen's own fields are not elsewhere:
+        // the email of the step just left may still be on screen, fading out, with the focus in it. The step may
+        // take a frame or two to show, many more on a busy phone, so it is looked for again, for about a second.
         focus(attemptsLeft = FOCUS_ATTEMPTS) {
             const step = this.$root.querySelector(`[data-email-first-panel="${this.step}"]`);
             const field = step?.querySelector('[data-auth-initial-focus]');
+            const typingElsewhere = typingIn(document.body) && ! this.$root.contains(document.activeElement);
 
-            if (! field || step.contains(document.activeElement) || typingIn(document.body)) {
+            if (! field || step.contains(document.activeElement) || typingElsewhere) {
                 return;
             }
 
