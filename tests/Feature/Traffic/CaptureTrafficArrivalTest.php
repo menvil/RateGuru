@@ -516,7 +516,12 @@ it('tells Check a link the pages a paid click lands on, as it records them', fun
     $deleted = Post::factory()->authorDeleted()->create();
     $deleted->delete();
 
-    expect(CaptureTrafficArrival::takesPaidClickAt(route('posts.show', $deleted, false)))->toBeFalse();
+    expect(CaptureTrafficArrival::takesPaidClickAt(route('posts.show', $deleted, false)))->toBeFalse()
+        // An address no post can have is no page to land on, and is never handed to the database, which would
+        // refuse it outright: not a number, or one past the range of a key.
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/abc'))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/9223372036854775808'))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/0'))->toBeFalse();
 });
 
 it('records nothing for a HEAD request', function () {
