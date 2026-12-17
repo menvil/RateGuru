@@ -14,14 +14,6 @@ use App\Support\Translations\SiteTextCatalog;
  * administrator — accepted as proposed or edited, rejected with a reason,
  * taken back — or withdrawn by their author. Nothing here changes the site.
  */
-function suggestFor(User $author, string $key, string $locale, string $kind, mixed $text, ?string $why = null, ?string $fingerprint = null): SiteTextSuggestion
-{
-    return app(SuggestSiteTextChangeAction::class)->handle(
-        $author, $key, $locale, $kind, $text, $why,
-        $fingerprint ?? app(SiteTextCatalog::class)->find($key, $locale)->fingerprint(),
-    );
-}
-
 it('records a translator\'s suggestion, with the line as it read and why, waiting for an administrator', function () {
     $translator = User::factory()->translator()->create();
 

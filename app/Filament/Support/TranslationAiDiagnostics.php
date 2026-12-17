@@ -531,16 +531,26 @@ final class TranslationAiDiagnostics
     private function callRow(TranslationAiProviderCall $call, ?float $timeout, CarbonImmutable $now): array
     {
         $completed = CarbonImmutable::instance($call->completed_at)->utc();
-        $interactive = $call->consumer === TranslationAiConsumer::InteractiveAi->value;
+        $consumer = TranslationAiConsumer::tryFrom($call->consumer);
+        $interactive = in_array($consumer, [TranslationAiConsumer::InteractiveAi, TranslationAiConsumer::SiteTextDraft], true);
         $failed = $call->status === TranslationStatus::Failed;
         $failures = is_array($call->item_failures) ? $call->item_failures : [];
 
         return [
             'time' => $completed->format('H:i:s'),
             'date' => self::day($completed, $now),
-            'usage' => $interactive ? 'Interactive AI' : (TranslationAiConsumer::tryFrom($call->consumer) === TranslationAiConsumer::GenerateMissing ? 'Generate missing' : Str::headline($call->consumer)),
+            'usage' => match ($consumer) {
+                TranslationAiConsumer::InteractiveAi => 'Interactive AI',
+                TranslationAiConsumer::SiteTextDraft => 'Site text draft',
+                TranslationAiConsumer::GenerateMissing => 'Generate missing',
+                default => Str::headline($call->consumer),
+            },
             'usageIcon' => $interactive ? 'sparkles' : 'layers',
-            'usageNote' => $interactive ? 'One field' : 'Background',
+            'usageNote' => match ($consumer) {
+                TranslationAiConsumer::InteractiveAi => 'One field',
+                TranslationAiConsumer::SiteTextDraft => 'One line',
+                default => 'Background',
+            },
             'provider' => $call->provider,
             'model' => $call->model,
             'flag' => $this->locales->isSupported($call->target_locale) ? $this->locales->flag($call->target_locale) : '',

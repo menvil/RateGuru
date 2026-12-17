@@ -22,6 +22,15 @@
             // The suggestion being written: its line, kind, text form by form and why.
             editing: null,
             withdrawing: false,
+            // The key whose AI draft is on its way: one at a time, every request may be a paid one;
+            // and how many were asked for, so an answer to one the translator moved away from is dropped.
+            drafting: null,
+            draftAsked: 0,
+            // What a screen reader is told, politely.
+            announcement: '',
+            // The drawer's note for translators as it is being written, and whether it is on its way.
+            noteDraft: '',
+            savingNote: false,
             texts: {},
             order: [],
             query: '',
@@ -221,7 +230,7 @@
             // form by form, each named; a line the language lacks starts empty, with its forms. One
             // form at a time: what is typed in one is never thrown away by opening another.
             startSuggest(key, kind) {
-                if (this.editing !== null) {
+                if (this.editing !== null || this.drafting !== null) {
                     return
                 }
 
@@ -243,15 +252,94 @@
                     dir: english ? 'ltr' : this.direction,
                     // Where focus goes back to once the form closes.
                     from: document.activeElement,
+                    // Who drafted it, when the AI did.
+                    ai: null,
                 }
 
                 this.$nextTick(() => row?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
+            },
+            // AI translate (a line the language lacks), Suggest alternative (one it has) and Update with AI
+            // (one whose English changed) ask the engine for a draft of the line, form by form, and put it in
+            // the line's form, marked as the AI's; Regenerate asks again. Nothing is stored or sent until the
+            // translator sends it. One draft at a time, every one may be a paid call: while it is on its way
+            // the line's buttons wait (aria-disabled, so focus stays where it is) and its fields are read
+            // only; an answer the translator moved away from — the form closed, or asked again — is dropped.
+            async draftWithAi(key) {
+                const into = this.editing
+
+                if (this.drafting !== null || into?.saving || (into !== null && (into.key !== key || into.kind !== 'translation'))) {
+                    return
+                }
+
+                const asked = ++this.draftAsked
+
+                this.drafting = key
+                this.announce('Asking the AI for a draft…')
+
+                try {
+                    const result = await this.server().aiDraft(key, this.locale, this.texts[key].fingerprint)
+
+                    if (asked !== this.draftAsked || this.editing !== into) {
+                        return
+                    }
+
+                    if (! result?.drafted) {
+                        this.toast(result?.error ?? 'No draft came back. Try again.', 'error')
+
+                        return
+                    }
+
+                    // Filtered out meanwhile: a form is never opened where nobody sees it.
+                    if (into === null && ! this.shows(key)) {
+                        this.toast('The filters hide that line now, so its draft was not opened. Ask again once it shows.', 'error')
+
+                        return
+                    }
+
+                    this.drafting = null
+
+                    if (into === null) {
+                        this.startSuggest(key, 'translation')
+                    } else {
+                        this.$nextTick(() => document.getElementById(this.texts[key].dom)?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
+                    }
+
+                    Object.assign(this.editing, { forms: [...result.forms], names: result.names, ai: { by: result.by, forms: [...result.forms] }, error: null })
+                    this.announce('The AI draft is in the form. Read it before you send it.')
+                } catch {
+                    if (asked === this.draftAsked) {
+                        this.toast('No draft came back: the server did not answer. Try again.', 'error')
+                    }
+                } finally {
+                    if (asked === this.draftAsked) {
+                        this.drafting = null
+                    }
+                }
+            },
+            // What the form says of an AI draft: whose, and whether it was changed since.
+            aiNote() {
+                const ai = this.editing?.ai
+
+                if (! ai) {
+                    return ''
+                }
+
+                const edited = this.editing.forms.some((form, index) => form !== ai.forms[index])
+
+                return `${edited ? 'AI draft, edited' : 'AI draft'}${ai.by ? ` · ${ai.by}` : ''}. Read it and change what needs changing before you send it.`
+            },
+            announce(message) {
+                this.announcement = ''
+                this.$nextTick(() => this.announcement = message)
             },
             cancelSuggest() {
                 this.closeSuggest(this.editing)
             },
             // The form closes and focus goes back to what opened it — or, gone, to the row's Suggest change.
             closeSuggest(editing) {
+                // A draft still on its way is nobody's now.
+                this.draftAsked++
+                this.drafting = null
                 this.editing = null
                 this.$nextTick(() => {
                     const back = editing?.from?.isConnected && editing.from.getClientRects().length > 0 ? editing.from : null
@@ -262,7 +350,7 @@
             suggestButton(key) {
                 const row = key ? document.getElementById(this.texts[key].dom) : null
 
-                return [...(row?.querySelectorAll('.rg-admin-translation-row__actions button') ?? [])].find((button) => ! button.classList.contains('rg-admin-site-text__looks-right') && button.getClientRects().length > 0) ?? null
+                return row?.querySelector('.rg-admin-site-text__suggest') ?? null
             },
             async sendSuggestion() {
                 const editing = this.editing
@@ -274,10 +362,17 @@
                 editing.saving = true
 
                 try {
-                    const result = await this.server().suggestChange(editing.key, this.locale, editing.kind, editing.forms, editing.why, this.texts[editing.key].fingerprint)
+                    // An AI draft goes as its forms joined, in the language's own order, so no condition of the
+                    // line as it is now is put back on them by position.
+                    const text = editing.ai ? editing.forms.join('|') : editing.forms
+                    const asked = editing.kind === 'question'
+                    const answer = asked
+                        ? await this.server().askQuestion(editing.key, this.locale, editing.why, this.texts[editing.key].fingerprint)
+                        : await this.server().suggestChange(editing.key, this.locale, editing.kind, text, editing.why, this.texts[editing.key].fingerprint, editing.ai !== null)
+                    const result = asked ? { ...answer, suggested: answer?.asked } : answer
 
                     if (! result?.suggested) {
-                        result?.field ? editing.error = result.error : this.toast(result?.error ?? 'The suggestion was not sent. Try again.', 'error')
+                        result?.field ? editing.error = result.error : this.toast(result?.error ?? `The ${editing.kind === 'question' ? 'question' : 'suggestion'} was not sent. Try again.`, 'error')
 
                         return
                     }
@@ -290,9 +385,9 @@
                         this.closeSuggest(editing)
                     }
 
-                    this.toast('Sent. An administrator decides; nothing changes on the site until a release.')
+                    this.toast(asked ? 'Asked. The answer shows here once an administrator gives it.' : 'Sent. An administrator decides; nothing changes on the site until a release.')
                 } catch {
-                    this.toast('The suggestion was not sent: the server did not answer. Try again.', 'error')
+                    this.toast(`The ${editing.kind === 'question' ? 'question' : 'suggestion'} was not sent: the server did not answer. Try again.`, 'error')
                 } finally {
                     editing.saving = false
                 }
@@ -353,7 +448,43 @@
                     this.toast('A release changed this text since the page was opened. Reload the page to check it as it is now.', 'error')
                 }
 
+                this.noteDraft = context.note?.text ?? ''
                 this.context = context
+            },
+            async saveNote() {
+                const context = this.context
+
+                if (! context || this.savingNote) {
+                    return
+                }
+
+                this.savingNote = true
+
+                try {
+                    // The note as the drawer opened on it, so one changed meanwhile by someone else is not overwritten.
+                    const sent = this.noteDraft
+                    const result = await this.server().saveNote(context.key, sent, context.note?.text ?? '')
+
+                    if (! result?.saved) {
+                        this.toast(result?.error ?? 'The note was not saved. Try again.', 'error')
+
+                        return
+                    }
+
+                    context.note = result.note
+
+                    // Another line's drawer opened meanwhile, or more typed while it was sent, keeps what is in the field.
+                    if (this.context === context && this.noteDraft === sent) {
+                        this.noteDraft = result.note?.text ?? ''
+                    }
+
+                    this.texts[context.key].lineNote = result.note?.text ?? null
+                    this.toast(result.note ? 'Note saved. Every translator of this line sees it.' : 'Note taken away.')
+                } catch {
+                    this.toast('The note was not saved: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.savingNote = false
+                }
             },
             closeContext() {
                 this.contextAsked++

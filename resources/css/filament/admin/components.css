@@ -10256,7 +10256,9 @@
         font-family: var(--rg-admin-font-mono);
     }
 
-    .rg-admin-translation-row__context {
+    /* Context, and Ask beside it, drawn alike. */
+    .rg-admin-translation-row__context,
+    .rg-admin-site-text__ask {
         display: inline-flex;
         align-items: center;
         gap: 6px;
@@ -10272,11 +10274,20 @@
         cursor: pointer;
     }
 
-    .rg-admin-translation-row__context:hover {
+    .rg-admin-translation-row__context:hover,
+    .rg-admin-site-text__ask:hover {
         color: var(--rg-admin-text-secondary);
     }
 
+    /* Waiting while another form is open, or while an AI draft is on its way. */
+    .rg-admin-site-text__ask:disabled,
+    .rg-admin-site-text__ask[aria-disabled='true'] {
+        color: var(--rg-admin-text-tertiary);
+        cursor: not-allowed;
+    }
+
     .rg-admin-translation-row__context:focus-visible,
+    .rg-admin-site-text__ask:focus-visible,
     .rg-admin-translation-row__source:focus-visible,
     .rg-admin-translation-row__previous-text:focus-visible {
         outline: 2px solid var(--rg-admin-focus-ring);
@@ -11097,6 +11108,90 @@
 
     .rg-admin-site-text__mine-label {
         color: var(--rg-admin-text-tertiary);
+    }
+
+    /* Translation notices: the top bar's bell, its count, and the list in its drawer. */
+    .rg-admin-translation-notices__bell {
+        position: relative;
+    }
+
+    .rg-admin-translation-notices__count {
+        position: absolute;
+        top: 2px;
+        right: 2px;
+        min-width: 16px;
+        height: 16px;
+        padding: 0 4px;
+        border-radius: 999px;
+        border: 1px solid var(--rg-admin-surface-card);
+        background: var(--rg-admin-status-warning-bg);
+        color: var(--rg-admin-status-warning-fg);
+        font-size: 11px;
+        font-weight: 600;
+        line-height: 16px;
+        text-align: center;
+    }
+
+    .rg-admin-translation-notices__list {
+        display: grid;
+        gap: 12px;
+        margin: 0;
+        padding: 0;
+        list-style: none;
+    }
+
+    .rg-admin-translation-notices__item {
+        display: grid;
+        gap: 4px;
+        padding-left: 10px;
+        border-left: 2px solid transparent;
+    }
+
+    .rg-admin-translation-notices__item--unread {
+        border-left-color: var(--rg-admin-orange-500);
+    }
+
+    /* A line's note for translators, under its key, and a question asked about a line. */
+    .rg-admin-site-text__note {
+        display: flex;
+        align-items: flex-start;
+        gap: 6px;
+        margin: 0;
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    .rg-admin-site-text__note > svg {
+        flex-shrink: 0;
+        margin-top: 3px;
+    }
+
+    /* A long key or address with no space in it wraps inside the column, never across the next one. */
+    .rg-admin-site-text__note {
+        max-width: 100%;
+    }
+
+    .rg-admin-site-text__note > span {
+        min-width: 0;
+    }
+
+    /* Questions, answers and notes keep the line breaks they were written with. */
+    .rg-admin-site-text__question,
+    .rg-admin-site-text__note,
+    .rg-admin-site-text__mine-text,
+    .rg-admin-site-text__answer {
+        margin: 0;
+        white-space: pre-line;
+        overflow-wrap: anywhere;
+    }
+
+    /* An AI draft in a line's form: said as one, in the same tone as its fields. */
+    .rg-admin-site-text__ai-note {
+        margin: 0;
+        color: var(--rg-admin-status-info-fg);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
     }
 
     .rg-admin-site-text__mail {

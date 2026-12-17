@@ -122,6 +122,31 @@ final class PluralForms
         return $numbers;
     }
 
+    /**
+     * The numbers each form of the language's rule is shown for, in form
+     * order — for Ukrainian's three: 1, 21, 31…; 2, 3, 4…; 0, 5, 6….
+     *
+     * @return list<list<int>>
+     */
+    public function numbersByForm(string $locale): array
+    {
+        $numbers = [];
+
+        for ($number = 0; $number <= self::SAMPLE; $number++) {
+            $numbers[$this->selector->getPluralIndex($locale, $number)][] = $number;
+        }
+
+        ksort($numbers);
+
+        return array_values($numbers);
+    }
+
+    /** What a line says for a number in a language, as visitors read it: the form Laravel chooses, its condition left out. */
+    public function textFor(string $line, int $number, string $locale): string
+    {
+        return self::text((string) $this->selector->choose($line, $number, $locale));
+    }
+
     /** What a form's text is, its condition left out, as visitors read it. */
     public static function text(string $form): string
     {

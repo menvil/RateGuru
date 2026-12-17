@@ -431,7 +431,14 @@ it('runs no queries of its own to draw the shell, only the counts its destinatio
     // Experiments its comparisons running now, Suggestions the suggestions
     // waiting for a decision, once per navigation drawn; every other query
     // would be the shell's own.
-    [$counts, $others] = collect(DB::getQueryLog())->pluck('query')
+    // Translation notices: for an administrator without any, only whether there is one, once a top bar drawn.
+    [$notices, $queries] = collect(DB::getQueryLog())->pluck('query')
+        ->partition(fn (string $query): bool => preg_match('/from [`"]notifications[`"]/', $query) === 1);
+
+    expect($notices)->toHaveCount(1)
+        ->and($notices->first())->toContain('exists');
+
+    [$counts, $others] = $queries
         ->partition(fn (string $query): bool => preg_match('/count\(\*\).* from [`"](posts|comments|reports)[`"] where [`"]status[`"] = \?/', $query) === 1
             || preg_match('/^select [`"]missing_masters[`"] from [`"]media_audit_runs[`"] where [`"]status[`"] = \?/', $query) === 1
             || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]game_traffic_periods[`"] inner join [`"]games[`"]/', $query) === 1

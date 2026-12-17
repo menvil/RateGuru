@@ -20,7 +20,9 @@ only, under Site texts, so a language's lines can be checked where they are
 used — each line marked checked on the English and the text it has, and
 shown as changed since once a release changes either. A translator may suggest
 a change to a line, its translation or its English; an administrator accepts or
-rejects it on the Suggestions page beside Site texts. An accepted change is an
+rejects it on the Suggestions page beside Site texts, where a translator's
+question about a line is answered too. A line's note for translators lives in
+the database, never in these files nor in a batch file. An accepted change is an
 input to a release, not a change: the lines still change only here, with a
 release.
 
@@ -195,6 +197,25 @@ record it writes. A new key needs nothing more than parity already asks; it is
 recorded with the next confirmation. The English-only `admin.php` is not
 recorded.
 
+## Applying a batch of reviewed changes
+
+Changes translators suggested and an administrator accepted come as a batch
+file downloaded from Suggestions → Batches (`rateguru-translation-review/1`).
+Apply it with `php artisan rateguru:translations:apply-reviews <file>`: each
+line is changed only while it reads what it read when the change was accepted;
+one that reads the new text already is left, and one that reads neither is
+reported and left as it is, and the command fails so it is not missed.
+`--check` says what would be done; `--undo` puts back what the batch changed.
+Only the one string is rewritten, the rest of the file as it was. Commit the
+`lang/` files, never the batch file; an English change is then translated again
+in every language and confirmed as above.
+
+Once a release reads an accepted change, the site marks it as on the site by
+itself (`translations:settle-reviews`, hourly), and the batch file says so: such
+a change is never applied again, so a batch downloaded later cannot bring back
+a change reverted since. Revert, on the Suggestions page, accepts the change
+back, to come with a release like any other.
+
 ## Emails
 
 Everything a recipient can read lives in `lang/{locale}/mail.php`, including
@@ -213,3 +234,8 @@ the request is already in.
 Never store a rendered sentence. Notifications store `message_key` and
 `message_params`; `NotificationMessage` renders them when the bell is drawn, so
 a notification written last month is read in the language chosen today.
+
+The admin panel's Translation notices (`SiteTextReviewNotice`) are the
+exception: they are the administration's, in its English, never shown in the
+site's bell. They store what happened to which line and say it when the list
+is drawn (`TranslationNotices`); none of this is in these catalogs.

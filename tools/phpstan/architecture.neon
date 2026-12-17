@@ -394,6 +394,12 @@ parameters:
                 behaviorTests: [tests/Feature/Queries/SiteTextSuggestionsQueryTest.php]
                 status: approved
             -
+                class: App\Queries\Translations\SiteTextBatchesQuery
+                method: paginate
+                uniqueOrder: [site_text_batches.id]
+                behaviorTests: [tests/Feature/Queries/SiteTextBatchesQueryTest.php]
+                status: approved
+            -
                 class: App\Queries\Users\ModerationUsersQuery
                 method: paginate
                 uniqueOrder: [users.id]
