@@ -614,9 +614,9 @@ it('fits a phone screen on every step, with every control reachable', function (
 it('leaves the upload modal of a signed-in user as it was', function () {
     Pest\Laravel\actingAs(User::factory()->create());
 
-    visit(route('feed'))
-        ->assertNotPresent('[data-testid="auth-modal-root"]')
-        ->click('[data-testid="open-upload-button"]')
+    $page = visit(route('feed'))->assertNotPresent('[data-testid="auth-modal-root"]');
+
+    openUploadForm($page)
         ->assertVisible('[data-testid="upload-modal"]')
         ->assertSee('Create post')
         // The shared modal's new behaviours are opt-in: this one took none.

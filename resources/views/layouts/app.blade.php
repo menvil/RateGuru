@@ -143,7 +143,8 @@
                             </x-ui.button>
                             @endif
 
-                            <livewire:notifications.notification-bell />
+                            {{-- Its list is asked for when it is opened, not on every page (NotificationBell::$listShown). --}}
+                            <livewire:notifications.notification-bell :list-shown="false" />
 
                             {{-- Below the desktop width the drawer also holds it; from there on only here. The theme is in the account menu. --}}
                             @if (app(\App\Support\Locale\LocaleManager::class)->offersChoice())
@@ -261,7 +262,8 @@
                             {{-- Fixed over the page, so no item of this row: a box around it would
                                  be one, empty, and still take a gap from the brand. --}}
                             <x-ui.modal :title="$projectSettings->uploadCtaLabel()" title-dir="auto" size="lg" data-testid="upload-modal" allow-overflow>
-                                <livewire:feed.upload-post-form />
+                                {{-- Drawn the first time it is opened, not on every page (UploadPostForm::$opened). --}}
+                                <livewire:feed.upload-post-form :opened="false" />
                             </x-ui.modal>
                             @endif
                         </div>
