@@ -33,6 +33,11 @@ return [
         'body' => 'Besked',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Din præmie fra :site er klar',
+        'line' => 'Godt gået: du klarede :challenge. Her er din præmie:',
+        'action' => 'Se din præmie',
+    ],
     'email_changed' => [
         'subject' => 'Din e-mailadresse på :site er blevet ændret',
         'line' => 'E-mailadressen på din :site-konto er blevet ændret til :email.',

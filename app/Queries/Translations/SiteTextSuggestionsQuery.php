@@ -25,7 +25,7 @@ final class SiteTextSuggestionsQuery implements StablePaginationBoundary
     public const array TABS = [
         'waiting' => [SiteTextSuggestionStatus::Open],
         'accepted' => [SiteTextSuggestionStatus::Accepted],
-        'history' => [SiteTextSuggestionStatus::Rejected, SiteTextSuggestionStatus::Withdrawn, SiteTextSuggestionStatus::Outdated, SiteTextSuggestionStatus::Superseded],
+        'history' => [SiteTextSuggestionStatus::Live, SiteTextSuggestionStatus::Answered, SiteTextSuggestionStatus::Rejected, SiteTextSuggestionStatus::Withdrawn, SiteTextSuggestionStatus::Outdated, SiteTextSuggestionStatus::Superseded],
     ];
 
     /** How many wait to be decided, in every language. */
@@ -78,10 +78,91 @@ final class SiteTextSuggestionsQuery implements StablePaginationBoundary
         return $byKey;
     }
 
-    /** One tab, a page at a time, newest first, narrowed to one language when one is named. */
-    public function paginate(string $tab, string $locale, int $page): LengthAwarePaginator
+    /**
+     * Of the lines the suggestions given change, those with a change waiting
+     * or accepted — which Revert leaves alone — each as line() names it.
+     *
+     * @param  iterable<SiteTextSuggestion>  $suggestions
+     * @return list<string>
+     */
+    public function linesWithAChangeWaiting(iterable $suggestions): array
+    {
+        $keys = collect($suggestions)->map(fn (SiteTextSuggestion $suggestion): string => $suggestion->key)->unique()->values()->all();
+
+        if ($keys === []) {
+            return [];
+        }
+
+        return SiteTextSuggestion::query()
+            ->whereIn('key', $keys)
+            ->whereIn('status', [SiteTextSuggestionStatus::Open, SiteTextSuggestionStatus::Accepted])
+            ->get(['locale', 'key', 'kind'])
+            ->map(fn (SiteTextSuggestion $suggestion): string => self::line($suggestion))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /** The line's last change to go on the site — the one the release reads now — by when it went there. */
+    public static function lastOnTheSite(SiteTextSuggestion $suggestion): ?SiteTextSuggestion
+    {
+        return SiteTextSuggestion::query()
+            ->where('locale', $suggestion->locale)
+            ->where('key', $suggestion->key)
+            ->where('kind', $suggestion->kind)
+            ->where('status', SiteTextSuggestionStatus::Live)
+            ->orderByDesc('closed_at')
+            ->orderByDesc('id')
+            ->first();
+    }
+
+    /**
+     * Of the Live suggestions given, those that are their line's last on the
+     * site — which Revert may take back — by id.
+     *
+     * @param  iterable<SiteTextSuggestion>  $suggestions
+     * @return list<int>
+     */
+    public function lastOnTheSiteOf(iterable $suggestions): array
+    {
+        $live = collect($suggestions)->filter(fn (SiteTextSuggestion $suggestion): bool => $suggestion->status === SiteTextSuggestionStatus::Live);
+
+        if ($live->isEmpty()) {
+            return [];
+        }
+
+        // Every Live change of the lines shown, latest first; the first of each line is its last on the site.
+        return SiteTextSuggestion::query()
+            ->whereIn('key', $live->pluck('key')->unique()->values()->all())
+            ->where('status', SiteTextSuggestionStatus::Live)
+            ->orderByDesc('closed_at')
+            ->orderByDesc('id')
+            ->get(['id', 'locale', 'key', 'kind'])
+            ->unique(fn (SiteTextSuggestion $suggestion): string => self::line($suggestion))
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
+    }
+
+    /** A suggestion's line, in its language and of its kind: what two suggestions share when they change the same text. */
+    public static function line(SiteTextSuggestion $suggestion): string
+    {
+        return "{$suggestion->locale}|{$suggestion->kind->value}|{$suggestion->key}";
+    }
+
+    /** How many accepted changes wait to be put in a batch, in the language named or in all. */
+    public function unbatchedCount(string $locale = ''): int
+    {
+        return $this->narrowed('accepted', $locale)->whereNull('batch_id')->count();
+    }
+
+    /** One tab, a page at a time, newest first, narrowed to one language — and one batch — when one is named. */
+    public function paginate(string $tab, string $locale, int $page, ?int $batch = null): LengthAwarePaginator
     {
         return $this->narrowed($tab, $locale)
+            // A batch is shown whole: what is on the site from it too.
+            ->when($batch !== null, fn (Builder $query) => $query->where('batch_id', $batch)->orWhere(fn (Builder $live) => $live->where('batch_id', $batch)->where('status', SiteTextSuggestionStatus::Live)->when($locale !== '', fn (Builder $narrow) => $narrow->where('locale', $locale))))
             ->with(['author:id,name', 'decider:id,name'])
             // Suggestions made at the same moment keep their place across pages.
             ->orderByDesc('site_text_suggestions.created_at')

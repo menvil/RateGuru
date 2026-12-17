@@ -33,6 +33,11 @@ return [
         'body' => 'メッセージ',
     ],
 
+    'challenge_prize' => [
+        'subject' => ':siteの賞品の準備ができました',
+        'line' => 'おめでとうございます。:challengeを達成しました。賞品はこちらです：',
+        'action' => '賞品を見る',
+    ],
     'email_changed' => [
         'subject' => ':site のメールアドレスが変更されました',
         'line' => ':site アカウントのメールアドレスが :email に変更されました。',

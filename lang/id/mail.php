@@ -33,6 +33,11 @@ return [
         'body' => 'Pesan',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Hadiah utamamu dari :site sudah siap',
+        'line' => 'Kerja bagus: kamu menyelesaikan :challenge. Ini hadiah utamamu:',
+        'action' => 'Lihat hadiahmu',
+    ],
     'email_changed' => [
         'subject' => 'Alamat emailmu di :site telah diubah',
         'line' => 'Alamat email akun :site-mu telah diubah menjadi :email.',

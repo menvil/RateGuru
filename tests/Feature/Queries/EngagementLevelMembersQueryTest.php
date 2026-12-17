@@ -23,3 +23,11 @@ it('counts the members with XP at each level in one query, leaving out a profile
 it('counts nobody while no member has XP', function () {
     expect(app(EngagementLevelMembersQuery::class)->byLevel())->toBe([]);
 });
+
+it('leaves out an account that is no member now, though its profile keeps its XP', function () {
+    EngagementProfile::query()->create(['user_id' => User::factory()->create()->id, 'xp' => 120, 'level' => 3]);
+    EngagementProfile::query()->create(['user_id' => User::factory()->translator()->create()->id, 'xp' => 400, 'level' => 3]);
+    EngagementProfile::query()->create(['user_id' => User::factory()->moderator()->create()->id, 'xp' => 90, 'level' => 2]);
+
+    expect(app(EngagementLevelMembersQuery::class)->byLevel())->toBe([3 => 1]);
+});

@@ -78,7 +78,7 @@ final class SaveEngagementQuestAction
                 // renamed or archived, a draft saved or archived — but a quest switched on, from a draft or from archived,
                 // must give one there is.
                 $switchedOn = $current->status !== EngagementQuest::ACTIVE && $values['status'] === EngagementQuest::ACTIVE;
-                $kept = $switchedOn ? [] : array_values(array_map(fn (array $reward): string => (string) ($reward['medal'] ?? ''), array_filter($current->rewards ?? [], fn (array $reward): bool => ($reward['type'] ?? null) === QuestRewards::MEDAL)));
+                $kept = $switchedOn ? [] : QuestRewards::medalKeys($current->rewards ?? []);
                 $checked = self::checked($values, $kept);
             } catch (InvalidArgumentException $exception) {
                 throw CannotManageEngagementException::because($exception->getMessage());
@@ -191,7 +191,7 @@ final class SaveEngagementQuestAction
         }
 
         $rows = array_map(fn (ConditionRow $row): array => $period === null ? $row->toArray() : [...$row->toArray(), 'period' => $period], $tasks->rows);
-        $audience = $kind === EngagementQuest::PERSONAL && is_array($values['audience'] ?? null) ? EngagementCondition::fromArray($values['audience'])->toArray() : null;
+        $audience = $kind === EngagementQuest::PERSONAL && is_array($values['audience'] ?? null) ? EngagementCondition::fromArray($values['audience']) : null;
 
         return [
             'name' => $name,
@@ -200,7 +200,7 @@ final class SaveEngagementQuestAction
             'days' => $days,
             'starts_on' => $from,
             'ends_on' => $to,
-            'audience' => $audience,
+            'audience' => $audience?->toArray(),
             'tasks' => (new EngagementCondition(EngagementCondition::ALL, array_map(ConditionRow::fromArray(...), $rows)))->toArray(),
             'rewards' => QuestRewards::checked(is_array($values['rewards'] ?? null) ? $values['rewards'] : [], $keptMedals),
         ];

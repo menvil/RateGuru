@@ -33,6 +33,11 @@ return [
         'body' => 'Mesaj',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Premiul tău de la :site este gata',
+        'line' => 'Bravo: ai îndeplinit :challenge. Iată premiul tău:',
+        'action' => 'Vezi premiul',
+    ],
     'email_changed' => [
         'subject' => 'Adresa ta de e-mail pe :site a fost schimbată',
         'line' => 'Adresa de e-mail a contului tău :site a fost schimbată în :email.',

@@ -344,10 +344,10 @@ happens after, unless an administrator takes it back by hand.
   as drafts, for an administrator to read and switch on. The ones that need leaderboards, quests or referrals come
   with those.
 - **Editing** (`SaveEngagementMedalAction`, from Engagement → Medals): a medal members have keeps its key and how it
-  is given, and so does one a title, a quest or a leaderboard gives by its key, before anyone has it. Every save of an active one gives it from history in the background, so a save that changed nothing asks
-  again where asking failed before — a save whose run the cache could not keep stays saved and says to save again,
-  no run sent and none taken as under way; nobody loses a medal. One whose condition reads a signal not recorded yet
-  stays a draft.
+  is given, and so does one a title, a quest, a challenge or a leaderboard gives by its key, before anyone has it.
+  Every save of an active one gives it from history in the background, so a save that changed nothing asks again where
+  asking failed before — a save whose run the cache could not keep stays saved and says to save again, no run sent and
+  none taken as under way; nobody loses a medal. One whose condition reads a signal not recorded yet stays a draft.
 - **By hand:** an administrator can give a member a medal, or a tier of one — a repeated one in the member's own
   week or month — and take one back, each with why, five characters at least. Never to staff, a Persona or a
   deleted account. Taken back, its fact goes and its XP with it, and its condition never gives it again.
@@ -390,6 +390,83 @@ A quest asks a member to do something specific, offered in advance, for a reward
 - Quest names are translated in Translation Center (Quests) while members see Engagement, active quests only.
 - Four starter quests come as drafts: Daily set, Weekly set, Try the games, Confirm your email.
 - Deleting an account deletes its offers.
+
+## Challenges
+
+A challenge is a campaign a member joins, with a set number of days to do its tasks in, for a reward everyone who
+does them gets and, for the first ones, a prize: a gift card's code.
+
+- **Who it is for** (`ChallengeAudience`): a member whose address is confirmed — never staff, a Persona or a
+  deleted account — who signed up in one of its countries (`users.signup_country`; none named for every country),
+  and one of those it is for: every member, those who signed up since it opened, or those with no active day in a
+  number of days before today.
+- **Shown, or kept out** (`OfferChallengesAction`, `engagement_challenge_entries`): the first time a challenge
+  taking entries is for a member, they are entered — shown it, or kept out in its control group, a share of the
+  members it is for (`control`, up to half) decided from the challenge's and the member's ids, the same answer every
+  time — so a challenge is measured against the members it was for who never saw it.
+- **Joining** (`JoinChallengeAction`): while it is live and between its dates (`opens_at`, `closes_at`), shown to
+  the member — still a member with a confirmed address — and with its rules accepted and their age said
+  (`consented_at`). They are due its days from then
+  (`due_at`). The challenge is held while its seats are counted, so two members joining at once never take its last
+  seat both.
+- **Seats and overbooking**: a challenge with a prize takes as many entries as its prizes and as many more as it is
+  overbooked by (`overbooking`, a share up to 300 %), as an airline sells seats: not everyone does the tasks in
+  time. A seat is held by a member doing its tasks, or who did them with their prize given or waiting; one out of
+  time, refused, or done once the prizes ran out frees theirs. Once every prize is given out it takes no more
+  entries. A challenge without a prize has no limit.
+- **Tasks** are a condition in the format medals use. A row may count what the member did in the challenge — from
+  the moment they joined to the moment they are due, never earlier the day they joined (`ConditionPeriod::JOINED`,
+  by `occurred_at`): a period only a challenge's tasks are parsed with, which every other condition refuses, and a
+  preview counts over all time — or any other period, the first days after signing up among them.
+- **Completing** (`CompleteChallengesAction`, in `EvaluateEngagementJob` after quests — a fact of a signal a live or
+  paused challenge's tasks read is looked at for the member as one worth XP is): each challenge a member is
+  doing — live or paused, until half an hour after they are due — whose tasks are met is completed once, under a
+  guard, the member held, with a `challenge.completed` fact named by the challenge's id carrying its XP (its own
+  uncapped XP group, `from_value`), its medal (`FROM_CHALLENGE`) and its streak freezes (`QuestRewards`,
+  `GiveEngagementRewardsAction`, as a quest's). A failure there is reported and keeps neither titles nor
+  leaderboard scores from the member's facts. A medal a challenge gives keeps its key while it does. The challenge is held while
+  its prizes are counted: while one is left the member's prize waits for an administrator (`review`); once they
+  have all gone they did it once the prizes ran out (`missed`), the reward theirs all the same.
+- **Out of time and finished** (`SettleChallengesAction`, `engagement:challenges` every quarter of an hour): a
+  member still doing a challenge's tasks half an hour after they are due is looked at once more — completed where
+  they did them in their days after all, the look at their facts having waited on the queue — and is otherwise out of
+  time (`expired_at`), as is one still doing a finished challenge's tasks; a live challenge past its closing with
+  nobody left doing its tasks is finished. Paused takes no
+  entries but still counts the tasks of those who joined; finished counts nothing more.
+- **On the journey** (`SiteChallenges`, `GuruJourneyPage`): the challenges taking entries a member is shown, and
+  those they joined — still doing, or done or out of time in the last 14 days — each a card with its name,
+  description, prize and the prizes left, its reward, its tasks' progress in the member's days in it, the days each
+  member has or the time left, and where their prize stands: waiting for a check, given, refused, or gone before
+  they finished. Due, it says time is up once a fact of their last moments is no longer looked at, half an hour on —
+  or as soon as it is settled either way. Join opens its rules with a box to tick — 18 or older, and the rules accepted — and the page says
+  why a member could not join. Its texts are in the member's language: the challenge's own through Translation
+  Center, the rest from `engagement.challenges.*`.
+- **Done** (`ChallengeCompletedNotification`): told in the bell once it commits, while members see Engagement — its
+  reward theirs, and their prize waiting for a check or gone before they finished. The bell leaves it out while
+  Engagement is off, as every Engagement notice.
+- **Prizes** (`DecideChallengePrizeAction`, Engagement → Prizes): each prize waiting is checked by an
+  administrator, with what to weigh beside it (`ChallengeRiskQuery`: browsers other accounts signed in with too —
+  `account_browsers` — visits from a hosting, cloud or VPN network and from countries other than the one of sign-up
+  while they did it — `traffic_visits`, `BotSignals::DATACENTER` — and done in under half an hour; low, medium or
+  high), and given or refused, once, under the entry's lock, by whom and when kept on it (`decided_at`,
+  `decided_by_user_id`, `decision_reason`). Given, it takes the code typed, or the oldest of those loaded ahead
+  (`engagement_challenge_codes`, encrypted, `AddChallengeCodesAction`, a few hundred a write) by a write that holds
+  only while it is still left, so two given at once take two; every code has a keyed fingerprint under a unique
+  index, so the same code is never loaded, nor given, twice — told by its fingerprint under the app key now and under
+  every key before it (`app.previous_keys`), so a change of key forgets none, and a code typed for two members at
+  once goes to the first. Given only to a member: the prize of an account that is a member's no more is refused, to
+  pass it on. The member is told by email with the code, in their
+  language — even while Engagement is off — and in the bell while it is on (`ChallengePrizeGivenNotification`,
+  queued once it commits; the code escaped, in a block of its own, never read as Markdown); the code shows on their
+  journey, theirs alone, to copy — selected to copy by hand where there is no clipboard — while the prize waits or
+  is recent, however long ago the challenge was done. Refused, the member is told in the bell while Engagement is on
+  (`ChallengePrizeRefusedNotification`); the reason stays the administrators'. The prize goes back to the challenge
+  (`PassChallengePrizeOnAction`, the challenge held as it is while its prizes are counted, so a member completing
+  it meanwhile never finds it gone): to the first member who did it once the prizes had run out — their prize waits
+  for a check now, and they are told — and otherwise to whoever does it next. A code keeps the moment it was given
+  when its account is deleted, so it is never given twice.
+- Deleting an account deletes its entries; a prize of theirs waiting for a check goes back to its challenge, passed
+  on as a refused one is.
 
 ## Leaderboards
 
