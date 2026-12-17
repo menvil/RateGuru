@@ -33,6 +33,11 @@ return [
         'body' => 'Ziņa',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Tavs laimests no :site ir gatavs',
+        'line' => 'Labi padarīts: tu izpildīji :challenge. Lūk, tavs laimests:',
+        'action' => 'Skatīt laimestu',
+    ],
     'email_changed' => [
         'subject' => 'Jūsu e-pasta adrese vietnē :site tika mainīta',
         'line' => 'Jūsu :site konta e-pasta adrese tika mainīta uz :email.',

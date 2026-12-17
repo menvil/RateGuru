@@ -13,6 +13,7 @@ use App\Models\EngagementBoard;
 use App\Models\EngagementCollection;
 use App\Models\Game;
 use App\Queries\Engagement\EngagementConditionPreviewQuery;
+use App\Support\Engagement\Conditions\ConditionPeriod;
 use App\Support\Engagement\Conditions\ConditionRow;
 use App\Support\Engagement\Conditions\EngagementCondition;
 use App\Support\Engagement\QuestTasks;
@@ -81,6 +82,12 @@ class EngagementConditionEditor extends Component
         'season' => 'Between two dates',
     ];
 
+    /** Whether the screen sets every row to count the member's days in a challenge: a challenge's tasks alone may. */
+    private function inChallenge(): bool
+    {
+        return ($this->period['type'] ?? null) === ConditionPeriod::JOINED;
+    }
+
     public function mount(): void
     {
         Gate::authorize('manage-engagement');
@@ -110,7 +117,7 @@ class EngagementConditionEditor extends Component
             $condition['match'] = EngagementCondition::ALL;
             $condition['rows'] = array_values(array_filter($condition['rows'], fn (array $row): bool => ! $row['not'])) ?: [self::row()];
             // A row of a signal no task can be is started again, its period kept.
-            $condition['rows'] = array_map(fn (array $row): array => ($signal = EngagementSignal::tryFrom((string) $row['signal'])) !== null && QuestTasks::allows($signal)
+            $condition['rows'] = array_map(fn (array $row): array => ($signal = EngagementSignal::tryFrom((string) $row['signal'])) !== null && QuestTasks::allows($signal, $this->inChallenge())
                 ? $row : [...self::row(), 'period' => $row['period']], $condition['rows']);
             // A task is something done: at least once, never "at most" or "exactly", which doing nothing would meet.
             $condition['rows'] = array_map(fn (array $row): array => [...$row, 'op' => 'gte', 'value' => max(1, (int) $row['value'])], $condition['rows']);
@@ -162,7 +169,7 @@ class EngagementConditionEditor extends Component
     {
         $picked = EngagementSignal::tryFrom($signal);
 
-        if ($picked === null || ! isset($this->condition['rows'][$index]) || ($this->tasks && ! QuestTasks::allows($picked))) {
+        if ($picked === null || ! isset($this->condition['rows'][$index]) || ($this->tasks && ! QuestTasks::allows($picked, $this->inChallenge()))) {
             return;
         }
 
@@ -225,7 +232,7 @@ class EngagementConditionEditor extends Component
 
         foreach ($this->condition['rows'] as $index => $row) {
             try {
-                ConditionRow::fromArray($row);
+                ConditionRow::fromArray($row, $this->inChallenge());
             } catch (InvalidArgumentException $exception) {
                 $errors[$index] = $exception->getMessage();
             }
@@ -237,24 +244,26 @@ class EngagementConditionEditor extends Component
 
         if ($errors === []) {
             try {
-                $parsed = EngagementCondition::fromArray($this->condition);
+                $parsed = EngagementCondition::fromArray($this->condition, $this->inChallenge());
             } catch (InvalidArgumentException $exception) {
                 $errors[-1] = $exception->getMessage();
             }
         }
 
         $preview = app(EngagementConditionPreviewQuery::class);
-        $first = $parsed === null ? null : collect($parsed->rows)->first(fn (ConditionRow $row): bool => ! $row->not);
+        // A challenge's tasks count each member's own days from joining: what members have done so far is no preview of
+        // that, so none is shown.
+        $first = $parsed === null || $this->inChallenge() ? null : collect($parsed->rows)->first(fn (ConditionRow $row): bool => ! $row->not);
 
         return view('livewire.admin.engagement-condition-editor', [
             'rows' => $this->condition['rows'],
             'tierRow' => $tierRow,
-            'signals' => $this->tasks ? self::taskSignals() : self::signals(),
+            'signals' => $this->tasks ? self::taskSignals($this->inChallenge()) : self::signals(),
             'filterValues' => self::filterValues(),
             'errorsByRow' => $errors,
             'summary' => $parsed?->describe($this->tiers ? 'each tier’s threshold' : null),
             // Tiers have a count each: the editor shows how the values spread, not one count.
-            'matching' => $parsed === null || $this->tiers ? null : $preview->matching($parsed, CarbonImmutable::now()),
+            'matching' => $parsed === null || $this->tiers || $this->inChallenge() ? null : $preview->matching($parsed, CarbonImmutable::now()),
             'members' => $parsed === null ? null : $preview->members(),
             'histogram' => $first === null ? [] : $preview->histogram($first, CarbonImmutable::now()),
             'histogramRow' => $first,
@@ -293,14 +302,14 @@ class EngagementConditionEditor extends Component
     }
 
     /**
-     * The signals a quest's task can be, by group (QuestTasks).
+     * The signals a quest's or a challenge's task can be, by group (QuestTasks).
      *
      * @return array<string, list<array{value: string, label: string, description: string, counts: array<string, string>, filters: list<string>, playable: bool, waiting: string|null}>>
      */
-    public static function taskSignals(): array
+    public static function taskSignals(bool $inChallenge = false): array
     {
         return collect(self::signals())
-            ->map(fn (array $options): array => array_values(array_filter($options, fn (array $option): bool => QuestTasks::allows(EngagementSignal::from($option['value'])))))
+            ->map(fn (array $options): array => array_values(array_filter($options, fn (array $option): bool => QuestTasks::allows(EngagementSignal::from($option['value']), $inChallenge))))
             ->filter(fn (array $options): bool => $options !== [])
             ->all();
     }

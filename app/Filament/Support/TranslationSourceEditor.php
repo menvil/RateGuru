@@ -3,6 +3,7 @@
 namespace App\Filament\Support;
 
 use App\Filament\Pages\EngagementBoardPage;
+use App\Filament\Pages\EngagementChallengePage;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
@@ -46,6 +47,7 @@ final class TranslationSourceEditor
             ProjectContentSection::EngagementQuests => EngagementQuestPage::canAccess(),
             ProjectContentSection::EngagementBoards => EngagementBoardPage::canAccess(),
             ProjectContentSection::EngagementTitles => EngagementTitlePage::canAccess(),
+            ProjectContentSection::EngagementChallenges => EngagementChallengePage::canAccess(),
         };
     }
 
@@ -76,6 +78,7 @@ final class TranslationSourceEditor
             ProjectContentSection::EngagementCollections => EngagementMedalsPage::getUrl(),
             // A quest's name opens on its page — by its id, which never changes.
             ProjectContentSection::EngagementQuests => EngagementQuestPage::getUrl(['quest' => $unit->recordId]),
+            ProjectContentSection::EngagementChallenges => EngagementChallengePage::getUrl(['challenge' => $unit->recordId]),
             ProjectContentSection::EngagementBoards => EngagementBoardPage::getUrl(['board' => $unit->recordId]),
             ProjectContentSection::EngagementTitles => EngagementTitlePage::getUrl(['title' => $unit->recordId]),
         };

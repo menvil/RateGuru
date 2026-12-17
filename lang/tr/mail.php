@@ -33,6 +33,11 @@ return [
         'body' => 'Mesaj',
     ],
 
+    'challenge_prize' => [
+        'subject' => ':site hediyen hazır',
+        'line' => 'Tebrikler: :challenge meydan okumasını tamamladın. İşte hediyen:',
+        'action' => 'Hediyeni gör',
+    ],
     'email_changed' => [
         'subject' => ':site e-posta adresiniz değiştirildi',
         'line' => ':site hesabınızın e-posta adresi :email olarak değiştirildi.',

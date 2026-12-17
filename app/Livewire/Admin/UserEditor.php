@@ -210,6 +210,7 @@ final class UserEditor extends Component
                 'posts' => number_format(array_sum($posts)),
                 'comments' => number_format($profile->comments($person)),
                 'postVotes' => number_format($profile->postVotes($person)),
+                'answers' => number_format($profile->answers($person)),
                 'commentVotes' => number_format($profile->commentVotes($person)),
                 'reportsFiled' => number_format($profile->reportsFiled($person)),
                 'reportsReceived' => number_format(app(ModerationUsersQuery::class)->reportsOnContentOf($person)),

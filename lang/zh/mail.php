@@ -33,6 +33,11 @@ return [
         'body' => '消息',
     ],
 
+    'challenge_prize' => [
+        'subject' => '你在 :site 的奖品已准备好',
+        'line' => '干得好：你完成了「:challenge」。这是你的奖品：',
+        'action' => '查看奖品',
+    ],
     'email_changed' => [
         'subject' => '您在 :site 的电子邮箱地址已更改',
         'line' => '您的 :site 账号的电子邮箱地址已更改为 :email。',

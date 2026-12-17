@@ -3,8 +3,8 @@
      * One Persona (TBL-01): its avatar or initials, its display name — which
      * opens its editor in the drawer — and username; the codes of the
      * languages it writes in, its own first; its status (STS-01); its posts,
-     * its comments and the votes it cast on both; when it was last seen on
-     * the site. Edit is inline; the row menu (TBL-04) leads to its editor,
+     * its comments and the votes it cast — on both, and its answers to posts'
+     * questions; when it last did any of it. Edit is inline; the row menu (TBL-04) leads to its editor,
      * its public profile and its moderation in Users. Each link is an address
      * of its own too, so it can open in a new tab: a plain click opens the
      * editor here, and one with a modifier key is left to the browser.

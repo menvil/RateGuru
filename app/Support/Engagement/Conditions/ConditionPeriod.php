@@ -10,12 +10,16 @@ use LogicException;
 /**
  * The days a condition row counts, on the member's own calendar
  * (`engagement_facts.local_day`): all time, today, this week (Monday on),
- * this month, the last N days, the first N days after signing up, or a
- * season between two dates.
+ * this month, the last N days, the first N days after signing up, a season
+ * between two dates, or — a challenge's task alone — the member's days in the
+ * challenge, from the day they joined it to the day it is due.
  */
 final readonly class ConditionPeriod
 {
-    public const array TYPES = ['all', 'today', 'week', 'month', 'rolling', 'signup', 'season'];
+    public const array TYPES = ['all', 'today', 'week', 'month', 'rolling', 'signup', 'season', self::JOINED];
+
+    /** The member's days in a challenge: read only by a challenge's tasks, which know them. */
+    public const string JOINED = 'joined';
 
     public function __construct(public string $type, public ?int $days = null, public ?string $from = null, public ?string $to = null)
     {
@@ -32,10 +36,17 @@ final readonly class ConditionPeriod
         }
     }
 
-    /** @param  array<string, mixed>  $data  only what the type reads is kept: days for the last or the first days, dates for a season */
-    public static function fromArray(array $data): self
+    /**
+     * @param  array<string, mixed>  $data  only what the type reads is kept: days for the last or the first days, dates for a season
+     * @param  bool  $joined  whether the member's days in a challenge may be read: a challenge's tasks alone know them
+     */
+    public static function fromArray(array $data, bool $joined = false): self
     {
         $type = is_string($data['type'] ?? null) ? $data['type'] : 'all';
+
+        if ($type === self::JOINED && ! $joined) {
+            throw new InvalidArgumentException('Only a challenge’s task counts the days in a challenge: choose another period.');
+        }
         $counted = in_array($type, ['rolling', 'signup'], true);
 
         return new self(
@@ -54,7 +65,8 @@ final readonly class ConditionPeriod
 
     /**
      * The first and last of the member's days it covers, Y-m-d, given the member's today and the day they signed up;
-     * null for no bound.
+     * null for no bound. A member's days in a challenge are counted by the moment, from joining to being due
+     * (EngagementConditionQuery): as days they cover none.
      *
      * @return array{0: string|null, 1: string|null}
      */
@@ -70,6 +82,7 @@ final readonly class ConditionPeriod
             'rolling' => [$day->subDays((int) $this->days - 1)->format('Y-m-d'), $today],
             'signup' => $signedUp === null ? ['9999-12-31', '0000-01-01'] : [$signedUp, CarbonImmutable::parse($signedUp, 'UTC')->addDays((int) $this->days - 1)->format('Y-m-d')],
             'season' => [$this->from, $this->to],
+            self::JOINED => ['9999-12-31', '0000-01-01'],
             default => throw new LogicException("No period [{$this->type}]."),
         };
     }
@@ -84,6 +97,7 @@ final readonly class ConditionPeriod
             'rolling' => "in the last {$this->days} ".($this->days === 1 ? 'day' : 'days'),
             'signup' => "in the first {$this->days} ".($this->days === 1 ? 'day' : 'days').' after signing up',
             'season' => "from {$this->from} to {$this->to}",
+            self::JOINED => 'during the challenge',
             default => throw new LogicException("No period [{$this->type}]."),
         };
     }

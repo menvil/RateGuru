@@ -42,11 +42,12 @@ final readonly class EngagementCondition
     }
 
     /**
-     * A condition as stored, checked against what each signal can be counted and filtered by.
+     * A condition as stored, checked against what each signal can be counted and filtered by — a row counting the
+     * member's days in a challenge refused unless it is a challenge's.
      *
      * @param  array<string, mixed>  $data
      */
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data, bool $joined = false): self
     {
         $rows = $data['rows'] ?? null;
 
@@ -56,7 +57,7 @@ final readonly class EngagementCondition
 
         return new self(
             is_string($data['match'] ?? null) ? $data['match'] : self::ALL,
-            array_values(array_map(fn (mixed $row): ConditionRow => ConditionRow::fromArray(is_array($row) ? $row : []), $rows)),
+            array_values(array_map(fn (mixed $row): ConditionRow => ConditionRow::fromArray(is_array($row) ? $row : [], $joined), $rows)),
         );
     }
 

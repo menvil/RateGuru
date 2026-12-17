@@ -81,6 +81,7 @@ use App\Models\AnalyticsGameCell;
 use App\Models\AnalyticsRollupState;
 use App\Models\Category;
 use App\Models\Comment;
+use App\Models\EngagementChallenge;
 use App\Models\EngagementFact;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementXpRule;
@@ -17287,4 +17288,37 @@ function xpRule(string $signal): EngagementXpRule
 function engagementCondition(array $rows, string $match = 'all'): EngagementCondition
 {
     return EngagementCondition::fromArray(['match' => $match, 'rows' => $rows]);
+}
+
+/** A task row of a quest's or a challenge's condition, as stored. */
+function taskRow(string $signal, int $value, array $period = ['type' => 'today'], string $count = 'count', string $op = 'gte'): array
+{
+    return ['signal' => $signal, 'count' => $count, 'op' => $op, 'value' => $value, 'period' => $period];
+}
+
+/** A member's vote on a post, as an Engagement fact. */
+function voteFor(User $member, int $post, string $at = '2026-12-10 10:00:00'): void
+{
+    engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post($post), $at);
+}
+
+/** A live challenge taking entries this December: two votes in a member's days in it, for 100 XP. */
+function liveChallenge(array $more = []): EngagementChallenge
+{
+    static $made = 0;
+    $made++;
+
+    return EngagementChallenge::query()->create([
+        'key' => "challenge-{$made}",
+        'name' => "Challenge {$made}",
+        'status' => EngagementChallenge::LIVE,
+        'opens_at' => '2026-12-01 00:00:00',
+        'closes_at' => '2026-12-31 00:00:00',
+        'days' => 7,
+        'audience' => ['who' => EngagementChallenge::EVERYONE, 'countries' => []],
+        'tasks' => ['match' => 'all', 'rows' => [taskRow('vote.cast', 2, ['type' => 'joined'])]],
+        'rewards' => [['type' => 'xp', 'xp' => 100]],
+        'prizes' => 0,
+        ...$more,
+    ]);
 }

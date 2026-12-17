@@ -6189,29 +6189,30 @@
     /* Users (ListUsers) and a person's editor (UserEditor) */
     /*
      * The Users list's columns: the person, their email, where they signed up,
-     * role, status, trust, posts, post votes, comments, comment votes, reports
-     * filed, the reports on their content and the actions. As the card
-     * narrows the less needed give way first — reports filed, role, comment
-     * votes, trust, post votes, comments, posts, then the place — until the
-     * person, their email, status, reports and actions are left and the card
-     * scrolls sideways. Measured on the card, so a collapsed sidebar shows more.
+     * role, status, trust, posts, post votes, answers to posts' questions,
+     * comments, comment votes, reports filed, the reports on their content and
+     * the actions. As the card narrows the less needed give way first —
+     * reports filed, role, comment votes, trust, post votes, comments,
+     * answers, posts, then the place — until the person, their email,
+     * status, reports and actions are left and the card scrolls sideways.
+     * Measured on the card, so a collapsed sidebar shows more.
      */
     .rg-admin-users__table {
         container-type: inline-size;
     }
 
     .rg-admin-users__grid {
-        --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 96px 124px 120px repeat(6, 84px) 104px;
-        --rg-admin-table-min-width: 642px;
+        --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 96px 124px 120px repeat(7, 80px) 104px;
+        --rg-admin-table-min-width: 638px;
     }
 
     .rg-admin-users__grid .rg-admin-table__row--head .rg-admin-table__cell--numeric {
         white-space: normal;
     }
 
-    @container (max-width: 1497.98px) {
+    @container (max-width: 1553.98px) {
         .rg-admin-users__grid {
-            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 96px 124px 120px repeat(5, 84px) 104px;
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 96px 124px 120px repeat(6, 80px) 104px;
         }
 
         .rg-admin-users__col--reports-filed {
@@ -6219,9 +6220,9 @@
         }
     }
 
-    @container (max-width: 1413.98px) {
+    @container (max-width: 1473.98px) {
         .rg-admin-users__grid {
-            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px 120px repeat(5, 84px) 104px;
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px 120px repeat(6, 80px) 104px;
         }
 
         .rg-admin-users__col--role {
@@ -6229,9 +6230,9 @@
         }
     }
 
-    @container (max-width: 1317.98px) {
+    @container (max-width: 1377.98px) {
         .rg-admin-users__grid {
-            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px 120px repeat(4, 84px) 104px;
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px 120px repeat(5, 80px) 104px;
         }
 
         .rg-admin-users__col--comment-votes {
@@ -6239,9 +6240,9 @@
         }
     }
 
-    @container (max-width: 1233.98px) {
+    @container (max-width: 1297.98px) {
         .rg-admin-users__grid {
-            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px repeat(4, 84px) 104px;
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px repeat(5, 80px) 104px;
         }
 
         .rg-admin-users__col--trust {
@@ -6249,9 +6250,9 @@
         }
     }
 
-    @container (max-width: 1113.98px) {
+    @container (max-width: 1177.98px) {
         .rg-admin-users__grid {
-            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px repeat(3, 84px) 104px;
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px repeat(4, 80px) 104px;
         }
 
         .rg-admin-users__col--post-votes {
@@ -6259,9 +6260,9 @@
         }
     }
 
-    @container (max-width: 1029.98px) {
+    @container (max-width: 1097.98px) {
         .rg-admin-users__grid {
-            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px repeat(2, 84px) 104px;
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px repeat(3, 80px) 104px;
         }
 
         .rg-admin-users__col--comments {
@@ -6269,9 +6270,19 @@
         }
     }
 
-    @container (max-width: 945.98px) {
+    @container (max-width: 1017.98px) {
         .rg-admin-users__grid {
-            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px 84px 104px;
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px repeat(2, 80px) 104px;
+        }
+
+        .rg-admin-users__col--answers {
+            display: none;
+        }
+    }
+
+    @container (max-width: 937.98px) {
+        .rg-admin-users__grid {
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 220px 124px 80px 104px;
         }
 
         .rg-admin-users__col--posts {
@@ -6279,9 +6290,9 @@
         }
     }
 
-    @container (max-width: 861.98px) {
+    @container (max-width: 857.98px) {
         .rg-admin-users__grid {
-            --rg-admin-table-columns: minmax(160px, 1fr) 170px 124px 84px 104px;
+            --rg-admin-table-columns: minmax(160px, 1fr) 170px 124px 80px 104px;
         }
 
         .rg-admin-users__col--location {
@@ -6507,10 +6518,12 @@
     }
 
     /*
-     * A person's six counts share the drawer's width in one row: a label wraps
+     * A person's seven counts share the drawer's width in one row, a little
+     * closer than other stats so a five-digit figure still fits: a label wraps
      * between words, never inside one, and the figures line up at the bottom.
-     * On a phone they pair up two to a row — posts beside their votes,
-     * comments beside theirs, the reports filed beside those received.
+     * On a phone they go three to a row — posts beside their votes and
+     * answers, comments beside their votes, the reports filed beside those
+     * received — each group starting a row of its own.
      */
     .rg-admin-editor-drawer__stats {
         display: grid;
@@ -6522,7 +6535,7 @@
 
     .rg-admin-editor-drawer__stats .rg-admin-stat {
         justify-content: space-between;
-        padding: 0 var(--rg-admin-space-4);
+        padding: 0 var(--rg-admin-space-3);
     }
 
     .rg-admin-editor-drawer__stats .rg-admin-stat:first-child {
@@ -6539,17 +6552,27 @@
 
     @media (max-width: 639.98px) {
         .rg-admin-editor-drawer__stats {
-            grid-template-columns: repeat(2, minmax(0, 1fr));
+            grid-template-columns: repeat(3, minmax(0, 1fr));
             grid-auto-flow: row;
             row-gap: var(--rg-admin-space-4);
         }
 
-        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(odd) {
+        /* Comments and the reports filed each start a row. */
+        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(4),
+        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(6) {
+            grid-column-start: 1;
+        }
+
+        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(1),
+        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(4),
+        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(6) {
             padding-left: 0;
             border-left: 0;
         }
 
-        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(even) {
+        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(3),
+        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(5),
+        .rg-admin-editor-drawer__stats .rg-admin-stat:nth-child(7) {
             padding-right: 0;
         }
     }
@@ -10527,6 +10550,11 @@
     .rg-admin-quests__wrap {
         white-space: normal;
         color: var(--rg-admin-text-secondary);
+    }
+
+    /* Challenges: those joined, over the seats taken, at the end of their cell. */
+    .rg-admin-challenges__joined {
+        align-items: flex-end;
     }
 
     .rg-admin-quests__days {

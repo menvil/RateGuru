@@ -7,6 +7,7 @@ use App\Enums\EngagementSignal;
 use App\Enums\UserRole;
 use App\Jobs\Engagement\EvaluateEngagementJob;
 use App\Models\EngagementBoard;
+use App\Models\EngagementChallenge;
 use App\Models\EngagementFact;
 use App\Models\EngagementMedal;
 use App\Models\EngagementQuest;
@@ -129,8 +130,9 @@ final class RecordEngagementFactAction
         // One fact of a signal for a subject, however many requests race to write it.
         $written = EngagementFact::query()->insertOrIgnore(self::row($owner, $userId, $signal, $subject, $at, $localDay, $value, $filters)) === 1;
 
-        // A member's new fact worth XP, or read by a medal, is looked at for them, once what wrote it commits.
-        if ($written && $userId !== null && (in_array($signal->value, EngagementXpRule::signals(), true) || in_array($signal->value, EngagementMedal::signals(), true) || in_array($signal->value, EngagementQuest::signals(), true) || in_array($signal->value, EngagementBoard::signals(), true))) {
+        // A member's new fact worth XP, or read by a medal, a quest, a board or a challenge's tasks, is looked at for them,
+        // once what wrote it commits.
+        if ($written && $userId !== null && (in_array($signal->value, EngagementXpRule::signals(), true) || in_array($signal->value, EngagementMedal::signals(), true) || in_array($signal->value, EngagementQuest::signals(), true) || in_array($signal->value, EngagementBoard::signals(), true) || in_array($signal->value, EngagementChallenge::signals(), true))) {
             EvaluateEngagementJob::dispatch($userId)->afterCommit();
         }
 

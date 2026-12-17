@@ -33,6 +33,11 @@ return [
         'body' => 'الرسالة',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'جائزتك من :site جاهزة',
+        'line' => 'أحسنت: أنجزت :challenge. إليك جائزتك:',
+        'action' => 'عرض جائزتك',
+    ],
     'email_changed' => [
         'subject' => 'تم تغيير عنوان بريدك الإلكتروني على :site',
         'line' => 'تم تغيير عنوان البريد الإلكتروني لحسابك على :site إلى :email.',
