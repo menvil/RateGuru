@@ -21,8 +21,10 @@ use App\Actions\Studio\RequestStudioSampleImportAction;
 use App\Actions\Studio\SaveStudioDiscussionTreeAction;
 use App\Actions\Studio\SaveStudioVotesAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
+use App\Actions\Translations\AskAboutSiteTextAction;
 use App\Actions\Translations\ReadProjectTranslationGenerationAction;
 use App\Actions\Translations\StartProjectTranslationGenerationAction;
+use App\Actions\Translations\SuggestSiteTextChangeAction;
 use App\Actions\Translations\UpdateProjectTranslationAction;
 use App\Data\Studio\SavedStudioDiscussion;
 use App\Data\Studio\SavedStudioVotes;
@@ -112,6 +114,7 @@ use App\Models\PushSubscription;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Report;
+use App\Models\SiteTextSuggestion;
 use App\Models\StudioAction;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
@@ -9832,6 +9835,21 @@ function removeCatalogScratchDirectory(TestCase $test): void
     if (isset($test->catalogScratchDirectory)) {
         File::deleteDirectory($test->catalogScratchDirectory);
     }
+}
+
+/** A translator's suggestion for one line, made on the text the line has now unless a fingerprint is given. */
+function suggestFor(User $author, string $key, string $locale, string $kind, mixed $text, ?string $why = null, ?string $fingerprint = null): SiteTextSuggestion
+{
+    return app(SuggestSiteTextChangeAction::class)->handle(
+        $author, $key, $locale, $kind, $text, $why,
+        $fingerprint ?? app(SiteTextCatalog::class)->find($key, $locale)->fingerprint(),
+    );
+}
+
+/** A translator's question about one line, asked on the text the line has now. */
+function askAbout(User $translator, string $key, string $locale, mixed $question): SiteTextSuggestion
+{
+    return app(AskAboutSiteTextAction::class)->handle($translator, $key, $locale, $question, siteText($key, $locale)->fingerprint());
 }
 
 /** Why an action on the site's own text refused — the reason it gave — or null when it did not. */

@@ -110,6 +110,8 @@
                         />
                         {{-- Always present, so a screen reader hears the new count while focus stays in the field. --}}
                         <span class="rg-admin-toolbar__count" role="status" x-text="resultText">{{ number_format(count($rows)) }} of {{ number_format(count($rows)) }} texts</span>
+                        {{-- What an AI draft is doing, said as it happens. --}}
+                        <span class="rg-admin-sr-only" role="status" aria-live="polite" x-text="announcement"></span>
                     </div>
 
                     <x-admin.ui.inline-notice tone="info" icon="info" strip>
