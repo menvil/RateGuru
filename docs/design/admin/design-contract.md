@@ -191,7 +191,7 @@ This section is the target design from the prototype. Production builds it as de
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
   | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
-  | Engagement | Overview · Levels and XP · Medals · Streaks · Quests · Leaderboards · Titles · Signals |
+  | Engagement | Overview · Levels and XP · Medals · Streaks · Quests · Challenges · Prizes · Leaderboards · Titles · Signals |
   | Localization | Languages · Translation Center (missing count, neutral) · Glossary · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
@@ -1936,6 +1936,31 @@ the breadcrumb:
   editor) for a personal quest not for everyone; Tasks (the condition editor in its tasks mode: every row required,
   no Exclude, the period the kind sets hidden); Reward — a row a reward: its kind, its value, remove; Add reward.
 - **Offered already:** an info notice with Duplicate; the kind, schedule, audience, tasks and reward read as text.
+
+`EngagementChallengesPage` (`/admin/engagement/challenges`, `flag`): every challenge.
+
+- **Top bar:** Create challenge — a draft, opened.
+- **Header band:** “Challenges” with Running now and Prizes waiting for a check.
+- **Table (TBL-01):** Challenge (opens it), When (its dates and the days each member has), Prize (how many and what),
+  Joined (of its seats, with a prize), Done, Prizes out, Status (Draft · Scheduled · Live · Paused · Closed ·
+  Finished).
+
+`EngagementChallengePage` (`/admin/engagement/challenges/{key}`): one challenge, one draft saved from the top bar
+(`save-engagement-challenge`).
+
+- **Header band:** the name with its stage badge, its reward and prize; Joined, Did it, Prizes waiting once members
+  were shown it.
+- **Report** once members were shown it: a detail list — shown, kept out, joined (seats taken), doing it, did it, out
+  of time, prizes waiting · given · refused, did it once the prizes ran out, the share who did it of those whose time
+  is up — the overbooking that share leaves room for, and, with a control group, the share of each group who did its
+  tasks in its days.
+- **Cards:** Challenge — Name, Description, Status (Draft · Live · Paused · Finished), the translations footer; When
+  and for whom — Opens, Closes, Days each member has, For (Every member · New members · Members away, with Away at
+  least), Countries of sign-up; Tasks (the condition editor in its tasks mode, every row counted in the member's days
+  in the challenge, the period hidden); Reward — as a quest's; Prize — A prize, What it is, Prizes, Overbooking with
+  the seats it leaves; Control group — Kept out; Rules.
+- **Shown already:** an info notice with Duplicate; who it is for, its days, tasks, reward, control group, opening and
+  prize read as text or locked, and its rules once a member joined.
 
 `EngagementBoardsPage` (`/admin/engagement/boards`, `trophy`): every leaderboard.
 

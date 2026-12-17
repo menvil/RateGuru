@@ -107,6 +107,10 @@ Schedule::command('engagement:streaks')->everyFifteenMinutes()->withoutOverlappi
 // Monday's first hour, UTC.
 Schedule::command('engagement:boards')->hourlyAt(5)->withoutOverlapping(60);
 
+// Challenges (docs/architecture/engagement.md, "Challenges"): members out of time and challenges past their closing
+// settled every quarter of an hour.
+Schedule::command('engagement:challenges')->everyFifteenMinutes()->withoutOverlapping(15);
+
 // What the tracker recorded (docs/architecture/traffic.md, "Retention"):
 // visits after traffic.retention_days.visits (400) with their conversions,
 // click details and postbacks after 90, spend figures and the block log after

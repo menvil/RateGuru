@@ -9,7 +9,6 @@ use App\Models\EngagementBoardScore;
 use App\Models\User;
 use App\Support\Translations\TranslatableField;
 use Carbon\CarbonImmutable;
-use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -51,10 +50,7 @@ final class SiteBoards
             return null;
         }
 
-        // Montenegrin as Carbon knows it: Serbian Latin as written in Montenegro.
-        $locale = app()->getLocale() === 'cnr' ? 'sr_Latn_ME' : app()->getLocale();
-
-        return CarbonInterval::seconds(max(60, $end->getTimestamp() - $now->getTimestamp()))->cascade()->locale($locale)->forHumans(['parts' => 2, 'join' => true]);
+        return EngagementDuration::until($end, $now);
     }
 
     /**

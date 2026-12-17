@@ -33,6 +33,11 @@ return [
         'body' => 'Správa',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Vaša výhra z :site je pripravená',
+        'line' => 'Výborne: splnili ste :challenge. Tu je vaša výhra:',
+        'action' => 'Zobraziť výhru',
+    ],
     'email_changed' => [
         'subject' => 'Tvoja e-mailová adresa na :site bola zmenená',
         'line' => 'E-mailová adresa tvojho účtu na :site bola zmenená na :email.',

@@ -28,6 +28,13 @@ it('names a quest’s task controls apart from its audience’s, drawn on one pa
         ->assertDontSeeHtml('id="rg-admin-condition-0-signal"');
 });
 
+it('shows no members matching a challenge’s tasks, which count each member’s own days from joining', function () {
+    Livewire::test(EngagementConditionEditor::class, ['tasks' => true, 'period' => ['type' => 'joined']])
+        ->assertDontSee('Matches about')
+        ->assertDontSee('spreads among the members');
+    Livewire::test(EngagementConditionEditor::class, ['tasks' => true])->assertSee('Matches about');
+});
+
 it('keeps a quest’s task to at least once, never at most or exactly', function () {
     Livewire::test(EngagementConditionEditor::class, ['tasks' => true, 'condition' => ['match' => 'all', 'rows' => [['signal' => 'vote.cast', 'count' => 'count', 'op' => 'lte', 'value' => 0, 'filters' => []]]]])
         ->assertSet('condition.rows.0.op', 'gte')

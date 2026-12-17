@@ -33,6 +33,11 @@ return [
         'body' => 'Melding',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Premien din fra :site er klar',
+        'line' => 'Godt jobbet: du fullførte :challenge. Her er premien din:',
+        'action' => 'Se premien din',
+    ],
     'email_changed' => [
         'subject' => 'E-postadressen din på :site er endret',
         'line' => 'E-postadressen til :site-kontoen din er endret til :email.',
