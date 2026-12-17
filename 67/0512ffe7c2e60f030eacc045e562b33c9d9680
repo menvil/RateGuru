@@ -1,0 +1,49 @@
+app/Livewire/Feed/UploadPostForm.php
+  s_4b9dc6ab6b25d3::t_f25c2e04f53262 119-121,126-128,134-136,142,649-652,656
+  s_4b9dc6ab6b25d3::t_1457e2f952d626 122
+  s_4b9dc6ab6b25d3::t_23db15946578a0 123-125
+tests/Browser/ImportUrlBrowserTest.php
+  s_4b9dc6ab6b25d3::t_1457e2f952d626 16,23
+tests/Browser/ModerationJourneyBrowserTest.php
+  s_4b9dc6ab6b25d3::t_1457e2f952d626 101,103-105
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_f25c2e04f53262 146-147,265-266
+resources/views/livewire/notifications/notification-bell.blade.php
+  s_4b9dc6ab6b25d3::t_f25c2e04f53262 16,43-49,81
+resources/views/livewire/feed/upload-post-form.blade.php
+  s_4b9dc6ab6b25d3::t_f25c2e04f53262 6-13
+tests/Browser/PublishingJourneyBrowserTest.php
+  s_4b9dc6ab6b25d3::t_1457e2f952d626 58-60
+tests/Browser/AuthModalBrowserTest.php
+  s_4b9dc6ab6b25d3::t_1457e2f952d626 617-619
+docs/architecture/performance.md
+  s_4b9dc6ab6b25d3::t_e1e9670e06cb4c 58-73
+tests/Browser/ReaderJourneyBrowserTest.php
+  s_4b9dc6ab6b25d3::t_1457e2f952d626 99,101-103
+tests/Browser/ConversationJourneyBrowserTest.php
+  s_4b9dc6ab6b25d3::t_1457e2f952d626 29-32
+app/Livewire/Notifications/NotificationBell.php
+  s_4b9dc6ab6b25d3::t_f25c2e04f53262 28-29,33-41,56
+  s_4b9dc6ab6b25d3::t_1457e2f952d626 30-32
+tests/Feature/Livewire/HeaderOnDemandTest.php
+  s_4b9dc6ab6b25d3::t_504bd3d88088b1 1-26,29-33,43-68,70-82
+  s_4b9dc6ab6b25d3::t_1457e2f952d626 27-28,34-42,69
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_1457e2f952d626 8903-8916
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "670512ffe7c2e60f030eacc045e562b33c9d9680",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
