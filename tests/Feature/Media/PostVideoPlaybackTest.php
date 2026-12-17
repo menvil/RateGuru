@@ -6,6 +6,7 @@ use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
 use App\Enums\PostImageContext;
 use App\Livewire\Posts\PostShow;
+use App\Livewire\Posts\PostViewer;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Support\Media\PostImagePresenter;
@@ -72,14 +73,14 @@ it('plays a video in the feed only when asked, muted, with a play button, a soun
 
     $videos = collect(explode('data-testid="post-video"', $html))->slice(1)->values();
 
-    // Two cards, each with its viewer's player.
-    expect($videos)->toHaveCount(4)
+    // Two cards, each with its own player; the full-screen one is the page's viewer's, drawn when opened.
+    expect($videos)->toHaveCount(2)
         ->and($html)->toContain('x-data="rgPostVideo({ src: ')
         // The first card shows its poster from the start, muted, inline,
         // looping — but no file: nothing is fetched until it is played.
         ->and($html)->toMatch('/<video\s[^>]*poster="[^"]+"[^>]*\smuted\s/s')
         ->and($html)->not->toMatch('/<video\s[^>]*\ssrc="/s')
-        ->and(substr_count($html, 'preload="none"'))->toBe(4)
+        ->and(substr_count($html, 'preload="none"'))->toBe(2)
         // Started by its play button, never by itself.
         ->and(substr_count($html, 'data-testid="post-video-play"'))->toBe(2)
         ->and($html)->toContain('aria-label="'.e(__('ui.post.video_play')).'"')
@@ -127,7 +128,10 @@ it('still plays a video whose poster files are missing, on the feed, the post pa
     $feed = $this->get(route('feed'))->assertOk()->getContent();
     $page = Livewire::test(PostShow::class, ['post' => $post])->html();
 
-    expect(substr_count($feed, 'data-testid="post-video"'))->toBe(2)
+    $viewer = Livewire::test(PostViewer::class)->call('show', $post->id)->html();
+
+    expect(substr_count($feed, 'data-testid="post-video"'))->toBe(1)
+        ->and(substr_count($viewer, 'data-testid="post-video"'))->toBe(1)
         ->and(substr_count($page, 'data-testid="post-video"'))->toBe(2)
         ->and($feed)->not->toContain('poster="');
 });
@@ -137,10 +141,11 @@ it('keys each player by its post and file, so a drawer showing another post gets
     $second = fullVideoPost();
 
     $html = $this->get(route('feed'))->assertOk()->getContent();
+    $viewer = Livewire::test(PostViewer::class)->call('show', $first->id)->html();
 
     expect($html)->toContain('wire:key="post-video-feed-'.$first->id.'-')
         ->toContain('wire:key="post-video-feed-'.$second->id.'-')
-        ->toContain('wire:key="post-video-fullscreen-'.$first->id.'-');
+        ->and($viewer)->toContain('wire:key="post-video-fullscreen-'.$first->id.'-');
 });
 
 it('lets Project settings have a feed\'s videos start by themselves, never the browser\'s controls', function () {
@@ -153,9 +158,9 @@ it('lets Project settings have a feed\'s videos start by themselves, never the b
     ProjectSettings::factory()->create(['feature_flags' => ['autoplay_feed_videos' => true]]);
     app(ProjectSettingsManager::class)->flush();
 
-    // The feed's card plays by itself; its fullscreen viewer, with the browser's controls, does not.
+    // The feed's card plays by itself; the full-screen viewer, with the browser's controls, does not.
     $html = $this->get(route('feed'))->getContent();
     expect(substr_count($html, 'controls: false, autoplay: true'))->toBe(1)
-        ->and(substr_count($html, 'controls: true, autoplay: false'))->toBe(1)
+        ->and(Livewire::test(PostViewer::class)->call('show', $post->id)->html())->toContain('controls: true, autoplay: false')
         ->and(Livewire::test(PostShow::class, ['post' => $post])->html())->toContain('controls: true, autoplay: false');
 });

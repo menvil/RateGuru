@@ -11,8 +11,13 @@
 <div
     class="leading-none"
     x-data="{ reportOpen: {{ $variant === 'inline' ? 'true' : 'false' }} }"
+    @if($variant === 'dialog')
+        {{-- The page's one report dialog: shown at once, its form made fresh for what is reported. --}}
+        x-on:open-report.window="reportOpen = true; $wire.open($event.detail.type, $event.detail.id)"
+        data-testid="report-dialog"
+    @endif
 >
-    @unless($variant === 'inline')
+    @unless(in_array($variant, ['inline', 'dialog'], true))
         <button
             type="button"
             data-testid="report-button"
@@ -32,8 +37,20 @@
              trigger button and the modal wrapper (see profile-page.blade.php). --}}
         @include('livewire.reports._report-modal-content')
     @else
-        <x-ui.modal title="{{ __('ui.report.modal_title') }}" state="reportOpen" close-on-escape data-testid="report-modal">
-            @include('livewire.reports._report-modal-content')
+        {{-- The page's dialog takes the focus: the menu it was opened from has closed. --}}
+        <x-ui.modal title="{{ __('ui.report.modal_title') }}" state="reportOpen" close-on-escape :trap-focus="$variant === 'dialog'" :autofocus="$variant === 'dialog'" data-testid="report-modal">
+            @if($variant === 'dialog')
+                {{-- While it opens for what is reported, nothing of the last report shows: not its thanks, not its reason. --}}
+                <div wire:loading.block wire:target="open" class="space-y-3" data-testid="report-dialog-loading">
+                    <x-ui.skeleton shape="block" height="h-10" />
+                    <x-ui.skeleton shape="block" height="h-24" />
+                </div>
+                <div wire:loading.remove wire:target="open">
+                    @include('livewire.reports._report-modal-content')
+                </div>
+            @else
+                @include('livewire.reports._report-modal-content')
+            @endif
         </x-ui.modal>
     @endif
 </div>
