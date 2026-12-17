@@ -256,6 +256,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('ban-user', [ModerationPolicy::class, 'banUser']);
         Gate::define('manage-project-settings', [ProjectSettingsPolicy::class, 'manage']);
         Gate::define('translate-content', [TranslationPolicy::class, 'translate']);
+        Gate::define('keep-translation-notices', [TranslationPolicy::class, 'keepNotices']);
         Gate::define('view-media-diagnostics', [MediaDiagnosticsPolicy::class, 'view']);
         Gate::define('manage-personas', [PersonaPolicy::class, 'manage']);
         Gate::define('manage-studio-plans', [StudioPlanPolicy::class, 'manage']);

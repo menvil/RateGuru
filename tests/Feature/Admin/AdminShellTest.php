@@ -3,9 +3,11 @@
 use App\Enums\GameStatus;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EngagementBoardsPage;
+use App\Filament\Pages\EngagementChallengesPage;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementOverviewPage;
+use App\Filament\Pages\EngagementPrizesPage;
 use App\Filament\Pages\EngagementQuestsPage;
 use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\EngagementStreaksPage;
@@ -63,7 +65,7 @@ const ADMIN_SHELL_DESTINATIONS = [
     'Content' => ['Categories', 'Tags', 'Rating groups'],
     'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
     'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources', 'Notifications'],
-    'Engagement' => ['Overview', 'Levels and XP', 'Medals', 'Streaks', 'Quests', 'Leaderboards', 'Titles', 'Signals'],
+    'Engagement' => ['Overview', 'Levels and XP', 'Medals', 'Streaks', 'Quests', 'Challenges', 'Prizes', 'Leaderboards', 'Titles', 'Signals'],
     'Localization' => ['Languages', 'Translation Center', 'Suggestions', 'Glossary', 'Translation AI'],
     'Configuration' => ['Project settings'],
     'System' => ['Media diagnostics'],
@@ -187,6 +189,8 @@ it('marks the destination of the current page', function (string $path, string $
     'engagement streaks' => ['/admin/engagement/streaks', 'Streaks'],
     'engagement quests' => ['/admin/engagement/quests', 'Quests'],
     'one engagement quest' => ['/admin/engagement/quests/daily-set', 'Quests'],
+    'engagement challenges' => ['/admin/engagement/challenges', 'Challenges'],
+    'engagement prizes' => ['/admin/engagement/prizes', 'Prizes'],
     'engagement leaderboards' => ['/admin/engagement/boards', 'Leaderboards'],
     'engagement titles' => ['/admin/engagement/titles', 'Titles'],
     'engagement overview' => ['/admin/engagement', 'Overview'],
@@ -283,6 +287,8 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
         'Medals' => EngagementMedalsPage::canAccess(),
         'Streaks' => EngagementStreaksPage::canAccess(),
         'Quests' => EngagementQuestsPage::canAccess(),
+        'Challenges' => EngagementChallengesPage::canAccess(),
+        'Prizes' => EngagementPrizesPage::canAccess(),
         'Leaderboards' => EngagementBoardsPage::canAccess(),
         'Titles' => EngagementTitlesPage::canAccess(),
         'Overview' => EngagementOverviewPage::canAccess(),
@@ -346,7 +352,7 @@ it('has an Admin v2 icon for every production destination', function () {
 
     $keys = collect(AdminShellNavigation::sections())->flatMap(fn (array $section): array => $section['items'])->pluck('key');
 
-    expect($keys)->toHaveCount(32);
+    expect($keys)->toHaveCount(34);
 
     foreach ($keys as $key) {
         expect(array_key_exists($key, AdminShellNavigation::ICONS))->toBeTrue("{$key} has no Admin v2 icon");
@@ -374,6 +380,8 @@ it('has an Admin v2 icon for every production destination', function () {
         EngagementMedalsPage::class => 'award',
         EngagementStreaksPage::class => 'flame',
         EngagementQuestsPage::class => 'list-checks',
+        EngagementChallengesPage::class => 'flag',
+        EngagementPrizesPage::class => 'badge-check',
         EngagementBoardsPage::class => 'trophy',
         EngagementTitlesPage::class => 'crown',
         EngagementOverviewPage::class => 'gauge',
@@ -423,7 +431,14 @@ it('runs no queries of its own to draw the shell, only the counts its destinatio
     // Experiments its comparisons running now, Suggestions the suggestions
     // waiting for a decision, once per navigation drawn; every other query
     // would be the shell's own.
-    [$counts, $others] = collect(DB::getQueryLog())->pluck('query')
+    // Translation notices: for an administrator without any, only whether there is one, once a top bar drawn.
+    [$notices, $queries] = collect(DB::getQueryLog())->pluck('query')
+        ->partition(fn (string $query): bool => preg_match('/from [`"]notifications[`"]/', $query) === 1);
+
+    expect($notices)->toHaveCount(1)
+        ->and($notices->first())->toContain('exists');
+
+    [$counts, $others] = $queries
         ->partition(fn (string $query): bool => preg_match('/count\(\*\).* from [`"](posts|comments|reports)[`"] where [`"]status[`"] = \?/', $query) === 1
             || preg_match('/^select [`"]missing_masters[`"] from [`"]media_audit_runs[`"] where [`"]status[`"] = \?/', $query) === 1
             || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]game_traffic_periods[`"] inner join [`"]games[`"]/', $query) === 1

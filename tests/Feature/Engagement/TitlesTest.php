@@ -303,6 +303,6 @@ it('lets a holder title archived go from whoever held it, refuses an archived bo
     Livewire::test(EngagementMedalPage::class, ['medal' => 'game-on'])->set('data.key', 'game-on-again')->dispatch('save-engagement-medal')->assertHasErrors(['data.key']);
     $retyped = Livewire::test(EngagementMedalPage::class, ['medal' => 'game-on'])->set('data.type', 'tiers')->dispatch('save-engagement-medal');
 
-    expect($retyped->errors()->first('data.type'))->toStartWith('A title, a quest or a leaderboard gives this medal')
+    expect($retyped->errors()->first('data.type'))->toStartWith('A title, a quest, a challenge or a leaderboard gives this medal')
         ->and(EngagementMedal::query()->where('key', 'game-on')->sole()->type)->toBe(EngagementMedal::ONCE);
 });

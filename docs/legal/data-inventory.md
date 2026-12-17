@@ -176,7 +176,10 @@ one, the line says so.
   level (`engagement_profiles`) with the account — and whether the member
   shows their level by their name (`users.show_level`), a preference of theirs, and
   their streak (`engagement_streaks`), the quests they were offered and completed
-  (`engagement_quest_offers`), their leaderboard scores and places and who passed
+  (`engagement_quest_offers`), the challenges they were shown or kept out of, joined — with when they accepted its
+  rules and said they are 18 or older — did or ran out of time on, the prize they were given, and who decided it,
+  when and why one was refused (`engagement_challenge_entries`) — the code given them kept encrypted, without them,
+  so it is never given twice (`engagement_challenge_codes`) — their leaderboard scores and places and who passed
   whom (`engagement_board_scores`, `engagement_board_places`, `engagement_board_overtakes`), the titles they
   hold and the one they show (`engagement_title_holders`, `users.shown_title_id`) — as do the medals it was
   given (`engagement_medal_awards`, with who gave or took one back by hand and

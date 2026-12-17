@@ -5,6 +5,8 @@ namespace App\Providers\Filament;
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EngagementBoardPage;
 use App\Filament\Pages\EngagementBoardsPage;
+use App\Filament\Pages\EngagementChallengePage;
+use App\Filament\Pages\EngagementChallengesPage;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\EngagementMedalsPage;
@@ -149,6 +151,16 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_END,
                 fn (): string => self::editorActions('Save', 'Unsaved quest changes', 'discard-engagement-quest', 'save-engagement-quest'),
                 scopes: EngagementQuestPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::createAction(EngagementChallengesPage::canAccess(), 'Create challenge', 'create-challenge'),
+                scopes: EngagementChallengesPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', 'Unsaved challenge changes', 'discard-engagement-challenge', 'save-engagement-challenge'),
+                scopes: EngagementChallengePage::class,
             )
             ->renderHook(
                 PanelsRenderHook::TOPBAR_END,

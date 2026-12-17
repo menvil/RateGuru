@@ -12,6 +12,7 @@ use App\Models\MediaAsset;
 use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\PostVote;
+use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\SocialAccount;
 use App\Models\TrafficVisit;
@@ -112,6 +113,12 @@ final class UserModerationProfileQuery
     public function postVotes(User $person): int
     {
         return PostVote::query()->where('user_id', $person->id)->count();
+    }
+
+    /** How many answers the person has given to the questions asked on posts, one for each question answered. */
+    public function answers(User $person): int
+    {
+        return RatingVote::query()->where('user_id', $person->id)->count();
     }
 
     /** How many votes the person has cast on comments, up and down. */

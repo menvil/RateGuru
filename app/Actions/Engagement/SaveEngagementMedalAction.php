@@ -9,6 +9,7 @@ use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Exceptions\Engagement\MedalHistoryNotAskedException;
 use App\Jobs\Engagement\AwardMedalFromHistoryJob;
 use App\Models\EngagementBoard;
+use App\Models\EngagementChallenge;
 use App\Models\EngagementCollection;
 use App\Models\EngagementMedal;
 use App\Models\EngagementMedalAward;
@@ -78,14 +79,15 @@ final class SaveEngagementMedalAction
                 throw ValidationException::withMessages(['data.key' => 'Members have this medal: their awards name it by its key, so it stays.']);
             }
 
-            // A title, a quest or a leaderboard names it by its key: it stays while one does, or they would give another.
-            // So does how it is given — a title unlocked by its third tier has none to unlock it by once it is given once.
+            // A title, a quest, a challenge or a leaderboard names it by its key: it stays while one does, or they would
+            // give another. So does how it is given — a title unlocked by its third tier has none to unlock it by once it
+            // is given once.
             $renamed = $data['key'] !== $current->key;
             $regiven = $data['type'] !== $current->type || $repeat !== $current->repeat;
             $named = ($renamed || $regiven) && self::namedElsewhere($current->key);
 
             if ($renamed && $named) {
-                throw ValidationException::withMessages(['data.key' => 'A title, a quest or a leaderboard gives this medal by its key: it stays while one does.']);
+                throw ValidationException::withMessages(['data.key' => 'A title, a quest, a challenge or a leaderboard gives this medal by its key: it stays while one does.']);
             }
 
             if ($given && $regiven) {
@@ -93,7 +95,7 @@ final class SaveEngagementMedalAction
             }
 
             if ($regiven && $named) {
-                throw ValidationException::withMessages(['data.type' => 'A title, a quest or a leaderboard gives this medal: how it is given stays while one does. Make a new medal to give it another way.']);
+                throw ValidationException::withMessages(['data.type' => 'A title, a quest, a challenge or a leaderboard gives this medal: how it is given stays while one does. Make a new medal to give it another way.']);
             }
 
             if ($data['key'] !== $current->key && EngagementMedal::query()->where('key', $data['key'])->exists()) {
@@ -171,12 +173,13 @@ final class SaveEngagementMedalAction
         return $saved->refresh();
     }
 
-    /** Whether a title unlocks by the medal, a quest gives it, or a leaderboard awards it: each names it by its key. */
+    /** Whether a title unlocks by the medal, a quest or a challenge gives it, or a leaderboard awards it: each names it by its key. */
     private static function namedElsewhere(string $key): bool
     {
         return EngagementTitle::query()->get(['unlock'])->contains(fn (EngagementTitle $title): bool => ($title->unlock['medal'] ?? null) === $key)
             || EngagementQuest::query()->get(['rewards'])->contains(fn (EngagementQuest $quest): bool => in_array($key, array_column($quest->rewards ?? [], 'medal'), true))
-            || EngagementBoard::query()->get(['awards'])->contains(fn (EngagementBoard $board): bool => in_array($key, array_column($board->awards ?? [], 'medal'), true));
+            || EngagementBoard::query()->get(['awards'])->contains(fn (EngagementBoard $board): bool => in_array($key, array_column($board->awards ?? [], 'medal'), true))
+            || EngagementChallenge::query()->get(['rewards'])->contains(fn (EngagementChallenge $challenge): bool => in_array($key, array_column($challenge->rewards ?? [], 'medal'), true));
     }
 
     /** @param  array<string, mixed>|null  $condition */

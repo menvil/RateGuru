@@ -4,9 +4,11 @@ namespace App\Filament\Support;
 
 use App\Filament\Pages\Dashboard;
 use App\Filament\Pages\EngagementBoardsPage;
+use App\Filament\Pages\EngagementChallengesPage;
 use App\Filament\Pages\EngagementLevelsPage;
 use App\Filament\Pages\EngagementMedalsPage;
 use App\Filament\Pages\EngagementOverviewPage;
+use App\Filament\Pages\EngagementPrizesPage;
 use App\Filament\Pages\EngagementQuestsPage;
 use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\EngagementStreaksPage;
@@ -80,6 +82,8 @@ final class AdminShellNavigation
         EngagementMedalsPage::class => 'award',
         EngagementStreaksPage::class => 'flame',
         EngagementQuestsPage::class => 'list-checks',
+        EngagementChallengesPage::class => 'flag',
+        EngagementPrizesPage::class => 'badge-check',
         EngagementBoardsPage::class => 'trophy',
         EngagementTitlesPage::class => 'crown',
         EngagementOverviewPage::class => 'gauge',

@@ -33,6 +33,11 @@ return [
         'body' => 'Mesazhi',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Çmimi yt nga :site është gati',
+        'line' => 'Të lumtë: e kreve :challenge. Ja çmimi yt:',
+        'action' => 'Shiko çmimin',
+    ],
     'email_changed' => [
         'subject' => 'Adresa jote e email-it në :site u ndryshua',
         'line' => 'Adresa e email-it e llogarisë tënde në :site u ndryshua në :email.',

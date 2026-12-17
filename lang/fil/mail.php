@@ -33,6 +33,11 @@ return [
         'body' => 'Mensahe',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Handa na ang premyo mo mula sa :site',
+        'line' => 'Magaling: natapos mo ang :challenge. Narito ang premyo mo:',
+        'action' => 'Tingnan ang premyo mo',
+    ],
     'email_changed' => [
         'subject' => 'Binago ang iyong email address sa :site',
         'line' => 'Binago ang email address ng iyong :site account at ginawang :email.',

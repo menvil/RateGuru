@@ -33,6 +33,11 @@ return [
         'body' => 'Sõnum',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Sinu preemia saidilt :site on valmis',
+        'line' => 'Hästi tehtud: sa tegid ära :challenge. Siin on sinu preemia:',
+        'action' => 'Vaata oma preemiat',
+    ],
     'email_changed' => [
         'subject' => 'Sinu e-posti aadress saidil :site muudeti',
         'line' => 'Sinu :site konto e-posti aadress muudeti aadressiks :email.',

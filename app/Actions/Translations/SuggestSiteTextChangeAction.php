@@ -40,7 +40,7 @@ final class SuggestSiteTextChangeAction
     /**
      * @throws CannotSuggestSiteTextChangeException
      */
-    public function handle(User $actor, mixed $key, mixed $locale, mixed $kind, mixed $proposed, mixed $why, mixed $fingerprint): SiteTextSuggestion
+    public function handle(User $actor, mixed $key, mixed $locale, mixed $kind, mixed $proposed, mixed $why, mixed $fingerprint, mixed $fromAi = false): SiteTextSuggestion
     {
         if (! Gate::forUser($actor)->allows('translate-content')) {
             throw CannotSuggestSiteTextChangeException::becauseUserIsNotAllowed();
@@ -51,6 +51,8 @@ final class SuggestSiteTextChangeAction
         }
 
         $kind = is_string($kind) ? SiteTextSuggestionKind::tryFrom($kind) : null;
+        // A question is asked (AskAboutSiteTextAction), never suggested as a change.
+        $kind = $kind === SiteTextSuggestionKind::Question ? null : $kind;
         $text = $kind === null ? null : $this->catalog->find($key, $locale);
 
         if ($kind === null || $text === null) {
@@ -65,7 +67,10 @@ final class SuggestSiteTextChangeAction
         $why = is_string($why) ? trim($why) : '';
         $changed = $kind === SiteTextSuggestionKind::English ? TranslationCatalogInspector::REFERENCE_LOCALE : $locale;
 
-        return DB::transaction(function () use ($actor, $text, $kind, $line, $why, $changed): SiteTextSuggestion {
+        // Only a translation is drafted by the AI.
+        $fromAi = $fromAi === true && $kind === SiteTextSuggestionKind::Translation;
+
+        return DB::transaction(function () use ($actor, $text, $kind, $line, $why, $changed, $fromAi): SiteTextSuggestion {
             // One suggestion at a time from one person, so a second sent at once — another tab, a
             // retry — replaces the first instead of both waiting.
             User::query()->whereKey($actor->id)->lockForUpdate()->first();
@@ -87,6 +92,7 @@ final class SuggestSiteTextChangeAction
                 'english' => $kind === SiteTextSuggestionKind::English ? null : $text->english,
                 'proposed' => $line,
                 'why' => $why === '' ? null : mb_substr($why, 0, self::WHY_LIMIT),
+                'from_ai' => $fromAi,
                 'status' => SiteTextSuggestionStatus::Open,
                 'author_id' => $actor->id,
             ]);

@@ -413,6 +413,16 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     }
 
     /**
+     * The person's answers to the questions asked on posts, one for each question they answered.
+     *
+     * @return HasMany<RatingVote, $this>
+     */
+    public function ratingVotes(): HasMany
+    {
+        return $this->hasMany(RatingVote::class);
+    }
+
+    /**
      * The reports the person filed on others' posts, comments and accounts.
      *
      * @return HasMany<Report, $this>

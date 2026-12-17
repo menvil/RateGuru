@@ -226,7 +226,7 @@ final class EngagementQuestPage extends Page
             // The medals a quest can give — switched on, not hidden, not in tiers — and the one it gives already, said so.
             'medals' => EngagementMedal::query()->where('type', '!=', EngagementMedal::TIERS)
                 ->where(fn ($query) => $query->where(fn ($givable) => $givable->where('status', EngagementMedal::ACTIVE)->where('hidden', false))
-                    ->orWhereIn('key', array_column(array_filter($this->saved['rewards'] ?? [], fn (mixed $reward): bool => is_array($reward) && ($reward['type'] ?? null) === 'medal'), 'medal')))
+                    ->orWhereIn('key', QuestRewards::medalKeys($this->saved['rewards'] ?? [])))
                 ->orderBy('name')->get(['key', 'name', 'status', 'hidden'])
                 ->mapWithKeys(fn (EngagementMedal $medal): array => [$medal->key => $medal->name.($medal->status !== EngagementMedal::ACTIVE || $medal->hidden ? ' (not given now)' : '')])->all(),
             'savedTasks' => self::rowsIn($this->saved['tasks']),
