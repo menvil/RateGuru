@@ -33,6 +33,11 @@ return [
         'body' => 'Bericht',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Je prijs van :site staat klaar',
+        'line' => 'Goed gedaan: je hebt :challenge voltooid. Hier is je prijs:',
+        'action' => 'Bekijk je prijs',
+    ],
     'email_changed' => [
         'subject' => 'Je e-mailadres bij :site is gewijzigd',
         'line' => 'Het e-mailadres van je :site-account is gewijzigd in :email.',

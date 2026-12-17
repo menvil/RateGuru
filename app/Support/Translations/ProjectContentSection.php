@@ -25,6 +25,7 @@ enum ProjectContentSection: string
     case EngagementLevels = 'engagement_levels';
     case EngagementCollections = 'engagement_collections';
     case EngagementQuests = 'engagement_quests';
+    case EngagementChallenges = 'engagement_challenges';
     case EngagementBoards = 'engagement_boards';
     case EngagementTitles = 'engagement_titles';
 
@@ -47,6 +48,7 @@ enum ProjectContentSection: string
             self::EngagementLevels => 'Levels',
             self::EngagementCollections => 'Medal Collections',
             self::EngagementQuests => 'Quests',
+            self::EngagementChallenges => 'Challenges',
             self::EngagementBoards => 'Leaderboards',
             self::EngagementTitles => 'Titles',
         };

@@ -6,6 +6,7 @@ use App\Enums\GameStatus;
 use App\Enums\PushKind;
 use App\Models\Category;
 use App\Models\EngagementBoard;
+use App\Models\EngagementChallenge;
 use App\Models\EngagementCollection;
 use App\Models\EngagementLadderStep;
 use App\Models\EngagementMedal;
@@ -159,6 +160,12 @@ final class ProjectTranslationCatalog
         'engagement_quests' => [
             'name' => [60, false],
         ],
+        'engagement_challenges' => [
+            'name' => [80, false],
+            'description' => [300, true],
+            'prize' => [120, false],
+            'rules' => [2000, true],
+        ],
         'engagement_boards' => [
             'name' => [60, false],
         ],
@@ -225,6 +232,7 @@ final class ProjectTranslationCatalog
             ...$this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->all(),
             ...$this->collections()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementCollection $collection): array => $this->collectionUnits($collection))->all(),
             ...$this->quests()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementQuest $quest): array => $this->questUnits($quest))->all(),
+            ...$this->challenges()->orderBy('id')->get()->flatMap(fn (EngagementChallenge $challenge): array => $this->challengeUnits($challenge))->all(),
             ...$this->boards()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementBoard $board): array => $this->boardUnits($board))->all(),
             ...$this->titles()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementTitle $title): array => $this->titleUnits($title))->all(),
         ];
@@ -459,6 +467,11 @@ final class ProjectTranslationCatalog
             return $this->boards()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementBoard $board): array => $this->boardUnits($board))->values()->all();
         }
 
+        // The challenges in their order, as units() lists them.
+        if ($section === ProjectContentSection::EngagementChallenges) {
+            return $this->challenges()->orderBy('id')->get()->flatMap(fn (EngagementChallenge $challenge): array => $this->challengeUnits($challenge))->values()->all();
+        }
+
         // The quests in their order, as units() lists them.
         if ($section === ProjectContentSection::EngagementQuests) {
             return $this->quests()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementQuest $quest): array => $this->questUnits($quest))->values()->all();
@@ -515,6 +528,7 @@ final class ProjectTranslationCatalog
             $row instanceof EngagementLadderStep => $this->levelUnits($row),
             $row instanceof EngagementCollection => $this->collectionUnits($row),
             $row instanceof EngagementQuest => $this->questUnits($row),
+            $row instanceof EngagementChallenge => $this->challengeUnits($row),
             $row instanceof EngagementBoard => $this->boardUnits($row),
             $row instanceof EngagementTitle => $this->titleUnits($row),
             default => [],
@@ -524,7 +538,7 @@ final class ProjectTranslationCatalog
     /**
      * The records of a model section that the catalog lists.
      *
-     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>|Builder<EngagementMedal>|Builder<EngagementLadderStep>|Builder<EngagementCollection>|Builder<EngagementQuest>|Builder<EngagementBoard>|Builder<EngagementTitle>
+     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>|Builder<EngagementMedal>|Builder<EngagementLadderStep>|Builder<EngagementCollection>|Builder<EngagementQuest>|Builder<EngagementChallenge>|Builder<EngagementBoard>|Builder<EngagementTitle>
      */
     private function records(ProjectContentSection $section): Builder
     {
@@ -543,6 +557,7 @@ final class ProjectTranslationCatalog
             ProjectContentSection::EngagementLevels => $this->levels(),
             ProjectContentSection::EngagementCollections => $this->collections(),
             ProjectContentSection::EngagementQuests => $this->quests(),
+            ProjectContentSection::EngagementChallenges => $this->challenges(),
             ProjectContentSection::EngagementBoards => $this->boards(),
             ProjectContentSection::EngagementTitles => $this->titles(),
             default => throw new InvalidArgumentException("[{$section->value}] is not stored on records of its own."),
@@ -785,6 +800,17 @@ final class ProjectTranslationCatalog
     }
 
     /**
+     * The challenges members can be shown — out of draft — while they see Engagement (EngagementOnSite): a draft is
+     * shown to nobody, and no language misses its texts.
+     *
+     * @return Builder<EngagementChallenge>
+     */
+    private function challenges(): Builder
+    {
+        return EngagementChallenge::query()->where('status', '!=', EngagementChallenge::DRAFT)->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
+    }
+
+    /**
      * The quests members are offered — switched on — while they see Engagement (EngagementOnSite). A draft or an
      * archived quest is offered to nobody, and no language misses its name.
      *
@@ -829,6 +855,19 @@ final class ProjectTranslationCatalog
         return [
             $this->unit(ProjectContentSection::EngagementBoards, "engagement_boards:{$board->id}:name", $board->id, null, $board->key, $board->name, 'name', $board->name, $board->name_translations, 'The name of a leaderboard: over its standings, in the list of leaderboards, and in the notice that someone passed a member on it.'),
         ];
+    }
+
+    /** @return list<ProjectTranslationUnit> its name, and the description, prize and rules it has */
+    private function challengeUnits(EngagementChallenge $challenge): array
+    {
+        $unit = fn (string $field, ?string $text, ?array $translations, string $usage): ProjectTranslationUnit => $this->unit(ProjectContentSection::EngagementChallenges, "engagement_challenges:{$challenge->id}:{$field}", $challenge->id, null, $challenge->key, $challenge->name, $field, $text, $translations, $usage);
+
+        return array_values(array_filter([
+            $unit('name', $challenge->name, $challenge->name_translations, 'The name of a challenge, on its card and its page. Short: a heading of a few words.'),
+            filled($challenge->description) ? $unit('description', $challenge->description, $challenge->description_translations, 'A line or two under a challenge’s name: what it is about.') : null,
+            filled($challenge->prize) && $challenge->prizes > 0 ? $unit('prize', $challenge->prize, $challenge->prize_translations, 'The prize the first members who do a challenge get, as they read it: a gift card and its value. Keep the amount and the currency as they are.') : null,
+            filled($challenge->rules) ? $unit('rules', $challenge->rules, $challenge->rules_translations, 'The rules members accept as they join a challenge, saying they are 18 or older: who may take part, the dates, one prize a person, how prizes are checked. Keep every condition, date and amount exactly.') : null,
+        ]));
     }
 
     /** @return list<ProjectTranslationUnit> */

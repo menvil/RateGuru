@@ -66,7 +66,7 @@ final readonly class ConditionRow
     }
 
     /** @param  array<string, mixed>  $data */
-    public static function fromArray(array $data): self
+    public static function fromArray(array $data, bool $joined = false): self
     {
         $signal = EngagementSignal::tryFrom(is_string($data['signal'] ?? null) ? $data['signal'] : '');
         $count = EngagementCount::tryFrom(is_string($data['count'] ?? null) ? $data['count'] : '');
@@ -82,7 +82,7 @@ final readonly class ConditionRow
             $count,
             is_string($data['op'] ?? null) ? $data['op'] : 'gte',
             isset($data['value']) && is_numeric($data['value']) ? (int) $data['value'] : -1,
-            ConditionPeriod::fromArray(is_array($data['period'] ?? null) ? $data['period'] : []),
+            ConditionPeriod::fromArray(is_array($data['period'] ?? null) ? $data['period'] : [], $joined),
             $filters,
             self::flag($data['not'] ?? false, 'not'),
             isset($data['sample']) && is_numeric($data['sample']) ? (int) $data['sample'] : null,

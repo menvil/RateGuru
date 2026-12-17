@@ -8,8 +8,10 @@ use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
+use App\Notifications\SiteTextReviewNotice;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\SiteTextProposal;
+use App\Support\Translations\SiteTextReviewNotifier;
 use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
@@ -31,6 +33,10 @@ use Illuminate\Support\Facades\Gate;
  * (SiteTextSuggestion::isOutdatedFor()) — one a release changed first is
  * closed as outdated — and only as a text the line could be
  * (SiteTextProposal).
+ *
+ * An accepted change put in a batch may have been handed over already, so
+ * while it is in one it is not taken back, nor closed by accepting another for
+ * its line: it is taken out of the batch first (BatchSiteTextSuggestionsAction).
  */
 final class DecideSiteTextSuggestionAction
 {
@@ -40,6 +46,7 @@ final class DecideSiteTextSuggestionAction
     public function __construct(
         private readonly SiteTextCatalog $catalog,
         private readonly SiteTextProposal $proposal,
+        private readonly SiteTextReviewNotifier $notifier,
     ) {}
 
     /** @throws CannotSuggestSiteTextChangeException */
@@ -51,6 +58,7 @@ final class DecideSiteTextSuggestionAction
         $accepted = DB::transaction(function () use ($actor, $id, $edited): ?SiteTextSuggestion {
             [$suggestion, $line] = $this->lockedLine($id);
             $this->mustWait($suggestion);
+            $this->mustBeAChange($suggestion);
 
             $english = $suggestion->kind === SiteTextSuggestionKind::English;
             $text = $this->catalog->find($suggestion->key, $english ? $this->anyTarget() : $suggestion->locale);
@@ -61,13 +69,29 @@ final class DecideSiteTextSuggestionAction
                 return null;
             }
 
+            $batched = $line->first(fn (SiteTextSuggestion $other): bool => $other->status === SiteTextSuggestionStatus::Accepted && $other->batch_id !== null);
+
+            if ($batched !== null) {
+                throw CannotSuggestSiteTextChangeException::becauseTheLineIsInABatch((int) $batched->batch_id);
+            }
+
             $accepted = $this->proposal->normalize($text, $suggestion->kind, $english ? TranslationCatalogInspector::REFERENCE_LOCALE : $suggestion->locale, is_string($edited) || is_array($edited) ? $edited : $suggestion->proposed);
 
             $suggestion->update(['status' => SiteTextSuggestionStatus::Accepted, 'accepted' => $accepted, 'decided_by' => $actor->id, 'decided_at' => now()]);
+            $this->notifier->tell($suggestion, SiteTextReviewNotice::ACCEPTED, $actor->id);
+
+            $others = $line->where('id', '!=', $suggestion->id);
+
+            // An acceptance its author was told of is no longer one: they are told it was replaced. A change back
+            // replaced puts nothing back, so the revert it told of is taken back too.
+            $others->where('status', SiteTextSuggestionStatus::Accepted)->each(function (SiteTextSuggestion $other) use ($actor, $suggestion): void {
+                $this->notifier->tell($other, SiteTextReviewNotice::REPLACED, $actor->id, $suggestion);
+                $this->notifier->retractRevertBy($other);
+            });
 
             // The line's others, locked above, closed in one write.
             SiteTextSuggestion::query()
-                ->whereKey($line->where('id', '!=', $suggestion->id)->pluck('id')->all())
+                ->whereKey($others->pluck('id')->all())
                 ->update(['status' => SiteTextSuggestionStatus::Superseded, 'reason' => 'Another suggestion for this line was accepted.', 'superseded_by' => $suggestion->id, 'closed_at' => now()]);
 
             return $suggestion->refresh();
@@ -94,6 +118,7 @@ final class DecideSiteTextSuggestionAction
         return DB::transaction(function () use ($actor, $id, $reason): SiteTextSuggestion {
             [$suggestion] = $this->lockedLine($id);
             $this->mustWait($suggestion);
+            $this->mustBeAChange($suggestion);
 
             $suggestion->update([
                 'status' => SiteTextSuggestionStatus::Rejected,
@@ -102,6 +127,7 @@ final class DecideSiteTextSuggestionAction
                 'decided_at' => now(),
                 'closed_at' => now(),
             ]);
+            $this->notifier->tell($suggestion, SiteTextReviewNotice::REJECTED, $actor->id);
 
             return $suggestion;
         });
@@ -113,18 +139,47 @@ final class DecideSiteTextSuggestionAction
         $this->mayDecide($actor);
 
         return DB::transaction(function () use ($id): SiteTextSuggestion {
+            // Every change to the line, the ones it reopens among them, in id order before anything is read
+            // for the decision — as Revert takes them — so the two never wait on each other.
+            $this->lockWholeLine($id);
             [$suggestion] = $this->lockedLine($id);
 
             if ($suggestion->status !== SiteTextSuggestionStatus::Accepted) {
                 throw CannotSuggestSiteTextChangeException::becauseItWasDecided();
             }
 
+            if ($suggestion->batch_id !== null) {
+                throw CannotSuggestSiteTextChangeException::becauseItIsInABatch($suggestion->batch_id);
+            }
+
+            // A release brought it, as reviewed, before the hourly settling said so: it is reverted, not taken
+            // back. One the release reads over English changed since was never settled, and comes back for review.
+            $english = $suggestion->kind === SiteTextSuggestionKind::English;
+
+            if ($suggestion->isOnTheSiteAsReviewed($this->catalog->find($suggestion->key, $english ? $this->anyTarget() : $suggestion->locale))) {
+                throw CannotSuggestSiteTextChangeException::becauseItIsOnTheSiteAlready();
+            }
+
             $suggestion->update(['status' => SiteTextSuggestionStatus::Open, 'accepted' => null, 'decided_by' => null, 'decided_at' => null]);
+            // Its author was told it was accepted; that is no longer so. A change back undone: the revert it told of neither.
+            $this->notifier->retract($suggestion, SiteTextReviewNotice::ACCEPTED);
+            $this->notifier->retractRevertBy($suggestion);
 
             // Those its acceptance closed wait again, undecided — an acceptance of their own, edited, forgotten too.
-            SiteTextSuggestion::query()
+            // Locked as a notice's delivery locks them, so one on its way either lands first and goes here, or
+            // finds them open again and is not written.
+            $restored = SiteTextSuggestion::query()
                 ->where('superseded_by', $suggestion->id)
                 ->where('status', SiteTextSuggestionStatus::Superseded)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get();
+
+            // What their authors were told of them — accepted, then replaced — is no longer so: they wait again.
+            $this->notifier->retractAll($restored->modelKeys(), [SiteTextReviewNotice::ACCEPTED, SiteTextReviewNotice::REPLACED]);
+
+            SiteTextSuggestion::query()
+                ->whereKey($restored->modelKeys())
                 ->update(['status' => SiteTextSuggestionStatus::Open, 'reason' => null, 'superseded_by' => null, 'closed_at' => null, 'accepted' => null, 'decided_by' => null, 'decided_at' => null]);
 
             $this->oneWaitingPerAuthor($suggestion);
@@ -190,6 +245,32 @@ final class DecideSiteTextSuggestionAction
         if ($suggestion->status !== SiteTextSuggestionStatus::Open) {
             throw CannotSuggestSiteTextChangeException::becauseItWasDecided();
         }
+    }
+
+    /** A question is answered (AnswerSiteTextQuestionAction), never accepted, rejected or taken back. */
+    private function mustBeAChange(SiteTextSuggestion $suggestion): void
+    {
+        if ($suggestion->kind === SiteTextSuggestionKind::Question) {
+            throw CannotSuggestSiteTextChangeException::becauseItIsAQuestion();
+        }
+    }
+
+    /** Locks every change to the suggestion's line, whatever became of it, in id order. */
+    private function lockWholeLine(mixed $id): void
+    {
+        $found = is_int($id) || (is_string($id) && ctype_digit($id)) ? SiteTextSuggestion::query()->find((int) $id) : null;
+
+        if ($found === null) {
+            throw CannotSuggestSiteTextChangeException::becauseTheSuggestionIsUnknown();
+        }
+
+        SiteTextSuggestion::query()
+            ->where('locale', $found->locale)
+            ->where('key', $found->key)
+            ->where('kind', $found->kind)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get(['id']);
     }
 
     /**

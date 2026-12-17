@@ -3,6 +3,7 @@
 namespace App\Support\Engagement;
 
 use App\Models\EngagementMedal;
+use App\Support\Translations\TranslatableField;
 use InvalidArgumentException;
 
 /**
@@ -61,6 +62,51 @@ final class QuestRewards
         return $rewards;
     }
 
+    /**
+     * The keys of the medals a reward gives.
+     *
+     * @param  array<int, mixed>  $rewards
+     * @return list<string>
+     */
+    public static function medalKeys(array $rewards): array
+    {
+        return array_values(array_map(fn (array $reward): string => (string) ($reward['medal'] ?? ''), array_filter($rewards, fn (mixed $reward): bool => is_array($reward) && ($reward['type'] ?? null) === self::MEDAL)));
+    }
+
+    /**
+     * A quest's or a challenge's reward as a member reads it, in their language: "+50 XP · Streak freezes: 1 · Medal:
+     * Voter". A medal switched off or hidden since is left unsaid.
+     *
+     * @param  array<int, mixed>  $rewards
+     * @param  array<string, string>|null  $medalNames  the medals' names, read for many rewards at once (medalNamesFor()); read for these alone when null
+     */
+    public static function forMember(array $rewards, ?array $medalNames = null): string
+    {
+        $medalNames ??= self::medalNamesFor([$rewards]);
+
+        return collect($rewards)->map(fn (mixed $reward): string => ! is_array($reward) ? '' : match ($reward['type'] ?? null) {
+            self::XP => __('engagement.journey.quest_reward_xp', ['xp' => number_format((int) ($reward['xp'] ?? 0))]),
+            self::FREEZES => __('engagement.journey.quest_reward_freezes', ['count' => (int) ($reward['count'] ?? 0)]),
+            self::MEDAL => isset($medalNames[(string) ($reward['medal'] ?? '')]) ? __('engagement.journey.quest_reward_medal', ['name' => $medalNames[(string) $reward['medal']]]) : '',
+            default => '',
+        })->filter()->implode(' · ');
+    }
+
+    /**
+     * The names, in the member's language, of the medals some rewards give that are said: switched on and not hidden.
+     *
+     * @param  iterable<array<int, mixed>>  $rewardLists
+     * @return array<string, string> by key
+     */
+    public static function medalNamesFor(iterable $rewardLists): array
+    {
+        // Every key but none — "0" is a key as good as any.
+        $keys = collect($rewardLists)->flatMap(fn (array $rewards): array => self::medalKeys($rewards))->reject(fn (string $key): bool => $key === '')->unique()->values()->all();
+
+        return $keys === [] ? [] : EngagementMedal::query()->whereIn('key', $keys)->active()->where('hidden', false)->get()
+            ->mapWithKeys(fn (EngagementMedal $medal): array => [$medal->key => TranslatableField::resolve($medal->name_translations, $medal->name)])->all();
+    }
+
     /** The XP a reward gives: none without XP in it. */
     public static function xp(array $rewards): int
     {
@@ -102,7 +148,9 @@ final class QuestRewards
             return $key;
         }
 
-        $medal = is_string($key) ? EngagementMedal::query()->where('key', $key)->first() : null;
+        // Held while what names it is saved: its key cannot change under the reward, as its editor changes it only while
+        // nothing names it.
+        $medal = is_string($key) ? EngagementMedal::query()->where('key', $key)->sharedLock()->first() : null;
 
         // One members can see and earn: switched on, not hidden — a quest's reward is said on the journey.
         if ($medal === null || $medal->status !== EngagementMedal::ACTIVE || $medal->hidden) {

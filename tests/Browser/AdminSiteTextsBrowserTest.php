@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Filament\Pages\SiteTextsPage;
 use App\Models\ProjectSettings;
 use App\Models\SiteTextReview;
@@ -248,7 +249,7 @@ it('lets a translator suggest a change in a line\'s row, form by form, see it th
     $this->actingAs(User::factory()->translator()->create());
     $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'uk', 'q' => 'votes_count'], false), 1440, 900);
 
-    $page->click('[data-key="ui.voting.votes_count"] .rg-admin-translation-row__actions button:not(.rg-admin-site-text__looks-right)');
+    $page->click('[data-key="ui.voting.votes_count"] .rg-admin-site-text__suggest');
     waitForScript($page, "document.querySelectorAll('[data-key=\"ui.voting.votes_count\"] .rg-admin-site-text__editor textarea').length", 4);
 
     // Three forms, each named, already holding the text the row shows; focus in the first.
@@ -270,6 +271,92 @@ it('lets a translator suggest a change in a line\'s row, form by form, see it th
     // Its Withdraw gone with it, focus goes on to the row's Suggest change.
     expect(SiteTextSuggestion::query()->sole()->status->value)->toBe('withdrawn')
         ->and($page->script('document.activeElement.textContent.trim()'))->toBe('Suggest change: ui.voting.votes_count');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('puts an AI draft of a line in its form, marked as one, to send, ask for again or discard', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider([':count голос!', ':count голос?']));
+    $this->actingAs(User::factory()->translator()->create());
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'uk', 'q' => 'votes_count'], false), 1440, 900);
+    $row = '[data-key="ui.voting.votes_count"]';
+
+    $page->click("{$row} .rg-admin-site-text__ai");
+    waitForScript($page, "document.querySelectorAll('{$row} .rg-admin-site-text__editor textarea').length", 4);
+
+    // The language's three forms, each the AI's, marked as a draft; focus in the first.
+    expect($page->script("[...document.querySelectorAll('{$row} .rg-admin-site-text__editor textarea')].slice(0, 3).map((field) => field.value)"))->toBe([':count голос!', ':count голос!', ':count голос!'])
+        ->and($page->script("document.querySelector('{$row} .rg-admin-site-text__ai-note').textContent"))->toStartWith('AI draft · scripted · scripted-model.')
+        ->and($page->script('document.activeElement.value'))->toBe(':count голос!');
+
+    $page->script("[...document.querySelectorAll('{$row} .rg-admin-site-text__editor button')].find((button) => button.textContent.trim() === 'Regenerate').click()");
+    waitForScript($page, "document.querySelector('{$row} .rg-admin-site-text__editor textarea').value", ':count голос?');
+
+    $page->script("[...document.querySelectorAll('{$row} .rg-admin-site-text__editor button')].find((button) => button.textContent.trim() === 'Discard').click()");
+    waitForScript($page, "document.querySelector('{$row} .rg-admin-site-text__editor') === null", true);
+
+    // Nothing was sent, and focus is back on the button that asked.
+    expect(SiteTextSuggestion::query()->count())->toBe(0)
+        ->and($page->script('document.activeElement.textContent.trim()'))->toBe('Suggest alternative: ui.voting.votes_count');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('drops an AI draft that comes after its form was discarded, and opens no other line\'s form while one is on its way', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider([':count голос!']));
+    $this->actingAs(User::factory()->translator()->create());
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'uk', 'q' => 'voting'], false), 1440, 900);
+
+    // The answer is held back until the form has been opened, asked again and discarded.
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            let release
+            const held = new Promise((resolve) => release = resolve)
+
+            data.startSuggest('ui.voting.votes_count', 'translation')
+            data.editing.ai = { by: '', forms: [...data.editing.forms] }
+            data.server = () => ({ aiDraft: (...args) => held.then(() => wire.aiDraft(...args)) })
+            const asked = data.draftWithAi('ui.voting.votes_count')
+
+            // Nothing else opens while it is on its way.
+            window.rgOpened = (data.startSuggest('ui.voting.votes_title', 'translation'), data.editing.key)
+            data.cancelSuggest()
+            release()
+            asked.then(() => window.rgAnswered = true)
+        })()
+    JS);
+
+    waitForScript($page, 'window.rgAnswered === true', true);
+
+    expect($page->script('window.rgOpened'))->toBe('ui.voting.votes_count')
+        ->and($page->script('Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\')).editing'))->toBeNull()
+        ->and($page->script("document.querySelector('.rg-admin-site-text__editor')"))->toBeNull();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('opens a translator\'s notices from the top bar above the whole screen, and hands focus back to the bell', function () {
+    $translator = User::factory()->translator()->create();
+    app(DecideSiteTextSuggestionAction::class)->reject(User::factory()->admin()->create(), suggestFor($translator, 'ui.nav.hot', 'bg', 'translation', 'Актуални')->id, 'One word is enough.');
+    $this->actingAs($translator);
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
+
+    expect($page->script("document.querySelector('.rg-admin-translation-notices__bell').getAttribute('aria-label')"))->toBe('Translation notices, 1 not read');
+
+    $page->click('.rg-admin-translation-notices__bell');
+    waitForScript($page, "document.querySelector('#rg-admin-translation-notices') !== null", true);
+
+    // Drawn at the end of the page, not inside the top bar, and on top of what is at its centre.
+    expect($page->script("document.querySelector('#rg-admin-translation-notices').closest('.rg-admin-shell-topbar') === null"))->toBeTrue()
+        ->and($page->script("(() => { const drawer = document.querySelector('#rg-admin-translation-notices'); const box = drawer.getBoundingClientRect(); return drawer.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)) })()"))->toBeTrue()
+        ->and($page->script("document.querySelector('#rg-admin-translation-notices').textContent"))->toContain('was not accepted.')->toContain('One word is enough.');
+
+    $page->keys('#rg-admin-translation-notices', 'Escape');
+    waitForScript($page, "document.querySelector('#rg-admin-translation-notices') === null && document.activeElement?.classList.contains('rg-admin-translation-notices__bell')", true);
+
+    expect($page->script("document.querySelector('.rg-admin-translation-notices__bell').getAttribute('aria-label')"))->toBe('Translation notices');
 
     $page->assertNoJavaScriptErrors();
 });

@@ -33,6 +33,11 @@ return [
         'body' => 'Viesti',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Voittosi sivustolta :site on valmis',
+        'line' => 'Hienoa: suoritit haasteen :challenge. Tässä on voittosi:',
+        'action' => 'Katso voittosi',
+    ],
     'email_changed' => [
         'subject' => 'Sähköpostiosoitteesi palvelussa :site vaihdettiin',
         'line' => ':site-tilisi sähköpostiosoitteeksi vaihdettiin :email.',

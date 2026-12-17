@@ -3,10 +3,14 @@
 namespace App\Livewire\Notifications;
 
 use App\Actions\Engagement\TellMedalSummariesAction;
+use App\Notifications\ChallengeCompletedNotification;
+use App\Notifications\ChallengePrizeGivenNotification;
+use App\Notifications\ChallengePrizeRefusedNotification;
 use App\Notifications\LevelReachedNotification;
 use App\Notifications\MedalEarnedNotification;
 use App\Notifications\MedalsSummaryNotification;
 use App\Notifications\QuestCompletedNotification;
+use App\Notifications\SiteTextReviewNotice;
 use App\Notifications\StreakAtRiskNotification;
 use App\Notifications\TitleUnlockedNotification;
 use App\Support\Engagement\EngagementOnSite;
@@ -68,7 +72,10 @@ final class NotificationBell extends Component
      */
     private function shown(mixed $notices): mixed
     {
-        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->whereNotIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class, StreakAtRiskNotification::class, QuestCompletedNotification::class, TitleUnlockedNotification::class]);
+        // A notice about the administration's own work is the admin panel's, never the site's.
+        $notices = $notices->where('type', '!=', SiteTextReviewNotice::class);
+
+        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->whereNotIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class, StreakAtRiskNotification::class, QuestCompletedNotification::class, ChallengeCompletedNotification::class, ChallengePrizeGivenNotification::class, ChallengePrizeRefusedNotification::class, TitleUnlockedNotification::class]);
     }
 
     public function markAsRead(string $notificationId): void
@@ -77,9 +84,11 @@ final class NotificationBell extends Component
             return;
         }
 
+        // Only what this bell shows: a Translation notice is read in the admin panel, never here.
         $notification = auth()->user()
             ->notifications()
             ->whereKey($notificationId)
+            ->where('type', '!=', SiteTextReviewNotice::class)
             ->first();
 
         if ($notification === null) {

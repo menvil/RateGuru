@@ -14,8 +14,13 @@ use Illuminate\Support\Carbon;
 /**
  * A change suggested to one line of the site's own text, and what became of
  * it (site_text_suggestions). Written only by the suggestion actions —
- * SuggestSiteTextChangeAction, and DecideSiteTextSuggestionAction's
- * withdraw and the administrator's accept, reject and Undo accept.
+ * SuggestSiteTextChangeAction and AskAboutSiteTextAction,
+ * AnswerSiteTextQuestionAction, and DecideSiteTextSuggestionAction's
+ * withdraw and the administrator's accept, reject and Undo accept;
+ * BatchSiteTextSuggestionsAction, which puts an accepted one in a batch and
+ * takes it out; SettleSiteTextSuggestionsAction, which marks one on the site;
+ * RevertSiteTextSuggestionAction, which accepts the change back; and
+ * translations:purge-reviews, which deletes what closed a year ago.
  *
  * @property int $id
  * @property string $locale
@@ -25,17 +30,21 @@ use Illuminate\Support\Carbon;
  * @property string|null $english
  * @property string $proposed
  * @property string|null $why
+ * @property bool $from_ai
  * @property SiteTextSuggestionStatus $status
  * @property int|null $author_id
  * @property int|null $decided_by
  * @property Carbon|null $decided_at
  * @property string|null $accepted
+ * @property int|null $batch_id
  * @property string|null $reason
+ * @property string|null $answer
  * @property int|null $superseded_by
  * @property Carbon|null $closed_at
  * @property Carbon $created_at
  * @property-read User|null $author
  * @property-read User|null $decider
+ * @property-read SiteTextBatch|null $batch
  */
 class SiteTextSuggestion extends Model
 {
@@ -49,6 +58,7 @@ class SiteTextSuggestion extends Model
         return [
             'kind' => SiteTextSuggestionKind::class,
             'status' => SiteTextSuggestionStatus::class,
+            'from_ai' => 'boolean',
             'decided_at' => 'datetime',
             'closed_at' => 'datetime',
         ];
@@ -71,6 +81,40 @@ class SiteTextSuggestion extends Model
             : (string) $text->translation !== $this->current || ($this->english !== null && $text->english !== $this->english);
     }
 
+    /**
+     * Whether the release reads the change as it was reviewed: the accepted
+     * text, and — for a translation — over the English it was made from. What
+     * settling, Undo accept, Revert and the page all go by.
+     */
+    public function isOnTheSiteAsReviewed(?SiteText $text): bool
+    {
+        return $this->releaseState($text) === 'live'
+            && ($this->kind === SiteTextSuggestionKind::English || $this->english === null || $text?->english === $this->english);
+    }
+
+    /**
+     * Where an accepted change stands against the release the site runs:
+     * "live" once the line reads it, "waiting" while the line reads what it
+     * read when it was suggested, "changed" when a release made it something
+     * else again — or took the line away.
+     */
+    public function releaseState(?SiteText $text): string
+    {
+        $reads = $text === null ? null : self::forms($this->kind === SiteTextSuggestionKind::English ? $text->english : (string) $text->translation);
+
+        return match (true) {
+            $reads !== null && $reads === self::forms((string) $this->accepted) => 'live',
+            $reads !== null && $reads === self::forms($this->current) => 'waiting',
+            default => 'changed',
+        };
+    }
+
+    /** A line form by form, each trimmed, as a suggestion is held: applied by hand with a stray space, it still reads the same. */
+    private static function forms(string $line): string
+    {
+        return implode('|', array_map(trim(...), explode('|', $line)));
+    }
+
     /** @return BelongsTo<User, $this> */
     public function author(): BelongsTo
     {
@@ -81,5 +125,11 @@ class SiteTextSuggestion extends Model
     public function decider(): BelongsTo
     {
         return $this->belongsTo(User::class, 'decided_by');
+    }
+
+    /** @return BelongsTo<SiteTextBatch, $this> */
+    public function batch(): BelongsTo
+    {
+        return $this->belongsTo(SiteTextBatch::class, 'batch_id');
     }
 }

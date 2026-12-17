@@ -115,9 +115,9 @@ final class AwardMedalsAction
                 return false;
             }
 
-            // Asked again as the quest or the leaderboard asked before giving it: a quest gives a medal that is on, a
-            // leaderboard one not archived — a medal changed since is not given.
-            if (($source === EngagementMedalAward::FROM_QUEST && $current->status !== EngagementMedal::ACTIVE)
+            // Asked again as the quest, the challenge or the leaderboard asked before giving it: a quest or a challenge
+            // gives a medal that is on, a leaderboard one not archived — a medal changed since is not given.
+            if ((in_array($source, [EngagementMedalAward::FROM_QUEST, EngagementMedalAward::FROM_CHALLENGE], true) && $current->status !== EngagementMedal::ACTIVE)
                 || ($source === EngagementMedalAward::FROM_BOARD && $current->status === EngagementMedal::ARCHIVED)) {
                 return false;
             }
@@ -248,6 +248,21 @@ final class AwardMedalsAction
         }
 
         return $this->give($user, $medal, 0, $period, $now, $source) ? 1 : 0;
+    }
+
+    /**
+     * A medal given as a reward — a quest's or a challenge's — by its key: one given once, or the member's week or month
+     * of a repeated one; never one switched off since (a draft, archived) nor one in tiers, which counts its own.
+     */
+    public function reward(User $user, string $key, CarbonImmutable $now, string $localDay, string $source): void
+    {
+        $medal = EngagementMedal::query()->where('key', $key)->first();
+
+        if ($medal === null || $medal->status !== EngagementMedal::ACTIVE || $medal->type === EngagementMedal::TIERS) {
+            return;
+        }
+
+        $this->give($user, $medal, 0, $medal->type === EngagementMedal::REPEAT ? self::period($medal, $localDay) : '', $now, $source);
     }
 
     /** The member's week (`2026-w50`) or month (`2026-12`) a repeated medal is given once in. */

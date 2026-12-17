@@ -33,6 +33,11 @@ return [
         'body' => 'Meddelande',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Ditt pris från :site är klart',
+        'line' => 'Bra jobbat: du klarade :challenge. Här är ditt pris:',
+        'action' => 'Se ditt pris',
+    ],
     'email_changed' => [
         'subject' => 'Din e-postadress på :site har ändrats',
         'line' => 'E-postadressen för ditt :site-konto har ändrats till :email.',

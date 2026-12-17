@@ -30,7 +30,8 @@
 
     <form id="rg-admin-user-editor-form" class="rg-admin-editor-drawer" wire:submit="save" novalidate>
         <dl class="rg-admin-stats rg-admin-editor-drawer__stats">
-            {{-- What they wrote, each beside the votes they cast on its kind; then the reports they filed and those on their content. --}}
+            {{-- What they wrote, each beside the votes they cast on its kind — on posts, the arrows and their answers to
+                 the questions asked on posts; then the reports they filed and those on their content. --}}
             <div class="rg-admin-stat">
                 <dt class="rg-admin-stat__label">Posts</dt>
                 <dd class="rg-admin-stat__value">{{ $person['posts'] }}</dd>
@@ -38,6 +39,10 @@
             <div class="rg-admin-stat">
                 <dt class="rg-admin-stat__label">Post votes</dt>
                 <dd class="rg-admin-stat__value">{{ $person['postVotes'] }}</dd>
+            </div>
+            <div class="rg-admin-stat">
+                <dt class="rg-admin-stat__label">Answers</dt>
+                <dd class="rg-admin-stat__value">{{ $person['answers'] }}</dd>
             </div>
             <div class="rg-admin-stat">
                 <dt class="rg-admin-stat__label">Comments</dt>
