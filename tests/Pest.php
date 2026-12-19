@@ -8900,6 +8900,21 @@ function openUploadForm(mixed $page): mixed
 }
 
 /**
+ * Opens the header's notification bell and waits until its list is there: the
+ * header's bell asks for its list the first time it is opened
+ * (NotificationBell::$listShown), so nothing in it can be read the moment it
+ * is clicked.
+ */
+function openNotificationBell(mixed $page): mixed
+{
+    $page->click('[data-testid="notification-bell"] > button');
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"notifications-dropdown\"]')?.checkVisibility() && ! document.querySelector('[data-testid=\"notifications-loading\"]')");
+
+    return $page;
+}
+
+/**
  * Runs $assertions until they pass, and lets their last failure through once
  * $timeoutSeconds have gone by — waitForScript() for a state that is easier to
  * say in PHP than in one JavaScript expression.
@@ -13561,8 +13576,16 @@ function translationRowState(mixed $page, string $unit): array
  */
 function visitTranslationCenter(string $url, int $width, int $height): mixed
 {
-    $page = visit($url)->resize($width, $height);
+    return waitForTranslationCenter(visit($url)->resize($width, $height));
+}
 
+/**
+ * Waits until a translation screen already visited is ready: Alpine started,
+ * nothing hidden by x-cloak, the fonts in. For a test that must look at the
+ * page before that — what it shows for a moment only.
+ */
+function waitForTranslationCenter(mixed $page): mixed
+{
     // Said by what is not ready yet, so a page that never gets there fails naming it.
     waitForScript($page, <<<'JS'
         (async () => {
