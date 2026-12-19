@@ -8,7 +8,7 @@
     data-post-id="{{ $post->id }}"
     role="button"
     tabindex="0"
-    x-data="{ postMenuOpen: false, deleteOpen: false, shareOpen: false, imageOpen: false, postVoteError: '', menuId: $id('post-actions-menu'), selected: {{ $selected ? 'true' : 'false' }} }"
+    x-data="{ postMenuOpen: false, deleteOpen: false, postVoteError: '', menuId: $id('post-actions-menu'), selected: {{ $selected ? 'true' : 'false' }} }"
     {{-- The card of the post open in the drawer is marked as the selection
          happens, without the list being drawn again for it. --}}
     x-on:post-selected.window="selected = $event.detail.postId === {{ $post->exists ? $post->id : 'null' }}"
@@ -106,7 +106,8 @@
                     :height="$feedImage?->height"
                     :video="$feedImageVideo"
                     context="feed"
-                    open-fullscreen="imageOpen = true"
+                    {{-- The title read off the card, so the viewer shows it at once without carrying it twice. --}}
+                    open-fullscreen="$dispatch('open-post-viewer', { postId: {{ $post->id }}, title: $el.closest('[data-post-id]')?.querySelector('[data-testid=post-card-title]')?.textContent.trim() })"
                     testid="post-card-image-open"
                     :loading="$eagerImage ? null : 'lazy'"
                 />
@@ -156,7 +157,7 @@
                 @endif
                 @if($postCardSettings->featureEnabled('show_share_buttons'))
                 @if($post->exists)
-                    <x-ui.action-button icon="share" x-on:click="shareOpen = true" data-testid="post-card-share">{{ __('sharing.share') }}</x-ui.action-button>
+                    <x-ui.action-button icon="share" x-on:click="$dispatch('open-share', { postId: {{ $post->id }} })" data-testid="post-card-share">{{ __('sharing.share') }}</x-ui.action-button>
                 @else
                     <x-ui.action-button icon="share" data-testid="post-card-share">{{ __('sharing.share') }}</x-ui.action-button>
                 @endif
@@ -180,6 +181,7 @@
                 <div class="relative ms-auto" x-on:keydown.escape="postMenuOpen = false">
                     <button
                         type="button"
+                        data-menu-toggle
                         x-on:click="postMenuOpen = ! postMenuOpen; if (postMenuOpen) $dispatch('dropdown-opened', menuId)"
                         aria-label="{{ __('ui.a11y.post_actions') }}"
                         data-testid="post-actions-menu-{{ $post->id }}"
@@ -196,12 +198,7 @@
                     >
                         @if($canReportPost)
                             <div data-testid="post-card-report">
-                                <livewire:reports.report-modal
-                                    reportable-type="post"
-                                    :reportable-id="$post->id"
-                                    variant="menu"
-                                    :key="'post-card-report-'.$post->id"
-                                />
+                                <x-reports.report-button type="post" :id="$post->id" closes="postMenuOpen" />
                             </div>
                         @endif
 
@@ -216,12 +213,15 @@
                             </button>
                         @endif
 
-                        <livewire:moderation.inline-post-moderation
-                            :post-id="$post->id"
-                            :post="$post"
-                            variant="menu"
-                            :key="'post-card-moderation-'.$post->id"
-                        />
+                        @if($canModeratePost)
+                            {{-- Drawn only for those who may moderate: for anyone else it shows nothing, at a component's cost per card. --}}
+                            <livewire:moderation.inline-post-moderation
+                                :post-id="$post->id"
+                                :post="$post"
+                                variant="menu"
+                                :key="'post-card-moderation-'.$post->id"
+                            />
+                        @endif
 
                     </div>
                 </div>
@@ -245,35 +245,8 @@
                 </x-ui.modal>
             @endif
 
-            @if($post->exists && $postCardSettings->featureEnabled('show_share_buttons'))
-                <x-ui.modal title="{{ __('sharing.share_this_post') }}" state="shareOpen" size="lg" close-on-escape>
-                    <x-sharing.share-buttons :post="$post" />
-                </x-ui.modal>
-            @endif
-
-            @php
-                // A video plays without its poster's file too: it still shows.
-                $fullscreenImageVideo = $postImagePresenter->video($post, \App\Enums\PostImageContext::Fullscreen);
-            @endphp
-            @if($post->public_image_url || $fullscreenImageVideo)
-                @php
-                    $fullscreenImage = $postImagePresenter->responsive($post, \App\Enums\PostImageContext::Fullscreen);
-                @endphp
-                <x-ui.modal :title="$post->title" title-dir="auto" state="imageOpen" size="fullscreen" below-header close-on-escape>
-                    <x-media.post-image
-                        :post="$post"
-                        :src="$fullscreenImage?->src"
-                        :srcset="$fullscreenImage?->srcset"
-                        :sizes="$fullscreenImage?->sizes"
-                        :width="$fullscreenImage?->width"
-                        :height="$fullscreenImage?->height"
-                        :video="$fullscreenImageVideo"
-                        context="fullscreen"
-                        image-testid="post-card-fullscreen-image"
-                        loading="lazy"
-                    />
-                </x-ui.modal>
-            @endif
+            {{-- Share and the full-screen picture open the page's one dialog
+                 for them (livewire:posts.post-share-dialog, livewire:posts.post-viewer). --}}
         </footer>
 
         <p

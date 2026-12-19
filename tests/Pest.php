@@ -8900,6 +8900,29 @@ function openUploadForm(mixed $page): mixed
 }
 
 /**
+ * A script that makes the page's next Livewire call to this method fail on its
+ * way, as a dropped connection would, and lets every other request through: a
+ * page sends others meanwhile (its traffic signals), which a blanket failure
+ * would catch instead.
+ */
+function failNextLivewireCall(string $method): string
+{
+    return <<<JS
+        (() => {
+            const send = window.fetch;
+            window.fetch = (input, init = {}) => {
+                const url = String(input?.url ?? input);
+                if (url.includes('/livewire') && String(init.body ?? '').includes('"method":"{$method}"')) {
+                    window.fetch = send;
+                    return Promise.reject(new TypeError('offline'));
+                }
+                return send(input, init);
+            };
+        })()
+    JS;
+}
+
+/**
  * Opens the header's notification bell and waits until its list is there: the
  * header's bell asks for its list the first time it is opened
  * (NotificationBell::$listShown), so nothing in it can be read the moment it
