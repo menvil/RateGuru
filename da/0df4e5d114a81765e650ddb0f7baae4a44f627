@@ -1,0 +1,42 @@
+tests/Feature/Livewire/PageDialogsTest.php
+  s_4b9dc6ab6b25d3::t_4baed8936186ab 36,43,54,77,81,96-97
+resources/views/livewire/reports/report-modal.blade.php
+  s_4b9dc6ab6b25d3::t_67597751cc7064 16-17
+  s_4b9dc6ab6b25d3::t_b5e77c474c7efc 13,18,45-46,50
+tests/Feature/ViewComponents/PostCardComponentTest.php
+  s_4b9dc6ab6b25d3::t_a6d575728cc0c5 427
+tests/Feature/Sharing/PostCardShareEntryTest.php
+  s_4b9dc6ab6b25d3::t_a6d575728cc0c5 36,47,56
+app/Livewire/Posts/PostShareDialog.php
+  s_4b9dc6ab6b25d3::t_e2e7ef2216dc03 35
+  s_4b9dc6ab6b25d3::t_36de2fe5f81e9a 28-34,38
+app/Livewire/Posts/PostViewer.php
+  s_4b9dc6ab6b25d3::t_e2e7ef2216dc03 34
+  s_4b9dc6ab6b25d3::t_36de2fe5f81e9a 27-33,37
+resources/views/livewire/posts/post-share-dialog.blade.php
+  s_4b9dc6ab6b25d3::t_b5e77c474c7efc 1-3,5-6,10,14
+resources/views/livewire/posts/post-viewer.blade.php
+  s_4b9dc6ab6b25d3::t_36de2fe5f81e9a 3,5-8,12,15
+tests/Browser/PageDialogsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_e2e7ef2216dc03 189-218
+app/Livewire/Reports/ReportModal.php
+  s_4b9dc6ab6b25d3::t_36de2fe5f81e9a 39-45,47,53
+tests/Feature/Media/PostVideoPlaybackTest.php
+  s_4b9dc6ab6b25d3::t_a6d575728cc0c5 131,144,164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "da0df4e5d114a81765e650ddb0f7baae4a44f627",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
