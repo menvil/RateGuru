@@ -43,10 +43,13 @@ other page reads nothing at all. Nor is a post its author deleted: its page
 answers `410 Gone` (docs/architecture/seo.md), and a click on a link to it,
 paid or not, records no traffic — no paid click, no arrival token, no
 presence — as when such a post was not found at all. A signed-in member's own
-account activity on that request (`TrackMemberVisit`, `RecordAccountReturn`)
-is theirs and goes on as on any page. "Check a link" says so too
-(`CaptureTrafficArrival::takesPaidClickAt()`), and takes an address whose post
-no post can have — not a number, or past a key's range — as no page. Both switches come
+activity on that request goes on as on any page: the visit is counted
+(`TrackMemberVisit`), and the return check (`RecordAccountReturn`) looks at the
+Gone answer as at any other, since the router turns the abort into a response
+before it reaches the middleware. "Check
+a link" says so too (`CaptureTrafficArrival::takesPaidClickAt()`), and takes an
+address whose post is not there — deleted, never written, not a number, or
+past a key's range — as no page. Both switches come
 from one read of the cache (`TrafficSetting::captureFlags()`), which every
 save of the row stores afresh once it is committed
 (`refreshCaptureFlags()`), so with recording off such a page asks the

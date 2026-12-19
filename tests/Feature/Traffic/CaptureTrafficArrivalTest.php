@@ -10,6 +10,7 @@ use App\Enums\TrafficSourceStatus;
 use App\Enums\TrafficSpendBasis;
 use App\Enums\TrafficSpendMode;
 use App\Http\Middleware\CaptureTrafficArrival;
+use App\Http\Middleware\RecordAccountReturn;
 use App\Models\AccountAttribution;
 use App\Models\GameResultProfile;
 use App\Models\Post;
@@ -519,7 +520,9 @@ it('tells Check a link the pages a paid click lands on, as it records them', fun
         // refuse it outright: not a number, or one past the range of a key.
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/abc'))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/9223372036854775808'))->toBeFalse()
-        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/0'))->toBeFalse();
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/0'))->toBeFalse()
+        // Nor is an address of a post never written: its page is not found before anything is recorded.
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/'.(Post::withTrashed()->max('id') + 1000)))->toBeFalse();
 
     // A spelling the live route takes is one a click lands on: leading zeros find the post as its own id does.
     $live = Post::factory()->published()->create();
@@ -572,6 +575,17 @@ it('fills whole an account credited to a click no browser has run, written witho
         ->and($credited->fresh())
         ->credited_source_key->toBe($click->fresh()->source_key)
         ->credited_device->toBe(TrafficDevice::Mobile);
+});
+
+it('still looks at a signed-in member\'s return on a post its author deleted, whose page is Gone', function () {
+    // The router turns the abort into a response before the middleware sees it, so the return check runs on it.
+    $deleted = Post::factory()->authorDeleted()->create();
+    $deleted->delete();
+
+    $this->actingAs(User::factory()->create())->get('/posts/'.$deleted->id)->assertStatus(410);
+
+    expect(session()->get((new ReflectionClassConstant(RecordAccountReturn::class, 'SESSION_KEY'))->getValue()))
+        ->toBe(CarbonImmutable::now()->utc()->toDateString());
 });
 
 it('counts no paid click, no visit and no view of a post its author deleted, whose page is Gone', function () {

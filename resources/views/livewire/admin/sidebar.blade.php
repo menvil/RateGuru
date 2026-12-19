@@ -45,6 +45,35 @@
         hideTip() {
             this.tip.shown = false
         },
+        // The list keeps its place from page to page, and always shows the page you are on: put back where
+        // it was, then moved only as far as that page needs to be in view, at the middle.
+        keepPlace(nav) {
+            try {
+                const saved = Number(sessionStorage.getItem('rg-admin-sidebar-scroll'))
+
+                if (Number.isFinite(saved) && saved > 0) {
+                    nav.scrollTop = saved
+                }
+            } catch {}
+
+            const current = nav.querySelector('[aria-current=page]')
+            const frame = nav.getBoundingClientRect()
+
+            if (! current || frame.height === 0) {
+                return
+            }
+
+            const box = current.getBoundingClientRect()
+
+            if (box.top < frame.top || box.bottom > frame.bottom) {
+                nav.scrollTop += box.top - frame.top - (frame.height - box.height) / 2
+            }
+        },
+        rememberPlace(nav) {
+            try {
+                sessionStorage.setItem('rg-admin-sidebar-scroll', String(Math.round(nav.scrollTop)))
+            } catch {}
+        },
         focusSearch(event) {
             const search = document.getElementById('rg-admin-search')
 
@@ -130,7 +159,7 @@
             />
         </div>
 
-        <nav class="rg-admin-sidebar__nav" aria-label="Admin navigation" x-on:scroll="hideTip()">
+        <nav class="rg-admin-sidebar__nav" aria-label="Admin navigation" x-init="$nextTick(() => keepPlace($el))" x-on:scroll="hideTip(); rememberPlace($el)">
             @foreach ($sections as $section)
                 @php
                     $sectionId = 'rg-admin-nav-'.\Illuminate\Support\Str::slug($section['label'] ?? 'general');

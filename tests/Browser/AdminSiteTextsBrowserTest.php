@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
+use App\Actions\Translations\MarkSiteTextReviewedAction;
+use App\Actions\Translations\ReopenSiteTextReviewAction;
 use App\Filament\Pages\SiteTextsPage;
 use App\Models\ProjectSettings;
 use App\Models\SiteTextReview;
@@ -378,5 +380,179 @@ it('switches the target language on the server, keeping it in the URL', function
     waitForScript($page, "new URLSearchParams(location.search).get('locale')", 'uk');
     waitForScript($page, "document.querySelector('[data-key=\"ui.voting.votes_count\"] [role=\"cell\"]:last-child dd')?.getAttribute('lang')", 'uk');
 
+    $page->assertNoJavaScriptErrors();
+});
+
+it('lists a checked line under Reviewed and sends it back to be checked again', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
+
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__looks-right');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-translation-row__note').textContent.startsWith('Checked by')", true);
+
+    // The Reviewed choice of the filter lists it, and only what is checked.
+    $page->click('[role="radiogroup"] [role="radio"]:nth-child(3)');
+    waitForScript($page, "new URL(location.href).searchParams.get('mode') === 'reviewed'", true);
+    waitForScript($page, "[...document.querySelectorAll('[data-key]')].filter((row) => row.style.display !== 'none').map((row) => row.dataset.key).join() === 'ui.nav.hot'", true);
+
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__review-again');
+
+    // Not reviewed again: it leaves the Reviewed list, and nothing records its check.
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"]').style.display === 'none'", true);
+
+    expect(SiteTextReview::query()->where('locale', 'bg')->where('key', 'ui.nav.hot')->exists())->toBeFalse();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('opens no form on a line while its check is taken back, and takes no check while its form is open or its draft on its way', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider(['Актуални', 'Горещи']));
+    $this->actingAs(User::factory()->translator()->create());
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'q' => 'nav.hot'], false), 1440, 900);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+
+    // An AI draft of the line, its answer held back: meanwhile the line takes no check.
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgReleaseDraft = resolve)
+
+            data.server = () => ({ ...wire, aiDraft: (...args) => held.then(() => wire.aiDraft(...args)) })
+            window.rgDrafted = data.draftWithAi('ui.nav.hot').then(() => { data.server = () => wire; window.rgDraftDone = true })
+        })()
+    JS);
+
+    waitForScript($page, "{$data}.drafting === 'ui.nav.hot'", true);
+
+    expect($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__looks-right').getAttribute('aria-disabled')"))->toBe('true');
+
+    $page->script("{$data}.markReviewed('ui.nav.hot')");
+
+    expect($page->script("{$data}.marking"))->toBeNull();
+
+    // The draft comes into its form, and the form is put away.
+    $page->script('window.rgReleaseDraft()');
+    waitForScript($page, 'window.rgDraftDone === true', true);
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor textarea')?.value", 'Актуални');
+    $page->script("{$data}.cancelSuggest()");
+    waitForScript($page, "{$data}.editing === null", true);
+
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__looks-right');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-translation-row__note').textContent.startsWith('Checked by')", true);
+
+    // Review again, its answer held back.
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            data.server = () => ({ ...wire, reviewAgain: (...args) => held.then(() => wire.reviewAgain(...args)) })
+            window.rgAsked = data.reviewAgain('ui.nav.hot').then(() => window.rgAnswered = true)
+        })()
+    JS);
+
+    waitForScript($page, "{$data}.marking === 'ui.nav.hot'", true);
+
+    // Meanwhile no form of the line opens, nor an AI draft of it.
+    expect($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__suggest').getAttribute('aria-disabled')"))->toBe('true');
+
+    $page->script("(() => { {$data}.startSuggest('ui.nav.hot', 'translation'); {$data}.startSuggest('ui.nav.hot', 'question'); {$data}.draftWithAi('ui.nav.hot') })()");
+
+    expect($page->script("{$data}.editing === null && {$data}.drafting === null"))->toBeTrue();
+
+    $page->script('window.rgRelease()');
+    waitForScript($page, 'window.rgAnswered === true', true);
+
+    // Not reviewed again: its form opens now, and while it is open the line takes no check.
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__suggest');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor') !== null", true);
+
+    expect($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__looks-right').disabled"))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('keeps a line whose form is open in the list when its check is taken back elsewhere, until the form closes', function () {
+    $this->actingAs($translator = User::factory()->translator()->create());
+    $fingerprint = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint();
+    $review = app(MarkSiteTextReviewedAction::class)->handle($translator, 'ui.nav.hot', 'bg', $fingerprint);
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'mode' => 'reviewed'], false), 1440, 900);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+    $hidden = "document.querySelector('[data-key=\"ui.nav.hot\"]').style.display === 'none'";
+
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__suggest');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor textarea') !== null", true);
+    $page->script(<<<'JS'
+        (() => {
+            const field = document.querySelector('[data-key="ui.nav.hot"] .rg-admin-site-text__editor textarea')
+
+            field.value = 'Горещо'
+            field.dispatchEvent(new Event('input', { bubbles: true }))
+        })()
+    JS);
+
+    // Another tab takes the check back; Context then reads the line afresh, Not reviewed now.
+    app(ReopenSiteTextReviewAction::class)->handle($translator, 'ui.nav.hot', 'bg', $fingerprint, $review->stamp());
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-translation-row__context');
+    waitForScript($page, "{$data}.texts['ui.nav.hot'].state", 'unreviewed');
+    $page->script("{$data}.closeContext()");
+
+    // The form, and what is in it, stays to hand under Reviewed.
+    expect($page->script($hidden))->toBeFalse()
+        ->and($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor textarea').value"))->toBe('Горещо');
+
+    // Once it closes, the line follows the filter again, and focus goes on to the search field.
+    $page->script("{$data}.cancelSuggest()");
+    waitForScript($page, $hidden, true);
+    waitForScript($page, 'document.activeElement?.id', 'rg-admin-site-texts-search');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('dims a line under a moving veil while the AI drafts it from its row, never over an open form asking again', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider(['Актуални', 'Горещи']));
+    $this->actingAs(User::factory()->translator()->create());
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'q' => 'nav.hot'], false), 1440, 900);
+    $veiled = "getComputedStyle(document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__drafting')).display !== 'none' && document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__target').classList.contains('rg-admin-site-text__target--drafting')";
+
+    // The answer held back while the veil is looked at.
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            data.server = () => ({ ...wire, aiDraft: (...args) => held.then(() => wire.aiDraft(...args)) })
+            window.rgAsked = data.draftWithAi('ui.nav.hot').then(() => window.rgAnswered = true)
+        })()
+    JS);
+
+    waitForScript($page, $veiled, true);
+
+    $page->script('window.rgRelease()');
+    waitForScript($page, 'window.rgAnswered === true', true);
+
+    // The draft is in its form, and nothing is veiled over it.
+    expect($page->script($veiled))->toBeFalse()
+        ->and($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor') !== null"))->toBeTrue();
+
+    // Asked again from the open form: the form says so itself; nothing covers Discard.
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            data.server = () => ({ ...wire, aiDraft: (...args) => held.then(() => wire.aiDraft(...args)) })
+            window.rgAgain = data.draftWithAi('ui.nav.hot')
+        })()
+    JS);
+
+    waitForScript($page, 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\')).drafting === \'ui.nav.hot\'', true);
+
+    expect($page->script($veiled))->toBeFalse();
+
+    $page->script('window.rgRelease()');
     $page->assertNoJavaScriptErrors();
 });
