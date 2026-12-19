@@ -36,13 +36,21 @@ final class ReportModal extends Component
 
     public bool $submitted = false;
 
+    /**
+     * The opening the dialog last answered, as the page numbered it: what the dialog shows only for the
+     * opening on screen, so a request that failed — for other content, or for the same again — leaves the
+     * placeholder rather than an earlier opening's reason and message.
+     */
+    public int $answered = 0;
+
     /** The page's dialog, opened for this content: a fresh form for it. */
-    public function open(string $type, int $id): void
+    public function open(string $type, int $id, int $opening = 0): void
     {
         abort_unless($this->variant === 'dialog' && in_array($type, ['post', 'comment', 'user'], true), 404);
 
         $this->reportableType = $type;
         $this->reportableId = $id;
+        $this->answered = $opening;
         $this->reset('reason', 'message', 'submitted');
         $this->resetErrorBag();
     }

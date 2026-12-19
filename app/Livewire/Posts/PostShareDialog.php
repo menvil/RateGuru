@@ -25,9 +25,17 @@ final class PostShareDialog extends Component
     /** That post, when it may be shown; null for one that is not public, or for a guest kept out. */
     public ?int $postId = null;
 
-    public function show(int $postId, PublishedPostDetailsQuery $posts, ProjectSettingsManager $settings): void
+    /**
+     * The opening the dialog last answered, as the page numbered it: what the dialog shows only for the
+     * opening on screen, so a request that failed — for another post, or for the same one again — leaves the
+     * placeholder rather than what an earlier opening showed.
+     */
+    public int $answered = 0;
+
+    public function show(int $postId, int $opening, PublishedPostDetailsQuery $posts, ProjectSettingsManager $settings): void
     {
         $this->requestedId = $postId;
+        $this->answered = $opening;
         // Decided before anything is said: a guest kept out, or sharing off, learns nothing of the post.
         $this->postId = Gate::allows('read', Post::class) && $settings->featureEnabled('show_share_buttons') && $posts->isPublished($postId) ? $postId : null;
     }

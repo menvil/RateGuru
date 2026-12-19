@@ -73,7 +73,11 @@ post:
 
 Each dialog shows the moment it is asked for and fills in when the post is
 loaded (`PublishedPostDetailsQuery`); the viewer shows the card's title at
-once, so the room it measures below the header is right. A post that is not
+once, so the room it measures below the header is right. The page numbers each
+opening and the dialog shows its post only once the server has answered that
+opening (`answered`): a request that fails — for another post, or for the same
+one opened again — leaves the placeholder, never what an earlier opening
+showed. A post that is not
 public, or any post for a guest while guests may not view the site, leaves the
 dialog empty: the dialogs are on every page, the static ones too, so they keep
 the guest-viewing rule themselves. Each takes the focus and gives it back on

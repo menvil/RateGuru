@@ -1,17 +1,18 @@
 @inject('postImagePresenter', \App\Support\Media\PostImagePresenter::class)
 <div
-    x-data="{ imageOpen: false, title: '', requested: null }"
+    x-data="{ imageOpen: false, title: '', opening: 0 }"
     {{-- The card's title is shown at once, before the post is loaded, so the room measured for it below the
-         header is the room it takes. The picture shows only once the server has answered for the post asked
-         for (requested): never the post before, should the request fail. --}}
-    x-on:open-post-viewer.window="title = $event.detail.title ?? ''; requested = $event.detail.postId; imageOpen = true; $wire.show($event.detail.postId)"
+         header is the room it takes. The picture shows only once the server has answered this opening (each
+         numbered by the page): never what an earlier one showed, should the request fail — for another post,
+         or for the same post again. --}}
+    x-on:open-post-viewer.window="title = $event.detail.title ?? ''; opening++; imageOpen = true; $wire.show($event.detail.postId, opening)"
     data-testid="post-viewer"
 >
     <x-ui.modal :title="$post?->title ?? ''" title-dir="auto" title-text="title" state="imageOpen" size="fullscreen" below-header close-on-escape trap-focus autofocus>
-        <div x-show="requested !== $wire.requestedId" class="w-full" data-testid="post-viewer-loading">
+        <div x-show="opening !== $wire.answered" class="w-full" data-testid="post-viewer-loading">
             <x-ui.skeleton shape="block" height="h-[60vh]" />
         </div>
-        <div x-show="requested === $wire.requestedId" @if($requestedId === null) style="display: none" @endif data-testid="post-viewer-answer">
+        <div x-show="opening === $wire.answered" @if($answered === 0) style="display: none" @endif data-testid="post-viewer-answer">
             @if($post)
                 @php
                     // A video plays without its poster's file too: it still shows.

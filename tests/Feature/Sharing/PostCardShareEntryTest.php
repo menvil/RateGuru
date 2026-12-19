@@ -33,7 +33,7 @@ it('fills the page\'s share dialog with the buttons of the post it was opened fo
 
     Livewire::test(PostShareDialog::class)
         ->assertDontSeeHtml('data-testid="share-buttons"')
-        ->call('show', $post->id)
+        ->call('show', $post->id, 1)
         ->assertSeeHtml('data-testid="share-buttons"')
         ->assertSeeHtml('data-testid="share-copy-link"')
         ->assertSeeHtml('https://rateguru.test/posts/'.$post->id);
@@ -44,7 +44,7 @@ it('shares no post that is not public, and nothing while sharing is off', functi
     $draft = Post::factory()->draft()->create();
 
     Livewire::test(PostShareDialog::class)
-        ->call('show', $draft->id)
+        ->call('show', $draft->id, 1)
         ->assertSet('postId', null)
         ->assertDontSeeHtml('data-testid="share-buttons"');
 
@@ -53,7 +53,7 @@ it('shares no post that is not public, and nothing while sharing is off', functi
     app(ProjectSettingsManager::class)->flush();
 
     Livewire::test(PostShareDialog::class)
-        ->call('show', $post->id)
+        ->call('show', $post->id, 1)
         ->assertDontSeeHtml('data-testid="share-buttons"');
 });
 

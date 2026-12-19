@@ -10,12 +10,12 @@
 --}}
 <div
     class="leading-none"
-    x-data="{ reportOpen: {{ $variant === 'inline' ? 'true' : 'false' }}, requested: null }"
+    x-data="{ reportOpen: {{ $variant === 'inline' ? 'true' : 'false' }}, opening: 0 }"
     @if($variant === 'dialog')
         {{-- The page's one report dialog: shown at once, its form made fresh for what is reported. --}}
-        {{-- What was asked to be reported (requested), against what the server opened the form for: until they
-             agree — the request on its way, or failed — no form shows, so nothing is sent about the last one. --}}
-        x-on:open-report.window="reportOpen = true; requested = $event.detail.type + ':' + $event.detail.id; $wire.open($event.detail.type, $event.detail.id)"
+        {{-- Each opening numbered by the page, against the one the server opened the form for: until they agree
+             — the request on its way, or failed — no form shows, so nothing is sent about an earlier one. --}}
+        x-on:open-report.window="reportOpen = true; opening++; $wire.open($event.detail.type, $event.detail.id, opening)"
         data-testid="report-dialog"
     @endif
 >
@@ -42,12 +42,12 @@
         {{-- The page's dialog takes the focus: the menu it was opened from has closed. --}}
         <x-ui.modal title="{{ __('ui.report.modal_title') }}" state="reportOpen" close-on-escape :trap-focus="$variant === 'dialog'" :autofocus="$variant === 'dialog'" data-testid="report-modal">
             @if($variant === 'dialog')
-                {{-- While it opens for what is reported, nothing of the last report shows: not its thanks, not its reason. --}}
-                <div x-show="requested !== $wire.reportableType + ':' + $wire.reportableId" class="space-y-3" data-testid="report-dialog-loading">
+                {{-- Until the server has answered this opening (each numbered by the page), nothing of an earlier one shows — not its thanks, its reason or its message — should the request fail, for other content or the same again. --}}
+                <div x-show="opening !== $wire.answered" class="space-y-3" data-testid="report-dialog-loading">
                     <x-ui.skeleton shape="block" height="h-10" />
                     <x-ui.skeleton shape="block" height="h-24" />
                 </div>
-                <div x-show="requested === $wire.reportableType + ':' + $wire.reportableId" @if($reportableType === '') style="display: none" @endif data-testid="report-dialog-form">
+                <div x-show="opening === $wire.answered" @if($answered === 0) style="display: none" @endif data-testid="report-dialog-form">
                     @include('livewire.reports._report-modal-content')
                 </div>
             @else

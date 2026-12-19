@@ -128,7 +128,7 @@ it('still plays a video whose poster files are missing, on the feed, the post pa
     $feed = $this->get(route('feed'))->assertOk()->getContent();
     $page = Livewire::test(PostShow::class, ['post' => $post])->html();
 
-    $viewer = Livewire::test(PostViewer::class)->call('show', $post->id)->html();
+    $viewer = Livewire::test(PostViewer::class)->call('show', $post->id, 1)->html();
 
     expect(substr_count($feed, 'data-testid="post-video"'))->toBe(1)
         ->and(substr_count($viewer, 'data-testid="post-video"'))->toBe(1)
@@ -141,7 +141,7 @@ it('keys each player by its post and file, so a drawer showing another post gets
     $second = fullVideoPost();
 
     $html = $this->get(route('feed'))->assertOk()->getContent();
-    $viewer = Livewire::test(PostViewer::class)->call('show', $first->id)->html();
+    $viewer = Livewire::test(PostViewer::class)->call('show', $first->id, 1)->html();
 
     expect($html)->toContain('wire:key="post-video-feed-'.$first->id.'-')
         ->toContain('wire:key="post-video-feed-'.$second->id.'-')
@@ -161,6 +161,6 @@ it('lets Project settings have a feed\'s videos start by themselves, never the b
     // The feed's card plays by itself; the full-screen viewer, with the browser's controls, does not.
     $html = $this->get(route('feed'))->getContent();
     expect(substr_count($html, 'controls: false, autoplay: true'))->toBe(1)
-        ->and(Livewire::test(PostViewer::class)->call('show', $post->id)->html())->toContain('controls: true, autoplay: false')
+        ->and(Livewire::test(PostViewer::class)->call('show', $post->id, 1)->html())->toContain('controls: true, autoplay: false')
         ->and(Livewire::test(PostShow::class, ['post' => $post])->html())->toContain('controls: true, autoplay: false');
 });

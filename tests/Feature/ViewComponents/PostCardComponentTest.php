@@ -424,7 +424,7 @@ it('opens a card\'s picture in the page\'s one viewer, drawn there with contain 
     ]);
 
     $card = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
-    $html = Livewire::test(PostViewer::class)->call('show', $post->id)->html();
+    $html = Livewire::test(PostViewer::class)->call('show', $post->id, 1)->html();
 
     expect($card)->toContain(e("\$dispatch('open-post-viewer', { postId: {$post->id}, title: "))
         ->not->toContain('data-testid="post-card-fullscreen-image"')
