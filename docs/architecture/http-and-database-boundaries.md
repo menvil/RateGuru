@@ -166,7 +166,13 @@ The reviewed boundaries are:
 - `PushStatsQuery` for Growth → Notifications, Stats: grouped counts of
   subscriptions, of the asking and install windows' steps, of each kind of
   push by how far it got, and of the installed app's opens and people.
-- `RatingVoteCountsQuery` for grouped rating counts.
+- `RatingVoteCountsQuery` for each option's answers on a post counted from
+  the votes: a `COUNT(*)` grouped by post, question and option, inserted into
+  `post_rating_totals` by `RefreshPostRatingTotalsAction` through
+  `insertUsing` in the transaction of the write that changed them, and
+  compared with the stored totals by `ratings:rebuild-totals`
+  ([configurable voting](../rating/configurable-voting.md), "Stored
+  totals"). The cards read the stored totals, never this count.
 - `RetentionQuery` for Analytics → Retention, which follows new accounts in
   weekly cohorts: per source and game, conditional sums of the confirmed
   accounts that signed up between each week's bound boundaries, of those of

@@ -46,11 +46,32 @@ The action also verifies that:
 - the group and option are active;
 - the option belongs to the selected group.
 
+### `post_rating_totals`
+
+Each row stores how many answers one option of a group has on one post: the post's `rating_votes` counted (`PostRatingTotal`). It is keyed by `post_id`, `rating_group_id` and `rating_option_id`, so the key serves a page's posts read at once (`post_id IN (…)`). An option nobody chose has no row. The foreign keys restrict as `rating_votes`' do.
+
+## Stored totals
+
+The cards never count the votes: a page of the feed would otherwise read every vote of its posts, and that grows with the votes. They read `post_rating_totals` instead, and the totals are kept exact rather than added to:
+
+- **Written again, never incremented.** `RefreshPostRatingTotalsAction` deletes the rows of a post and group, or of whole posts, and inserts the votes counted into them with one `INSERT … SELECT` (`RatingVoteCountsQuery::counted()`). A total is always the votes as they are, so it cannot drift from them.
+- **In the write's transaction, under the post's lock.** Every write of an answer locks the post's row before it writes (`docs/architecture/user-lifecycle.md`, "Lock ordering and stale actors"), so no other answer to the post comes between the count and the rows written:
+  - `VoteRatingOptionAction` — a member's answer, a changed one, an answer that waited for the account (`answerUnlessAnswered`, `docs/architecture/guest-votes.md`) and a Content Studio Persona's: the post and group answered, when the answer changed;
+  - `PurgeUnconfirmedAccountAction` — every post the account answered, counted again without its answers; it locks those posts with the others it touched, in one pass in ascending id;
+  - `PostGraphDeletionService` — a post's totals go with its rating votes.
+- **Factories and seeders** write them as the site does: `RatingVoteFactory` after each vote, the demo seeders after their bulk writes.
+
+Votes are never written anywhere else; a new place that writes them writes the totals again in the same transaction.
+
+**Readers.** `RatingVoteCountsQuery::forPostsAndGroups()` reads a page's totals in one query, for the feed, profiles and saved posts (`RatingVotingStateLoader`) and for a guest's taste match (`WaitingVotesQuery`); `RatingVoteDistribution` reads one group's options with their totals beside them, for the post page and the drawer. A member's own answers are still read from `rating_votes`: theirs, never a count. The admin's vote counts of a group and its options over every post (Rating groups) count the votes themselves: rarely read, and the same answer the deletion rules ask.
+
+**Filled and checked.** A data migration filled the totals with the answers given before they were kept, a thousand posts at a time. `php artisan ratings:rebuild-totals` counts every post's answers again and writes again the totals that differ, each post asked again under its lock; `--check` only lists the posts that differ and fails, writing nothing; `--post-id=` takes one post. It runs every night at 05:10 and logs a warning when it finds a difference: none is expected but the answers the release still serving took while a deploy filled the totals.
+
 ## Runtime configuration
 
 `RatingConfigurationManager` returns active groups and active options in configured sort order. It validates that each active group has between its configured minimum and maximum number of active options.
 
-`RatingVoteDistribution` uses aggregate queries to return each option's count and percentage for a post and group. Zero-vote groups return zero counts and percentages.
+`RatingVoteDistribution` returns each option's count and percentage for a post and group, from the stored totals. Zero-vote groups return zero counts and percentages.
 
 ## Public components
 

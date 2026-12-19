@@ -106,6 +106,7 @@ use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\PersonaProfile;
 use App\Models\Post;
+use App\Models\PostRatingTotal;
 use App\Models\ProjectSettings;
 use App\Models\ProjectTranslationSource;
 use App\Models\PushMessage;
@@ -113,6 +114,7 @@ use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\SiteTextSuggestion;
 use App\Models\StudioAction;
@@ -15721,6 +15723,39 @@ function votableRatingQuestion(int $options = 2): array
     $group = RatingGroup::factory()->create();
 
     return [$group, RatingOption::factory()->count($options)->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
+}
+
+/**
+ * Every post's answers as the cards read them (post_rating_totals),
+ * "post id:question id:option id" => answers, in key order: what
+ * countedRatingVotes() gives while the totals are exact.
+ *
+ * @return array<string, int>
+ */
+function storedRatingTotals(): array
+{
+    $totals = PostRatingTotal::query()->get()
+        ->mapWithKeys(fn (PostRatingTotal $total): array => ["{$total->post_id}:{$total->rating_group_id}:{$total->rating_option_id}" => $total->votes])
+        ->all();
+    ksort($totals);
+
+    return $totals;
+}
+
+/**
+ * Every post's answers counted from the votes themselves, keyed and ordered
+ * as storedRatingTotals().
+ *
+ * @return array<string, int>
+ */
+function countedRatingVotes(): array
+{
+    $counted = RatingVote::query()->get()
+        ->countBy(fn (RatingVote $vote): string => "{$vote->post_id}:{$vote->rating_group_id}:{$vote->rating_option_id}")
+        ->all();
+    ksort($counted);
+
+    return $counted;
 }
 
 // =============================================================================

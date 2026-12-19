@@ -141,7 +141,7 @@ parameters:
             -
                 class: App\Queries\Rating\RatingVoteCountsQuery
                 methods: [selectRaw]
-                reason: 'Grouped vote totals require an efficient COUNT aggregate without hydrating vote rows.'
+                reason: 'Each option''s answers on a post counted from the votes, a COUNT(*) grouped by post, question and option without hydrating vote rows: what RefreshPostRatingTotalsAction inserts into post_rating_totals with insertUsing, in the transaction of the write that changed them, and what ratings:rebuild-totals compares the stored totals with. The cards read the stored totals, never this count.'
                 bindings: literal_only
                 behaviorTests: [tests/Feature/Queries/RatingVoteCountsQueryTest.php]
                 status: approved
