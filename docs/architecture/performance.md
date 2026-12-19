@@ -55,3 +55,19 @@ it when output is buffered.
 A large difference on a busy server can therefore be the worker pool, not
 the distance. Comparing quiet hours with busy ones tells them apart, before
 deciding between a faster server and one closer to people (a CDN).
+
+## The upload form and the bell on demand
+
+Every member's header carries the upload form and the notification bell. The
+header's copies start shut and are filled the first time they are opened:
+
+- **The upload form** (`UploadPostForm`, `:opened="false"`) draws a placeholder
+  and asks the database nothing — not its categories, not every tag with its
+  count of posts — until the header's Upload opens it (`upload-modal-opened`).
+- **The bell** (`NotificationBell`, `:list-shown="false"`) counts the unread
+  for its badge, and asks for its list the first time it is opened
+  (`showList`).
+
+A form or bell drawn anywhere else is drawn whole, as before. On a member's
+feed of 12 posts this took 4 queries — the all-tags count among them — and
+22 KB of HTML off every page.

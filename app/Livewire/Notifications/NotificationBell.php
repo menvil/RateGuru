@@ -25,6 +25,20 @@ final class NotificationBell extends Component
 {
     private const SHOWN = 10;
 
+    /**
+     * Whether the list is drawn. The header's bell, on every member's page,
+     * starts with it not yet loaded (`:list-shown="false"`): the badge counts,
+     * and the list is asked for the first time the bell is opened (showList),
+     * not on every page (docs/architecture/performance.md, "The upload form and the
+     * bell on demand").
+     */
+    public bool $listShown = true;
+
+    public function showList(): void
+    {
+        $this->listShown = true;
+    }
+
     public function getUnreadCountProperty(): int
     {
         if (! auth()->check()) {
@@ -39,7 +53,7 @@ final class NotificationBell extends Component
      */
     public function getNotificationsProperty(): Collection
     {
-        if (! auth()->check()) {
+        if (! auth()->check() || ! $this->listShown) {
             return new Collection;
         }
 

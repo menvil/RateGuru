@@ -55,8 +55,9 @@ it('asks a newcomer to confirm their email before they post, then publishes thei
     // says so, and the upload dialog asks for it instead of a form.
     submitAndWaitForNewPage($page, '@auth-modal-register-submit')
         ->assertPresent('@header-auth-actions')
-        ->assertVisible('@account-confirmation-notice')
-        ->click('@open-upload-button')
+        ->assertVisible('@account-confirmation-notice');
+
+    openUploadForm($page)
         ->assertVisible('@upload-confirmation-required')
         ->assertMissing('@upload-form');
 
