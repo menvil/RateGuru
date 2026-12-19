@@ -1,0 +1,31 @@
+resources/views/livewire/feed/upload-post-form.blade.php
+  s_4b9dc6ab6b25d3::t_f25c2e04f53262 6-13
+app/Livewire/Notifications/NotificationBell.php
+  s_4b9dc6ab6b25d3::t_f25c2e04f53262 28-41,56
+app/Livewire/Feed/UploadPostForm.php
+  s_4b9dc6ab6b25d3::t_f25c2e04f53262 119-127,133-135,141,648-651,655
+resources/views/livewire/notifications/notification-bell.blade.php
+  s_4b9dc6ab6b25d3::t_f25c2e04f53262 16,43-49,81
+docs/architecture/performance.md
+  s_4b9dc6ab6b25d3::t_e1e9670e06cb4c 58-73
+tests/Feature/Livewire/HeaderOnDemandTest.php
+  s_4b9dc6ab6b25d3::t_504bd3d88088b1 1-73
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_f25c2e04f53262 146-147,265-266
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9d8721b0cff96d5cfa68db2f482161217b4d1098",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

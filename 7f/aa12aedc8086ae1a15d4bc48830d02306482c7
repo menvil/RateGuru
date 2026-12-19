@@ -1,0 +1,9 @@
+composer.lock
+  ai_agent 1844,1848,1852-1853,1859,1951,1967,2055,2059,2063-2064,2156,2172
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7faa12aedc8086ae1a15d4bc48830d02306482c7",
+  "prompts": {}
+}

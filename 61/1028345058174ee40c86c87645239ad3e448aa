@@ -1,0 +1,22 @@
+resources/js/email-first.js
+  s_4b9dc6ab6b25d3::t_9482363dc6bd20 167,174
+  s_4b9dc6ab6b25d3::t_8debcf88922550 168-169
+tests/Browser/AuthModalBrowserTest.php
+  s_4b9dc6ab6b25d3::t_8e84d6730f4038 242-261
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "611028345058174ee40c86c87645239ad3e448aa",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
