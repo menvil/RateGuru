@@ -108,11 +108,16 @@ it('filters in the browser, by search and by area, keeping both in the URL and a
 });
 
 it('follows a link to one line, loosening the filters that would hide it', function () {
-    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'area' => 'mail', 'key' => 'ui.nav.hot'], false), 1440, 900);
+    $page = visit(SiteTextsPage::getUrl(['locale' => 'bg', 'area' => 'mail', 'key' => 'ui.nav.hot'], false))->resize(1440, 900);
+
+    // The line is marked for a moment only (4 s), so it is looked for as soon as the page is there, not after
+    // its fonts, which a busy machine can take longer than that to load.
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"]')?.classList.contains('rg-admin-translation-row--linked') === true", true, 3.0);
+
+    waitForTranslationCenter($page);
 
     expect(siteTextsScreen($page)['search'])->toBe('?locale=bg')
-        ->and($page->script("document.activeElement.closest('[data-key]')?.dataset.key"))->toBe('ui.nav.hot')
-        ->and($page->script("document.querySelector('[data-key=\"ui.nav.hot\"]').classList.contains('rg-admin-translation-row--linked')"))->toBeTrue();
+        ->and($page->script("document.activeElement.closest('[data-key]')?.dataset.key"))->toBe('ui.nav.hot');
 });
 
 it('opens a line\'s context with where it appears and every other language, searched in the drawer, each read its own way', function () {
