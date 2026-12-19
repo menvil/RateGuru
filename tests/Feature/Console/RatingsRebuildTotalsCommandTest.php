@@ -91,13 +91,13 @@ it('checks and writes one post only when one is named', function () {
         ->and(PostRatingTotal::query()->where('post_id', $unbacked->id)->sole()->votes)->toBe(4);
 });
 
-it('compares the totals with the votes every night, in the background, without overlapping', function () {
+it('compares the totals with the votes every hour, in the background, without overlapping', function () {
     $events = collect(app(Schedule::class)->events())
         ->filter(fn ($event) => str_contains($event->command ?? '', 'ratings:rebuild-totals'))
         ->values();
 
     expect($events)->toHaveCount(1)
-        ->and($events[0]->expression)->toBe('10 5 * * *')
+        ->and($events[0]->expression)->toBe('10 * * * *')
         ->and($events[0]->command)->not->toContain('--check')
         ->and($events[0]->withoutOverlapping)->toBeTrue()
         ->and($events[0]->runInBackground)->toBeTrue();

@@ -41,12 +41,13 @@ Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(
 
 // The stored totals of posts' rating answers, which the cards read in place of
 // counting the votes (docs/rating/configurable-voting.md, "Stored totals"):
-// every write of an answer writes them again, so this nightly comparison with
-// the votes finds nothing — except the answers the release still serving took
-// while a deploy filled them. A total that differs is written again under its
-// post's lock, the one every answer takes, and logged. It reads every vote
-// once, so it goes to the background; its overlap lock lasts an hour.
-Schedule::command('ratings:rebuild-totals')->dailyAt('05:10')->withoutOverlapping(60)->runInBackground();
+// every write of an answer writes them again, so this hourly comparison with
+// the votes finds nothing — except the answers a release from before them took:
+// the one still serving while a deploy filled them, or one rolled back to. Within
+// the hour those cards show their answers again. A total that differs is written
+// again under its post's lock, the one every answer takes, and logged. It reads
+// every vote once, so it goes to the background; its overlap lock lasts an hour.
+Schedule::command('ratings:rebuild-totals')->hourlyAt(10)->withoutOverlapping(60)->runInBackground();
 
 // Retention purge for author-deleted posts (docs/architecture/
 // post-lifecycle.md): eligibility is re-verified per post under lock by

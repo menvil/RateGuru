@@ -142,10 +142,6 @@ final class PurgeUnconfirmedAccountAction
         CommentVote::query()->where('user_id', $id)->delete();
         PostVote::query()->where('user_id', $id)->delete();
         RatingVote::query()->where('user_id', $id)->delete();
-        // The answers on every post it answered counted again without its
-        // own, each post's row locked above (docs/rating/configurable-voting.md,
-        // "Stored totals").
-        $this->ratingTotals->forPosts($answered);
         Report::query()->where('reporter_id', $id)->delete();
         Report::query()->where('target_type', User::class)->where('target_id', $id)->delete();
 
@@ -174,6 +170,12 @@ final class PurgeUnconfirmedAccountAction
         // A device that subscribed keeps its permission as the browser it is: only its tie to the account goes.
         PushSubscription::query()->where('user_id', $id)->update(['user_id' => null]);
         app(ForgetAccountEngagementAction::class)->handle($id);
+
+        // The answers on every post it answered counted again without its own, each post's row locked above
+        // (docs/rating/configurable-voting.md, "Stored totals"). Last: writing a total holds a key-share lock
+        // on its question and option until the purge commits, and a vote locks its question before it writes,
+        // so every answer to those questions, on any post, waits for whatever the purge still has to do.
+        $this->ratingTotals->forPosts($answered);
     }
 
     /**

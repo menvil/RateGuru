@@ -40,15 +40,21 @@ it('refuses a second row of one option on one post, and an option of another que
         ->and(storedRatingTotals())->toBe(["{$post->id}:{$group->id}:{$option->id}" => 1]);
 });
 
-it('keeps a post with totals, and an option counted on one, from being deleted underneath them', function () {
-    [$group, [$option]] = votableRatingQuestion();
-    $post = Post::factory()->published()->create();
-    PostRatingTotal::query()->insert(['post_id' => $post->id, 'rating_group_id' => $group->id, 'rating_option_id' => $option->id, 'votes' => 1]);
+it('lets the totals go with a post or an option deleted by code that knows nothing of them', function () {
+    // A release from before the totals deletes a post's votes, then the post: after a rollback, and while a
+    // deploy has migrated but not yet switched. Derived rows must not refuse it.
+    [$group, [$option, $other]] = votableRatingQuestion();
+    [$post, $kept] = Post::factory()->count(2)->published()->create();
+    PostRatingTotal::query()->insert([
+        ['post_id' => $post->id, 'rating_group_id' => $group->id, 'rating_option_id' => $option->id, 'votes' => 1],
+        ['post_id' => $kept->id, 'rating_group_id' => $group->id, 'rating_option_id' => $option->id, 'votes' => 2],
+        ['post_id' => $kept->id, 'rating_group_id' => $group->id, 'rating_option_id' => $other->id, 'votes' => 3],
+    ]);
 
-    expect(fn () => DB::transaction(fn () => Post::withTrashed()->whereKey($post->id)->forceDelete()))->toThrow(QueryException::class)
-        ->and(fn () => DB::transaction(fn () => RatingOption::query()->whereKey($option->id)->delete()))->toThrow(QueryException::class)
-        ->and(Post::query()->whereKey($post->id)->exists())->toBeTrue()
-        ->and(RatingOption::query()->whereKey($option->id)->exists())->toBeTrue();
+    Post::withTrashed()->whereKey($post->id)->forceDelete();
+    RatingOption::query()->whereKey($other->id)->delete();
+
+    expect(storedRatingTotals())->toBe(["{$kept->id}:{$group->id}:{$option->id}" => 2]);
 });
 
 it('fills the totals with the answers given before they were kept, deleted posts\' among them, and fills them again the same', function () {
