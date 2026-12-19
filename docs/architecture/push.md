@@ -163,7 +163,10 @@ Administrators subscribe their own browsers from Growth → Notifications
 ### From the site
 
 Guests and members subscribe from the site's own pages (`resources/js/push.js`,
-imported by `app.js`). `window.rgPush` asks the browser — from the click
+in the head of the pages that offer notifications or the app and of the
+Notifications page; elsewhere `app.js` brings it in for a browser with
+notifications on or running as the installed app, which say every day that
+they were seen and opened). `window.rgPush` asks the browser — from the click
 itself, as Safari requires — subscribes with the site's key and sends the
 subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
 

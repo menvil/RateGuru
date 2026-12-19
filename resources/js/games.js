@@ -1,10 +1,13 @@
-// The game page's own behaviour (resources/views/livewire/games/steps).
+// The game page's own behaviour (resources/views/livewire/games/steps), which
+// only the game page loads, in its head (livewire.games.play-game). A game page
+// that wire:navigate brings in runs it after Alpine has started: what it
+// registers is registered at once then, before Alpine draws the page.
 //
 // A game round on the page (game.blade.php).
 // A pick is marked the moment it is made and sent to the server with the round
 // on screen, which judges it; once revealed, the Next button fills like a timer
 // and moves on by itself when the round is set to, or waits to be pressed.
-document.addEventListener('alpine:init', () => {
+const register = () => {
     window.Alpine.data('rgGameRound', ({ round, revealed, auto, seconds }) => ({
         picked: null,
         progress: 0,
@@ -116,4 +119,6 @@ document.addEventListener('alpine:init', () => {
             }
         },
     }));
-});
+};
+
+window.Alpine ? register() : document.addEventListener('alpine:init', register, { once: true });

@@ -7,6 +7,17 @@
 // notifications off. A subscribed browser says once a day that it was seen,
 // and again when it is shown in another language, so pushes come in the
 // language it now reads the site in and "come back" pushes know it came back.
+//
+// It runs only where it is needed: the pages that offer notifications or the
+// app, and the Notifications page, name it in their head (layouts.app);
+// elsewhere app.js brings it in for a browser with notifications on or running
+// as the installed app, which are told on every page (pageIn), and for the
+// app being installed (appInstalled). A page wire:navigate brings in runs it
+// after Alpine has started: its components are registered at once then.
+
+// Registered at once when Alpine is there already, as it is on a page wire:navigate brought in, and before Alpine
+// starts on a page loaded whole.
+const whenAlpine = (register) => (window.Alpine ? register() : document.addEventListener('alpine:init', register, { once: true }))
 
 const csrf = () => document.querySelector('meta[name="csrf-token"]')?.getAttribute('content') ?? ''
 
@@ -165,8 +176,8 @@ const seen = async () => {
     }
 }
 
-// Livewire fires livewire:navigated on the first page too: one listener, and one report at a time — a switch turned
-// while one is on its way has it made again once it is back.
+// Told once a page is in — app.js calls pageIn as Livewire fires livewire:navigated, on the first page too — and one
+// report at a time: a switch turned while one is on its way has it made again once it is back.
 let reporting = null
 let reportAgain = false
 
@@ -181,7 +192,6 @@ const report = () => {
     })
 }
 
-document.addEventListener('livewire:navigated', report)
 window.addEventListener('rg:measurement-changed', () => {
     seenSwitches += 1
 
@@ -199,7 +209,7 @@ window.addEventListener('rg:measurement-changed', () => {
 })
 
 // The Notifications page (resources/views/livewire/push/notification-settings-page.blade.php).
-document.addEventListener('alpine:init', () => {
+whenAlpine(() => {
     window.Alpine.data('rgPushSettings', ({ publicKey, known, texts }) => ({
         state: 'checking',
         busy: false,
@@ -409,7 +419,7 @@ document.addEventListener('livewire:navigated', () => {
     offered = false
 })
 
-document.addEventListener('alpine:init', () => {
+whenAlpine(() => {
     window.Alpine.data('rgPushAsk', ({ publicKey, moments, againDays, texts }) => ({
         open: false,
         done: false,
@@ -570,10 +580,11 @@ window.addEventListener('beforeinstallprompt', (event) => {
     }
 })
 
-window.addEventListener('appinstalled', () => {
+// The site installed, from the browser's own menu or the offer: app.js tells this on any page.
+export const appInstalled = () => {
     installPrompt = null
     store(INSTALLED_KEY, '1')
-})
+}
 
 const macSafari = () => {
     const agent = navigator.userAgent
@@ -686,7 +697,6 @@ const opened = async () => {
     }
 }
 
-document.addEventListener('livewire:navigated', opened)
 window.addEventListener('rg:measurement-changed', () => {
     switches += 1
     unmeasured = null
@@ -703,7 +713,7 @@ window.addEventListener('rg:measurement-changed', () => {
 // moments and on the devices the administrator chose: the browser's own Install where it has one, how to add the site
 // in Safari elsewhere. Never in the app itself, never to someone who has it, never in the quiet days after "Not now" or
 // the day after it was shown and left — and on an iPhone, never beside the asking window, which asks the same there.
-document.addEventListener('alpine:init', () => {
+whenAlpine(() => {
     window.Alpine.data('rgAppInstall', ({ platforms, moments, againDays }) => ({
         open: false,
         how: false,
@@ -835,3 +845,9 @@ document.addEventListener('alpine:init', () => {
         },
     }))
 })
+
+// A page in, the first one included: a browser with notifications on says it was seen, the installed app that it opened.
+export const pageIn = () => {
+    report()
+    opened()
+}
