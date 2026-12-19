@@ -66,3 +66,19 @@ reading it again:
   a vote, the buttons read the post as it is now.
 - **A profile's stats** take the total of the open tab's list (its posts, or
   its saved posts) for that count, instead of counting the same posts again.
+
+## The upload form and the bell on demand
+
+Every member's header carries the upload form and the notification bell. The
+header's copies start shut and are filled the first time they are opened:
+
+- **The upload form** (`UploadPostForm`, `:opened="false"`) draws a placeholder
+  and asks the database nothing — not its categories, not every tag with its
+  count of posts — until the header's Upload opens it (`upload-modal-opened`).
+- **The bell** (`NotificationBell`, `:list-shown="false"`) counts the unread
+  for its badge, and asks for its list the first time it is opened
+  (`showList`).
+
+A form or bell drawn anywhere else is drawn whole, as before. On a member's
+feed of 12 posts this took 4 queries — the all-tags count among them — and
+22 KB of HTML off every page.

@@ -96,10 +96,11 @@ it('follows an author from their post, shows only them in the following feed, an
     $next = Post::factory()->pending()->for($author)->create(['title' => 'Ana’s churros']);
     app(ApprovePostAction::class)->handle(User::factory()->moderator()->create(), $next);
 
-    visit(route('feed', ['feed' => 'following']))
+    $page = visit(route('feed', ['feed' => 'following']))
         ->assertSee('Ana’s churros')
-        ->assertSeeIn('@notification-unread-count', '1')
-        ->click('[data-testid="notification-bell"] > button')
+        ->assertSeeIn('@notification-unread-count', '1');
+
+    openNotificationBell($page)
         ->assertSeeIn('@notification-item', '@chef_ana posted Ana’s churros');
 });
 

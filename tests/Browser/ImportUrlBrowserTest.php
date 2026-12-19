@@ -13,15 +13,14 @@ beforeEach(function () {
 });
 
 it('shows the drop zone and the link field together, with no tabs', function () {
-    visit(route('feed'))
-        ->click('[data-testid="open-upload-button"]')
+    openUploadForm(visit(route('feed')))
         ->assertVisible('[data-testid="upload-image-dropzone"]')
         ->assertVisible('[data-testid="upload-image-url-input"]')
         ->assertMissing('[data-testid="image-tab-url"]');
 });
 
 it('shows a chosen file\'s preview alone, with Remove, which brings the choice of a file or a link back', function () {
-    $page = visit(route('feed'))->click('[data-testid="open-upload-button"]');
+    $page = openUploadForm(visit(route('feed')));
 
     // A picture chosen from the device, as the form keeps it in the browser.
     // Only the browser's side: the test server takes no uploaded files.
