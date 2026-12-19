@@ -16,7 +16,8 @@ it('keeps crawlers off only what is never a page in production', function () {
 
     $text = $this->get('/robots.txt')->assertOk()->assertHeader('Content-Type', 'text/plain; charset=UTF-8')->getContent();
 
-    expect(explode("\n", trim((string) $text)))->toBe(['User-agent: *', ...array_map(fn (string $path): string => 'Disallow: '.$path, RobotsTxtController::NEVER_FETCHED)])
+    // And where the pages to index are listed.
+    expect(explode("\n", trim((string) $text)))->toBe(['User-agent: *', ...array_map(fn (string $path): string => 'Disallow: '.$path, RobotsTxtController::NEVER_FETCHED), '', 'Sitemap: '.route('sitemap')])
         ->and($text)->not->toContain('Disallow: /u/')->not->toContain('Disallow: /login');
 });
 
@@ -49,4 +50,4 @@ it('leaves the files outside the web middleware out of the index anywhere but pr
     app()['env'] = 'production';
 
     expect($this->get($path)->headers->has(Indexing::HEADER))->toBeFalse();
-})->with(['/robots.txt', '/site.webmanifest']);
+})->with(['/robots.txt', '/site.webmanifest', '/sitemap.xml']);

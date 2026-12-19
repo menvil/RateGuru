@@ -1,8 +1,14 @@
 @inject('postImagePresenter', \App\Support\Media\PostImagePresenter::class)
 @section('title', $pageTitle)
+{{-- Its own canonical address and share card below, so the layout writes none. --}}
+@section('own-share-meta', '1')
 
 @push('meta')
     <link rel="canonical" href="{{ canonical_post_url($post) }}">
+    {{-- Search engines keep a post out of SafeSearch unless it is known to be safe: nudity, or not rated yet. --}}
+    @if ($post->content_rating !== \App\Enums\ContentRating::Sfw)
+        <meta name="rating" content="adult">
+    @endif
     <meta property="og:type" content="article">
     <meta property="og:title" content="{{ $ogTitle }}">
     <meta property="og:site_name" content="{{ $ogSiteName }}">

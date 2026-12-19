@@ -130,9 +130,7 @@ it('gives a browser arriving through a paid link its cookie', function () {
 });
 
 it('records the click before the guest-viewing check sends the visitor to sign in', function () {
-    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
-    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_guest_viewing' => false]])->save();
-    app(ProjectSettingsManager::class)->flush();
+    allowGuestViewing(false);
 
     clickOn('/games/'.$this->slug.'?rg_src=exo&cid=tag-4')->assertRedirect(route('login'));
 
