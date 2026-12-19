@@ -36,6 +36,7 @@ final class SiteTextCatalog
         'sharing' => ['Sharing', 'Sharing a post: the share menu and its networks.'],
         'push' => ['Push notifications', 'Asking for push notifications, their settings and their kinds.'],
         'import' => ['Importing', 'Bringing a post in from a link.'],
+        'seo' => ['Search results', 'What browser tabs and search results call a page and say of it, beside the site’s own name and description.'],
     ];
 
     /** Catalogs whose lines Laravel reads itself, by rule or by broker, so the code names none of them. */

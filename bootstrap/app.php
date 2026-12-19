@@ -8,6 +8,7 @@ use App\Http\Middleware\EnsureAccountIsNotTombstoned;
 use App\Http\Middleware\EnsureSessionGenerationIsCurrent;
 use App\Http\Middleware\ReceiveAppHandover;
 use App\Http\Middleware\RecordAccountReturn;
+use App\Http\Middleware\SendRobotsTag;
 use App\Http\Middleware\SendServerTiming;
 use App\Http\Middleware\SetLocale;
 use App\Http\Middleware\TrackMemberVisit;
@@ -29,7 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
         api: __DIR__.'/../routes/api.php',
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
-        // What service workers tell the site about pushes, and the web manifest: no session, no cookie, no visit.
+        // What service workers tell the site about pushes, the web manifest and robots.txt: no session, no cookie, no visit.
         then: function (): void {
             Route::group([], __DIR__.'/../routes/push.php');
             Route::group([], __DIR__.'/../routes/manifest.php');
@@ -38,8 +39,15 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // That the visitor dismissed the cookie notice, written by the page's own script, which cannot encrypt it.
         $middleware->encryptCookies(except: [MeasurementChoice::NOTICE_COOKIE]);
+
+        // Which answers search engines leave out, by header, once the page has
+        // said (Indexing): around every route, so a redirect a guard returns
+        // early, a push or manifest route and the admin are told too.
+        $middleware->append(SendRobotsTag::class);
+
         // Every response says how long the server and its database took (SendServerTiming): outermost, so it counts all of it.
         $middleware->prepend(SendServerTiming::class);
+
         $middleware->web(prepend: [
             AttachRequestId::class,
             AttachStructuredLogContext::class,

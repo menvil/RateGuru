@@ -1,0 +1,23 @@
+<?php
+
+return [
+    'feed' => [
+        'page_title' => 'Página :page',
+    ],
+    'post' => [
+        'description' => ':title: mira y valora esta publicación en :site.',
+    ],
+    'profile' => [
+        'title' => ':name (@:username)',
+        'description' => 'Publicaciones de :name (@:username) en :site.',
+    ],
+    'pages' => [
+        'about' => 'Qué es :site y cómo funciona.',
+        'contact' => 'Cómo contactar con el equipo de :site.',
+        'cookies' => 'Las cookies y el almacenamiento del navegador que usa :site.',
+        'copyright' => 'Cómo denunciar contenido en :site que infringe tus derechos de autor.',
+        'guidelines' => 'Las normas para publicar, votar y comentar en :site.',
+        'privacy' => 'Qué guarda :site sobre ti, por qué y durante cuánto tiempo.',
+        'terms' => 'Las condiciones de uso de :site.',
+    ],
+];
