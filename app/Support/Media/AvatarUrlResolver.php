@@ -74,7 +74,7 @@ final class AvatarUrlResolver
             return new ResponsiveImage($masterUrl, null, null, $asset->width, $asset->height);
         }
 
-        $variants = $asset->variants->keyBy(fn (MediaVariant $variant): string => $variant->name->value);
+        $variants = MediaVariant::byName($asset->variants);
 
         $small = $variants->get(MediaVariantName::Avatar128->value);
         $large = $variants->get(MediaVariantName::Avatar256->value);
@@ -94,7 +94,7 @@ final class AvatarUrlResolver
         $copies = [];
 
         foreach ($offered as $variant) {
-            $name = $variant->name->avif();
+            $name = $variant->name?->avif();
             $copy = $name === null ? null : $variants->get($name->value);
 
             if ($copy === null) {

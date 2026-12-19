@@ -975,8 +975,10 @@ stay as they were. `open_graph` has none: it stays the JPEG crawlers read.
 
 **Only where GD can write AVIF.** Images are processed with ext-gd alone,
 and AVIF needs a GD built with libavif. `AvifEncoding` asks the running PHP
-(`function_exists('imageavif')` and `gd_info()['AVIF Support']`); where it
-says no, the registry does not list the copies at all, so nothing makes them,
+(`function_exists('imageavif')` and `gd_info()['AVIF Support']`) and, since a
+libavif built without an AV1 encoder passes both and then fails every encode,
+encodes a 1x1 picture once per process too; where any of it says no, the
+registry does not list the copies at all, so nothing makes them,
 nothing counts them as missing, and pages serve WebP alone. A host whose PHP
 gains AVIF later starts making them, and the backfill below gives existing
 pictures theirs. The tests make none unless a test turns them on
@@ -1004,7 +1006,13 @@ through `MediaAssetMetadata` like every other key there. A copy listed there
 is not missing: `--missing-only` and the backfill pass it, and only
 `--force` weighs it again (clearing the mark if it is kept this time). A copy
 whose WebP does not exist yet is not made and not marked: it is weighed once
-that WebP is made.
+that WebP is made. A copy the processor fails to make — a libavif that fails
+on one picture — is logged and recorded the same way: the upload keeps its
+WebP, and its job neither fails nor retries over it.
+
+**Not for a video's poster.** `VideoAssetProcessor` makes a poster's WebP
+variants and skips their copies: a `<video poster>` takes one address, never
+a `<picture>`, so they would only cost the run its CPU.
 
 **Markup.** `ResponsiveImage::$avifSrcset` is the srcset in AVIF, set only
 when every file of the WebP srcset has its copy: a browser that takes a
@@ -1042,15 +1050,58 @@ core on it. Scheduled every ten minutes (`routes/console.php`,
   picture, or one whose variants could not be made (logged), is passed and
   not met again, so the walk ends; from then on a run reads one empty page. A
   new variant, or a PHP that gains AVIF, changes that set and starts a new
-  walk from the first asset. A lost cache entry starts one too, which costs
-  only a check of each asset's files;
+  walk from the first asset, as `--from-start` does. A lost cache entry
+  starts one too, which costs only a check of each asset's files;
+- saves its place before each picture's variants are made, so a picture that
+  kills the process — out of memory, a crash in the encoder — is passed by
+  the next run rather than met by every run after;
+- reads a picture again just before making its variants, not from the page
+  it read minutes earlier, and passes one deleted, no longer ready, or
+  withdrawn to the private disk meanwhile. `MediaVariantWriter` reads the
+  asset's disk, path and visibility again under the variant's write lock
+  for every variant it writes, so a variant lands where the asset is, not
+  where it was when the work began;
 - leaves a picture uploaded within the hour to its own upload job.
+
+It starts at minutes 3, 13, 23… on production and 8, 18, 28… on staging
+(`MediaBackfillVariantsCommand::cron()`, by `APP_ENV`): off the minute the
+other ten-minute commands start on, and never at once on the host the two
+targets share.
 
 At 50 pictures every ten minutes, 7,200 pictures a day gain their variants.
 A video's poster gains them only when the video is processed again: the
 generator makes variants from a still master alone. For one asset or a
 whole run by hand, `media:generate-variants --missing-only` (optionally with
 `--variant=post_feed_960` or an AVIF copy's name) does the same work in one go.
+
+## Rolling back past new variant names
+
+A `media_variants` row's name is read as `null` when the running code does
+not know it (`MediaVariant::name()`), and every place that picks variants by
+name passes such a row over (`MediaVariant::byName()`); Media diagnostics
+lists it under its stored name. So code rolled back past a variant added
+later keeps serving the variants it knows. Code older than that reading
+threw on every page that loads such a row — the 960 and the AVIF copies are
+the first names it does not know — so before rolling back to it, delete
+those rows:
+
+```sql
+DELETE FROM media_variants
+WHERE name IN (
+    'post_feed_960',
+    'post_feed_640_avif', 'post_feed_960_avif', 'post_feed_1280_avif', 'post_detail_1920_avif',
+    'avatar_128_avif', 'avatar_256_avif',
+    'medal_96_avif', 'medal_192_avif'
+);
+```
+
+It runs as written on PostgreSQL, MariaDB and SQLite. Their files stay on
+disk with no row naming them: `media:purge --orphans` lists them once they
+are older than `orphan_grace_hours`, and `media:purge --orphans --force`
+deletes them. The assets' `variants_not_kept` metadata key means nothing to
+the older code and can stay. Rolling forward again, the backfill's walk is
+remembered as finished: `php artisan media:backfill-variants --from-start`
+(or `media:generate-variants --missing-only`) makes the variants again.
 
 ## Open Graph media variant
 

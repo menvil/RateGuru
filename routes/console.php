@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\AnalyticsWarmFiguresCommand;
+use App\Console\Commands\MediaBackfillVariantsCommand;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -29,10 +30,12 @@ Schedule::command('media:withdraw-removed')->dailyAt('04:40')->withoutOverlappin
 // were uploaded, or their AVIF copies once the host's GD can write AVIF
 // (docs/architecture/media.md, "Backfilling new variants"): at most 50
 // pictures a run, none started after four minutes, at a lower CPU priority
-// than the site, so a shared host gains them over days without a spike. A
-// run goes to the background, and its overlap lock lasts half an hour: a
-// scheduler killed mid-run holds the next runs back for no longer than that.
-Schedule::command('media:backfill-variants')->everyTenMinutes()->withoutOverlapping(30)->runInBackground();
+// than the site, so a shared host gains them over days without a spike.
+// Every ten minutes, staging's runs five minutes after production's on the
+// host they share. A run goes to the background, and its overlap lock lasts
+// half an hour: a scheduler killed mid-run holds the next runs back for no
+// longer than that.
+Schedule::command('media:backfill-variants')->cron(MediaBackfillVariantsCommand::cron((string) app()->environment()))->withoutOverlapping(30)->runInBackground();
 
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.

@@ -97,7 +97,7 @@ final class MediaVariantGenerator
         $existingByName = $asset->relationLoaded('variants')
             ? $asset->variants
             : MediaVariant::query()->where('media_asset_id', $asset->id)->get();
-        $existingByName = $existingByName->keyBy(fn (MediaVariant $variant): string => $variant->name->value);
+        $existingByName = MediaVariant::byName($existingByName);
         $notKept = MediaVariantWriter::notKept($asset);
 
         $specifications = [];
