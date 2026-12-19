@@ -214,6 +214,28 @@ select:disabled {
 }
 
 @layer components {
+    /*
+     * A control drawn smaller than a finger (rg-tap) answers a tap anywhere in
+     * a 40 px square around its middle: an invisible ::after, so nothing
+     * around it moves. The control becomes the ::after's containing block, so
+     * rg-tap is for a control that is not itself absolute or fixed. Left and
+     * top, not the logical sides: the square is centred either way a
+     * language writes.
+     */
+    .rg-tap {
+        position: relative;
+    }
+
+    .rg-tap::after {
+        content: '';
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        width: max(100%, 2.5rem);
+        height: max(100%, 2.5rem);
+        translate: -50% -50%;
+    }
+
     /* A static page's Markdown (PageMarkdown): headings, lists, links and tables in the site's own colours. */
     .rg-page-prose > * + * {
         margin-top: 0.9em;
@@ -1187,6 +1209,12 @@ select:disabled {
 
     .rg-game__next > .rg-game__timer {
         background: var(--rg-accent-soft);
+    }
+
+    /* Next pressed and the next round on its way: dimmed, and the pointer says it waits. */
+    .rg-game__next[aria-busy='true'] {
+        cursor: progress;
+        opacity: 0.7;
     }
 
     /* A step's sign: 56 square, the accent's soft ground. */

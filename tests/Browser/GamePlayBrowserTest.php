@@ -50,7 +50,41 @@ it('lets a guest play to the result at every width, never wider than the screen'
         ->and(GameAttempt::query()->sole()->isCompleted())->toBeTrue();
 
     $page->assertNoJavaScriptErrors();
-})->with([1440, 1280, 1024, 390]);
+})->with([1440, 1280, 1024, 390, 360]);
+
+it('says Next is on its way while the next pair loads, and takes no second press', function () {
+    buttonPacedGame($this->draft);
+    liveGame($this->draft);
+    $page = visitGame($this->draft['game']->slug, 390);
+
+    $page->click('[data-testid="game-start"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"game-step-game\"]')?.dataset.round", '0', 10.0);
+    pickInGame($page, 0);
+
+    // The next pair held on its way until released, and each time the page asks for it counted.
+    $page->script(<<<'JS'
+        (() => {
+            const send = window.fetch;
+            window.__rgNextAsked = 0;
+            window.fetch = (input, init = {}) => {
+                if (! String(init.body ?? '').includes('"method":"next"')) {
+                    return send(input, init);
+                }
+
+                window.__rgNextAsked++;
+
+                return new Promise((resolve) => (window.__rgReleaseNext = resolve)).then(() => send(input, init));
+            };
+        })()
+    JS);
+    $page->script('document.querySelector(\'[data-testid="game-next"]\').click(); document.querySelector(\'[data-testid="game-next"]\').click()');
+
+    waitForScript($page, "document.querySelector('[data-testid=\"game-next\"]')?.getAttribute('aria-busy') === 'true' && window.__rgNextAsked === 1");
+    $page->script('window.__rgReleaseNext()');
+    waitForScript($page, "document.querySelector('[data-testid=\"game-step-game\"]')?.dataset.round === '1'", true, 10.0);
+
+    expect($page->script('window.__rgNextAsked'))->toBe(1);
+});
 
 it('carries on from the next pair after a refresh in the middle of a game', function () {
     buttonPacedGame($this->draft);
