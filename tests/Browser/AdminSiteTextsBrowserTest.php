@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
+use App\Actions\Translations\MarkSiteTextReviewedAction;
+use App\Actions\Translations\ReopenSiteTextReviewAction;
 use App\Filament\Pages\SiteTextsPage;
 use App\Models\ProjectSettings;
 use App\Models\SiteTextReview;
@@ -467,6 +469,43 @@ it('opens no form on a line while its check is taken back, and takes no check wh
     waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor') !== null", true);
 
     expect($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__looks-right').disabled"))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('keeps a line whose form is open in the list when its check is taken back elsewhere, until the form closes', function () {
+    $this->actingAs($translator = User::factory()->translator()->create());
+    $fingerprint = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint();
+    $review = app(MarkSiteTextReviewedAction::class)->handle($translator, 'ui.nav.hot', 'bg', $fingerprint);
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'mode' => 'reviewed'], false), 1440, 900);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+    $hidden = "document.querySelector('[data-key=\"ui.nav.hot\"]').style.display === 'none'";
+
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__suggest');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor textarea') !== null", true);
+    $page->script(<<<'JS'
+        (() => {
+            const field = document.querySelector('[data-key="ui.nav.hot"] .rg-admin-site-text__editor textarea')
+
+            field.value = 'Горещо'
+            field.dispatchEvent(new Event('input', { bubbles: true }))
+        })()
+    JS);
+
+    // Another tab takes the check back; Context then reads the line afresh, Not reviewed now.
+    app(ReopenSiteTextReviewAction::class)->handle($translator, 'ui.nav.hot', 'bg', $fingerprint, $review->stamp());
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-translation-row__context');
+    waitForScript($page, "{$data}.texts['ui.nav.hot'].state", 'unreviewed');
+    $page->script("{$data}.closeContext()");
+
+    // The form, and what is in it, stays to hand under Reviewed.
+    expect($page->script($hidden))->toBeFalse()
+        ->and($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor textarea').value"))->toBe('Горещо');
+
+    // Once it closes, the line follows the filter again, and focus goes on to the search field.
+    $page->script("{$data}.cancelSuggest()");
+    waitForScript($page, $hidden, true);
+    waitForScript($page, 'document.activeElement?.id', 'rg-admin-site-texts-search');
 
     $page->assertNoJavaScriptErrors();
 });

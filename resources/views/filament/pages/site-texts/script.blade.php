@@ -94,6 +94,13 @@
             shows(key) {
                 const text = this.texts[key]
 
+                // A line whose form is open stays in the list whatever the filters say — its check taken back in
+                // another tab and read afresh, say — so what is typed in it is never hidden away. It follows them
+                // again once the form closes.
+                if (this.editing?.key === key) {
+                    return true
+                }
+
                 if (this.area !== '' && text.area !== this.area) {
                     return false
                 }
@@ -206,7 +213,8 @@
 
                     // Focus goes on to the next line still to check, as the button it was on goes —
                     // and under Not reviewed or Changed the whole row with it.
-                    const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state !== 'reviewed')
+                    // Never the line whose form is open: its Looks right waits for the form.
+                    const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state !== 'reviewed' && this.editing?.key !== other)
 
                     Object.assign(text, result.review)
 
@@ -247,7 +255,7 @@
                         return
                     }
 
-                    const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state === 'reviewed')
+                    const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state === 'reviewed' && this.editing?.key !== other)
 
                     Object.assign(text, result.review)
 
@@ -387,16 +395,17 @@
             cancelSuggest() {
                 this.closeSuggest(this.editing)
             },
-            // The form closes and focus goes back to what opened it — or, gone, to the row's Suggest change.
+            // The form closes and focus goes back to what opened it — or, gone, to the row's Suggest change; the
+            // row itself gone, the filters hiding it once its form closed, to the search field.
             closeSuggest(editing) {
                 // A draft still on its way is nobody's now.
                 this.draftAsked++
                 this.drafting = null
                 this.editing = null
                 this.$nextTick(() => {
-                    const back = editing?.from?.isConnected && editing.from.getClientRects().length > 0 ? editing.from : null
+                    const shown = (element) => element?.isConnected && element.getClientRects().length > 0 ? element : null
 
-                    ;(back ?? this.suggestButton(editing?.key))?.focus()
+                    ;(shown(editing?.from) ?? shown(this.suggestButton(editing?.key)) ?? document.getElementById('rg-admin-site-texts-search'))?.focus()
                 })
             },
             suggestButton(key) {
