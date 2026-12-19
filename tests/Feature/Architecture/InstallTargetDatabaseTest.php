@@ -66,10 +66,19 @@ function itdbWriteStubs(string $scratch): void
             fi
         fi
 
-        # Application-credential connectivity probe.
+        # Application-credential probes: the connection, and the read of the
+        # statement statistics, which needs the extension in that database and
+        # the cluster's preloaded library.
         if [[ "${args}" == *"--username="* ]]; then
-            [[ -e "${STUB_STATE}/app-can-connect" ]] && exit 0
-            exit 2
+            [[ -e "${STUB_STATE}/app-can-connect" ]] || exit 2
+            if [[ "${args}" == *"pg_stat_statements"* ]]; then
+                [[ -e "${STUB_STATE}/extension-pg_stat_statements@${database}" ]] || exit 1
+                if [[ -e "${STUB_STATE}/library-not-preloaded" ]]; then
+                    echo 'ERROR:  pg_stat_statements must be loaded via "shared_preload_libraries"' >&2
+                    exit 1
+                fi
+            fi
+            exit 0
         fi
 
         # Order matters: the rolcanlogin probe also mentions pg_roles, so it has
@@ -99,14 +108,20 @@ function itdbWriteStubs(string $scratch): void
             *"FROM pg_database WHERE datname"*)
                 [[ -e "${STUB_STATE}/database-exists" ]] && echo 1
                 ;;
-            *"FROM pg_available_extensions WHERE name = 'roaringbitmap'"*)
-                [[ -e "${STUB_STATE}/extension-unavailable" ]] || echo 1
+            *"FROM pg_available_extensions WHERE name = '"*)
+                extension="${payload#*name = \'}"
+                extension="${extension%%\'*}"
+                [[ -e "${STUB_STATE}/extension-unavailable" || -e "${STUB_STATE}/extension-${extension}-unavailable" ]] || echo 1
                 ;;
-            *"FROM pg_extension WHERE extname = 'roaringbitmap'"*)
-                [[ -e "${STUB_STATE}/extension-roaringbitmap@${database}" ]] && echo 1
+            *"FROM pg_extension WHERE extname = '"*)
+                extension="${payload#*extname = \'}"
+                extension="${extension%%\'*}"
+                [[ -e "${STUB_STATE}/extension-${extension}@${database}" ]] && echo 1
                 ;;
-            *"CREATE EXTENSION IF NOT EXISTS roaringbitmap"*)
-                touch "${STUB_STATE}/extension-roaringbitmap@${database}"
+            *"CREATE EXTENSION IF NOT EXISTS "*)
+                extension="${payload#*CREATE EXTENSION IF NOT EXISTS }"
+                extension="${extension%% *}"
+                touch "${STUB_STATE}/extension-${extension}@${database}"
                 ;;
             *"CREATE ROLE"*)
                 touch "${STUB_STATE}/role-exists"
@@ -234,6 +249,7 @@ function itdbExistingDatabase(string $scratch): void
 {
     itdbDatabaseBeforeExtensions($scratch);
     touch($scratch.'/state/extension-roaringbitmap@rateguru_staging');
+    touch($scratch.'/state/extension-pg_stat_statements@rateguru_staging');
 }
 
 /** A database prepared before the installer created extensions. */
@@ -275,8 +291,9 @@ it('creates the role and the database on a clean host, then verifies connectivit
         // The extension goes into the target's database, as the superuser,
         // after the database exists.
         expect($log)->toContain('--dbname=rateguru_staging --set=ON_ERROR_STOP=1 --command=CREATE EXTENSION IF NOT EXISTS roaringbitmap WITH SCHEMA public;');
+        expect($log)->toContain('--dbname=rateguru_staging --set=ON_ERROR_STOP=1 --command=CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;');
         expect(strpos($log, 'CREATE EXTENSION'))->toBeGreaterThan(strpos($log, 'CREATE DATABASE'));
-        expect($output)->toContain('the extensions (roaringbitmap) are present');
+        expect($output)->toContain('the extensions (roaringbitmap pg_stat_statements) are present, and the target\'s own credentials connect and read the statement statistics');
     } finally {
         itdbCleanup($scratch);
     }
@@ -298,7 +315,7 @@ it('adds the extensions to a database prepared before them, and nothing else', f
         [$exit, $output] = itdbRun($scratch, ['--check', '--target', 'staging-main']);
 
         expect($exit)->toBe(1);
-        expect($output)->toContain('database rateguru_staging: lacks the extension(s) roaringbitmap — --apply will create them (IF NOT EXISTS, as the superuser)');
+        expect($output)->toContain('database rateguru_staging: lacks the extension(s) roaringbitmap pg_stat_statements — --apply will create them (IF NOT EXISTS, as the superuser)');
         expect($output)->toContain('NEEDS_APPLY');
         expect(itdbLog($scratch))->not->toContain('CREATE EXTENSION');
 
@@ -306,7 +323,7 @@ it('adds the extensions to a database prepared before them, and nothing else', f
         [$exit, $output] = itdbRun($scratch, ['--verify', '--target', 'staging-main']);
 
         expect($exit)->toBe(1);
-        expect($output)->toContain('PostgreSQL database rateguru_staging lacks the extension(s) roaringbitmap — run --apply');
+        expect($output)->toContain('PostgreSQL database rateguru_staging lacks the extension(s) roaringbitmap pg_stat_statements — run --apply');
 
         // ...and --apply adds the extension alone: the role and the database
         // stay exactly as they were.
@@ -314,10 +331,12 @@ it('adds the extensions to a database prepared before them, and nothing else', f
 
         expect($exit)->toBe(0, $output);
         expect($output)->toContain('creating PostgreSQL extension roaringbitmap in rateguru_staging');
+        expect($output)->toContain('creating PostgreSQL extension pg_stat_statements in rateguru_staging');
 
         $log = itdbLog($scratch);
 
         expect($log)->toContain('CREATE EXTENSION IF NOT EXISTS roaringbitmap WITH SCHEMA public;');
+        expect($log)->toContain('CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;');
         expect($log)->not->toContain('CREATE ROLE');
         expect($log)->not->toContain('CREATE DATABASE');
 
@@ -373,13 +392,120 @@ it('fails with the reason when the extension package is not installed, creating 
     }
 });
 
+it('creates only the extension a database lacks, and names the one whose package is missing', function () {
+    $scratch = itdbScratchDir();
+
+    try {
+        itdbWriteStubs($scratch);
+        itdbWriteEnv($scratch);
+        itdbDatabaseBeforeExtensions($scratch);
+
+        // A database prepared when roaringbitmap was its only extension.
+        touch($scratch.'/state/extension-roaringbitmap@rateguru_staging');
+
+        [$exit, $output] = itdbRun($scratch, ['--check', '--target', 'staging-main']);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('database rateguru_staging: lacks the extension(s) pg_stat_statements — --apply will create them');
+
+        touch($scratch.'/state/extension-pg_stat_statements-unavailable');
+
+        [$exit, $output] = itdbRun($scratch, ['--apply', '--target', 'staging-main']);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('PostgreSQL cannot create the extension pg_stat_statements in rateguru_staging: its package is not installed');
+        expect(itdbLog($scratch))->not->toContain('CREATE EXTENSION');
+
+        unlink($scratch.'/state/extension-pg_stat_statements-unavailable');
+
+        [$exit, $output] = itdbRun($scratch, ['--apply', '--target', 'staging-main']);
+
+        expect($exit)->toBe(0, $output);
+        expect(itdbLog($scratch))
+            ->toContain('--dbname=rateguru_staging --set=ON_ERROR_STOP=1 --command=CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;')
+            ->not->toContain('CREATE EXTENSION IF NOT EXISTS roaringbitmap');
+    } finally {
+        itdbCleanup($scratch);
+    }
+});
+
+it('verifies that the application role reads the statement statistics, as itself, in its own database', function () {
+    $scratch = itdbScratchDir();
+
+    try {
+        itdbWriteStubs($scratch);
+        itdbWriteEnv($scratch);
+        itdbExistingDatabase($scratch);
+
+        [$exit, $output] = itdbRun($scratch, ['--verify', '--target', 'staging-main']);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('read the statement statistics');
+
+        // Over the application's own connection — never the superuser's,
+        // which reads every role's statements and so proves nothing about
+        // the role — and without reading out the statements' text.
+        $read = collect(explode("\n", itdbLog($scratch)))
+            ->filter(fn (string $line): bool => str_contains($line, 'pg_stat_statements('));
+
+        expect($read)->toHaveCount(1);
+        expect($read->first())
+            ->toContain('--host=127.0.0.1 --port=5432 --username=rateguru_staging_app --dbname=rateguru_staging')
+            ->toContain('--command=SELECT count(*) FROM public.pg_stat_statements(false);');
+
+        [$exit, $output] = itdbRun($scratch, ['--check', '--target', 'staging-main']);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('statement statistics: rateguru_staging_app reads pg_stat_statements — the cluster preloads its library');
+    } finally {
+        itdbCleanup($scratch);
+    }
+});
+
+it('refuses a database whose statement statistics cannot be read until the cluster preloads the library', function () {
+    $scratch = itdbScratchDir();
+
+    try {
+        itdbWriteStubs($scratch);
+        itdbWriteEnv($scratch);
+        itdbDatabaseBeforeExtensions($scratch);
+
+        // The extension can be created before the cluster's restart has
+        // preloaded its library; every read of it fails until then.
+        touch($scratch.'/state/library-not-preloaded');
+
+        [$exit, $output] = itdbRun($scratch, ['--apply', '--target', 'staging-main']);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('creating PostgreSQL extension pg_stat_statements in rateguru_staging');
+        expect($output)->toContain('rateguru_staging_app cannot read the statement statistics (pg_stat_statements) in rateguru_staging: the extension is there, but PostgreSQL has not preloaded its library — install-bootstrap-services --apply restarts the cluster onto the settings that preload it');
+
+        [$exit, $output] = itdbRun($scratch, ['--check', '--target', 'staging-main']);
+
+        expect($exit)->toBe(1);
+        expect($output)->toContain('statement statistics: rateguru_staging_app cannot read pg_stat_statements — PostgreSQL has not preloaded its library');
+        expect($output)->toContain('NEEDS_APPLY');
+
+        // Once the cluster preloads it, the same database passes as it is.
+        unlink($scratch.'/state/library-not-preloaded');
+        file_put_contents($scratch.'/state/psql.log', '');
+
+        [$exit, $output] = itdbRun($scratch, ['--verify', '--target', 'staging-main']);
+
+        expect($exit)->toBe(0, $output);
+        expect(itdbLog($scratch))->not->toContain('CREATE ');
+    } finally {
+        itdbCleanup($scratch);
+    }
+});
+
 it('reads extensions in the target database and creates them only through the superuser', function () {
     $source = File::get(itdbScript());
 
     // Every extension is a literal the identifier rule accepts: nothing
     // else is ever interpolated into a statement.
     preg_match('/^REQUIRED_EXTENSIONS=\(([^)]*)\)$/m', $source, $declared);
-    expect($declared[1] ?? null)->toBe('roaringbitmap');
+    expect($declared[1] ?? null)->toBe('roaringbitmap pg_stat_statements');
 
     foreach (explode(' ', $declared[1]) as $extension) {
         expect($extension)->toMatch('/^[a-z_][a-z0-9_]{0,62}$/');

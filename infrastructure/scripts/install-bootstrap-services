@@ -1937,6 +1937,55 @@ postgresql_config_test() {
         >/dev/null 2>&1
 }
 
+# postgresql_preloaded_libraries — the libraries the cluster's configuration
+# files preload, space-separated: shared_preload_libraries as `postgres -C`
+# reads it from all of them, which is what the next start loads. Non-zero
+# when it cannot be read, or when it names something other than a plain
+# lowercase library name, which is never put into a statement.
+postgresql_preloaded_libraries() {
+    local value entry names=""
+    local -a entries=()
+
+    value="$(
+        "${RUNUSER_BIN}" -u postgres -- \
+            "${POSTGRES_SERVER_BIN}" --config-file="${POSTGRESQL_CLUSTER_CONF}" -C shared_preload_libraries \
+            2>/dev/null
+    )" || return 1
+
+    IFS=',' read -r -a entries <<<"${value}"
+
+    for entry in "${entries[@]}"; do
+        entry="${entry//[[:space:]]/}"
+        entry="${entry//\"/}"
+        [[ -n "${entry}" ]] || continue
+        [[ "${entry}" =~ ^[a-z_][a-z0-9_]{0,62}$ ]] || return 1
+        names="${names:+${names} }${entry}"
+    done
+
+    printf '%s\n' "${names}"
+}
+
+# postgresql_unloadable_libraries LIBRARIES — those of LIBRARIES the running
+# server cannot load, space-separated. `postgres -C` parses
+# shared_preload_libraries but loads none of what it names, and a start that
+# cannot load one does not come up at all — every target's database down
+# until a rollback starts the cluster on the previous file. LOAD opens each
+# library the way a start does, in a session of its own that ends at once (a
+# library written for preloading does nothing more when loaded later).
+# Non-zero when PostgreSQL cannot be asked at all, which is not an answer.
+postgresql_unloadable_libraries() {
+    local library unloadable=""
+
+    postgresql_query "SELECT 1;" >/dev/null || return 1
+
+    for library in $1; do
+        postgresql_query "LOAD '${library}';" >/dev/null \
+            || unloadable="${unloadable:+${unloadable} }${library}"
+    done
+
+    printf '%s\n' "${unloadable}"
+}
+
 # postgresql_query SQL — one value, asked of the running cluster as the
 # postgres superuser over the local socket. Non-zero when it cannot be asked.
 postgresql_query() {
@@ -1988,27 +2037,45 @@ report_postgresql_settings() {
         return 0
     fi
 
-    local pending overridden unloaded
+    local libraries
+
+    if ! libraries="$(postgresql_preloaded_libraries)"; then
+        item CONFLICT "config-test:postgresql" "postgres -C cannot read shared_preload_libraries, or it names something other than a plain lowercase library name" \
+            "fix the installed PostgreSQL configuration — it is never restarted onto preloaded libraries this check cannot load first"
+        return 0
+    fi
+
+    local pending overridden unloaded unloadable
 
     if ! pending="$(postgresql_pending_restart)" \
         || ! overridden="$(postgresql_settings_overridden)" \
-        || ! unloaded="$(postgresql_settings_unloaded)"; then
+        || ! unloaded="$(postgresql_settings_unloaded)" \
+        || ! unloadable="$(postgresql_unloadable_libraries "${libraries}")"; then
         item CONFLICT "config-test:postgresql" "cannot read pg_settings and pg_file_settings as postgres" \
             "investigate the cluster manually, then re-run --verify"
         return 0
     fi
 
-    if [[ -n "${overridden}" ]]; then
+    # A restart pending is named before a setting not loaded yet: a restart
+    # loads every setting, and the settings of a library only a restart loads
+    # (pg_stat_statements.*) count as not loaded until it has run — a reload
+    # alone would never clear them.
+    if [[ -n "${unloadable}" ]]; then
+        item CONFLICT "config-test:postgresql" "PostgreSQL cannot load ${unloadable}, which its settings preload — a restart would not bring the cluster up" \
+            "install the package that provides it (install-bootstrap-runtime --apply), then re-run --verify"
+    elif [[ -n "${overridden}" ]]; then
         item CONFLICT "config-test:postgresql" "a later file overrides ${overridden} (postgresql.auto.conf, written by ALTER SYSTEM)" \
             "ALTER SYSTEM RESET each of them as postgres, then re-run --apply — RateGuru's settings live in ${DST_POSTGRESQL_SETTINGS} only"
-    elif [[ -n "${unloaded}" ]]; then
-        item DRIFT "config-test:postgresql" "not loaded yet: ${unloaded}" \
-            "reload PostgreSQL (--apply reloads it once the settings parse)"
     elif [[ -n "${pending}" ]]; then
         item DRIFT "config-test:postgresql" "waiting for a restart: ${pending}" \
             "restart ${POSTGRESQL_CLUSTER_UNIT} (--apply restarts it once the settings parse)"
+    elif [[ -n "${unloaded}" ]]; then
+        item DRIFT "config-test:postgresql" "not loaded yet: ${unloaded}" \
+            "reload PostgreSQL (--apply reloads it once the settings parse)"
     else
-        item PASS "config-test:postgresql" "postgres -C passed, and the running cluster applies every setting it read"
+        # Nothing waits for a restart, so the running cluster has loaded
+        # every library its files preload.
+        item PASS "config-test:postgresql" "postgres -C passed, and the running cluster applies every setting it read${libraries:+; it preloads ${libraries}}"
     fi
 }
 
@@ -3033,7 +3100,8 @@ wait_for_postgresql() {
 }
 
 # restart_postgresql_if_pending — the settings only a restart applies
-# (shared_buffers among RateGuru's) take effect: one restart of the cluster,
+# (shared_buffers, shared_preload_libraries and pg_stat_statements.max among
+# RateGuru's) take effect: one restart of the cluster,
 # a short interruption of every target's database, and only when PostgreSQL
 # itself reports a setting waiting for it — so a run that changed nothing
 # never restarts it.
@@ -3058,13 +3126,23 @@ restart_postgresql_if_pending() {
 
 converge_postgresql_settings() {
     install_managed_file_if_needed "${SRC_POSTGRESQL_SETTINGS}" "${DST_POSTGRESQL_SETTINGS}"
-    local changed="${FILE_CHANGED}" overridden unloaded=""
+    local changed="${FILE_CHANGED}" overridden unloaded="" libraries unloadable
 
     # Validated before PostgreSQL sees it: a candidate the parser rejects
     # aborts the run, and the trap restores the previous file, so neither a
     # reload nor a restart ever reads it.
     postgresql_config_test \
         || fail "postgres -C rejects the cluster's configuration with the candidate settings installed — restoring the previous file (PostgreSQL was neither reloaded nor restarted)"
+
+    # And every library the settings preload loads, before a restart depends
+    # on it: postgres -C parses the list without loading anything in it.
+    libraries="$(postgresql_preloaded_libraries)" \
+        || fail "postgres -C cannot read shared_preload_libraries with the candidate settings installed, or it names something other than a plain lowercase library name — restoring the previous file (PostgreSQL was neither reloaded nor restarted)"
+    unloadable="$(postgresql_unloadable_libraries "${libraries}")" \
+        || fail "cannot ask PostgreSQL as postgres to load the libraries its settings preload — restoring the previous file (PostgreSQL was neither reloaded nor restarted)"
+
+    [[ -z "${unloadable}" ]] \
+        || fail "PostgreSQL cannot load ${unloadable}, which the candidate settings preload, and a restart onto them would not bring the cluster up — install-bootstrap-runtime --apply installs its package. Restoring the previous file (PostgreSQL was neither reloaded nor restarted)"
 
     # Reloaded when the file changed, and also when the running cluster has
     # not loaded settings the unchanged file holds (a reload an earlier run or

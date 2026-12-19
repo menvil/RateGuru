@@ -20,6 +20,25 @@ it('documents PostgreSQL as primary with SQLite and MariaDB compatibility', func
         ->toContain('no Architecture test issues a query');
 });
 
+it('documents every extension a target\'s database carries, and the restart preloading one takes', function () {
+    preg_match('/^REQUIRED_EXTENSIONS=\(([^)]*)\)$/m', File::get(base_path('infrastructure/scripts/install-target-database')), $required);
+
+    expect($required[1] ?? null)->not->toBeNull();
+
+    $contract = preg_replace('/\s+/', ' ', File::get(base_path('docs/architecture/database-support.md')));
+
+    foreach (explode(' ', $required[1]) as $extension) {
+        expect($contract)->toContain("### {$extension}");
+    }
+
+    // The one an operator has to plan for: preloading a library takes a
+    // restart of the cluster staging and production share.
+    expect($contract)
+        ->toContain('shared_preload_libraries')
+        ->toContain('**restarts the PostgreSQL cluster**')
+        ->toContain('both lose their database connections for a few seconds');
+});
+
 it('uses PostgreSQL by default for local development and automated tests', function () {
     $environment = File::get(base_path('.env.example'));
     $phpunit = File::get(base_path('phpunit.xml'));

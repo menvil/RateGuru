@@ -16,8 +16,8 @@
 #             --apply would do. Strictly read-only.
 #   --apply   Convergent, never destructive. Creates the role if it is absent,
 #             creates the database owned by that role if it is absent, grants
-#             CONNECT, and creates the extensions the application uses
-#             (REQUIRED_EXTENSIONS) that the database lacks. Then verifies.
+#             CONNECT, and creates the extensions a target's database
+#             carries (REQUIRED_EXTENSIONS) that it lacks. Then verifies.
 #   --verify  Re-run every verification against what exists now. Makes NO
 #             changes.
 #
@@ -107,14 +107,21 @@ IDENTIFIER_REGEX='^[a-z_][a-z0-9_]{0,62}$'
 
 REQUIRED_TOOLS=(grep sed tail printf)
 
-# The extensions the application uses where it finds them, created in the
-# target's database by the superuser, because the application role may not:
+# The extensions every target's database carries — for the application,
+# which uses them where it finds them, or for the operator reading the
+# database's own statistics — created in the target's database by the
+# superuser, because the application role may not:
 # an extension that is not marked trusted needs a superuser, and the
 # application role is never one. Each comes from a package
 # install-bootstrap-runtime installs. Literals matched by IDENTIFIER_REGEX, like
 # everything else interpolated into a statement.
 #   roaringbitmap — Analytics keeps each day's people as a roaring bitmap.
-REQUIRED_EXTENSIONS=(roaringbitmap)
+#   pg_stat_statements — the statistics of every statement the cluster runs,
+#     read for index and query decisions; the application role reads the
+#     rows of its own statements. Its library works only once the cluster
+#     preloads it (install-bootstrap-services' PostgreSQL settings), so
+#     verification also reads the statistics, as the application role.
+REQUIRED_EXTENSIONS=(roaringbitmap pg_stat_statements)
 
 # --- Arguments ----------------------------------------------------------------
 
@@ -518,6 +525,25 @@ application_can_connect() {
             >/dev/null 2>&1
 }
 
+# application_can_read_statement_statistics — the application role, with the
+# target's own credentials, reads pg_stat_statements in its database: the
+# extension exists there AND the cluster has preloaded its library, without
+# which every read of it fails. showtext false, so the statements' text is not
+# read out for a count nobody looks at.
+application_can_read_statement_statistics() {
+    PGPASSWORD="${ENV_DB_PASSWORD}" \
+        "${PSQL_BIN}" \
+            --no-psqlrc \
+            --no-align \
+            --tuples-only \
+            --host="${ENV_DB_HOST}" \
+            --port="${ENV_DB_PORT}" \
+            --username="${DB_ROLE}" \
+            --dbname="${DB_NAME}" \
+            --command='SELECT count(*) FROM public.pg_stat_statements(false);' \
+            >/dev/null 2>&1
+}
+
 # --- Convergence ---------------------------------------------------------------
 
 create_role() {
@@ -626,7 +652,10 @@ verify_state() {
     application_can_connect \
         || fail "the credentials in ${TARGET_ROOT}/shared/.env cannot connect to ${DB_NAME} as ${DB_ROLE} at ${ENV_DB_HOST}:${ENV_DB_PORT} — the role and database exist and were left completely untouched; resolve the credential mismatch manually (rotation is a separate operation)"
 
-    log "PASS: role ${DB_ROLE} and database ${DB_NAME} exist, ownership is correct, the extensions (${REQUIRED_EXTENSIONS[*]}) are present, and the target's own credentials connect"
+    application_can_read_statement_statistics \
+        || fail "${DB_ROLE} cannot read the statement statistics (pg_stat_statements) in ${DB_NAME}: the extension is there, but PostgreSQL has not preloaded its library — install-bootstrap-services --apply restarts the cluster onto the settings that preload it"
+
+    log "PASS: role ${DB_ROLE} and database ${DB_NAME} exist, ownership is correct, the extensions (${REQUIRED_EXTENSIONS[*]}) are present, and the target's own credentials connect and read the statement statistics"
 }
 
 # --- Modes -----------------------------------------------------------------------
@@ -682,6 +711,17 @@ run_check() {
 
     if application_can_connect; then
         log "application connectivity: OK as ${DB_ROLE} at ${ENV_DB_HOST}:${ENV_DB_PORT}"
+
+        # Only once the extension exists does reading its statistics say
+        # anything about the library; a missing one is reported above.
+        if [[ " ${MISSING_EXTENSIONS} " != *" pg_stat_statements "* ]]; then
+            if application_can_read_statement_statistics; then
+                log "statement statistics: ${DB_ROLE} reads pg_stat_statements — the cluster preloads its library"
+            else
+                satisfied=false
+                log "statement statistics: ${DB_ROLE} cannot read pg_stat_statements — PostgreSQL has not preloaded its library; install-bootstrap-services --apply restarts the cluster onto the settings that preload it"
+            fi
+        fi
     else
         satisfied=false
         log "application connectivity: NOT established yet as ${DB_ROLE} at ${ENV_DB_HOST}:${ENV_DB_PORT}"

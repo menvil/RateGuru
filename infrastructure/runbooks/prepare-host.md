@@ -542,6 +542,18 @@ NOCREATEROLE NOREPLICATION`), creates the database owned by that role, grants
 `CONNECT`, and then proves the target's own credentials can connect. On an
 already-prepared host both objects are SKIPped.
 
+It creates the extensions every target's database carries
+(`REQUIRED_EXTENSIONS`: `roaringbitmap` and `pg_stat_statements`) that the
+database lacks, as the `postgres` superuser — `CREATE EXTENSION IF NOT
+EXISTS`, never dropped or upgraded — so a database prepared before an
+extension was added gains it on the next Prepare. Verification then reads the
+statement statistics (`pg_stat_statements`) as the application role, which
+works only once the cluster preloads the library: `bootstrap-host` runs before
+this step and restarts the cluster onto the settings that preload it — **the
+first time, a restart of the PostgreSQL cluster staging and production share,
+a few seconds without database connections for both; run that Prepare at a
+quiet time** (see [bootstrap services](bootstrap-services.md#postgresql-settings)).
+
 It also refuses a pre-existing role that cannot log in, or that holds
 `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS`: "it exists"
 is not "it is safe to hand the application", and this installer never alters an

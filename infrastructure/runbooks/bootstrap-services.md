@@ -92,19 +92,40 @@ drop-in its `postgresql.conf` includes (`include_dir = 'conf.d'`); the
 distribution's `postgresql.conf` is never edited. The values — `shared_buffers`,
 `effective_cache_size`, `work_mem`, `maintenance_work_mem`, the parallel worker
 limits and `random_page_cost` — are sized for the machine the targets share
-(4 vCPU, 5.8 GiB), and the file explains each.
+(4 vCPU, 5.8 GiB), and the file explains each. It also turns on statement
+statistics for index and query decisions: `shared_preload_libraries =
+'pg_stat_statements'`, `pg_stat_statements.max = 5000`,
+`pg_stat_statements.track = top` and `track_io_timing = on` (see
+[database support](../../docs/architecture/database-support.md#pg_stat_statements);
+`install-target-database` creates the extension in each target's database).
+
+> **The first Prepare Host on a cluster that does not preload
+> `pg_stat_statements` yet restarts PostgreSQL.** `shared_preload_libraries`
+> and `pg_stat_statements.max` are read only at a server start, so once the
+> file is reloaded PostgreSQL reports them waiting for a restart and the run
+> restarts `postgresql@18-main` once. Staging and production share that one
+> cluster: **both lose their database connections for a few seconds**, whichever
+> target's Prepare Host runs first. Run it at a quiet time. Every later Prepare
+> Host finds nothing waiting for a restart and restarts nothing.
 
 - **Validation.** `postgres -C shared_buffers --config-file=…/postgresql.conf`,
   run as `postgres`, parses every configuration file the way a start would and
   fails on a syntax error, an unknown setting or a value out of range, without
   touching the running server. `pg_file_settings` cannot serve: it reports a
   setting waiting for a restart exactly as it reports an invalid one.
+  `postgres -C` parses `shared_preload_libraries` but loads none of what it
+  names, and a start that cannot load a preloaded library does not come up at
+  all. So every library it names (`postgres -C shared_preload_libraries`, a
+  plain lowercase name each) is loaded once by the running server first
+  (`LOAD`, in a session of its own); one that does not load fails the run
+  before any reload, with the previous file restored.
 - **Apply.** A changed file is validated, then PostgreSQL reloads
   (`pg_reload_conf()`). An unchanged file reloads too when the running cluster
   has not loaded a setting it holds (the running value did not come from the
   file — a reload an earlier run never reached, or an `ALTER SYSTEM RESET` no
   reload followed). If PostgreSQL then reports a setting waiting for a restart
-  (`pg_settings.pending_restart`; `shared_buffers` is one), the cluster's unit
+  (`pg_settings.pending_restart`; `shared_buffers`, `shared_preload_libraries`
+  and `pg_stat_statements.max` are such settings), the cluster's unit
   `postgresql@18-main` is restarted once — a short interruption of every
   target's database — and the run waits until it answers again. A file that is
   unchanged and loaded, with no restart pending, costs neither a reload nor a
@@ -117,9 +138,13 @@ limits and `random_page_cost` — are sized for the machine the targets share
   stopped, so it is never the question), otherwise reloaded, and restarted when
   a restart-only setting changed back.
 - **Report.** `config-test:postgresql` is `PASS` when the files parse and the
-  running cluster applies every setting it read, `DRIFT` while a setting is not
-  loaded yet or a restart is pending, `CONFLICT` when a later file overrides
-  RateGuru's settings.
+  running cluster applies every setting it read — naming the libraries it
+  preloads (`it preloads pg_stat_statements`) — `DRIFT` while a restart is
+  pending or a setting is not loaded yet, `CONFLICT` when a later file
+  overrides RateGuru's settings or a preloaded library does not load. A
+  pending restart is named first: a preloaded library's own settings
+  (`pg_stat_statements.*`) count as not loaded until the restart, which loads
+  them, and a reload alone never would.
 
 PostgreSQL's settings, like SSH's, belong to the host run: a target-scoped run
 neither reports, installs nor restarts them.

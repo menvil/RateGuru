@@ -12751,12 +12751,15 @@ function bsvcWriteStubs(string $scratch): void
  * The PostgreSQL cluster install-bootstrap-services asks about RateGuru's
  * settings, as three stubs: runuser (runs the command it is given), the
  * server binary's `postgres -C` parse (fails when the postgres-config-fail
- * toggle exists) and psql. psql reports shared_buffers waiting for a restart
- * while the postgres-pending toggle exists and systemctl has not restarted
- * the cluster, work_mem not loaded while postgres-unloaded exists and no
+ * toggle exists; `-C shared_preload_libraries` prints the value the installed
+ * settings file gives it) and psql. psql reports a setting waiting for a
+ * restart while the postgres-pending toggle exists and systemctl has not
+ * restarted the cluster (the settings the toggle names, shared_buffers when
+ * it is empty), work_mem not loaded while postgres-unloaded exists and no
  * reload has run, work_mem overridden by a later file while
- * postgres-overridden exists, and fails outright while postgres-unreachable
- * exists. Every call is logged to postgres.log.
+ * postgres-overridden exists, fails a LOAD while postgres-load-fail exists,
+ * and fails outright while postgres-unreachable exists. Every call is logged
+ * to postgres.log.
  */
 function writePostgresSettingsStubs(string $scratch): void
 {
@@ -12769,7 +12772,12 @@ function writePostgresSettingsStubs(string $scratch): void
         'pg-postgres' => <<<'STUB'
             #!/bin/bash
             printf 'postgres %s\n' "$*" >> "${STUB_LOG}/postgres.log"
-            [[ ! -e "${STUB_TOGGLES}/postgres-config-fail" ]]
+            [[ ! -e "${STUB_TOGGLES}/postgres-config-fail" ]] || exit 1
+            if [[ "$*" == *"-C shared_preload_libraries"* ]]; then
+                sed -n "s/^shared_preload_libraries = '\(.*\)'$/\1/p" \
+                    "${RATEGURU_BOOTSTRAPSVC_FS_ROOT}/etc/postgresql/18/main/conf.d/70-rateguru.conf" 2>/dev/null
+            fi
+            exit 0
             STUB,
         'pg-psql' => <<<'STUB'
             #!/bin/bash
@@ -12796,7 +12804,9 @@ function writePostgresSettingsStubs(string $scratch): void
                     if [[ -e "${STUB_TOGGLES}/postgres-unloaded" && "${reloaded}" == false ]]; then printf 'work_mem\n'; else printf '\n'; fi
                     ;;
                 *pending_restart*)
-                    if [[ -e "${STUB_TOGGLES}/postgres-pending" && "${restarted}" == false ]]; then
+                    if [[ -s "${STUB_TOGGLES}/postgres-pending" && "${restarted}" == false ]]; then
+                        cat "${STUB_TOGGLES}/postgres-pending"
+                    elif [[ -e "${STUB_TOGGLES}/postgres-pending" && "${restarted}" == false ]]; then
                         printf 'shared_buffers\n'
                     else
                         printf '\n'
@@ -12806,6 +12816,7 @@ function writePostgresSettingsStubs(string $scratch): void
                     if [[ -e "${STUB_TOGGLES}/postgres-overridden" ]]; then printf 'work_mem\n'; else printf '\n'; fi
                     ;;
                 *pg_reload_conf*) printf 't\n' ;;
+                "LOAD '"*) [[ ! -e "${STUB_TOGGLES}/postgres-load-fail" ]] || exit 3 ;;
                 "SELECT 1;") printf '1\n' ;;
                 *) exit 1 ;;
             esac
