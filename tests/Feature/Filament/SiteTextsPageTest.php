@@ -21,9 +21,10 @@ use Symfony\Component\Finder\SplFileInfo;
 
 /**
  * Translation Center's site texts: the application's own lines, English
- * beside one target language, read only. These tests read what the page
- * renders and call it the way the browser does — and the way no browser
- * would.
+ * beside one target language, read only. The server sends every line once, as
+ * data, and the browser draws a page of rows from it (the Browser tests watch
+ * that); these tests read the data and the screen the page renders, and call
+ * it the way the browser does — and the way no browser would.
  */
 beforeEach(function () {
     ProjectSettings::factory()->create();
@@ -38,10 +39,18 @@ function siteTexts(mixed $locale = null, array $query = []): Testable
         ->test(SiteTextsPage::class);
 }
 
-/** One line's row, or null when the page does not list it. */
-function siteTextRow(Testable $page, string $key): ?string
+/** One line as the page sends it to the browser, or null when the page does not list it. */
+function siteTextLine(Testable $page, string $key): ?array
 {
-    return livewireFragment($page, "//*[@role='table']//*[@role='row'][@data-key='{$key}']");
+    return collect($page->viewData('lines'))->firstWhere('key', $key);
+}
+
+/** @return list<array<string, mixed>> every line, as the browser reads them from the page */
+function siteTextLinesSent(string $html): array
+{
+    $script = livewireDom($html)->query('//script[@type="application/json"][@data-site-texts]')->item(0);
+
+    return $script instanceof DOMElement ? json_decode((string) $script->textContent, true, flags: JSON_THROW_ON_ERROR) : [];
 }
 
 /** The HTML without what only the browser draws — every <template>, the nested ones first. */
@@ -54,21 +63,16 @@ function withoutTemplates(string $html): string
     return $html;
 }
 
-/** @return list<string> the classes of one line's row, as a browser reads its one class attribute */
-function siteTextRowClasses(Testable $page, string $key): array
-{
-    $row = livewireDom($page)->query("//*[@role='table']//*[@role='row'][@data-key='{$key}']")->item(0);
-
-    return $row instanceof DOMElement ? explode(' ', $row->getAttribute('class')) : [];
-}
-
 /** @return list<string> the keys the page lists, in its order */
 function siteTextKeys(Testable $page): array
 {
-    return array_map(
-        fn (DOMElement $row): string => $row->getAttribute('data-key'),
-        iterator_to_array(livewireDom($page)->query("//*[@role='table']//*[@role='row'][@data-key]")),
-    );
+    return array_column($page->viewData('lines'), 'key');
+}
+
+/** @return list<string> the texts of a line's forms in one language, as its row draws them */
+function siteTextForms(?array $line, string $language): array
+{
+    return array_column($line[$language] ?? [], 'text');
 }
 
 it('is for administrators and translators, as the rest of Translation Center is', function () {
@@ -148,34 +152,49 @@ it('lists every line each language translates, in the catalogs\' order, and none
         ->and(array_filter($keys, fn (string $key): bool => str_starts_with($key, 'admin.')))->toBe([]);
 });
 
-it('shows a line as the language\'s visitors read it, beside the English it translates', function () {
-    $row = (string) siteTextRow(siteTexts('bg'), 'mail.verify.subject');
+it('sends every line once, as data the browser draws a page of rows from, and draws no row itself', function () {
+    $html = $this->get(SiteTextsPage::getUrl(['locale' => 'bg']))->assertOk()->getContent();
+    $sent = siteTextLinesSent($html);
 
-    expect($row)
-        ->toContain('<div class="rg-admin-translation-row__source" lang="en" dir="ltr">'.trans('mail.verify.subject', [], 'en').'</div>')
-        ->toContain('<div class="rg-admin-translation-row__source" lang="bg" dir="ltr">'.trans('mail.verify.subject', [], 'bg').'</div>')
-        ->toContain('Emails');
+    expect(array_column($sent, 'key'))->toBe(array_map(fn (SiteText $text): string => $text->key, app(SiteTextCatalog::class)->texts('bg')))
+        // The row is a template, drawn by the browser for the page on screen; none is drawn here.
+        ->and(livewireDom($html)->query("//*[@role='table']//*[@role='row'][@data-key]")->length)->toBe(0)
+        ->and(livewireDom($html)->query("//*[@role='table']/template[@x-for='text in pageTexts']")->length)->toBe(1)
+        // The text itself, never its markup: the browser escapes it and marks its placeholders.
+        ->and(array_keys(siteTextLine(siteTexts('bg'), 'ui.nav.hot')['english'][0]))->toBe(['name', 'text'])
+        ->and(SiteTextsPage::PER_PAGE)->toBe(25);
+});
+
+it('shows a line as the language\'s visitors read it, beside the English it translates', function () {
+    $line = siteTextLine($page = siteTexts('bg'), 'mail.verify.subject');
+
+    expect(siteTextForms($line, 'english'))->toBe([trans('mail.verify.subject', [], 'en')])
+        ->and(siteTextForms($line, 'translation'))->toBe([trans('mail.verify.subject', [], 'bg')])
+        ->and($line['english'][0]['name'])->toBeNull()
+        ->and($page->viewData('client')['areaLabels'][$line['area']])->toBe('Emails');
 });
 
 it('shows a line with a number form by form, each named by the numbers that choose it', function () {
-    $row = (string) siteTextRow(siteTexts('uk'), 'ui.voting.votes_count');
+    $line = siteTextLine(siteTexts('uk'), 'ui.voting.votes_count');
 
-    expect($row)
-        ->toContain('Counts a number')
+    expect($line['plural'])->toBeTrue()
         // English: one, then every other number.
-        ->toContain('<dt>1</dt>')->toContain('<dt>0, 2, 3…</dt>')
+        ->and(array_column($line['english'], 'name'))->toBe(['1', '0, 2, 3…'])
         // Ukrainian: three forms.
-        ->toContain('<dt>1, 21, 31…</dt>')->toContain('<dt>2, 3, 4…</dt>')->toContain('<dt>0, 5, 6…</dt>');
+        ->and(array_column($line['translation'], 'name'))->toBe(['1, 21, 31…', '2, 3, 4…', '0, 5, 6…']);
 });
 
 it('writes a right-to-left language right to left, keeping each placeholder whole', function () {
     $rtl = rightToLeftLocales()[0];
-    $row = (string) siteTextRow(siteTexts($rtl), 'auth.throttle');
+    $page = siteTexts($rtl);
+    $template = (string) livewireFragment($page, "//*[@role='table']/template[@x-for='text in pageTexts']");
 
-    expect($row)
-        ->toContain("lang=\"{$rtl}\" dir=\"rtl\"")
-        ->toContain('<bdi dir="ltr" class="rg-admin-site-text__placeholder">:seconds</bdi>')
-        ->toContain('<li class="rg-admin-constraint-chip rg-admin-constraint-chip--placeholder">:seconds</li>');
+    // The language's text, and the text it was checked on, are written its way; each placeholder is a chip.
+    expect($template)
+        ->toContain("lang=\"{$rtl}\" dir=\"rtl\" x-html=\"marked(text.translation[0].text)\"")
+        ->toContain("lang=\"{$rtl}\" dir=\"rtl\" x-html=\"marked(text.checked[0].text)\"")
+        ->toContain('lang="en" dir="ltr" x-html="marked(text.english[0].text)"')
+        ->and(siteTextLine($page, 'auth.throttle')['placeholders'])->toBe([':seconds']);
 });
 
 it('escapes a line before marking its placeholders', function () {
@@ -212,13 +231,13 @@ it('marks a line right as the row showed it, and says who checked it and when', 
     $text = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg');
     $page = siteTexts('bg');
 
-    expect((string) siteTextRow($page, 'ui.nav.hot'))->toContain('Not reviewed')->toContain('Nobody has checked it yet')->toContain('Looks right');
+    expect(siteTextLine($page, 'ui.nav.hot'))->toMatchArray(['state' => 'unreviewed', 'note' => 'Nobody has checked it yet']);
 
     $page->call('markReviewed', 'ui.nav.hot', 'bg', $text->fingerprint())
         ->assertReturned(['reviewed' => true, 'review' => ['state' => 'reviewed', 'stamp' => SiteTextReview::query()->sole()->stamp(), 'by' => 'Мария', 'when' => '15 Dec 2026', 'note' => 'Checked by Мария · 15 Dec 2026']]);
 
     expect(SiteTextReview::query()->where('key', 'ui.nav.hot')->value('reviewed_by'))->toBe($translator->id)
-        ->and((string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'))->toContain('Checked by Мария · 15 Dec 2026');
+        ->and(siteTextLine(siteTexts('bg'), 'ui.nav.hot'))->toMatchArray(['state' => 'reviewed', 'note' => 'Checked by Мария · 15 Dec 2026']);
 
     siteTexts('bg')->call('context', 'ui.nav.hot', 'bg')->assertReturned(fn (array $context): bool => $context['review']['state'] === 'reviewed'
         && $context['review']['note'] === 'Checked by Мария · 15 Dec 2026');
@@ -241,16 +260,13 @@ it('shows what a release changed since a line was checked: the English sentence 
     $text = app(SiteTextCatalog::class)->find('mail.verify.subject', 'bg');
     SiteTextReview::query()->create(['locale' => 'bg', 'key' => $text->key, 'english' => 'Confirm the address', 'translation' => 'Потвърдете адреса', 'reviewed_by' => User::factory()->create(['name' => 'Мария'])->id, 'reviewed_at' => '2026-12-09 12:00:00']);
 
-    $row = (string) siteTextRow(siteTexts('bg'), 'mail.verify.subject');
+    $line = siteTextLine(siteTexts('bg'), 'mail.verify.subject');
 
-    expect($row)
-        ->toContain('Changed since review')
-        ->toContain('The English and this text changed since Мария checked it')
-        ->toContain('Changed since it was checked')
-        ->toContain('<del><span class="rg-admin-sr-only">Removed:</span>the</del><ins><span class="rg-admin-sr-only">Added:</span>your email</ins>')
-        ->toContain('When it was checked')
-        ->toContain('Потвърдете адреса')
-        ->and(siteTextRowClasses(siteTexts('bg'), 'mail.verify.subject'))->toContain('rg-admin-translation-row--outdated');
+    expect($line)->toMatchArray(['state' => 'changed', 'note' => 'The English and this text changed since Мария checked it'])
+        // The English sentence by sentence, drawn as Project content draws it.
+        ->and($line['change'])->toContain('<del><span class="rg-admin-sr-only">Removed: </span>the</del><ins><span class="rg-admin-sr-only">Added: </span>your email</ins>')
+        // The language's text as it was checked.
+        ->and(siteTextForms($line, 'checked'))->toBe(['Потвърдете адреса']);
 });
 
 it('says what changed since a check: the English, the language\'s text, or both', function () {
@@ -262,8 +278,10 @@ it('says what changed since a check: the English, the language\'s text, or both'
 
     $page = siteTexts('bg');
 
-    expect((string) siteTextRow($page, 'ui.nav.hot'))->toContain('The English changed since Мария checked it')->not->toContain('When it was checked')
-        ->and((string) siteTextRow($page, 'mail.verify.subject'))->toContain('This text changed since Мария checked it')->toContain('When it was checked')->not->toContain('Changed since it was checked');
+    expect(siteTextLine($page, 'ui.nav.hot'))->toMatchArray(['note' => 'The English changed since Мария checked it', 'checked' => null])
+        ->and(siteTextLine($page, 'ui.nav.hot')['change'])->not->toBeNull()
+        ->and(siteTextLine($page, 'mail.verify.subject'))->toMatchArray(['note' => 'This text changed since Мария checked it', 'change' => null])
+        ->and(siteTextForms(siteTextLine($page, 'mail.verify.subject'), 'checked'))->toBe(['По-старо']);
 });
 
 it('escapes who checked a line, and the text it was checked on', function () {
@@ -271,16 +289,20 @@ it('escapes who checked a line, and the text it was checked on', function () {
     SiteTextReview::query()->create(['locale' => 'bg', 'key' => 'ui.nav.hot', 'english' => $hot->english, 'translation' => '<script>alert(1)</script>', 'reviewed_by' => User::factory()->create(['name' => '<b>Мария</b>'])->id, 'reviewed_at' => now()]);
 
     $html = siteTexts('bg')->html();
+    $line = collect(siteTextLinesSent($html))->firstWhere('key', 'ui.nav.hot');
 
+    // Sent as text, which the browser writes as text: never as markup inside the page.
     expect($html)->not->toContain('<script>alert(1)</script>')->not->toContain('<b>Мария</b>')
-        ->and($html)->toContain('&lt;script&gt;alert(1)&lt;/script&gt;')->toContain('&lt;b&gt;Мария&lt;/b&gt;');
+        ->and($html)->toContain('\u003Cscript\u003Ealert(1)\u003C/script\u003E')->toContain('\u003Cb\u003EМария\u003C/b\u003E')
+        ->and($line['by'])->toBe('<b>Мария</b>')
+        ->and(siteTextForms($line, 'checked'))->toBe(['<script>alert(1)</script>']);
 });
 
-it('opens on the filter the URL names, the rows waiting for the browser to apply it', function () {
+it('opens on the filter the URL names, for the browser to apply it before it draws a row', function () {
     $page = siteTexts('bg', ['mode' => 'changed']);
 
     expect($page->viewData('filters')['mode'])->toBe('changed')
-        ->and(livewireDom($page)->query("//*[@role='table'][@x-cloak]")->length)->toBe(1)
+        ->and(livewireDom($page)->query("//*[@role='table']//*[@role='row'][@data-key]")->length)->toBe(0)
         ->and(siteTexts('bg', ['mode' => 'nonsense'])->viewData('filters')['mode'])->toBe('all');
 });
 
@@ -349,8 +371,8 @@ it('shows a line a language lacks as missing, its visitors reading the English, 
 
     $page = siteTexts('bg');
 
-    expect((string) siteTextRow($page, 'ui.nav.new'))->toContain('Missing')->toContain('Visitors read the English text')
-        ->and((string) siteTextRow($page, 'ui.nav.hot'))->not->toContain('Missing')
+    expect(siteTextLine($page, 'ui.nav.new'))->toMatchArray(['missing' => true, 'translation' => [], 'state' => 'missing', 'note' => 'Visitors read the English text'])
+        ->and(siteTextLine($page, 'ui.nav.hot')['missing'])->toBeFalse()
         ->and(livewireFragment($page, '//dl[contains(@class, "rg-admin-stats")]'))->toContain('<dt class="rg-admin-stat__label">Missing</dt><dd class="rg-admin-stat__value">2</dd>');
 
     $page->call('context', 'ui.votes', 'bg')->assertReturned(fn (array $context): bool => $context['missing'] === true
@@ -366,8 +388,9 @@ it('escapes every line, in the row and in the drawer, whatever a release puts in
 
     $page = siteTexts('bg');
 
+    // The row's text goes as text, escaped and marked by the browser (the Browser tests draw it).
     expect($page->html())->not->toContain('<script>alert(1)</script>')->not->toContain('<img src=x')
-        ->and($page->html())->toContain('&lt;script&gt;alert(1)&lt;/script&gt; <bdi dir="ltr" class="rg-admin-site-text__placeholder">:count</bdi>');
+        ->and(siteTextForms(collect(siteTextLinesSent($page->html()))->firstWhere('key', 'ui.nav.hot'), 'translation'))->toBe(['<script>alert(1)</script> :count']);
 
     $page->call('context', 'ui.nav.hot', 'bg')->assertReturned(fn (array $context): bool => $context['translation'][0]['html'] === '&lt;script&gt;alert(1)&lt;/script&gt; <bdi dir="ltr" class="rg-admin-site-text__placeholder">:count</bdi>'
         && $context['english'][0]['html'] === '&lt;img src=x onerror=alert(1)&gt; <bdi dir="ltr" class="rg-admin-site-text__placeholder">:count</bdi>');
@@ -380,11 +403,10 @@ it('names a line with a number even when the language writes it in one form, in 
     ]));
 
     $page = siteTexts('bg');
-    $row = (string) siteTextRow($page, 'ui.votes');
 
-    expect(substr_count($row, '<dt>Any number</dt>'))->toBe(1)
+    expect(siteTextLine($page, 'ui.votes')['translation'])->toBe([['name' => 'Any number', 'text' => 'Гласове: :count']])
         // A line without a number stays one unnamed box.
-        ->and((string) siteTextRow($page, 'ui.nav.hot'))->not->toContain('<dt>');
+        ->and(array_column(siteTextLine($page, 'ui.nav.hot')['translation'], 'name'))->toBe([null]);
 
     $page->call('context', 'ui.votes', 'bg')->assertReturned(fn (array $context): bool => $context['translation'][0]['name'] === 'Any number'
         && $context['english'][1]['name'] === '0, 2, 3…');
@@ -444,25 +466,23 @@ it('answers nothing for a key or a language it does not have, whatever is sent',
 it('offers to send a line back only once it is checked, and sends it back to be checked again', function () {
     $this->actingAs(User::factory()->translator()->create(['name' => 'Мария']));
     $text = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg');
-    // The Review again button as the row draws it: hidden until the line is checked.
-    $reviewAgain = function (): string {
-        preg_match('/<button[^>]*rg-admin-site-text__review-again[^>]*>/s', (string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'), $button);
+    // The row's Review again shows only for a checked line, Looks right for any other.
+    $template = (string) livewireFragment(siteTexts('bg'), "//*[@role='table']/template[@x-for='text in pageTexts']");
 
-        return $button[0] ?? '';
-    };
-
-    expect($reviewAgain())->toContain('x-cloak');
+    expect($template)->toMatch('/rg-admin-site-text__review-again"\s+x-show="text.state === \'reviewed\'"/')
+        ->toMatch('/rg-admin-site-text__looks-right"\s+x-show="text.state !== \'reviewed\'"/')
+        ->and(siteTextLine(siteTexts('bg'), 'ui.nav.hot')['state'])->toBe('unreviewed');
 
     siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', $text->fingerprint());
 
     expect(SiteTextsPage::MODES)->toContain('reviewed')
-        ->and($reviewAgain())->not->toBe('')->not->toContain('x-cloak');
+        ->and(siteTextLine(siteTexts('bg'), 'ui.nav.hot')['state'])->toBe('reviewed');
 
     siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'bg', $text->fingerprint(), SiteTextReview::query()->sole()->stamp())
         ->assertReturned(['reopened' => true, 'review' => ['state' => 'unreviewed', 'stamp' => null, 'by' => null, 'when' => null, 'note' => 'Nobody has checked it yet']]);
 
     expect(SiteTextReview::query()->count())->toBe(0)
-        ->and($reviewAgain())->toContain('x-cloak');
+        ->and(siteTextLine(siteTexts('bg'), 'ui.nav.hot')['state'])->toBe('unreviewed');
 });
 
 it('refuses to send a line back for anyone who does not translate, for a line or language it does not know, or over a text the page no longer shows', function () {
