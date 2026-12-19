@@ -14,7 +14,6 @@ use App\Models\GameEvent;
 use App\Models\GameRoundOption;
 use App\Models\ProjectSettings;
 use App\Models\User;
-use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Auth\Events\Login;
 use Illuminate\Auth\Events\Registered;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
@@ -91,9 +90,7 @@ it('describes the game when its link is shared, with the site’s own picture un
 });
 
 it('asks a guest to sign in while guest viewing is off', function () {
-    $settings = ProjectSettings::query()->find(1);
-    $settings->forceFill(['feature_flags' => [...$settings->feature_flags, 'allow_guest_viewing' => false]])->save();
-    app(ProjectSettingsManager::class)->flush();
+    allowGuestViewing(false);
 
     $this->get('/games/'.$this->slug)->assertRedirect(route('login'));
 });

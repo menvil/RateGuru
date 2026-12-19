@@ -76,7 +76,14 @@
             </div>
         </div>
 
-        <h3 data-testid="post-card-title" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="mt-3 break-words text-base font-bold leading-snug text-rg-text">{{ $post->title }}</h3>
+        <h3 data-testid="post-card-title" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="mt-3 break-words text-base font-bold leading-snug text-rg-text">
+            @if($post->exists)
+                {{-- The post's own address, for search engines and a new tab — which then opens alone; a plain click opens its panel, as anywhere on the card. --}}
+                <a href="{{ route('posts.show', $post) }}" data-testid="post-card-link" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="rounded-rgSm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent" x-on:click="if ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey) { $event.stopPropagation() } else { $event.preventDefault() }">{{ $post->title }}</a>
+            @else
+                {{ $post->title }}
+            @endif
+        </h3>
 
         @if($post->truncated_description)
             <p {{ \App\Support\Locale\WrittenText::dir($post->truncated_description) }} class="mt-2 break-words text-[13px] leading-snug text-rg-muted">{{ $post->truncated_description }}</p>

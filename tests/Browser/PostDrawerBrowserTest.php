@@ -444,3 +444,35 @@ it('keeps the post open beside the feed when a card\'s menu is closed with Escap
     $page->assertScript($shownBeside, true);
     $page->assertScript("document.querySelector('[data-testid=\"post-card\"][data-post-id=\"{$open->id}\"]').getAttribute('aria-current')", 'true');
 });
+
+it('opens the post\'s panel from its title, a real link, without leaving the feed', function () {
+    $post = Post::factory()->published()->create(['title' => 'Linked Title Post']);
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertSee('Linked Title Post');
+
+    // Crawlers and a new tab get the post's own address; a plain click stays on the feed.
+    expect($page->script('document.querySelector(\'[data-testid="post-card-link"]\').getAttribute("href")'))->toBe(route('posts.show', $post));
+
+    $page->click('[data-testid="post-card-link"]')
+        ->assertVisible('[data-testid="post-detail-column"] [data-testid="post-drawer"]');
+
+    expect($page->script('window.location.pathname'))->toBe('/');
+});
+
+it('leaves the panel shut when the title is clicked to open the post in a new tab', function () {
+    Post::factory()->published()->create(['title' => 'New Tab Title Post']);
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertSee('New Tab Title Post');
+
+    // A Ctrl-click opens the post's page in a new tab; the feed behind it stays as it was.
+    // The test's own listener keeps the browser itself from opening that tab.
+    $page->script(<<<'JS'
+        const link = document.querySelector('[data-testid="post-card-link"]');
+        link.addEventListener('click', (event) => event.preventDefault());
+        link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+    JS);
+
+    proveNothingHappensFor($page, 1, 'the panel opening behind the new tab');
+
+    expect($page->script('document.querySelector(\'[data-testid="post-detail-column"] [data-testid="post-drawer-title"]\') === null'))->toBeTrue();
+});

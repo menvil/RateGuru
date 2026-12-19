@@ -62,7 +62,7 @@
         @endif
         @foreach ($share['links'] as $link)
             @if ($link['url'] !== null)
-                <a href="{{ $link['url'] }}" class="rg-game__share-way" target="_blank" rel="noopener noreferrer" data-testid="game-share-{{ $link['provider'] }}">
+                <a href="{{ $link['url'] }}" class="rg-game__share-way" target="_blank" rel="nofollow noopener noreferrer" data-testid="game-share-{{ $link['provider'] }}">
                     <span class="rg-game__share-chip" style="background-color: {{ $brands[$link['provider']] ?? '#64748B' }}" aria-hidden="true"><x-share.social-icon :provider="$link['provider']" class="size-5" /></span>
                     <span class="rg-game__share-name">{{ $link['label'] }}</span>
                 </a>
