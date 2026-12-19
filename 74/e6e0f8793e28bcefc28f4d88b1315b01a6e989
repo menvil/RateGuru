@@ -1,0 +1,21 @@
+tests/Browser/PageDialogsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_055fd2f68c5ed7 30,53,151,160,163,181,208,217
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_055fd2f68c5ed7 8926-8941
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "74e6e0f8793e28bcefc28f4d88b1315b01a6e989",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
