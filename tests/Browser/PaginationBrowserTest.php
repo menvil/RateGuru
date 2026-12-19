@@ -46,3 +46,24 @@ it('turns no page from an arrow while one is on its way, by a click or by Enter'
 
     waitForScript($page, "new URL(location.href).searchParams.get('page') === '2'");
 });
+
+it('leaves a click with a modifier key on a page link to the browser, turning nothing in place', function () {
+    $perPage = app(FeedQuery::class)->paginate()->perPage();
+    Post::factory()->count($perPage + 1)->published()->create();
+    $page = visit(route('feed'))->resize(1440, 900);
+    $next = '[aria-label="'.__('ui.pagination.next').'"]';
+
+    // A Ctrl-click opens the next page in a new tab; the test's own listener, ahead of the page's, keeps the
+    // browser itself from opening it, and lets the page's listeners see the click.
+    $page->script(<<<JS
+        (() => {
+            window.addEventListener('click', (event) => event.preventDefault(), { capture: true, once: true });
+            document.querySelector('{$next}').dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+        })()
+    JS);
+
+    proveNothingHappensFor($page, 1, 'the feed turning to its next page in place');
+
+    expect($page->script("new URL(location.href).searchParams.get('page')"))->toBeNull()
+        ->and($page->script("document.querySelectorAll('[data-testid=\"post-card\"]').length"))->toBe($perPage);
+});

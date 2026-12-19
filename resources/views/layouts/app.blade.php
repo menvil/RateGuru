@@ -24,7 +24,7 @@
             $pageDescription = \App\Support\Seo\PageMeta::description(filled($metaDescription ?? null) ? (string) $metaDescription : html_entity_decode(strip_tags($__env->yieldContent('description')), ENT_QUOTES | ENT_HTML5));
         @endphp
         <title>{{ $pageTitle }}</title>
-        @if ($pageDescription)
+        @if ($pageDescription !== null && $pageDescription !== '')
             <meta name="description" content="{{ $pageDescription }}">
         @endif
         {{-- Its address in search results and its card where it is shared: the site's, unless the page names its own (a post's, a game's). --}}

@@ -3,6 +3,7 @@
 use App\Enums\ContentRating;
 use App\Models\Post;
 use App\Models\ProjectSettings;
+use App\Models\Tag;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
 
@@ -102,4 +103,25 @@ it('cannot be closed by the site\'s name: the home page\'s JSON-LD keeps a scrip
     expect($html)->not->toContain('<script>alert(1)</script>')
         ->and($blocks[1])->toHaveCount(1)
         ->and(json_decode($blocks[1][0], true)[0]['name'])->toBe('Club</script><script>alert(1)</script>');
+});
+
+it('keeps a description of "0", which is one', function () {
+    User::factory()->create(['username' => 'zero_bio', 'bio' => '0']);
+
+    expect($this->get(route('profile.show', 'zero_bio'))->assertOk()->getContent())
+        ->toContain('<meta name="description" content="0">')
+        ->toContain('<meta property="og:description" content="0">');
+});
+
+it('carries the feed\'s filters in its pages\' links, as its address does', function () {
+    $tag = Tag::factory()->create();
+    Post::factory()->published()->count(25)->create()->each(fn (Post $post) => $post->tags()->attach($tag->id));
+
+    $html = $this->get('/?tag='.$tag->slug.'&sort=top')->assertOk()->getContent();
+
+    preg_match('#<a href="([^"]+)"\s+rel="next"#', $html, $next);
+
+    expect(html_entity_decode($next[1] ?? ''))->toContain('page=2')->toContain('tag='.$tag->slug)->toContain('sort=top')
+        // The mode a page starts in is not named, as the address leaves it out.
+        ->not->toContain('mode=');
 });

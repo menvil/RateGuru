@@ -147,7 +147,8 @@ final class ProfilePage extends Component
             return null;
         }
 
-        return $this->pageThatExists(fn () => app(SavedPostsQuery::class)->forUser($this->profileUser));
+        // Its pages' links keep the tab, as the address does.
+        return $this->pageThatExists(fn () => app(SavedPostsQuery::class)->forUser($this->profileUser))->appends(['tab' => 'saved']);
     }
 
     public function getDisplayNameProperty(): string

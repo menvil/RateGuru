@@ -13,14 +13,14 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="{{ $projectSettings->siteName() }}">
 <meta property="og:title" content="{{ $shareTitle }}">
-@if ($shareDescription)
+@if ($shareDescription !== null && $shareDescription !== '')
     <meta property="og:description" content="{{ $shareDescription }}">
 @endif
 <meta property="og:url" content="{{ $canonicalUrl }}">
 <meta property="og:image" content="{{ $shareImage }}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="{{ $shareTitle }}">
-@if ($shareDescription)
+@if ($shareDescription !== null && $shareDescription !== '')
     <meta name="twitter:description" content="{{ $shareDescription }}">
 @endif
 <meta name="twitter:image" content="{{ $shareImage }}">

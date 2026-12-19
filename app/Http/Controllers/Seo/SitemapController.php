@@ -35,7 +35,8 @@ final class SitemapController extends Controller
             $files = ['pages'];
 
             if ($this->guestsMayView()) {
-                if ($this->settings->featureEnabled('allow_games')) {
+                // Listed only with a game in it: a file with nothing in it is never offered.
+                if ($this->settings->featureEnabled('allow_games') && $this->query->games() !== []) {
                     $files[] = 'games';
                 }
 
@@ -61,9 +62,11 @@ final class SitemapController extends Controller
 
     public function file(string $file): Response
     {
-        $xml = Cache::remember($this->cacheKey($file), self::CACHE_SECONDS, fn (): ?string => $this->build($file));
+        // A file that does not exist is kept as such for the hour too (''), so asking for it again — a crawler, or
+        // anyone — builds nothing.
+        $xml = Cache::remember($this->cacheKey($file), self::CACHE_SECONDS, fn (): string => $this->build($file) ?? '');
 
-        abort_if($xml === null, 404);
+        abort_if($xml === '', 404);
 
         return self::xml($xml);
     }
@@ -81,7 +84,9 @@ final class SitemapController extends Controller
         }
 
         if ($file === 'games') {
-            return $this->settings->featureEnabled('allow_games') ? self::urlset($this->query->games()) : null;
+            $games = $this->settings->featureEnabled('allow_games') ? $this->query->games() : [];
+
+            return $games === [] ? null : self::urlset($games);
         }
 
         if (preg_match('/^(posts|profiles)-([1-9][0-9]{0,4})$/', $file, $match) !== 1) {
@@ -89,7 +94,14 @@ final class SitemapController extends Controller
         }
 
         $page = (int) $match[2];
-        $urls = $match[1] === 'posts' ? $this->query->posts($page) : $this->query->profiles($page, CarbonImmutable::now());
+        $now = CarbonImmutable::now();
+
+        // Past the last file: answered from the count, before any page of rows is read at that offset.
+        if ($page > ($match[1] === 'posts' ? $this->query->postFiles() : $this->query->profileFiles($now))) {
+            return null;
+        }
+
+        $urls = $match[1] === 'posts' ? $this->query->posts($page) : $this->query->profiles($page, $now);
 
         return $urls === [] ? null : self::urlset($urls, images: $match[1] === 'posts');
     }
@@ -143,7 +155,9 @@ final class SitemapController extends Controller
     {
         return response($xml, 200, [
             'Content-Type' => 'application/xml; charset=UTF-8',
-            'Cache-Control' => 'public, max-age='.self::CACHE_SECONDS,
+            // Kept on the server for the hour, but asked again each time: a switch turned off takes its
+            // pages out at once, which a copy kept by a crawler or a proxy for the hour would not.
+            'Cache-Control' => 'public, no-cache',
         ]);
     }
 }

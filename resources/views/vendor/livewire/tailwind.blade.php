@@ -91,7 +91,7 @@ $scrollIntoViewJsSnippet = $scrollTo
             }
         @endphp
 
-        {{-- Links, so crawlers and a new tab reach every page at its own address — absolute, as Livewire's paginator path has no leading slash; a click still turns the page in place, and an arrow takes no second click or Enter while one is on its way. --}}
+        {{-- Links, so crawlers and a new tab reach every page at its own address — absolute, as Livewire's paginator path has no leading slash, and with the list's filters (the list's own appends()); a plain click still turns the page in place, a click with a modifier key is the browser's (a new tab, a new window), and an arrow takes no second click or Enter while one is on its way. --}}
         <nav role="navigation" aria-label="{{ __('ui.pagination.label') }}"
              class="flex flex-wrap items-center justify-center gap-1">
 
@@ -105,7 +105,7 @@ $scrollIntoViewJsSnippet = $scrollTo
                    rel="prev"
                    wire:click.prevent="previousPage('{{ $name }}')"
                    wire:loading.attr="aria-disabled"
-                   x-on:click.capture="if ($el.hasAttribute('aria-disabled')) { $event.preventDefault(); $event.stopImmediatePropagation() }"
+                   x-on:click.capture="if ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey) { $event.stopImmediatePropagation() } else if ($el.hasAttribute('aria-disabled')) { $event.preventDefault(); $event.stopImmediatePropagation() }"
                    wire:loading.class="pointer-events-none"
                    @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
                    class="rg-pgn-btn"
@@ -126,6 +126,7 @@ $scrollIntoViewJsSnippet = $scrollTo
                           wire:key="paginator-{{ $name }}-page{{ $page }}">{{ $page }}</span>
                 @else
                     <a href="{{ url($paginator->url($page)) }}"
+                       x-on:click.capture="if ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey) $event.stopImmediatePropagation()"
                        wire:click.prevent="gotoPage({{ $page }}, '{{ $name }}')"
                        @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
                        class="rg-pgn-btn"
@@ -142,7 +143,7 @@ $scrollIntoViewJsSnippet = $scrollTo
                    rel="next"
                    wire:click.prevent="nextPage('{{ $name }}')"
                    wire:loading.attr="aria-disabled"
-                   x-on:click.capture="if ($el.hasAttribute('aria-disabled')) { $event.preventDefault(); $event.stopImmediatePropagation() }"
+                   x-on:click.capture="if ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey) { $event.stopImmediatePropagation() } else if ($el.hasAttribute('aria-disabled')) { $event.preventDefault(); $event.stopImmediatePropagation() }"
                    wire:loading.class="pointer-events-none"
                    @if($scrollIntoViewJsSnippet) x-on:click="{{ $scrollIntoViewJsSnippet }}" @endif
                    class="rg-pgn-btn"

@@ -20,6 +20,7 @@
         <meta property="og:title" content="{{ $shareTitle }}">
         <meta property="og:site_name" content="{{ $site }}">
         <meta property="og:description" content="{{ $profile['description'] }}">
+        <link rel="canonical" href="{{ $url }}">
         <meta property="og:url" content="{{ $url }}">
         <meta property="og:image" content="{{ $ogUrl }}">
         @if ($ogImage?->width !== null)

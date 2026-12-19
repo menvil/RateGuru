@@ -149,8 +149,12 @@ index, by the same rules the pages keep themselves:
 - `profiles-N` — the profiles worth a result (`Indexing::profileIsIndexable()`,
   asked of the database).
 
-A file holds at most 5,000 addresses and is built at most once an hour; the
-index lists only files with something in them. Every address is on the site's
+A posts or profiles file holds at most 5,000 addresses — they are what grows;
+the games, counted in dozens, are one file. Each is built at most once an
+hour, a file asked for that does not exist included, and only a count is read
+for a numbered file past the last; the index lists only files with something
+in them. Responses are `Cache-Control: no-cache`, so a crawler or proxy asks
+again each time and gets the server's hour-old copy, never its own. Every address is on the site's
 own origin (`app.url`, `SiteUrl`; a post's is its canonical), whatever host a
 crawler asked. A file is kept per state of the switches that decide it —
 guests viewing the site, games on — so turning one off takes its pages out at

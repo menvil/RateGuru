@@ -24,11 +24,14 @@ function sitemapLocations(string $xml): array
 
 it('lists a file for each kind of page search engines may index', function () {
     allowGames();
+    Game::factory()->create(['status' => GameStatus::Live]);
     Post::factory()->published()->create();
     $author = User::factory()->create(['created_at' => now()->subDays(30), 'trust_level' => 10]);
     Post::factory()->published()->for($author)->create();
 
+    // Asked again each time by a crawler or a proxy, so a switch turned off takes its pages out at once.
     $index = $this->get('/sitemap.xml')->assertOk()->assertHeader('Content-Type', 'application/xml; charset=UTF-8');
+    expect($index->headers->get('Cache-Control'))->toContain('no-cache');
 
     expect(sitemapLocations($index->getContent()))->toBe([
         route('sitemaps.file', ['file' => 'pages']),
@@ -163,4 +166,34 @@ it('loads the posters of a file\'s videos at once, not one video at a time', fun
 
     expect(substr_count($xml, '<image:image>'))->toBe(4)
         ->and($variantQueries)->toBe(1);
+});
+
+it('offers no games file while no game is live, and answers Not Found for it', function () {
+    allowGames();
+    Game::factory()->create(['status' => GameStatus::Draft]);
+
+    expect(sitemapLocations($this->get('/sitemap.xml')->assertOk()->getContent()))->not->toContain(route('sitemaps.file', ['file' => 'games']));
+
+    $this->get('/sitemaps/games.xml')->assertNotFound();
+});
+
+it('answers a numbered file past the last from the count, reading no page of rows at its offset', function () {
+    Post::factory()->published()->create();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get('/sitemaps/posts-7.xml')->assertNotFound();
+    $offsetReads = collect(DB::getQueryLog())->filter(fn (array $query): bool => str_contains(strtolower($query['query']), 'offset'));
+    DB::disableQueryLog();
+
+    expect($offsetReads)->toBeEmpty();
+
+    // Kept as missing for the hour too: asked again, it reads nothing at all.
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->get('/sitemaps/posts-7.xml')->assertNotFound();
+    $posts = collect(DB::getQueryLog())->filter(fn (array $query): bool => preg_match('/from [`"]posts[`"]/', $query['query']) === 1);
+    DB::disableQueryLog();
+
+    expect($posts)->toBeEmpty();
 });
