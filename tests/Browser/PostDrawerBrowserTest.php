@@ -26,7 +26,7 @@ it('opens post drawer from feed post card', function () {
         ->assertSeeIn('[data-testid="post-detail-column"] [data-testid="post-drawer-title"]', 'Browser Drawer Test Post');
 });
 
-it('leaves Enter and Space on a control inside a card to that control', function () {
+it('leaves Enter and Space on a control inside a card to that control, and opens the post with either on its title', function () {
     Post::factory()->published()->create([
         'title' => 'Keyboard Card Post',
         'image_asset_id' => ImageFixtures::write(...ImageFixtures::PORTRAIT_9X16)->id,
@@ -50,9 +50,14 @@ it('leaves Enter and Space on a control inside a card to that control', function
         waitForScript($page, $viewerOpen, false);
     }
 
-    $page->keys('[data-testid="post-card"]', 'Enter');
+    // The card is no button itself: its title's button is what opens the post from the keyboard.
+    $page->keys('[data-testid="post-card"] [data-testid="post-card-open"]', 'Enter');
 
     waitForScript($page, 'window.rgSelectedPosts', 1);
+
+    $page->keys('[data-testid="post-card"] [data-testid="post-card-open"]', 'Space');
+
+    waitForScript($page, 'window.rgSelectedPosts', 2);
 });
 
 it('closes a post\'s menu with Escape, on the card, in the drawer and on the post page', function () {
@@ -98,7 +103,7 @@ it('marks the card of the post that is open, and only that one', function (bool 
 
     $page->assertScript($marked, '[]');
 
-    $page->keys('[data-testid="post-card"][data-post-id="'.$first->id.'"]', 'Enter');
+    $page->keys('[data-testid="post-card"][data-post-id="'.$first->id.'"] [data-testid="post-card-open"]', 'Enter');
     waitForScript($page, $marked, json_encode([$first->id]));
 
     if ($overlay) {
@@ -108,7 +113,7 @@ it('marks the card of the post that is open, and only that one', function (bool 
         waitForPostDetailOverlayClosed($page);
     }
 
-    $page->keys('[data-testid="post-card"][data-post-id="'.$second->id.'"]', 'Enter');
+    $page->keys('[data-testid="post-card"][data-post-id="'.$second->id.'"] [data-testid="post-card-open"]', 'Enter');
     waitForScript($page, $marked, json_encode([$second->id]));
 
     // The list drawn again — after a comment, say — keeps the mark where it
@@ -118,7 +123,7 @@ it('marks the card of the post that is open, and only that one', function (bool 
     $page->assertScript($marked, json_encode([$second->id]));
 })->with(['split view' => false, 'overlay' => true]);
 
-it('gives the focus back to the card a post was opened from when the drawer closes', function () {
+it('gives the focus back to the card a post was opened from when the drawer closes', function (bool $keyboard) {
     ProjectSettings::factory()->create([
         'feature_flags' => ['post_detail_overlay_mode' => true],
     ]);
@@ -127,7 +132,8 @@ it('gives the focus back to the card a post was opened from when the drawer clos
 
     $page = visit(route('feed'))->resize(1440, 900);
 
-    $page->keys($card, 'Enter');
+    // From its title's button, or by a click anywhere on the card, which gives that button the focus.
+    $keyboard ? $page->keys($card.' [data-testid="post-card-open"]', 'Enter') : $page->click($card);
     waitForPostDetailOverlayOpen($page);
     // Both answers to the selection are in: the feed's and the drawer's own.
     waitForScript($page, 'document.activeElement?.dataset.testid', 'post-detail-overlay');
@@ -139,8 +145,8 @@ it('gives the focus back to the card a post was opened from when the drawer clos
 
     $page->keys('[data-testid="post-detail-overlay"]', 'Escape');
 
-    waitForScript($page, 'document.activeElement?.dataset.postId', (string) $post->id);
-});
+    waitForScript($page, "document.activeElement?.matches('{$card} [data-testid=\"post-card-open\"]') ?? false");
+})->with(['from the keyboard' => true, 'by a click' => false]);
 
 it('keeps the sliding post drawer bounded on desktop so the feed remains visible', function () {
     ProjectSettings::factory()->create([
@@ -220,7 +226,7 @@ const OVERLAY_OPEN = 'document.querySelector(\'[data-testid="post-detail-overlay
 /** Opens a post in the overlay panel at a laptop's size, from its card's keyboard. */
 function openPostInOverlay(mixed $page, Post $post): void
 {
-    $page->keys('[data-testid="post-card"][data-post-id="'.$post->id.'"]', 'Enter');
+    $page->keys('[data-testid="post-card"][data-post-id="'.$post->id.'"] [data-testid="post-card-open"]', 'Enter');
     waitForPostDetailOverlayOpen($page);
 }
 
@@ -249,7 +255,7 @@ it('answers Escape only while it is open, and with a dialog over it lets the dia
     // Then the panel itself, and the focus goes back to the card.
     $page->keys('[data-testid="post-detail-overlay"]', 'Escape');
     waitForScript($page, OVERLAY_OPEN, false);
-    waitForScript($page, "document.activeElement.matches('[data-testid=\"post-card\"][data-post-id=\"{$post->id}\"]')");
+    waitForScript($page, "document.activeElement.matches('[data-testid=\"post-card\"][data-post-id=\"{$post->id}\"] [data-testid=\"post-card-open\"]')");
 });
 
 it('closes on Escape from its follow and save buttons too', function (string $button) {
@@ -442,5 +448,5 @@ it('keeps the post open beside the feed when a card\'s menu is closed with Escap
 
     proveNothingHappensFor($page, 0.5, 'the Escape closing the post beside the feed');
     $page->assertScript($shownBeside, true);
-    $page->assertScript("document.querySelector('[data-testid=\"post-card\"][data-post-id=\"{$open->id}\"]').getAttribute('aria-current')", 'true');
+    $page->assertScript("document.querySelector('[data-testid=\"post-card\"][data-post-id=\"{$open->id}\"] [data-testid=\"post-card-open\"]').getAttribute('aria-current')", 'true');
 });

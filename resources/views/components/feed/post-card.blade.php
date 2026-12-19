@@ -6,28 +6,26 @@
     variant="{{ $selected ? 'selected-post' : 'post' }}"
     data-testid="post-card"
     data-post-id="{{ $post->id }}"
-    role="button"
-    tabindex="0"
     x-data="{ postMenuOpen: false, deleteOpen: false, shareOpen: false, imageOpen: false, postVoteError: '', menuId: $id('post-actions-menu'), selected: {{ $selected ? 'true' : 'false' }} }"
     {{-- The card of the post open in the drawer is marked as the selection
          happens, without the list being drawn again for it. --}}
     x-on:post-selected.window="selected = $event.detail.postId === {{ $post->exists ? $post->id : 'null' }}"
     x-on:clear-selected-post.window="selected = false"
     x-bind:class="{ 'border-rg-accent shadow-rgSelected': selected, 'border-rg-border': ! selected }"
-    {{-- Said, not only shown: a screen reader moving among the cards hears which post is open. --}}
-    :aria-current="$selected ? 'true' : null"
-    x-bind:aria-current="selected ? 'true' : null"
     x-on:post-vote-error.window="if ($event.detail.postId === {{ $post->exists ? $post->id : 'null' }}) postVoteError = $event.detail.message"
     x-on:post-voted.window="if ($event.detail.postId === {{ $post->exists ? $post->id : 'null' }}) postVoteError = ''"
     x-on:keydown.escape.window="postMenuOpen = false"
     x-on:dropdown-opened.window="if ($event.detail !== menuId) postMenuOpen = false"
+    {{-- A click anywhere on the card opens the post, its title's button's
+         too — Enter or Space on that button is a click on it. The controls
+         inside keep their own clicks (.stop). The card holds links and
+         buttons, so it is no button itself: the title is the one control that
+         opens the post, which a click anywhere also gives the focus, for the
+         drawer to give it back to on closing. --}}
     wire:click="$dispatch('select-post', { postId: {{ $post->exists ? $post->id : 'null' }} })"
-    {{-- The card's own keys only: Enter or Space on a link or button inside
-         it is that control's, and opening the post as well would put the
-         drawer over whatever the control opened. --}}
-    wire:keydown.enter.self="$dispatch('select-post', { postId: {{ $post->exists ? $post->id : 'null' }} })"
-    wire:keydown.space.prevent.self="$dispatch('select-post', { postId: {{ $post->exists ? $post->id : 'null' }} })"
-    class="grid cursor-pointer grid-cols-[32px_minmax(0,1fr)] gap-3 overflow-hidden transition-colors hover:border-rg-border2 hover:bg-rg-cardHover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg"
+    x-on:click="$refs.openPost.focus({ preventScroll: true })"
+    {{-- The ring the card showed while it took the focus, now while its title's button has it. --}}
+    class="grid cursor-pointer grid-cols-[32px_minmax(0,1fr)] gap-3 overflow-hidden transition-colors hover:border-rg-border2 hover:bg-rg-cardHover has-[[data-post-card-open]:focus-visible]:ring-2 has-[[data-post-card-open]:focus-visible]:ring-rg-accent has-[[data-post-card-open]:focus-visible]:ring-offset-2 has-[[data-post-card-open]:focus-visible]:ring-offset-rg-bg"
 >
     <div data-testid="post-card-voting" class="w-8 pt-1.5" wire:click.stop wire:keydown.stop>
         @if($post->exists)
@@ -76,7 +74,18 @@
             </div>
         </div>
 
-        <h3 data-testid="post-card-title" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="mt-3 break-words text-base font-bold leading-snug text-rg-text">{{ $post->title }}</h3>
+        <h3 data-testid="post-card-title" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="mt-3 break-words text-base font-bold leading-snug text-rg-text">
+            {{-- Said, not only shown: a screen reader moving among the posts hears which one is open. --}}
+            <button
+                type="button"
+                x-ref="openPost"
+                data-post-card-open
+                data-testid="post-card-open"
+                @if ($selected) aria-current="true" @endif
+                x-bind:aria-current="selected ? 'true' : null"
+                class="w-full cursor-pointer text-start focus-visible:outline-none"
+            >{{ $post->title }}</button>
+        </h3>
 
         @if($post->truncated_description)
             <p {{ \App\Support\Locale\WrittenText::dir($post->truncated_description) }} class="mt-2 break-words text-[13px] leading-snug text-rg-muted">{{ $post->truncated_description }}</p>
@@ -226,7 +235,7 @@
                     </div>
                 </div>
 
-                <x-ui.modal title="{{ __('ui.post.delete_confirm_title') }}" state="deleteOpen" size="sm" close-on-escape>
+                <x-ui.modal title="{{ __('ui.post.delete_confirm_title') }}" :title-key="$post->id" state="deleteOpen" size="sm" close-on-escape>
                     <div class="space-y-4">
                         <p class="text-sm leading-6 text-rg-muted">{{ __('ui.post.delete_confirm_description', ['days' => \App\Support\Posts\PostRetention::days()]) }}</p>
 
@@ -246,7 +255,7 @@
             @endif
 
             @if($post->exists && $postCardSettings->featureEnabled('show_share_buttons'))
-                <x-ui.modal title="{{ __('sharing.share_this_post') }}" state="shareOpen" size="lg" close-on-escape>
+                <x-ui.modal title="{{ __('sharing.share_this_post') }}" :title-key="$post->id" state="shareOpen" size="lg" close-on-escape>
                     <x-sharing.share-buttons :post="$post" />
                 </x-ui.modal>
             @endif
@@ -259,7 +268,7 @@
                 @php
                     $fullscreenImage = $postImagePresenter->responsive($post, \App\Enums\PostImageContext::Fullscreen);
                 @endphp
-                <x-ui.modal :title="$post->title" title-dir="auto" state="imageOpen" size="fullscreen" below-header close-on-escape>
+                <x-ui.modal :title="$post->title" title-dir="auto" :title-key="$post->id" state="imageOpen" size="fullscreen" below-header close-on-escape>
                     <x-media.post-image
                         :post="$post"
                         :src="$fullscreenImage?->src"
