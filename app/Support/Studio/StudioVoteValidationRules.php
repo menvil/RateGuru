@@ -56,7 +56,8 @@ use Illuminate\Validation\ValidationException;
  * readinessErrors(): every Persona Active and able to vote, every option
  * still one to vote for — on top of everything a Draft is held to. The same
  * pass says each problem as a stable code too (readinessProblems()), which is
- * what an approval refuses the plan for.
+ * what an approval refuses the plan for, and by the vote it stands in the way
+ * of (readinessByVote()), which is what the vote editors mark.
  *
  * The same bounds hold the other way round, for the rest of the Draft: a new
  * date for the post is refused when a vote would then fall past the dates a
@@ -219,6 +220,27 @@ final class StudioVoteValidationRules
     public function readinessProblems(StudioPlan $plan): array
     {
         return array_map(fn (array $problem): StudioPlanApprovalProblem => $problem[0], $this->readiness($plan));
+    }
+
+    /**
+     * What stands in the way of casting each saved vote, by its id: the first
+     * of readinessErrors() on any of the vote's fields — what the vote
+     * editors mark the vote with. Only reads.
+     *
+     * @return array<int, string> none when the votes may be cast
+     */
+    public function readinessByVote(StudioPlan $plan): array
+    {
+        $votes = StudioVotesData::of($plan)->votes;
+        $problems = [];
+
+        foreach ($this->readinessErrors($plan) as $field => $message) {
+            if (preg_match('/^votes\.(\d+)\./', $field, $match) === 1 && ($votes[(int) $match[1]]->id ?? null) !== null) {
+                $problems[(int) $votes[(int) $match[1]]->id] ??= $message;
+            }
+        }
+
+        return $problems;
     }
 
     /**

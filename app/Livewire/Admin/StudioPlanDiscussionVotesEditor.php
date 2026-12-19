@@ -18,6 +18,7 @@ use App\Models\StudioPlan;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Support\Studio\BuildStudioDiscussionVotesData;
+use App\Support\Studio\StudioPlanRefusal;
 use App\Support\Studio\StudioVoteValidationRules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -699,7 +700,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $cap = count($active);
         $eligible = array_values(array_intersect($this->voterIds, $active));
         $voters = $this->voterMode === 'manual' ? count($eligible) : min($this->voterCount, $cap);
-        $problems = $plan !== null && ! $drafted ? $this->readiness($plan) : [];
+        $problems = $plan !== null && ! $drafted ? app(StudioVoteValidationRules::class)->readinessByVote($plan) : [];
         $wrote = [];
 
         foreach ($nodes as $node) {
@@ -1478,25 +1479,6 @@ final class StudioPlanDiscussionVotesEditor extends Component
     }
 
     /**
-     * What stands in the way of casting each saved vote, by its id.
-     *
-     * @return array<int, string>
-     */
-    private function readiness(StudioPlan $plan): array
-    {
-        $votes = StudioVotesData::of($plan)->votes;
-        $problems = [];
-
-        foreach (app(StudioVoteValidationRules::class)->readinessErrors($plan) as $field => $message) {
-            if (preg_match('/^votes\.(\d+)\./', $field, $match) === 1 && ($votes[(int) $match[1]]->id ?? null) !== null) {
-                $problems[(int) $votes[(int) $match[1]]->id] ??= $message;
-            }
-        }
-
-        return $problems;
-    }
-
-    /**
      * Votes as the summary lists them: when — after the post and after the
      * comment — who, on which comment, which way, and what keeps a saved one
      * from being cast.
@@ -1901,6 +1883,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
         return max(0, min(StudioVoteValidationRules::MOST_VOTES, $value));
     }
 
+    /** The plan to write to while this editor may write: one deleted meanwhile is refused as gone. */
     private function writablePlan(): ?StudioPlan
     {
         if (! $this->writable()) {
@@ -1910,8 +1893,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $plan = StudioPlan::query()->find($this->planId);
 
         if ($plan === null) {
-            $this->gone = true;
-            $this->toast('This draft was deleted, so its votes can’t be changed any more.');
+            $this->refuse(CannotManageStudioPlanException::becausePlanIsGone());
         }
 
         return $plan;
@@ -1922,6 +1904,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
         return $this->planId !== 0 && ! $this->gone && ! $this->closed && ! $this->conflict;
     }
 
+    /** What a refusal leaves this editor — gone, closed or in conflict — said as both vote editors say it (StudioPlanRefusal). */
     private function refuse(CannotManageStudioPlanException $exception): void
     {
         match (true) {
@@ -1931,12 +1914,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
             default => null,
         };
 
-        $this->toast(match (true) {
-            $exception->isGone() => 'This draft was deleted, so its votes can’t be changed any more.',
-            $exception->isNotDraft() => 'This plan is no longer a draft, so its votes can’t be changed here.',
-            $exception->isStale() => 'Someone changed this draft meanwhile, so nothing was saved. Reload to see their changes.',
-            default => 'You can’t manage publication plans any more, so nothing was saved.',
-        });
+        $this->toast(StudioPlanRefusal::votesMessage($exception));
     }
 
     private function admin(): User
