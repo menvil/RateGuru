@@ -56,6 +56,17 @@ A large difference on a busy server can therefore be the worker pool, not
 the distance. Comparing quiet hours with busy ones tells them apart, before
 deciding between a faster server and one closer to people (a CDN).
 
+## A page reads its data once
+
+What a page has already read, the components it draws are handed rather than
+reading it again:
+
+- **The post page and the post panel** hand their post to its vote buttons
+  (`livewire:posts.post-voting` with `:post`), for their first drawing; after
+  a vote, the buttons read the post as it is now.
+- **A profile's stats** take the total of the open tab's list (its posts, or
+  its saved posts) for that count, instead of counting the same posts again.
+
 ## The upload form and the bell on demand
 
 Every member's header carries the upload form and the notification bell. The
