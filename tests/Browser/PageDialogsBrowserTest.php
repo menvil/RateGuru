@@ -195,12 +195,12 @@ it('shows nothing of an earlier opening when the same post\'s dialogs are opened
 
     $page = visit(route('feed'))->resize(1440, 900)->assertSee('Opened twice');
     $dialogs = [
-        ['share-dialog', 'open-share', "{ postId: {$post->id} }", 'show', 'share-dialog-answer'],
-        ['post-viewer', 'open-post-viewer', "{ postId: {$post->id}, title: 'Opened twice' }", 'show', 'post-viewer-answer'],
-        ['report-dialog', 'open-report', "{ type: 'post', id: {$post->id} }", 'open', 'report-dialog-form'],
+        ['share-dialog', 'open-share', "{ postId: {$post->id} }", 'show', 'share-dialog-answer', 'share-dialog-loading'],
+        ['post-viewer', 'open-post-viewer', "{ postId: {$post->id}, title: 'Opened twice' }", 'show', 'post-viewer-answer', 'post-viewer-loading'],
+        ['report-dialog', 'open-report', "{ type: 'post', id: {$post->id} }", 'open', 'report-dialog-form', 'report-dialog-loading'],
     ];
 
-    foreach ($dialogs as [$dialog, $event, $detail, $method, $answer]) {
+    foreach ($dialogs as [$dialog, $event, $detail, $method, $answer, $loading]) {
         $shown = "document.querySelector('[data-testid=\"{$dialog}\"] [data-testid=\"{$answer}\"]')";
 
         $page->script("window.dispatchEvent(new CustomEvent('{$event}', { detail: {$detail} }))");
@@ -212,7 +212,9 @@ it('shows nothing of an earlier opening when the same post\'s dialogs are opened
         $page->script("window.dispatchEvent(new CustomEvent('{$event}', { detail: {$detail} }))");
 
         proveNothingHappensFor($page, 1, "the earlier opening's answer shown in {$dialog}");
-        expect($page->script("{$shown}.checkVisibility()"))->toBeFalse("{$dialog} showed what its earlier opening answered");
+        // Opened again — its placeholder on screen — and nothing of the earlier opening in it.
+        expect($page->script("document.querySelector('[data-testid=\"{$dialog}\"] [data-testid=\"{$loading}\"]').checkVisibility()"))->toBeTrue("{$dialog} did not open again")
+            ->and($page->script("{$shown}.checkVisibility()"))->toBeFalse("{$dialog} showed what its earlier opening answered");
         $page->keys("[data-testid=\"{$dialog}\"] [data-testid=\"modal-close\"]", 'Escape');
     }
 });
