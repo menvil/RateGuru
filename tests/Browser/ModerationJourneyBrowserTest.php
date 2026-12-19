@@ -98,10 +98,11 @@ it('publishes a held-back post when a moderator approves it in the panel, and te
 
     actingAs($author);
 
-    visit(route('feed'))
+    $page = visit(route('feed'))
         ->assertSeeIn('@post-card-title', 'Grandma’s dumplings')
-        ->assertSeeIn('@notification-unread-count', '1')
-        ->click('[data-testid="notification-bell"] > button')
+        ->assertSeeIn('@notification-unread-count', '1');
+
+    openNotificationBell($page)
         ->assertSeeIn('@notification-item', 'Your post was approved')
         ->click('[data-testid="notification-item"] a')
         ->assertPathIs(route('posts.show', $post, absolute: false))

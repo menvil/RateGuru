@@ -13,7 +13,7 @@
                 aria-label="{{ __('ui.notifications.title') }}"
                 aria-controls="notifications-dropdown"
                 :aria-expanded="open"
-                @click="$dispatch('close-header-user-menu'); open = ! open"
+                @click="$dispatch('close-header-user-menu'); open = ! open; if (open && ! $wire.listShown) $wire.showList()"
                 class="relative grid size-9 cursor-pointer place-items-center rounded-rgControl border border-rg-border bg-rg-card text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
             >
                 <x-ui.icon name="bell" class="size-4" data-testid="notification-bell-icon" />
@@ -40,6 +40,13 @@
                 </div>
 
                 <div class="max-h-80 overflow-y-auto break-words">
+                    @unless($listShown)
+                        {{-- Asked for the first time the bell is opened (NotificationBell::$listShown). --}}
+                        <div class="space-y-2 px-4 py-3" data-testid="notifications-loading">
+                            <x-ui.skeleton shape="block" height="h-10" />
+                            <x-ui.skeleton shape="block" height="h-10" />
+                        </div>
+                    @else
                     @forelse($this->notifications as $notification)
                         <div
                             data-testid="notification-item"
@@ -71,6 +78,7 @@
                             {{ __('ui.notifications.empty') }}
                         </div>
                     @endforelse
+                    @endunless
                 </div>
             </div>
         </div>
