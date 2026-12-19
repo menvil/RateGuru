@@ -133,7 +133,9 @@ final class VoteCommentAction
                 ]);
             }
 
-            $this->recalculateCommentCounters->handle($lockedComment->refresh());
+            // The comment as locked above: the vote wrote only vote rows, so it is read neither again nor
+            // locked again to be counted.
+            $this->recalculateCommentCounters->forLocked($lockedComment);
 
             if ($upvoted) {
                 app(SiteFacts::class)->upvotedComment($lockedActor, $lockedComment, CarbonImmutable::now());

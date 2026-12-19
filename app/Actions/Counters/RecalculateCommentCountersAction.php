@@ -2,14 +2,17 @@
 
 namespace App\Actions\Counters;
 
-use App\Enums\VoteType;
 use App\Models\Comment;
-use App\Models\CommentVote;
+use App\Queries\Votes\VoteTypeCountsQuery;
 use Illuminate\Support\Facades\DB;
 
 final class RecalculateCommentCountersAction
 {
+    public function __construct(private readonly VoteTypeCountsQuery $votes) {}
+
     /**
+     * The comment's counters set from its votes, under its lock.
+     *
      * @return array{upvotes:int,downvotes:int}
      */
     public function handle(Comment $comment): array
@@ -20,22 +23,26 @@ final class RecalculateCommentCountersAction
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $upvotes = CommentVote::query()
-                ->where('comment_id', $lockedComment->id)
-                ->where('type', VoteType::Up->value)
-                ->count();
-
-            $downvotes = CommentVote::query()
-                ->where('comment_id', $lockedComment->id)
-                ->where('type', VoteType::Down->value)
-                ->count();
-
-            $lockedComment->forceFill([
-                'upvotes_count' => $upvotes,
-                'downvotes_count' => $downvotes,
-            ])->save();
-
-            return ['upvotes' => $upvotes, 'downvotes' => $downvotes];
+            return $this->forLocked($lockedComment);
         });
+    }
+
+    /**
+     * The same, for a caller that already holds the comment's lock and read the comment under it, and has
+     * changed nothing on that copy: a vote writes vote rows, no column of the comment's, so the copy is the
+     * row as it stands and need not be read again, nor locked again.
+     *
+     * @return array{upvotes:int,downvotes:int}
+     */
+    public function forLocked(Comment $lockedComment): array
+    {
+        $counts = $this->votes->forComment((int) $lockedComment->getKey());
+
+        $lockedComment->forceFill([
+            'upvotes_count' => $counts['upvotes'],
+            'downvotes_count' => $counts['downvotes'],
+        ])->save();
+
+        return $counts;
     }
 }

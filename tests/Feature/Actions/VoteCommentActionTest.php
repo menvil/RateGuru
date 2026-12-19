@@ -5,8 +5,10 @@ use App\Enums\CommentStatus;
 use App\Enums\VoteType;
 use App\Exceptions\Votes\CannotVoteCommentException;
 use App\Models\Comment;
+use App\Models\CommentVote;
 use App\Models\Post;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 it('records an upvote on a comment', function () {
     $user = User::factory()->create();
@@ -115,4 +117,27 @@ it('rejects a vote made with a stale instance after the author deleted the comme
         'user_id' => $user->id,
         'comment_id' => $staleComment->id,
     ]);
+});
+
+it('reads and locks the comment once and counts its votes in one pass when a vote is cast, changed or taken back', function () {
+    $comment = Comment::factory()->for(Post::factory()->published(), 'post')->create();
+    $voter = User::factory()->create();
+    CommentVote::factory()->count(2)->for($comment)->create(['type' => VoteType::Down]);
+
+    foreach ([VoteType::Up, VoteType::Down, VoteType::Down] as $type) {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app(VoteCommentAction::class)->handle($voter, $comment, $type);
+        DB::disableQueryLog();
+
+        $sql = array_column(DB::getQueryLog(), 'query');
+        $commentReads = array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*\bfrom\W+comments\W/i', $query) === 1);
+        $voteCounts = array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*count\(\*\).*\bfrom\W+comment_votes\W/i', $query) === 1);
+
+        expect($commentReads)->toHaveCount(1)
+            ->and($voteCounts)->toHaveCount(1);
+    }
+
+    // Up, then changed to down, then the down taken back: the two it had.
+    expect($comment->fresh())->upvotes_count->toBe(0)->downvotes_count->toBe(2);
 });
