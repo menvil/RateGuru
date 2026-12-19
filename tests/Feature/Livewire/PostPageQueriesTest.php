@@ -57,4 +57,11 @@ it('asks for the post again once a vote has changed it, and for a post that is n
 
     Livewire::test(PostVoting::class, ['postId' => $draft->id, 'post' => $draft, 'variant' => 'pill'])
         ->assertViewHas('available', false);
+
+    // Nor is another post's: the buttons draw their own post's counts.
+    $own = Post::factory()->published()->create(['upvotes_count' => 4]);
+    $other = Post::factory()->published()->create(['upvotes_count' => 40]);
+
+    Livewire::test(PostVoting::class, ['postId' => $own->id, 'post' => $other, 'variant' => 'pill'])
+        ->assertViewHas('upvotes', 4);
 });
