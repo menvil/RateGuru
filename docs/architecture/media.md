@@ -1000,9 +1000,12 @@ variant, and each names the WebP it copies
 copy against that WebP's `byte_size` and keeps it only when it is smaller.
 A copy no smaller — a flat picture at an avatar's size, where the AVIF
 container alone outweighs a WebP — is not written, a copy kept before is
-removed with its file under the variant's write lock, and the asset's
-metadata lists it under `variants_not_kept` (`MediaVariantWriter::NOT_KEPT`),
-through `MediaAssetMetadata` like every other key there. A copy listed there
+removed with its file, and the asset's metadata lists it under
+`variants_not_kept` (`MediaVariantWriter::NOT_KEPT`), through
+`MediaAssetMetadata` like every other key there; a copy kept clears the mark,
+decided from the metadata as it is then. Either happens under the same locks
+as the row and the file, so a write that keeps the copy and one that does
+not never end with the row there and the mark saying otherwise. A copy listed there
 is not missing: `--missing-only` and the backfill pass it, and only
 `--force` weighs it again (clearing the mark if it is kept this time). A copy
 whose WebP does not exist yet is not made and not marked: it is weighed once
@@ -1058,9 +1061,12 @@ core on it. Scheduled every ten minutes (`routes/console.php`,
 - reads a picture again just before making its variants, not from the page
   it read minutes earlier, and passes one deleted, no longer ready, or
   withdrawn to the private disk meanwhile. `MediaVariantWriter` reads the
-  asset's disk, path and visibility again under the variant's write lock
-  for every variant it writes, so a variant lands where the asset is, not
-  where it was when the work began;
+  asset's disk, path and visibility again for every variant it writes, and
+  writes the file and the row, under the asset's files lock
+  (`MediaLifecycleService::assetFilesLock()`, the per-asset lock purge,
+  withdrawal and reinstatement take): a variant lands where the asset is,
+  and no withdrawal runs between the read and the write — one that finds
+  the lock held is tried again by its caller;
 - leaves a picture uploaded within the hour to its own upload job.
 
 It starts at minutes 3, 13, 23… on production and 8, 18, 28… on staging

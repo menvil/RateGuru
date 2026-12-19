@@ -1,16 +1,17 @@
 <?php
 
-use App\Enums\MediaResizeMode;
 use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Services\Media\GdImageVariantProcessor;
+use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaVariantPathGenerator;
 use App\Services\Media\MediaVariantSpecification;
 use App\Services\Media\MediaVariantWriter;
 use App\Services\Media\ProducedMediaFile;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -345,36 +346,45 @@ function feed960AvifCopy(): MediaVariantSpecification
     return variantSpec(MediaVariantName::PostFeed960Avif, 960, 1600, quality: 52, outputMimeType: 'image/avif', alternativeOf: MediaVariantName::PostFeed960);
 }
 
-it('keeps an AVIF copy that comes out smaller than the WebP it copies, beside it', function () {
+it('writes an AVIF variant GD encodes beside the master, as an .avif of the size asked', function () {
+    // Format and geometry only: whether a copy beats its WebP is the codecs'
+    // to say, so the weighing below is told the sizes instead.
     withGdAvifEncoder();
     $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
-    $bytes = jpegMarkerBytes(2400, 1600);
+
+    $avif = app(MediaVariantWriter::class)->write($asset, jpegMarkerBytes(2400, 1600), variantSpec(MediaVariantName::PostFeed960Avif, 960, 1600, quality: 52, outputMimeType: 'image/avif'));
+
+    expect([$avif->mime_type, $avif->extension, $avif->path])->toBe(['image/avif', 'avif', 'posts/2026/08/master/post_feed_960_avif.avif'])
+        ->and([$avif->width, $avif->height])->toBe([960, 640])
+        ->and($avif->byte_size)->toBe(strlen(Storage::disk('public')->get($avif->path)));
+});
+
+it('keeps an AVIF copy that comes out smaller than the WebP it copies, beside it', function () {
+    bindRecordingImageVariantProcessor();
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
     $writer = app(MediaVariantWriter::class);
 
-    $webp = $writer->write($asset, $bytes, variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
-    $avif = $writer->write($asset, $bytes, feed960AvifCopy());
+    $webp = $writer->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
+    $avif = $writer->write($asset, 'master', feed960AvifCopy());
 
     expect($avif)->not->toBeNull()
-        ->and([$avif->mime_type, $avif->extension, $avif->path])->toBe(['image/avif', 'avif', 'posts/2026/08/master/post_feed_960_avif.avif'])
-        ->and([$avif->width, $avif->height])->toBe([$webp->width, $webp->height])
-        ->and($avif->byte_size)->toBeLessThan($webp->byte_size);
+        ->and([$avif->mime_type, $avif->path])->toBe(['image/avif', 'posts/2026/08/master/post_feed_960_avif.avif'])
+        ->and($avif->byte_size)->toBeLessThan($webp->byte_size)
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe([]);
     Storage::disk('public')->assertExists($avif->path);
 });
 
 it('keeps no AVIF copy that comes out no smaller than its WebP, and marks it weighed', function () {
-    // Four flat colours in a 128 square: the AVIF container alone outweighs the WebP.
-    withGdAvifEncoder();
-    $asset = MediaAsset::factory()->avatar()->dimensions(128, 128)->create(['path' => 'avatars/2026/08/master.jpg']);
-    $bytes = jpegMarkerBytes(128, 128);
+    bindRecordingImageVariantProcessor(null, MediaVariantName::PostFeed960Avif);
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
     $writer = app(MediaVariantWriter::class);
 
-    $writer->write($asset, $bytes, variantSpec(MediaVariantName::Avatar128, 128, 128, MediaResizeMode::CoverSquare, outputMimeType: 'image/webp'));
-    $copy = $writer->write($asset, $bytes, variantSpec(MediaVariantName::Avatar128Avif, 128, 128, MediaResizeMode::CoverSquare, 52, 'image/avif', MediaVariantName::Avatar128));
+    $writer->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
 
-    expect($copy)->toBeNull()
-        ->and($asset->variants()->get()->map(fn (MediaVariant $variant): string => $variant->name->value)->all())->toBe(['avatar_128'])
-        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe(['avatar_128_avif']);
-    Storage::disk('public')->assertMissing('avatars/2026/08/master/avatar_128_avif.avif');
+    expect($writer->write($asset, 'master', feed960AvifCopy()))->toBeNull()
+        ->and($asset->variants()->get()->map(fn (MediaVariant $variant): string => $variant->name->value)->all())->toBe(['post_feed_960'])
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe(['post_feed_960_avif']);
+    Storage::disk('public')->assertMissing('posts/2026/08/master/post_feed_960_avif.avif');
 });
 
 it('removes a copy kept before once a regeneration makes it no smaller, and keeps the other keys of the metadata', function () {
@@ -456,4 +466,101 @@ it('still fails a WebP variant the processor cannot make', function () {
 
     expect(fn () => app(MediaVariantWriter::class)->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp')))
         ->toThrow(RuntimeException::class, 'Simulated post_feed_960 generation failure.');
+});
+
+it('lets no withdrawal run between reading where the asset is and writing its variant there', function () {
+    Storage::fake('local');
+    bindRecordingImageVariantProcessor();
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    Storage::disk('public')->put($asset->path, 'master');
+    $media = app(MediaLifecycleService::class);
+    [$asked, $withdrawn] = [false, null];
+    // A moderator's withdrawal, arriving after the writer read the asset's
+    // place and wrote the file, just before the row names it.
+    MediaVariant::saving(function () use ($media, $asset, &$asked, &$withdrawn): void {
+        if (! $asked) {
+            $asked = true;
+            $withdrawn = $media->withdraw($asset);
+        }
+    });
+
+    try {
+        $variant = app(MediaVariantWriter::class)->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
+    } finally {
+        MediaVariant::flushEventListeners();
+    }
+
+    // Held off — its job tries again — so the variant is where the asset is.
+    expect($withdrawn)->toBeFalse()
+        ->and($variant->disk)->toBe($asset->fresh()->disk);
+
+    expect($media->withdraw($asset))->toBeTrue()
+        ->and($asset->fresh()->disk)->toBe('local')
+        ->and($variant->fresh()->disk)->toBe('local');
+    Storage::disk('public')->assertMissing('posts/2026/08/master/post_feed_960.webp');
+});
+
+/**
+ * Whether the variant's write lock was held each time the asset's metadata
+ * was written during $write — a probe of the lock, let go at once if won.
+ *
+ * @return list<bool>
+ */
+function variantLockHeldWhileMarking(MediaAsset $asset, MediaVariantName $name, Closure $write): array
+{
+    $held = [];
+    $probing = false;
+
+    DB::listen(function (QueryExecuted $query) use ($asset, $name, &$held, &$probing): void {
+        $sql = strtolower($query->sql);
+
+        if ($probing || ! str_starts_with($sql, 'update') || ! str_contains($sql, 'media_assets') || ! str_contains($sql, 'metadata')) {
+            return;
+        }
+
+        $probing = true;
+        $probe = Cache::store('database')->lock("media-variant-write:{$asset->id}:{$name->value}", 5);
+        $won = $probe->get();
+
+        if ($won) {
+            $probe->release();
+        }
+
+        $held[] = ! $won;
+        $probing = false;
+    });
+
+    $write();
+
+    return $held;
+}
+
+it('marks a copy not kept, and clears the mark of one kept, while it holds the copy\'s write lock', function () {
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    bindRecordingImageVariantProcessor(null, MediaVariantName::PostFeed960Avif);
+    app(MediaVariantWriter::class)->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
+
+    $marking = variantLockHeldWhileMarking($asset, MediaVariantName::PostFeed960Avif, fn () => app(MediaVariantWriter::class)->write($asset, 'master', feed960AvifCopy()));
+    bindRecordingImageVariantProcessor();
+    $clearing = variantLockHeldWhileMarking($asset, MediaVariantName::PostFeed960Avif, fn () => app(MediaVariantWriter::class)->write($asset->fresh(), 'master', feed960AvifCopy()));
+
+    expect($marking)->toBe([true])
+        ->and($clearing)->toBe([true])
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe([]);
+});
+
+it('clears the mark of a copy it keeps though the asset it was handed was loaded before the mark', function () {
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    bindRecordingImageVariantProcessor(null, MediaVariantName::PostFeed960Avif);
+    app(MediaVariantWriter::class)->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
+    $loadedBefore = $asset->fresh();
+    // Another run weighs the copy, and does not keep it.
+    app(MediaVariantWriter::class)->write($asset, 'master', feed960AvifCopy());
+    expect(MediaVariantWriter::notKept($asset->fresh()))->toBe(['post_feed_960_avif']);
+
+    bindRecordingImageVariantProcessor();
+    $kept = app(MediaVariantWriter::class)->write($loadedBefore, 'master', feed960AvifCopy());
+
+    expect($kept)->not->toBeNull()
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe([]);
 });
