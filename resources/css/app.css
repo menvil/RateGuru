@@ -218,9 +218,11 @@ select:disabled {
      * A control drawn smaller than a finger (rg-tap) answers a tap anywhere in
      * a 40 px square around its middle: an invisible ::after, so nothing
      * around it moves. The control becomes the ::after's containing block, so
-     * rg-tap is for a control that is not itself absolute or fixed. Left and
-     * top, not the logical sides: the square is centred either way a
-     * language writes.
+     * rg-tap is for a control that is not itself absolute or fixed. One inset
+     * on all four sides, never a named one: as far out as the control falls
+     * short of 40 px, half of it each way — its height's shortfall above and
+     * below, its width's to each side — so the square is centred whichever
+     * way a language writes, and a control 40 px or more keeps its own box.
      */
     .rg-tap {
         position: relative;
@@ -229,11 +231,7 @@ select:disabled {
     .rg-tap::after {
         content: '';
         position: absolute;
-        top: 50%;
-        left: 50%;
-        width: max(100%, 2.5rem);
-        height: max(100%, 2.5rem);
-        translate: -50% -50%;
+        inset: min(0px, calc((100% - 2.5rem) / 2));
     }
 
     /*
@@ -243,7 +241,7 @@ select:disabled {
      * the chip beside it.
      */
     .rg-tap-row::after {
-        width: 100%;
+        inset-inline: 0;
     }
 
     /* A static page's Markdown (PageMarkdown): headings, lists, links and tables in the site's own colours. */
