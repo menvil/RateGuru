@@ -396,7 +396,7 @@ it('closes only its open menu on Escape, wherever the focus is, as Safari leaves
     $page->assertScript(OVERLAY_OPEN, true);
 });
 
-it('lets the report dialog opened from its menu take Escape, leaving the menu open', function () {
+it('lets the report dialog opened from its menu take Escape, leaving the panel open', function () {
     ProjectSettings::factory()->create(['feature_flags' => ['post_detail_overlay_mode' => true]]);
     $post = Post::factory()->published()->create(['title' => 'A post to report']);
     actingAs(User::factory()->create());
@@ -407,18 +407,16 @@ it('lets the report dialog opened from its menu take Escape, leaving the menu op
     $menuShown = "document.querySelector('[data-testid=\"post-detail-overlay\"] [data-testid=\"post-drawer-menu\"]').checkVisibility()";
     waitForScript($page, $menuShown);
 
+    // The page's one report dialog; the menu has done its part and closes.
     $page->click('[data-testid="post-detail-overlay"] [data-testid="post-drawer-menu"] [data-testid="report-button"]');
-    $reportShown = "document.querySelector('[data-testid=\"post-detail-overlay\"] [data-testid=\"report-modal\"]').checkVisibility()";
+    $reportShown = "document.querySelector('[data-testid=\"report-dialog\"] [data-testid=\"report-modal\"]').checkVisibility()";
     waitForScript($page, $reportShown);
+    $page->assertScript($menuShown, false);
 
+    // The dialog has the focus.
+    waitForScript($page, "!! document.activeElement?.closest('[data-testid=\"report-dialog\"]')");
     $page->keys(':focus', 'Escape');
     waitForScript($page, $reportShown, false);
-    $page->assertScript($menuShown, true);
-    $page->assertScript(OVERLAY_OPEN, true);
-
-    // The next Escape is the menu's, and the panel stays.
-    $page->keys(':focus', 'Escape');
-    waitForScript($page, $menuShown, false);
     $page->assertScript(OVERLAY_OPEN, true);
 });
 
