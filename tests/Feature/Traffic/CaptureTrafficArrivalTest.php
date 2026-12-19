@@ -521,7 +521,9 @@ it('tells Check a link the pages a paid click lands on, as it records them', fun
         // refuse it outright: not a number, or one past the range of a key.
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/abc'))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/9223372036854775808'))->toBeFalse()
-        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/0'))->toBeFalse();
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/0'))->toBeFalse()
+        // Nor is an address of a post never written: its page is not found before anything is recorded.
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/'.(Post::withTrashed()->max('id') + 1000)))->toBeFalse();
 
     // A spelling the live route takes is one a click lands on: leading zeros find the post as its own id does.
     $live = Post::factory()->published()->create();
