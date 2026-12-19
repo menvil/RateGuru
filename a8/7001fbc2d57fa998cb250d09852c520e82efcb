@@ -1,0 +1,23 @@
+app/Http/Middleware/ReadLanguagePrefix.php
+  s_4b9dc6ab6b25d3::t_3a1105a5360700 1-82
+app/Support/Locale/LanguagePrefix.php
+  s_4b9dc6ab6b25d3::t_943650ff49d372 1-212
+tests/Feature/I18n/LanguagePrefixTest.php
+  s_4b9dc6ab6b25d3::t_4b98a57b7daaf9 1-151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a87001fbc2d57fa998cb250d09852c520e82efcb",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
