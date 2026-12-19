@@ -143,7 +143,7 @@ it('shows neither the last post\'s share links nor its picture when opening anot
     $second = Post::factory()->published()->create(['title' => 'Second of two', 'published_at' => now()->subHour(), 'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::LANDSCAPE_16X9)->id]);
 
     $page = visit(route('feed'))->resize(1440, 900)->assertSee('Second of two');
-    $failNextRequest = "(() => { const send = window.fetch; window.fetch = (...args) => { window.fetch = send; return Promise.reject(new TypeError('offline')); }; })()";
+    $failNextRequest = failNextLivewireCall('show');
 
     // The first post's share links, then the second asked for while the connection is down.
     $page->click("[data-post-id=\"{$first->id}\"] [data-testid=\"post-card-share\"]");
@@ -180,7 +180,7 @@ it('offers no report form for the last post when opening the dialog for another 
     waitForScript($page, "document.querySelector('{$form}')?.checkVisibility() === true");
     $page->keys('[data-testid="report-dialog"] [data-testid="modal-close"]', 'Escape');
 
-    $page->script("(() => { const send = window.fetch; window.fetch = (...args) => { window.fetch = send; return Promise.reject(new TypeError('offline')); }; })()");
+    $page->script(failNextLivewireCall('open'));
     $page->script("window.dispatchEvent(new CustomEvent('open-report', { detail: { type: 'post', id: {$second->id} } }))");
 
     proveNothingHappensFor($page, 1, 'the first post\'s report form offered for the second');
