@@ -36,27 +36,80 @@ final class PostImagePresenter
     private const float FULLSCREEN_MASTER_INCLUDE_RATIO = 1.5;
 
     /**
-     * (max-width: 639px) is Tailwind's `sm` breakpoint, below which post
-     * cards/panels bleed edge-to-edge in this app. At/above it, each
-     * context's own measured container width applies: feed and standalone
-     * both use `mx-auto max-w-[820px]` (feed-page.blade.php,
-     * post-show.blade.php); the drawer's desktop width is
-     * `min(70vw, 1008px)` (.rg-desktop-post-detail-overlay in
-     * resources/css/app.css) less its own ~48px horizontal padding;
-     * fullscreen's modal is `sm:max-w-[min(96vw,1200px)]`
-     * (components/ui/modal.blade.php). These are measured, not copied
-     * verbatim from any illustrative example.
+     * The width each context's picture is drawn at, by media condition — the
+     * first that holds wins, the last unconditional: what the browser should
+     * pick a file for. The conditions are Tailwind's own breakpoints, `lg`
+     * (64rem) and `sm` (40rem), so the slot changes where the layout does,
+     * whatever the browser's font size. Measured on the rendered pages,
+     * because the box is whatever the layout leaves:
      *
-     * Each is the slot by media condition, the last unconditional. sizes()
-     * caps every slot at the widest file the srcset offers: with `w`
-     * descriptors a browser draws the image as wide as its slot, so a photo
-     * narrower than the slot would be stretched past its own pixels.
+     * - feed (the post card, on the feed and on a profile): from `lg` the
+     *   sidebars and gutters take 366px; from `sm` 126px; below it the
+     *   card's gutters, padding and 32px vote column 94px. The feed's column
+     *   stops at 742px and a profile's at 818px; the slot stops at the
+     *   profile's, `calc(53.25rem - 34px)` — its 56rem column less the
+     *   card's rem padding and gap and its px border and vote column — at
+     *   any font size.
+     * - standalone (the post's page): 346px, 90px and 74px off the viewport,
+     *   the column stopping at 778px.
+     * - drawer (the panel's column beside the feed, from `lg`): 60vw less
+     *   254px, stopping at 610px; below `lg` the panel covers the page, 67px
+     *   and 43px narrower than the viewport.
+     * - overlay (the panel over the page): from `lg` the `min(70vw, 1008px)`
+     *   panel less 91px; below it as the drawer.
+     * - fullscreen: the modal, `sm:max-w-[min(96vw,1200px)]`.
+     *
+     * A slot narrower than the box would shrink the picture: it is drawn
+     * `w-auto` (post-image.blade.php), at the width the slot gives it. So
+     * every slot is at least the box's width, and ResponsiveMediaBrowserTest
+     * measures each against the pages as drawn. The offsets are in px: a
+     * larger font widens the gutters and narrows the box, which only leaves
+     * the slot a little wide.
+     *
+     * Each slot is a list of widths the picture is drawn at most at: sizes()
+     * adds the widest file the srcset offers (a photo is never stretched past
+     * its own pixels) and the width the context's height cap leaves a photo
+     * of its shape (HEIGHT_CAPS), then takes the least.
      */
     private const array SIZES = [
-        'feed' => ['(max-width: 639px)' => '100vw', '' => '820px'],
-        'drawer' => ['(max-width: 1023px)' => '100vw', '' => 'min(70vw, 960px)'],
-        'standalone' => ['(max-width: 639px)' => '100vw', '' => '820px'],
-        'fullscreen' => ['(max-width: 639px)' => '100vw', '' => 'min(96vw, 1200px)'],
+        'feed' => [
+            '(min-width: 64rem)' => ['calc(100vw - 366px)', 'calc(53.25rem - 34px)'],
+            '(min-width: 40rem)' => ['calc(100vw - 126px)', 'calc(53.25rem - 34px)'],
+            '' => ['calc(100vw - 94px)'],
+        ],
+        'drawer' => [
+            '(min-width: 64rem)' => ['calc(60vw - 254px)', '610px'],
+            '(min-width: 40rem)' => ['calc(100vw - 67px)'],
+            '' => ['calc(100vw - 43px)'],
+        ],
+        'overlay' => [
+            '(min-width: 64rem)' => ['calc(70vw - 91px)', '917px'],
+            '(min-width: 40rem)' => ['calc(100vw - 67px)'],
+            '' => ['calc(100vw - 43px)'],
+        ],
+        'standalone' => [
+            '(min-width: 64rem)' => ['calc(100vw - 346px)', '778px'],
+            '(min-width: 40rem)' => ['calc(100vw - 90px)', '778px'],
+            '' => ['calc(100vw - 74px)'],
+        ],
+        'fullscreen' => [
+            '(min-width: 40rem)' => ['96vw', '1200px'],
+            '' => ['100vw'],
+        ],
+    ];
+
+    /**
+     * The height each context caps its picture at, in vh (the max-h classes
+     * of post-image.blade.php). A portrait photo reaches it before the
+     * column's width, so it is drawn narrower than the column: 75vh × 3/4
+     * wide in a 75vh feed. The fullscreen viewer's cap depends on the dialog
+     * it measures, so it has none here.
+     */
+    private const array HEIGHT_CAPS = [
+        'feed' => 75,
+        'drawer' => 70,
+        'overlay' => 70,
+        'standalone' => 75,
     ];
 
     public function __construct(
@@ -272,8 +325,10 @@ final class PostImagePresenter
             // recorded passed this test and contributed "{$masterUrl} w" — a
             // srcset entry with no descriptor, which is malformed. An unknown
             // width cannot be weighed against the detail variant, so the master
-            // simply is not offered.
-            if ($fallback !== null && $detail !== null && $asset->width !== null && $asset->width <= $detail->width * self::FULLSCREEN_MASTER_INCLUDE_RATIO) {
+            // simply is not offered — nor is one as wide as a file already
+            // offered.
+            if ($fallback !== null && $detail !== null && $asset->width !== null && $asset->width <= $detail->width * self::FULLSCREEN_MASTER_INCLUDE_RATIO
+                && ! in_array($asset->width, $srcsetEntries, true)) {
                 $srcsetEntries[$fallback] = $asset->width;
             }
         }
@@ -281,23 +336,44 @@ final class PostImagePresenter
         return new ResponsiveImage(
             src: $srcUrl,
             srcset: $srcsetEntries === [] ? null : implode(', ', array_map(fn (string $url, int $width): string => "{$url} {$width}w", array_keys($srcsetEntries), $srcsetEntries)),
-            sizes: $srcsetEntries === [] ? null : self::sizes($context, max($srcsetEntries)),
+            sizes: $srcsetEntries === [] ? null : self::sizes($context, max($srcsetEntries), ...self::shape($asset, $chosen)),
             width: $chosen->width,
             height: $chosen->height,
         );
     }
 
     /**
-     * The context's slots (SIZES), each no wider than the widest file
-     * offered: a photo is never drawn past its own pixels, however small it
-     * was uploaded, and one wider than the slot keeps the slot as it is.
+     * The photo's own width and height, or its variant's when the upload's
+     * were never recorded: a variant keeps the photo's shape, give or take a
+     * pixel of rounding.
+     *
+     * @return array{0: ?int, 1: ?int}
      */
-    private static function sizes(PostImageContext $context, int $widest): string
+    private static function shape(MediaAsset $asset, MediaVariant $variant): array
     {
+        return $asset->width !== null && $asset->height !== null
+            ? [$asset->width, $asset->height]
+            : [$variant->width, $variant->height];
+    }
+
+    /**
+     * The context's slots (SIZES), each no wider than the widest file
+     * offered — a photo is never drawn past its own pixels, however small it
+     * was uploaded — nor than its height cap lets a photo of this shape be.
+     */
+    private static function sizes(PostImageContext $context, int $widest, ?int $width, ?int $height): string
+    {
+        $limits = ["{$widest}px"];
+        $capVh = self::HEIGHT_CAPS[$context->value] ?? null;
+
+        if ($capVh !== null && $width !== null && $height !== null && $width > 0 && $height > 0) {
+            $limits[] = rtrim(rtrim(number_format($capVh * $width / $height, 2, '.', ''), '0'), '.').'vh';
+        }
+
         $slots = [];
 
         foreach (self::SIZES[$context->value] as $media => $slot) {
-            $slots[] = ltrim("{$media} min({$slot}, {$widest}px)");
+            $slots[] = ltrim("{$media} min(".implode(', ', [...$slot, ...$limits]).')');
         }
 
         return implode(', ', $slots);
@@ -414,7 +490,7 @@ final class PostImagePresenter
         $chosen = $this->firstExisting(
             $asset->variants->keyBy(fn (MediaVariant $variant): string => $variant->name->value),
             match ($context) {
-                PostImageContext::Feed, PostImageContext::Drawer => [MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920, MediaVariantName::PostFeed640],
+                PostImageContext::Feed, PostImageContext::Drawer, PostImageContext::Overlay => [MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920, MediaVariantName::PostFeed640],
                 PostImageContext::Standalone, PostImageContext::Fullscreen => [MediaVariantName::PostDetail1920, MediaVariantName::PostFeed1280, MediaVariantName::PostFeed640],
             },
         );
@@ -483,6 +559,14 @@ final class PostImagePresenter
                 continue;
             }
 
+            // Two files of one width — a small upload whose variants all keep
+            // its own size — are one candidate: a srcset with a width twice
+            // is invalid, and a browser may drop it whole. The first, the
+            // smaller variant, stands for both.
+            if (in_array($variant->width, $entries, true)) {
+                continue;
+            }
+
             $url = $this->resolver->publicUrl(new MediaLocation($variant->disk, $variant->path), $visibility);
             $entries[$url] = $variant->width;
         }
@@ -501,7 +585,7 @@ final class PostImagePresenter
     private function fallbackChain(PostImageContext $context): array
     {
         return match ($context) {
-            PostImageContext::Feed, PostImageContext::Drawer => [
+            PostImageContext::Feed, PostImageContext::Drawer, PostImageContext::Overlay => [
                 MediaVariantName::PostFeed640,
                 MediaVariantName::PostFeed1280,
                 MediaVariantName::PostDetail1920,
@@ -522,11 +606,14 @@ final class PostImagePresenter
     private function srcsetMembership(PostImageContext $context): array
     {
         return match ($context) {
-            PostImageContext::Feed, PostImageContext::Drawer => [
+            PostImageContext::Feed, PostImageContext::Drawer, PostImageContext::Overlay => [
                 MediaVariantName::PostFeed640,
                 MediaVariantName::PostFeed1280,
             ],
+            // From 640: a phone at 2x draws the post's page about 316px wide,
+            // 632 device pixels, and the 1280 was the smallest file offered.
             PostImageContext::Standalone => [
+                MediaVariantName::PostFeed640,
                 MediaVariantName::PostFeed1280,
                 MediaVariantName::PostDetail1920,
             ],

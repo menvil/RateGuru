@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\Post;
+use App\Models\User;
 use Tests\Browser\Support\ImageFixtures;
 
 afterEach(function () {
@@ -76,3 +77,124 @@ it('draws a photo smaller than its place at its own size, never stretched past i
         expect($feed['width'])->toBe(443)->and($show['width'])->toBe(443);
     }
 })->with([1440, 390]);
+
+/**
+ * The picture's drawn width against the slot `sizes` gave it, and against the
+ * width its box leaves it. A srcset picture's natural width is that slot: its
+ * file's pixels over the density the slot implies. Drawn at its natural
+ * width, a picture with too small a slot would match it, so the box is
+ * measured on its own: the content width of the nearest block around the
+ * picture that is not sized to it, narrowed by the height cap at the
+ * picture's shape.
+ *
+ * @return array{drawn: float, slot: int, box: float}
+ */
+function drawnAgainstItsSlot(mixed $page, string $selector): array
+{
+    $visible = "[...document.querySelectorAll('{$selector}')].find((img) => img.offsetParent !== null)";
+    $page->script("{$visible}?.scrollIntoView({block: 'center'})");
+
+    waitForScript($page, "(() => { const img = {$visible}; return !! (img && img.complete && img.naturalWidth > 0); })()", true, 5.0);
+
+    return $page->script(<<<JS
+        (() => {
+            const img = {$visible};
+            let block = img.parentElement;
+            // Past the button and any wrapper sized to the picture itself:
+            // an inline box, or an item of a flex or grid box.
+            const fitsItsContent = (element) => {
+                const display = getComputedStyle(element).display;
+                const around = element.parentElement ? getComputedStyle(element.parentElement).display : '';
+
+                return display === 'contents' || display.startsWith('inline') || /(^|-)(flex|grid)$/.test(around);
+            };
+            while (block && fitsItsContent(block)) {
+                block = block.parentElement;
+            }
+            const style = getComputedStyle(block);
+            let box = block.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+            const cap = parseFloat(getComputedStyle(img).maxHeight);
+            if (Number.isFinite(cap)) {
+                box = Math.min(box, cap * img.naturalWidth / img.naturalHeight);
+            }
+            return { drawn: img.getBoundingClientRect().width, slot: img.naturalWidth, box };
+        })()
+    JS);
+}
+
+it('asks for a file as wide as the picture is drawn, never narrower, in the feed, the drawer and on its page', function (int $width, int $height) {
+    $post = Post::factory()->published()->create([
+        'title' => 'Slot Fit Post',
+        'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::LANDSCAPE_16X9)->id,
+    ]);
+
+    // Settled: a picture's natural width follows a resize a frame late.
+    $page = resizeAndSettle(visit(route('feed')), $width, $height)->assertSee('Slot Fit Post');
+    $feed = drawnAgainstItsSlot($page, '[data-testid="post-card-image-open"] img');
+
+    $page->click('[data-testid="post-card-title"]')->waitForText('Slot Fit Post');
+    $drawer = drawnAgainstItsSlot($page, '[data-testid="post-drawer-image-open"] img');
+
+    $page = resizeAndSettle(visit(route('posts.show', $post)), $width, $height);
+    $show = drawnAgainstItsSlot($page, '[data-testid="post-show-hero"] img');
+
+    // Under the drawn width the picture would shrink — it is drawn at the
+    // width its slot gives it — and over it the browser fetches pixels it
+    // never shows; a scrollbar's width of slack is all a slot may have, and
+    // the card's, which stops at a profile's wider column, 76px more on the
+    // feed. The natural width is rounded down from the file's pixels over its
+    // density, so it may read a pixel short.
+    foreach (['feed' => [$feed, 24 + 76], 'drawer' => [$drawer, 24], 'page' => [$show, 24]] as $where => [$image, $slack]) {
+        expect($image['slot'])->toBeGreaterThanOrEqual((int) floor($image['drawn']) - 1, $where)
+            ->and($image['slot'] - $image['drawn'])->toBeLessThan($slack, $where)
+            // And it fills its box: a slot narrower than the box would draw it small.
+            ->and(abs($image['drawn'] - $image['box']))->toBeLessThan(2, $where);
+    }
+})->with([
+    'phone' => [390, 844],
+    'tablet' => [768, 1024],
+    'desktop' => [1440, 900],
+]);
+
+it('narrows a portrait photo\'s slot to the width its height cap leaves it in the feed', function () {
+    Post::factory()->published()->create([
+        'title' => 'Tall Slot Post',
+        'image_asset_id' => ImageFixtures::writeWithVariants(900, 1200)->id,
+    ]);
+
+    $page = resizeAndSettle(visit(route('feed')), 1440, 900)->assertSee('Tall Slot Post');
+    $feed = drawnAgainstItsSlot($page, '[data-testid="post-card-image-open"] img');
+
+    // 75vh of a 900px window is 675px tall, so a 3:4 photo is drawn about
+    // 506px wide, where the column alone would have asked for 742.
+    expect($feed['drawn'])->toBeLessThan(520)
+        ->and(abs($feed['drawn'] - $feed['box']))->toBeLessThan(2)
+        ->and($feed['slot'])->toBeGreaterThanOrEqual((int) floor($feed['drawn']) - 1)
+        ->and($feed['slot'] - $feed['drawn'])->toBeLessThan(24);
+});
+
+it('asks for a file as wide as the picture is drawn on a profile, in its card and in the panel opened over it', function (int $width, int $height) {
+    $author = User::factory()->create();
+    Post::factory()->published()->for($author)->create([
+        'title' => 'Profile Slot Post',
+        'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::LANDSCAPE_16X9)->id,
+    ]);
+
+    // A profile's column is wider than the feed's, and its panel opens over
+    // the page, wider than the one beside the feed.
+    $page = resizeAndSettle(visit(route('profile.show', $author->public_username)), $width, $height)->assertSee('Profile Slot Post');
+    $card = drawnAgainstItsSlot($page, '[data-testid="post-card-image-open"] img');
+
+    $page->click('[data-testid="post-card-title"]')->waitForText('Profile Slot Post');
+    $overlay = drawnAgainstItsSlot($page, '[data-testid="post-drawer-image-open"] img');
+
+    foreach (['card' => $card, 'overlay' => $overlay] as $where => $image) {
+        expect($image['slot'])->toBeGreaterThanOrEqual((int) floor($image['drawn']) - 1, $where)
+            ->and($image['slot'] - $image['drawn'])->toBeLessThan(24, $where)
+            ->and(abs($image['drawn'] - $image['box']))->toBeLessThan(2, $where);
+    }
+})->with([
+    'phone' => [390, 844],
+    'tablet' => [768, 1024],
+    'desktop' => [1440, 900],
+]);
