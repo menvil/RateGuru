@@ -239,6 +239,28 @@ it('never takes the focus back from a field the person is already in', function 
         ->assertScript('document.activeElement.dataset.testid', 'social-google');
 });
 
+it('leaves the focus in a field the person is typing in elsewhere on the page when a step asks for it', function () {
+    // The sign-in page itself: the dialog keeps the focus inside it (trap-focus), so only a page has a field
+    // elsewhere for the person to be typing in.
+    $page = visit(route('login'));
+    waitForScript($page, "!! document.querySelector('[data-testid=\"page-email-first\"]') && !! window.Alpine");
+
+    // A search box, say, that the person moved to while the next step was on its way; then the step asks for the
+    // focus, as it does again and again for about a second while it is drawn.
+    $focused = $page->script(<<<'JS'
+        (() => {
+            const box = Object.assign(document.createElement('input'), { type: 'search', id: 'elsewhere' });
+            document.body.append(box);
+            box.focus();
+            window.Alpine.$data(document.querySelector('[data-testid="page-email-first"]')).focus();
+
+            return document.activeElement.id;
+        })()
+    JS);
+
+    expect($focused)->toBe('elsewhere');
+});
+
 it('keeps what is typed in the field it was typed into, however fast', function () {
     $page = visit(route('feed'))->click('[data-testid="header-register-link"]');
 
