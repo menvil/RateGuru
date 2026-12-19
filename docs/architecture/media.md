@@ -872,9 +872,19 @@ is the one exception to "no storage I/O": every OG candidate is checked with
 `MediaStorage::exists()` before use, since a crawler that 404s on a stale
 `og:image` is a worse, longer-lived problem than the extra check costs. Post
 images pick a different variant set per context (feed/drawer prefer
-`post_feed_640`/`post_feed_1280`; standalone prefers `post_feed_1280`/
-`post_detail_1920`; fullscreen prefers `post_detail_1920`, adding the master
-to its `srcset` only when the master isn't drastically larger). Avatars
+`post_feed_640`/`post_feed_1280`; standalone prefers `post_feed_1280` and
+offers `post_feed_640`/`post_feed_1280`/`post_detail_1920`; fullscreen prefers
+`post_detail_1920`, adding the master to its `srcset` only when the master
+isn't drastically larger). A `srcset` never lists one width twice: variants of
+a small upload that all keep its size are one candidate. `sizes` is the width
+the picture is drawn at in that context — measured off the rendered pages,
+switching at Tailwind's own `sm`/`lg` breakpoints (`min-width` in rem), never
+less than the box, since the picture is drawn `w-auto` at its slot's width —
+capped at the widest file offered and at the width the context's height cap
+(`max-h-[75vh]`, the drawer's `70vh`) leaves a photo of its shape. The post's
+panel has two contexts: `drawer` beside the feed and `overlay` over a page (a
+profile, the saved posts, or the feed in overlay mode), which is wider;
+`ResponsiveMediaBrowserTest` compares each slot with the drawn width. Avatars
 always prefer `avatar_128`/`avatar_256`, with `sizes` always `null` (both
 candidate widths are small enough that a default `100vw` selection never
 needs a hint). Whenever an expected variant hasn't been generated yet (e.g. an

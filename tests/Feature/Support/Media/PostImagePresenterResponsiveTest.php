@@ -78,7 +78,7 @@ it('falls back through the chain to a detail variant for feed when smaller ones 
         ->and($image->sizes)->toBeNull();
 });
 
-it('prefers feed_1280 for standalone and includes feed_1280/detail_1920 in its srcset', function () {
+it('prefers feed_1280 for standalone and offers feed_640, feed_1280 and detail_1920 in its srcset', function () {
     $post = postWithVariants([
         MediaVariantName::PostFeed640->value => [640, 427],
         MediaVariantName::PostFeed1280->value => [1280, 853],
@@ -87,10 +87,10 @@ it('prefers feed_1280 for standalone and includes feed_1280/detail_1920 in its s
 
     $image = app(PostImagePresenter::class)->responsive($post, PostImageContext::Standalone);
 
+    // The 640 is there for a phone at 2x, which draws the post's page about
+    // 632 device pixels wide.
     expect($image->width)->toBe(1280)
-        ->and($image->srcset)->not->toContain('640w')
-        ->and($image->srcset)->toContain('1280w')
-        ->and($image->srcset)->toContain('1920w');
+        ->and($image->srcset)->toBe(variantUrl($post, MediaVariantName::PostFeed640).' 640w, '.variantUrl($post, MediaVariantName::PostFeed1280).' 1280w, '.variantUrl($post, MediaVariantName::PostDetail1920).' 1920w');
 });
 
 it('prefers detail_1920 for fullscreen and includes the master when it is not drastically larger', function () {
@@ -134,13 +134,20 @@ it('never offers a slot wider than the widest file, so a photo smaller than its 
 
     $post = Post::factory()->published()->create(['image_asset_id' => $asset->id])->load('imageAsset.variants');
 
-    expect(app(PostImagePresenter::class)->responsive($post, $context)->sizes)->toBe($sizes);
+    $image = app(PostImagePresenter::class)->responsive($post, $context);
+
+    // Its variants are all 443 wide: one candidate, never the same width twice.
+    expect($image->sizes)->toBe($sizes)
+        ->and(substr_count((string) $image->srcset, '443w'))->toBe(1);
 })->with([
-    'feed' => [PostImageContext::Feed, '(max-width: 639px) min(100vw, 443px), min(820px, 443px)'],
-    'drawer' => [PostImageContext::Drawer, '(max-width: 1023px) min(100vw, 443px), min(min(70vw, 960px), 443px)'],
-    'standalone' => [PostImageContext::Standalone, '(max-width: 639px) min(100vw, 443px), min(820px, 443px)'],
-    // The master, as small as the detail variant, is offered too: still 443 wide.
-    'fullscreen' => [PostImageContext::Fullscreen, '(max-width: 639px) min(100vw, 443px), min(min(96vw, 1200px), 443px)'],
+    // 72.23vh: a 75vh cap lets a 443 × 460 photo be 75 × 443 / 460 vh wide.
+    'feed' => [PostImageContext::Feed, '(min-width: 64rem) min(calc(100vw - 366px), calc(53.25rem - 34px), 443px, 72.23vh), (min-width: 40rem) min(calc(100vw - 126px), calc(53.25rem - 34px), 443px, 72.23vh), min(calc(100vw - 94px), 443px, 72.23vh)'],
+    'drawer' => [PostImageContext::Drawer, '(min-width: 64rem) min(calc(60vw - 254px), 610px, 443px, 67.41vh), (min-width: 40rem) min(calc(100vw - 67px), 443px, 67.41vh), min(calc(100vw - 43px), 443px, 67.41vh)'],
+    'overlay' => [PostImageContext::Overlay, '(min-width: 64rem) min(calc(70vw - 91px), 917px, 443px, 67.41vh), (min-width: 40rem) min(calc(100vw - 67px), 443px, 67.41vh), min(calc(100vw - 43px), 443px, 67.41vh)'],
+    'standalone' => [PostImageContext::Standalone, '(min-width: 64rem) min(calc(100vw - 346px), 778px, 443px, 72.23vh), (min-width: 40rem) min(calc(100vw - 90px), 778px, 443px, 72.23vh), min(calc(100vw - 74px), 443px, 72.23vh)'],
+    // The master, as wide as the detail variant, is not offered a second time;
+    // the viewer measures its own height, so there is no cap.
+    'fullscreen' => [PostImageContext::Fullscreen, '(min-width: 40rem) min(96vw, 1200px, 443px), min(100vw, 443px)'],
 ]);
 
 it('caps the slot at the widest file offered in the context, which leaves a photo wider than its place filling it as before', function () {
@@ -151,8 +158,9 @@ it('caps the slot at the widest file offered in the context, which leaves a phot
     ]);
     $presenter = app(PostImagePresenter::class);
 
-    expect($presenter->responsive($post, PostImageContext::Feed)->sizes)->toBe('(max-width: 639px) min(100vw, 1280px), min(820px, 1280px)')
-        ->and($presenter->responsive($post, PostImageContext::Standalone)->sizes)->toBe('(max-width: 639px) min(100vw, 1920px), min(820px, 1920px)');
+    // 3:2 landscape: a 75vh cap leaves it 112.5vh wide, which a screen this wide never reaches.
+    expect($presenter->responsive($post, PostImageContext::Feed)->sizes)->toBe('(min-width: 64rem) min(calc(100vw - 366px), calc(53.25rem - 34px), 1280px, 112.5vh), (min-width: 40rem) min(calc(100vw - 126px), calc(53.25rem - 34px), 1280px, 112.5vh), min(calc(100vw - 94px), 1280px, 112.5vh)')
+        ->and($presenter->responsive($post, PostImageContext::Standalone)->sizes)->toBe('(min-width: 64rem) min(calc(100vw - 346px), 778px, 1920px, 112.5vh), (min-width: 40rem) min(calc(100vw - 90px), 778px, 1920px, 112.5vh), min(calc(100vw - 74px), 1920px, 112.5vh)');
 
     // 700 wide: the feed's 1280 variant is the photo's own 700, so its slot is 700, not 820.
     $narrow = postWithVariants([
@@ -162,5 +170,24 @@ it('caps the slot at the widest file offered in the context, which leaves a phot
 
     expect($presenter->responsive($narrow, PostImageContext::Feed))
         ->srcset->toBe(variantUrl($narrow, MediaVariantName::PostFeed640).' 640w, '.variantUrl($narrow, MediaVariantName::PostFeed1280).' 700w')
-        ->sizes->toBe('(max-width: 639px) min(100vw, 700px), min(820px, 700px)');
+        ->sizes->toBe('(min-width: 64rem) min(calc(100vw - 366px), calc(53.25rem - 34px), 700px, 112.5vh), (min-width: 40rem) min(calc(100vw - 126px), calc(53.25rem - 34px), 700px, 112.5vh), min(calc(100vw - 94px), 700px, 112.5vh)');
+});
+
+it('narrows a portrait photo\'s slot to the width its height cap leaves it, so a desktop feed picks the file it draws', function () {
+    // 3:4 portrait: a 75vh feed draws it 56.25vh wide, about 506px on a 900px-tall
+    // window, where the column would have asked for 742px and the 1280 file.
+    $post = postWithVariants([
+        MediaVariantName::PostFeed640->value => [640, 853],
+        MediaVariantName::PostFeed1280->value => [1280, 1707],
+    ]);
+    $post->imageAsset->update(['width' => 3000, 'height' => 4000]);
+
+    expect(app(PostImagePresenter::class)->responsive($post, PostImageContext::Feed)->sizes)
+        ->toContain('(min-width: 64rem) min(calc(100vw - 366px), calc(53.25rem - 34px), 1280px, 56.25vh)');
+
+    // Without the upload's own size, its variant's shape stands in for it.
+    $post->imageAsset->update(['width' => null, 'height' => null]);
+
+    expect(app(PostImagePresenter::class)->responsive($post->fresh('imageAsset.variants'), PostImageContext::Feed)->sizes)
+        ->toContain('(min-width: 64rem) min(calc(100vw - 366px), calc(53.25rem - 34px), 1280px, 56.27vh)');
 });

@@ -74,11 +74,13 @@
             <div class="mt-4">
                 @php
                     // A video plays without its poster's file too: it still shows.
-                    $drawerImageVideo = $postImagePresenter->video($post, \App\Enums\PostImageContext::Drawer);
+                    // Over a page the panel is wider than beside the feed, so it
+                    // has its own picture slot.
+                    $drawerImageVideo = $postImagePresenter->video($post, ($asOverlay ?? false) ? \App\Enums\PostImageContext::Overlay : \App\Enums\PostImageContext::Drawer);
                 @endphp
                 @if($post->public_image_url || $drawerImageVideo)
                     @php
-                        $drawerImage = $postImagePresenter->responsive($post, \App\Enums\PostImageContext::Drawer);
+                        $drawerImage = $postImagePresenter->responsive($post, ($asOverlay ?? false) ? \App\Enums\PostImageContext::Overlay : \App\Enums\PostImageContext::Drawer);
                     @endphp
                     <x-media.post-image
                         :post="$post"

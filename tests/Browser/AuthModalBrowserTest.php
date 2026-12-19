@@ -240,8 +240,10 @@ it('never takes the focus back from a field the person is already in', function 
 });
 
 it('leaves the focus in a field the person is typing in elsewhere on the page when a step asks for it', function () {
-    $page = visit(route('feed'))->click('[data-testid="header-register-link"]');
-    waitForScript($page, 'document.activeElement.id', 'modal-email-first');
+    // The sign-in page itself: the dialog keeps the focus inside it (trap-focus), so only a page has a field
+    // elsewhere for the person to be typing in.
+    $page = visit(route('login'));
+    waitForScript($page, "!! document.querySelector('[data-testid=\"page-email-first\"]') && !! window.Alpine");
 
     // A search box, say, that the person moved to while the next step was on its way; then the step asks for the
     // focus, as it does again and again for about a second while it is drawn.
@@ -250,7 +252,7 @@ it('leaves the focus in a field the person is typing in elsewhere on the page wh
             const box = Object.assign(document.createElement('input'), { type: 'search', id: 'elsewhere' });
             document.body.append(box);
             box.focus();
-            window.Alpine.$data(document.querySelector('[data-testid="modal-email-first"]')).focus();
+            window.Alpine.$data(document.querySelector('[data-testid="page-email-first"]')).focus();
 
             return document.activeElement.id;
         })()
