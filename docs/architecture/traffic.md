@@ -637,8 +637,8 @@ blocked zones the same way, unverified like the rest of its connector.
 
 `TrafficReportQuery` reads every figure straight from the visits of a period of
 network days — the visits the tracker counts, conditional sums only, every
-value bound, every column named by `TrafficDimension`. `ReportTree` draws a level as its ten biggest groups and the
-rest; `TwoProportionTest` compares a game's two best versions on paid traffic.
+value bound, every column named by `TrafficDimension`. `TwoProportionTest` compares a game's two best
+versions on paid traffic.
 
 Sign-ups are read from the visits too (`SignupFigures`), since a purged
 unconfirmed account takes its attribution and its plays with it: signed up,

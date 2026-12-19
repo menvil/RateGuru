@@ -1,4 +1,4 @@
-// Alpine is provided by Livewire 3 — do not import it separately.
+// Alpine comes with Livewire — do not import it separately.
 import './share.js';
 import './turnstile.js';
 import './auth-modal.js';
