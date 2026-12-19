@@ -45,7 +45,7 @@ it('shows the picture of the card it was opened from, one card after another', f
     ]);
 
     $page = visit(route('feed'))->resize(1440, 900)->assertSee('Second viewed post');
-    $shown = fn (Post $post): string => "(() => { const img = document.querySelector('[data-testid=\"post-viewer\"] [data-testid=\"post-card-fullscreen-image\"]'); return !! img && img.checkVisibility() && (img.currentSrc || img.src).includes('".basename(dirname($post->imageAsset->path))."'); })()";
+    $shown = fn (Post $post): string => "(() => { const img = document.querySelector('[data-testid=\"post-viewer\"] [data-testid=\"post-card-fullscreen-image\"]'); return !! img && img.checkVisibility() && (img.currentSrc || img.src).includes('".pathinfo($post->imageAsset->path, PATHINFO_FILENAME)."'); })()";
 
     $page->click("[data-post-id=\"{$first->id}\"] [data-testid=\"post-card-image-open\"]");
     waitForScript($page, $shown($first));
@@ -136,3 +136,53 @@ it('gives the viewer\'s title a direction of its own only when it has a letter',
     // As WrittenText decides: no letter, the page's own direction.
     'no letter' => ['100% 2024!', null],
 ]);
+
+it('shows neither the last post\'s share links nor its picture when opening another fails on the way', function () {
+    ProjectSettings::factory()->create(['feature_flags' => ['show_share_buttons' => true]]);
+    $first = Post::factory()->published()->create(['title' => 'First of two', 'published_at' => now(), 'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::LANDSCAPE_16X9)->id]);
+    $second = Post::factory()->published()->create(['title' => 'Second of two', 'published_at' => now()->subHour(), 'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::LANDSCAPE_16X9)->id]);
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertSee('Second of two');
+    $failNextRequest = "(() => { const send = window.fetch; window.fetch = (...args) => { window.fetch = send; return Promise.reject(new TypeError('offline')); }; })()";
+
+    // The first post's share links, then the second asked for while the connection is down.
+    $page->click("[data-post-id=\"{$first->id}\"] [data-testid=\"post-card-share\"]");
+    waitForScript($page, "(document.querySelector('[data-testid=\"share-dialog\"] [data-testid=\"copy-link-fallback-input\"]')?.value ?? '').endsWith('/posts/{$first->id}')");
+    $page->keys('[data-testid="share-dialog"] [data-testid="modal-close"]', 'Escape');
+    $page->script($failNextRequest);
+    $page->script("window.dispatchEvent(new CustomEvent('open-share', { detail: { postId: {$second->id} } }))");
+
+    proveNothingHappensFor($page, 1, 'the first post\'s share links shown for the second');
+    expect($page->script("document.querySelector('[data-testid=\"share-dialog\"] [data-testid=\"share-dialog-answer\"]').checkVisibility()"))->toBeFalse()
+        ->and($page->script("document.querySelector('[data-testid=\"share-dialog\"] [data-testid=\"share-dialog-loading\"]').checkVisibility()"))->toBeTrue();
+
+    // The same for the picture viewer.
+    $page->keys('[data-testid="share-dialog"] [data-testid="modal-close"]', 'Escape');
+    $page->click("[data-post-id=\"{$first->id}\"] [data-testid=\"post-card-image-open\"]");
+    waitForScript($page, "document.querySelector('[data-testid=\"post-viewer\"] [data-testid=\"post-viewer-answer\"] img')?.checkVisibility() === true");
+    $page->keys('[data-testid="post-viewer"] [data-testid="modal-close"]', 'Escape');
+    $page->script($failNextRequest);
+    $page->script("window.dispatchEvent(new CustomEvent('open-post-viewer', { detail: { postId: {$second->id}, title: 'Second of two' } }))");
+
+    proveNothingHappensFor($page, 1, 'the first post\'s picture shown under the second\'s title');
+    expect($page->script("document.querySelector('[data-testid=\"post-viewer\"] [data-testid=\"post-viewer-answer\"]').checkVisibility()"))->toBeFalse();
+});
+
+it('offers no report form for the last post when opening the dialog for another fails on the way', function () {
+    $first = Post::factory()->published()->create(['title' => 'First reported', 'published_at' => now()]);
+    $second = Post::factory()->published()->create(['title' => 'Second reported', 'published_at' => now()->subHour()]);
+    actingAs(User::factory()->create());
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertSee('Second reported');
+    $form = '[data-testid="report-dialog"] [data-testid="report-dialog-form"]';
+
+    $page->script("window.dispatchEvent(new CustomEvent('open-report', { detail: { type: 'post', id: {$first->id} } }))");
+    waitForScript($page, "document.querySelector('{$form}')?.checkVisibility() === true");
+    $page->keys('[data-testid="report-dialog"] [data-testid="modal-close"]', 'Escape');
+
+    $page->script("(() => { const send = window.fetch; window.fetch = (...args) => { window.fetch = send; return Promise.reject(new TypeError('offline')); }; })()");
+    $page->script("window.dispatchEvent(new CustomEvent('open-report', { detail: { type: 'post', id: {$second->id} } }))");
+
+    proveNothingHappensFor($page, 1, 'the first post\'s report form offered for the second');
+    expect($page->script("document.querySelector('{$form}').checkVisibility()"))->toBeFalse();
+});

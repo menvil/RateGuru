@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Queries\Posts\PublishedPostDetailsQuery;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
 /**
@@ -18,19 +19,24 @@ use Livewire\Component;
  */
 final class PostShareDialog extends Component
 {
+    /** The post last asked for, as asked: what the dialog shows only once it answers for it. */
+    public ?int $requestedId = null;
+
+    /** That post, when it may be shown; null for one that is not public, or for a guest kept out. */
     public ?int $postId = null;
 
-    public function show(int $postId, PublishedPostDetailsQuery $posts): void
+    public function show(int $postId, PublishedPostDetailsQuery $posts, ProjectSettingsManager $settings): void
     {
-        $this->postId = $posts->isPublished($postId) ? $postId : null;
+        $this->requestedId = $postId;
+        // Decided before anything is said: a guest kept out, or sharing off, learns nothing of the post.
+        $this->postId = Gate::allows('read', Post::class) && $settings->featureEnabled('show_share_buttons') && $posts->isPublished($postId) ? $postId : null;
     }
 
     public function render(PublishedPostDetailsQuery $posts, ProjectSettingsManager $settings): View
     {
         // Mounted on every page, the static ones too, which a guest reaches while guests may not view the
-        // site: checked here, as the post's id is the client's to set, not only where the dialog is opened.
-        $mayRead = auth()->check() || $settings->featureEnabled('allow_guest_viewing');
-        $post = $this->postId !== null && $mayRead && $settings->featureEnabled('show_share_buttons') ? $posts->find($this->postId) : null;
+        // site: checked here too, as the post's id is the client's to set, not only where the dialog is opened.
+        $post = $this->postId !== null && Gate::allows('read', Post::class) && $settings->featureEnabled('show_share_buttons') ? $posts->find($this->postId) : null;
 
         return view('livewire.posts.post-share-dialog', ['post' => $post instanceof Post ? $post : null]);
     }

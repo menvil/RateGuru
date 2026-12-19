@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PostStatus;
 use App\Livewire\Posts\PostShareDialog;
 use App\Livewire\Posts\PostViewer;
 use App\Models\Post;
@@ -62,3 +63,39 @@ it('puts the report dialog on a member\'s pages only', function () {
     $this->actingAs(User::factory()->create())
         ->get(route('feed'))->assertOk()->assertSee('data-testid="report-dialog"', false);
 });
+
+it('draws no post that is not public, nor one hidden since, whatever id the browser sets', function (string $dialog, string $mark) {
+    $draft = Post::factory()->draft()->withImage(path: 'posts/1/draft.jpg')->create(['title' => 'A draft']);
+
+    // Set straight into the component, as a browser can: the drawing refuses it, not only show().
+    Livewire::test($dialog)
+        ->set('postId', $draft->id)
+        ->assertDontSeeHtml($mark)
+        ->assertDontSee('A draft');
+
+    $post = Post::factory()->published()->withImage(path: 'posts/1/live.jpg')->create(['title' => 'Live for now']);
+    $component = Livewire::test($dialog)->call('show', $post->id)->assertSeeHtml($mark);
+
+    $post->forceFill(['status' => PostStatus::Hidden])->save();
+
+    $component->call('show', $post->id)->assertDontSeeHtml($mark)->assertSet('postId', null);
+})->with([
+    'the share dialog' => [PostShareDialog::class, 'data-testid="share-buttons"'],
+    'the viewer' => [PostViewer::class, 'data-testid="post-card-fullscreen-image"'],
+]);
+
+it('tells a guest kept out nothing of whether a post is public', function (string $dialog) {
+    $settings = ProjectSettings::query()->findOrFail(1);
+    $settings->forceFill(['feature_flags' => [...$settings->feature_flags, 'allow_guest_viewing' => false]])->save();
+    app(ProjectSettingsManager::class)->flush();
+
+    $public = Post::factory()->published()->create();
+    $draft = Post::factory()->draft()->create();
+
+    // The same answer for both: the id asked for, and no post.
+    Livewire::test($dialog)->call('show', $public->id)->assertSet('postId', null)->assertSet('requestedId', $public->id);
+    Livewire::test($dialog)->call('show', $draft->id)->assertSet('postId', null)->assertSet('requestedId', $draft->id);
+})->with([
+    'the share dialog' => [PostShareDialog::class],
+    'the viewer' => [PostViewer::class],
+]);

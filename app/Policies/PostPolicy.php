@@ -5,6 +5,7 @@ namespace App\Policies;
 use App\Enums\PostStatus;
 use App\Models\Post;
 use App\Models\User;
+use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Votes\WaitingVoters;
 
 class PostPolicy
@@ -17,6 +18,17 @@ class PostPolicy
     public function viewAny(User $user): bool
     {
         return $user->isStaff() && $user->canAccessPrivilegedPanel();
+    }
+
+    /**
+     * Whether published posts may be read here: by a member always, by a guest
+     * while guest viewing is on. What the guest-viewing gate keeps on the
+     * routes, for what the layout draws on every page, the static ones too —
+     * the post panel, the share dialog, the picture viewer.
+     */
+    public function read(?User $user): bool
+    {
+        return $user !== null || app(ProjectSettingsManager::class)->featureEnabled('allow_guest_viewing');
     }
 
     public function create(User $user): bool

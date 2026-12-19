@@ -10,10 +10,12 @@
 --}}
 <div
     class="leading-none"
-    x-data="{ reportOpen: {{ $variant === 'inline' ? 'true' : 'false' }} }"
+    x-data="{ reportOpen: {{ $variant === 'inline' ? 'true' : 'false' }}, requested: null }"
     @if($variant === 'dialog')
         {{-- The page's one report dialog: shown at once, its form made fresh for what is reported. --}}
-        x-on:open-report.window="reportOpen = true; $wire.open($event.detail.type, $event.detail.id)"
+        {{-- What was asked to be reported (requested), against what the server opened the form for: until they
+             agree — the request on its way, or failed — no form shows, so nothing is sent about the last one. --}}
+        x-on:open-report.window="reportOpen = true; requested = $event.detail.type + ':' + $event.detail.id; $wire.open($event.detail.type, $event.detail.id)"
         data-testid="report-dialog"
     @endif
 >
@@ -41,11 +43,11 @@
         <x-ui.modal title="{{ __('ui.report.modal_title') }}" state="reportOpen" close-on-escape :trap-focus="$variant === 'dialog'" :autofocus="$variant === 'dialog'" data-testid="report-modal">
             @if($variant === 'dialog')
                 {{-- While it opens for what is reported, nothing of the last report shows: not its thanks, not its reason. --}}
-                <div wire:loading.block wire:target="open" class="space-y-3" data-testid="report-dialog-loading">
+                <div x-show="requested !== $wire.reportableType + ':' + $wire.reportableId" class="space-y-3" data-testid="report-dialog-loading">
                     <x-ui.skeleton shape="block" height="h-10" />
                     <x-ui.skeleton shape="block" height="h-24" />
                 </div>
-                <div wire:loading.remove wire:target="open">
+                <div x-show="requested === $wire.reportableType + ':' + $wire.reportableId" @if($reportableType === '') style="display: none" @endif data-testid="report-dialog-form">
                     @include('livewire.reports._report-modal-content')
                 </div>
             @else

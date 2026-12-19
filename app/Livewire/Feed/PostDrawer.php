@@ -11,6 +11,7 @@ use App\Queries\Posts\PublishedPostDetailsQuery;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -132,7 +133,7 @@ final class PostDrawer extends Component
         // The layout draws this panel on every page, the static ones too, which
         // the guest-viewing gate does not cover: with guest viewing off, it shows
         // a guest no post, whatever was selected into it.
-        $mayRead = auth()->check() || app(ProjectSettingsManager::class)->featureEnabled('allow_guest_viewing');
+        $mayRead = Gate::allows('read', Post::class);
 
         if ($this->postId !== null && $mayRead) {
             $post = $publishedPostDetails->find($this->postId);
