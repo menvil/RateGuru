@@ -141,12 +141,13 @@ it('reads each post once, under its lock, whatever the chunk boundaries', functi
         array_column(DB::getQueryLog(), 'query'),
         fn (string $query): bool => preg_match('/^select\b.*\bfrom\W+posts\W/i', $query) === 1 && ! str_contains(strtolower($query), 'count('),
     ));
-    $locked = array_filter($postReads, fn (string $query): bool => str_contains(strtolower($query), 'for update'));
-    $chunks = array_filter($postReads, fn (string $query): bool => ! str_contains(strtolower($query), 'for update'));
+    // The chunks read only ids; every other read of a post is a post's whole row, read under its lock.
+    $chunks = array_filter($postReads, fn (string $query): bool => preg_match('/^select\W+(\w+\W+)?id\W+from/i', $query) === 1);
+    $locked = array_diff_key($postReads, $chunks);
 
-    // One locked read a post, its score saved from it; the chunks read only ids.
+    // One locked read a post, its score saved from it; SQLite takes no row lock, so says none.
     expect($locked)->toHaveCount($posts)
         ->and(count($chunks))->toBeLessThanOrEqual(intdiv($posts, 2) + 1)
-        ->and(array_filter($chunks, fn (string $query): bool => ! preg_match('/^select\W+(\w+\W+)?id\W+from/i', $query)))->toBe([])
+        ->and(array_filter($locked, fn (string $query): bool => ! str_contains(strtolower($query), 'for update')))->toBe(DB::getDriverName() === 'sqlite' ? $locked : [])
         ->and(Post::query()->where('hot_score', '>', 0)->count())->toBe($posts);
 })->with(['an odd number' => [5], 'a whole number of chunks' => [4]]);
