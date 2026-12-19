@@ -65,14 +65,6 @@ final class PostShow extends Component
         return $this->publishedPostDetails->findOrFail($this->postId);
     }
 
-    #[On('post-voted')]
-    public function refreshAfterVote(): void
-    {
-        // Triggers a re-render so the score summary panel reflects fresh counters.
-        // Rating vote results update in place via the nested rating-voting
-        // components, so no page re-render is needed for them.
-    }
-
     public function deletePost(FeedPostDeletionService $feedPostDeletionService): void
     {
         $this->deleteError = null;

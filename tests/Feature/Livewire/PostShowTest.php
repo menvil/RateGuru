@@ -8,6 +8,7 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\User;
+use Livewire\Attributes\On;
 use Livewire\Livewire;
 
 it('can render post show component for published post', function () {
@@ -95,16 +96,6 @@ it('has post show comment scroll action', function () {
         ->assertSee('scrollToComments');
 });
 
-it('refreshes the score panel on post votes but not on rating votes', function () {
-    // post-voted updates the score summary; rating results update in place via
-    // the nested rating-voting components, so the page must not listen for them.
-    $component = file_get_contents(app_path('Livewire/Posts/PostShow.php'));
-
-    expect($component)
-        ->toContain("#[On('post-voted')]")
-        ->not->toContain("#[On('rating-voted')]");
-});
-
 it('renders save button on post show page when feature is enabled', function () {
     ProjectSettings::factory()->create(['feature_flags' => ['show_saved_posts' => true]]);
 
@@ -157,4 +148,13 @@ it('does not delete another users post from the post show page delete event', fu
         ->assertNoRedirect();
 
     expect(Post::query()->find($post->id))->not->toBeNull();
+});
+
+it('leaves the post page as it is when its post is voted on: the vote buttons draw their own counts', function () {
+    // A vote redrew the whole page, and every component in it, for a panel that is no longer there.
+    $events = collect((new ReflectionClass(PostShow::class))->getMethods())
+        ->flatMap(fn (ReflectionMethod $method): array => array_map(fn (ReflectionAttribute $on): mixed => $on->getArguments()[0] ?? null, $method->getAttributes(On::class)));
+
+    // Nor rating votes: their results update in place in the nested rating components.
+    expect($events)->not->toContain('post-voted')->not->toContain('rating-voted');
 });

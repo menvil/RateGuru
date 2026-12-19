@@ -171,7 +171,17 @@ class FeedPage extends Component
     #[On('clear-selected-post')]
     public function clearSelectedPost(): void
     {
+        // Nothing of this page changes when no post was selected, or when the post opens over the page
+        // (post_detail_overlay_mode) rather than in a column of it: drawing the page again would draw the
+        // feed again, and fetch its pictures, for a panel closing elsewhere.
+        $drawsTheColumn = $this->selectedPostId !== null
+            && ! app(ProjectSettingsManager::class)->current()->featureFlag('post_detail_overlay_mode', false);
+
         $this->selectedPostId = null;
+
+        if (! $drawsTheColumn) {
+            $this->skipRender();
+        }
     }
 
     #[On('delete-post')]
