@@ -126,7 +126,7 @@ final class MediaVariantWriter
             return null;
         }
 
-        $variant = $this->persist(
+        return $this->persist(
             $asset,
             $specification->name,
             $generated->extension,
@@ -138,16 +138,12 @@ final class MediaVariantWriter
                 'width' => $generated->width,
                 'height' => $generated->height,
             ],
+            // Kept now, perhaps after a run that did not keep it: the mark
+            // goes in the same critical section as the row, decided from the
+            // metadata as it is then — another run may have marked it since
+            // this asset was loaded. A copy never marked writes nothing.
+            $copied === null ? null : fn () => MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): ?array => self::withNotKept($metadata, $specification->name, false)),
         );
-
-        // Kept now, perhaps after a regeneration that did not keep it before.
-        // The marker is only bookkeeping: read from the asset as loaded, and
-        // cleared under the row lock only when it lists this copy.
-        if ($copied !== null && in_array($specification->name->value, self::notKept($asset), true)) {
-            MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): ?array => self::withNotKept($metadata, $specification->name, false));
-        }
-
-        return $variant;
     }
 
     /**
@@ -196,75 +192,96 @@ final class MediaVariantWriter
      * or put it back (MediaLifecycleService). A variant written where the
      * asset used to be would sit on the wrong disk: public while the picture
      * is withdrawn, or named by a row the page cannot serve once it is back.
+     * The read, the file and the row happen under the asset's files lock
+     * (MediaLifecycleService::assetFilesLock()), which a withdrawal or a
+     * reinstatement takes too: neither can move the asset between them.
      *
      * @param  Closure(MediaLocation, MediaVisibility): void  $store
      * @param  array<string, mixed>  $attributes
+     * @param  (Closure(): mixed)|null  $whileHeld  run once the row is written, before either lock is let go
      */
-    private function persist(MediaAsset $asset, MediaVariantName $name, string $extension, Closure $store, array $attributes): MediaVariant
+    private function persist(MediaAsset $asset, MediaVariantName $name, string $extension, Closure $store, array $attributes, ?Closure $whileHeld = null): MediaVariant
     {
-        $lock = $this->variantWriteLock($asset, $name);
+        return $this->underLocks($asset, $name, function () use ($asset, $name, $extension, $store, $attributes, $whileHeld): MediaVariant {
+            $current = MediaAsset::withTrashed()->select(['id', 'disk', 'path', 'visibility'])->findOrFail($asset->id);
+            $path = $this->pathGenerator->generate($current, $name, $extension);
+            $location = new MediaLocation($current->disk, $path);
 
-        return $lock->block(
-            (int) config('media.variant_lock.wait_seconds'),
-            function () use ($asset, $name, $extension, $store, $attributes): MediaVariant {
-                $current = MediaAsset::withTrashed()->select(['id', 'disk', 'path', 'visibility'])->findOrFail($asset->id);
-                $path = $this->pathGenerator->generate($current, $name, $extension);
-                $location = new MediaLocation($current->disk, $path);
+            $previous = MediaVariant::query()
+                ->where('media_asset_id', $asset->id)
+                ->where('name', $name)
+                ->first();
+            $moved = $previous !== null && ($previous->disk !== $current->disk || $previous->path !== $path);
 
-                $previous = MediaVariant::query()
-                    ->where('media_asset_id', $asset->id)
-                    ->where('name', $name)
-                    ->first();
-                $moved = $previous !== null && ($previous->disk !== $current->disk || $previous->path !== $path);
+            $store($location, $current->visibility);
 
-                $store($location, $current->visibility);
-
-                try {
-                    $variant = MediaVariant::query()->updateOrCreate(
-                        ['media_asset_id' => $asset->id, 'name' => $name],
-                        ['disk' => $current->disk, 'path' => $path, ...$attributes],
-                    );
-                } catch (Throwable $exception) {
-                    if ($previous === null || $moved) {
-                        $this->deleteQuietly($location);
-                    }
-
-                    throw $exception;
+            try {
+                $variant = MediaVariant::query()->updateOrCreate(
+                    ['media_asset_id' => $asset->id, 'name' => $name],
+                    ['disk' => $current->disk, 'path' => $path, ...$attributes],
+                );
+            } catch (Throwable $exception) {
+                if ($previous === null || $moved) {
+                    $this->deleteQuietly($location);
                 }
 
-                if ($moved) {
-                    $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path));
-                }
+                throw $exception;
+            }
 
-                return $variant;
-            },
-        );
+            if ($moved) {
+                $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path));
+            }
+
+            if ($whileHeld !== null) {
+                $whileHeld();
+            }
+
+            return $variant;
+        });
     }
 
     /**
-     * A lighter copy not kept: the row and file of one kept before go, under
-     * the lock a write of it takes, and the asset records it as weighed.
+     * A lighter copy not kept: the row and file of one kept before go, and
+     * the asset records it as weighed, all under the locks a write of it
+     * takes — so a write that keeps it, before or after, never ends with the
+     * row there and the mark saying otherwise.
      */
     private function discard(MediaAsset $asset, MediaVariantName $name): void
     {
-        $this->variantWriteLock($asset, $name)->block(
-            (int) config('media.variant_lock.wait_seconds'),
-            function () use ($asset, $name): void {
-                $previous = MediaVariant::query()
-                    ->where('media_asset_id', $asset->id)
-                    ->where('name', $name)
-                    ->first();
+        $this->underLocks($asset, $name, function () use ($asset, $name): void {
+            $previous = MediaVariant::query()
+                ->where('media_asset_id', $asset->id)
+                ->where('name', $name)
+                ->first();
 
-                if ($previous === null) {
-                    return;
-                }
-
+            if ($previous !== null) {
                 $previous->delete();
                 $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path));
-            },
-        );
+            }
 
-        MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): ?array => self::withNotKept($metadata, $name, true));
+            MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): ?array => self::withNotKept($metadata, $name, true));
+        });
+    }
+
+    /**
+     * Runs $work holding the variant's write lock, then the asset's files
+     * lock, both waited for up to config('media.variant_lock.wait_seconds').
+     * Always in that order, and nothing takes them the other way round: a
+     * withdrawal or a purge takes the files lock alone.
+     *
+     * @template TResult
+     *
+     * @param  Closure(): TResult  $work
+     * @return TResult
+     */
+    private function underLocks(MediaAsset $asset, MediaVariantName $name, Closure $work): mixed
+    {
+        $wait = (int) config('media.variant_lock.wait_seconds');
+
+        return $this->variantWriteLock($asset, $name)->block(
+            $wait,
+            fn (): mixed => MediaLifecycleService::assetFilesLock((int) $asset->id)->block($wait, $work),
+        );
     }
 
     /**

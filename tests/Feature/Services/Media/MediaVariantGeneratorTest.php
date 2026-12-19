@@ -172,7 +172,10 @@ it('makes a 960 WebP variant between the 640 and the 1280, capped at the feed si
     Storage::disk('public')->assertExists($feed->path);
 });
 
-it('makes an AVIF copy of each display variant where GD writes AVIF, each smaller than its WebP and as large', function () {
+it('weighs an AVIF copy of each display variant where GD writes AVIF, and keeps each one as an AVIF as large as its WebP', function () {
+    // Which copies beat their WebP is the codecs' to say, and differs between
+    // builds: this checks that each was made and weighed, and what one kept
+    // looks like. The weighing itself is told the sizes (MediaVariantWriterTest).
     withGdAvifEncoder();
     $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
     storeMasterBytesFor($asset, jpegMarkerBytes(2400, 1600));
@@ -180,26 +183,24 @@ it('makes an AVIF copy of each display variant where GD writes AVIF, each smalle
     app(MediaVariantGenerator::class)->generateAll($asset);
 
     $variants = $asset->variants()->get()->keyBy(fn (MediaVariant $variant): string => $variant->name->value);
-
-    expect($variants->keys()->sort()->values()->all())->toBe([
-        'open_graph',
-        'post_detail_1920', 'post_detail_1920_avif',
-        'post_feed_1280', 'post_feed_1280_avif',
-        'post_feed_640', 'post_feed_640_avif',
-        'post_feed_960', 'post_feed_960_avif',
-    ]);
+    $notKept = MediaVariantWriter::notKept($asset->fresh());
 
     foreach (['post_feed_640', 'post_feed_960', 'post_feed_1280', 'post_detail_1920'] as $name) {
-        $copy = $variants["{$name}_avif"];
+        $copy = $variants->get("{$name}_avif");
 
-        expect($copy->mime_type)->toBe('image/avif')
-            ->and([$copy->width, $copy->height])->toBe([$variants[$name]->width, $variants[$name]->height])
-            ->and($copy->byte_size)->toBeLessThan($variants[$name]->byte_size);
-        Storage::disk('public')->assertExists($copy->path);
+        expect($copy !== null || in_array("{$name}_avif", $notKept, true))->toBeTrue("{$name}_avif was not weighed");
+
+        if ($copy !== null) {
+            expect([$copy->mime_type, $copy->extension])->toBe(['image/avif', 'avif'])
+                ->and([$copy->width, $copy->height])->toBe([$variants[$name]->width, $variants[$name]->height]);
+            Storage::disk('public')->assertExists($copy->path);
+        }
     }
 
     // The share card stays a JPEG and has no copy.
-    expect($variants['open_graph']->mime_type)->toBe('image/jpeg');
+    expect($variants['open_graph']->mime_type)->toBe('image/jpeg')
+        ->and($variants->keys()->filter(fn (string $name): bool => str_starts_with($name, 'open_graph_'))->all())->toBe([])
+        ->and(app(MediaVariantGenerator::class)->missing($asset->fresh()->load('variants')))->toBe([]);
 });
 
 it('makes no AVIF copy where GD cannot write AVIF, and counts none as missing', function () {

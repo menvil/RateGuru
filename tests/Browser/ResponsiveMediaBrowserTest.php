@@ -17,9 +17,11 @@ afterEach(function () {
 
 it('serves the AVIF copy to a browser that reads AVIF, from a picture that adds no box of its own', function () {
     withGdAvifEncoder();
+    // Textured like a photo, so its AVIF copies come out well under their
+    // WebP whatever the codecs' build: a flat picture's margin is thin.
     $post = Post::factory()->published()->create([
         'title' => 'AVIF Feed Post',
-        'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::LANDSCAPE_16X9)->id,
+        'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::LANDSCAPE_16X9, textured: true)->id,
     ]);
 
     $page = resizeAndSettle(visit(route('feed')), 1440, 900)->assertSee('AVIF Feed Post');
