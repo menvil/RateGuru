@@ -1,0 +1,138 @@
+tests/Feature/Console/GenerateMediaVariantsCommandTest.php
+  s_4b9dc6ab6b25d3::t_28d7b31ceac19e 18,26,36,46,69,90,127,144
+  s_4b9dc6ab6b25d3::t_94f746333e9777 78
+  s_4b9dc6ab6b25d3::t_f4d606cb9dfbe3 146-193
+app/Support/Media/ResponsiveImage.php
+  s_4b9dc6ab6b25d3::t_10aaa60b1eb719 9-12,30
+app/Services/Media/GdImageVariantProcessor.php
+  s_4b9dc6ab6b25d3::t_ff9659f4160701 23,30-32,37,139,200-202
+  s_4b9dc6ab6b25d3::t_5c9ec8d1722218 24-29
+tests/TestCase.php
+  s_4b9dc6ab6b25d3::t_ad4630ac5e85a9 5,105-109
+tests/Feature/Support/Media/AvatarUrlResolverResponsiveTest.php
+  s_4b9dc6ab6b25d3::t_f21a4ec8502883 87-117
+app/Enums/MediaVariantName.php
+  s_4b9dc6ab6b25d3::t_64534d5fcec254 8-11,24-50
+resources/views/livewire/engagement/engagement-moment.blade.php
+  s_4b9dc6ab6b25d3::t_4cde8696ab7410 31
+resources/views/components/media/picture.blade.php
+  s_4b9dc6ab6b25d3::t_7027fd2f1ea80b 7-8
+  s_4b9dc6ab6b25d3::t_b42888bd987560 16
+  s_4b9dc6ab6b25d3::t_bd83d0be4bea39 1-6,9-15,17-19
+tests/Browser/ImageViewerLayoutBrowserTest.php
+  s_4b9dc6ab6b25d3::t_79e1df9af9cf22 155-171
+routes/console.php
+  s_4b9dc6ab6b25d3::t_7d0263ca6d4280 28-36
+resources/views/components/comments/comment-item.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 26,29
+app/Services/Media/MediaVariantSpecificationRegistry.php
+  s_4b9dc6ab6b25d3::t_8bb051b9cd65f1 18-22,28,34-36,39-40,46,49-50,64-97
+  s_4b9dc6ab6b25d3::t_5c9ec8d1722218 29-33
+resources/views/livewire/engagement/medal-page.blade.php
+  s_4b9dc6ab6b25d3::t_4cde8696ab7410 8,29
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 49
+resources/views/components/profile/header.blade.php
+  s_4b9dc6ab6b25d3::t_0e6703d9486ac0 9
+database/factories/MediaVariantFactory.php
+  s_4b9dc6ab6b25d3::t_5c726df0e38778 10,54-58,90-93,96,98
+docs/architecture/media.md
+  s_4b9dc6ab6b25d3::t_46403b0f90502e 468-470,759-764,877-883,903,944-946,967-1053
+resources/views/components/feed/post-card.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 54,57,104,268
+tests/Browser/Support/ImageFixtures.php
+  s_4b9dc6ab6b25d3::t_a0e348a81e5def 109-114,116,126-135,145,165-166,168,170
+resources/views/livewire/feed/feed-page.blade.php
+  s_4b9dc6ab6b25d3::t_0e6703d9486ac0 119
+tests/Unit/Services/Media/MediaVariantSpecificationRegistryTest.php
+  s_4b9dc6ab6b25d3::t_f3e61cdaad3ba2 6,10-17,19-22,28,34,42-43,47-56,60,79,94-133,135-136
+tests/Feature/Services/Media/MediaVariantWriterTest.php
+  s_4b9dc6ab6b25d3::t_04e0945be8b4ce 409
+  s_4b9dc6ab6b25d3::t_edf6dfc269187e 3,10,341,363,365-366,369-370,373-375
+  s_4b9dc6ab6b25d3::t_89ae3f5654403b 339-340,342-362,364,367-368,371-372,376-408,410-420
+app/Services/Media/MediaVariantGenerator.php
+  s_4b9dc6ab6b25d3::t_875eba57200f3d 28-31,45-47,51-92,94,101,125
+  s_4b9dc6ab6b25d3::t_0c1e1818fe51ee 118
+resources/views/livewire/profile/profile-page.blade.php
+  s_4b9dc6ab6b25d3::t_0e6703d9486ac0 15
+  s_4b9dc6ab6b25d3::t_4cde8696ab7410 249
+resources/views/livewire/feed/post-drawer-content.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 25,28,89,212
+tests/Feature/Services/Media/MediaVariantGeneratorTest.php
+  s_4b9dc6ab6b25d3::t_28d7b31ceac19e 148,341,366,372,387,437,440
+  s_4b9dc6ab6b25d3::t_92570548c3d7eb 7,156-248
+app/Console/Commands/GenerateMediaVariantsCommand.php
+  s_4b9dc6ab6b25d3::t_c2c5e4d014cbbb 47-49
+  s_4b9dc6ab6b25d3::t_0c1e1818fe51ee 9,22-23,28,30,50-52,71,81,171-173,175,177
+tests/Feature/Services/Media/GdImageVariantProcessorTest.php
+  s_4b9dc6ab6b25d3::t_c426e74219620c 178-201
+app/Services/Media/MediaVariantSpecification.php
+  s_4b9dc6ab6b25d3::t_0c7f6471b5784f 22-25
+tests/Feature/Jobs/GenerateMediaVariantsJobTest.php
+  s_4b9dc6ab6b25d3::t_28d7b31ceac19e 50,106
+app/Console/Commands/MediaBackfillVariantsCommand.php
+  s_4b9dc6ab6b25d3::t_47f7b1862525e4 1-117
+tests/Browser/ResponsiveMediaBrowserTest.php
+  s_4b9dc6ab6b25d3::t_b564289c92f85c 3,8-13,18-89
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_9f8140195523a6 143
+  s_4b9dc6ab6b25d3::t_9c1f5cd82fef01 1394,1396
+  s_4b9dc6ab6b25d3::t_a0e348a81e5def 1487,1489-1500,1504-1505
+  s_4b9dc6ab6b25d3::t_ad4630ac5e85a9 1416-1420,1433-1437,1446,1461,1463,1470-1486,1488,1501-1503
+  s_4b9dc6ab6b25d3::t_aef79b7b58da3b 1509-1536
+app/Services/Media/MediaVariantWriter.php
+  s_4b9dc6ab6b25d3::t_3497674031cb7e 8,57-64,68-70,80,82,84-96,99-105,118-138,176,211-262,270,278
+app/Support/Engagement/SiteMedals.php
+  s_4b9dc6ab6b25d3::t_63d94950a292f8 47,68
+app/Models/User.php
+  s_4b9dc6ab6b25d3::t_63d94950a292f8 560-568
+resources/views/engagement/medal-art.blade.php
+  s_4b9dc6ab6b25d3::t_4cde8696ab7410 4-7,10
+  s_4b9dc6ab6b25d3::t_7027fd2f1ea80b 18-20
+tests/Feature/Support/Media/PostImagePresenterResponsiveTest.php
+  s_4b9dc6ab6b25d3::t_f21a4ec8502883 50-158
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_0e6703d9486ac0 174
+resources/views/livewire/account/guru-journey-page.blade.php
+  s_4b9dc6ab6b25d3::t_4cde8696ab7410 261
+app/Services/Media/AvifEncoding.php
+  s_4b9dc6ab6b25d3::t_a0ec1d8a13ff8a 1-23
+app/Support/Media/MedalArtPresenter.php
+  s_4b9dc6ab6b25d3::t_63d94950a292f8 31,37-65
+resources/views/components/ui/avatar.blade.php
+  s_4b9dc6ab6b25d3::t_7027fd2f1ea80b 4-5,49-56
+tests/Feature/Media/AvifPictureMarkupTest.php
+  s_4b9dc6ab6b25d3::t_fc371fc9a9ef2b 1-147,157-159
+  s_4b9dc6ab6b25d3::t_a70486423f1826 148-156
+resources/views/components/media/post-image.blade.php
+  s_4b9dc6ab6b25d3::t_7027fd2f1ea80b 5-7,153-170,184
+app/Support/Media/PostImagePresenter.php
+  s_4b9dc6ab6b25d3::t_1bd4e64d32cbb5 363-364
+  s_4b9dc6ab6b25d3::t_10aaa60b1eb719 170,181,318-319,339,343-345,349-362,365-383,584-587,591,593,595-596,601,605-620,622-623,642,662-664,667,674
+app/Support/Media/AvatarUrlResolver.php
+  s_4b9dc6ab6b25d3::t_e5b6f17b7f87f7 94-103,105-106
+  s_4b9dc6ab6b25d3::t_9689fa47c098cb 6,90,92-93,111,115,118-131
+resources/views/livewire/posts/post-show.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 59,62,116,259
+tests/Feature/Seeders/DemoFillSeederTest.php
+  s_4b9dc6ab6b25d3::t_44d97b48d01c93 176-179,181
+tests/Feature/Console/MediaBackfillVariantsCommandTest.php
+  s_4b9dc6ab6b25d3::t_bbbf2abd7b92b0 1-140
+resources/views/livewire/engagement/board-page.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 30
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c48aa4ce58b0922f9c4a696a49aaf461e91eca48",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
