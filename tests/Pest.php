@@ -9269,6 +9269,8 @@ function dateRangeDayButton(mixed $page, string $calendar, CarbonImmutable $day)
         }
 
         $earlier = $page->script("Math.min(...[...document.querySelectorAll('{$calendar} [data-day]')].map((day) => Number(day.dataset.day))) > {$stamp}");
+        // Traced: the month paging is a suspect in a calendar test that has hung the CI Browser suite now and then.
+        traceBrowserTest('date range: '.($earlier ? 'previous' : 'next').' month, looking for '.$day->toDateString());
         $page->click("{$calendar} [aria-label=\"".($earlier ? 'Previous month' : 'Next month').'"]:visible');
     }
 

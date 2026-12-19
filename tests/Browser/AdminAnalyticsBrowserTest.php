@@ -197,6 +197,8 @@ it('changes the period, the device and the source, with the chip and a source ro
 });
 
 it('picks a custom range in the period picker’s own calendar with two clicks, no longer than Analytics reads at a time', function () {
+    // This test has hung the CI Browser suite now and then, a step waiting on the browser with no timeout of its
+    // own; it never hangs locally. Each step is traced, so the watchdog's last trace line names the one it hung in.
     $today = CarbonImmutable::now('UTC')->startOfDay();
     $page = visitAnalytics('/admin/analytics');
     $panel = '#rg-admin-analytics-period-panel';
@@ -204,14 +206,18 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
     $first = $today->subDays(25);
     $last = $today->subDays(10);
 
+    traceBrowserTest('calendar step 1: click');
     $page->click('#rg-admin-analytics-period');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display !== 'none'");
 
     // A start, then an end: the range is taken at once — the address, the trigger, the top bar and the figures follow, and the panel closes.
+    traceBrowserTest('calendar step 2: click');
     $page->click(dateRangeDayButton($page, $panel, $first));
     waitForScript($page, $status, 'From '.$first->format('d M Y').' · pick the end date');
+    traceBrowserTest('calendar step 3: hover');
     $page->hover(dateRangeDayButton($page, $panel, $last));
     waitForScript($page, "document.querySelector('".dateRangeDayButton($page, $panel, $first->addDay())."').classList.contains('rg-admin-date-range__day--between')");
+    traceBrowserTest('calendar step 4: click');
     $page->click(dateRangeDayButton($page, $panel, $last));
     waitForScript($page, "document.querySelector('.rg-admin-analytics__kpi-value')?.textContent.trim()", '1', 10.0);
     expect(analyticsScreen($page))->toMatchArray(['search' => '?period=30d&from='.$first->toDateString().'&to='.$last->toDateString(), 'range' => $first->format($first->year === $last->year ? 'd M' : 'd M Y').' — '.$last->format('d M Y')])
@@ -219,9 +225,11 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
         ->and($page->script("getComputedStyle(document.querySelector('{$panel}')).display"))->toBe('none');
 
     // From a start months back, the 93rd day can end the range and the 94th can't; the calendar says so.
+    traceBrowserTest('calendar step 5: click');
     $page->click('#rg-admin-analytics-period');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display !== 'none'");
     $start = $today->subDays(150);
+    traceBrowserTest('calendar step 6: click');
     $page->click(dateRangeDayButton($page, $panel, $start));
     waitForScript($page, $status, 'From '.$start->format('d M Y').' · pick the end date');
     expect($page->script("document.querySelector('".dateRangeDayButton($page, $panel, $start->addDays(92))."').disabled"))->toBeFalse()
@@ -229,20 +237,25 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
         ->and($page->script("document.querySelector('{$panel} .rg-admin-date-range__limit').textContent.trim()"))->toBe('Up to 93 days at a time');
 
     // Escape closes the panel and keeps the range taken before.
+    traceBrowserTest('calendar step 7: keys');
     $page->keys(':focus', 'Escape');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display", 'none');
     expect(analyticsScreen($page)['search'])->toBe('?period=30d&from='.$first->toDateString().'&to='.$last->toDateString());
 
     // A start picked, then Escape from a preset, outside the calendar: the start goes with the panel, and reopened it shows the range taken.
     $taken = $first->format($first->year === $last->year ? 'd M' : 'd M Y').' — '.$last->format('d M Y').' · 16 days';
+    traceBrowserTest('calendar step 8: click');
     $page->click('#rg-admin-analytics-period');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display !== 'none'");
     waitForScript($page, $status, $taken);
+    traceBrowserTest('calendar step 9: click');
     $page->click(dateRangeDayButton($page, $panel, $first->addDay()));
     waitForScript($page, $status, 'From '.$first->addDay()->format('d M Y').' · pick the end date');
     $page->script("document.querySelector('{$panel} .rg-admin-period__preset').focus()");
+    traceBrowserTest('calendar step 10: keys');
     $page->keys(':focus', 'Escape');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display", 'none');
+    traceBrowserTest('calendar step 11: click');
     $page->click('#rg-admin-analytics-period');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display !== 'none'");
     expect($page->script($status))->toBe($taken)
