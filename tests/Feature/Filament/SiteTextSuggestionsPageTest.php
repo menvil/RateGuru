@@ -330,3 +330,9 @@ it('offers Revert only while no other change to the line waits or is accepted', 
 
     expect(collect(suggestionsPage(['tab' => 'history'])->viewData('rows'))->keyBy('id')[$live->id]['revertable'])->toBeFalse();
 });
+
+it('says on Batches, step by step, how a batch reaches the site', function () {
+    expect(suggestionsPage(['tab' => 'batches'])->html())->toContain('How a batch reaches the site')
+        ->toContain('php artisan rateguru:translations:apply-reviews &lt;file&gt; --check')
+        ->toContain('the server never reads the file');
+});

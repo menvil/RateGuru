@@ -8901,6 +8901,21 @@ function openUploadForm(mixed $page): mixed
 }
 
 /**
+ * Opens the header's notification bell and waits until its list is there: the
+ * header's bell asks for its list the first time it is opened
+ * (NotificationBell::$listShown), so nothing in it can be read the moment it
+ * is clicked.
+ */
+function openNotificationBell(mixed $page): mixed
+{
+    $page->click('[data-testid="notification-bell"] > button');
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"notifications-dropdown\"]')?.checkVisibility() && ! document.querySelector('[data-testid=\"notifications-loading\"]')");
+
+    return $page;
+}
+
+/**
  * Runs $assertions until they pass, and lets their last failure through once
  * $timeoutSeconds have gone by — waitForScript() for a state that is easier to
  * say in PHP than in one JavaScript expression.
@@ -16509,6 +16524,14 @@ function allowGames(bool $allowed = true): void
 {
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_games' => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** Guests let in to the site, or kept out, as Project settings says. */
+function allowGuestViewing(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_guest_viewing' => $allowed]])->save();
     app(ProjectSettingsManager::class)->flush();
 }
 

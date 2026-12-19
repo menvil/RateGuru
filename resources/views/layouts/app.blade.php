@@ -17,8 +17,20 @@
             <meta name="rg-presence" content="1">
         @endif
 
-        {{-- A section given its text inline, and the fallback, come back escaped; they are unescaped first, so the tab reads "Tom & Jerry", not "Tom &amp; Jerry". --}}
-        <title>{{ html_entity_decode(strip_tags($__env->yieldContent('title', $projectSettings->siteName())), ENT_QUOTES | ENT_HTML5) }}</title>
+        @php
+            // A Livewire page's ->title(), or a view's section; a section comes back escaped, so it is unescaped first and the tab reads "Tom & Jerry", not "Tom &amp; Jerry". Every title ends with the site's name (PageMeta).
+            $pageTitle = \App\Support\Seo\PageMeta::title(filled($title ?? null) ? (string) $title : html_entity_decode(strip_tags($__env->yieldContent('title')), ENT_QUOTES | ENT_HTML5), $projectSettings);
+            // A page's description given by its component or a section; a page that writes its own meta (a post's, a game's) gives neither.
+            $pageDescription = \App\Support\Seo\PageMeta::description(filled($metaDescription ?? null) ? (string) $metaDescription : html_entity_decode(strip_tags($__env->yieldContent('description')), ENT_QUOTES | ENT_HTML5));
+        @endphp
+        <title>{{ $pageTitle }}</title>
+        @if ($pageDescription !== null && $pageDescription !== '')
+            <meta name="description" content="{{ $pageDescription }}">
+        @endif
+        {{-- Its address in search results and its card where it is shared: the site's, unless the page names its own (a post's, a game's). --}}
+        @sectionMissing('own-share-meta')
+            @include('layouts.partials.share-meta', ['shareTitle' => $pageTitle, 'shareDescription' => $pageDescription])
+        @endif
 
         @include('layouts.partials.favicons')
 
@@ -159,7 +171,8 @@
                             </x-ui.button>
                             @endif
 
-                            <livewire:notifications.notification-bell />
+                            {{-- Its list is asked for when it is opened, not on every page (NotificationBell::$listShown). --}}
+                            <livewire:notifications.notification-bell :list-shown="false" />
 
                             {{-- Below the desktop width the drawer also holds it; from there on only here. The theme is in the account menu. --}}
                             @if (app(\App\Support\Locale\LocaleManager::class)->offersChoice())
@@ -277,7 +290,8 @@
                             {{-- Fixed over the page, so no item of this row: a box around it would
                                  be one, empty, and still take a gap from the brand. --}}
                             <x-ui.modal :title="$projectSettings->uploadCtaLabel()" title-dir="auto" size="lg" data-testid="upload-modal" allow-overflow>
-                                <livewire:feed.upload-post-form />
+                                {{-- Drawn the first time it is opened, not on every page (UploadPostForm::$opened). --}}
+                                <livewire:feed.upload-post-form :opened="false" />
                             </x-ui.modal>
                             @endif
                         </div>

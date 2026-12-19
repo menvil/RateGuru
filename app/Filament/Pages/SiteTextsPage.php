@@ -6,6 +6,7 @@ use App\Actions\Translations\AskAboutSiteTextAction;
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Actions\Translations\DraftSiteTextTranslationAction;
 use App\Actions\Translations\MarkSiteTextReviewedAction;
+use App\Actions\Translations\ReopenSiteTextReviewAction;
 use App\Actions\Translations\SaveSiteTextNoteAction;
 use App\Actions\Translations\SuggestSiteTextChangeAction;
 use App\Enums\SiteTextSuggestionKind;
@@ -66,8 +67,8 @@ final class SiteTextsPage extends Page
     /** How long a search kept in the URL may be. */
     public const QUERY_LIMIT = TranslationCenterPage::QUERY_LIMIT;
 
-    /** Not reviewed / Changed / All, as the URL carries them; All is the default. */
-    public const MODES = ['all', SiteTextReviewStatus::UNREVIEWED, SiteTextReviewStatus::CHANGED];
+    /** Not reviewed / Changed / Reviewed / All, as the URL carries them; All is the default. */
+    public const MODES = ['all', SiteTextReviewStatus::UNREVIEWED, SiteTextReviewStatus::CHANGED, SiteTextReviewStatus::REVIEWED];
 
     protected string $view = 'filament.pages.site-texts';
 
@@ -114,7 +115,7 @@ final class SiteTextsPage extends Page
      * of the text it drew, and updates the row from the answer; nothing on the
      * page is re-rendered.
      *
-     * @return array{reviewed: true, review: array{state: string, by: ?string, when: ?string, note: string}}|array{reviewed: false, error: string}
+     * @return array{reviewed: true, review: array{state: string, stamp: ?string, by: ?string, when: ?string, note: string}}|array{reviewed: false, error: string}
      */
     #[Renderless]
     public function markReviewed(mixed $key = null, mixed $locale = null, mixed $fingerprint = null): array
@@ -132,6 +133,31 @@ final class SiteTextsPage extends Page
         }
 
         return ['reviewed' => true, 'review' => self::reviewNote(SiteTextReviewStatus::reviewed($review))];
+    }
+
+    /**
+     * Review again: takes back the check of one line in one language, so it is
+     * Not reviewed again; the row is updated from the answer, as after Looks
+     * right.
+     *
+     * @return array{reopened: true, review: array{state: string, stamp: ?string, by: ?string, when: ?string, note: string}}|array{reopened: false, error: string}
+     */
+    #[Renderless]
+    public function reviewAgain(mixed $key = null, mixed $locale = null, mixed $fingerprint = null, mixed $stamp = null): array
+    {
+        $user = auth()->user();
+
+        try {
+            if (! $user instanceof User) {
+                throw CannotReviewSiteTextException::becauseUserIsNotAllowed();
+            }
+
+            $text = app(ReopenSiteTextReviewAction::class)->handle($user, $key, $locale, $fingerprint, $stamp);
+        } catch (CannotReviewSiteTextException $exception) {
+            return ['reopened' => false, 'error' => $exception->getMessage()];
+        }
+
+        return ['reopened' => true, 'review' => self::reviewNote(SiteTextReviewStatus::of($text, null))];
     }
 
     /**
@@ -523,7 +549,7 @@ final class SiteTextsPage extends Page
      * A line's check as the row and the drawer say it: its state, who made it
      * and when, and a note that reads on its own.
      *
-     * @return array{state: string, by: ?string, when: ?string, note: string}
+     * @return array{state: string, stamp: ?string, by: ?string, when: ?string, note: string}
      */
     private static function reviewNote(SiteTextReviewStatus $status): array
     {
@@ -532,6 +558,8 @@ final class SiteTextsPage extends Page
 
         return [
             'state' => $status->state,
+            // Which check the row shows, so Review again takes back that one and no other.
+            'stamp' => $status->review?->stamp(),
             ...$review,
             'note' => match ($status->state) {
                 SiteTextReviewStatus::REVIEWED => "Checked by {$who} · {$review['when']}",

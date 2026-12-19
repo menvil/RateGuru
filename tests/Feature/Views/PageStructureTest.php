@@ -6,6 +6,8 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\Tag;
 use App\Models\User;
+use Dom\Element;
+use Dom\HTMLDocument;
 use Livewire\Livewire;
 
 /*
@@ -37,14 +39,14 @@ it('draws a page with one main landmark, one top heading and valid nesting', fun
 
     libxml_use_internal_errors(true);
     libxml_clear_errors();
-    $document = Dom\HTMLDocument::createFromString($html);
+    $document = HTMLDocument::createFromString($html);
     $parseErrors = array_map(fn (LibXMLError $error): string => trim($error->message), libxml_get_errors());
     libxml_clear_errors();
 
-    $ids = array_map(fn (Dom\Element $element): string => $element->getAttribute('id'), iterator_to_array($document->querySelectorAll('[id]')));
+    $ids = array_map(fn (Element $element): string => $element->getAttribute('id'), iterator_to_array($document->querySelectorAll('[id]')));
     $buttonsHoldingControls = array_filter(
         iterator_to_array($document->querySelectorAll('[role="button"]')),
-        fn (Dom\Element $button): bool => $button->querySelector('a[href], button, input, select, textarea, [role="button"]') !== null,
+        fn (Element $button): bool => $button->querySelector('a[href], button, input, select, textarea, [role="button"]') !== null,
     );
 
     expect($parseErrors)->toBe([])
@@ -65,28 +67,28 @@ it('draws a page with one main landmark, one top heading and valid nesting', fun
     'a game' => [fn () => '/games/'.$this->gameSlug, false],
 ]);
 
-it('opens a post from its card by a button in the card’s title, the card itself being no button', function () {
+it('opens a post from its card by the link in the card’s title, the card itself being no button', function () {
     $html = $this->get('/')->assertOk()->getContent();
-    $document = Dom\HTMLDocument::createFromString($html);
+    $document = HTMLDocument::createFromString($html);
     $cards = iterator_to_array($document->querySelectorAll('[data-testid="post-card"]'));
 
     expect($cards)->not->toBe([]);
 
     foreach ($cards as $card) {
-        $open = $card->querySelector('[data-testid="post-card-title"] > button[data-testid="post-card-open"]');
+        $open = $card->querySelector('[data-testid="post-card-title"] > a[data-testid="post-card-link"][data-post-card-open]');
 
         expect($card->hasAttribute('role'))->toBeFalse()
             ->and($card->hasAttribute('tabindex'))->toBeFalse()
             ->and($open)->not->toBeNull()
-            ->and($open->getAttribute('type'))->toBe('button')
+            ->and($open->getAttribute('href'))->toBe(route('posts.show', (int) $card->getAttribute('data-post-id')))
             ->and(trim($open->textContent))->toBe(trim($card->querySelector('[data-testid="post-card-title"]')->textContent));
     }
 });
 
 it('names each dialog by an id that stays the same from one render to the next', function () {
     $ids = fn (string $html): array => array_map(
-        fn (Dom\Element $dialog): string => $dialog->getAttribute('aria-labelledby'),
-        iterator_to_array(Dom\HTMLDocument::createFromString('<!DOCTYPE html>'.$html)->querySelectorAll('[role="dialog"][aria-labelledby^="ui-modal-title-"]')),
+        fn (Element $dialog): string => $dialog->getAttribute('aria-labelledby'),
+        iterator_to_array(HTMLDocument::createFromString('<!DOCTYPE html>'.$html)->querySelectorAll('[role="dialog"][aria-labelledby^="ui-modal-title-"]')),
     );
 
     $page = Livewire::test(PostShow::class, ['post' => Post::query()->first()]);

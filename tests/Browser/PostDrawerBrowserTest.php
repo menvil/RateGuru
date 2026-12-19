@@ -26,7 +26,7 @@ it('opens post drawer from feed post card', function () {
         ->assertSeeIn('[data-testid="post-detail-column"] [data-testid="post-drawer-title"]', 'Browser Drawer Test Post');
 });
 
-it('leaves Enter and Space on a control inside a card to that control, and opens the post with either on its title', function () {
+it('leaves Enter and Space on a control inside a card to that control, and opens the post with Enter on its title\'s link', function () {
     Post::factory()->published()->create([
         'title' => 'Keyboard Card Post',
         'image_asset_id' => ImageFixtures::write(...ImageFixtures::PORTRAIT_9X16)->id,
@@ -50,14 +50,11 @@ it('leaves Enter and Space on a control inside a card to that control, and opens
         waitForScript($page, $viewerOpen, false);
     }
 
-    // The card is no button itself: its title's button is what opens the post from the keyboard.
-    $page->keys('[data-testid="post-card"] [data-testid="post-card-open"]', 'Enter');
+    // The card is no button itself: its title's link is what opens the post from the keyboard, Enter being a
+    // click on a link; Space scrolls the page, as on any link.
+    $page->keys('[data-testid="post-card"] [data-testid="post-card-link"]', 'Enter');
 
     waitForScript($page, 'window.rgSelectedPosts', 1);
-
-    $page->keys('[data-testid="post-card"] [data-testid="post-card-open"]', 'Space');
-
-    waitForScript($page, 'window.rgSelectedPosts', 2);
 });
 
 it('closes a post\'s menu with Escape, on the card, in the drawer and on the post page', function () {
@@ -103,7 +100,7 @@ it('marks the card of the post that is open, and only that one', function (bool 
 
     $page->assertScript($marked, '[]');
 
-    $page->keys('[data-testid="post-card"][data-post-id="'.$first->id.'"] [data-testid="post-card-open"]', 'Enter');
+    $page->keys('[data-testid="post-card"][data-post-id="'.$first->id.'"] [data-testid="post-card-link"]', 'Enter');
     waitForScript($page, $marked, json_encode([$first->id]));
 
     if ($overlay) {
@@ -113,7 +110,7 @@ it('marks the card of the post that is open, and only that one', function (bool 
         waitForPostDetailOverlayClosed($page);
     }
 
-    $page->keys('[data-testid="post-card"][data-post-id="'.$second->id.'"] [data-testid="post-card-open"]', 'Enter');
+    $page->keys('[data-testid="post-card"][data-post-id="'.$second->id.'"] [data-testid="post-card-link"]', 'Enter');
     waitForScript($page, $marked, json_encode([$second->id]));
 
     // The list drawn again — after a comment, say — keeps the mark where it
@@ -133,7 +130,7 @@ it('gives the focus back to the card a post was opened from when the drawer clos
     $page = visit(route('feed'))->resize(1440, 900);
 
     // From its title's button, or by a click anywhere on the card, which gives that button the focus.
-    $keyboard ? $page->keys($card.' [data-testid="post-card-open"]', 'Enter') : $page->click($card);
+    $keyboard ? $page->keys($card.' [data-testid="post-card-link"]', 'Enter') : $page->click($card);
     waitForPostDetailOverlayOpen($page);
     // Both answers to the selection are in: the feed's and the drawer's own.
     waitForScript($page, 'document.activeElement?.dataset.testid', 'post-detail-overlay');
@@ -145,7 +142,7 @@ it('gives the focus back to the card a post was opened from when the drawer clos
 
     $page->keys('[data-testid="post-detail-overlay"]', 'Escape');
 
-    waitForScript($page, "document.activeElement?.matches('{$card} [data-testid=\"post-card-open\"]') ?? false");
+    waitForScript($page, "document.activeElement?.matches('{$card} [data-testid=\"post-card-link\"]') ?? false");
 })->with(['from the keyboard' => true, 'by a click' => false]);
 
 it('keeps the sliding post drawer bounded on desktop so the feed remains visible', function () {
@@ -226,7 +223,7 @@ const OVERLAY_OPEN = 'document.querySelector(\'[data-testid="post-detail-overlay
 /** Opens a post in the overlay panel at a laptop's size, from its card's keyboard. */
 function openPostInOverlay(mixed $page, Post $post): void
 {
-    $page->keys('[data-testid="post-card"][data-post-id="'.$post->id.'"] [data-testid="post-card-open"]', 'Enter');
+    $page->keys('[data-testid="post-card"][data-post-id="'.$post->id.'"] [data-testid="post-card-link"]', 'Enter');
     waitForPostDetailOverlayOpen($page);
 }
 
@@ -255,7 +252,7 @@ it('answers Escape only while it is open, and with a dialog over it lets the dia
     // Then the panel itself, and the focus goes back to the card.
     $page->keys('[data-testid="post-detail-overlay"]', 'Escape');
     waitForScript($page, OVERLAY_OPEN, false);
-    waitForScript($page, "document.activeElement.matches('[data-testid=\"post-card\"][data-post-id=\"{$post->id}\"] [data-testid=\"post-card-open\"]')");
+    waitForScript($page, "document.activeElement.matches('[data-testid=\"post-card\"][data-post-id=\"{$post->id}\"] [data-testid=\"post-card-link\"]')");
 });
 
 it('closes on Escape from its follow and save buttons too', function (string $button) {
@@ -448,5 +445,37 @@ it('keeps the post open beside the feed when a card\'s menu is closed with Escap
 
     proveNothingHappensFor($page, 0.5, 'the Escape closing the post beside the feed');
     $page->assertScript($shownBeside, true);
-    $page->assertScript("document.querySelector('[data-testid=\"post-card\"][data-post-id=\"{$open->id}\"] [data-testid=\"post-card-open\"]').getAttribute('aria-current')", 'true');
+    $page->assertScript("document.querySelector('[data-testid=\"post-card\"][data-post-id=\"{$open->id}\"] [data-testid=\"post-card-link\"]').getAttribute('aria-current')", 'true');
+});
+
+it('opens the post\'s panel from its title, a real link, without leaving the feed', function () {
+    $post = Post::factory()->published()->create(['title' => 'Linked Title Post']);
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertSee('Linked Title Post');
+
+    // Crawlers and a new tab get the post's own address; a plain click stays on the feed.
+    expect($page->script('document.querySelector(\'[data-testid="post-card-link"]\').getAttribute("href")'))->toBe(route('posts.show', $post));
+
+    $page->click('[data-testid="post-card-link"]')
+        ->assertVisible('[data-testid="post-detail-column"] [data-testid="post-drawer"]');
+
+    expect($page->script('window.location.pathname'))->toBe('/');
+});
+
+it('leaves the panel shut when the title is clicked to open the post in a new tab', function () {
+    Post::factory()->published()->create(['title' => 'New Tab Title Post']);
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertSee('New Tab Title Post');
+
+    // A Ctrl-click opens the post's page in a new tab; the feed behind it stays as it was.
+    // The test's own listener keeps the browser itself from opening that tab.
+    $page->script(<<<'JS'
+        const link = document.querySelector('[data-testid="post-card-link"]');
+        link.addEventListener('click', (event) => event.preventDefault());
+        link.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, ctrlKey: true }));
+    JS);
+
+    proveNothingHappensFor($page, 1, 'the panel opening behind the new tab');
+
+    expect($page->script('document.querySelector(\'[data-testid="post-detail-column"] [data-testid="post-drawer-title"]\') === null'))->toBeTrue();
 });

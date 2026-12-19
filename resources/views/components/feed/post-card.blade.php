@@ -16,15 +16,15 @@
     x-on:post-voted.window="if ($event.detail.postId === {{ $post->exists ? $post->id : 'null' }}) postVoteError = ''"
     x-on:keydown.escape.window="postMenuOpen = false"
     x-on:dropdown-opened.window="if ($event.detail !== menuId) postMenuOpen = false"
-    {{-- A click anywhere on the card opens the post, its title's button's
-         too — Enter or Space on that button is a click on it. The controls
-         inside keep their own clicks (.stop). The card holds links and
-         buttons, so it is no button itself: the title is the one control that
-         opens the post, which a click anywhere also gives the focus, for the
-         drawer to give it back to on closing. --}}
+    {{-- A click anywhere on the card opens the post, its title's link's
+         too — Enter on that link is a click on it. The controls inside keep
+         their own clicks (.stop). The card holds links and buttons, so it is
+         no button itself: the title's link is the one control that opens the
+         post, which a click anywhere also gives the focus, for the drawer to
+         give it back to on closing. --}}
     wire:click="$dispatch('select-post', { postId: {{ $post->exists ? $post->id : 'null' }} })"
-    x-on:click="$refs.openPost.focus({ preventScroll: true })"
-    {{-- The ring the card showed while it took the focus, now while its title's button has it. --}}
+    x-on:click="$refs.openPost?.focus({ preventScroll: true })"
+    {{-- The ring the card showed while it took the focus, now while its title's link has it. --}}
     class="grid cursor-pointer grid-cols-[32px_minmax(0,1fr)] gap-3 overflow-hidden transition-colors hover:border-rg-border2 hover:bg-rg-cardHover has-[[data-post-card-open]:focus-visible]:ring-2 has-[[data-post-card-open]:focus-visible]:ring-rg-accent has-[[data-post-card-open]:focus-visible]:ring-offset-2 has-[[data-post-card-open]:focus-visible]:ring-offset-rg-bg"
 >
     <div data-testid="post-card-voting" class="w-8 pt-1.5" wire:click.stop wire:keydown.stop>
@@ -75,16 +75,24 @@
         </div>
 
         <h3 data-testid="post-card-title" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="mt-3 break-words text-base font-bold leading-snug text-rg-text">
-            {{-- Said, not only shown: a screen reader moving among the posts hears which one is open. --}}
-            <button
-                type="button"
-                x-ref="openPost"
-                data-post-card-open
-                data-testid="post-card-open"
-                @if ($selected) aria-current="true" @endif
-                x-bind:aria-current="selected ? 'true' : null"
-                class="w-full cursor-pointer text-start focus-visible:outline-none"
-            >{{ $post->title }}</button>
+            @if($post->exists)
+                {{-- The one control that opens the post: its own address, for search engines and a new tab — which a
+                     modified click opens alone — while a plain click, or Enter on it, opens its panel as a click
+                     anywhere on the card does. Said, not only shown: a screen reader moving among the posts hears
+                     which one is open. --}}
+                <a
+                    href="{{ route('posts.show', $post) }}"
+                    x-ref="openPost"
+                    data-post-card-open
+                    data-testid="post-card-link"
+                    @if ($selected) aria-current="true" @endif
+                    x-bind:aria-current="selected ? 'true' : null"
+                    class="focus-visible:outline-none"
+                    x-on:click="if ($event.metaKey || $event.ctrlKey || $event.shiftKey || $event.altKey) { $event.stopPropagation() } else { $event.preventDefault() }"
+                >{{ $post->title }}</a>
+            @else
+                {{ $post->title }}
+            @endif
         </h3>
 
         @if($post->truncated_description)

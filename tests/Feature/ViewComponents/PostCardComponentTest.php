@@ -200,9 +200,9 @@ it('renders feed card vote error placeholder below footer actions', function () 
 it('says which card is the post open in the drawer, not only shows it', function (bool $selected) {
     $post = Post::factory()->published()->create();
 
-    // Said by the card's one control, its title's button, which is what a screen reader lands on.
+    // Said by the card's one control, its title's link, which is what a screen reader lands on.
     $open = livewireDom(Blade::render('<x-feed.post-card :post="$post" :selected="$selected" />', ['post' => $post, 'selected' => $selected]))
-        ->query("//*[@data-testid='post-card']//button[@data-testid='post-card-open']")->item(0);
+        ->query("//*[@data-testid='post-card']//a[@data-testid='post-card-link']")->item(0);
 
     // Left out, not empty, on a card that is not the open post.
     expect($open->hasAttribute('aria-current'))->toBe($selected)

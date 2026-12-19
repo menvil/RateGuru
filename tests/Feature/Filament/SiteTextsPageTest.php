@@ -1,6 +1,9 @@
 <?php
 
+use App\Actions\Translations\MarkSiteTextReviewedAction;
+use App\Actions\Translations\ReopenSiteTextReviewAction;
 use App\Enums\UserRole;
+use App\Exceptions\Translations\CannotReviewSiteTextException;
 use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Models\Category;
@@ -212,7 +215,7 @@ it('marks a line right as the row showed it, and says who checked it and when', 
     expect((string) siteTextRow($page, 'ui.nav.hot'))->toContain('Not reviewed')->toContain('Nobody has checked it yet')->toContain('Looks right');
 
     $page->call('markReviewed', 'ui.nav.hot', 'bg', $text->fingerprint())
-        ->assertReturned(['reviewed' => true, 'review' => ['state' => 'reviewed', 'by' => 'Мария', 'when' => '15 Dec 2026', 'note' => 'Checked by Мария · 15 Dec 2026']]);
+        ->assertReturned(['reviewed' => true, 'review' => ['state' => 'reviewed', 'stamp' => SiteTextReview::query()->sole()->stamp(), 'by' => 'Мария', 'when' => '15 Dec 2026', 'note' => 'Checked by Мария · 15 Dec 2026']]);
 
     expect(SiteTextReview::query()->where('key', 'ui.nav.hot')->value('reviewed_by'))->toBe($translator->id)
         ->and((string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'))->toContain('Checked by Мария · 15 Dec 2026');
@@ -437,3 +440,80 @@ it('answers nothing for a key or a language it does not have, whatever is sent',
     'an unknown language' => ['ui.nav.hot', 'xx'],
     'no language' => ['ui.nav.hot', null],
 ]);
+
+it('offers to send a line back only once it is checked, and sends it back to be checked again', function () {
+    $this->actingAs(User::factory()->translator()->create(['name' => 'Мария']));
+    $text = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg');
+    // The Review again button as the row draws it: hidden until the line is checked.
+    $reviewAgain = function (): string {
+        preg_match('/<button[^>]*rg-admin-site-text__review-again[^>]*>/s', (string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'), $button);
+
+        return $button[0] ?? '';
+    };
+
+    expect($reviewAgain())->toContain('x-cloak');
+
+    siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', $text->fingerprint());
+
+    expect(SiteTextsPage::MODES)->toContain('reviewed')
+        ->and($reviewAgain())->not->toBe('')->not->toContain('x-cloak');
+
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'bg', $text->fingerprint(), SiteTextReview::query()->sole()->stamp())
+        ->assertReturned(['reopened' => true, 'review' => ['state' => 'unreviewed', 'stamp' => null, 'by' => null, 'when' => null, 'note' => 'Nobody has checked it yet']]);
+
+    expect(SiteTextReview::query()->count())->toBe(0)
+        ->and($reviewAgain())->toContain('x-cloak');
+});
+
+it('refuses to send a line back for anyone who does not translate, for a line or language it does not know, or over a text the page no longer shows', function () {
+    $this->actingAs(User::factory()->translator()->create());
+    $fingerprint = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint();
+    siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', $fingerprint);
+
+    $stamp = SiteTextReview::query()->sole()->stamp();
+
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.nowhere', 'bg', $fingerprint, $stamp)->assertReturned(fn (array $answer): bool => $answer['reopened'] === false);
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'en', $fingerprint, $stamp)->assertReturned(fn (array $answer): bool => $answer['reopened'] === false);
+    // A release changed the line since the page drew it: a check made since is never taken back unseen.
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'bg', 'stale', $stamp)->assertReturned(fn (array $answer): bool => $answer['reopened'] === false
+        && str_starts_with($answer['error'], 'A release changed this text'));
+
+    expect(fn () => app(ReopenSiteTextReviewAction::class)->handle(User::factory()->moderator()->create(), 'ui.nav.hot', 'bg', $fingerprint, $stamp))->toThrow(CannotReviewSiteTextException::class)
+        ->and(SiteTextReview::query()->count())->toBe(1);
+});
+
+it('takes back only the check the page showed, never one made again since on the same text', function () {
+    $this->actingAs(User::factory()->translator()->create(['name' => 'Мария']));
+    $fingerprint = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint();
+    Carbon::setTestNow('2026-12-19 10:00:00');
+    siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', $fingerprint);
+    $shown = SiteTextReview::query()->sole()->stamp();
+
+    // Another translator checks the same text again meanwhile.
+    Carbon::setTestNow('2026-12-19 10:05:00');
+    app(MarkSiteTextReviewedAction::class)->handle($other = User::factory()->translator()->create(), 'ui.nav.hot', 'bg', $fingerprint);
+
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'bg', $fingerprint, $shown)->assertReturned(fn (array $answer): bool => $answer['reopened'] === false
+        && str_starts_with($answer['error'], 'Someone checked this text again'));
+
+    expect(SiteTextReview::query()->sole()->reviewed_by)->toBe($other->id);
+});
+
+it('tells apart two checks the same translator made within one second', function () {
+    $this->actingAs($translator = User::factory()->translator()->create());
+    $fingerprint = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint();
+    Carbon::setTestNow('2026-12-19 10:00:00');
+    siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', $fingerprint);
+    $shown = SiteTextReview::query()->sole()->stamp();
+
+    // The same translator checks it again, in another tab, within the same second.
+    app(MarkSiteTextReviewedAction::class)->handle($translator, 'ui.nav.hot', 'bg', $fingerprint);
+    $again = SiteTextReview::query()->sole();
+
+    expect($again->stamp())->not->toBe($shown);
+
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'bg', $fingerprint, $shown)->assertReturned(fn (array $answer): bool => $answer['reopened'] === false
+        && str_starts_with($answer['error'], 'Someone checked this text again'));
+
+    expect(SiteTextReview::query()->sole()->check_id)->toBe($again->check_id);
+});

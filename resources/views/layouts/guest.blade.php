@@ -13,7 +13,7 @@
             <meta name="rg-presence" content="1">
         @endif
 
-        <title>{{ $projectSettings->siteName() }}</title>
+        <title>{{ \App\Support\Seo\PageMeta::title($title ?? null, $projectSettings) }}</title>
 
         @include('layouts.partials.favicons')
 
