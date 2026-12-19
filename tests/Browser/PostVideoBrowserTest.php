@@ -93,6 +93,24 @@ it('moves a keyboard user\'s focus from the play button to the video, whose Spac
     waitForScript($page, "{$video}.paused");
 });
 
+it('fetches nothing of a feed\'s video set to start by itself while the visitor asks for reduced motion, until it is played', function () {
+    ProjectSettings::factory()->create(['feature_flags' => ['autoplay_feed_videos' => true]]);
+    Post::factory()->published()->create(['title' => 'Still Clip', 'image_asset_id' => ImageFixtures::writeVideo()->id]);
+
+    $page = visit(route('feed'), ['reducedMotion' => 'reduce'])->resize(1440, 2400)->assertSee('Still Clip');
+    $video = "document.querySelector('[data-testid=\"post-card-image-open\"]').closest('[data-testid=\"post-video\"]').querySelector('video')";
+
+    // Near the screen, its poster set: it waits to be asked, under preload="none", its file not named.
+    waitForScript($page, "!! {$video}?.getAttribute('poster')");
+    proveNothingHappensFor($page, 1, 'the video fetched or started under reduced motion');
+    expect(feedVideoStates($page))->toBe([['playing' => false, 'muted' => true, 'fetched' => false]])
+        ->and($page->script("{$video}.preload"))->toBe('none');
+
+    // Asked, it plays.
+    $page->click(':nth-match([data-testid="post-video-play"], 1)');
+    waitForScript($page, "! {$video}.paused");
+});
+
 it('plays a feed\'s video by itself, muted, one at a time, when Project settings say so', function () {
     ProjectSettings::factory()->create(['feature_flags' => ['autoplay_feed_videos' => true]]);
     Post::factory()->published()->create(['title' => 'First Clip', 'image_asset_id' => ImageFixtures::writeVideo()->id]);
