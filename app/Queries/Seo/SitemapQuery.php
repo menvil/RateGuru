@@ -28,11 +28,15 @@ final class SitemapQuery
     /** URLs in one sitemap file: well under the format's 50,000, so a file stays a small read. */
     public const int PER_FILE = 5000;
 
-    public function __construct(private readonly PostImagePresenter $images) {}
+    /** @param  int  $perFile  URLs in one file: PER_FILE, smaller only where a test needs several files of a few rows. */
+    public function __construct(
+        private readonly PostImagePresenter $images,
+        private readonly int $perFile = self::PER_FILE,
+    ) {}
 
     public function postFiles(): int
     {
-        return (int) ceil(self::publishedPosts()->count() / self::PER_FILE);
+        return (int) ceil(self::publishedPosts()->count() / $this->perFile);
     }
 
     /** @return list<array{loc: string, lastmod: ?string, image: ?string}> */
@@ -41,7 +45,7 @@ final class SitemapQuery
         $posts = self::publishedPosts()
             ->with('imageAsset')
             ->orderBy('id')
-            ->forPage($file, self::PER_FILE)
+            ->forPage($file, $this->perFile)
             ->get(['id', 'image_asset_id', 'published_at']);
 
         // A video's picture is its poster, one of its variants, loaded for all of them at once; a photo's is its own file.
@@ -58,7 +62,7 @@ final class SitemapQuery
 
     public function profileFiles(CarbonImmutable $now): int
     {
-        return (int) ceil(self::indexableProfiles($now)->count() / self::PER_FILE);
+        return (int) ceil(self::indexableProfiles($now)->count() / $this->perFile);
     }
 
     /** @return list<array{loc: string, lastmod: ?string}> */
@@ -67,7 +71,7 @@ final class SitemapQuery
         return self::indexableProfiles($now)
             ->withMax(['posts as last_published_at' => fn (Builder $posts) => $posts->where('status', PostStatus::Published)], 'published_at')
             ->orderBy('id')
-            ->forPage($file, self::PER_FILE)
+            ->forPage($file, $this->perFile)
             ->get(['id', 'username', 'status'])
             ->filter(fn (User $user): bool => $user->public_username !== null)
             ->map(fn (User $user): array => [

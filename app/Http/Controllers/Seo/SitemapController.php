@@ -7,6 +7,7 @@ use App\Queries\Seo\SitemapQuery;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Urls\SiteUrl;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -31,7 +32,7 @@ final class SitemapController extends Controller
 
     public function index(): Response
     {
-        $xml = Cache::remember($this->cacheKey('index'), self::CACHE_SECONDS, function (): string {
+        $xml = $this->remembered($this->cacheKey('index'), function (): string {
             $files = ['pages'];
 
             if ($this->guestsMayView()) {
@@ -51,6 +52,14 @@ final class SitemapController extends Controller
                 }
             }
 
+            // A file kept as missing before it had rows has them now that it is listed: it is built when next asked for,
+            // rather than answering 404 for the rest of its hour from the address the index gives.
+            foreach ($files as $file) {
+                if (Cache::get($this->cacheKey($file)) === '') {
+                    Cache::forget($this->cacheKey($file));
+                }
+            }
+
             $entries = array_map(fn (string $file): string => '<sitemap><loc>'.self::escape(SiteUrl::route('sitemaps.file', ['file' => $file])).'</loc></sitemap>', $files);
 
             return '<?xml version="1.0" encoding="UTF-8"?>'."\n"
@@ -63,12 +72,46 @@ final class SitemapController extends Controller
     public function file(string $file): Response
     {
         // A file that does not exist is kept as such for the hour too (''), so asking for it again — a crawler, or
-        // anyone — builds nothing.
-        $xml = Cache::remember($this->cacheKey($file), self::CACHE_SECONDS, fn (): string => $this->build($file) ?? '');
+        // anyone — builds nothing, until the index lists it.
+        $xml = $this->remembered($this->cacheKey($file), fn (): string => $this->build($file) ?? '');
 
         abort_if($xml === '', 404);
 
         return self::xml($xml);
+    }
+
+    /**
+     * What is kept under the key, or built once and kept for the hour: a
+     * second request that misses while the first builds waits for it and
+     * takes what it wrote, so a file is built at most once an hour. One that
+     * waits past the lock builds it itself rather than fail the crawler.
+     *
+     * @param  callable(): string  $build
+     */
+    private function remembered(string $key, callable $build): string
+    {
+        $kept = Cache::get($key);
+
+        if (is_string($kept)) {
+            return $kept;
+        }
+
+        try {
+            return Cache::lock("{$key}:building", 30)->block(10, function () use ($key, $build): string {
+                $kept = Cache::get($key);
+
+                if (is_string($kept)) {
+                    return $kept;
+                }
+
+                $built = $build();
+                Cache::put($key, $built, self::CACHE_SECONDS);
+
+                return $built;
+            });
+        } catch (LockTimeoutException) {
+            return $build();
+        }
     }
 
     private function build(string $file): ?string
