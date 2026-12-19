@@ -116,17 +116,30 @@ final class UploadPostForm extends Component
 
     public string $tagSearch = '';
 
+    /**
+     * Whether the form is drawn. The header's copy, in every member's page,
+     * starts shut (`:opened="false"`): until it is first opened
+     * (upload-modal-opened) it draws only a placeholder and asks the database
+     * nothing — not its categories, not every tag with its count of posts
+     * (docs/architecture/performance.md, "The upload form and the bell on
+     * demand").
+     */
+    public bool $opened = true;
+
     public function mount(): void
     {
         abort_unless(auth()->check(), 403);
         $this->refuseWhileUploadsArePaused();
 
-        $this->loadTags();
+        if ($this->opened) {
+            $this->loadTags();
+        }
     }
 
     #[On('upload-modal-opened')]
     public function resetUploadForm(): void
     {
+        $this->opened = true;
         $this->reset(['title', 'description', 'sourceUrl', 'image', 'video', 'importedImageUrl', 'tagIds', 'tagSearch', 'submitError', 'categoryId', 'knowsCorrectAnswer', 'authorAnswers', 'linkPreview', 'previewedLink', 'previewedResolution', 'linkedPicture']);
         $this->loadTags();
         $this->activeTab = 'upload';
@@ -633,9 +646,14 @@ final class UploadPostForm extends Component
 
     public function render(ActiveCategoriesQuery $activeCategories): View
     {
+        if (! $this->opened) {
+            return view('livewire.feed.upload-post-form', ['opened' => false]);
+        }
+
         $ratingGroups = app(RatingConfigurationManager::class)->activeGroups();
 
         return view('livewire.feed.upload-post-form', [
+            'opened' => true,
             'needsConfirmation' => auth()->user()?->needsAddressConfirmation() ?? false,
             'ratingGroups' => $ratingGroups,
             'categories' => $activeCategories->get(),
