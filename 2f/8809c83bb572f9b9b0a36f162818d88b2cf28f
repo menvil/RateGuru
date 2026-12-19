@@ -1,0 +1,35 @@
+routes/console.php
+  s_4b9dc6ab6b25d3::t_040674c7db12ef 44-50
+tests/Feature/Support/Rating/RatingVoteDistributionTest.php
+  s_4b9dc6ab6b25d3::t_64e5b236e5eaa6 4,57-64,67-73
+  s_4b9dc6ab6b25d3::t_e71c9a522bb92e 65-66
+docs/architecture/community-fk-safety.md
+  s_4b9dc6ab6b25d3::t_b4e3eb0a81d217 44-45
+tests/Feature/Database/PostRatingTotalsTableTest.php
+  s_4b9dc6ab6b25d3::t_b4e3eb0a81d217 43-55,57
+tests/Feature/Console/RatingsRebuildTotalsCommandTest.php
+  s_4b9dc6ab6b25d3::t_ac94b5f3482556 94,100
+docs/rating/configurable-voting.md
+  s_4b9dc6ab6b25d3::t_ac94b5f3482556 68
+database/migrations/2026_12_19_100000_create_post_rating_totals_table.php
+  s_4b9dc6ab6b25d3::t_b4e3eb0a81d217 18-21
+  s_4b9dc6ab6b25d3::t_a89b5f08f6ac2e 29-34,42
+app/Actions/Users/PurgeUnconfirmedAccountAction.php
+  s_4b9dc6ab6b25d3::t_d15c87d38cf0b7 173-178
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2f8809c83bb572f9b9b0a36f162818d88b2cf28f",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
