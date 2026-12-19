@@ -10,6 +10,7 @@ use App\Enums\TrafficSourceStatus;
 use App\Enums\TrafficSpendBasis;
 use App\Enums\TrafficSpendMode;
 use App\Http\Middleware\CaptureTrafficArrival;
+use App\Http\Middleware\RecordAccountReturn;
 use App\Models\AccountAttribution;
 use App\Models\GameResultProfile;
 use App\Models\Post;
@@ -576,6 +577,17 @@ it('fills whole an account credited to a click no browser has run, written witho
         ->and($credited->fresh())
         ->credited_source_key->toBe($click->fresh()->source_key)
         ->credited_device->toBe(TrafficDevice::Mobile);
+});
+
+it('still looks at a signed-in member\'s return on a post its author deleted, whose page is Gone', function () {
+    // The router turns the abort into a response before the middleware sees it, so the return check runs on it.
+    $deleted = Post::factory()->authorDeleted()->create();
+    $deleted->delete();
+
+    $this->actingAs(User::factory()->create())->get('/posts/'.$deleted->id)->assertStatus(410);
+
+    expect(session()->get((new ReflectionClassConstant(RecordAccountReturn::class, 'SESSION_KEY'))->getValue()))
+        ->toBe(CarbonImmutable::now()->utc()->toDateString());
 });
 
 it('counts no paid click, no visit and no view of a post its author deleted, whose page is Gone', function () {

@@ -43,9 +43,10 @@ other page reads nothing at all. Nor is a post its author deleted: its page
 answers `410 Gone` (docs/architecture/seo.md), and a click on a link to it,
 paid or not, records no traffic — no paid click, no arrival token, no
 presence — as when such a post was not found at all. A signed-in member's own
-visit on that request is still counted (`TrackMemberVisit` works before the
-page is drawn); the return check (`RecordAccountReturn`) looks after the page,
-which a Gone post never reaches, so it waits for the member's next page. "Check
+activity on that request goes on as on any page: the visit is counted
+(`TrackMemberVisit`), and the return check (`RecordAccountReturn`) looks at the
+Gone answer as at any other, since the router turns the abort into a response
+before it reaches the middleware. "Check
 a link" says so too (`CaptureTrafficArrival::takesPaidClickAt()`), and takes an
 address whose post is not there — deleted, never written, not a number, or
 past a key's range — as no page. Both switches come
