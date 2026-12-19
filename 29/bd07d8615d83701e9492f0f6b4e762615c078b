@@ -1,0 +1,21 @@
+tests/Feature/Engagement/DerivedFactsTest.php
+  s_4b9dc6ab6b25d3::t_0d933e88109097 150-178
+app/Actions/Engagement/RecordAnniversariesAction.php
+  s_4b9dc6ab6b25d3::t_0d933e88109097 38-39,57-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "29bd07d8615d83701e9492f0f6b4e762615c078b",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
