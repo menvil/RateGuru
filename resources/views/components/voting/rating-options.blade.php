@@ -29,7 +29,7 @@
         --}}
         <div class="{{ $variant === 'compact' ? 'flex gap-1 sm:gap-1.5' : 'flex gap-2' }}">
             @foreach($options as $option)
-                @php($sizeClass = $variant === 'compact' ? 'rg-tap h-8! min-w-0 flex-1 px-0! text-xs! sm:px-1! sm:text-sm!' : 'min-h-[40px]! min-w-0 flex-1 text-sm!')
+                @php($sizeClass = $variant === 'compact' ? 'rg-tap rg-tap-row h-8! min-w-0 flex-1 px-0! text-xs! sm:px-1! sm:text-sm!' : 'min-h-[40px]! min-w-0 flex-1 text-sm!')
                 <x-ui.button
                     variant="secondary"
                     size="sm"

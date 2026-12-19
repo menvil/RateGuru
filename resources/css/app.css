@@ -236,6 +236,16 @@ select:disabled {
         translate: -50% -50%;
     }
 
+    /*
+     * A control in a row of others that may stand closer together than 40 px —
+     * a question's rating chips, eleven of them sharing a phone's width: its
+     * square grows up and down only, so a tap near its edge never answers for
+     * the chip beside it.
+     */
+    .rg-tap-row::after {
+        width: 100%;
+    }
+
     /* A static page's Markdown (PageMarkdown): headings, lists, links and tables in the site's own colours. */
     .rg-page-prose > * + * {
         margin-top: 0.9em;

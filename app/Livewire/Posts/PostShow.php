@@ -13,7 +13,6 @@ use App\Support\Traffic\Capture\TrafficArrival;
 use App\Support\View\AppLayoutData;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\On;
 use Livewire\Component;
 
 /** @property-read Post $post */
