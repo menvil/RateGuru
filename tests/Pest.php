@@ -13576,8 +13576,16 @@ function translationRowState(mixed $page, string $unit): array
  */
 function visitTranslationCenter(string $url, int $width, int $height): mixed
 {
-    $page = visit($url)->resize($width, $height);
+    return waitForTranslationCenter(visit($url)->resize($width, $height));
+}
 
+/**
+ * Waits until a translation screen already visited is ready: Alpine started,
+ * nothing hidden by x-cloak, the fonts in. For a test that must look at the
+ * page before that — what it shows for a moment only.
+ */
+function waitForTranslationCenter(mixed $page): mixed
+{
     // Said by what is not ready yet, so a page that never gets there fails naming it.
     waitForScript($page, <<<'JS'
         (async () => {
