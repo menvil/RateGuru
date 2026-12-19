@@ -90,3 +90,19 @@ than a component that shows nothing to everyone else.
 On a feed of 12 posts this took the page's HTML from 466 to 268 KB for a
 guest and from 705 to 372 KB for a member, and a member's Livewire components
 on it from 45 to 24.
+
+## The upload form and the bell on demand
+
+Every member's header carries the upload form and the notification bell. The
+header's copies start shut and are filled the first time they are opened:
+
+- **The upload form** (`UploadPostForm`, `:opened="false"`) draws a placeholder
+  and asks the database nothing — not its categories, not every tag with its
+  count of posts — until the header's Upload opens it (`upload-modal-opened`).
+- **The bell** (`NotificationBell`, `:list-shown="false"`) counts the unread
+  for its badge, and asks for its list the first time it is opened
+  (`showList`).
+
+A form or bell drawn anywhere else is drawn whole, as before. On a member's
+feed of 12 posts this took 4 queries — the all-tags count among them — and
+22 KB of HTML off every page.

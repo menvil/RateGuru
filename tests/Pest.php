@@ -8923,6 +8923,21 @@ function failNextLivewireCall(string $method): string
 }
 
 /**
+ * Opens the header's notification bell and waits until its list is there: the
+ * header's bell asks for its list the first time it is opened
+ * (NotificationBell::$listShown), so nothing in it can be read the moment it
+ * is clicked.
+ */
+function openNotificationBell(mixed $page): mixed
+{
+    $page->click('[data-testid="notification-bell"] > button');
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"notifications-dropdown\"]')?.checkVisibility() && ! document.querySelector('[data-testid=\"notifications-loading\"]')");
+
+    return $page;
+}
+
+/**
  * Runs $assertions until they pass, and lets their last failure through once
  * $timeoutSeconds have gone by — waitForScript() for a state that is easier to
  * say in PHP than in one JavaScript expression.

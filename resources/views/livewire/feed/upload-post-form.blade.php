@@ -3,7 +3,14 @@
 <div data-testid="upload-post-form">
     <h2 class="sr-only">{{ $uploadSettings->uploadCtaLabel() }}</h2>
 
-    @if ($needsConfirmation)
+    @if (! $opened)
+        {{-- Not opened yet on this page: the form is drawn when it is (UploadPostForm::$opened). --}}
+        <div class="space-y-4" data-testid="upload-post-form-loading">
+            <x-ui.skeleton shape="block" height="h-10" />
+            <x-ui.skeleton shape="block" height="h-40" />
+            <x-ui.skeleton shape="block" height="h-10" />
+        </div>
+    @elseif ($needsConfirmation)
         {{-- No form to fill in for nothing: an account that has not confirmed its address may not post yet. --}}
         <p role="status" data-testid="upload-confirmation-required" class="rounded-rgCard border border-rg-border bg-rg-surface px-5 py-4 text-sm text-rg-text">
             {{ __('ui.account_confirmation.required') }}
