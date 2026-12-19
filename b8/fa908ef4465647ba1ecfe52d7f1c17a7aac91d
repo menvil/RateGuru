@@ -1,0 +1,24 @@
+docs/rating/configurable-voting.md
+  s_4b9dc6ab6b25d3::t_f38b427baf7852 51
+tests/Feature/Console/RatingsRebuildTotalsCommandTest.php
+  s_4b9dc6ab6b25d3::t_7dbf63804a7c47 105-118
+app/Console/Commands/RatingsRebuildTotalsCommand.php
+  s_4b9dc6ab6b25d3::t_e51c19b3c0dee0 40
+  s_4b9dc6ab6b25d3::t_f38b427baf7852 39,41-45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b8fa908ef4465647ba1ecfe52d7f1c17a7aac91d",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
