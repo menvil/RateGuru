@@ -555,7 +555,16 @@ render changes, the live file no longer matches it, and nothing else brings
 it there. The first such change was the media cache and the video upload limit.
 Compressed text answers and a cache for build files joined it before any
 refresh ran, so the one live site, opened with `no-media-locations`, takes
-them all in a single refresh. Nothing brings the live file there but the
+them all in a single refresh. The next was the type of AVIF pictures: Ubuntu
+22.04's `mime.types` has none, so the render before it (`no-avif-type`) sends
+the AVIF copies under `/storage/media/` as `application/octet-stream`; the
+current one adds, inside `location ^~ /storage/media/` and after the dotfile
+rule there, a `location ~ \.avif$` with an empty `types` block and
+`default_type image/avif`. It has no `add_header` of its own, so the week's
+`Cache-Control` of the media location still reaches it (a level with its own
+`add_header` would inherit none), and since the first nested location that
+matches wins, a hidden `.avif` still meets the dotfile rule. The staging vhost
+carries the same location. Nothing brings the live file there but the
 refresh: `--apply` is for a planned target, and `--activate` refuses a site that
 is already open.
 
@@ -580,18 +589,22 @@ render already in place it is a no-op.
 A change to `public-active` — GO LIVE's too — is also proved by one answer
 only the current render gives. Compressed text and the build file cache tell
 the renders apart as well, but the proof reads only this one: a post media
-file, found under the deployed release's `public/storage/media`, must come back
-`200` with `Cache-Control: public, max-age=604800`. A reload the Nginx master did not take therefore fails, and
+file, found under the deployed release's `public/storage/media` (an `.avif`
+one when there is one), must come back `200` with `Cache-Control: public,
+max-age=604800`, and an `.avif` one with `Content-Type: image/avif`. A reload the Nginx master did not take therefore fails, and
 the earlier render is put back. With no media file deployed — a site just
 opened — GO LIVE says so and does not judge it.
 
 `--refresh` goes further, because both renders of a live site are
 `public-active` and nothing else tells them apart. Before anything changes, it
-needs a post media file that answers `200` without that `Cache-Control`, as
-the earlier render serves it. A site with no media file, or one whose media
+needs a post media file that answers `200`, but not as the current render
+serves it: from `no-media-locations`, without that `Cache-Control`; from
+`no-avif-type`, whose media has the week's cache already, an `.avif` file
+without `image/avif` (`application/octet-stream`). A site with no media file,
+one holding `no-avif-type` with no `.avif` file deployed, or one whose media
 Nginx cannot read, is refused. That file, and its answers as judged then, are
 the run's baseline: the change asks the same file, and a return after a failed
-refresh must find it answering exactly as judged — `200` without the week's
+refresh must find it answering exactly as judged — code, `Content-Type` and
 `Cache-Control` — otherwise it says CRITICAL. A later look at post media is
 never the baseline, since it might answer the same in both renders.
 
@@ -607,7 +620,9 @@ together, so no refresh runs from tooling that writes the render in between;
 and while main's tooling still writes it, neither Close nor GO LIVE runs, since
 reopening the site would write it too. Both of that render's answers to post
 media are the week's Cache-Control, so a name alone would not let the refresh
-prove a move away from it.
+prove a move away from it. `no-avif-type` has the same cache, which is why the
+proof reads an AVIF file's type as well: without it, the move from that render
+could not be proved either.
 
 `tits-guru` is `active` in the repository (8.6.2), and in the host's own
 registry once **Prepare tits.guru host** has installed it. That does not open

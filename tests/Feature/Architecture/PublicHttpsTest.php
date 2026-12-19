@@ -56,7 +56,8 @@ it('renders public-active through the target\'s own release and PHP-FPM pool, ne
         ->toContain("    gzip on;\n    gzip_vary on;\n    gzip_comp_level 5;\n    gzip_min_length 1024;\n")
         ->toContain("    location /build/assets/ {\n        add_header Cache-Control \"public, max-age=31536000, immutable\";\n\n        try_files \$uri =404;\n    }\n")
         ->toContain("    location ^~ /storage/media/ {\n        add_header Cache-Control \"public, max-age=604800\";\n")
-        ->toContain("        location ~ /\\. {\n            deny all;\n        }\n\n        try_files \$uri =404;\n    }\n")
+        ->toContain("        location ~ /\\. {\n            deny all;\n        }\n\n")
+        ->toContain("        location ~ \\.avif\$ {\n            types { }\n            default_type image/avif;\n            try_files \$uri =404;\n        }\n\n        try_files \$uri =404;\n    }\n")
         ->toContain("    location ~ ^/livewire(-[0-9a-f]+)?/upload-file\$ {\n        client_max_body_size 128m;\n")
         ->toContain("        fastcgi_param SCRIPT_FILENAME \$realpath_root/index.php;\n")
         ->not->toContain($target['staging-main']['application_root'])
@@ -64,6 +65,27 @@ it('renders public-active through the target\'s own release and PHP-FPM pool, ne
         ->not->toContain('default_server')
         ->not->toContain('auth_basic')
         ->not->toContain('Strict-Transport-Security');
+});
+
+it('types AVIF post media as staging does, behind the dotfile rule and with the week\'s cache', function () {
+    // The two sites serve the same media: the location is the same on both.
+    $media = nginxLocationBody(publicHttpsRender('public-active'), '^~ /storage/media/');
+    expect($media)->toBe(nginxLocationBody(stagingPublicServerBlock(), '^~ /storage/media/'));
+
+    // Nested locations are tried in order and the first that matches wins: a
+    // hidden .avif reaches the dotfile rule only while it comes first.
+    $dotfiles = strpos($media, "        location ~ /\\. {\n");
+    $avif = strpos($media, "        location ~ \\.avif\$ {\n");
+    expect($dotfiles)->not->toBeFalse();
+    expect($avif)->toBeGreaterThan($dotfiles);
+
+    // A level with an add_header of its own inherits none from the one
+    // above: the AVIF location has none, so the week's cache reaches it.
+    preg_match('/^        location ~ \\\\\.avif\$ \{\n(.*?)^        \}/ms', $media, $nested);
+    expect($nested[1] ?? null)->not->toBeNull()
+        ->not->toContain('add_header')
+        ->toContain("            types { }\n            default_type image/avif;\n")
+        ->toContain('try_files $uri =404;');
 });
 
 it('compresses and caches the live site\'s text and build files as staging does', function () {
@@ -821,7 +843,7 @@ it('keeps every earlier public-active render byte for byte, as a live site may s
     // must recognise to replace — and is not the current render.
     preg_match('/^EARLIER_PUBLIC_ACTIVE_RENDERS=\(([^)]*)\)$/m', File::get(infraScript('prepare-public-https')), $list);
     $names = preg_split('/\s+/', trim($list[1]));
-    expect($names)->toContain('no-media-locations');
+    expect($names)->toContain('no-media-locations')->toContain('no-avif-type');
     foreach ($names as $name) {
         expect(publicHttpsRender('public-active', $name))
             ->toBe(File::get(base_path("tests/Fixtures/public-https/public-active-{$name}.conf")), "the earlier render {$name}")
@@ -840,6 +862,11 @@ it('keeps every earlier public-active render byte for byte, as a live site may s
         ->not->toContain('gzip')
         ->not->toContain('/build/assets/')
         ->toContain("    client_max_body_size 64m;\n");
+
+    // The render before AVIF pictures were typed differs from the current one by that location and its comment alone.
+    preg_match('/^        # AVIF copies of pictures\..*?^        location ~ \\\\\.avif\$ \{\n.*?^        \}\n\n/ms', $current, $avif);
+    expect($avif[0] ?? null)->not->toBeNull();
+    expect(publicHttpsRender('public-active', 'no-avif-type'))->toBe(str_replace($avif[0], '', $current));
 });
 
 it('refreshes a live site from an earlier render to the current one with one validated reload, then changes nothing', function () {
@@ -875,6 +902,92 @@ it('refreshes a live site from an earlier render to the current one with one val
 
     [$exit, $output] = publicHttpsRun($this->host, 'verify', $env);
     expect($exit)->toBe(0, $output);
+});
+
+it('refreshes a live site from the render before AVIF pictures were typed, proved by an AVIF file\'s type', function () {
+    // Its post media has the week's cache already: only an AVIF file's type
+    // tells it from the current render.
+    $env = publicHttpsLiveWithEarlierRender($this->host, 'no-avif-type', ['feed.webp', 'feed.avif']);
+
+    [$exit, $output] = publicHttpsRun($this->host, 'verify', $env);
+    expect($exit)->toBe(1, $output);
+    expect($output)->toContain('the live site holds the earlier render no-avif-type, not the current one — --refresh takes it there');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'pass', 'state' => 'public-active', 'changed' => true, 'reloaded' => true, 'rolled_back' => false]);
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active'));
+    expect($output)
+        ->toContain('/storage/media/posts/1/feed.avif is HTTP 200 as application/octet-stream, not image/avif, as the earlier render serves it')
+        ->toContain('PASS     https:tits.guru@127.0.0.1:media              /storage/media/posts/1/feed.avif is HTTP 200 with Cache-Control: public, max-age=604800 as image/avif — the current render is served')
+        ->toContain('REFRESH: PASS');
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe("systemctl reload nginx\n");
+
+    publicHttpResetLogs($this->host);
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['changed' => false, 'reloaded' => false]);
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
+});
+
+it('asks for an AVIF post media file whenever one is deployed, wherever find lists it', function () {
+    // find lists a directory in no set order: here every other picture comes
+    // first, and the AVIF one is still the file asked for.
+    $root = sys_get_temp_dir().'/public-https-media-'.uniqid('', true);
+    $media = $root.'/home/www/rateguru/production/tits-guru/current/public/storage/media';
+    @mkdir($media, 0o755, true);
+
+    try {
+        $chosen = publicHttpBash(<<<'BASH'
+            set -Eeuo pipefail
+            source infrastructure/scripts/prepare-public-https
+            TARGET_ID=tits-guru
+            MODE=check
+            load_target
+            load_https_target
+            physical() { printf '%s%s\n' "${MEDIA_ROOT}" "$1"; }
+            find() {
+                local media="${MEDIA_ROOT}${APP_ROOT}/current/public/storage/media"
+                if [[ "$*" == *"-name *.avif "* ]]; then
+                    printf '%s\n' "${media}/posts/9/feed.avif"
+                else
+                    printf '%s\n' "${media}/posts/1/feed.webp" "${media}/posts/2/feed.jpg" "${media}/posts/9/feed.avif"
+                fi
+            }
+            media_probe_path
+            BASH, ['MEDIA_ROOT' => $root]);
+
+        expect($chosen)->toBe("/storage/media/posts/9/feed.avif\n");
+    } finally {
+        File::deleteDirectory($root);
+    }
+});
+
+it('refuses to refresh the render before AVIF pictures were typed while no AVIF file is deployed to prove it', function () {
+    // A picture of another type answers the same in both renders.
+    $env = publicHttpsLiveWithEarlierRender($this->host, 'no-avif-type');
+    $site = file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE);
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect($output)
+        ->toContain('no AVIF post media file is deployed under /home/www/rateguru/production/tits-guru/current/public/storage/media — only an AVIF file\'s type tells the current render from the earlier render no-avif-type')
+        ->toContain('REFRESH: REFUSED');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe($site);
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');
+});
+
+it('puts the render before AVIF pictures were typed back when the reload that would replace it never takes effect', function () {
+    $env = publicHttpsLiveWithEarlierRender($this->host, 'no-avif-type', ['feed.avif']);
+    publicHttpToggle($this->host, 'reload-ignored');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'fail', 'state' => 'public-active', 'rolled_back' => true, 'changed' => false]);
+    expect($output)
+        ->toContain("/storage/media/posts/1/feed.avif answered HTTP 200 with Cache-Control 'public, max-age=604800' as 'application/octet-stream', not public, max-age=604800 as image/avif — Nginx does not serve the current render")
+        ->toContain('RESTORED: the public site is public-active again');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active', 'no-avif-type'));
 });
 
 it('puts a live site\'s earlier render back when its refresh fails', function (string $toggle, string $reported, string $mutations) {

@@ -35,6 +35,24 @@ it('lets a browser keep post media for a week, and never hands a file under it t
         ->toContain("        location ~ /\\. {\n            deny all;\n        }");
 });
 
+it('serves AVIF post media as image/avif, which the host\'s mime.types lacks, with the week\'s cache and behind the dotfile rule', function () {
+    $media = nginxLocationBody(stagingPublicServerBlock(), '^~ /storage/media/');
+
+    expect(preg_match('/^        location ~ \\\\\.avif\$ \{\n(.*?)^        \}/ms', $media, $avif))->toBe(1);
+
+    // An empty types block leaves default_type to every file it serves.
+    expect($avif[1])
+        ->toContain("            types { }\n            default_type image/avif;\n")
+        ->toContain('try_files $uri =404;')
+        // A level with an add_header of its own inherits none from the one
+        // above; with none, the week's Cache-Control reaches AVIF files too.
+        ->not->toContain('add_header');
+
+    // The first nested location that matches wins: a hidden .avif must meet
+    // the dotfile rule first.
+    expect(strpos($media, "        location ~ /\\. {\n"))->toBeLessThan(strpos($media, "        location ~ \\.avif\$ {\n"));
+});
+
 it('takes a 100 MB video, with room for the multipart envelope, at the upload endpoint alone', function () {
     // Every other request keeps the smaller limit, on both servers.
     expect(substr_count(stagingVhost(), "    client_max_body_size 64m;\n"))->toBe(2);

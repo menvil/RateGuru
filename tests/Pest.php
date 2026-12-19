@@ -14053,6 +14053,7 @@ function publicHttpStubs(): array
                 [[ -z "$2" ]] || printf 'Retry-After: %s\r\n' "$2" >> "${headers}"
                 [[ -z "$4" ]] || printf 'Location: %s\r\n' "$4" >> "${headers}"
                 [[ -z "${5:-}" ]] || printf 'Cache-Control: %s\r\n' "$5" >> "${headers}"
+                [[ -z "${6:-}" ]] || printf 'Content-Type: %s\r\n' "$6" >> "${headers}"
                 printf '\r\n' >> "${headers}"
                 printf '%s' "$3" > "${out}"
                 printf '%s' "$1"
@@ -14098,8 +14099,15 @@ function publicHttpStubs(): array
                 fi
                 if grep -q 'fastcgi_pass' "${live}"; then
                     # Post media: files from Nginx itself, with the week's cache
-                    # only where the loaded render gives it one.
+                    # only where the loaded render gives it one, typed by a
+                    # mime.types without avif, as Ubuntu 22.04 ships it,
+                    # unless the render types AVIF files itself.
                     if [[ "${path}" == /storage/media/* ]]; then
+                        type=application/octet-stream
+                        case "${path}" in
+                            *.webp) type=image/webp ;;
+                            *.avif) ! grep -q 'default_type image/avif;' "${live}" || type=image/avif ;;
+                        esac
                         # Post media that answers once on each address, and is unreadable after.
                         if [[ -e "${STUB_TOGGLES}/media-unreadable-after-one" ]]; then
                             asked="${STUB_STATE}/media-asked-${address//[^0-9A-Za-z.]/_}"
@@ -14107,9 +14115,9 @@ function publicHttpStubs(): array
                             touch "${asked}"
                         fi
                         if [[ -e "${STUB_TOGGLES}/media-unreadable" ]]; then respond 403 "" "Forbidden"
-                        elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media"
+                        elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media" "" "" "${type}"
                         elif [[ -e "${STUB_TOGGLES}/media-refused" ]]; then respond 403 "" "Forbidden"
-                        else respond 200 "" "media" "" "public, max-age=604800"; fi
+                        else respond 200 "" "media" "" "public, max-age=604800" "${type}"; fi
                         exit 0
                     fi
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
@@ -14443,20 +14451,23 @@ function publicHttpsRender(string $state, string $render = ''): string
 
 /**
  * HOST live, as GO LIVE left it, but holding the earlier public-active RENDER:
- * a site opened before the render it would get today. The environment of an
- * active tits-guru.
+ * a site opened before the render it would get today, with a post's PICTURES
+ * deployed. The environment of an active tits-guru.
  *
+ * @param  list<string>  $pictures
  * @return array<string, string>
  */
-function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-media-locations'): array
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-media-locations', array $pictures = ['feed.webp']): array
 {
     publicHttpsTlsReady($host);
     $env = publicHttpsActiveTarget($host);
     publicHttpsDeployed($host);
-    // A post's picture, for the answer that tells one render from another.
+    // A post's pictures, for the answer that tells one render from another.
     $media = $host['fs'].'/home/www/rateguru/production/tits-guru/current/public/storage/media/posts/1';
     @mkdir($media, 0o755, true);
-    file_put_contents($media.'/feed.webp', 'webp');
+    foreach ($pictures as $picture) {
+        file_put_contents($media.'/'.$picture, pathinfo($picture, PATHINFO_EXTENSION));
+    }
     [$exit, $output] = publicHttpsRun($host, 'activate', $env, 'tits-guru', ['--confirm-public']);
     expect($exit)->toBe(0, $output);
 

@@ -108,6 +108,17 @@ server {
             deny all;
         }
 
+        # AVIF copies of pictures. Ubuntu 22.04's mime.types has no type for
+        # them, so they would go out as application/octet-stream. The first
+        # nested location that matches wins, so the dotfile rule above still
+        # refuses a hidden one; and with no add_header of its own this one
+        # keeps the week's Cache-Control above.
+        location ~ \.avif$ {
+            types { }
+            default_type image/avif;
+            try_files $uri =404;
+        }
+
         try_files $uri =404;
     }
 
