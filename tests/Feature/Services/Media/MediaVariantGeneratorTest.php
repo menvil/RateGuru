@@ -2,6 +2,7 @@
 
 use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
+use App\Jobs\GenerateMediaVariantsJob;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Services\Media\AvifEncoding;
@@ -246,6 +247,25 @@ it('counts a copy not kept, no smaller than its WebP, as made: weighed again onl
 
     $generator->generateAll($asset->fresh(), MediaVariantName::PostFeed640Avif, force: true);
     expect($processor->invoked)->toBe(['post_feed_640_avif']);
+});
+
+it('finishes an upload whose AVIF copy cannot be made: every WebP made, the job done, the copy recorded', function () {
+    withAvifCopies();
+    $processor = bindRecordingImageVariantProcessor(MediaVariantName::PostFeed640Avif);
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    storeMasterBytesFor($asset, 'master-bytes');
+
+    app()->call([new GenerateMediaVariantsJob($asset->id), 'handle']);
+
+    expect(MediaVariant::query()->where('mime_type', 'image/webp')->count())->toBe(4)
+        ->and(MediaVariant::query()->where('mime_type', 'image/avif')->count())->toBe(3)
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe(['post_feed_640_avif'])
+        ->and(app(MediaVariantGenerator::class)->missing($asset->fresh()->load('variants')))->toBe([]);
+
+    // Not tried again on every later run.
+    $processor->invoked = [];
+    app(MediaVariantGenerator::class)->generateAll($asset->fresh());
+    expect($processor->invoked)->toBe([]);
 });
 
 it('only generates the requested variant when a filter is given', function () {

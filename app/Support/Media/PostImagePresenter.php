@@ -204,7 +204,7 @@ final class PostImagePresenter
         }
 
         $detail = $this->firstExistingOnDisk(
-            $asset->variants->keyBy(fn (MediaVariant $variant): string => $variant->name->value),
+            MediaVariant::byName($asset->variants),
             [MediaVariantName::PostDetail1920],
         );
 
@@ -248,7 +248,7 @@ final class PostImagePresenter
         $masterShortSide = $asset->width !== null && $asset->height !== null ? min($asset->width, $asset->height) : null;
 
         if ($asset->relationLoaded('variants') && $context !== PostImageContext::Fullscreen) {
-            $variants = $asset->variants->keyBy(fn (MediaVariant $variant): string => $variant->name->value);
+            $variants = MediaVariant::byName($asset->variants);
             $chosen = $this->firstExisting($variants, [MediaVariantName::Video720]);
 
             if ($chosen === null && ($masterShortSide === null || $masterShortSide > 720)) {
@@ -305,7 +305,7 @@ final class PostImagePresenter
             return $fallback === null ? null : new ResponsiveImage($fallback, null, null, $asset->width, $asset->height);
         }
 
-        $variants = $asset->variants->keyBy(fn (MediaVariant $variant): string => $variant->name->value);
+        $variants = MediaVariant::byName($asset->variants);
 
         $chosen = $this->firstExisting($variants, $this->fallbackChain($context));
 
@@ -360,7 +360,7 @@ final class PostImagePresenter
         $copies = [];
 
         foreach ($offered as $variant) {
-            $name = $variant->name->avif();
+            $name = $variant->name?->avif();
             $copy = $name === null ? null : $variants->get($name->value);
 
             if ($copy === null) {
@@ -463,7 +463,7 @@ final class PostImagePresenter
             return $fallback === null ? null : $this->openGraphFromMaster($asset, $fallback);
         }
 
-        $variants = $asset->variants->keyBy(fn (MediaVariant $variant): string => $variant->name->value);
+        $variants = MediaVariant::byName($asset->variants);
 
         $chosen = $this->firstExistingOnDisk($variants, [
             MediaVariantName::OpenGraph,
@@ -508,7 +508,7 @@ final class PostImagePresenter
             return $fallback;
         }
 
-        $smallest = $this->firstExistingOnDisk($asset->variants->keyBy(fn (MediaVariant $variant): string => $variant->name->value), $names);
+        $smallest = $this->firstExistingOnDisk(MediaVariant::byName($asset->variants), $names);
 
         return $smallest === null
             ? $fallback
@@ -527,7 +527,7 @@ final class PostImagePresenter
         }
 
         $chosen = $this->firstExisting(
-            $asset->variants->keyBy(fn (MediaVariant $variant): string => $variant->name->value),
+            MediaVariant::byName($asset->variants),
             match ($context) {
                 PostImageContext::Feed, PostImageContext::Drawer, PostImageContext::Overlay => [MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920, MediaVariantName::PostFeed640],
                 PostImageContext::Standalone, PostImageContext::Fullscreen => [MediaVariantName::PostDetail1920, MediaVariantName::PostFeed1280, MediaVariantName::PostFeed640],

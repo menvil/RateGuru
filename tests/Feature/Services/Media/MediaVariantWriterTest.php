@@ -2,6 +2,7 @@
 
 use App\Enums\MediaResizeMode;
 use App\Enums\MediaVariantName;
+use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Services\Media\GdImageVariantProcessor;
@@ -13,6 +14,7 @@ use App\Services\Media\ProducedMediaFile;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Sleep;
 
@@ -417,4 +419,41 @@ it('makes no copy before the variant it copies, and leaves it unmarked for when 
         ->and($processor->invoked)->toBe([])
         ->and(MediaVariant::query()->count())->toBe(0)
         ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe([]);
+});
+
+it('writes a variant where the asset is now, not where the copy the caller loaded says it was', function () {
+    Storage::fake('local');
+    bindRecordingImageVariantProcessor();
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    $loaded = $asset->fresh();
+    // A moderator withdraws the picture while its variants are being made.
+    $asset->forceFill(['disk' => 'local', 'path' => 'media/withdrawn/posts/2026/08/master.jpg', 'visibility' => MediaVisibility::Private])->save();
+
+    $variant = app(MediaVariantWriter::class)->write($loaded, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
+
+    expect([$variant->disk, $variant->path])->toBe(['local', 'media/withdrawn/posts/2026/08/master/post_feed_960.webp']);
+    Storage::disk('local')->assertExists('media/withdrawn/posts/2026/08/master/post_feed_960.webp');
+    Storage::disk('public')->assertMissing('posts/2026/08/master/post_feed_960.webp');
+});
+
+it('keeps an upload\'s WebP when its AVIF copy cannot be made, recording the copy as not kept', function () {
+    $processor = bindRecordingImageVariantProcessor(MediaVariantName::PostFeed960Avif);
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    app(MediaVariantWriter::class)->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
+    Log::spy();
+
+    expect(app(MediaVariantWriter::class)->write($asset, 'master', feed960AvifCopy()))->toBeNull()
+        ->and($processor->invoked)->toBe(['post_feed_960', 'post_feed_960_avif'])
+        ->and($asset->variants()->get()->map(fn (MediaVariant $variant): string => $variant->name->value)->all())->toBe(['post_feed_960'])
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe(['post_feed_960_avif']);
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message, array $context): bool => str_contains($message, 'could not be made')
+        && $context['media_asset_id'] === $asset->id && $context['variant'] === 'post_feed_960_avif');
+});
+
+it('still fails a WebP variant the processor cannot make', function () {
+    bindRecordingImageVariantProcessor(MediaVariantName::PostFeed960);
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+
+    expect(fn () => app(MediaVariantWriter::class)->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp')))
+        ->toThrow(RuntimeException::class, 'Simulated post_feed_960 generation failure.');
 });

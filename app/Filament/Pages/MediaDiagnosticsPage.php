@@ -596,7 +596,7 @@ final class MediaDiagnosticsPage extends Page
             'critical' => $issue->severity === MediaAuditIssueSeverity::Critical,
             'type' => self::typeLabel($issue->issue_type),
             'asset' => $asset !== null ? '#'.$asset : '—',
-            'variant' => $issue->variant !== null ? $issue->variant->name->value : ($issue->media_variant_id !== null ? '#'.$issue->media_variant_id : '—'),
+            'variant' => $issue->variant !== null ? $issue->variant->storedName() : ($issue->media_variant_id !== null ? '#'.$issue->media_variant_id : '—'),
             'disk' => $issue->disk ?? '—',
             'path' => $issue->path,
             'detected' => $issue->created_at !== null ? ModerationListFormat::when($issue->created_at) : '—',
@@ -651,7 +651,7 @@ final class MediaDiagnosticsPage extends Page
             'files' => $inspection === null ? [] : [
                 ['name' => 'master', 'meta' => $inspection->masterExists ? Number::fileSize((int) $asset->byte_size, precision: 1) : 'Missing', 'exists' => $inspection->masterExists],
                 ...$inspection->variants->map(fn (array $entry): array => [
-                    'name' => $entry['variant']->name->value,
+                    'name' => $entry['variant']->storedName(),
                     'meta' => $entry['exists'] ? Number::fileSize((int) $entry['variant']->byte_size, precision: 1) : 'Missing',
                     'exists' => $entry['exists'],
                 ])->values()->all(),
