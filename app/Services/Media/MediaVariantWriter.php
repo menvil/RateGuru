@@ -5,6 +5,7 @@ namespace App\Services\Media;
 use App\Enums\MediaVariantName;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
+use App\Support\Media\MediaAssetMetadata;
 use Closure;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockProvider;
@@ -53,9 +54,20 @@ use Throwable;
  * one the row names until the row is updated, so a DB failure deletes the
  * new file instead, and a success deletes the previous one, which nothing
  * claims any more.
+ *
+ * A lighter copy — an AVIF copy of a WebP variant — is weighed against the
+ * variant it copies and kept only when it comes out smaller: otherwise
+ * nothing is written, a copy kept before is removed under the same lock, and
+ * pages serve the WebP. The asset's metadata records each copy not kept
+ * (NOT_KEPT), so "missing" stops meaning it: it is weighed again only when
+ * asked to regenerate. Without the variant it copies there is nothing to
+ * weigh it against, so it is not made until that variant is.
  */
 final class MediaVariantWriter
 {
+    /** The asset metadata key listing the lighter copies weighed and not kept, by variant name. */
+    public const string NOT_KEPT = 'variants_not_kept';
+
     public function __construct(
         private readonly ImageVariantProcessor $processor,
         private readonly MediaVariantPathGenerator $pathGenerator,
@@ -65,13 +77,32 @@ final class MediaVariantWriter
     /**
      * $sourceMimeType is what $masterBytes are when they are not the asset's
      * own file — a video's poster frame, a PNG, for an asset whose mime type
-     * is video/mp4.
+     * is video/mp4. Null for a lighter copy not kept (see above).
      */
-    public function write(MediaAsset $asset, string $masterBytes, MediaVariantSpecification $specification, ?string $sourceMimeType = null): MediaVariant
+    public function write(MediaAsset $asset, string $masterBytes, MediaVariantSpecification $specification, ?string $sourceMimeType = null): ?MediaVariant
     {
+        $copied = null;
+
+        if ($specification->alternativeOf !== null) {
+            $copied = MediaVariant::query()
+                ->where('media_asset_id', $asset->id)
+                ->where('name', $specification->alternativeOf)
+                ->first();
+
+            if ($copied === null) {
+                return null;
+            }
+        }
+
         $generated = $this->processor->generate($masterBytes, $sourceMimeType ?? $asset->mime_type, $specification);
 
-        return $this->persist(
+        if ($copied !== null && $generated->byteSize >= $copied->byte_size) {
+            $this->discard($asset, $specification->name);
+
+            return null;
+        }
+
+        $variant = $this->persist(
             $asset,
             $specification->name,
             $generated->extension,
@@ -84,6 +115,27 @@ final class MediaVariantWriter
                 'height' => $generated->height,
             ],
         );
+
+        // Kept now, perhaps after a regeneration that did not keep it before.
+        // The marker is only bookkeeping: read from the asset as loaded, and
+        // cleared under the row lock only when it lists this copy.
+        if ($copied !== null && in_array($specification->name->value, self::notKept($asset), true)) {
+            MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): ?array => self::withNotKept($metadata, $specification->name, false));
+        }
+
+        return $variant;
+    }
+
+    /**
+     * The lighter copies weighed for this asset and not kept, by variant name.
+     *
+     * @return list<string>
+     */
+    public static function notKept(MediaAsset $asset): array
+    {
+        $names = ($asset->metadata ?? [])[self::NOT_KEPT] ?? [];
+
+        return is_array($names) ? array_values(array_filter($names, is_string(...))) : [];
     }
 
     /**
@@ -121,8 +173,7 @@ final class MediaVariantWriter
         $path = $this->pathGenerator->generate($asset, $name, $extension);
         $location = new MediaLocation($asset->disk, $path);
 
-        $lockKey = "media-variant-write:{$asset->id}:{$name->value}";
-        $lock = $this->variantWriteLock($lockKey);
+        $lock = $this->variantWriteLock($asset, $name);
 
         return $lock->block(
             (int) config('media.variant_lock.wait_seconds'),
@@ -158,13 +209,65 @@ final class MediaVariantWriter
     }
 
     /**
+     * A lighter copy not kept: the row and file of one kept before go, under
+     * the lock a write of it takes, and the asset records it as weighed.
+     */
+    private function discard(MediaAsset $asset, MediaVariantName $name): void
+    {
+        $this->variantWriteLock($asset, $name)->block(
+            (int) config('media.variant_lock.wait_seconds'),
+            function () use ($asset, $name): void {
+                $previous = MediaVariant::query()
+                    ->where('media_asset_id', $asset->id)
+                    ->where('name', $name)
+                    ->first();
+
+                if ($previous === null) {
+                    return;
+                }
+
+                $previous->delete();
+                $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path));
+            },
+        );
+
+        MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): ?array => self::withNotKept($metadata, $name, true));
+    }
+
+    /**
+     * The metadata with $name listed among the copies not kept, or not; null
+     * when it already is as asked, so nothing is written.
+     *
+     * @param  array<string, mixed>  $metadata
+     * @return array<string, mixed>|null
+     */
+    private static function withNotKept(array $metadata, MediaVariantName $name, bool $listed): ?array
+    {
+        $names = is_array($metadata[self::NOT_KEPT] ?? null) ? array_values($metadata[self::NOT_KEPT]) : [];
+
+        if (in_array($name->value, $names, true) === $listed) {
+            return null;
+        }
+
+        $names = $listed ? [...$names, $name->value] : array_values(array_diff($names, [$name->value]));
+
+        if ($names === []) {
+            unset($metadata[self::NOT_KEPT]);
+
+            return $metadata;
+        }
+
+        return [...$metadata, self::NOT_KEPT => $names];
+    }
+
+    /**
      * `Cache::store('database')` is typed as the generic
      * Illuminate\Contracts\Cache\Repository, which doesn't declare lock() —
      * only the underlying Store does, for stores that support it
      * (LockProvider). Going through getStore() and narrowing with instanceof
      * is the same pattern Repository::funnel() itself uses internally.
      */
-    private function variantWriteLock(string $key): Lock
+    private function variantWriteLock(MediaAsset $asset, MediaVariantName $name): Lock
     {
         $store = Cache::store('database')->getStore();
 
@@ -172,7 +275,7 @@ final class MediaVariantWriter
             throw new RuntimeException('The "database" cache store does not support locks.');
         }
 
-        return $store->lock($key, (int) config('media.variant_lock.ttl_seconds'));
+        return $store->lock("media-variant-write:{$asset->id}:{$name->value}", (int) config('media.variant_lock.ttl_seconds'));
     }
 
     /**

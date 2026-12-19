@@ -28,7 +28,7 @@
                     <h2 id="engagement-moment-title" class="text-lg font-bold text-rg-text">{{ __('engagement.moment.title') }}</h2>
                     <p class="mt-1 text-sm text-rg-text2">{{ __('engagement.moment.body', ['level' => $what['level'], 'name' => $levelName]) }}</p>
                 @elseif ($kind === 'medal' && $medal !== null)
-                    <div class="mb-3 flex justify-center">@include('engagement.medal-art', ['art' => $medal['art'], 'tier' => $medal['tier'], 'size' => 72, 'alt' => $medal['name']])</div>
+                    <div class="mb-3 flex justify-center">@include('engagement.medal-art', ['art' => $medal['art'], 'artAvif' => $medal['artAvif'] ?? null, 'tier' => $medal['tier'], 'size' => 72, 'alt' => $medal['name']])</div>
                     <h2 id="engagement-moment-title" class="text-lg font-bold text-rg-text">{{ __('engagement.moment.medal_title') }}</h2>
                     <p class="mt-1 text-sm font-semibold text-rg-text">{{ $medal['name'].($medal['tierName'] !== null ? ' · '.$medal['tierName'] : '') }}</p>
                     <p class="mt-1 text-xs text-rg-muted">{{ $medal['description'] }}</p>

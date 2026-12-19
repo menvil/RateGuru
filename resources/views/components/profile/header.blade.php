@@ -6,6 +6,7 @@
             <x-ui.avatar
                 :src="$user->resolved_avatar_url"
                 :srcset="$user->resolved_avatar_srcset"
+                :avif-srcset="$user->resolved_avatar_avif_srcset"
                 :name="$user->resolved_display_name"
                 size="xl"
             />

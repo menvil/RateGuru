@@ -9,28 +9,13 @@ beforeEach(function () {
     Storage::fake('public');
 });
 
-/**
- * The master is a placeholder by default: the tests that generate post
- * variants bind RecordingImageVariantProcessor, since they check which
- * assets and variants the command picks, not the pixels, and that double
- * never reads the master. Pass real image bytes for a test that runs the
- * GD processor.
- */
-function createReadyPostAsset(int $width = 2400, int $height = 1600, string $path = 'posts/2026/08/master.jpg', string $masterBytes = 'master-bytes'): MediaAsset
-{
-    $asset = MediaAsset::factory()->postImage()->dimensions($width, $height)->create(['path' => $path]);
-    Storage::disk($asset->disk)->put($asset->path, $masterBytes);
-
-    return $asset;
-}
-
 // Runs the real GD processor end to end through the command.
 it('generates variants for every eligible asset by default', function () {
     $asset = createReadyPostAsset(masterBytes: jpegMarkerBytes(2400, 1600));
 
     $this->artisan('media:generate-variants')->assertExitCode(0);
 
-    expect($asset->variants()->count())->toBe(4);
+    expect($asset->variants()->count())->toBe(5);
 });
 
 it('skips assets that already have every applicable variant unless --force is given', function () {
@@ -38,7 +23,7 @@ it('skips assets that already have every applicable variant unless --force is gi
     $asset = createReadyPostAsset();
 
     $this->artisan('media:generate-variants')->assertExitCode(0);
-    expect(MediaVariant::query()->count())->toBe(4);
+    expect(MediaVariant::query()->count())->toBe(5);
 
     $firstIds = MediaVariant::query()->pluck('id')->sort()->values()->all();
 
@@ -48,7 +33,7 @@ it('skips assets that already have every applicable variant unless --force is gi
 
     // --force reprocesses the same asset; still idempotent on the row count.
     $this->artisan('media:generate-variants --force')->assertExitCode(0);
-    expect(MediaVariant::query()->count())->toBe(4);
+    expect(MediaVariant::query()->count())->toBe(5);
 });
 
 it('filters by --asset', function () {
@@ -58,7 +43,7 @@ it('filters by --asset', function () {
 
     $this->artisan('media:generate-variants --asset='.$target->id)->assertExitCode(0);
 
-    expect($target->variants()->count())->toBe(4)
+    expect($target->variants()->count())->toBe(5)
         ->and($other->variants()->count())->toBe(0);
 });
 
@@ -81,7 +66,7 @@ it('treats a variant as missing when its row exists but its physical file is gon
     $asset = createReadyPostAsset();
 
     $this->artisan('media:generate-variants')->assertExitCode(0);
-    expect(MediaVariant::query()->count())->toBe(4);
+    expect(MediaVariant::query()->count())->toBe(5);
 
     $variant = $asset->variants()->where('name', 'open_graph')->firstOrFail();
     Storage::disk($variant->disk)->delete($variant->path);
@@ -90,7 +75,7 @@ it('treats a variant as missing when its row exists but its physical file is gon
     $otherIds = MediaVariant::query()->where('name', '!=', 'open_graph')->pluck('id')->sort()->values()->all();
 
     // Spy on the processor itself: the previous version of this test only
-    // asserted the other three rows' ids were unchanged, which does NOT
+    // asserted the other rows' ids were unchanged, which does NOT
     // prove their files weren't needlessly re-encoded and rewritten to disk
     // (MediaVariantWriter's updateOrCreate() leaves ids unchanged either
     // way). Tracking exactly which specs the processor is asked to generate
@@ -102,7 +87,7 @@ it('treats a variant as missing when its row exists but its physical file is gon
     expect($trackingProcessor->invoked)->toBe([MediaVariantName::OpenGraph->value]);
 
     Storage::disk($variant->disk)->assertExists($variant->path);
-    expect(MediaVariant::query()->count())->toBe(4)
+    expect(MediaVariant::query()->count())->toBe(5)
         ->and(MediaVariant::query()->where('name', '!=', 'open_graph')->pluck('id')->sort()->values()->all())->toBe($otherIds);
 });
 
@@ -139,7 +124,7 @@ it('respects a small --chunk size while still processing every eligible asset', 
 
     $this->artisan('media:generate-variants --chunk=1')->assertExitCode(0);
 
-    expect(MediaVariant::query()->count())->toBe(12);
+    expect(MediaVariant::query()->count())->toBe(15);
 });
 
 it('fails an asset whose variants cannot be looked up, generates the next one and counts both', function () {
@@ -156,5 +141,54 @@ it('fails an asset whose variants cannot be looked up, generates the next one an
         ->expectsOutputToContain('Generated variants for 1 of 2 candidate media assets.')
         ->assertFailed();
 
-    expect($later->variants()->count())->toBe(4);
+    expect($later->variants()->count())->toBe(5);
+});
+
+it('gives an asset made before the 960 only that variant with --missing-only', function () {
+    $processor = bindRecordingImageVariantProcessor();
+    $asset = postAssetWithEarlierVariants();
+
+    $this->artisan('media:generate-variants --missing-only')->assertExitCode(0);
+
+    expect($processor->invoked)->toBe(['post_feed_960'])
+        ->and($asset->variants()->count())->toBe(5);
+});
+
+it('gives an asset its missing AVIF copies with --missing-only where GD writes AVIF, after the WebP they copy', function () {
+    withAvifCopies();
+    $processor = bindRecordingImageVariantProcessor();
+    $asset = postAssetWithEarlierVariants();
+
+    $this->artisan('media:generate-variants --missing-only')->assertExitCode(0);
+
+    expect($processor->invoked)->toBe(['post_feed_960', 'post_feed_640_avif', 'post_feed_960_avif', 'post_feed_1280_avif', 'post_detail_1920_avif'])
+        ->and($asset->variants()->count())->toBe(9);
+
+    // Run again: nothing is missing any more.
+    $processor->invoked = [];
+    $this->artisan('media:generate-variants --missing-only')->expectsOutputToContain('Generated variants for 0 of 0 candidate media assets.')->assertExitCode(0);
+    expect($processor->invoked)->toBe([]);
+});
+
+it('makes one AVIF copy by its name', function () {
+    withAvifCopies();
+    $processor = bindRecordingImageVariantProcessor();
+    $asset = postAssetWithEarlierVariants();
+
+    $this->artisan('media:generate-variants --variant=post_feed_1280_avif')->assertExitCode(0);
+
+    expect($processor->invoked)->toBe(['post_feed_1280_avif'])
+        ->and($asset->variants()->where('name', MediaVariantName::PostFeed1280Avif)->exists())->toBeTrue();
+});
+
+it('says an AVIF copy asked for by name is not made where GD cannot write AVIF, and makes nothing', function () {
+    $processor = bindRecordingImageVariantProcessor();
+    postAssetWithEarlierVariants();
+
+    $this->artisan('media:generate-variants --variant=post_feed_1280_avif')
+        ->expectsOutputToContain('GD cannot write AVIF')
+        ->expectsOutputToContain('Generated variants for 0 of 0 candidate media assets.')
+        ->assertExitCode(0);
+
+    expect($processor->invoked)->toBe([]);
 });

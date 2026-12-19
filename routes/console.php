@@ -25,6 +25,15 @@ Schedule::command('media:sweep-videos')->hourly()->withoutOverlapping();
 // move failed (docs/architecture/media.md, "Withdrawn pictures").
 Schedule::command('media:withdraw-removed')->dailyAt('04:40')->withoutOverlapping();
 
+// The variants older pictures miss — one added to the registry since they
+// were uploaded, or their AVIF copies once the host's GD can write AVIF
+// (docs/architecture/media.md, "Backfilling new variants"): at most 50
+// pictures a run, none started after four minutes, at a lower CPU priority
+// than the site, so a shared host gains them over days without a spike. A
+// run goes to the background, and its overlap lock lasts half an hour: a
+// scheduler killed mid-run holds the next runs back for no longer than that.
+Schedule::command('media:backfill-variants')->everyTenMinutes()->withoutOverlapping(30)->runInBackground();
+
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.
 Schedule::command('import:check-ytdlp-sites')->dailyAt('04:20')->withoutOverlapping(30)->runInBackground();

@@ -465,8 +465,9 @@ the original (private disk, media/originals/Y/m/<uuid>.<ext>), asset Processing
   -> the master: H.264/AAC MP4 at most 1080 on the short side, <= 30 fps,
      public at media/post-videos/Y/m/<uuid>.mp4 (MediaStorage::putFile)
   -> renditions below it: video_720, video_480 (only those smaller than the master)
-  -> a PNG poster frame -> the photo variants (post_feed_640/1280,
-     post_detail_1920, open_graph) through GdImageVariantProcessor
+  -> a PNG poster frame -> the photo variants (post_feed_640/960/1280,
+     post_detail_1920, open_graph, and their AVIF copies where GD writes
+     AVIF) through GdImageVariantProcessor
   -> the asset Ready: the master's picture, length (duration_ms) and sound (has_audio)
 ```
 
@@ -755,11 +756,12 @@ PR-05 generates five fixed variants from the master image, stores them as
 `media_variants` rows, and switches post-image/avatar rendering to
 `srcset`/`sizes`/real `width`/`height` instead of always serving the master.
 
-**Variants** (`MediaVariantSpecificationRegistry`): three post-image variants
-(`post_feed_640`, `post_feed_1280`, `post_detail_1920`, all `Contain` mode —
-scaled down to fit within bounds preserving aspect ratio, capped at the
-source's own size, never upscaled), a fourth post-image-only variant
-(`open_graph`, see below), two avatar variants (`avatar_128`,
+**Variants** (`MediaVariantSpecificationRegistry`): four post-image variants
+(`post_feed_640`, `post_feed_960`, `post_feed_1280`, `post_detail_1920`, all
+`Contain` mode — scaled down to fit within bounds preserving aspect ratio,
+capped at the source's own size, never upscaled; within 640x1280, 960x1600,
+1280x1920 and 1920x2400, the feed sizes' height cap 640 above their width), a
+fifth post-image-only variant (`open_graph`, see below), two avatar variants (`avatar_128`,
 `avatar_256`) and two medal variants (`medal_96`, `medal_192`, a medal's
 showcase size and twice it), all four `CoverSquare` mode — the largest
 centered square cropped out of the source, then resized to an exact size. A
@@ -872,10 +874,13 @@ is the one exception to "no storage I/O": every OG candidate is checked with
 `MediaStorage::exists()` before use, since a crawler that 404s on a stale
 `og:image` is a worse, longer-lived problem than the extra check costs. Post
 images pick a different variant set per context (feed/drawer prefer
-`post_feed_640`/`post_feed_1280`; standalone prefers `post_feed_1280` and
-offers `post_feed_640`/`post_feed_1280`/`post_detail_1920`; fullscreen prefers
-`post_detail_1920`, adding the master to its `srcset` only when the master
-isn't drastically larger). A `srcset` never lists one width twice: variants of
+`post_feed_640` and offer `post_feed_640`/`post_feed_960`/`post_feed_1280`;
+standalone prefers `post_feed_1280` and offers
+`post_feed_640`/`post_feed_960`/`post_feed_1280`/`post_detail_1920`;
+fullscreen prefers `post_detail_1920`, adding the master to its `srcset` only
+when the master isn't drastically larger). An asset made before the 960
+existed simply offers the others until it has one (see "Backfilling new
+variants"). A `srcset` never lists one width twice: variants of
 a small upload that all keep its size are one candidate. `sizes` is the width
 the picture is drawn at in that context — measured off the rendered pages,
 switching at Tailwind's own `sm`/`lg` breakpoints (`min-width` in rem), never
@@ -895,7 +900,7 @@ The first image in a feed/list loop gets `fetchpriority="high"` — derived
 from the same `loading === null` (eager) signal the `:eager-image="$loop->first"`
 mechanism already set, not a separate prop.
 
-**CLI**: `php artisan media:generate-variants {--asset=} {--kind=} {--variant=} {--missing-only} {--force} {--chunk=200}`
+**CLI**: `php artisan media:generate-variants {--asset=} {--kind=post_image|avatar|medal} {--variant=} {--missing-only} {--force} {--chunk=200}`
 backfills variants for existing assets — `--missing-only` (default, and also
 accepted explicitly; passing both `--force` and `--missing-only` together is
 rejected as a contradiction) skips assets that already have every applicable
@@ -936,8 +941,9 @@ automatically.
 
 ## Display variants are WebP
 
-The variants a page shows (`post_feed_640`, `post_feed_1280`,
-`post_detail_1920`, `avatar_128`, `avatar_256`) are encoded as `image/webp`
+The variants a page shows (`post_feed_640`, `post_feed_960`,
+`post_feed_1280`, `post_detail_1920`, `avatar_128`, `avatar_256`, `medal_96`,
+`medal_192`) are encoded as `image/webp`
 at the same fixed quality, whatever format the upload was. They used to keep
 the master's format, so a photo uploaded as PNG made PNG variants: one
 1280x853 feed variant on staging weighed 1 075 KB, where WebP at quality 82
@@ -957,6 +963,94 @@ regenerated:
 ```bash
 php artisan media:generate-variants --force
 ```
+
+## AVIF copies
+
+Each display variant also has an AVIF copy of the same size, a variant of its
+own name — `post_feed_640_avif`, `post_feed_960_avif`, `post_feed_1280_avif`,
+`post_detail_1920_avif`, `avatar_128_avif`, `avatar_256_avif`,
+`medal_96_avif`, `medal_192_avif` (`MediaVariantName::avif()`) — so the
+`(media_asset_id, name)` key and every code path that reads variants by name
+stay as they were. `open_graph` has none: it stays the JPEG crawlers read.
+
+**Only where GD can write AVIF.** Images are processed with ext-gd alone,
+and AVIF needs a GD built with libavif. `AvifEncoding` asks the running PHP
+(`function_exists('imageavif')` and `gd_info()['AVIF Support']`); where it
+says no, the registry does not list the copies at all, so nothing makes them,
+nothing counts them as missing, and pages serve WebP alone. A host whose PHP
+gains AVIF later starts making them, and the backfill below gives existing
+pictures theirs. The tests make none unless a test turns them on
+(`withAvifCopies()` for a processor that encodes nothing,
+`withGdAvifEncoder()` for one that does, skipped where GD cannot), so variant
+counts never depend on the machine.
+
+**Quality and speed.** Quality 52 on GD's 0-100 scale, speed 6 (libavif's
+default). Measured on real photos against their WebP at 82: at 52 the
+AVIF's SSIM came out the same on average, at 67-88% of the WebP's bytes (a
+2008x1142 photo's 1920 variant: 170.6 KB WebP, 127.4 KB AVIF). At 6 that
+1920 copy took about 0.9 s of CPU across libavif's threads, 0.2-0.3 s on the
+clock, as long as its WebP; speeds 7 and 8 saved CPU but made files about 3%
+larger per step at a lower SSIM.
+
+**Kept only when smaller.** The registry lists the copies after every other
+variant, and each names the WebP it copies
+(`MediaVariantSpecification::$alternativeOf`). `MediaVariantWriter` weighs a
+copy against that WebP's `byte_size` and keeps it only when it is smaller.
+A copy no smaller — a flat picture at an avatar's size, where the AVIF
+container alone outweighs a WebP — is not written, a copy kept before is
+removed with its file under the variant's write lock, and the asset's
+metadata lists it under `variants_not_kept` (`MediaVariantWriter::NOT_KEPT`),
+through `MediaAssetMetadata` like every other key there. A copy listed there
+is not missing: `--missing-only` and the backfill pass it, and only
+`--force` weighs it again (clearing the mark if it is kept this time). A copy
+whose WebP does not exist yet is not made and not marked: it is weighed once
+that WebP is made.
+
+**Markup.** `ResponsiveImage::$avifSrcset` is the srcset in AVIF, set only
+when every file of the WebP srcset has its copy: a browser that takes a
+`<source>` picks from it alone, so a partial set would hand a phone a larger
+file than the WebP it would have chosen. `x-media.picture` draws it as
+`<picture class="contents"><source type="image/avif" srcset sizes>` before
+the `<img>`, which keeps every attribute it had — src, srcset, sizes, width,
+height, loading, decoding, fetchpriority, alt, classes and test ids — and
+the `<img>` alone when there are no copies. `display: contents` gives the
+picture no box: the img stays the item of the button, flex or grid box that
+held it, sized by its own classes (`ResponsiveMediaBrowserTest` and
+`ImageViewerLayoutBrowserTest` measure the pictures as drawn). The post card,
+drawer and post page (`post-image`), every avatar (`ui.avatar`, from
+`resolved_avatar_avif_srcset`) and a medal's picture (`engagement.medal-art`,
+from `MedalArtPresenter::avifUrl()`) use it. The fullscreen viewer keeps its
+WebP `<img>`: its srcset may end in the master, which has no copy to offer in
+its place. The share picture (`shareUrl()`, `post_detail_1920`) and the Open
+Graph image are unchanged.
+
+## Backfilling new variants
+
+`media:backfill-variants` gives the pictures uploaded before a variant
+existed that variant — the 960, and the AVIF copies once the host's GD writes
+AVIF — a few at a time, so a shared host never spends more than a slice of a
+core on it. Scheduled every ten minutes (`routes/console.php`,
+`withoutOverlapping(30)`, in the background), each run:
+
+- makes the missing variants (`MediaVariantGenerator::missing()`, the same
+  check `--missing-only` uses) of at most `--assets=50` pictures, and starts
+  none after `--seconds=240`;
+- runs at a lower CPU priority than the site (`--niceness=10`, as the media
+  queue's worker does);
+- walks the assets once, by id, from where the last run stopped, kept in the
+  cache under the set of variants the registry lists on this host. A complete
+  picture, or one whose variants could not be made (logged), is passed and
+  not met again, so the walk ends; from then on a run reads one empty page. A
+  new variant, or a PHP that gains AVIF, changes that set and starts a new
+  walk from the first asset. A lost cache entry starts one too, which costs
+  only a check of each asset's files;
+- leaves a picture uploaded within the hour to its own upload job.
+
+At 50 pictures every ten minutes, 7,200 pictures a day gain their variants.
+A video's poster gains them only when the video is processed again: the
+generator makes variants from a still master alone. For one asset or a
+whole run by hand, `media:generate-variants --missing-only` (optionally with
+`--variant=post_feed_960` or an AVIF copy's name) does the same work in one go.
 
 ## Open Graph media variant
 
