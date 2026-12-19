@@ -1,0 +1,84 @@
+database/seeders/DemoVotesSeeder.php
+  s_4b9dc6ab6b25d3::t_e5eef711c5da5d 81-82
+  s_4b9dc6ab6b25d3::t_bfad63ba36de09 7
+tests/Feature/Console/RatingsRebuildTotalsCommandTest.php
+  s_4b9dc6ab6b25d3::t_7773e2fc72a6da 1-104
+tools/phpstan/architecture.neon
+  s_4b9dc6ab6b25d3::t_63a2ee793ee954 144
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_288071669726c7 109,117,15728-15758
+database/migrations/2026_12_19_100100_fill_post_rating_totals_table.php
+  s_4b9dc6ab6b25d3::t_1cea23f334927a 1-7,15-21,24-51
+  s_4b9dc6ab6b25d3::t_0cf6964eb00cc2 8-14,22-23
+tests/Feature/Concurrency/StudioExecutorRaceTest.php
+  s_4b9dc6ab6b25d3::t_92cf3de462573c 172
+tests/Feature/Livewire/FeedPageQueriesTest.php
+  s_4b9dc6ab6b25d3::t_bfad63ba36de09 15-18
+  s_4b9dc6ab6b25d3::t_faf6c883637dbc 81-98
+  s_4b9dc6ab6b25d3::t_9a0d10b80d6e2b 7
+app/Services/Posts/PostGraphDeletionService.php
+  s_4b9dc6ab6b25d3::t_e6e0541d566044 9,29-30,72
+docs/architecture/post-lifecycle.md
+  s_4b9dc6ab6b25d3::t_8d2490ac5f6472 159-160
+app/Models/RatingOption.php
+  s_4b9dc6ab6b25d3::t_ddeb43090dd8c0 57-66
+docs/architecture/community-fk-safety.md
+  s_4b9dc6ab6b25d3::t_8d2490ac5f6472 44-45
+docs/rating/configurable-voting.md
+  s_4b9dc6ab6b25d3::t_183e3491d21aeb 49-69,74
+docs/architecture/user-lifecycle.md
+  s_4b9dc6ab6b25d3::t_8d2490ac5f6472 180-181,188
+app/Console/Commands/RatingsRebuildTotalsCommand.php
+  s_4b9dc6ab6b25d3::t_87f2decfb7ef7f 1-77
+app/Queries/Rating/RatingVoteCountsQuery.php
+  s_4b9dc6ab6b25d3::t_798c048f734d79 6,8,11-16,19-21,23-25,36,39,43-104
+tests/Feature/Database/PostRatingTotalsTableTest.php
+  s_4b9dc6ab6b25d3::t_58c0c630597eef 5,8,35-36,38-40,48-51
+  s_4b9dc6ab6b25d3::t_1c9190713fa916 1-4,6-7,9-34,37,41-47,52-83
+app/Actions/Users/PurgeUnconfirmedAccountAction.php
+  s_4b9dc6ab6b25d3::t_ced421441ed9a9 121-125,132-137,146-147
+  s_4b9dc6ab6b25d3::t_5b6daa5fae3289 78,118-120,145,148,158,180-183,190-191,198-211
+  s_4b9dc6ab6b25d3::t_bfad63ba36de09 13
+database/seeders/DemoFillSeeder.php
+  s_4b9dc6ab6b25d3::t_bfad63ba36de09 8
+  s_4b9dc6ab6b25d3::t_e5eef711c5da5d 670-673
+app/Models/PostRatingTotal.php
+  s_4b9dc6ab6b25d3::t_770f8feecbdda7 1-66
+app/Actions/Rating/ReconcilePostRatingTotalsAction.php
+  s_4b9dc6ab6b25d3::t_f3e30e434f51cc 1-56
+routes/console.php
+  s_4b9dc6ab6b25d3::t_f9891f60222aef 42-50
+database/factories/RatingVoteFactory.php
+  s_4b9dc6ab6b25d3::t_e5eef711c5da5d 5,28-36
+tests/Feature/Actions/StoredRatingTotalsTest.php
+  s_4b9dc6ab6b25d3::t_82fae082537050 1-152
+app/Support/Rating/RatingVoteDistribution.php
+  s_4b9dc6ab6b25d3::t_d4e6d794682b52 21-22,25,27
+app/Actions/Rating/RefreshPostRatingTotalsAction.php
+  s_4b9dc6ab6b25d3::t_658e5d35f2e648 1-46
+database/migrations/2026_12_19_100000_create_post_rating_totals_table.php
+  s_4b9dc6ab6b25d3::t_921fc9308d7d77 1-48
+tests/Feature/Queries/RatingVoteCountsQueryTest.php
+  s_4b9dc6ab6b25d3::t_52c222a2903a50 4,42-54,59-104
+  s_4b9dc6ab6b25d3::t_f2853f43a41582 55-58
+docs/architecture/http-and-database-boundaries.md
+  s_4b9dc6ab6b25d3::t_63a2ee793ee954 169-175
+app/Actions/Rating/VoteRatingOptionAction.php
+  s_4b9dc6ab6b25d3::t_03f0aa8181fa9f 26,183-191
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3b9751525f3bb713bea1da2c7929650104087b28",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
