@@ -6,6 +6,8 @@ use App\Enums\UserStatus;
 use App\Models\Game;
 use App\Models\Post;
 use App\Models\User;
+use App\Queries\Seo\SitemapQuery;
+use App\Support\Media\PostImagePresenter;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -196,4 +198,45 @@ it('answers a numbered file past the last from the count, reading no page of row
     DB::disableQueryLog();
 
     expect($posts)->toBeEmpty();
+});
+
+it('splits posts and profiles across files by id, each address in exactly one file, none past its size', function () {
+    // Two to a file, so a few rows fill three: the split is the same at the real size.
+    app()->instance(SitemapQuery::class, new SitemapQuery(app(PostImagePresenter::class), 2));
+    $publishedAt = now()->subDay();
+    $authors = User::factory()->count(5)->create(['created_at' => now()->subDays(30), 'trust_level' => 10]);
+    // Published at one and the same moment, so only the id can order them.
+    $posts = $authors->map(fn (User $author): Post => Post::factory()->published()->for($author)->create(['published_at' => $publishedAt]));
+
+    $index = sitemapLocations($this->get('/sitemap.xml')->assertOk()->getContent());
+
+    foreach (['posts' => $posts->map(fn (Post $post): string => canonical_post_url($post)), 'profiles' => $authors->map(fn (User $author): string => route('profile.show', $author->public_username))] as $kind => $expected) {
+        $files = array_map(
+            fn (int $file): array => sitemapLocations($this->get("/sitemaps/{$kind}-{$file}.xml")->assertOk()->getContent()),
+            [1, 2, 3],
+        );
+
+        expect($index)->toContain(route('sitemaps.file', ['file' => "{$kind}-3"]))
+            ->not->toContain(route('sitemaps.file', ['file' => "{$kind}-4"]))
+            ->and(array_map(count(...), $files))->toBe([2, 2, 1])
+            // Every address once, in id order across the files.
+            ->and(array_merge(...$files))->toBe($expected->values()->all());
+
+        $this->get("/sitemaps/{$kind}-4.xml")->assertNotFound();
+    }
+});
+
+it('builds a file the index lists even when it was kept as missing before it had rows', function () {
+    app()->instance(SitemapQuery::class, new SitemapQuery(app(PostImagePresenter::class), 1));
+    Post::factory()->published()->create();
+
+    // Asked for before it exists: kept as missing for the hour.
+    $this->get('/sitemaps/posts-2.xml')->assertNotFound();
+
+    $second = Post::factory()->published()->create();
+    $this->get('/sitemaps/posts-2.xml')->assertNotFound();
+
+    // The index lists it now, so the address it gives answers.
+    expect(sitemapLocations($this->get('/sitemap.xml')->getContent()))->toContain(route('sitemaps.file', ['file' => 'posts-2']))
+        ->and(sitemapLocations($this->get('/sitemaps/posts-2.xml')->assertOk()->getContent()))->toBe([canonical_post_url($second)]);
 });

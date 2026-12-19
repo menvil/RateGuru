@@ -125,3 +125,12 @@ it('carries the feed\'s filters in its pages\' links, as its address does', func
         // The mode a page starts in is not named, as the address leaves it out.
         ->not->toContain('mode=');
 });
+
+it('gives the pages drawn in the guest layout the same address and card as every other page', function () {
+    $html = $this->get('/login')->assertOk()->getContent();
+
+    expect(canonicalsOf($html))->toBe([route('login')])
+        ->and($html)->toContain('<meta property="og:title" content="')
+        ->toContain('<meta name="twitter:card" content="summary_large_image">')
+        ->toContain('<meta property="og:image" content="'.asset(config('share.open_graph.fallback_path')).'">');
+});

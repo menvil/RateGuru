@@ -610,6 +610,15 @@
             <livewire:engagement.engagement-moment />
         @endif
 
+        {{-- The page's one report dialog, opened by any report button on it (x-reports.report-button). --}}
+        @auth
+            <livewire:reports.report-modal variant="dialog" wire:key="page-report-dialog" />
+        @endauth
+
+        {{-- The page's one share dialog and one picture viewer, opened from any post card on it. --}}
+        <livewire:posts.post-share-dialog wire:key="page-share-dialog" />
+        <livewire:posts.post-viewer wire:key="page-post-viewer" />
+
         @if ($cookieNoticeDue)
             <x-cookie-notice />
         @endif

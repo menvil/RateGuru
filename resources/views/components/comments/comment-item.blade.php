@@ -58,6 +58,7 @@
                         aria-label="{{ __('ui.a11y.comment_actions') }}"
                         aria-controls="comment-actions-{{ $comment->id }}"
                         x-bind:aria-expanded="actionsOpen"
+                        data-menu-toggle
                         x-on:click="actionsOpen = ! actionsOpen; if (actionsOpen) $dispatch('dropdown-opened', menuId)"
                         class="cursor-pointer rounded-rgSm p-1 text-rg-muted transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                     >
@@ -73,12 +74,7 @@
                     >
                         @if($canReport)
                             <div data-testid="comment-report">
-                                <livewire:reports.report-modal
-                                    reportable-type="comment"
-                                    :reportable-id="$comment->id"
-                                    variant="menu"
-                                    :key="'comment-report-'.$comment->id"
-                                />
+                                <x-reports.report-button type="comment" :id="$comment->id" closes="actionsOpen" />
                             </div>
                         @endif
 

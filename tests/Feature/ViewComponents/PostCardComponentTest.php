@@ -1,6 +1,7 @@
 <?php
 
 use App\Livewire\Feed\PostFeed;
+use App\Livewire\Posts\PostViewer;
 use App\Models\Category;
 use App\Models\Post;
 use App\Models\ProjectSettings;
@@ -11,6 +12,7 @@ use Database\Seeders\DefaultRatingConfigurationSeeder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 
 it('renders post image when an image asset exists', function () {
     $post = Post::factory()->published()->withImage(path: 'posts/1/dish.jpg')->create([
@@ -332,7 +334,7 @@ it('renders feed card rating histogram via preloaded state after the current use
 
     $this->actingAs($user);
 
-    $html = Livewire\Livewire::actingAs($user)
+    $html = Livewire::actingAs($user)
         ->test(PostFeed::class)
         ->html();
 
@@ -417,14 +419,17 @@ it('does not crop the feed post image to a fixed aspect ratio', function () {
         ->not->toContain('object-cover');
 });
 
-it('renders the feed fullscreen image with contain behavior', function () {
+it('opens a card\'s picture in the page\'s one viewer, drawn there with contain behavior', function () {
     $post = Post::factory()->published()->withImage(path: 'posts/1/dish.jpg')->create([
         'title' => 'Dish',
     ]);
 
-    $html = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
+    $card = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
+    $html = Livewire::test(PostViewer::class)->call('show', $post->id, 1)->html();
 
-    expect($html)
+    expect($card)->toContain(e("\$dispatch('open-post-viewer', { postId: {$post->id}, title: "))
+        ->not->toContain('data-testid="post-card-fullscreen-image"')
+        ->and($html)
         ->toContain('data-testid="post-card-fullscreen-image"')
         // Capped at 80vh, and at the room the viewer measured below the app header.
         ->toContain('max-h-[min(80vh,calc(var(--rg-modal-height,100dvh)-3rem-var(--rg-modal-chrome,5.75rem)))]')
@@ -439,10 +444,9 @@ it('lazy loads the feed image by default and eager loads it when marked as the f
     $lazyHtml = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
     $eagerHtml = Blade::render('<x-feed.post-card :post="$post" :eager-image="true" />', ['post' => $post]);
 
-    // The fullscreen modal image is always lazy (it stays hidden until opened),
-    // so compare counts rather than presence to isolate the visible feed image.
-    expect(substr_count($lazyHtml, 'loading="lazy"'))->toBe(2);
-    expect(substr_count($eagerHtml, 'loading="lazy"'))->toBe(1);
+    // The card draws its picture alone: the full-screen one is the page's viewer's.
+    expect(substr_count($lazyHtml, 'loading="lazy"'))->toBe(1);
+    expect(substr_count($eagerHtml, 'loading="lazy"'))->toBe(0);
 });
 
 it('resolves post author avatar via the resolved avatar accessor', function () {

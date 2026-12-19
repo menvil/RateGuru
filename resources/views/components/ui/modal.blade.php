@@ -19,6 +19,10 @@
     // What tells this dialog apart from the same one drawn again by the same
     // Livewire component: a post's id, on each card of a feed.
     'titleKey' => null,
+    // An Alpine expression for the title's text, for a dialog whose title is known in the browser before the
+    // server draws it (the page's picture viewer, opened by a card). `title` stays what is drawn without it. It
+    // reads its own way when it has a letter, as WrittenText decides on the server: one without keeps the page's.
+    'titleText' => null,
 ])
 
 @php
@@ -107,7 +111,7 @@
                 <div data-modal-handle data-modal-grab aria-hidden="true" class="shrink-0"></div>
             @endif
             <div @if ($sheetOnPhones) data-modal-grab @endif class="flex items-start justify-between gap-4 border-b border-rg-border px-5 py-4{{ $fitViewport ? ' shrink-0' : '' }}">
-                <h2 id="{{ $titleId }}" @if ($titleDir === 'auto') {{ \App\Support\Locale\WrittenText::dir((string) $title) }} @elseif ($titleDir) dir="{{ $titleDir }}" @endif class="text-base font-semibold text-rg-text">
+                <h2 id="{{ $titleId }}" @if ($titleText) x-text="{{ $titleText }} || @js((string) $title)" x-bind:dir="/\p{L}/u.test({{ $titleText }} || @js((string) $title)) ? 'auto' : null" @elseif ($titleDir === 'auto') {{ \App\Support\Locale\WrittenText::dir((string) $title) }} @elseif ($titleDir) dir="{{ $titleDir }}" @endif class="text-base font-semibold text-rg-text">
                     {{ $title }}
                 </h2>
 

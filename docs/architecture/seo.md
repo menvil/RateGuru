@@ -103,7 +103,8 @@ ships. Tabs and search results read the page in the visitor's language.
 Every page names one canonical address and carries one share card. A page that
 writes its own — a post's (`canonical_post_url()`, `PostOpenGraph`), a game's,
 a shared game result — says so with the `own-share-meta` section, and the layout
-writes none. Any other page gets the site's (`layouts/partials/share-meta`):
+writes none. Any other page gets the site's (`layouts/partials/share-meta`), the
+sign-in pages drawn in the guest layout too:
 
 - **Canonical.** The page's path alone (`App\Support\Seo\Canonical`). A page
   number stays, so each page of the feed or of a profile's posts is a page of
@@ -153,7 +154,9 @@ A posts or profiles file holds at most 5,000 addresses — they are what grows;
 the games, counted in dozens, are one file. Each is built at most once an
 hour, a file asked for that does not exist included, and only a count is read
 for a numbered file past the last; the index lists only files with something
-in them. Responses are `Cache-Control: no-cache`, so a crawler or proxy asks
+in them. A request that misses while another builds the same file waits for it
+(a lock per file) and takes what it wrote. A file kept as missing that the index
+then lists is dropped as the index is built, so the address it gives answers. Responses are `Cache-Control: no-cache`, so a crawler or proxy asks
 again each time and gets the server's hour-old copy, never its own. Every address is on the site's
 own origin (`app.url`, `SiteUrl`; a post's is its canonical), whatever host a
 crawler asked. A file is kept per state of the switches that decide it —
