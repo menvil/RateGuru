@@ -2,6 +2,9 @@
     'post' => null,
     'src' => null,
     'srcset' => null,
+    // The srcset's AVIF copies (ResponsiveImage::$avifSrcset), drawn as a
+    // <source> before the <img> when there are.
+    'avifSrcset' => null,
     'sizes' => null,
     'width' => null,
     'height' => null,
@@ -147,6 +150,24 @@
                 @if($testid) data-testid="{{ $testid }}" @endif
                 aria-label="{{ __('ui.a11y.open_image') }}"
             >
+                <x-media.picture :avif-srcset="$avifSrcset" :sizes="$sizes">
+                    <img
+                        src="{{ $imageUrl }}"
+                        @if($srcset) srcset="{{ $srcset }}" @endif
+                        @if($sizes) sizes="{{ $sizes }}" @endif
+                        @if($width) width="{{ $width }}" @endif
+                        @if($height) height="{{ $height }}" @endif
+                        alt="{{ $altText }}"
+                        decoding="async"
+                        @if($loading) loading="{{ $loading }}" @endif
+                        @if($fetchPriority) fetchpriority="{{ $fetchPriority }}" @endif
+                        @if($imageTestid) data-testid="{{ $imageTestid }}" @endif
+                        class="{{ $imageClasses }}"
+                    >
+                </x-media.picture>
+            </button>
+        @else
+            <x-media.picture :avif-srcset="$avifSrcset" :sizes="$sizes">
                 <img
                     src="{{ $imageUrl }}"
                     @if($srcset) srcset="{{ $srcset }}" @endif
@@ -160,21 +181,7 @@
                     @if($imageTestid) data-testid="{{ $imageTestid }}" @endif
                     class="{{ $imageClasses }}"
                 >
-            </button>
-        @else
-            <img
-                src="{{ $imageUrl }}"
-                @if($srcset) srcset="{{ $srcset }}" @endif
-                @if($sizes) sizes="{{ $sizes }}" @endif
-                @if($width) width="{{ $width }}" @endif
-                @if($height) height="{{ $height }}" @endif
-                alt="{{ $altText }}"
-                decoding="async"
-                @if($loading) loading="{{ $loading }}" @endif
-                @if($fetchPriority) fetchpriority="{{ $fetchPriority }}" @endif
-                @if($imageTestid) data-testid="{{ $imageTestid }}" @endif
-                class="{{ $imageClasses }}"
-            >
+            </x-media.picture>
         @endif
     </div>
 @endif

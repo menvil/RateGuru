@@ -27,7 +27,7 @@
                     <li class="flex items-center gap-3 py-2 {{ $row['mine'] ? 'rounded-lg bg-rg-accentSoft px-2' : '' }}" @if ($row['mine']) data-testid="board-mine" aria-current="true" @endif>
                         <span class="w-8 shrink-0 text-end text-sm font-bold tabular-nums {{ $row['place'] <= 3 ? 'text-rg-accent' : 'text-rg-muted' }}">{{ number_format($row['place']) }}</span>
                         <a href="{{ route('profile.show', $row['user']->username) }}" wire:navigate class="flex min-w-0 flex-1 items-center gap-2">
-                            <x-ui.avatar :src="$row['user']->resolved_avatar_url" :srcset="$row['user']->resolved_avatar_srcset" :name="$row['user']->resolved_display_name" size="sm" />
+                            <x-ui.avatar :src="$row['user']->resolved_avatar_url" :srcset="$row['user']->resolved_avatar_srcset" :avif-srcset="$row['user']->resolved_avatar_avif_srcset" :name="$row['user']->resolved_display_name" size="sm" />
                             <bdi class="truncate text-sm font-semibold text-rg-text">{{ '@'.$row['user']->username }}</bdi>
                             <x-user.level :user="$row['user']" />
                         </a>

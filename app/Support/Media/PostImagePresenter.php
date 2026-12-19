@@ -167,7 +167,7 @@ final class PostImagePresenter
      */
     public function assetThumbnailUrl(?MediaAsset $asset): ?string
     {
-        return $this->smallestUrl($asset, [MediaVariantName::PostFeed640, MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920]);
+        return $this->smallestUrl($asset, [MediaVariantName::PostFeed640, MediaVariantName::PostFeed960, MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920]);
     }
 
     /**
@@ -178,7 +178,7 @@ final class PostImagePresenter
      */
     public function assetPreviewUrl(?MediaAsset $asset): ?string
     {
-        return $this->smallestUrl($asset, [MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920, MediaVariantName::PostFeed640]);
+        return $this->smallestUrl($asset, [MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920, MediaVariantName::PostFeed960, MediaVariantName::PostFeed640]);
     }
 
     /**
@@ -315,7 +315,8 @@ final class PostImagePresenter
 
         $srcUrl = $this->resolver->publicUrl(new MediaLocation($chosen->disk, $chosen->path), $asset->visibility);
 
-        $srcsetEntries = $this->srcsetEntries($variants, $this->srcsetMembership($context), $asset->visibility);
+        $offered = $this->offered($variants, $this->srcsetMembership($context));
+        $srcsetEntries = $this->srcsetEntries($offered, $asset->visibility);
 
         if ($context === PostImageContext::Fullscreen) {
             $detail = $variants->get(MediaVariantName::PostDetail1920->value);
@@ -335,11 +336,49 @@ final class PostImagePresenter
 
         return new ResponsiveImage(
             src: $srcUrl,
-            srcset: $srcsetEntries === [] ? null : implode(', ', array_map(fn (string $url, int $width): string => "{$url} {$width}w", array_keys($srcsetEntries), $srcsetEntries)),
+            srcset: $srcsetEntries === [] ? null : self::srcset($srcsetEntries),
             sizes: $srcsetEntries === [] ? null : self::sizes($context, max($srcsetEntries), ...self::shape($asset, $chosen)),
             width: $chosen->width,
             height: $chosen->height,
+            // The viewer keeps its WebP: its srcset may end in the master,
+            // which has no AVIF copy to offer in its place.
+            avifSrcset: $context === PostImageContext::Fullscreen ? null : $this->avifSrcset($variants, $offered, $asset->visibility),
         );
+    }
+
+    /**
+     * The AVIF copy of each file offered, as a srcset; null unless every one
+     * has its copy — an asset made before the copies, or one whose copy came
+     * out no smaller than its WebP and was not kept (MediaVariantWriter) —
+     * since a browser that takes the AVIF source picks from it alone.
+     *
+     * @param  Collection<string, MediaVariant>  $variants
+     * @param  list<MediaVariant>  $offered
+     */
+    private function avifSrcset(Collection $variants, array $offered, MediaVisibility $visibility): ?string
+    {
+        $copies = [];
+
+        foreach ($offered as $variant) {
+            $name = $variant->name->avif();
+            $copy = $name === null ? null : $variants->get($name->value);
+
+            if ($copy === null) {
+                return null;
+            }
+
+            $copies[] = $copy;
+        }
+
+        return $copies === [] ? null : self::srcset($this->srcsetEntries($copies, $visibility));
+    }
+
+    /**
+     * @param  array<string, int>  $entries  each file's URL, with its width
+     */
+    private static function srcset(array $entries): string
+    {
+        return implode(', ', array_map(fn (string $url, int $width): string => "{$url} {$width}w", array_keys($entries), $entries));
     }
 
     /**
@@ -542,33 +581,46 @@ final class PostImagePresenter
     }
 
     /**
-     * Each variant offered, by its URL, with its width.
+     * The variants of $names the asset has, each width once. Two files of
+     * one width — a small upload whose variants all keep its own size — are
+     * one candidate: a srcset with a width twice is invalid, and a browser
+     * may drop it whole. The first, the smaller variant, stands for both.
      *
      * @param  Collection<string, MediaVariant>  $variants
      * @param  list<MediaVariantName>  $names
-     * @return array<string, int>
+     * @return list<MediaVariant>
      */
-    private function srcsetEntries(Collection $variants, array $names, MediaVisibility $visibility): array
+    private function offered(Collection $variants, array $names): array
     {
-        $entries = [];
+        $offered = [];
+        $widths = [];
 
         foreach ($names as $name) {
             $variant = $variants->get($name->value);
 
-            if ($variant === null) {
+            if ($variant === null || in_array($variant->width, $widths, true)) {
                 continue;
             }
 
-            // Two files of one width — a small upload whose variants all keep
-            // its own size — are one candidate: a srcset with a width twice
-            // is invalid, and a browser may drop it whole. The first, the
-            // smaller variant, stands for both.
-            if (in_array($variant->width, $entries, true)) {
-                continue;
-            }
+            $offered[] = $variant;
+            $widths[] = $variant->width;
+        }
 
-            $url = $this->resolver->publicUrl(new MediaLocation($variant->disk, $variant->path), $visibility);
-            $entries[$url] = $variant->width;
+        return $offered;
+    }
+
+    /**
+     * Each variant, by its URL, with its width.
+     *
+     * @param  list<MediaVariant>  $variants
+     * @return array<string, int>
+     */
+    private function srcsetEntries(array $variants, MediaVisibility $visibility): array
+    {
+        $entries = [];
+
+        foreach ($variants as $variant) {
+            $entries[$this->resolver->publicUrl(new MediaLocation($variant->disk, $variant->path), $visibility)] = $variant->width;
         }
 
         return $entries;
@@ -587,6 +639,7 @@ final class PostImagePresenter
         return match ($context) {
             PostImageContext::Feed, PostImageContext::Drawer, PostImageContext::Overlay => [
                 MediaVariantName::PostFeed640,
+                MediaVariantName::PostFeed960,
                 MediaVariantName::PostFeed1280,
                 MediaVariantName::PostDetail1920,
             ],
@@ -606,14 +659,19 @@ final class PostImagePresenter
     private function srcsetMembership(PostImageContext $context): array
     {
         return match ($context) {
+            // The 960 between the two: a phone at 3x draws the feed's picture
+            // about 890 device pixels wide, where the 640 was too few and the
+            // 1280 the next file. An asset made before the 960 offers the two.
             PostImageContext::Feed, PostImageContext::Drawer, PostImageContext::Overlay => [
                 MediaVariantName::PostFeed640,
+                MediaVariantName::PostFeed960,
                 MediaVariantName::PostFeed1280,
             ],
             // From 640: a phone at 2x draws the post's page about 316px wide,
             // 632 device pixels, and the 1280 was the smallest file offered.
             PostImageContext::Standalone => [
                 MediaVariantName::PostFeed640,
+                MediaVariantName::PostFeed960,
                 MediaVariantName::PostFeed1280,
                 MediaVariantName::PostDetail1920,
             ],

@@ -258,7 +258,7 @@
                 @foreach ($next as $medal)
                     <li>
                         <a href="{{ route('medals.show', $medal['key']) }}" wire:navigate class="flex items-center gap-3 rounded-lg p-1 hover:bg-rg-card2">
-                            @include('engagement.medal-art', ['art' => $medal['art'], 'tier' => $medal['tier'], 'size' => 40, 'alt' => $medal['name']])
+                            @include('engagement.medal-art', ['art' => $medal['art'], 'artAvif' => $medal['artAvif'] ?? null, 'tier' => $medal['tier'], 'size' => 40, 'alt' => $medal['name']])
                             <div class="min-w-0 flex-1">
                                 <p class="truncate text-sm font-semibold text-rg-text">{{ $medal['name'].($medal['tierName'] !== null ? ' · '.$medal['tierName'] : '') }}</p>
                                 <div class="mt-1 h-1.5 overflow-hidden rounded-full bg-rg-card2" aria-hidden="true">

@@ -1,11 +1,13 @@
 <?php
 
+use App\Enums\MediaResizeMode;
 use App\Enums\MediaVariantName;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Services\Media\GdImageVariantProcessor;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaVariantPathGenerator;
+use App\Services\Media\MediaVariantSpecification;
 use App\Services\Media\MediaVariantWriter;
 use App\Services\Media\ProducedMediaFile;
 use Illuminate\Support\Facades\Cache;
@@ -333,4 +335,86 @@ it('stores a file a tool produced as a variant, at the derived path, with its le
     expect($variant->path)->toBe('media/post-videos/2026/11/clip/video_720.mp4')
         ->and([$variant->width, $variant->height, $variant->duration_ms, $variant->mime_type])->toBe([1280, 720, 14_960, 'video/mp4'])
         ->and(Storage::disk('public')->get($variant->path))->toBe('rendition-bytes');
+});
+
+/** An AVIF copy of the 960 feed size, weighed against its WebP. */
+function feed960AvifCopy(): MediaVariantSpecification
+{
+    return variantSpec(MediaVariantName::PostFeed960Avif, 960, 1600, quality: 52, outputMimeType: 'image/avif', alternativeOf: MediaVariantName::PostFeed960);
+}
+
+it('keeps an AVIF copy that comes out smaller than the WebP it copies, beside it', function () {
+    withGdAvifEncoder();
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    $bytes = jpegMarkerBytes(2400, 1600);
+    $writer = app(MediaVariantWriter::class);
+
+    $webp = $writer->write($asset, $bytes, variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
+    $avif = $writer->write($asset, $bytes, feed960AvifCopy());
+
+    expect($avif)->not->toBeNull()
+        ->and([$avif->mime_type, $avif->extension, $avif->path])->toBe(['image/avif', 'avif', 'posts/2026/08/master/post_feed_960_avif.avif'])
+        ->and([$avif->width, $avif->height])->toBe([$webp->width, $webp->height])
+        ->and($avif->byte_size)->toBeLessThan($webp->byte_size);
+    Storage::disk('public')->assertExists($avif->path);
+});
+
+it('keeps no AVIF copy that comes out no smaller than its WebP, and marks it weighed', function () {
+    // Four flat colours in a 128 square: the AVIF container alone outweighs the WebP.
+    withGdAvifEncoder();
+    $asset = MediaAsset::factory()->avatar()->dimensions(128, 128)->create(['path' => 'avatars/2026/08/master.jpg']);
+    $bytes = jpegMarkerBytes(128, 128);
+    $writer = app(MediaVariantWriter::class);
+
+    $writer->write($asset, $bytes, variantSpec(MediaVariantName::Avatar128, 128, 128, MediaResizeMode::CoverSquare, outputMimeType: 'image/webp'));
+    $copy = $writer->write($asset, $bytes, variantSpec(MediaVariantName::Avatar128Avif, 128, 128, MediaResizeMode::CoverSquare, 52, 'image/avif', MediaVariantName::Avatar128));
+
+    expect($copy)->toBeNull()
+        ->and($asset->variants()->get()->map(fn (MediaVariant $variant): string => $variant->name->value)->all())->toBe(['avatar_128'])
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe(['avatar_128_avif']);
+    Storage::disk('public')->assertMissing('avatars/2026/08/master/avatar_128_avif.avif');
+});
+
+it('removes a copy kept before once a regeneration makes it no smaller, and keeps the other keys of the metadata', function () {
+    bindRecordingImageVariantProcessor();
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create([
+        'path' => 'posts/2026/08/master.jpg',
+        'metadata' => ['import' => ['url' => 'https://example.test/photo']],
+    ]);
+    app(MediaVariantWriter::class)->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
+    $kept = app(MediaVariantWriter::class)->write($asset, 'master', feed960AvifCopy());
+    Storage::disk('public')->assertExists($kept->path);
+
+    bindRecordingImageVariantProcessor(null, MediaVariantName::PostFeed960Avif);
+    $again = app(MediaVariantWriter::class)->write($asset, 'master', feed960AvifCopy());
+
+    expect($again)->toBeNull()
+        ->and(MediaVariant::query()->where('name', MediaVariantName::PostFeed960Avif)->exists())->toBeFalse()
+        ->and($asset->fresh()->metadata)->toBe(['import' => ['url' => 'https://example.test/photo'], MediaVariantWriter::NOT_KEPT => ['post_feed_960_avif']]);
+    Storage::disk('public')->assertMissing($kept->path);
+});
+
+it('clears the mark of a copy once a regeneration keeps it', function () {
+    bindRecordingImageVariantProcessor(null, MediaVariantName::PostFeed960Avif);
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    app(MediaVariantWriter::class)->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
+    app(MediaVariantWriter::class)->write($asset, 'master', feed960AvifCopy());
+    expect(MediaVariantWriter::notKept($asset->fresh()))->toBe(['post_feed_960_avif']);
+
+    bindRecordingImageVariantProcessor();
+    $kept = app(MediaVariantWriter::class)->write($asset->fresh(), 'master', feed960AvifCopy());
+
+    expect($kept?->name)->toBe(MediaVariantName::PostFeed960Avif)
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe([])
+        ->and($asset->fresh()->metadata)->toBeEmpty();
+});
+
+it('makes no copy before the variant it copies, and leaves it unmarked for when that variant is made', function () {
+    $processor = bindRecordingImageVariantProcessor();
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+
+    expect(app(MediaVariantWriter::class)->write($asset, 'master', feed960AvifCopy()))->toBeNull()
+        ->and($processor->invoked)->toBe([])
+        ->and(MediaVariant::query()->count())->toBe(0)
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe([]);
 });

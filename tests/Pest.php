@@ -140,6 +140,7 @@ use App\Models\WaitingVote;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameTrafficQuery;
+use App\Services\Media\AvifEncoding;
 use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\ClassificationResult;
 use App\Services\Media\Classification\MediaContentClassifier;
@@ -1390,8 +1391,9 @@ function variantSpec(
     MediaResizeMode $mode = MediaResizeMode::Contain,
     int $quality = 82,
     ?string $outputMimeType = null,
+    ?MediaVariantName $alternativeOf = null,
 ): MediaVariantSpecification {
-    return new MediaVariantSpecification($name, $maxWidth, $maxHeight, $mode, $quality, $outputMimeType);
+    return new MediaVariantSpecification($name, $maxWidth, $maxHeight, $mode, $quality, $outputMimeType, $alternativeOf);
 }
 
 /**
@@ -1411,7 +1413,11 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
     /** @var list<string> */
     public array $invoked = [];
 
-    public function __construct(private ?MediaVariantName $failOnceFor = null) {}
+    /**
+     * @param  list<MediaVariantName>  $heavierThanWebp  AVIF copies made larger than the WebP they copy; every
+     *                                                   other copy comes out smaller
+     */
+    public function __construct(private ?MediaVariantName $failOnceFor = null, private array $heavierThanWebp = []) {}
 
     public function generate(string $masterBytes, string $mimeType, MediaVariantSpecification $specification): GeneratedMediaVariant
     {
@@ -1424,7 +1430,11 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
         }
 
         $outputMimeType = $specification->outputMimeType ?? $mimeType;
-        $bytes = "{$specification->name->value}-bytes";
+        // "<name>-bytes" of a copy is longer than its WebP's, so a copy is
+        // smaller only as "avif".
+        $bytes = $outputMimeType === 'image/avif' && ! in_array($specification->name, $this->heavierThanWebp, true)
+            ? 'avif'
+            : "{$specification->name->value}-bytes";
 
         return new GeneratedMediaVariant(
             bytes: $bytes,
@@ -1433,6 +1443,7 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
                 'image/jpeg' => 'jpg',
                 'image/png' => 'png',
                 'image/webp' => 'webp',
+                'image/avif' => 'avif',
             },
             byteSize: strlen($bytes),
             width: $specification->maxWidth,
@@ -1447,13 +1458,80 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
  * Bind it before resolving MediaVariantGenerator (or running the job or
  * command): the writer takes the processor in its constructor.
  */
-function bindRecordingImageVariantProcessor(?MediaVariantName $failOnceFor = null): RecordingImageVariantProcessor
+function bindRecordingImageVariantProcessor(?MediaVariantName $failOnceFor = null, MediaVariantName ...$heavierThanWebp): RecordingImageVariantProcessor
 {
-    $processor = new RecordingImageVariantProcessor($failOnceFor);
+    $processor = new RecordingImageVariantProcessor($failOnceFor, array_values($heavierThanWebp));
 
     app()->instance(ImageVariantProcessor::class, $processor);
 
     return $processor;
+}
+
+/**
+ * Turns the AVIF copies on, which tests otherwise make none of (TestCase),
+ * whatever this PHP's GD can write: for a test whose processor encodes
+ * nothing (RecordingImageVariantProcessor), or that only reads variant rows.
+ * Bind it before resolving the registry, the generator or a command.
+ */
+function withAvifCopies(): void
+{
+    app()->instance(AvifEncoding::class, new AvifEncoding(available: true));
+}
+
+/**
+ * Turns the AVIF copies on for a test that encodes them with GD itself, and
+ * skips the test where this PHP's GD cannot write AVIF — CI's build may not.
+ */
+function withGdAvifEncoder(): void
+{
+    if (! withAvifCopiesWhereGdCan()) {
+        test()->markTestSkipped('This PHP\'s GD cannot write AVIF (no imageavif(), or gd_info() reports no AVIF Support): the AVIF copies are never made here.');
+    }
+}
+
+/**
+ * Turns the AVIF copies on where this PHP's GD can write them, and says
+ * whether it did: for a test that should hold either way — a page's layout,
+ * drawn in a <picture> or as the <img> alone.
+ */
+function withAvifCopiesWhereGdCan(): bool
+{
+    if (! (new AvifEncoding)->available()) {
+        return false;
+    }
+
+    withAvifCopies();
+
+    return true;
+}
+
+/**
+ * A Ready post asset on the faked public disk, for the media:generate-variants
+ * and media:backfill-variants tests. The master is a placeholder by default:
+ * the tests that generate post variants bind RecordingImageVariantProcessor,
+ * since they check which assets and variants a command picks, not the
+ * pixels, and that double never reads the master. Pass real image bytes for
+ * a test that runs the GD processor.
+ */
+function createReadyPostAsset(int $width = 2400, int $height = 1600, string $path = 'posts/2026/08/master.jpg', string $masterBytes = 'master-bytes'): MediaAsset
+{
+    $asset = MediaAsset::factory()->postImage()->dimensions($width, $height)->create(['path' => $path]);
+    Storage::disk($asset->disk)->put($asset->path, $masterBytes);
+
+    return $asset;
+}
+
+/** A post asset with the variants every upload had before the 960 and the AVIF copies, their files on disk. */
+function postAssetWithEarlierVariants(string $path = 'posts/2026/08/earlier.jpg'): MediaAsset
+{
+    $asset = createReadyPostAsset(path: $path);
+
+    foreach ([MediaVariantName::PostFeed640, MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920, MediaVariantName::OpenGraph] as $name) {
+        $variant = MediaVariant::factory()->named($name)->create(['media_asset_id' => $asset->id]);
+        Storage::disk($variant->disk)->put($variant->path, 'variant');
+    }
+
+    return $asset;
 }
 
 /**

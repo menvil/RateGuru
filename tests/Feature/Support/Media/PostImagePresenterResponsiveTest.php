@@ -47,6 +47,115 @@ it('falls back to the master image when no variants exist yet', function () {
         ->and($image->height)->toBe($post->imageAsset->height);
 });
 
+it('offers the 960 between the 640 and the 1280 in the feed, the drawer and on the post\'s page', function (PostImageContext $context, array $widths) {
+    $post = postWithVariants([
+        MediaVariantName::PostFeed640->value => [640, 427],
+        MediaVariantName::PostFeed960->value => [960, 640],
+        MediaVariantName::PostFeed1280->value => [1280, 853],
+        MediaVariantName::PostDetail1920->value => [1920, 1280],
+    ]);
+
+    $image = app(PostImagePresenter::class)->responsive($post, $context);
+
+    expect($image->srcset)->toBe(implode(', ', array_map(
+        fn (int $width): string => variantUrl($post, MediaVariantName::from([640 => 'post_feed_640', 960 => 'post_feed_960', 1280 => 'post_feed_1280', 1920 => 'post_detail_1920'][$width]))." {$width}w",
+        $widths,
+    )));
+})->with([
+    'feed' => [PostImageContext::Feed, [640, 960, 1280]],
+    'drawer' => [PostImageContext::Drawer, [640, 960, 1280]],
+    'overlay' => [PostImageContext::Overlay, [640, 960, 1280]],
+    'standalone' => [PostImageContext::Standalone, [640, 960, 1280, 1920]],
+]);
+
+it('takes the 960 for the feed\'s src when the 640 is missing, before the 1280', function () {
+    $post = postWithVariants([
+        MediaVariantName::PostFeed960->value => [960, 640],
+        MediaVariantName::PostFeed1280->value => [1280, 853],
+    ]);
+
+    expect(app(PostImagePresenter::class)->responsive($post, PostImageContext::Feed))
+        ->src->toBe(variantUrl($post, MediaVariantName::PostFeed960))
+        ->width->toBe(960);
+});
+
+it('offers the AVIF copies of the srcset\'s files beside it, at the same widths', function (PostImageContext $context, array $names) {
+    $variants = [];
+
+    foreach ([MediaVariantName::PostFeed640, MediaVariantName::PostFeed960, MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920] as $name) {
+        $width = ['post_feed_640' => 640, 'post_feed_960' => 960, 'post_feed_1280' => 1280, 'post_detail_1920' => 1920][$name->value];
+        $variants[$name->value] = [$width, (int) round($width * 2 / 3)];
+        $variants[$name->avif()->value] = $variants[$name->value];
+    }
+
+    $post = postWithVariants($variants);
+
+    $image = app(PostImagePresenter::class)->responsive($post, $context);
+
+    expect($image->avifSrcset)->toBe(implode(', ', array_map(
+        fn (MediaVariantName $name): string => variantUrl($post, $name->avif()).' '.$variants[$name->value][0].'w',
+        $names,
+    )))
+        ->and($image->avifSrcset)->toContain('.avif')
+        // The <img> keeps its WebP.
+        ->and($image->srcset)->not->toContain('.avif')
+        ->and($image->src)->not->toContain('.avif');
+})->with([
+    'feed' => [PostImageContext::Feed, [MediaVariantName::PostFeed640, MediaVariantName::PostFeed960, MediaVariantName::PostFeed1280]],
+    'drawer' => [PostImageContext::Drawer, [MediaVariantName::PostFeed640, MediaVariantName::PostFeed960, MediaVariantName::PostFeed1280]],
+    'standalone' => [PostImageContext::Standalone, [MediaVariantName::PostFeed640, MediaVariantName::PostFeed960, MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920]],
+]);
+
+it('offers no AVIF source unless every file of the srcset has its copy', function () {
+    // An asset made before the 960 and the copies, then one with a copy not kept.
+    $earlier = postWithVariants([
+        MediaVariantName::PostFeed640->value => [640, 427],
+        MediaVariantName::PostFeed1280->value => [1280, 853],
+    ]);
+    $partly = postWithVariants([
+        MediaVariantName::PostFeed640->value => [640, 427],
+        MediaVariantName::PostFeed960->value => [960, 640],
+        MediaVariantName::PostFeed1280->value => [1280, 853],
+        MediaVariantName::PostFeed960Avif->value => [960, 640],
+        MediaVariantName::PostFeed1280Avif->value => [1280, 853],
+    ]);
+    $presenter = app(PostImagePresenter::class);
+
+    expect($presenter->responsive($earlier, PostImageContext::Feed))
+        ->srcset->toBe(variantUrl($earlier, MediaVariantName::PostFeed640).' 640w, '.variantUrl($earlier, MediaVariantName::PostFeed1280).' 1280w')
+        ->avifSrcset->toBeNull()
+        ->and($presenter->responsive($partly, PostImageContext::Feed))
+        ->srcset->toContain('960w')
+        ->avifSrcset->toBeNull();
+});
+
+it('offers no AVIF source in the viewer, whose srcset may end in the master', function () {
+    $asset = MediaAsset::factory()->postImage()->dimensions(2000, 1333)->create();
+    MediaVariant::factory()->named(MediaVariantName::PostDetail1920)->create(['media_asset_id' => $asset->id, 'width' => 1920, 'height' => 1280]);
+    MediaVariant::factory()->named(MediaVariantName::PostDetail1920Avif)->create(['media_asset_id' => $asset->id, 'width' => 1920, 'height' => 1280]);
+    $post = Post::factory()->published()->create(['image_asset_id' => $asset->id])->load('imageAsset.variants');
+
+    $image = app(PostImagePresenter::class)->responsive($post, PostImageContext::Fullscreen);
+
+    expect($image->srcset)->toContain('2000w')
+        ->and($image->avifSrcset)->toBeNull();
+});
+
+it('offers one AVIF copy for a small upload whose variants are all one width', function () {
+    $asset = MediaAsset::factory()->postImage()->dimensions(443, 460)->create();
+
+    foreach ([MediaVariantName::PostFeed640, MediaVariantName::PostFeed960, MediaVariantName::PostFeed1280, MediaVariantName::PostFeed640Avif] as $name) {
+        MediaVariant::factory()->named($name)->create(['media_asset_id' => $asset->id, 'width' => 443, 'height' => 460]);
+    }
+
+    $post = Post::factory()->published()->create(['image_asset_id' => $asset->id])->load('imageAsset.variants');
+
+    // The 640 stands for the three, so its copy is the AVIF source whole.
+    expect(app(PostImagePresenter::class)->responsive($post, PostImageContext::Feed))
+        ->srcset->toBe(variantUrl($post, MediaVariantName::PostFeed640).' 443w')
+        ->avifSrcset->toBe(variantUrl($post, MediaVariantName::PostFeed640Avif).' 443w');
+});
+
 it('prefers feed_640 as src and includes only feed_640/feed_1280 in the feed srcset', function () {
     $post = postWithVariants([
         MediaVariantName::PostFeed640->value => [640, 427],

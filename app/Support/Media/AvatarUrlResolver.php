@@ -3,6 +3,7 @@
 namespace App\Support\Media;
 
 use App\Enums\MediaVariantName;
+use App\Enums\MediaVisibility;
 use App\Models\MediaVariant;
 use App\Models\User;
 use App\Services\Media\MediaLocation;
@@ -86,21 +87,47 @@ final class AvatarUrlResolver
 
         $srcUrl = $this->resolver->publicUrl(new MediaLocation($chosen->disk, $chosen->path), $asset->visibility);
 
-        $srcsetEntries = [];
+        $offered = array_values(array_filter([$small, $large]));
 
-        foreach ([$small, $large] as $variant) {
-            if ($variant !== null) {
-                $url = $this->resolver->publicUrl(new MediaLocation($variant->disk, $variant->path), $asset->visibility);
-                $srcsetEntries[] = "{$url} {$variant->width}w";
+        // The AVIF copies only when each size offered has one: a browser
+        // that takes the AVIF source picks from it alone.
+        $copies = [];
+
+        foreach ($offered as $variant) {
+            $name = $variant->name->avif();
+            $copy = $name === null ? null : $variants->get($name->value);
+
+            if ($copy === null) {
+                $copies = [];
+
+                break;
             }
+
+            $copies[] = $copy;
         }
 
         return new ResponsiveImage(
             src: $srcUrl,
-            srcset: $srcsetEntries === [] ? null : implode(', ', $srcsetEntries),
+            srcset: $this->srcset($offered, $asset->visibility),
             sizes: null,
             width: $chosen->width,
             height: $chosen->height,
+            avifSrcset: $this->srcset($copies, $asset->visibility),
         );
+    }
+
+    /**
+     * The srcset of these variants, by their own widths; null for none.
+     *
+     * @param  list<MediaVariant>  $variants
+     */
+    private function srcset(array $variants, MediaVisibility $visibility): ?string
+    {
+        $entries = array_map(
+            fn (MediaVariant $variant): string => $this->resolver->publicUrl(new MediaLocation($variant->disk, $variant->path), $visibility)." {$variant->width}w",
+            $variants,
+        );
+
+        return $entries === [] ? null : implode(', ', $entries);
     }
 }

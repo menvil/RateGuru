@@ -116,6 +116,7 @@
                                     <x-ui.avatar
                                         :src="$matchedUser->resolved_avatar_url"
                                         :srcset="$matchedUser->resolved_avatar_srcset"
+                                        :avif-srcset="$matchedUser->resolved_avatar_avif_srcset"
                                         :name="$matchedUser->resolved_display_name"
                                         color="purple"
                                     />

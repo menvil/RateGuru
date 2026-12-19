@@ -5,7 +5,7 @@
 --}}
 <div data-testid="medal-page" class="mx-auto w-full max-w-[820px] min-w-0 px-4 py-6 sm:px-6">
     <section class="flex flex-col items-center gap-3 rounded-xl border border-rg-border bg-rg-card p-6 text-center sm:flex-row sm:items-start sm:text-start">
-        @include('engagement.medal-art', ['art' => $medal['art'], 'tier' => $medal['tier'], 'size' => 96, 'alt' => $medal['name']])
+        @include('engagement.medal-art', ['art' => $medal['art'], 'artAvif' => $medal['artAvif'] ?? null, 'tier' => $medal['tier'], 'size' => 96, 'alt' => $medal['name']])
         <div class="min-w-0">
             <h1 class="text-xl font-bold text-rg-text">{{ $medal['name'] }}</h1>
             @if ($medal['tierName'] !== null)
@@ -26,7 +26,7 @@
             <ol class="mt-3 space-y-3">
                 @foreach ($tiers as $tier)
                     <li class="flex items-center gap-3">
-                        @include('engagement.medal-art', ['art' => $tier['art'], 'tier' => $tier['tier'], 'size' => 40, 'alt' => $tier['tierName']])
+                        @include('engagement.medal-art', ['art' => $tier['art'], 'artAvif' => $tier['artAvif'] ?? null, 'tier' => $tier['tier'], 'size' => 40, 'alt' => $tier['tierName']])
                         <div class="min-w-0">
                             <p class="text-sm font-semibold text-rg-text">{{ $tier['tierName'] }}</p>
                             <p class="text-xs text-rg-muted">{{ $tier['description'] }}</p>
@@ -46,7 +46,7 @@
                 @foreach ($recent as $holder)
                     <li>
                         <a href="{{ route('profile.show', $holder->username) }}" wire:navigate class="flex items-center gap-2 rounded-full border border-rg-border px-2 py-1 text-xs font-semibold text-rg-text2 hover:bg-rg-card2">
-                            <x-ui.avatar :src="$holder->resolved_avatar_url" :srcset="$holder->resolved_avatar_srcset" :name="$holder->resolved_display_name" size="sm" />
+                            <x-ui.avatar :src="$holder->resolved_avatar_url" :srcset="$holder->resolved_avatar_srcset" :avif-srcset="$holder->resolved_avatar_avif_srcset" :name="$holder->resolved_display_name" size="sm" />
                             <bdi>{{ '@'.$holder->username }}</bdi>
                         </a>
                     </li>
