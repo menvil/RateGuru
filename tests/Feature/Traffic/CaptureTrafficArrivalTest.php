@@ -522,6 +522,12 @@ it('tells Check a link the pages a paid click lands on, as it records them', fun
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/abc'))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/9223372036854775808'))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/0'))->toBeFalse();
+
+    // A spelling the live route takes is one a click lands on: leading zeros find the post as its own id does.
+    $live = Post::factory()->published()->create();
+
+    expect(CaptureTrafficArrival::takesPaidClickAt('/posts/00'.$live->id))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/000'))->toBeFalse();
 });
 
 it('records nothing for a HEAD request', function () {
