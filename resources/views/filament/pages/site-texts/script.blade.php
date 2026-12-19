@@ -94,6 +94,13 @@
             shows(key) {
                 const text = this.texts[key]
 
+                // A line whose form is open stays in the list whatever the filters say — its check taken back in
+                // another tab and read afresh, say — so what is typed in it is never hidden away. It follows them
+                // again once the form closes.
+                if (this.editing?.key === key) {
+                    return true
+                }
+
                 if (this.area !== '' && text.area !== this.area) {
                     return false
                 }
@@ -184,8 +191,10 @@
             count(state) {
                 return this.order.filter((key) => this.texts[key].state === state).length
             },
+            // Never while the row's own form is open or its AI draft is on its way, nor a form opened while the
+            // check is: under Not reviewed the row leaves the list once checked, and the form would go with it.
             async markReviewed(key) {
-                if (this.marking !== null) {
+                if (this.marking !== null || this.editing?.key === key || this.drafting === key) {
                     return
                 }
 
@@ -204,7 +213,8 @@
 
                     // Focus goes on to the next line still to check, as the button it was on goes —
                     // and under Not reviewed or Changed the whole row with it.
-                    const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state !== 'reviewed')
+                    // Never the line whose form is open: its Looks right waits for the form.
+                    const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state !== 'reviewed' && this.editing?.key !== other)
 
                     Object.assign(text, result.review)
 
@@ -224,13 +234,58 @@
                 }
             },
 
+            // Review again: the line's check taken back, so it is Not reviewed once more. Focus stays on its
+            // row — on Looks right, now shown again — unless the row leaves the list under Reviewed: then it
+            // goes on to the next line there, as Looks right goes on under Not reviewed.
+            async reviewAgain(key) {
+                if (this.marking !== null || this.editing?.key === key || this.drafting === key) {
+                    return
+                }
+
+                const text = this.texts[key]
+
+                this.marking = key
+
+                try {
+                    const result = await this.server().reviewAgain(key, this.locale, text.fingerprint, text.stamp)
+
+                    if (! result?.reopened) {
+                        this.toast(result?.error ?? 'The check was not taken back. Try again.', 'error')
+
+                        return
+                    }
+
+                    const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state === 'reviewed' && this.editing?.key !== other)
+
+                    Object.assign(text, result.review)
+
+                    if (this.context?.key === key) {
+                        this.context.review = result.review
+                    }
+
+                    this.toast('Sent back to be checked again: it is Not reviewed now.')
+                    this.$nextTick(() => {
+                        const button = this.shows(key)
+                            ? document.getElementById(text.dom)?.querySelector('.rg-admin-site-text__looks-right')
+                            : (next ? document.getElementById(this.texts[next].dom)?.querySelector('.rg-admin-site-text__review-again') : null)
+
+                        ;(button ?? document.getElementById('rg-admin-site-texts-search'))?.focus()
+                    })
+                } catch {
+                    this.toast('The check was not taken back: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.marking = null
+                }
+            },
+
             // Suggestions ---------------------------------------------------------
 
             // Opens the form on a line's text as its row draws it — the language's, or the English —
             // form by form, each named; a line the language lacks starts empty, with its forms. One
-            // form at a time: what is typed in one is never thrown away by opening another.
+            // form at a time: what is typed in one is never thrown away by opening another. Not while
+            // the line's check is being recorded or taken back, which may take the row out of the list.
             startSuggest(key, kind) {
-                if (this.editing !== null || this.drafting !== null) {
+                if (this.editing !== null || this.drafting !== null || this.marking === key) {
                     return
                 }
 
@@ -267,7 +322,7 @@
             async draftWithAi(key) {
                 const into = this.editing
 
-                if (this.drafting !== null || into?.saving || (into !== null && (into.key !== key || into.kind !== 'translation'))) {
+                if (this.drafting !== null || this.marking === key || into?.saving || (into !== null && (into.key !== key || into.kind !== 'translation'))) {
                     return
                 }
 
@@ -300,6 +355,11 @@
 
                     if (into === null) {
                         this.startSuggest(key, 'translation')
+
+                        // Its form did not open: the draft has nowhere to go.
+                        if (this.editing?.key !== key) {
+                            return
+                        }
                     } else {
                         this.$nextTick(() => document.getElementById(this.texts[key].dom)?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
                     }
@@ -335,16 +395,17 @@
             cancelSuggest() {
                 this.closeSuggest(this.editing)
             },
-            // The form closes and focus goes back to what opened it — or, gone, to the row's Suggest change.
+            // The form closes and focus goes back to what opened it — or, gone, to the row's Suggest change; the
+            // row itself gone, the filters hiding it once its form closed, to the search field.
             closeSuggest(editing) {
                 // A draft still on its way is nobody's now.
                 this.draftAsked++
                 this.drafting = null
                 this.editing = null
                 this.$nextTick(() => {
-                    const back = editing?.from?.isConnected && editing.from.getClientRects().length > 0 ? editing.from : null
+                    const shown = (element) => element?.isConnected && element.getClientRects().length > 0 ? element : null
 
-                    ;(back ?? this.suggestButton(editing?.key))?.focus()
+                    ;(shown(editing?.from) ?? shown(this.suggestButton(editing?.key)) ?? document.getElementById('rg-admin-site-texts-search'))?.focus()
                 })
             },
             suggestButton(key) {
