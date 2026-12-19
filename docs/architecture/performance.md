@@ -103,3 +103,19 @@ operator puts Ubuntu's nginx back, and brotli fits again.
 `curl -sI -H 'Accept-Encoding: br' https://<site>/` shows
 `Content-Encoding: br` while it is enabled. The operator detail is in
 `infrastructure/runbooks/bootstrap-host.md`, "Nginx brotli".
+
+## The upload form and the bell on demand
+
+Every member's header carries the upload form and the notification bell. The
+header's copies start shut and are filled the first time they are opened:
+
+- **The upload form** (`UploadPostForm`, `:opened="false"`) draws a placeholder
+  and asks the database nothing — not its categories, not every tag with its
+  count of posts — until the header's Upload opens it (`upload-modal-opened`).
+- **The bell** (`NotificationBell`, `:list-shown="false"`) counts the unread
+  for its badge, and asks for its list the first time it is opened
+  (`showList`).
+
+A form or bell drawn anywhere else is drawn whole, as before. On a member's
+feed of 12 posts this took 4 queries — the all-tags count among them — and
+22 KB of HTML off every page.
