@@ -498,3 +498,22 @@ it('takes back only the check the page showed, never one made again since on the
 
     expect(SiteTextReview::query()->sole()->reviewed_by)->toBe($other->id);
 });
+
+it('tells apart two checks the same translator made within one second', function () {
+    $this->actingAs($translator = User::factory()->translator()->create());
+    $fingerprint = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint();
+    Carbon::setTestNow('2026-12-19 10:00:00');
+    siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', $fingerprint);
+    $shown = SiteTextReview::query()->sole()->stamp();
+
+    // The same translator checks it again, in another tab, within the same second.
+    app(MarkSiteTextReviewedAction::class)->handle($translator, 'ui.nav.hot', 'bg', $fingerprint);
+    $again = SiteTextReview::query()->sole();
+
+    expect($again->stamp())->not->toBe($shown);
+
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'bg', $fingerprint, $shown)->assertReturned(fn (array $answer): bool => $answer['reopened'] === false
+        && str_starts_with($answer['error'], 'Someone checked this text again'));
+
+    expect(SiteTextReview::query()->sole()->check_id)->toBe($again->check_id);
+});

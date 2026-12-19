@@ -184,8 +184,10 @@
             count(state) {
                 return this.order.filter((key) => this.texts[key].state === state).length
             },
+            // Never while the row's own form is open or its AI draft is on its way, nor a form opened while the
+            // check is: under Not reviewed the row leaves the list once checked, and the form would go with it.
             async markReviewed(key) {
-                if (this.marking !== null) {
+                if (this.marking !== null || this.editing?.key === key || this.drafting === key) {
                     return
                 }
 
@@ -228,7 +230,7 @@
             // row — on Looks right, now shown again — unless the row leaves the list under Reviewed: then it
             // goes on to the next line there, as Looks right goes on under Not reviewed.
             async reviewAgain(key) {
-                if (this.marking !== null) {
+                if (this.marking !== null || this.editing?.key === key || this.drafting === key) {
                     return
                 }
 
@@ -272,9 +274,10 @@
 
             // Opens the form on a line's text as its row draws it — the language's, or the English —
             // form by form, each named; a line the language lacks starts empty, with its forms. One
-            // form at a time: what is typed in one is never thrown away by opening another.
+            // form at a time: what is typed in one is never thrown away by opening another. Not while
+            // the line's check is being recorded or taken back, which may take the row out of the list.
             startSuggest(key, kind) {
-                if (this.editing !== null || this.drafting !== null) {
+                if (this.editing !== null || this.drafting !== null || this.marking === key) {
                     return
                 }
 
@@ -311,7 +314,7 @@
             async draftWithAi(key) {
                 const into = this.editing
 
-                if (this.drafting !== null || into?.saving || (into !== null && (into.key !== key || into.kind !== 'translation'))) {
+                if (this.drafting !== null || this.marking === key || into?.saving || (into !== null && (into.key !== key || into.kind !== 'translation'))) {
                     return
                 }
 
@@ -344,6 +347,11 @@
 
                     if (into === null) {
                         this.startSuggest(key, 'translation')
+
+                        // Its form did not open: the draft has nowhere to go.
+                        if (this.editing?.key !== key) {
+                            return
+                        }
                     } else {
                         this.$nextTick(() => document.getElementById(this.texts[key].dom)?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
                     }

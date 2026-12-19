@@ -402,6 +402,75 @@ it('lists a checked line under Reviewed and sends it back to be checked again', 
     $page->assertNoJavaScriptErrors();
 });
 
+it('opens no form on a line while its check is taken back, and takes no check while its form is open or its draft on its way', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider(['Актуални', 'Горещи']));
+    $this->actingAs(User::factory()->translator()->create());
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'q' => 'nav.hot'], false), 1440, 900);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+
+    // An AI draft of the line, its answer held back: meanwhile the line takes no check.
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgReleaseDraft = resolve)
+
+            data.server = () => ({ ...wire, aiDraft: (...args) => held.then(() => wire.aiDraft(...args)) })
+            window.rgDrafted = data.draftWithAi('ui.nav.hot').then(() => { data.server = () => wire; window.rgDraftDone = true })
+        })()
+    JS);
+
+    waitForScript($page, "{$data}.drafting === 'ui.nav.hot'", true);
+
+    expect($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__looks-right').getAttribute('aria-disabled')"))->toBe('true');
+
+    $page->script("{$data}.markReviewed('ui.nav.hot')");
+
+    expect($page->script("{$data}.marking"))->toBeNull();
+
+    // The draft comes into its form, and the form is put away.
+    $page->script('window.rgReleaseDraft()');
+    waitForScript($page, 'window.rgDraftDone === true', true);
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor textarea')?.value", 'Актуални');
+    $page->script("{$data}.cancelSuggest()");
+    waitForScript($page, "{$data}.editing === null", true);
+
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__looks-right');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-translation-row__note').textContent.startsWith('Checked by')", true);
+
+    // Review again, its answer held back.
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            data.server = () => ({ ...wire, reviewAgain: (...args) => held.then(() => wire.reviewAgain(...args)) })
+            window.rgAsked = data.reviewAgain('ui.nav.hot').then(() => window.rgAnswered = true)
+        })()
+    JS);
+
+    waitForScript($page, "{$data}.marking === 'ui.nav.hot'", true);
+
+    // Meanwhile no form of the line opens, nor an AI draft of it.
+    expect($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__suggest').getAttribute('aria-disabled')"))->toBe('true');
+
+    $page->script("(() => { {$data}.startSuggest('ui.nav.hot', 'translation'); {$data}.startSuggest('ui.nav.hot', 'question'); {$data}.draftWithAi('ui.nav.hot') })()");
+
+    expect($page->script("{$data}.editing === null && {$data}.drafting === null"))->toBeTrue();
+
+    $page->script('window.rgRelease()');
+    waitForScript($page, 'window.rgAnswered === true', true);
+
+    // Not reviewed again: its form opens now, and while it is open the line takes no check.
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__suggest');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor') !== null", true);
+
+    expect($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__looks-right').disabled"))->toBeTrue();
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('dims a line under a moving veil while the AI drafts it from its row, never over an open form asking again', function () {
     useScriptedTranslationProvider(answeringTranslationProvider(['Актуални', 'Горещи']));
     $this->actingAs(User::factory()->translator()->create());
