@@ -51,7 +51,8 @@
                         <li>On a checkout of the latest develop, see what it would do: <code>php artisan rateguru:translations:apply-reviews &lt;file&gt; --check</code>. Then apply it without <code>--check</code>. A line is changed only while it reads what it read when the change was accepted; one changed since is reported and left as it is.</li>
                         <li>If the batch changes English, translate those lines again in every other language, run <code>php artisan rateguru:translations:confirm-english</code>, and commit the record it writes.</li>
                         <li>Read <code>git diff lang/</code>, commit <code>lang/</code> — never the file, which holds the translators’ reasons — and open a pull request to develop.</li>
-                        <li>Once a release with it is deployed, each change is shown as On the site within the hour and its translator is told. History can revert it from then on.</li>
+                        <li>Once a release with it is deployed, each change the release reads as it was accepted — over the same English — is shown as On the site within the hour, and its translator is told. One whose English changed since stays on the Accepted tab, which says so: look at it again there against the English now.</li>
+                        <li>From then on History can revert a change that replaced a text, while nothing else waits for its line; one that added a missing line cannot be reverted there. Revert does not change the site by itself: it makes a change back, which goes through a batch and a release like any other.</li>
                     </ol>
                 </x-admin.ui.inline-notice>
             @endif

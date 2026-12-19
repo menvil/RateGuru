@@ -135,7 +135,7 @@
                         class="rg-admin-button rg-admin-button--ghost rg-admin-button--sm rg-admin-site-text__review-again"
                         @if ($state !== 'reviewed') x-cloak @endif
                         x-show="state({{ $key }}) === 'reviewed'"
-                        x-bind:disabled="marking !== null"
+                        x-bind:disabled="marking !== null || editing?.key === {{ $key }}"
                         x-on:click="reviewAgain({{ $key }})"
                     >Review again<span class="rg-admin-sr-only">: {{ $row['key'] }}</span></button>
                 </div>

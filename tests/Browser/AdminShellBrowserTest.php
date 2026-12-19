@@ -368,9 +368,11 @@ it('shows the page you are on in the sidebar however long the list, and keeps th
         })()
     JS;
 
-    // Low in a list taller than the window: brought into view as it opens.
+    // Low in a list taller than the window: brought into view as it opens — its own item, the one marked.
     $page->navigate('/admin/project-settings');
     waitForScript($page, $inView, true);
+
+    expect($page->script("new URL(document.querySelector('.rg-admin-sidebar__nav a[aria-current=page]').href).pathname"))->toBe('/admin/project-settings');
 
     // Scrolled by hand to the middle, then a page shown there opened: the list is where it was left, neither
     // at the top nor moved to centre the page.
@@ -396,6 +398,8 @@ it('shows the page you are on in the sidebar however long the list, and keeps th
 
     $page->navigate($next['href']);
     waitForScript($page, $inView, true);
+
+    expect($page->script("new URL(document.querySelector('.rg-admin-sidebar__nav a[aria-current=page]').href).pathname"))->toBe($next['href']);
     waitForScript($page, "Math.abs(document.querySelector('.rg-admin-sidebar__nav').scrollTop - {$next['place']}) <= 1", true);
 
     $page->assertNoJavaScriptErrors();

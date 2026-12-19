@@ -9,6 +9,7 @@ use App\Support\Locale\LocaleManager;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -19,8 +20,9 @@ use Illuminate\Support\Facades\Gate;
  *
  * Whatever the browser sends is read here, as Looks right reads it: the key
  * has to name a line every language translates, the language one translated
- * into, and the line has to still read as the page showed it — so a check
- * made since, on a text a release changed, is never taken back unseen.
+ * into, and the line has to still read as the page showed it. Only the very
+ * check the page showed is taken back (SiteTextReview::stamp()): one made
+ * again since, on the same text or a changed one, is never taken back unseen.
  */
 final class ReopenSiteTextReviewAction
 {
@@ -34,7 +36,7 @@ final class ReopenSiteTextReviewAction
      *
      * @throws CannotReviewSiteTextException
      */
-    public function handle(User $actor, mixed $key, mixed $locale, mixed $fingerprint): SiteText
+    public function handle(User $actor, mixed $key, mixed $locale, mixed $fingerprint, mixed $stamp): SiteText
     {
         if (! Gate::forUser($actor)->allows('translate-content')) {
             throw CannotReviewSiteTextException::becauseUserIsNotAllowed();
@@ -54,7 +56,20 @@ final class ReopenSiteTextReviewAction
             throw CannotReviewSiteTextException::becauseItChanged();
         }
 
-        SiteTextReview::query()->where('locale', $locale)->where('key', $text->key)->delete();
+        DB::transaction(function () use ($locale, $text, $stamp): void {
+            $review = SiteTextReview::query()->where('locale', $locale)->where('key', $text->key)->lockForUpdate()->first();
+
+            // Nobody's check to take back: the line is Not reviewed already.
+            if ($review === null) {
+                return;
+            }
+
+            if (! is_string($stamp) || ! hash_equals($review->stamp(), $stamp)) {
+                throw CannotReviewSiteTextException::becauseItWasCheckedAgain();
+            }
+
+            $review->delete();
+        });
 
         return $text;
     }

@@ -237,7 +237,7 @@
                 this.marking = key
 
                 try {
-                    const result = await this.server().reviewAgain(key, this.locale, text.fingerprint)
+                    const result = await this.server().reviewAgain(key, this.locale, text.fingerprint, text.stamp)
 
                     if (! result?.reopened) {
                         this.toast(result?.error ?? 'The check was not taken back. Try again.', 'error')

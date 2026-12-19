@@ -11229,6 +11229,11 @@
             animation: none;
             background: color-mix(in srgb, var(--rg-admin-status-info-cell) 60%, transparent);
         }
+
+        /* Still too: the veil says it in words. */
+        .rg-admin-site-text__drafting .rg-admin-translation-row__spinner {
+            animation: none;
+        }
     }
 
     /* A long key or address with no space in it wraps inside the column, never across the next one. */

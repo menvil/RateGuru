@@ -115,7 +115,7 @@ final class SiteTextsPage extends Page
      * of the text it drew, and updates the row from the answer; nothing on the
      * page is re-rendered.
      *
-     * @return array{reviewed: true, review: array{state: string, by: ?string, when: ?string, note: string}}|array{reviewed: false, error: string}
+     * @return array{reviewed: true, review: array{state: string, stamp: ?string, by: ?string, when: ?string, note: string}}|array{reviewed: false, error: string}
      */
     #[Renderless]
     public function markReviewed(mixed $key = null, mixed $locale = null, mixed $fingerprint = null): array
@@ -140,10 +140,10 @@ final class SiteTextsPage extends Page
      * Not reviewed again; the row is updated from the answer, as after Looks
      * right.
      *
-     * @return array{reopened: true, review: array{state: string, by: ?string, when: ?string, note: string}}|array{reopened: false, error: string}
+     * @return array{reopened: true, review: array{state: string, stamp: ?string, by: ?string, when: ?string, note: string}}|array{reopened: false, error: string}
      */
     #[Renderless]
-    public function reviewAgain(mixed $key = null, mixed $locale = null, mixed $fingerprint = null): array
+    public function reviewAgain(mixed $key = null, mixed $locale = null, mixed $fingerprint = null, mixed $stamp = null): array
     {
         $user = auth()->user();
 
@@ -152,7 +152,7 @@ final class SiteTextsPage extends Page
                 throw CannotReviewSiteTextException::becauseUserIsNotAllowed();
             }
 
-            $text = app(ReopenSiteTextReviewAction::class)->handle($user, $key, $locale, $fingerprint);
+            $text = app(ReopenSiteTextReviewAction::class)->handle($user, $key, $locale, $fingerprint, $stamp);
         } catch (CannotReviewSiteTextException $exception) {
             return ['reopened' => false, 'error' => $exception->getMessage()];
         }
@@ -549,7 +549,7 @@ final class SiteTextsPage extends Page
      * A line's check as the row and the drawer say it: its state, who made it
      * and when, and a note that reads on its own.
      *
-     * @return array{state: string, by: ?string, when: ?string, note: string}
+     * @return array{state: string, stamp: ?string, by: ?string, when: ?string, note: string}
      */
     private static function reviewNote(SiteTextReviewStatus $status): array
     {
@@ -558,6 +558,8 @@ final class SiteTextsPage extends Page
 
         return [
             'state' => $status->state,
+            // Which check the row shows, so Review again takes back that one and no other.
+            'stamp' => $status->review?->stamp(),
             ...$review,
             'note' => match ($status->state) {
                 SiteTextReviewStatus::REVIEWED => "Checked by {$who} · {$review['when']}",
