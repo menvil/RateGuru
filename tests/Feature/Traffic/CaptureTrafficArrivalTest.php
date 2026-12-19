@@ -15,9 +15,11 @@ use App\Models\GameResultProfile;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\TrafficCampaign;
+use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitDetail;
+use App\Models\TrafficVisitPost;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Traffic\Capture\ArrivalToken;
@@ -509,6 +511,25 @@ it('tells Check a link the pages a paid click lands on, as it records them', fun
         ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.reset', ['token' => 'a-reset-token'], false)))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.request', [], false)))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt('/no-such-page'))->toBeFalse();
+
+    // A post its author deleted answers Gone, and its page records no click.
+    $deleted = Post::factory()->authorDeleted()->create();
+    $deleted->delete();
+
+    expect(CaptureTrafficArrival::takesPaidClickAt(route('posts.show', $deleted, false)))->toBeFalse()
+        // An address no post can have is no page to land on, and is never handed to the database, which would
+        // refuse it outright: not a number, or one past the range of a key.
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/abc'))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/9223372036854775808'))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/0'))->toBeFalse()
+        // Nor is an address of a post never written: its page is not found before anything is recorded.
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/'.(Post::withTrashed()->max('id') + 1000)))->toBeFalse();
+
+    // A spelling the live route takes is one a click lands on: leading zeros find the post as its own id does.
+    $live = Post::factory()->published()->create();
+
+    expect(CaptureTrafficArrival::takesPaidClickAt('/posts/00'.$live->id))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/000'))->toBeFalse();
 });
 
 it('records nothing for a HEAD request', function () {
@@ -555,4 +576,32 @@ it('fills whole an account credited to a click no browser has run, written witho
         ->and($credited->fresh())
         ->credited_source_key->toBe($click->fresh()->source_key)
         ->credited_device->toBe(TrafficDevice::Mobile);
+});
+
+it('counts no paid click, no visit and no view of a post its author deleted, whose page is Gone', function () {
+    // Presence on too, so a measured page would say so.
+    recordTraffic(site: true)->forceFill(['presence_enabled' => true])->save();
+    TrafficSetting::captureFlags();
+    $deleted = Post::factory()->authorDeleted()->create();
+    $deleted->delete();
+    // The browser has a visit already, which a counted view would be added to.
+    TrafficVisit::factory()->unpaid()->create(['visitor_hash' => browserHashOf('browserAbrowserAbrowserAbrowserAbrowserA')]);
+
+    $paid = clickOn('/posts/'.$deleted->id.'?rg_src=exo&cid=gone-post')->assertStatus(410);
+    $unpaid = clickOn('/posts/'.$deleted->id)->assertStatus(410);
+
+    // No paid click lands on a page that is gone, and it is no arrival at all:
+    // no token for its script to open a visit with, nothing for it to measure.
+    expect(TrafficVisit::query()->count())->toBe(1)
+        ->and(TrafficVisitPost::query()->count())->toBe(0);
+
+    foreach ([$paid, $unpaid] as $page) {
+        expect(printedArrival($page))->toBeNull()
+            ->and((string) $page->getContent())->not->toContain('name="rg-arrival"')->not->toContain('name="rg-presence"');
+    }
+
+    // A live post's page, asked for the same way, is an arrival whose visitor is measured.
+    $live = clickOn('/posts/'.Post::factory()->published()->create()->id);
+
+    expect((string) $live->getContent())->toContain('name="rg-arrival"')->toContain('name="rg-presence"');
 });
