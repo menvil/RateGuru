@@ -26,9 +26,10 @@ it('brings a reader’s comment to the post’s author, whose notification leads
 
     actingAs($author);
 
-    visit(route('feed'))
-        ->assertSeeIn('@notification-unread-count', '1')
-        ->click('[data-testid="notification-bell"] > button')
+    $page = visit(route('feed'))
+        ->assertSeeIn('@notification-unread-count', '1');
+
+    openNotificationBell($page)
         ->assertSeeIn('@notification-item', '@crumb_fan commented on your post')
         ->click('[data-testid="notification-item"] a')
         ->assertPathIs(route('posts.show', $post, absolute: false))
