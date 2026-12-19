@@ -1,0 +1,21 @@
+resources/views/filament/pages/site-texts/row.blade.php
+  s_4b9dc6ab6b25d3::t_821a9a43ecab02 70
+resources/css/filament/admin/components.css
+  s_4b9dc6ab6b25d3::t_821a9a43ecab02 11180-11182
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8f4513972b632398266547aa366e4adb307d2a03",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
