@@ -183,6 +183,7 @@
                     <div class="relative" wire:click.stop wire:keydown.stop x-on:keydown.escape="menuOpen = false">
                         <button
                             type="button"
+                            data-menu-toggle
                             x-on:click="menuOpen = ! menuOpen"
                             class="cursor-pointer rounded-rgSm p-1 text-rg-muted transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                             aria-label="{{ __('ui.a11y.post_actions') }}"
@@ -199,12 +200,7 @@
                         >
                             @if($canReportPost)
                                 <div>
-                                    <livewire:reports.report-modal
-                                        reportable-type="post"
-                                        :reportable-id="$post->id"
-                                        variant="menu"
-                                        :key="'post-show-report-'.$post->id"
-                                    />
+                                    <x-reports.report-button type="post" :id="$post->id" closes="menuOpen" />
                                 </div>
                             @endif
 

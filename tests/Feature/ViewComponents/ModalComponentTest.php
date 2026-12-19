@@ -116,14 +116,23 @@ it('lays a dialog out below the app header when asked to', function () {
         ->not->toContain('class="fixed inset-0 z-50');
 });
 
-it('opts every image viewer into the below-header layout, closing on Escape before what it is over, its title the post\'s own read its own way', function (string $view) {
-    expect(file_get_contents(resource_path('views/'.$view)))
-        ->toContain('<x-ui.modal :title="$post->title" title-dir="auto" state="imageOpen" size="fullscreen" below-header close-on-escape>');
+it('opts every image viewer into the below-header layout, closing on Escape before what it is over, its title the post\'s own read its own way', function (string $view, string $modal) {
+    expect(file_get_contents(resource_path('views/'.$view)))->toContain($modal);
 })->with([
-    'components/feed/post-card.blade.php',
-    'livewire/posts/post-show.blade.php',
-    'livewire/feed/post-drawer-content.blade.php',
+    // The page's one viewer, which a post card opens with its title, shown before the post is loaded.
+    'the page\'s viewer' => ['livewire/posts/post-viewer.blade.php', '<x-ui.modal :title="$post?->title ?? \'\'" title-dir="auto" title-text="title" state="imageOpen" size="fullscreen" below-header close-on-escape trap-focus autofocus>'],
+    'the post page' => ['livewire/posts/post-show.blade.php', '<x-ui.modal :title="$post->title" title-dir="auto" state="imageOpen" size="fullscreen" below-header close-on-escape>'],
+    'the panel' => ['livewire/feed/post-drawer-content.blade.php', '<x-ui.modal :title="$post->title" title-dir="auto" state="imageOpen" size="fullscreen" below-header close-on-escape>'],
 ]);
+
+it('shows a title the browser knows before the server draws it, reading its own way only when it has a letter', function () {
+    $html = Blade::render('<x-ui.modal title="Drawn" title-text="title" state="open">Body</x-ui.modal>');
+
+    // As WrittenText decides on the server: "100% 2024!" keeps the page's direction.
+    expect($html)->toContain('x-text="title || \'Drawn\'"')
+        ->toContain('x-bind:dir="/\p{L}/u.test(title || \'Drawn\') ? \'auto\' : null"')
+        ->not->toMatch('/<h2[^>]*\sdir="auto"/');
+});
 
 it('focuses the field marked autofocus when asked to', function () {
     $html = Blade::render('<x-ui.modal title="Delete" state="deleteOpen" trap-focus autofocus><input autofocus></x-ui.modal>');

@@ -121,6 +121,7 @@ it('submits comment report from report modal', function () {
         ])
         ->set('reason', ReportReason::Offensive->value)
         ->call('submit')
+        ->assertHasNoErrors()
         ->assertSet('submitted', true);
 
     $this->assertDatabaseHas('reports', [
@@ -352,4 +353,46 @@ it('names its details field after its own form, so the report forms of one page 
     });
 
     expect($ids->unique())->toHaveCount(2);
+});
+
+it('reports whatever the page\'s one dialog was last opened for, each time with a fresh form', function () {
+    $user = User::factory()->create();
+    $post = Post::factory()->published()->create();
+    $comment = Comment::factory()->for(Post::factory()->published(), 'post')->create(['status' => CommentStatus::Visible]);
+
+    $dialog = Livewire::actingAs($user)
+        ->test(ReportModal::class, ['variant' => 'dialog'])
+        ->assertSeeHtml('data-testid="report-dialog"')
+        ->call('open', 'post', $post->id)
+        ->set('reason', ReportReason::Spam->value)
+        ->set('message', 'Spam link')
+        ->call('submit')
+        ->assertSet('submitted', true);
+
+    // Opened again for a comment: nothing of the last report is left in it.
+    $dialog->call('open', 'comment', $comment->id)
+        ->assertSet('submitted', false)
+        ->assertSet('reason', '')
+        ->assertSet('message', null)
+        ->set('reason', ReportReason::Offensive->value)
+        ->call('submit')
+        ->assertSet('submitted', true);
+
+    $this->assertDatabaseHas('reports', ['target_type' => Post::class, 'target_id' => $post->id, 'reason' => ReportReason::Spam->value]);
+    $this->assertDatabaseHas('reports', ['target_type' => Comment::class, 'target_id' => $comment->id, 'reason' => ReportReason::Offensive->value]);
+});
+
+it('opens only as the page\'s dialog, and only for what can be reported', function () {
+    $user = User::factory()->create();
+    $post = Post::factory()->published()->create();
+
+    Livewire::actingAs($user)
+        ->test(ReportModal::class, ['reportableType' => 'post', 'reportableId' => $post->id, 'variant' => 'menu'])
+        ->call('open', 'post', $post->id)
+        ->assertStatus(404);
+
+    Livewire::actingAs($user)
+        ->test(ReportModal::class, ['variant' => 'dialog'])
+        ->call('open', 'game', 1)
+        ->assertStatus(404);
 });
