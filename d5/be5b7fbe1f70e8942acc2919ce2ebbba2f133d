@@ -1,0 +1,42 @@
+app/Actions/Votes/VoteCommentAction.php
+  s_4b9dc6ab6b25d3::t_8ad3bb58d10170 136-138
+tests/Feature/Console/RecalculatePostCountersCommandTest.php
+  s_4b9dc6ab6b25d3::t_78e70d712055a2 53
+app/Actions/Votes/VotePostAction.php
+  s_4b9dc6ab6b25d3::t_ff440e2be0f519 160-164
+app/Actions/Counters/RecalculatePostCountersAction.php
+  s_4b9dc6ab6b25d3::t_8ad3bb58d10170 7,12-13,45-46,49-50,54-55
+docs/architecture/http-and-database-boundaries.md
+  s_4b9dc6ab6b25d3::t_78e70d712055a2 231-232
+tests/Feature/Actions/VotePostActionTest.php
+  s_4b9dc6ab6b25d3::t_a1044b38102675 9,229-230
+  s_4b9dc6ab6b25d3::t_ff440e2be0f519 212-228,231-238
+tests/Feature/Actions/VoteCommentActionTest.php
+  s_4b9dc6ab6b25d3::t_a1044b38102675 121-122,124-143
+  s_4b9dc6ab6b25d3::t_b275a2e4d6e183 123
+tools/phpstan/architecture.neon
+  s_4b9dc6ab6b25d3::t_889b1555606e67 149-154
+app/Actions/Counters/RecalculateCommentCountersAction.php
+  s_4b9dc6ab6b25d3::t_8ad3bb58d10170 31-33,44
+  s_4b9dc6ab6b25d3::t_372a78ce6d0f72 6,11-12,14-15,26-28,30,34-39,41-43,46
+app/Queries/Votes/VoteTypeCountsQuery.php
+  s_4b9dc6ab6b25d3::t_372a78ce6d0f72 1-48
+tests/Feature/Queries/VoteTypeCountsQueryTest.php
+  s_4b9dc6ab6b25d3::t_889b1555606e67 1-32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "d5be5b7fbe1f70e8942acc2919ce2ebbba2f133d",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
