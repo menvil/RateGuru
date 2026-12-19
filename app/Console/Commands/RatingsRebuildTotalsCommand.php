@@ -36,6 +36,13 @@ final class RatingsRebuildTotalsCommand extends Command
         $posts = Post::withTrashed()->select('id');
 
         if (filled($postId)) {
+            // A post's id, as written: "123abc" is no post, never post 123, and checking nothing is no pass.
+            if (preg_match('/^[1-9][0-9]{0,17}$/', (string) $postId) !== 1) {
+                $this->error('--post-id takes a post\'s id.');
+
+                return self::FAILURE;
+            }
+
             $posts->whereKey((int) $postId);
         }
 

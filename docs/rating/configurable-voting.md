@@ -48,7 +48,7 @@ The action also verifies that:
 
 ### `post_rating_totals`
 
-Each row stores how many answers one option of a group has on one post: the post's `rating_votes` counted (`PostRatingTotal`). It is keyed by `post_id`, `rating_group_id` and `rating_option_id`, so the key serves a page's posts read at once (`post_id IN (…)`). An option nobody chose has no row. The foreign keys restrict as `rating_votes`' do.
+Each row stores how many answers one option of a group has on one post: the post's `rating_votes` counted (`PostRatingTotal`). It is keyed by `post_id`, `rating_group_id` and `rating_option_id`, so the key serves a page's posts read at once (`post_id IN (…)`). An option nobody chose has no row. Unlike `rating_votes`' keys, its foreign keys cascade: the rows are derived, and go with the post or option they count (see "Stored totals" below).
 
 ## Stored totals
 

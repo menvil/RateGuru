@@ -102,3 +102,17 @@ it('compares the totals with the votes every hour, in the background, without ov
         ->and($events[0]->withoutOverlapping)->toBeTrue()
         ->and($events[0]->runInBackground)->toBeTrue();
 });
+
+it('refuses a post id that is not one, rather than checking another post or none', function (string $postId) {
+    [$group, [$option]] = votableRatingQuestion();
+    $post = Post::factory()->published()->create(['id' => 123]);
+    RatingVote::factory()->for($post)->for($group, 'group')->for($option, 'option')->create();
+    PostRatingTotal::query()->where('post_id', $post->id)->update(['votes' => 9]);
+
+    $this->artisan('ratings:rebuild-totals', ['--post-id' => $postId])
+        ->expectsOutputToContain('--post-id takes a post\'s id.')
+        ->assertExitCode(1);
+
+    // Nothing was written: post 123's total still differs.
+    expect(storedRatingTotals()["123:{$group->id}:{$option->id}"])->toBe(9);
+})->with(['digits then letters' => ['123abc'], 'not a number' => ['not-a-number'], 'zero' => ['0'], 'negative' => ['-123']]);
