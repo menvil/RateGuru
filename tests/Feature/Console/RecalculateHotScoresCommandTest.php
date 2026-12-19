@@ -3,6 +3,7 @@
 use App\Models\Post;
 use Carbon\CarbonImmutable;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Support\Facades\DB;
 
 it('handles empty database gracefully', function () {
     $this->artisan('posts:recalculate-hot-scores')
@@ -125,3 +126,25 @@ it('lowers the score of an old post nobody has voted on or commented since', fun
 
     expect((float) $post->fresh()->hot_score)->toBeLessThan($fresh);
 });
+
+it('reads each post once, under its lock, whatever the chunk boundaries', function (int $posts) {
+    Post::factory()->count($posts)->published()->create(['upvotes_count' => 3, 'hot_score' => 0]);
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $this->artisan('posts:recalculate-hot-scores', ['--chunk' => 2])->assertExitCode(0);
+    DB::disableQueryLog();
+
+    $postReads = array_values(array_filter(
+        array_column(DB::getQueryLog(), 'query'),
+        fn (string $query): bool => preg_match('/^select\b.*\bfrom\W+posts\W/i', $query) === 1 && ! str_contains(strtolower($query), 'count('),
+    ));
+    $locked = array_filter($postReads, fn (string $query): bool => str_contains(strtolower($query), 'for update'));
+    $chunks = array_filter($postReads, fn (string $query): bool => ! str_contains(strtolower($query), 'for update'));
+
+    // One locked read a post, its score saved from it; the chunks read only ids.
+    expect($locked)->toHaveCount($posts)
+        ->and(count($chunks))->toBeLessThanOrEqual(intdiv($posts, 2) + 1)
+        ->and(array_filter($chunks, fn (string $query): bool => ! preg_match('/^select\W+(\w+\W+)?id\W+from/i', $query)))->toBe([])
+        ->and(Post::query()->where('hot_score', '>', 0)->count())->toBe($posts);
+})->with(['an odd number' => [5], 'a whole number of chunks' => [4]]);
