@@ -138,7 +138,19 @@ class PostFeed extends Component
                 languages: $languages,
                 contentMode: $contentMode,
                 ownPostsOf: auth()->id(),
-            ))->onEachSide(1);
+            ))->onEachSide(1)
+            // The pages' links carry the feed's filters, as its address does (FeedPage's URL names), so one opened
+            // in a new tab is the same list.
+            ->appends(array_filter([
+                'search' => $this->search,
+                'tag' => $this->tag,
+                'category' => $this->category,
+                'ratings' => $this->ratings,
+                'sort' => $this->sort === 'newest' ? null : $this->sort,
+                'feed' => $this->followingOnly ? 'following' : null,
+                // As the address names it: only a mode other than the one a page starts in.
+                'mode' => $this->mode === FeedContentMode::default()->value ? null : $this->mode,
+            ], fn (mixed $value): bool => $value !== null && $value !== '' && $value !== []));
         $posts = $paginator->getCollection();
         $user = auth()->user();
         $canModerate = Gate::allows('moderate-content');

@@ -17,8 +17,20 @@
             <meta name="rg-presence" content="1">
         @endif
 
-        {{-- A section given its text inline, and the fallback, come back escaped; they are unescaped first, so the tab reads "Tom & Jerry", not "Tom &amp; Jerry". --}}
-        <title>{{ html_entity_decode(strip_tags($__env->yieldContent('title', $projectSettings->siteName())), ENT_QUOTES | ENT_HTML5) }}</title>
+        @php
+            // A Livewire page's ->title(), or a view's section; a section comes back escaped, so it is unescaped first and the tab reads "Tom & Jerry", not "Tom &amp; Jerry". Every title ends with the site's name (PageMeta).
+            $pageTitle = \App\Support\Seo\PageMeta::title(filled($title ?? null) ? (string) $title : html_entity_decode(strip_tags($__env->yieldContent('title')), ENT_QUOTES | ENT_HTML5), $projectSettings);
+            // A page's description given by its component or a section; a page that writes its own meta (a post's, a game's) gives neither.
+            $pageDescription = \App\Support\Seo\PageMeta::description(filled($metaDescription ?? null) ? (string) $metaDescription : html_entity_decode(strip_tags($__env->yieldContent('description')), ENT_QUOTES | ENT_HTML5));
+        @endphp
+        <title>{{ $pageTitle }}</title>
+        @if ($pageDescription !== null && $pageDescription !== '')
+            <meta name="description" content="{{ $pageDescription }}">
+        @endif
+        {{-- Its address in search results and its card where it is shared: the site's, unless the page names its own (a post's, a game's). --}}
+        @sectionMissing('own-share-meta')
+            @include('layouts.partials.share-meta', ['shareTitle' => $pageTitle, 'shareDescription' => $pageDescription])
+        @endif
 
         @include('layouts.partials.favicons')
 
@@ -582,6 +594,15 @@
         @if (! $focused && app(\App\Support\Engagement\EngagementOnSite::class)->isForMember(auth()->user()))
             <livewire:engagement.engagement-moment />
         @endif
+
+        {{-- The page's one report dialog, opened by any report button on it (x-reports.report-button). --}}
+        @auth
+            <livewire:reports.report-modal variant="dialog" wire:key="page-report-dialog" />
+        @endauth
+
+        {{-- The page's one share dialog and one picture viewer, opened from any post card on it. --}}
+        <livewire:posts.post-share-dialog wire:key="page-share-dialog" />
+        <livewire:posts.post-viewer wire:key="page-post-viewer" />
 
         @if ($cookieNoticeDue)
             <x-cookie-notice />

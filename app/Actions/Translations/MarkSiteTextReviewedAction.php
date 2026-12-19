@@ -9,6 +9,7 @@ use App\Support\Locale\LocaleManager;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 /**
  * Looks right: records that a translator — or an administrator — checked one
@@ -57,12 +58,13 @@ final class MarkSiteTextReviewedAction
             throw CannotReviewSiteTextException::becauseItChanged();
         }
 
-        // One statement, so two checks of the same line at once both land, the later one kept.
+        // One statement, so two checks of the same line at once both land, the later one kept — each with
+        // an id of its own, so one made again within the same second is still told apart (SiteTextReview::stamp()).
         $now = now();
         SiteTextReview::query()->upsert(
-            [['locale' => $locale, 'key' => $text->key, 'english' => $text->english, 'translation' => (string) $text->translation, 'reviewed_by' => $actor->id, 'reviewed_at' => $now, 'created_at' => $now, 'updated_at' => $now]],
+            [['locale' => $locale, 'key' => $text->key, 'english' => $text->english, 'translation' => (string) $text->translation, 'reviewed_by' => $actor->id, 'reviewed_at' => $now, 'check_id' => (string) Str::uuid(), 'created_at' => $now, 'updated_at' => $now]],
             ['locale', 'key'],
-            ['english', 'translation', 'reviewed_by', 'reviewed_at', 'updated_at'],
+            ['english', 'translation', 'reviewed_by', 'reviewed_at', 'check_id', 'updated_at'],
         );
 
         return SiteTextReview::query()->where('locale', $locale)->where('key', $text->key)->with('reviewer:id,name')->firstOrFail();

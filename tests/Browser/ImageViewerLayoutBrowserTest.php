@@ -235,18 +235,22 @@ it('follows the header when the mobile search row makes it taller', function () 
     expectViewerBelowHeader($geometry);
 });
 
-it('makes room for a title that wraps onto several lines', function () {
+it('makes room for a title that wraps onto several lines', function (array $screen) {
     Post::factory()->published()->create([
         'title' => 'A very long post title that keeps going and going so that the viewer has to wrap it onto more than one line on a narrow screen',
         'image_asset_id' => ImageFixtures::write(...ImageFixtures::PORTRAIT_9X16)->id,
     ]);
 
     $page = visit(route('feed'))
-        ->resize(...MobileViewports::SMALL_MOBILE)
+        ->resize(...$screen)
         ->click('[data-testid="post-card-image-open"]');
 
     expectViewerBelowHeader(imageViewerGeometry($page));
-});
+})->with([
+    'phone' => [MobileViewports::SMALL_MOBILE],
+    // Short enough that the picture is held by the height left under the title, not by the width.
+    'short phone' => [[375, 667]],
+]);
 
 it('follows the window when it is resized while the viewer is open', function () {
     Post::factory()->published()->create([

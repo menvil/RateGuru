@@ -90,7 +90,8 @@ Route::get('/notifications', NotificationSettingsPage::class)->name('push.settin
 Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function () {
     Route::get('/', FeedPage::class)->name('feed');
 
-    Route::get('/posts/{post}', PostShow::class)->name('posts.show');
+    // A post its author deleted answers Gone, so search engines drop it at once (PostShow).
+    Route::get('/posts/{post}', PostShow::class)->withTrashed()->name('posts.show');
     Route::get('/posts/{post}/share/{provider}', SharePostController::class)->whereNumber('post')->name('posts.share');
 
     Route::get('/u/{username}', ProfilePage::class)->name('profile.show');
