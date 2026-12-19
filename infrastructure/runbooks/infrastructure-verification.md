@@ -56,6 +56,7 @@ contract owners (unchanged, still usable on their own)
   prepare-host --verify --target T          bootstrap-host --verify
   repair-target --verify --target T         configure-target --verify --target T
   bootstrap-host-preflight --report         install-target-perimeter --verify
+  install-nginx-brotli --verify
   verify-mail-capture --read-only           verify-mail-gateway --read-only
   mail-identity validate | dkim-key | check-key | readiness
   activate-mail-inbound --verify --target T
@@ -123,6 +124,7 @@ host has installed its activation:
 | *Host inventory* | `bootstrap-host-preflight --report` | in the log only — never a verdict |
 | Live target contract | `repair-target --verify --target staging-main` | required: layout, ownership, Nginx, PHP-FPM, Supervisor, scheduler, public-storage ACL, release structure, environment, queue — Repair would change nothing |
 | Operations & backup perimeter | `install-target-perimeter --verify` | required |
+| Nginx compression | `install-nginx-brotli --verify` | required: brotli enabled, or disabled for the reason it names (`PASS` either way — nginx serves gzip); brotli files that are not what Prepare Host leaves fail. See bootstrap-host.md, "Nginx brotli" |
 | Mail capture | `verify-mail-capture --read-only` | required (staging) |
 | Mail gateway | `verify-mail-gateway --read-only` | required |
 | Mail identity | `mail-identity …` | `N/A` for staging: it captures its mail and never signs it |
@@ -159,6 +161,7 @@ host and the target are judged by the contracts that apply to a planned target.
 | Planned target contract | `configure-target --verify --target tits-guru` | required: provisioned, material and database in place, still planned | (then: Live target contract) |
 | Live target contract | `repair-target` | `DEFERRED` — never called | required |
 | Operations & backup perimeter | `install-target-perimeter --verify` | required | required |
+| Nginx compression | `install-nginx-brotli --verify` | required: enabled, or disabled for a stated reason | the same |
 | Mail capture | — | `N/A` | `N/A` |
 | Mail gateway | `verify-mail-gateway --read-only` | required: 2526 → HOLD, no outbound route | required: 2526 → its own direct transport |
 | Mail identity | `mail-identity validate`, `dkim-key`, `check-key`, `readiness` | contract required; key absent → `DEFERRED`, installed → judged; readiness `DEFERRED`, shown in full — its signing condition is `verify-mail-signing --read-only` | key and `OUTBOUND READY: YES` required |
