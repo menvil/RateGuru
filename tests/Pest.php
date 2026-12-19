@@ -12756,10 +12756,11 @@ function bsvcWriteStubs(string $scratch): void
  * restart while the postgres-pending toggle exists and systemctl has not
  * restarted the cluster (the settings the toggle names, shared_buffers when
  * it is empty), work_mem not loaded while postgres-unloaded exists and no
- * reload has run, work_mem overridden by a later file while
- * postgres-overridden exists, fails a LOAD while postgres-load-fail exists,
- * and fails outright while postgres-unreachable exists. Every call is logged
- * to postgres.log.
+ * reload has run (or the settings it names, until a restart: a library's
+ * placeholders), work_mem overridden by a later file while
+ * postgres-overridden exists, the settings postgres-rejected names refused,
+ * fails a LOAD while postgres-load-fail exists, and fails outright while
+ * postgres-unreachable exists. Every call is logged to postgres.log.
  */
 function writePostgresSettingsStubs(string $scratch): void
 {
@@ -12800,8 +12801,13 @@ function writePostgresSettingsStubs(string $scratch): void
                 done < "${STUB_LOG}/postgres.log"
             fi
             case "${cmd}" in
+                *"f.error IS NOT NULL"*)
+                    if [[ -s "${STUB_TOGGLES}/postgres-rejected" ]]; then cat "${STUB_TOGGLES}/postgres-rejected"; else printf '\n'; fi
+                    ;;
                 *"s.sourcefile"*)
-                    if [[ -e "${STUB_TOGGLES}/postgres-unloaded" && "${reloaded}" == false ]]; then printf 'work_mem\n'; else printf '\n'; fi
+                    if [[ -s "${STUB_TOGGLES}/postgres-unloaded" && "${restarted}" == false ]]; then cat "${STUB_TOGGLES}/postgres-unloaded"
+                    elif [[ -e "${STUB_TOGGLES}/postgres-unloaded" && ! -s "${STUB_TOGGLES}/postgres-unloaded" && "${reloaded}" == false ]]; then printf 'work_mem\n'
+                    else printf '\n'; fi
                     ;;
                 *pending_restart*)
                     if [[ -s "${STUB_TOGGLES}/postgres-pending" && "${restarted}" == false ]]; then

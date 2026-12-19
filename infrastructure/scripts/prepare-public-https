@@ -1077,6 +1077,14 @@ media_answers() {
 # reads), so without it neither could be proved, and the refresh is refused.
 # The file and the answers judged here are the run's: the change asks the same
 # file, and a return from it must answer exactly as judged here (BEFORE_MEDIA).
+#
+# One exception. From no-avif-type with no AVIF file deployed, nothing tells
+# the renders apart, yet refusing would leave the live site an earlier render
+# for as long as the application writes no AVIF copy — and every later render
+# change behind it. So any post media file with the week's cache, which both
+# renders give, is accepted, as GO LIVE accepts a site with no media to ask
+# for, and a WARN says the AVIF type, and any return from the change, stay
+# unproven until an AVIF file is deployed.
 report_render_proof() {
     local path address probed code type cache how
     section "RENDER PROOF"
@@ -1089,7 +1097,16 @@ report_render_proof() {
         return 0
     fi
     if [[ "$(site_render)" == no-avif-type && "${path}" != *.avif ]]; then
-        item FAIL "render:proof" "no AVIF post media file is deployed under ${APP_ROOT}/current/public/storage/media — only an AVIF file's type tells the current render from the earlier render no-avif-type, after the change or after a return from it"
+        item WARN "render:proof" "no AVIF post media file is deployed under ${APP_ROOT}/current/public/storage/media — only an AVIF file's type tells the current render from the earlier render no-avif-type, so the change is proved by the media cache alone, which both give, and the AVIF type and any return from the change stay unproven until an AVIF file is deployed"
+        while IFS='|' read -r address probed code type cache; do
+            [[ -n "${address}" ]] || continue
+            if [[ "${code}" == 200 && "${cache}" == "${MEDIA_CACHE_CONTROL}" ]]; then
+                item PASS "render:proof@${address}" "${probed} is HTTP 200 with the week's Cache-Control, as both renders serve it"
+            else
+                [[ -z "${cache}" ]] || code="${code} with Cache-Control: ${cache}"
+                item FAIL "render:proof@${address}" "${probed} answers HTTP ${code} now, not as the earlier render serves it — the change could not be proved"
+            fi
+        done <<<"${BEFORE_MEDIA}"
         return 0
     fi
 

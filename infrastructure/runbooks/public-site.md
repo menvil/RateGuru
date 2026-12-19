@@ -601,8 +601,14 @@ needs a post media file that answers `200`, but not as the current render
 serves it: from `no-media-locations`, without that `Cache-Control`; from
 `no-avif-type`, whose media has the week's cache already, an `.avif` file
 without `image/avif` (`application/octet-stream`). A site with no media file,
-one holding `no-avif-type` with no `.avif` file deployed, or one whose media
-Nginx cannot read, is refused. That file, and its answers as judged then, are
+or one whose media Nginx cannot read, is refused. A site holding
+`no-avif-type` with no `.avif` file deployed is not: refusing it would keep
+the live site on an earlier render, and every later render change behind it,
+for as long as the application writes no AVIF copy. Its refresh accepts any
+post media file answering `200` with the week's `Cache-Control`, which both
+renders give, as GO LIVE accepts a site with no media to ask for, and a WARN
+says the AVIF type — and any return after a failed refresh — stay unproven
+until an `.avif` file is deployed. That file, and its answers as judged then, are
 the run's baseline: the change asks the same file, and a return after a failed
 refresh must find it answering exactly as judged — code, `Content-Type` and
 `Cache-Control` — otherwise it says CRITICAL. A later look at post media is

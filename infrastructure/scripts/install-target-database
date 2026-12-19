@@ -120,7 +120,9 @@ REQUIRED_TOOLS=(grep sed tail printf)
 #     read for index and query decisions; the application role reads the
 #     rows of its own statements. Its library works only once the cluster
 #     preloads it (install-bootstrap-services' PostgreSQL settings), so
-#     verification also reads the statistics, as the application role.
+#     verification also reads the statistics, as the application role — a
+#     warning while the preload only waits for the cluster's restart, which
+#     is the operator's to choose, and a failure otherwise.
 REQUIRED_EXTENSIONS=(roaringbitmap pg_stat_statements)
 
 # --- Arguments ----------------------------------------------------------------
@@ -544,6 +546,19 @@ application_can_read_statement_statistics() {
             >/dev/null 2>&1
 }
 
+# statement_statistics_wait_for_restart — the cluster's settings preload a
+# library the running server has not loaded yet: shared_preload_libraries
+# waits for the restart only an operator's Prepare with restart_postgresql
+# performs. Until then the statistics cannot be read, and that is no fault of
+# this target's database.
+statement_statistics_wait_for_restart() {
+    superuser_query "SELECT 1 FROM pg_settings WHERE name = 'shared_preload_libraries' AND pending_restart;"
+
+    [[ "${SUPERUSER_QUERY_RESULT}" == "1" ]]
+}
+
+STATISTICS_RESTART_HINT="run Prepare with restart_postgresql"
+
 # --- Convergence ---------------------------------------------------------------
 
 create_role() {
@@ -652,10 +667,17 @@ verify_state() {
     application_can_connect \
         || fail "the credentials in ${TARGET_ROOT}/shared/.env cannot connect to ${DB_NAME} as ${DB_ROLE} at ${ENV_DB_HOST}:${ENV_DB_PORT} — the role and database exist and were left completely untouched; resolve the credential mismatch manually (rotation is a separate operation)"
 
-    application_can_read_statement_statistics \
-        || fail "${DB_ROLE} cannot read the statement statistics (pg_stat_statements) in ${DB_NAME}: the extension is there, but PostgreSQL has not preloaded its library — install-bootstrap-services --apply restarts the cluster onto the settings that preload it"
+    local statistics="and read the statement statistics"
 
-    log "PASS: role ${DB_ROLE} and database ${DB_NAME} exist, ownership is correct, the extensions (${REQUIRED_EXTENSIONS[*]}) are present, and the target's own credentials connect and read the statement statistics"
+    if ! application_can_read_statement_statistics; then
+        statement_statistics_wait_for_restart \
+            || fail "${DB_ROLE} cannot read the statement statistics (pg_stat_statements) in ${DB_NAME}: the extension is there, but PostgreSQL does not preload its library and no restart waits to — the cluster's settings (install-bootstrap-services) must preload it"
+
+        log "WARN: ${DB_ROLE} cannot read the statement statistics (pg_stat_statements) in ${DB_NAME} yet: PostgreSQL waits for a restart to apply shared_preload_libraries — ${STATISTICS_RESTART_HINT}"
+        statistics="— the statement statistics wait for PostgreSQL's restart"
+    fi
+
+    log "PASS: role ${DB_ROLE} and database ${DB_NAME} exist, ownership is correct, the extensions (${REQUIRED_EXTENSIONS[*]}) are present, and the target's own credentials connect ${statistics}"
 }
 
 # --- Modes -----------------------------------------------------------------------
@@ -717,9 +739,11 @@ run_check() {
         if [[ " ${MISSING_EXTENSIONS} " != *" pg_stat_statements "* ]]; then
             if application_can_read_statement_statistics; then
                 log "statement statistics: ${DB_ROLE} reads pg_stat_statements — the cluster preloads its library"
+            elif statement_statistics_wait_for_restart; then
+                log "WARN: ${DB_ROLE} cannot read the statement statistics (pg_stat_statements) yet: PostgreSQL waits for a restart to apply shared_preload_libraries — ${STATISTICS_RESTART_HINT}"
             else
                 satisfied=false
-                log "statement statistics: ${DB_ROLE} cannot read pg_stat_statements — PostgreSQL has not preloaded its library; install-bootstrap-services --apply restarts the cluster onto the settings that preload it"
+                log "statement statistics: ${DB_ROLE} cannot read pg_stat_statements — PostgreSQL does not preload its library and no restart waits to; the cluster's settings (install-bootstrap-services) must preload it"
             fi
         fi
     else

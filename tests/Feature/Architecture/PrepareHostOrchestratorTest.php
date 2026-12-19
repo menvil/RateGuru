@@ -293,6 +293,9 @@ function prepWriteChildStubs(string $scratch): void
                         echo "ERROR: ${me} simulated apply failure"
                         exit 1
                     fi
+                    # A PostgreSQL restart waiting is gone after an apply that
+                    # was given consent to it.
+                    [[ "$*" != *--restart-postgresql* ]] || rm -f "${STUB_TOGGLES}/${me}-restart-pending"
                     if [[ ! -e "${STUB_TOGGLES}/${me}-apply-no-converge" ]]; then
                         touch "${STUB_TOGGLES}/${me}-compliant"
                     fi
@@ -310,7 +313,23 @@ function prepWriteChildStubs(string $scratch): void
                     if [[ -e "${STUB_TOGGLES}/${me}-readonly-exit-130" ]]; then
                         exit 130
                     fi
+                    # A PostgreSQL restart waiting: drift once consent is
+                    # given, a warning in a passing report otherwise — the
+                    # host bootstrap's report line, the database installer's
+                    # log line.
+                    if [[ -e "${STUB_TOGGLES}/${me}-restart-pending" && "$*" == *--restart-postgresql* ]]; then
+                        echo "SUMMARY"
+                        echo "${me} CONTRACT: NOT SATISFIED"
+                        exit 1
+                    fi
                     if [[ -e "${STUB_TOGGLES}/${me}-compliant" ]]; then
+                        if [[ -e "${STUB_TOGGLES}/${me}-restart-pending" ]]; then
+                            if [[ "${me}" == database ]]; then
+                                echo "[2026-12-19T00:00:00Z] WARN: rateguru_staging_app cannot read the statement statistics (pg_stat_statements) in rateguru_staging yet: PostgreSQL waits for a restart to apply shared_preload_libraries — run Prepare with restart_postgresql"
+                            else
+                                echo "    WARN     config-test:postgresql — PostgreSQL waits for a restart to apply: shared_preload_libraries — run Prepare with restart_postgresql"
+                            fi
+                        fi
                         echo "SUMMARY"
                         echo "${me} CONTRACT: SATISFIED"
                         exit 0
@@ -699,6 +718,51 @@ it('passes --target only to the target-aware children, never to bootstrap-host',
             }
 
             expect($call)->toContain('--target staging-main');
+        }
+    } finally {
+        prepCleanup($scratch);
+    }
+});
+
+it('hands --restart-postgresql to the host bootstrap alone, for its verify and its apply, and takes it with --apply only', function () {
+    $scratch = prepScratchDir();
+
+    try {
+        $env = prepFixture($scratch, ['compliant' => ['runtime', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database']]);
+        touch($scratch.'/toggles/bootstrap-restart-pending');
+        touch($scratch.'/toggles/database-restart-pending');
+
+        // Without consent every slice is satisfied and skipped, and both
+        // warnings are shown, not left inside the skipped slices' reports.
+        [$exit, $output] = prepRun(['--apply', '--target', 'staging-main'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect(prepLog($scratch, 'mutations'))->toBe([]);
+        expect($output)
+            ->toContain('    WARN     config-test:postgresql — PostgreSQL waits for a restart to apply: shared_preload_libraries — run Prepare with restart_postgresql')
+            ->toContain('    [2026-12-19T00:00:00Z] WARN: rateguru_staging_app cannot read the statement statistics (pg_stat_statements) in rateguru_staging yet');
+
+        // With it, the host bootstrap's verify sees the consent, finds the
+        // restart to converge, and its apply carries the consent too.
+        file_put_contents($scratch.'/log/children.log', '');
+
+        [$exit, $output] = prepRun(['--apply', '--target', 'staging-main', '--restart-postgresql'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect(prepLog($scratch, 'mutations'))->toBe(['bootstrap --apply --restart-postgresql']);
+
+        foreach (prepLog($scratch, 'children') as $call) {
+            if (str_starts_with($call, 'bootstrap ')) {
+                expect($call)->toEndWith('--restart-postgresql');
+            } else {
+                expect($call)->not->toContain('--restart-postgresql');
+            }
+        }
+
+        foreach (['--check', '--verify'] as $mode) {
+            [$exit, $output] = prepRun([$mode, '--target', 'staging-main', '--restart-postgresql'], $env);
+            expect($exit)->toBe(1, $output);
+            expect($output)->toContain('--restart-postgresql goes with --apply alone');
         }
     } finally {
         prepCleanup($scratch);

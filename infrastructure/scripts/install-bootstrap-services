@@ -379,6 +379,24 @@ provisioning() {
     [[ "${PROVISIONING}" == true ]]
 }
 
+# Explicit, argv-only consent to restart the host's one PostgreSQL cluster —
+# every target's database at once — when a setting only a restart applies is
+# waiting for one. Without it --apply never restarts the cluster: it reports
+# the restart as pending and carries on, and --verify reports it as a warning.
+# With it, --apply performs the one restart, and --verify reports a pending one
+# as drift, so that an orchestrator gating on --verify converges it instead of
+# skipping it. The restart is an operator's choice because the cluster serves
+# staging and production alike, and a Prepare of one would otherwise restart it
+# under the other.
+RESTART_POSTGRESQL=false
+
+restart_postgresql_allowed() {
+    [[ "${RESTART_POSTGRESQL}" == true ]]
+}
+
+# The hint every pending-restart report ends with: the one way to apply it.
+POSTGRESQL_RESTART_HINT="run Prepare with restart_postgresql (install-bootstrap-services --apply --restart-postgresql)"
+
 COUNT_PASS=0
 COUNT_MISSING=0
 COUNT_DRIFT=0
@@ -441,8 +459,8 @@ usage() {
     cat <<'USAGE'
 Usage:
   install-bootstrap-services --check
-  install-bootstrap-services --apply
-  install-bootstrap-services --verify
+  install-bootstrap-services --apply  [--restart-postgresql]
+  install-bootstrap-services --verify [--restart-postgresql]
 
   install-bootstrap-services --check  --target TARGET_ID
   install-bootstrap-services --apply  --target TARGET_ID
@@ -467,6 +485,12 @@ All modes require root.
             material their vhosts reference — is out of scope entirely: not
             reported, not verified, not touched. Without it, this installer is exactly the host
             service bootstrap it has always been.
+  --restart-postgresql
+            Host run only, with --apply or --verify. Consent to restart the
+            PostgreSQL cluster — every target's database at once — when a
+            setting only a restart applies waits for one: --apply restarts it
+            once, and --verify reports a pending restart as DRIFT. Without it,
+            --apply never restarts the cluster and a pending restart is a WARN.
 
   --provisioning
             Only valid with --target, and only for a lifecycle=planned,
@@ -2021,9 +2045,39 @@ postgresql_settings_unloaded() {
     postgresql_query "SELECT coalesce(string_agg(f.name, ' ' ORDER BY f.name), '') FROM pg_file_settings f WHERE f.sourcefile = '${DST_POSTGRESQL_SETTINGS}' AND f.applied AND NOT EXISTS (SELECT 1 FROM pg_settings s WHERE s.name = f.name AND s.sourcefile = f.sourcefile);"
 }
 
+# postgresql_settings_rejected — RateGuru's settings the running cluster read
+# and refused, space-separated: a value it does not accept, or a name its
+# library does not know (pg_stat_statements.* once the library is loaded). The
+# server keeps its default for each, with a WARNING in its log and nothing
+# else, and postgres -C cannot see it, since a library's settings are judged by
+# the library alone. A setting waiting for a restart reads as refused too; it
+# is the restart's, and left out.
+postgresql_settings_rejected() {
+    postgresql_query "SELECT coalesce(string_agg(f.name, ' ' ORDER BY f.name), '') FROM pg_file_settings f WHERE f.sourcefile = '${DST_POSTGRESQL_SETTINGS}' AND f.error IS NOT NULL AND NOT EXISTS (SELECT 1 FROM pg_settings s WHERE s.name = f.name AND s.pending_restart);"
+}
+
+# settings_not_of_libraries NAMES LIBRARIES — NAMES without the settings of the
+# libraries in LIBRARIES (pg_stat_statements.max is pg_stat_statements'). Used
+# while a restart that preloads a library waits: until it runs, the library's
+# settings are placeholders the running server shows nowhere, so they read as
+# not loaded, and only that restart loads them — a reload never would.
+settings_not_of_libraries() {
+    local name kept=""
+
+    for name in $1; do
+        if [[ "${name}" == *.* && " $2 " == *" ${name%%.*} "* ]]; then
+            continue
+        fi
+        kept="${kept:+${kept} }${name}"
+    done
+
+    printf '%s\n' "${kept}"
+}
+
 # report_postgresql_settings — whether the running cluster runs RateGuru's
-# settings: they parse, all are loaded, none waits for a restart, none is
-# overridden.
+# settings: they parse, its preloaded libraries load, none is overridden or
+# refused, all are loaded, and none waits for a restart — which is a warning
+# unless --restart-postgresql asks for it, and then drift.
 report_postgresql_settings() {
     if ! service_active "${POSTGRESQL_CLUSTER_UNIT}"; then
         item MISSING "config-test:postgresql" "cannot read the settings — ${POSTGRESQL_CLUSTER_UNIT} is not running" \
@@ -2045,38 +2099,61 @@ report_postgresql_settings() {
         return 0
     fi
 
-    local pending overridden unloaded unloadable
+    local pending overridden unloaded unloadable rejected reported=false
 
     if ! pending="$(postgresql_pending_restart)" \
         || ! overridden="$(postgresql_settings_overridden)" \
         || ! unloaded="$(postgresql_settings_unloaded)" \
+        || ! rejected="$(postgresql_settings_rejected)" \
         || ! unloadable="$(postgresql_unloadable_libraries "${libraries}")"; then
         item CONFLICT "config-test:postgresql" "cannot read pg_settings and pg_file_settings as postgres" \
             "investigate the cluster manually, then re-run --verify"
         return 0
     fi
 
-    # A restart pending is named before a setting not loaded yet: a restart
-    # loads every setting, and the settings of a library only a restart loads
-    # (pg_stat_statements.*) count as not loaded until it has run — a reload
-    # alone would never clear them.
     if [[ -n "${unloadable}" ]]; then
         item CONFLICT "config-test:postgresql" "PostgreSQL cannot load ${unloadable}, which its settings preload — a restart would not bring the cluster up" \
             "install the package that provides it (install-bootstrap-runtime --apply), then re-run --verify"
-    elif [[ -n "${overridden}" ]]; then
+        return 0
+    fi
+
+    if [[ " ${pending} " == *" shared_preload_libraries "* ]]; then
+        unloaded="$(settings_not_of_libraries "${unloaded}" "${libraries}")"
+    fi
+
+    if [[ -n "${overridden}" ]]; then
         item CONFLICT "config-test:postgresql" "a later file overrides ${overridden} (postgresql.auto.conf, written by ALTER SYSTEM)" \
             "ALTER SYSTEM RESET each of them as postgres, then re-run --apply — RateGuru's settings live in ${DST_POSTGRESQL_SETTINGS} only"
-    elif [[ -n "${pending}" ]]; then
-        item DRIFT "config-test:postgresql" "waiting for a restart: ${pending}" \
-            "restart ${POSTGRESQL_CLUSTER_UNIT} (--apply restarts it once the settings parse)"
-    elif [[ -n "${unloaded}" ]]; then
+        reported=true
+    fi
+
+    if [[ -n "${rejected}" ]]; then
+        item CONFLICT "config-test:postgresql" "PostgreSQL refuses ${rejected} from ${DST_POSTGRESQL_SETTINGS} and runs its default instead" \
+            "correct the value in infrastructure/config/postgresql/70-rateguru.conf, then re-run --apply"
+        reported=true
+    fi
+
+    if [[ -n "${unloaded}" ]]; then
         item DRIFT "config-test:postgresql" "not loaded yet: ${unloaded}" \
             "reload PostgreSQL (--apply reloads it once the settings parse)"
-    else
-        # Nothing waits for a restart, so the running cluster has loaded
-        # every library its files preload.
-        item PASS "config-test:postgresql" "postgres -C passed, and the running cluster applies every setting it read${libraries:+; it preloads ${libraries}}"
+        reported=true
     fi
+
+    if [[ -n "${pending}" ]]; then
+        if restart_postgresql_allowed; then
+            item DRIFT "config-test:postgresql" "waiting for a restart: ${pending}" \
+                "restart ${POSTGRESQL_CLUSTER_UNIT} (--apply --restart-postgresql restarts it once the settings parse)"
+        else
+            item WARN "config-test:postgresql" "PostgreSQL waits for a restart to apply: ${pending} — ${POSTGRESQL_RESTART_HINT}" \
+                "${POSTGRESQL_RESTART_HINT}"
+        fi
+        reported=true
+    fi
+
+    # Nothing waits for a restart, so the running cluster has loaded every
+    # library its files preload.
+    [[ "${reported}" == true ]] \
+        || item PASS "config-test:postgresql" "postgres -C passed, and the running cluster applies every setting it read${libraries:+; it preloads ${libraries}}"
 }
 
 # supervisor_reread_validation — `supervisorctl reread` parses every config
@@ -2795,10 +2872,16 @@ restore_runtime_after_rollback() {
                 elif postgresql_query "SELECT pg_reload_conf();" >/dev/null; then
                     action "rollback: ${POSTGRESQL_SERVICE} reloaded with the restored settings"
 
-                    if [[ -n "$(postgresql_pending_restart)" ]]; then
+                    local rollback_pending
+                    rollback_pending="$(postgresql_pending_restart)" || rollback_pending=""
+
+                    # Restarted only with the run's consent, as on the way in.
+                    if [[ -n "${rollback_pending}" ]] && restart_postgresql_allowed; then
                         "${SYSTEMCTL_BIN}" restart "${POSTGRESQL_CLUSTER_UNIT}" >/dev/null 2>&1 \
                             && action "rollback: ${POSTGRESQL_CLUSTER_UNIT} restarted onto the restored settings" \
                             || printf 'ROLLBACK ERROR: %s restart onto the restored settings failed\n' "${POSTGRESQL_CLUSTER_UNIT}" >&2
+                    elif [[ -n "${rollback_pending}" ]]; then
+                        printf 'ROLLBACK WARN: PostgreSQL waits for a restart to apply the restored settings: %s — %s\n' "${rollback_pending}" "${POSTGRESQL_RESTART_HINT}" >&2
                     fi
                 else
                     printf 'ROLLBACK ERROR: %s reload with the restored settings failed\n' "${POSTGRESQL_SERVICE}" >&2
@@ -3104,7 +3187,8 @@ wait_for_postgresql() {
 # RateGuru's) take effect: one restart of the cluster,
 # a short interruption of every target's database, and only when PostgreSQL
 # itself reports a setting waiting for it — so a run that changed nothing
-# never restarts it.
+# never restarts it. Only with --restart-postgresql: without it the restart is
+# reported as pending, and the run carries on.
 restart_postgresql_if_pending() {
     local pending
 
@@ -3112,6 +3196,11 @@ restart_postgresql_if_pending() {
         || fail "cannot read pg_settings as postgres"
 
     [[ -n "${pending}" ]] || return 0
+
+    if ! restart_postgresql_allowed; then
+        item WARN "config-test:postgresql" "PostgreSQL waits for a restart to apply: ${pending} — ${POSTGRESQL_RESTART_HINT}"
+        return 0
+    fi
 
     action "service:${POSTGRESQL_CLUSTER_UNIT} restarting — only a restart applies: ${pending}"
     [[ " ${TXN_RELOADED_UNITS[*]:-} " == *" ${POSTGRESQL_SERVICE} "* ]] \
@@ -3126,7 +3215,7 @@ restart_postgresql_if_pending() {
 
 converge_postgresql_settings() {
     install_managed_file_if_needed "${SRC_POSTGRESQL_SETTINGS}" "${DST_POSTGRESQL_SETTINGS}"
-    local changed="${FILE_CHANGED}" overridden unloaded="" libraries unloadable
+    local changed="${FILE_CHANGED}" overridden unloaded="" pending libraries unloadable rejected
 
     # Validated before PostgreSQL sees it: a candidate the parser rejects
     # aborts the run, and the trap restores the previous file, so neither a
@@ -3144,13 +3233,31 @@ converge_postgresql_settings() {
     [[ -z "${unloadable}" ]] \
         || fail "PostgreSQL cannot load ${unloadable}, which the candidate settings preload, and a restart onto them would not bring the cluster up — install-bootstrap-runtime --apply installs its package. Restoring the previous file (PostgreSQL was neither reloaded nor restarted)"
 
+    # A later file that overrides RateGuru's settings is refused before
+    # PostgreSQL reloads or restarts: pg_file_settings parses the files as
+    # they are on disk, the candidate included, so a refusal here costs no
+    # reload and no restart — nor the rollback's own.
+    overridden="$(postgresql_settings_overridden)" \
+        || fail "cannot read pg_file_settings as postgres"
+
+    [[ -z "${overridden}" ]] \
+        || fail "PostgreSQL would run ${overridden} from a later file, not from ${DST_POSTGRESQL_SETTINGS} — ALTER SYSTEM RESET each of them as postgres, then re-run --apply. Restoring the previous file (PostgreSQL was neither reloaded nor restarted)"
+
     # Reloaded when the file changed, and also when the running cluster has
     # not loaded settings the unchanged file holds (a reload an earlier run or
     # an ALTER SYSTEM RESET never got): the file and the running server are
-    # two things to converge, not one.
+    # two things to converge, not one. While a restart that preloads a library
+    # waits, the library's own settings read as not loaded; a reload would not
+    # change that, so they do not ask for one.
     if [[ "${changed}" == false ]]; then
         unloaded="$(postgresql_settings_unloaded)" \
             || fail "cannot read pg_file_settings and pg_settings as postgres"
+        pending="$(postgresql_pending_restart)" \
+            || fail "cannot read pg_settings as postgres"
+
+        if [[ " ${pending} " == *" shared_preload_libraries "* ]]; then
+            unloaded="$(settings_not_of_libraries "${unloaded}" "${libraries}")"
+        fi
     fi
 
     if [[ "${changed}" == true ]] || [[ -n "${unloaded}" ]]; then
@@ -3170,11 +3277,14 @@ converge_postgresql_settings() {
 
     restart_postgresql_if_pending
 
-    overridden="$(postgresql_settings_overridden)" \
-        || fail "cannot read pg_file_settings as postgres"
+    # A value PostgreSQL read and refused is only known once it is loaded —
+    # a library's settings after the restart that loads the library — so this
+    # is the one judgement made after the reload and the restart.
+    rejected="$(postgresql_settings_rejected)" \
+        || fail "cannot read pg_file_settings and pg_settings as postgres"
 
-    [[ -z "${overridden}" ]] \
-        || fail "PostgreSQL runs ${overridden} from a later file, not from ${DST_POSTGRESQL_SETTINGS} — ALTER SYSTEM RESET each of them as postgres, then re-run --apply"
+    [[ -z "${rejected}" ]] \
+        || fail "PostgreSQL refuses ${rejected} from ${DST_POSTGRESQL_SETTINGS} and runs its default instead — correct the value in infrastructure/config/postgresql/70-rateguru.conf. Restoring the previous file"
 }
 
 converge_php_fpm() {
@@ -3945,6 +4055,15 @@ parse_args() {
                 PROVISIONING=true
                 shift
                 ;;
+            --restart-postgresql)
+                if [[ "${RESTART_POSTGRESQL}" == true ]]; then
+                    usage >&2
+                    fail "--restart-postgresql given more than once"
+                fi
+
+                RESTART_POSTGRESQL=true
+                shift
+                ;;
             --help|-h)
                 usage
                 exit 0
@@ -3967,6 +4086,20 @@ parse_args() {
     if provisioning && ! target_scoped; then
         usage >&2
         fail "--provisioning requires --target: it authorizes provisioning for exactly one planned production target, never for the host"
+    fi
+
+    # PostgreSQL belongs to the host run, and a restart is something only
+    # --apply performs and --verify judges.
+    if restart_postgresql_allowed; then
+        if target_scoped; then
+            usage >&2
+            fail "--restart-postgresql belongs to the host run: a target-scoped run neither reports, installs nor restarts PostgreSQL"
+        fi
+
+        if [[ "${MODE}" == check ]]; then
+            usage >&2
+            fail "--restart-postgresql goes with --apply or --verify"
+        fi
     fi
 }
 

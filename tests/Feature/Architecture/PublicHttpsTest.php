@@ -963,15 +963,34 @@ it('asks for an AVIF post media file whenever one is deployed, wherever find lis
     }
 });
 
-it('refuses to refresh the render before AVIF pictures were typed while no AVIF file is deployed to prove it', function () {
-    // A picture of another type answers the same in both renders.
+it('refreshes the render before AVIF pictures were typed on the media cache alone while no AVIF file is deployed, and says the type is unproven', function () {
+    // A picture of another type answers the same in both renders. Refusing
+    // would keep the live site on an earlier render, and every later render
+    // change behind it, for as long as no AVIF copy is written.
     $env = publicHttpsLiveWithEarlierRender($this->host, 'no-avif-type');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'pass', 'state' => 'public-active', 'changed' => true, 'reloaded' => true]);
+    expect($output)
+        ->toContain('WARN     render:proof')
+        ->toContain('no AVIF post media file is deployed under /home/www/rateguru/production/tits-guru/current/public/storage/media — only an AVIF file\'s type tells the current render from the earlier render no-avif-type, so the change is proved by the media cache alone, which both give, and the AVIF type and any return from the change stay unproven until an AVIF file is deployed')
+        ->toContain('/storage/media/posts/1/feed.webp is HTTP 200 with the week\'s Cache-Control, as both renders serve it')
+        ->toContain('/storage/media/posts/1/feed.webp is HTTP 200 with Cache-Control: public, max-age=604800 — the current render is served')
+        ->toContain('REFRESH: PASS');
+    expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe(publicHttpsRender('public-active'));
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe("systemctl reload nginx\n");
+});
+
+it('still refuses to refresh the render before AVIF pictures were typed when its post media is not served as that render serves it', function () {
+    $env = publicHttpsLiveWithEarlierRender($this->host, 'no-avif-type');
+    publicHttpToggle($this->host, 'media-unreadable');
     $site = file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE);
 
     [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
     expect($exit)->toBe(1, $output);
     expect($output)
-        ->toContain('no AVIF post media file is deployed under /home/www/rateguru/production/tits-guru/current/public/storage/media — only an AVIF file\'s type tells the current render from the earlier render no-avif-type')
+        ->toContain('/storage/media/posts/1/feed.webp answers HTTP 403 now, not as the earlier render serves it — the change could not be proved')
         ->toContain('REFRESH: REFUSED');
     expect(file_get_contents($this->host['fs'].PUBLIC_HTTP_FILE))->toBe($site);
     expect(publicHttpLog($this->host, 'mutations.log'))->toBe('');

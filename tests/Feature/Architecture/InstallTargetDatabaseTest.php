@@ -108,6 +108,9 @@ function itdbWriteStubs(string $scratch): void
             *"FROM pg_database WHERE datname"*)
                 [[ -e "${STUB_STATE}/database-exists" ]] && echo 1
                 ;;
+            *"name = 'shared_preload_libraries' AND pending_restart"*)
+                [[ -e "${STUB_STATE}/preload-restart-pending" ]] && echo 1
+                ;;
             *"FROM pg_available_extensions WHERE name = '"*)
                 extension="${payload#*name = \'}"
                 extension="${extension%%\'*}"
@@ -462,7 +465,7 @@ it('verifies that the application role reads the statement statistics, as itself
     }
 });
 
-it('refuses a database whose statement statistics cannot be read until the cluster preloads the library', function () {
+it('warns, and passes, while the statement statistics only wait for the cluster\'s restart', function () {
     $scratch = itdbScratchDir();
 
     try {
@@ -471,19 +474,53 @@ it('refuses a database whose statement statistics cannot be read until the clust
         itdbDatabaseBeforeExtensions($scratch);
 
         // The extension can be created before the cluster's restart has
-        // preloaded its library; every read of it fails until then.
+        // preloaded its library; every read of it fails until then, and the
+        // restart is the operator's to choose — no fault of this database.
+        touch($scratch.'/state/library-not-preloaded');
+        touch($scratch.'/state/preload-restart-pending');
+
+        [$exit, $output] = itdbRun($scratch, ['--apply', '--target', 'staging-main']);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)
+            ->toContain('creating PostgreSQL extension pg_stat_statements in rateguru_staging')
+            ->toContain('WARN: rateguru_staging_app cannot read the statement statistics (pg_stat_statements) in rateguru_staging yet: PostgreSQL waits for a restart to apply shared_preload_libraries — run Prepare with restart_postgresql')
+            ->toContain("the target's own credentials connect — the statement statistics wait for PostgreSQL's restart");
+
+        [$exit, $output] = itdbRun($scratch, ['--check', '--target', 'staging-main']);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('WARN: rateguru_staging_app cannot read the statement statistics (pg_stat_statements) yet: PostgreSQL waits for a restart');
+
+        [$exit, $output] = itdbRun($scratch, ['--verify', '--target', 'staging-main']);
+
+        expect($exit)->toBe(0, $output);
+    } finally {
+        itdbCleanup($scratch);
+    }
+});
+
+it('refuses a database whose statement statistics cannot be read while no restart waits to preload the library', function () {
+    $scratch = itdbScratchDir();
+
+    try {
+        itdbWriteStubs($scratch);
+        itdbWriteEnv($scratch);
+        itdbDatabaseBeforeExtensions($scratch);
+
+        // The cluster's settings do not preload it at all: no restart would.
         touch($scratch.'/state/library-not-preloaded');
 
         [$exit, $output] = itdbRun($scratch, ['--apply', '--target', 'staging-main']);
 
         expect($exit)->toBe(1);
         expect($output)->toContain('creating PostgreSQL extension pg_stat_statements in rateguru_staging');
-        expect($output)->toContain('rateguru_staging_app cannot read the statement statistics (pg_stat_statements) in rateguru_staging: the extension is there, but PostgreSQL has not preloaded its library — install-bootstrap-services --apply restarts the cluster onto the settings that preload it');
+        expect($output)->toContain('rateguru_staging_app cannot read the statement statistics (pg_stat_statements) in rateguru_staging: the extension is there, but PostgreSQL does not preload its library and no restart waits to');
 
         [$exit, $output] = itdbRun($scratch, ['--check', '--target', 'staging-main']);
 
         expect($exit)->toBe(1);
-        expect($output)->toContain('statement statistics: rateguru_staging_app cannot read pg_stat_statements — PostgreSQL has not preloaded its library');
+        expect($output)->toContain('statement statistics: rateguru_staging_app cannot read pg_stat_statements — PostgreSQL does not preload its library and no restart waits to');
         expect($output)->toContain('NEEDS_APPLY');
 
         // Once the cluster preloads it, the same database passes as it is.

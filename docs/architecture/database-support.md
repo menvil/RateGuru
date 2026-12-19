@@ -104,12 +104,23 @@ neither reads nor needs it; SQLite, MariaDB and CI run without it.
   the `postgres` superuser, as it does roaringbitmap, and its verification
   reads the statistics as the application role. Restores create it the same
   way roaringbitmap is created.
-- **A restart.** Only a server start loads a preloaded library, so the first
-  Prepare Host on a cluster that does not preload it yet **restarts the
-  PostgreSQL cluster** — the one cluster staging and production share, so
-  both lose their database connections for a few seconds. Run that Prepare at
-  a quiet time. Later runs find nothing waiting for a restart and restart
-  nothing (`infrastructure/runbooks/bootstrap-services.md`).
+- **A restart, only when asked for.** Only a server start loads a preloaded
+  library, and a restart of the PostgreSQL cluster cuts the connections of
+  both staging and production, which share it, for a few seconds. So Prepare
+  Host never restarts it unless the operator ticks its `restart_postgresql`
+  input; without it, the settings file is installed and reloaded, and the run
+  reports `PostgreSQL waits for a restart to apply: shared_preload_libraries`
+  as a WARN and carries on, as does the statistics check. The first run with
+  `restart_postgresql` **restarts the PostgreSQL cluster** once — choose a
+  quiet moment — and later runs find nothing waiting and restart nothing
+  (`infrastructure/runbooks/bootstrap-services.md`). Each Prepare installs
+  the settings and `restore-common` of the branch it runs from — host-wide.
+  While the statement statistics are on develop and not yet on main, a Prepare from main (the
+  production workflow) puts main's settings back, which preload nothing, and
+  main's `restore-common`, which refuses a dump carrying `pg_stat_statements`;
+  and main's tooling restarts the cluster for any pending restart without
+  asking. So the release should follow soon, and **no production Prepare
+  should run in between**.
 - **Reading it.** As the application role, in the target's database:
 
   ```sql
@@ -123,7 +134,11 @@ neither reads nor needs it; SQLite, MariaDB and CI run without it.
   ```
 
   The role sees the text of its own statements; another role's show as
-  `<insufficient privilege>`. The statistics survive a clean restart
+  `<insufficient privilege>`. **The statistics are the cluster's, not the
+  database's**: staging's application role sees production's rows too — how
+  often each statement ran, its timings and row counts, its database — just
+  not their text, and the same the other way round. Filter by `dbid`, as
+  above. The statistics survive a clean restart
   (`pg_stat_statements.save`, on by default), and `pg_stat_statements_reset()`
   is the superuser's alone.
 

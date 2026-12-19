@@ -160,6 +160,19 @@ inputs:
     default: ""
     description: TLS private key for the shared mail-capture vhosts
 
+  # --- PostgreSQL restart ----------------------------------------------------
+
+  restart-postgresql:
+    required: false
+    default: "false"
+    description: >-
+      "true" to let this preparation restart the PostgreSQL cluster when a
+      setting only a restart applies waits for one. Staging and production
+      share that cluster, so a restart cuts every target's database
+      connections for a few seconds: an operator chooses it, for a quiet
+      moment. "false" (the default) never restarts the cluster — the run
+      reports the pending restart as a WARN and carries on.
+
   # --- Recovery preparation --------------------------------------------------
 
   recovery-backup:
@@ -204,8 +217,20 @@ runs:
         BOOTSTRAP_USER: ${{ inputs.bootstrap-user }}
         BOOTSTRAP_KEY_PRESENT: ${{ inputs.bootstrap-ssh-key != '' }}
         BOOTSTRAP_KNOWN_HOSTS_PRESENT: ${{ inputs.bootstrap-known-hosts != '' }}
+        RESTART_POSTGRESQL: ${{ inputs.restart-postgresql }}
       run: |
         set -Eeuo pipefail
+
+        # A boolean workflow input arrives as the text true or false; anything
+        # else is a caller bug, never read as either.
+        case "${RESTART_POSTGRESQL}" in
+          true|false)
+            ;;
+          *)
+            echo "restart-postgresql must be true or false (got: ${RESTART_POSTGRESQL})" >&2
+            exit 1
+            ;;
+        esac
 
         # Rejects empty, uppercase, slash, whitespace, shell metacharacters and
         # a flag-shaped value (a leading "-") in one closed character class.
@@ -634,6 +659,7 @@ runs:
         BOOTSTRAP_USER: ${{ inputs.bootstrap-user }}
         DEPLOYMENT_TARGET: ${{ inputs.deployment-target }}
         RECOVERY_BACKUP: ${{ inputs.recovery-backup }}
+        RESTART_POSTGRESQL: ${{ inputs.restart-postgresql }}
       run: |
         set -Eeuo pipefail
 
@@ -647,6 +673,12 @@ runs:
           --target "${DEPLOYMENT_TARGET}"
           --material-dir "${RATEGURU_REMOTE_ROOT}/material"
         )
+
+        # The operator's consent to restart the shared PostgreSQL cluster,
+        # validated above as exactly true or false.
+        if [[ "${RESTART_POSTGRESQL}" == true ]]; then
+          remote_command+=(--restart-postgresql)
+        fi
 
         # Recovery preparation: the material directory is the seed, and the
         # server fetches everything else from this exact backup. Validated

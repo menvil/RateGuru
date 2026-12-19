@@ -32,11 +32,15 @@ it('documents every extension a target\'s database carries, and the restart prel
     }
 
     // The one an operator has to plan for: preloading a library takes a
-    // restart of the cluster staging and production share.
+    // restart of the cluster staging and production share, which Prepare
+    // performs only when asked, and the statistics that follow are the
+    // cluster's, not one database's.
     expect($contract)
         ->toContain('shared_preload_libraries')
         ->toContain('**restarts the PostgreSQL cluster**')
-        ->toContain('both lose their database connections for a few seconds');
+        ->toContain('`restart_postgresql`')
+        ->toContain('**no production Prepare should run in between**')
+        ->toContain("**The statistics are the cluster's, not the database's**");
 });
 
 it('uses PostgreSQL by default for local development and automated tests', function () {
