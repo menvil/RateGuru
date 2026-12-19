@@ -110,7 +110,13 @@ neither reads nor needs it; SQLite, MariaDB and CI run without it.
   Host never restarts it unless the operator ticks its `restart_postgresql`
   input; without it, the settings file is installed and reloaded, and the run
   reports `PostgreSQL waits for a restart to apply: shared_preload_libraries`
-  as a WARN and carries on, as does the statistics check. The first run with
+  as a WARN and carries on. The extension is still created in each target's
+  database — `CREATE EXTENSION` does not need the library loaded — and the
+  statistics check, which cannot read the statistics until the restart, is a
+  WARN too, so preparation finishes. It is a WARN only while the value the
+  restart waits with names `pg_stat_statements`; when the settings do not
+  preload it, or a pending restart would preload some other library alone,
+  unreadable statistics fail the check. The first run with
   `restart_postgresql` **restarts the PostgreSQL cluster** once — choose a
   quiet moment — and later runs find nothing waiting and restart nothing
   (`infrastructure/runbooks/bootstrap-services.md`). Each Prepare installs
@@ -124,7 +130,7 @@ neither reads nor needs it; SQLite, MariaDB and CI run without it.
 - **Reading it.** As the application role, in the target's database:
 
   ```sql
-  SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time, 2) AS mean_ms,
+  SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time::numeric, 2) AS mean_ms,
          rows, shared_blks_hit, shared_blks_read, round(shared_blk_read_time) AS read_ms,
          query
   FROM pg_stat_statements

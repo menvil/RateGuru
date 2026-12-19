@@ -108,8 +108,14 @@ function itdbWriteStubs(string $scratch): void
             *"FROM pg_database WHERE datname"*)
                 [[ -e "${STUB_STATE}/database-exists" ]] && echo 1
                 ;;
-            *"name = 'shared_preload_libraries' AND pending_restart"*)
-                [[ -e "${STUB_STATE}/preload-restart-pending" ]] && echo 1
+            # shared_preload_libraries waiting for a restart, with the value
+            # the preload-restart-pending file holds (pg_stat_statements when
+            # it is empty).
+            *"WHEN pending_restart THEN 'pending'"*)
+                if [[ -e "${STUB_STATE}/preload-restart-pending" ]]; then echo pending; else echo running; fi
+                ;;
+            *"FROM pg_file_settings f WHERE f.name = 'shared_preload_libraries'"*)
+                if [[ -s "${STUB_STATE}/preload-restart-pending" ]]; then cat "${STUB_STATE}/preload-restart-pending"; else echo pg_stat_statements; fi
                 ;;
             *"FROM pg_available_extensions WHERE name = '"*)
                 extension="${payload#*name = \'}"
@@ -499,6 +505,35 @@ it('warns, and passes, while the statement statistics only wait for the cluster\
         itdbCleanup($scratch);
     }
 });
+
+it('warns only for a pending restart that would preload pg_stat_statements, not for one that preloads another library', function (string $pending, bool $warns) {
+    $scratch = itdbScratchDir();
+
+    try {
+        itdbWriteStubs($scratch);
+        itdbWriteEnv($scratch);
+        itdbExistingDatabase($scratch);
+        touch($scratch.'/state/library-not-preloaded');
+        file_put_contents($scratch.'/state/preload-restart-pending', $pending."\n");
+
+        [$exit, $output] = itdbRun($scratch, ['--verify', '--target', 'staging-main']);
+
+        if ($warns) {
+            expect($exit)->toBe(0, $output);
+            expect($output)->toContain('PostgreSQL waits for a restart to apply shared_preload_libraries — run Prepare with restart_postgresql');
+        } else {
+            expect($exit)->toBe(1, $output);
+            expect($output)->toContain('PostgreSQL does not preload its library and no restart waits to');
+        }
+    } finally {
+        itdbCleanup($scratch);
+    }
+})->with([
+    'pg_stat_statements alone' => ['pg_stat_statements', true],
+    'beside another, spaced and quoted' => ['auto_explain, "pg_stat_statements"', true],
+    'another library only' => ['auto_explain', false],
+    'a name that merely contains it' => ['pg_stat_statements_extra', false],
+]);
 
 it('refuses a database whose statement statistics cannot be read while no restart waits to preload the library', function () {
     $scratch = itdbScratchDir();

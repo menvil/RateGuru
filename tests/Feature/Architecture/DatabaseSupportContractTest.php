@@ -40,7 +40,11 @@ it('documents every extension a target\'s database carries, and the restart prel
         ->toContain('**restarts the PostgreSQL cluster**')
         ->toContain('`restart_postgresql`')
         ->toContain('**no production Prepare should run in between**')
-        ->toContain("**The statistics are the cluster's, not the database's**");
+        ->toContain("**The statistics are the cluster's, not the database's**")
+        // The statistics' times are double precision, which round() takes
+        // with a scale only as numeric: the query as documented must run.
+        ->not->toMatch('/round\((?:total|mean|min|max|stddev)_\w+_time, \d/')
+        ->toContain('round(mean_exec_time::numeric, 2)');
 });
 
 it('uses PostgreSQL by default for local development and automated tests', function () {

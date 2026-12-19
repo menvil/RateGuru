@@ -759,6 +759,23 @@ it('hands --restart-postgresql to the host bootstrap alone, for its verify and i
             }
         }
 
+        // And as the workflow runs it, with supplied material: the material
+        // turns the prerequisite slices' gate into the material-aware --check,
+        // while the host bootstrap keeps gating on --verify — given the
+        // consent, so a restart and nothing else still to do is applied, not
+        // skipped.
+        touch($scratch.'/toggles/bootstrap-restart-pending');
+        file_put_contents($scratch.'/log/children.log', '');
+        file_put_contents($scratch.'/log/mutations.log', '');
+
+        [$exit, $output] = prepRun(['--apply', '--target', 'staging-main', '--material-dir', '/root/material', '--restart-postgresql'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect(prepLog($scratch, 'mutations'))->toBe(['bootstrap --apply --restart-postgresql']);
+        expect(prepLog($scratch, 'children'))
+            ->toContain('bootstrap --verify --restart-postgresql')
+            ->toContain('prerequisites --check --target staging-main --scope host --material-dir /root/material');
+
         foreach (['--check', '--verify'] as $mode) {
             [$exit, $output] = prepRun([$mode, '--target', 'staging-main', '--restart-postgresql'], $env);
             expect($exit)->toBe(1, $output);

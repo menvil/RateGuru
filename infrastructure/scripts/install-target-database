@@ -546,15 +546,34 @@ application_can_read_statement_statistics() {
             >/dev/null 2>&1
 }
 
-# statement_statistics_wait_for_restart — the cluster's settings preload a
-# library the running server has not loaded yet: shared_preload_libraries
-# waits for the restart only an operator's Prepare with restart_postgresql
-# performs. Until then the statistics cannot be read, and that is no fault of
-# this target's database.
+# statement_statistics_wait_for_restart — the restart the cluster waits for
+# would preload pg_stat_statements: shared_preload_libraries waits for the
+# restart only an operator's Prepare with restart_postgresql performs, and the
+# value it waits with names the library. Until then the statistics cannot be
+# read, and that is no fault of this target's database. A pending change that
+# preloads some other library is not this one, and leaves unreadable
+# statistics the failure they are.
 statement_statistics_wait_for_restart() {
-    superuser_query "SELECT 1 FROM pg_settings WHERE name = 'shared_preload_libraries' AND pending_restart;"
+    local entry
+    local -a entries=()
 
-    [[ "${SUPERUSER_QUERY_RESULT}" == "1" ]]
+    superuser_query "SELECT CASE WHEN pending_restart THEN 'pending' ELSE 'running' END FROM pg_settings WHERE name = 'shared_preload_libraries';"
+
+    [[ "${SUPERUSER_QUERY_RESULT}" == pending ]] || return 1
+
+    # The value the next start reads: the last of the configuration files to
+    # set it (postgresql.auto.conf comes after them all).
+    superuser_query "SELECT f.setting FROM pg_file_settings f WHERE f.name = 'shared_preload_libraries' ORDER BY f.seqno DESC LIMIT 1;"
+
+    IFS=',' read -r -a entries <<<"${SUPERUSER_QUERY_RESULT}"
+
+    for entry in "${entries[@]}"; do
+        entry="${entry//[[:space:]]/}"
+        entry="${entry//\"/}"
+        [[ "${entry}" != pg_stat_statements ]] || return 0
+    done
+
+    return 1
 }
 
 STATISTICS_RESTART_HINT="run Prepare with restart_postgresql"
