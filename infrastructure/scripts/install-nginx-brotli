@@ -90,10 +90,14 @@
 #
 # Nginx is reloaded only when a file it reads changed and nginx -t passes; it
 # is never started or restarted here — install-bootstrap-services owns whether
-# it runs. The record is written only once nginx runs what it records: after a
-# reload that failed it still says what came before, --verify fails, and the
-# next --apply reloads even though no file changes. A state of nginx systemctl
-# cannot tell is not taken for a stopped nginx.
+# it runs. The record is written only once nginx runs what it records — the
+# running master's memory map shows the modules, given ACTIVATION_WAIT_SECONDS
+# after the reload: after a reload that failed or that the master refused it
+# still says what came before, --verify fails, and the next --apply reloads
+# even though no file changes. --verify holds the running master to the files
+# the same way. A state of nginx systemctl cannot tell is not taken for a
+# stopped nginx. A run stopped by TERM, HUP or INT before nginx -t has passed
+# puts back what it changed.
 #
 # Host-wide, one configuration for every site, and run by
 # install-bootstrap-services in the host run only: --disable-unfit before the
@@ -137,6 +141,10 @@ DPKG_QUERY_BIN="$(gated_default RATEGURU_NGINXBROTLI_DPKG_QUERY_BIN dpkg-query)"
 FILE_OWNER="$(gated_default RATEGURU_NGINXBROTLI_FILE_OWNER root)"
 FILE_GROUP="$(gated_default RATEGURU_NGINXBROTLI_FILE_GROUP root)"
 
+# How long a reload is given to show in the running master: nginx -s reload
+# returns once it has signalled, before the master has taken the new cycle.
+ACTIVATION_WAIT_SECONDS="$(gated_default RATEGURU_NGINXBROTLI_ACTIVATION_WAIT 10)"
+
 # The two modules, by the names the build gives them; installed as
 # <name>-<sha12>.so.
 MODULES=(ngx_http_brotli_filter_module ngx_http_brotli_static_module)
@@ -147,6 +155,7 @@ LOAD_LINK="/etc/nginx/modules-enabled/50-rateguru-brotli.conf"
 HTTP_CONF="/etc/nginx/conf.d/rateguru-brotli.conf"
 STATE_DIR="/var/lib/rateguru-nginx-brotli"
 STATE_FILE="${STATE_DIR}/state.json"
+NGINX_PID_FILE="/run/nginx.pid"
 
 # The level, threshold and types every site's gzip uses — in
 # infrastructure/config/nginx/rateguru-staging and in the public sites
@@ -289,6 +298,39 @@ nginx_package_version() {
     [[ -n "${owner}" ]] || return 0
     # shellcheck disable=SC2016 # ${Version} is dpkg-query's field, not the shell's
     "${DPKG_QUERY_BIN}" -W -f='${Version}' "${owner}" 2>/dev/null || true
+}
+
+# nginx_master_maps — the running nginx master's memory map: which module
+# files it has loaded. Nothing, and false, when no master can be read.
+nginx_master_maps() {
+    local pid
+    read -r pid 2>/dev/null < "$(physical "${NGINX_PID_FILE}")" || return 1
+    [[ "${pid}" =~ ^[0-9]+$ ]] || return 1
+    [[ "$(tr '\0' ' ' < "$(physical "/proc/${pid}/cmdline")" 2>/dev/null)" == "nginx: master"* ]] || return 1
+    cat "$(physical "/proc/${pid}/maps")" 2>/dev/null
+}
+
+# nginx_runs_plan — yes | no | unknown: the running master has loaded the
+# modules an enabled plan installs, or none of brotli's for a disabled one.
+# unknown when no master runs, or it cannot be read.
+nginx_runs_plan() {
+    local maps name
+    if ! maps="$(nginx_master_maps)"; then
+        printf 'unknown\n'
+        return 0
+    fi
+    if [[ "${PLAN}" == enabled ]]; then
+        for name in "${MODULES[@]}"; do
+            if ! grep -qF -- "$(module_file "${name}" "${PLAN_SHA[${name}]}")" <<<"${maps}"; then
+                printf 'no\n'
+                return 0
+            fi
+        done
+    elif grep -q 'ngx_http_brotli_' <<<"${maps}"; then
+        printf 'no\n'
+        return 0
+    fi
+    printf 'yes\n'
 }
 
 # --- The bundle -----------------------------------------------------------------------------
@@ -673,6 +715,16 @@ report() {
         [[ "${any}" == true ]] || item PASS "files" "no brotli module or configuration is installed"
     fi
 
+    # The files are one half; what the running master has loaded is the other.
+    # A reload nginx refused, or one never made, leaves them apart.
+    if [[ "$(nginx_runs_plan)" == no ]]; then
+        if [[ "${PLAN}" == enabled ]]; then
+            item DRIFT "nginx" "the running master has not loaded these modules — --apply reloads it"
+        else
+            item DRIFT "nginx" "the running master still has brotli loaded — --apply reloads it"
+        fi
+    fi
+
     case "$(kind "${STATE_FILE}")" in
         other|link) item FAIL "${STATE_FILE}" "is not a regular file — never replaced; remove it by hand" ;;
         *)
@@ -862,7 +914,7 @@ remove_other_builds() {
 # it was to be put back from are kept where the operator is told.
 rollback() {
     local logical path incomplete=false kept
-    trap - ERR
+    trap - ERR TERM HUP INT
     set +e
     printf '[rollback] restoring what this run changed\n' >&2
     # Last changed, first restored: the load configuration goes back to the
@@ -873,8 +925,14 @@ rollback() {
         path="$(physical "${logical}")"
         rm -f "${path}.rateguru-tmp.$$"
         if [[ -e "${BACKUP}${logical}" || -L "${BACKUP}${logical}" ]]; then
-            rm -f "${path}"
-            cp -P -p "${BACKUP}${logical}" "${path}" || incomplete=true
+            # Never changed — its replacement failed before the rename: left
+            # as it is, never deleted and copied back.
+            same_as_backup "${path}" "${BACKUP}${logical}" && continue
+            # Put back whole, beside it and then renamed: a restore that
+            # fails leaves the path as it was, not missing or cut short.
+            { cp -P -p "${BACKUP}${logical}" "${path}.rateguru-restore.$$" \
+                && mv -fT -- "${path}.rateguru-restore.$$" "${path}"; } \
+                || { rm -f "${path}.rateguru-restore.$$"; incomplete=true; }
         else
             rm -f "${path}" || incomplete=true
         fi
@@ -889,6 +947,18 @@ rollback() {
         printf 'ROLLBACK INCOMPLETE: a file could not be put back, and the copies of what each path held could not be kept either — check %s by hand\n' "$(config_paths | tr '\n' ' ')${MODULES_DIR}/ngx_http_brotli_*" >&2
     fi
     return 1
+}
+
+# same_as_backup PATH BACKUP — PATH is still what was copied aside: the same
+# link, or the same bytes, owner and mode.
+same_as_backup() {
+    local path="$1" backup="$2"
+    if [[ -L "${backup}" ]]; then
+        [[ -L "${path}" && "$(readlink "${path}")" == "$(readlink "${backup}")" ]]
+    else
+        [[ -f "${path}" && ! -L "${path}" ]] && cmp -s "${path}" "${backup}" \
+            && [[ "$(stat -c '%u:%g %a' "${path}")" == "$(stat -c '%u:%g %a' "${backup}")" ]]
+    fi
 }
 
 # abort_apply MESSAGE — everything this run changed put back, and the run
@@ -967,6 +1037,18 @@ nginx_state() {
     esac
 }
 
+# await_activation — the running master shows the plan within
+# ACTIVATION_WAIT_SECONDS of the reload. A master that cannot be read (none
+# runs) is not waited for.
+await_activation() {
+    local waited=0
+    while [[ "$(nginx_runs_plan)" == no ]]; do
+        (( waited < ACTIVATION_WAIT_SECONDS )) || return 1
+        sleep 1
+        waited=$((waited + 1))
+    done
+}
+
 # reload_nginx — after nginx -t passed. False when a running nginx did not
 # take the reload, or when whether it runs could not be told.
 reload_nginx() {
@@ -1041,6 +1123,11 @@ converge() {
     mkdir -p "${BACKUP}"
     MAIN_BASHPID="${BASHPID}"
     trap on_apply_error ERR
+    # From here until nginx -t has passed, the files may be ones nginx refuses;
+    # a run stopped meanwhile — a cancelled job, an SSH session that dropped —
+    # puts them back before it exits, so nothing untested is left for the
+    # runtime step's own nginx -t, which runs before any brotli step.
+    trap 'abort_apply "--apply was interrupted"' TERM HUP INT
 
     if [[ "${PLAN}" == enabled ]]; then
         install_enabled
@@ -1070,16 +1157,13 @@ converge() {
         disable "${before}"
     fi
 
-    trap - ERR
+    trap - ERR TERM HUP INT
 
     # The record says what nginx runs, so it is written only after the reload.
-    # A record other than this plan's means the run before stopped short of
-    # it — a reload that failed — and nginx may still run what came before:
-    # reloaded now, even though no file changes. Only where brotli was or is
-    # to be on: a host that never had it has nothing of it to reload.
-    if ! record_matches_plan && [[ "${PLAN}" == enabled || "${RECORD_STATE}" == enabled ]]; then
-        pending=true
-    fi
+    # A running master that has not loaded what the files now say — a reload
+    # that failed or that it refused, the run before — is reloaded now, even
+    # though no file changes.
+    [[ "$(nginx_runs_plan)" != no ]] || pending=true
 
     if [[ "${RELOAD_BLOCKED}" == true ]]; then
         # The Nginx sites converge next and decide; until a run reloads,
@@ -1089,6 +1173,8 @@ converge() {
     elif [[ "$(fingerprint)" != "${before}" || "${pending}" == true ]]; then
         reload_nginx \
             || fail "nginx did not take the reload — the files are in place and pass nginx -t, but nginx may still run what it ran before: the record is left as it was and the previous build's modules are kept, so --verify fails until a run reloads it; run --apply again"
+        await_activation \
+            || fail "nginx took the reload signal, but its master still does not run this after ${ACTIVATION_WAIT_SECONDS} seconds — a reload it refused, such as a port it could not bind. The record is left as it was and the previous build's modules are kept, so --verify fails until a run reloads it; run --apply again"
     else
         action "nothing nginx reads changed — no reload"
     fi

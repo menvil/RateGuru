@@ -1487,9 +1487,15 @@ deleted, stayed mapped in the master. The build therefore links each module
 again, nothing of the new build bound to the old one, and after the reload the
 master's `/proc/<pid>/maps` held the new build's two files and nothing of the
 old. So a new build goes in beside the old one, the load configuration
-switches to the new names, nginx reloads, and only then are the old build's
-files removed. If the reload fails, they stay — nginx still runs them — and
-the next `--apply` reloads and removes them.
+switches to the new names, and nginx reloads. `nginx -s reload` returns once
+it has signalled, so `--apply` then waits, for up to 10 seconds, until the
+master's `/proc/<pid>/maps` shows the new build (or, for a disabled brotli, no
+brotli at all); only then is the record written and are the old build's files
+removed. If the reload fails, or the master keeps its old cycle — a port it
+could not bind, which `nginx -t` does not see — the record and the old files
+stay, `--verify` fails, and the next `--apply` reloads again. `--verify` holds
+the running master to the same test, so a master that runs something other
+than what the files and the record say is drift.
 
 `--apply` replaces every file whole (written beside it, then renamed), tests
 nginx with brotli in place, and reloads only when a file nginx reads changed
@@ -1553,12 +1559,16 @@ while nginx goes on serving gzip.
   be a site the next step repairs: brotli stays out, nothing is reloaded or
   recorded, and the sites' own `nginx -t` decides.
 
-  Nothing a run of this installer leaves behind can fail `nginx -t` on its
-  own, even a run killed halfway: it installs the http configuration last and
-  removes it first, and a rollback puts the load configuration back before it
-  removes the modules this run added. That matters because
-  `install-bootstrap-runtime` tests nginx too, before brotli's step, when it
-  restarts nginx onto an upgraded package.
+  Nothing a run of this installer leaves behind fails `nginx -t` on its own.
+  It installs the http configuration last and removes it first, and a rollback
+  puts the load configuration back before it removes the modules this run
+  added. Between writing a new build's files and `nginx -t` passing, the files
+  may be ones nginx refuses: a run stopped there by TERM, HUP or INT — a
+  cancelled job, an SSH session that dropped — puts them back before it exits.
+  That matters because `install-bootstrap-runtime` tests nginx too, before
+  any brotli step, when it restarts nginx onto an upgraded package; only a
+  SIGKILL or a power cut in that moment could still leave it a refusal to
+  meet.
 - **An nginx from outside Ubuntu 22.04's series** (nginx.org, a PPA).
   `install-bootstrap-runtime` reports `CONFLICT nginx-version … is not the
   Ubuntu jammy series` and its `--apply` never replaces it, so Prepare Host
@@ -1590,8 +1600,8 @@ carries `Content-Encoding: br` while brotli is enabled — a HEAD shows it as a
 GET does on this nginx, which marks a HEAD header-only only after brotli's
 filter has run. A disabled brotli
 passes verification; a file missing, changed or left behind, another build's
-modules, or modules built for another nginx fail it — the next Prepare Host
-converges them.
+modules, modules built for another nginx, or a running master that has not
+loaded what the files say fail it — the next Prepare Host converges them.
 
 ## Slice 5.6: the clean-VPS acceptance — passed
 

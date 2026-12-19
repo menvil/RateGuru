@@ -53,6 +53,11 @@ function nginxBrotliHost(array $options = []): array
     }
     if ($options['active'] ?? true) {
         touch($root.'/state/nginx-active');
+        mkdir($root.'/fs/run', 0o755, true);
+        mkdir($root.'/fs/proc/4242', 0o755, true);
+        file_put_contents($root.'/fs/run/nginx.pid', "4242\n");
+        file_put_contents($root.'/fs/proc/4242/cmdline', "nginx: master process /usr/sbin/nginx\0");
+        file_put_contents($root.'/fs/proc/4242/maps', "55d0c0000000-55d0c0100000 r-xp 00000000 08:01 1 /usr/sbin/nginx\n");
     }
 
     $host = ['root' => $root, 'fs' => $root.'/fs', 'state' => $root.'/state', 'log' => $root.'/log', 'bin' => $root.'/bin', 'bundle' => $root.'/bundle/nginx-brotli'];
@@ -78,6 +83,7 @@ function nginxBrotliHost(array $options = []): array
                         echo "configure arguments: --with-cc-opt='-O2' --prefix=/usr/share/nginx --with-compat --with-pcre-jit" >&2
                     fi ;;
                 -t) link="$FS/etc/nginx/modules-enabled/50-rateguru-brotli.conf"
+                    [[ -f "$STATE/nginx-t-slow" && -L "$link" ]] && sleep 2
                     if [[ -L "$link" ]]; then
                         conf="$FS$(readlink "$link")"
                         [[ -f "$conf" ]] || { echo "nginx: [emerg] open() \"$(readlink "$link")\" failed (2: No such file or directory)" >&2; exit 1; }
@@ -119,7 +125,13 @@ function nginxBrotliHost(array $options = []): array
                 is-active) [[ -f "$STATE/systemctl-unreachable" ]] && { echo "Failed to connect to bus: No such file or directory" >&2; exit 1; }
                     if [[ -f "$STATE/nginx-active" ]]; then echo active; else echo inactive; exit 3; fi ;;
                 reload) [[ -f "$STATE/reload-fail" ]] && exit 1
-                    { echo "reload:"; ls "$FS/usr/lib/nginx/modules"; } >> "$LOG/at-reload.log" ;;
+                    { echo "reload:"; ls "$FS/usr/lib/nginx/modules"; } >> "$LOG/at-reload.log"
+                    # A master that refuses the new cycle keeps the old one.
+                    [[ -f "$STATE/reload-ignored" ]] && exit 0
+                    link="$FS/etc/nginx/modules-enabled/50-rateguru-brotli.conf"
+                    { echo "55d0c0000000-55d0c0100000 r-xp 00000000 08:01 1 /usr/sbin/nginx"
+                      if [[ -L "$link" ]]; then sed -n 's/^load_module \(.*\);$/7f0000000000-7f0000100000 r-xp 00000000 08:01 2 \1/p' "$FS$(readlink "$link")"; fi
+                    } > "$FS/proc/4242/maps" ;;
                 *) exit 64 ;;
             esac
             SH,
@@ -171,9 +183,9 @@ function nginxBrotliModuleFiles(array $host): array
 }
 
 /** @return array{int, string} */
-function nginxBrotliRun(array $host, string $mode, array $env = []): array
+function nginxBrotliProcess(array $host, string $mode, array $env = []): Process
 {
-    $process = new Process([base_path('infrastructure/scripts/install-nginx-brotli'), '--'.$mode], null, [
+    return new Process([base_path('infrastructure/scripts/install-nginx-brotli'), '--'.$mode], null, [
         'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
         'RATEGURU_NGINXBROTLI_EUID' => '0',
         'RATEGURU_NGINXBROTLI_FS_ROOT' => $host['fs'],
@@ -183,12 +195,19 @@ function nginxBrotliRun(array $host, string $mode, array $env = []): array
         'RATEGURU_NGINXBROTLI_DPKG_QUERY_BIN' => $host['bin'].'/dpkg-query',
         'RATEGURU_NGINXBROTLI_FILE_OWNER' => posix_getpwuid(posix_geteuid())['name'],
         'RATEGURU_NGINXBROTLI_FILE_GROUP' => posix_getgrgid(posix_getegid())['name'],
+        'RATEGURU_NGINXBROTLI_ACTIVATION_WAIT' => '1',
         'STATE' => $host['state'],
         'LOG' => $host['log'],
         'FS' => $host['fs'],
         'PATH' => getenv('PATH'),
         ...$env,
     ], null, 60);
+}
+
+/** @return array{int, string} */
+function nginxBrotliRun(array $host, string $mode, array $env = []): array
+{
+    $process = nginxBrotliProcess($host, $mode, $env);
     $process->run();
 
     return [$process->getExitCode(), $process->getOutput().$process->getErrorOutput()];
@@ -480,7 +499,66 @@ it('records nothing until nginx has reloaded onto it, and reloads on the next --
         fn (array $host) => unlink($host['state'].'/systemctl-unreachable'),
         'systemctl could not say whether nginx runs',
     ],
+    // The reload signalled, the master kept its old cycle: a port it could
+    // not bind, say, which nginx -t does not see.
+    'a new build, the master refusing its reload' => [
+        fn (array $host) => nginxBrotliRun($host, 'apply'),
+        function (array $host): void {
+            nginxBrotliBundle($host, '1.18.0', 'two');
+            touch($host['state'].'/reload-ignored');
+        },
+        fn (array $host) => unlink($host['state'].'/reload-ignored'),
+        'its master still does not run this after 1 seconds',
+    ],
 ]);
+
+it('holds the running master to the record: brotli still loaded after a disable is drift, and --apply reloads it', function () {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    [$status] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0);
+    $maps = (string) file_get_contents($host['fs'].'/proc/4242/maps');
+
+    nginxBrotliBundle($host, '1.20.0');
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0, $output)
+        ->and((string) file_get_contents($host['fs'].'/proc/4242/maps'))->not->toContain('ngx_http_brotli_');
+
+    // Files and record say disabled; the master still runs brotli, as after
+    // a reload that never took.
+    file_put_contents($host['fs'].'/proc/4242/maps', $maps);
+    [$status, $output] = nginxBrotliRun($host, 'verify');
+    expect($status)->not->toBe(0)
+        ->and($output)->toContain('DRIFT    nginx')
+        ->and($output)->toContain('the running master still has brotli loaded');
+
+    [$status, $output] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0, $output)
+        ->and((string) file_get_contents($host['fs'].'/proc/4242/maps'))->not->toContain('ngx_http_brotli_');
+    [$status, $output] = nginxBrotliRun($host, 'verify');
+    expect($status)->toBe(0, $output);
+});
+
+it('puts back what it installed when it is stopped before nginx -t has passed', function () {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    touch($host['state'].'/nginx-t-slow');
+
+    $process = nginxBrotliProcess($host, 'apply');
+    $process->start();
+    $deadline = microtime(true) + 20;
+    while (! str_contains(nginxBrotliLog($host, 'nginx.log'), 'nginx -t') && microtime(true) < $deadline) {
+        usleep(50_000);
+    }
+    $process->signal(15); // SIGTERM, as a cancelled job or a dropped SSH session sends it
+    $process->wait();
+    $output = $process->getOutput().$process->getErrorOutput();
+
+    // Nothing untested is left for the next nginx -t — the runtime step's
+    // own among them.
+    expect($process->getExitCode())->not->toBe(0)
+        ->and($output)->toContain('--apply was interrupted — what this run changed was restored')
+        ->and(nginxBrotliInstalled($host))->toBe([])
+        ->and(nginxBrotliState($host))->toBeNull();
+});
 
 it('installs without reloading an nginx that is not running, and never starts it', function () {
     $host = $this->nginxBrotliHosts[] = nginxBrotliHost(['active' => false]);
@@ -832,6 +910,23 @@ it('leaves the previous record whole when writing the new one fails partway, as 
     [$status, $output] = nginxBrotliRun($host, 'apply');
     expect($status)->toBe(0, $output)
         ->and(nginxBrotliState($host)['modules']['ngx_http_brotli_filter_module.so'] ?? null)->toBe(hash_file('sha256', $host['bundle'].'/ngx_http_brotli_filter_module.so'));
+});
+
+it('leaves a file whose replacement failed exactly where it was, never deleted and copied back', function () {
+    $host = $this->nginxBrotliHosts[] = nginxBrotliHost();
+    [$status] = nginxBrotliRun($host, 'apply');
+    expect($status)->toBe(0);
+    $module = $host['fs'].nginxBrotliModulePath($host, 'ngx_http_brotli_filter_module');
+    $inode = fileinode($module);
+
+    // Every file is drift to an owner that cannot be given: the first
+    // replacement fails before its rename.
+    [$status, $output] = nginxBrotliRun($host, 'apply', ['RATEGURU_NGINXBROTLI_FILE_OWNER' => 'rateguru-no-such-owner']);
+
+    clearstatcache();
+    expect($status)->not->toBe(0)
+        ->and($output)->toContain('what this run changed was restored')
+        ->and(fileinode($module))->toBe($inode);
 });
 
 it('never takes out a file it could not first copy aside', function () {
