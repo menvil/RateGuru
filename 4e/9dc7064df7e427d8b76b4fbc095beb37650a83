@@ -1,0 +1,300 @@
+docs/architecture/traffic.md
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 42-52
+lang/id/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/he/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/en/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-24
+resources/views/components/ui/modal.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 19-22,99
+lang/da/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+app/Filament/Pages/SiteTextsPage.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 9,70-71,118,138-162,552,561-562
+tests/Feature/Seo/RobotsTxtTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-53
+lang/ru/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+tests/Browser/CommentsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 33,53-54,63,66-67,69,71-72
+tests/Feature/Livewire/PageDialogsTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-101
+tests/Feature/Traffic/CaptureTrafficArrivalTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 13,19,23,133,513-531,579-616
+app/Livewire/Feed/PostDrawer.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 14,136
+tests/Browser/AdminSiteTextsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 4-5,385-556
+app/Support/Seo/PostOpenGraph.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 37-53
+tests/Feature/ViewComponents/ModalComponentTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 119-120,122-125,128-135
+tests/Feature/Sharing/PostCardShareEntryTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 3,6,8,10,24-57
+resources/css/filament/admin/components.css
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 11170-11238
+docs/architecture/seo.md
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-168
+app/Livewire/Posts/PostViewer.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-50
+app/Support/Seo/PageMeta.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-49
+lang/ms/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/fi/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/el/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/it/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/translations/confirmed-english.json
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 323-333
+lang/sl/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/livewire/feed/post-drawer-content.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 146,163
+lang/hr/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/components/comments/comment-item.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 61,77
+resources/views/games/result.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 15-16,23
+app/Http/Controllers/Seo/RobotsTxtController.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-35
+app/Livewire/Profile/ProfilePage.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 21-22,25,40-41,150-151,215-219,226-235
+app/Livewire/Push/NotificationSettingsPage.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 114
+lang/sv/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/layouts/partials/share-meta.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-29
+resources/views/auth/forgot-password.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1
+tests/Browser/ImageViewerLayoutBrowserTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 238,245,249-253
+app/Livewire/Feed/FeedPage.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 15,367-369,371-375
+tests/Feature/Media/PostVideoPlaybackTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 9,76-77,83,131-134,144,148,161,164
+resources/views/filament/pages/site-texts/script.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 97-103,194-195,197,216-217,237-280,285-286,288,325,358-362,398-399,406,408
+lang/ar/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+tests/Browser/PageDialogsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-219
+lang/de/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/is/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+database/migrations/2026_12_19_000100_add_check_id_to_site_text_reviews_table.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-29
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 8983-9021,16657-16661
+app/Support/Translations/SiteTextCatalog.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 39
+tests/Feature/Seo/ShareMetaTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-136
+lang/ja/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/lt/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/components/feed/post-card.blade.php
+  ai_agent 11,79-86,117-118,168,192,209,224-232,256-257
+lang/nl/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/ro/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/pages/contact.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 4
+tests/Feature/Settings/GuestViewingTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 23,35,39,47,50,60
+tests/Feature/Filament/SiteTextsPageTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 3-4,6,218,443-519
+app/Http/Controllers/Seo/SitemapController.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-206
+tests/Feature/Seo/IndexingTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-107
+app/Support/Seo/Indexing.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-82
+resources/views/filament/pages/site-texts/row.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 57,67,78-84,93-94,122-123,129-130,133-142
+app/Livewire/Posts/PostShow.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 5,50-53,123
+app/Livewire/Posts/RecentlyDeletedPostsPage.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 69
+resources/views/auth/reset-password.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1
+resources/views/livewire/games/steps/share-buttons.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 65
+resources/views/livewire/reports/report-modal.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 13-20,22,42-55
+resources/views/pages/static.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 4
+app/Policies/PostPolicy.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 8,23-31
+lang/uk/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/fil/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/sq/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+tests/Browser/PostDrawerBrowserTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 399,410,412,414,416-417,445-475
+app/Actions/Translations/ReopenSiteTextReviewAction.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-76
+resources/views/filament/pages/site-texts.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 107,135,140-150
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 20-33,598-605
+lang/cnr/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+tests/Feature/Push/PushStatsTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 58
+app/Livewire/Feed/PostFeed.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 141-153
+resources/views/livewire/games/play-game.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 16
+tests/Feature/ViewComponents/PostCardComponentTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 4,15,336,421,426-427,429-431,446-448
+lang/th/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+docs/architecture/performance.md
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 59-93
+lang/sk/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/auth/login.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1
+resources/views/livewire/profile/profile-page.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 33
+routes/web.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 93-94
+bootstrap/app.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 11,33,42-47,50
+app/Exceptions/Translations/CannotReviewSiteTextException.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 23-24,54-57
+tests/Feature/Games/PlayGamePageTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 93
+app/Support/Seo/SiteStructuredData.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-36
+lang/ur/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/layouts/guest.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 16-19
+app/View/Components/GuestLayout.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 10-12
+lang/sr/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+tests/Feature/Domain/PostAuthorDeletionRetentionTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 70-72
+lang/nb/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/bg/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/mk/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+tests/Feature/Filament/SiteTextSuggestionsPageTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 333-338
+resources/views/livewire/posts/post-show.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 3-4,8-11,32,193,210
+app/Support/Seo/Canonical.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-25
+lang/et/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/livewire/posts/post-share-dialog.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+app/Livewire/Posts/PostShareDialog.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-51
+app/Livewire/Reports/ReportModal.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 17-24,27,29,39-56
+lang/hu/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+app/Queries/Seo/SitemapQuery.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-121
+lang/bn/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+tests/Feature/Livewire/ReportModalTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 124,357-397
+lang/ka/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+tests/Browser/AdminShellBrowserTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 349-406
+lang/bs/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/filament/pages/site-text-suggestions.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 44-59
+lang/tr/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/livewire/posts/post-viewer.blade.php
+  s_4b9dc6ab6b25d3::t_9dc48b31f52735 28
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-27,29-42
+lang/cs/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/auth/register.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1
+resources/views/components/reports/report-button.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-25
+lang/fr/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+tests/Feature/Games/PlayGameOnwardTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 193-196
+resources/views/components/profile/header.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 27
+resources/views/errors/410.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-18
+lang/lv/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+resources/views/vendor/livewire/tailwind.blade.php
+  ai_agent 94,104-112,114,128-134,142-150,152
+tests/Browser/PaginationBrowserTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 24-69
+tests/Feature/Seo/SitemapTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-242
+app/Http/Middleware/CaptureTrafficArrival.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 45-46,92-104,145-151
+app/Livewire/SavedPosts/SavedPostsPage.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 49
+lang/pt/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+app/Actions/Translations/MarkSiteTextReviewedAction.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 12,61-62,65,67
+lang/zh/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/vi/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+routes/manifest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 3-4,17-26
+app/Http/Middleware/SendRobotsTag.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-28
+tests/Feature/Seo/PageTitlesTest.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-106
+resources/views/livewire/admin/sidebar.blade.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 48-76,162
+lang/hi/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/es/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+lang/pl/seo.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-23
+app/Models/SiteTextReview.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 23,37-44
+app/Support/Urls/SiteUrl.php
+  s_4b9dc6ab6b25d3::t_8afb818fae2cea 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4e9dc7064df7e427d8b76b4fbc095beb37650a83",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
