@@ -30,7 +30,7 @@
                         <a
                             href="{{ $profileUser->profile_website_url }}"
                             target="_blank"
-                            rel="noopener noreferrer"
+                            rel="ugc nofollow noopener noreferrer"
                             dir="ltr"
                             class="mt-1 inline-flex items-center gap-1 text-xs text-rg-accent hover:underline"
                             data-testid="profile-website"

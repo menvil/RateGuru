@@ -13,7 +13,10 @@
             <meta name="rg-presence" content="1">
         @endif
 
-        <title>{{ $projectSettings->siteName() }}</title>
+        @php($pageTitle = \App\Support\Seo\PageMeta::title($title ?? null, $projectSettings))
+        <title>{{ $pageTitle }}</title>
+        {{-- Its address in search results and its card where it is shared, as every page has (layouts.app). --}}
+        @include('layouts.partials.share-meta', ['shareTitle' => $pageTitle, 'shareDescription' => null])
 
         @include('layouts.partials.favicons')
 

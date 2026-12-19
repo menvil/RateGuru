@@ -8980,6 +8980,46 @@ function openUploadForm(mixed $page): mixed
 }
 
 /**
+ * A script that makes the page's next Livewire call to this method fail on its
+ * way, as a dropped connection would, and lets every other request through: a
+ * page sends others meanwhile (its traffic signals), which a blanket failure
+ * would catch instead.
+ */
+function failNextLivewireCall(string $method): string
+{
+    return <<<JS
+        (() => {
+            const send = window.fetch;
+            window.fetch = (input, init = {}) => {
+                const url = String(input?.url ?? input);
+                if (url.includes('/livewire') && String(init.body ?? '').includes('"method":"{$method}"')) {
+                    window.fetch = send;
+                    return Promise.reject(new TypeError('offline'));
+                }
+                return send(input, init);
+            };
+        })()
+    JS;
+}
+
+/**
+ * Closes a page dialog with Escape and waits until it is gone. Alpine attaches
+ * its own handler to a closing transition's promise only on the next frame: a
+ * dialog opened again before then cancels that transition and rejects the
+ * promise unhandled (`{isFromCancelledTransition: true}`, which the JavaScript
+ * error watcher reports as `[object Object]`), and on a slow runner the next
+ * step can come that soon.
+ */
+function closePageDialog(mixed $page, string $dialog): mixed
+{
+    $page->keys("{$dialog} [data-testid=\"modal-close\"]", 'Escape');
+
+    waitForScript($page, "document.querySelector('{$dialog} [data-testid=\"modal-close\"]')?.checkVisibility() !== true");
+
+    return $page;
+}
+
+/**
  * Opens the header's notification bell and waits until its list is there: the
  * header's bell asks for its list the first time it is opened
  * (NotificationBell::$listShown), so nothing in it can be read the moment it
@@ -16611,6 +16651,14 @@ function allowGames(bool $allowed = true): void
 {
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_games' => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** Guests let in to the site, or kept out, as Project settings says. */
+function allowGuestViewing(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_guest_viewing' => $allowed]])->save();
     app(ProjectSettingsManager::class)->flush();
 }
 
