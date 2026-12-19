@@ -157,7 +157,11 @@ final class VotePostAction
             // back the vote and counters never diverge from post_votes —
             // the counts and the score in one update of the post, which
             // never locks its author after it.
-            $this->recalculatePostCounters->fill($post->refresh());
+            //
+            // The caller's post takes the row as locked above rather than reading it again, and every relation it
+            // carries with it: the vote wrote only vote rows, no column of the post's.
+            $post->setRawAttributes($lockedPost->getAttributes(), true);
+            $this->recalculatePostCounters->fill($post);
 
             if ($lockedActor->locale !== null) {
                 // A voter's language counts, weakly, towards the post's: worked out again in the background
