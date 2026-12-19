@@ -440,34 +440,41 @@ it('answers nothing for a key or a language it does not have, whatever is sent',
     'no language' => ['ui.nav.hot', null],
 ]);
 
-it('sends a checked line back to be checked again, listing checked lines under Reviewed', function () {
+it('offers to send a line back only once it is checked, and sends it back to be checked again', function () {
     $this->actingAs(User::factory()->translator()->create(['name' => 'Мария']));
     $text = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg');
+    // The Review again button as the row draws it: hidden until the line is checked.
+    $reviewAgain = function (): string {
+        preg_match('/<button[^>]*rg-admin-site-text__review-again[^>]*>/s', (string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'), $button);
+
+        return $button[0] ?? '';
+    };
+
+    expect($reviewAgain())->toContain('x-cloak');
+
     siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', $text->fingerprint());
 
     expect(SiteTextsPage::MODES)->toContain('reviewed')
-        ->and((string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'))->toContain('Review again');
+        ->and($reviewAgain())->not->toBe('')->not->toContain('x-cloak');
 
-    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'bg')
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'bg', $text->fingerprint())
         ->assertReturned(['reopened' => true, 'review' => ['state' => 'unreviewed', 'by' => null, 'when' => null, 'note' => 'Nobody has checked it yet']]);
 
     expect(SiteTextReview::query()->count())->toBe(0)
-        ->and((string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'))->toContain('Not reviewed');
+        ->and($reviewAgain())->toContain('x-cloak');
 });
 
-it('refuses to send a line back for anyone who does not translate, or for a line or language it does not know', function () {
-    $this->actingAs($translator = User::factory()->translator()->create());
-    siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint());
-
-    siteTexts('bg')->call('reviewAgain', 'ui.nav.nowhere', 'bg')->assertReturned(fn (array $answer): bool => $answer['reopened'] === false);
-    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'en')->assertReturned(fn (array $answer): bool => $answer['reopened'] === false);
-
-    expect(fn () => app(ReopenSiteTextReviewAction::class)->handle(User::factory()->moderator()->create(), 'ui.nav.hot', 'bg'))->toThrow(CannotReviewSiteTextException::class)
-        ->and(SiteTextReview::query()->count())->toBe(1);
-});
-
-it('dims a line the AI is drafting under a veil that says so', function () {
+it('refuses to send a line back for anyone who does not translate, for a line or language it does not know, or over a text the page no longer shows', function () {
     $this->actingAs(User::factory()->translator()->create());
+    $fingerprint = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint();
+    siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', $fingerprint);
 
-    expect((string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'))->toContain('rg-admin-site-text__drafting')->toContain('The AI is writing a draft');
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.nowhere', 'bg', $fingerprint)->assertReturned(fn (array $answer): bool => $answer['reopened'] === false);
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'en', $fingerprint)->assertReturned(fn (array $answer): bool => $answer['reopened'] === false);
+    // A release changed the line since the page drew it: a check made since is never taken back unseen.
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'bg', 'stale')->assertReturned(fn (array $answer): bool => $answer['reopened'] === false
+        && str_starts_with($answer['error'], 'A release changed this text'));
+
+    expect(fn () => app(ReopenSiteTextReviewAction::class)->handle(User::factory()->moderator()->create(), 'ui.nav.hot', 'bg', $fingerprint))->toThrow(CannotReviewSiteTextException::class)
+        ->and(SiteTextReview::query()->count())->toBe(1);
 });

@@ -372,14 +372,31 @@ it('shows the page you are on in the sidebar however long the list, and keeps th
     $page->navigate('/admin/project-settings');
     waitForScript($page, $inView, true);
 
-    $place = (int) $page->script("Math.round(document.querySelector('.rg-admin-sidebar__nav').scrollTop)");
+    // Scrolled by hand to the middle, then a page shown there opened: the list is where it was left, neither
+    // at the top nor moved to centre the page.
+    $next = $page->script(<<<'JS'
+        (() => {
+            const nav = document.querySelector('.rg-admin-sidebar__nav')
 
-    expect($place)->toBeGreaterThan(0);
+            nav.scrollTop = Math.round((nav.scrollHeight - nav.clientHeight) / 2)
+            nav.dispatchEvent(new Event('scroll'))
 
-    // A page beside it in the list: opened, the list is where it was, not back at the top.
-    $page->navigate('/admin/media-diagnostics');
+            const frame = nav.getBoundingClientRect()
+            const shown = [...nav.querySelectorAll('a.rg-admin-nav-item')].find((link) => {
+                const box = link.getBoundingClientRect()
+
+                return box.top >= frame.top + 40 && box.bottom <= frame.bottom - 40 && link.getAttribute('aria-current') !== 'page'
+            })
+
+            return { place: nav.scrollTop, href: new URL(shown.href).pathname }
+        })()
+    JS);
+
+    expect($next['place'])->toBeGreaterThan(0);
+
+    $page->navigate($next['href']);
     waitForScript($page, $inView, true);
-    waitForScript($page, "Math.abs(document.querySelector('.rg-admin-sidebar__nav').scrollTop - {$place}) <= 1", true);
+    waitForScript($page, "Math.abs(document.querySelector('.rg-admin-sidebar__nav').scrollTop - {$next['place']}) <= 1", true);
 
     $page->assertNoJavaScriptErrors();
 });

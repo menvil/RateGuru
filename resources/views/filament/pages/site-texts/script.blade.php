@@ -225,7 +225,8 @@
             },
 
             // Review again: the line's check taken back, so it is Not reviewed once more. Focus stays on its
-            // row — on Looks right, now shown again — unless the row leaves the list under Reviewed.
+            // row — on Looks right, now shown again — unless the row leaves the list under Reviewed: then it
+            // goes on to the next line there, as Looks right goes on under Not reviewed.
             async reviewAgain(key) {
                 if (this.marking !== null) {
                     return
@@ -236,13 +237,15 @@
                 this.marking = key
 
                 try {
-                    const result = await this.server().reviewAgain(key, this.locale)
+                    const result = await this.server().reviewAgain(key, this.locale, text.fingerprint)
 
                     if (! result?.reopened) {
                         this.toast(result?.error ?? 'The check was not taken back. Try again.', 'error')
 
                         return
                     }
+
+                    const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state === 'reviewed')
 
                     Object.assign(text, result.review)
 
@@ -252,7 +255,9 @@
 
                     this.toast('Sent back to be checked again: it is Not reviewed now.')
                     this.$nextTick(() => {
-                        const button = this.shows(key) ? document.getElementById(text.dom)?.querySelector('.rg-admin-site-text__looks-right') : null
+                        const button = this.shows(key)
+                            ? document.getElementById(text.dom)?.querySelector('.rg-admin-site-text__looks-right')
+                            : (next ? document.getElementById(this.texts[next].dom)?.querySelector('.rg-admin-site-text__review-again') : null)
 
                         ;(button ?? document.getElementById('rg-admin-site-texts-search'))?.focus()
                     })

@@ -143,7 +143,7 @@ final class SiteTextsPage extends Page
      * @return array{reopened: true, review: array{state: string, by: ?string, when: ?string, note: string}}|array{reopened: false, error: string}
      */
     #[Renderless]
-    public function reviewAgain(mixed $key = null, mixed $locale = null): array
+    public function reviewAgain(mixed $key = null, mixed $locale = null, mixed $fingerprint = null): array
     {
         $user = auth()->user();
 
@@ -152,7 +152,7 @@ final class SiteTextsPage extends Page
                 throw CannotReviewSiteTextException::becauseUserIsNotAllowed();
             }
 
-            $text = app(ReopenSiteTextReviewAction::class)->handle($user, $key, $locale);
+            $text = app(ReopenSiteTextReviewAction::class)->handle($user, $key, $locale, $fingerprint);
         } catch (CannotReviewSiteTextException $exception) {
             return ['reopened' => false, 'error' => $exception->getMessage()];
         }

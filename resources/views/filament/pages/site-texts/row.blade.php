@@ -75,9 +75,10 @@
         @endif
     </div>
 
-    <div class="rg-admin-translation-row__cell rg-admin-site-text__target" role="cell" x-bind:class="drafting === {{ $key }} ? 'rg-admin-site-text__target--drafting' : ''">
-        {{-- While the AI writes a draft of this line: the cell dimmed under a moving veil that says so. --}}
-        <div class="rg-admin-site-text__drafting" x-cloak x-show="drafting === {{ $key }}" aria-hidden="true">
+    <div class="rg-admin-translation-row__cell rg-admin-site-text__target" role="cell" x-bind:class="drafting === {{ $key }} && editing?.key !== {{ $key }} ? 'rg-admin-site-text__target--drafting' : ''">
+        {{-- While the AI writes a draft asked from the row: the cell dimmed under a moving veil that says so. An
+             open form asking again says so itself, and keeps Discard to hand. --}}
+        <div class="rg-admin-site-text__drafting" x-cloak x-show="drafting === {{ $key }} && editing?.key !== {{ $key }}" aria-hidden="true">
             <span class="rg-admin-translation-row__spinner"></span>
             <span>The AI is writing a draft…</span>
         </div>

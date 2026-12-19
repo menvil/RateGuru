@@ -382,16 +382,15 @@ it('switches the target language on the server, keeping it in the URL', function
 });
 
 it('lists a checked line under Reviewed and sends it back to be checked again', function () {
-    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'mode' => 'reviewed'], false), 1440, 900);
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
 
-    expect(siteTextsScreen($page)['rows'])->toBe([]);
-
-    $page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].mode = 'all'");
     $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__looks-right');
     waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-translation-row__note').textContent.startsWith('Checked by')", true);
 
-    $page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].mode = 'reviewed'");
-    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"]').style.display !== 'none'", true);
+    // The Reviewed choice of the filter lists it, and only what is checked.
+    $page->click('[role="radiogroup"] [role="radio"]:nth-child(3)');
+    waitForScript($page, "new URL(location.href).searchParams.get('mode') === 'reviewed'", true);
+    waitForScript($page, "[...document.querySelectorAll('[data-key]')].filter((row) => row.style.display !== 'none').map((row) => row.dataset.key).join() === 'ui.nav.hot'", true);
 
     $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__review-again');
 
@@ -400,5 +399,52 @@ it('lists a checked line under Reviewed and sends it back to be checked again', 
 
     expect(SiteTextReview::query()->where('locale', 'bg')->where('key', 'ui.nav.hot')->exists())->toBeFalse();
 
+    $page->assertNoJavaScriptErrors();
+});
+
+it('dims a line under a moving veil while the AI drafts it from its row, never over an open form asking again', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider(['Актуални', 'Горещи']));
+    $this->actingAs(User::factory()->translator()->create());
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'q' => 'nav.hot'], false), 1440, 900);
+    $veiled = "getComputedStyle(document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__drafting')).display !== 'none' && document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__target').classList.contains('rg-admin-site-text__target--drafting')";
+
+    // The answer held back while the veil is looked at.
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            data.server = () => ({ ...wire, aiDraft: (...args) => held.then(() => wire.aiDraft(...args)) })
+            window.rgAsked = data.draftWithAi('ui.nav.hot').then(() => window.rgAnswered = true)
+        })()
+    JS);
+
+    waitForScript($page, $veiled, true);
+
+    $page->script('window.rgRelease()');
+    waitForScript($page, 'window.rgAnswered === true', true);
+
+    // The draft is in its form, and nothing is veiled over it.
+    expect($page->script($veiled))->toBeFalse()
+        ->and($page->script("document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-site-text__editor') !== null"))->toBeTrue();
+
+    // Asked again from the open form: the form says so itself; nothing covers Discard.
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            data.server = () => ({ ...wire, aiDraft: (...args) => held.then(() => wire.aiDraft(...args)) })
+            window.rgAgain = data.draftWithAi('ui.nav.hot')
+        })()
+    JS);
+
+    waitForScript($page, 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\')).drafting === \'ui.nav.hot\'', true);
+
+    expect($page->script($veiled))->toBeFalse();
+
+    $page->script('window.rgRelease()');
     $page->assertNoJavaScriptErrors();
 });

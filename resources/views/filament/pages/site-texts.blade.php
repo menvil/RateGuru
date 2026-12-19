@@ -137,9 +137,14 @@
                             Every {{ $target['label'] }} text has been checked on the English and the text it has now.
                         </x-admin.ui.empty-state>
                     </div>
-                    <div x-cloak x-show="shown === 0 && mode === 'reviewed' && query.trim() === '' && area === ''">
+                    <div x-cloak x-show="shown === 0 && mode === 'reviewed' && query.trim() === '' && area === '' && count('changed') === 0">
                         <x-admin.ui.empty-state icon="check" title="Nothing checked yet">
                             No {{ $target['label'] }} text has been checked yet. A text marked Looks right is listed here, with who checked it and when.
+                        </x-admin.ui.empty-state>
+                    </div>
+                    <div x-cloak x-show="shown === 0 && mode === 'reviewed' && query.trim() === '' && area === '' && count('changed') > 0">
+                        <x-admin.ui.empty-state icon="check" title="Nothing in this view">
+                            Every checked text has changed since it was checked: see Changed since review.
                         </x-admin.ui.empty-state>
                     </div>
                     <div x-cloak x-show="shown === 0 && (mode === 'unreviewed' || mode === 'changed') && query.trim() === '' && area === '' && (count('unreviewed') > 0 || count('changed') > 0)">

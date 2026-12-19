@@ -18,8 +18,9 @@ use Illuminate\Support\Facades\Gate;
  * of the line changes. A line nobody had checked is left as it is.
  *
  * Whatever the browser sends is read here, as Looks right reads it: the key
- * has to name a line every language translates, and the language one
- * translated into.
+ * has to name a line every language translates, the language one translated
+ * into, and the line has to still read as the page showed it — so a check
+ * made since, on a text a release changed, is never taken back unseen.
  */
 final class ReopenSiteTextReviewAction
 {
@@ -33,7 +34,7 @@ final class ReopenSiteTextReviewAction
      *
      * @throws CannotReviewSiteTextException
      */
-    public function handle(User $actor, mixed $key, mixed $locale): SiteText
+    public function handle(User $actor, mixed $key, mixed $locale, mixed $fingerprint): SiteText
     {
         if (! Gate::forUser($actor)->allows('translate-content')) {
             throw CannotReviewSiteTextException::becauseUserIsNotAllowed();
@@ -47,6 +48,10 @@ final class ReopenSiteTextReviewAction
 
         if ($text === null) {
             throw CannotReviewSiteTextException::becauseTheTextIsUnknown();
+        }
+
+        if (! is_string($fingerprint) || ! hash_equals($text->fingerprint(), $fingerprint)) {
+            throw CannotReviewSiteTextException::becauseItChanged();
         }
 
         SiteTextReview::query()->where('locale', $locale)->where('key', $text->key)->delete();
