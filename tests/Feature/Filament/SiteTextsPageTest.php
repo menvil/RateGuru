@@ -388,7 +388,8 @@ it('escapes every line, in the row and in the drawer, whatever a release puts in
 
     $page = siteTexts('bg');
 
-    // The row's text goes as text, escaped and marked by the browser (the Browser tests draw it).
+    // The row's text goes as text, escaped and marked by the browser: AdminSiteTextsBrowserTest's "draws a line
+    // holding markup as text" draws such a line and finds nothing of it turned into an element.
     expect($page->html())->not->toContain('<script>alert(1)</script>')->not->toContain('<img src=x')
         ->and(siteTextForms(collect(siteTextLinesSent($page->html()))->firstWhere('key', 'ui.nav.hot'), 'translation'))->toBe(['<script>alert(1)</script> :count']);
 

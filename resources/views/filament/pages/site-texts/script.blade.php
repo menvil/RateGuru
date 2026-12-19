@@ -158,9 +158,11 @@
                 return this.needle === '' || text.search.includes(this.needle)
             },
             // What the filters let through, worked out now: after a filter, the form open or a line's check
-            // changed (setEditing, review), so every row, figure and page drawn from it reads the new list.
+            // changed (setEditing, review), so every row, figure and page drawn from it reads the new list. A
+            // page its lines have all left is the last page left, so the list growing again later moves no one.
             refilter() {
                 this.matches = this.order.filter((key) => this.shows(key))
+                this.page = Math.min(this.page, this.pages)
             },
             get shown() {
                 return this.matches.length
@@ -199,8 +201,8 @@
             get pages() {
                 return Math.max(1, Math.ceil(this.matches.length / this.perPage))
             },
-            // The page asked for, within the pages there are now: one emptied by its last line leaving the
-            // filters shows the last page left.
+            // The page asked for, within the pages there are now (refilter keeps it so; a page asked for from the
+            // URL may be past them until it has run).
             get current() {
                 return Math.min(this.page, this.pages)
             },

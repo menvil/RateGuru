@@ -5,11 +5,13 @@ use App\Actions\Translations\MarkSiteTextReviewedAction;
 use App\Actions\Translations\ReopenSiteTextReviewAction;
 use App\Filament\Pages\SiteTextsPage;
 use App\Models\ProjectSettings;
+use App\Models\SiteTextNote;
 use App\Models\SiteTextReview;
 use App\Models\SiteTextSuggestion;
 use App\Models\User;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
+use App\Support\Translations\TranslationCatalogInspector;
 
 /*
  * Translation Center's site texts in a real browser: the Admin v2 layout at
@@ -23,6 +25,8 @@ beforeEach(function () {
     ProjectSettings::factory()->create();
     $this->actingAs(User::factory()->admin()->create());
 });
+
+afterEach(fn () => removeCatalogScratchDirectory($this));
 
 /** What the site texts screen shows right now. */
 function siteTextsScreen(mixed $page): array
@@ -630,6 +634,25 @@ it('searches every line, those on other pages too, and goes back to the first pa
 
     expect(siteTextsScreen($page)['rows'])->toBe(array_slice($keys, 0, SiteTextsPage::PER_PAGE));
 
+    // The last page emptied by its lines leaving Not reviewed: the page is the new last one, and stays it
+    // when they come back — the list growing again moves no one to another page.
+    $last = intdiv(count($keys) - 1, SiteTextsPage::PER_PAGE) + 1;
+    $leaving = array_slice($keys, ($last - 1) * SiteTextsPage::PER_PAGE);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+
+    $page->script("{$data}.goToPage({$last})");
+    waitForScript($page, "new URLSearchParams(location.search).get('page')", (string) $last);
+    $page->script(sprintf("(() => { const data = %s; %s.forEach((key) => data.review(key, { state: 'reviewed' })) })()", $data, json_encode($leaving)));
+    waitForScript($page, "new URLSearchParams(location.search).get('page')", (string) ($last - 1));
+
+    expect($page->script("(() => { const data = {$data}; return [data.page, data.current, data.pages] })()"))->toBe([$last - 1, $last - 1, $last - 1]);
+
+    $page->script(sprintf("(() => { const data = %s; %s.forEach((key) => data.review(key, { state: 'unreviewed' })) })()", $data, json_encode($leaving)));
+    waitForScript($page, "{$data}.pages", $last);
+
+    expect($page->script("(() => { const data = {$data}; return [data.page, data.current] })()"))->toBe([$last - 1, $last - 1])
+        ->and(siteTextsScreen($page)['rows'])->toBe(array_slice($keys, ($last - 2) * SiteTextsPage::PER_PAGE, SiteTextsPage::PER_PAGE));
+
     $page->assertNoJavaScriptErrors();
 });
 
@@ -689,6 +712,91 @@ it('keeps what is typed in a line\'s form through another page and a search, say
     expect(siteTextsScreen($page)['rows'])->toEqualCanonicalizing(['ui.nav.hot', 'ui.voting.votes_count'])
         ->and($page->script("document.querySelector('{$field}').value"))->toBe('Горещо')
         ->and(SiteTextSuggestion::query()->count())->toBe(0);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('draws a line holding markup as text, in English and in the language, each placeholder still set apart', function () {
+    app()->instance(TranslationCatalogInspector::class, catalogFixture([
+        'en' => ['ui' => ['hot' => '<b onmouseover="window.rgInjected = true">Hot</b> :count']],
+        'bg' => ['ui' => ['hot' => '<img src=x onerror="window.rgInjected = true"> :count']],
+    ]));
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const row = document.querySelector('[data-key="ui.hot"]')
+            const [english, translation] = [...row.querySelectorAll(':scope > [role="cell"]')].slice(1).map((cell) => cell.querySelector('.rg-admin-translation-row__source'))
+
+            return {
+                // Nothing of the text became an element: only the placeholder's own mark.
+                elements: [english, translation].map((source) => [...source.querySelectorAll('*')].map((element) => element.tagName.toLowerCase())),
+                english: english.textContent,
+                translation: translation.textContent,
+                placeholders: [...row.querySelectorAll('.rg-admin-site-text__placeholder')].map((placeholder) => placeholder.textContent),
+                chips: [...row.querySelectorAll('.rg-admin-constraint-chip--placeholder')].map((chip) => chip.textContent),
+                injected: window.rgInjected ?? null,
+            }
+        })()
+    JS))->toBe([
+        'elements' => [['bdi'], ['bdi']],
+        'english' => '<b onmouseover="window.rgInjected = true">Hot</b> :count',
+        'translation' => '<img src=x onerror="window.rgInjected = true"> :count',
+        'placeholders' => [':count', ':count'],
+        'chips' => [':count'],
+        'injected' => null,
+    ]);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('draws each part of a row for the lines it belongs to and no others', function () {
+    app()->instance(TranslationCatalogInspector::class, catalogFixture([
+        'en' => ['ui' => ['plain' => 'Plain', 'changed' => 'Hello there', 'rewritten' => 'Rewritten', 'gone' => 'Gone', 'same' => 'OK', 'noted' => 'Noted', 'votes' => ':count votes']],
+        'bg' => ['ui' => ['plain' => 'Обикновен', 'changed' => 'Здравейте', 'rewritten' => 'Пренаписано', 'same' => 'OK', 'noted' => 'Отбелязано', 'votes' => ':count гласа']],
+    ]));
+    // Checked on English since changed, and on a text since replaced.
+    SiteTextReview::query()->create(['locale' => 'bg', 'key' => 'ui.changed', 'english' => 'Hello', 'translation' => 'Здравейте', 'reviewed_at' => now()]);
+    SiteTextReview::query()->create(['locale' => 'bg', 'key' => 'ui.rewritten', 'english' => 'Rewritten', 'translation' => 'Старо', 'reviewed_at' => now()]);
+    SiteTextNote::query()->create(['key' => 'ui.noted', 'note' => 'Said with a smile.', 'updated_by' => User::factory()->admin()->create()->id]);
+    suggestFor(User::factory()->translator()->create(), 'ui.votes', 'bg', 'translation', 'Гласове: :count');
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const rows = [...document.querySelectorAll('[role="table"] [role="row"][data-key]')]
+            const where = (test) => rows.filter(test).map((row) => row.dataset.key)
+            const has = (selector, text = null) => (row) => [...row.querySelectorAll(selector)].some((element) => text === null || element.textContent.trim() === text)
+
+            return {
+                rows: rows.map((row) => row.dataset.key),
+                outdated: where((row) => row.classList.contains('rg-admin-translation-row--outdated')),
+                englishChange: where(has('.rg-admin-translation-row__previous-label', 'Changed since it was checked')),
+                changes: where(has('.rg-admin-translation-row__changes del, .rg-admin-translation-row__changes ins')),
+                checked: where(has('.rg-admin-translation-row__previous-label', 'When it was checked')),
+                checkedText: document.querySelector('[data-key="ui.rewritten"] .rg-admin-translation-row__previous .rg-admin-translation-row__source')?.textContent ?? null,
+                missing: where(has('.rg-admin-badge', 'Missing')),
+                same: where(has('.rg-admin-translation-row__meta span', 'Same as English')),
+                waiting: where(has('a[href*="suggestions"]', '1 waiting: suggestions and questions about ui.votes')),
+                note: where(has('.rg-admin-site-text__note')),
+                noteText: document.querySelector('[data-key="ui.noted"] .rg-admin-site-text__note span:last-child')?.textContent ?? null,
+                chips: where(has('.rg-admin-constraint-chip--placeholder', ':count')),
+            }
+        })()
+    JS))->toBe([
+        'rows' => ['ui.plain', 'ui.changed', 'ui.rewritten', 'ui.gone', 'ui.same', 'ui.noted', 'ui.votes'],
+        'outdated' => ['ui.changed', 'ui.rewritten'],
+        'englishChange' => ['ui.changed'],
+        'changes' => ['ui.changed'],
+        'checked' => ['ui.rewritten'],
+        'checkedText' => 'Старо',
+        'missing' => ['ui.gone'],
+        'same' => ['ui.same'],
+        'waiting' => ['ui.votes'],
+        'note' => ['ui.noted'],
+        'noteText' => 'Said with a smile.',
+        'chips' => ['ui.votes'],
+    ]);
 
     $page->assertNoJavaScriptErrors();
 });
