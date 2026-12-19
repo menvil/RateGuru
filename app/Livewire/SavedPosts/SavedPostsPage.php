@@ -46,6 +46,6 @@ final class SavedPostsPage extends Component
                 $ratingGroups,
             ),
             'viewerStates' => $viewerState->forPosts($savedPosts->getCollection(), auth()->user()),
-        ])->layout('layouts.app', app(AppLayoutData::class)->toArray());
+        ])->layout('layouts.app', app(AppLayoutData::class)->toArray())->title(__('saved_posts.page_title'));
     }
 }

@@ -1,8 +1,14 @@
 @inject('postImagePresenter', \App\Support\Media\PostImagePresenter::class)
 @section('title', $pageTitle)
+{{-- Its own canonical address and share card below, so the layout writes none. --}}
+@section('own-share-meta', '1')
 
 @push('meta')
     <link rel="canonical" href="{{ canonical_post_url($post) }}">
+    {{-- Search engines keep a post out of SafeSearch unless it is known to be safe: nudity, or not rated yet. --}}
+    @if ($post->content_rating !== \App\Enums\ContentRating::Sfw)
+        <meta name="rating" content="adult">
+    @endif
     <meta property="og:type" content="article">
     <meta property="og:title" content="{{ $ogTitle }}">
     <meta property="og:site_name" content="{{ $ogSiteName }}">
@@ -23,7 +29,7 @@
         <meta property="og:image:height" content="{{ $ogImage->height }}">
     @endif
     <meta property="og:image:alt" content="{{ $ogImage->alt }}">
-    <meta name="description" content="{{ $ogDescription }}">
+    <meta name="description" content="{{ $searchDescription }}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ $ogTitle }}">
     <meta name="twitter:description" content="{{ $ogDescription }}">
@@ -183,6 +189,7 @@
                     <div class="relative" wire:click.stop wire:keydown.stop x-on:keydown.escape="menuOpen = false">
                         <button
                             type="button"
+                            data-menu-toggle
                             x-on:click="menuOpen = ! menuOpen"
                             class="cursor-pointer rounded-rgSm p-1 text-rg-muted transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                             aria-label="{{ __('ui.a11y.post_actions') }}"
@@ -199,12 +206,7 @@
                         >
                             @if($canReportPost)
                                 <div>
-                                    <livewire:reports.report-modal
-                                        reportable-type="post"
-                                        :reportable-id="$post->id"
-                                        variant="menu"
-                                        :key="'post-show-report-'.$post->id"
-                                    />
+                                    <x-reports.report-button type="post" :id="$post->id" closes="menuOpen" />
                                 </div>
                             @endif
 
