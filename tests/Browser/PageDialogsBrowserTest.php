@@ -27,7 +27,7 @@ it('shares the post whose card it was opened from, one card after another', func
     $page->click("[data-post-id=\"{$newer->id}\"] [data-testid=\"post-card-share\"]");
     waitForScript($page, "{$link}.endsWith('/posts/{$newer->id}')");
 
-    $page->keys('[data-testid="share-dialog"] [data-testid="modal-close"]', 'Escape');
+    closePageDialog($page, '[data-testid="share-dialog"]');
     $page->click("[data-post-id=\"{$older->id}\"] [data-testid=\"post-card-share\"]");
     waitForScript($page, "{$link}.endsWith('/posts/{$older->id}')");
 });
@@ -50,7 +50,7 @@ it('shows the picture of the card it was opened from, one card after another', f
     $page->click("[data-post-id=\"{$first->id}\"] [data-testid=\"post-card-image-open\"]");
     waitForScript($page, $shown($first));
 
-    $page->keys('[data-testid="post-viewer"] [data-testid="modal-close"]', 'Escape');
+    closePageDialog($page, '[data-testid="post-viewer"]');
     $page->click("[data-post-id=\"{$second->id}\"] [data-testid=\"post-card-image-open\"]");
     waitForScript($page, $shown($second));
 });
@@ -148,7 +148,7 @@ it('shows neither the last post\'s share links nor its picture when opening anot
     // The first post's share links, then the second asked for while the connection is down.
     $page->click("[data-post-id=\"{$first->id}\"] [data-testid=\"post-card-share\"]");
     waitForScript($page, "(document.querySelector('[data-testid=\"share-dialog\"] [data-testid=\"copy-link-fallback-input\"]')?.value ?? '').endsWith('/posts/{$first->id}')");
-    $page->keys('[data-testid="share-dialog"] [data-testid="modal-close"]', 'Escape');
+    closePageDialog($page, '[data-testid="share-dialog"]');
     $page->script($failNextRequest);
     $page->script("window.dispatchEvent(new CustomEvent('open-share', { detail: { postId: {$second->id} } }))");
 
@@ -157,10 +157,10 @@ it('shows neither the last post\'s share links nor its picture when opening anot
         ->and($page->script("document.querySelector('[data-testid=\"share-dialog\"] [data-testid=\"share-dialog-loading\"]').checkVisibility()"))->toBeTrue();
 
     // The same for the picture viewer.
-    $page->keys('[data-testid="share-dialog"] [data-testid="modal-close"]', 'Escape');
+    closePageDialog($page, '[data-testid="share-dialog"]');
     $page->click("[data-post-id=\"{$first->id}\"] [data-testid=\"post-card-image-open\"]");
     waitForScript($page, "document.querySelector('[data-testid=\"post-viewer\"] [data-testid=\"post-viewer-answer\"] img')?.checkVisibility() === true");
-    $page->keys('[data-testid="post-viewer"] [data-testid="modal-close"]', 'Escape');
+    closePageDialog($page, '[data-testid="post-viewer"]');
     $page->script($failNextRequest);
     $page->script("window.dispatchEvent(new CustomEvent('open-post-viewer', { detail: { postId: {$second->id}, title: 'Second of two' } }))");
 
@@ -178,7 +178,7 @@ it('offers no report form for the last post when opening the dialog for another 
 
     $page->script("window.dispatchEvent(new CustomEvent('open-report', { detail: { type: 'post', id: {$first->id} } }))");
     waitForScript($page, "document.querySelector('{$form}')?.checkVisibility() === true");
-    $page->keys('[data-testid="report-dialog"] [data-testid="modal-close"]', 'Escape');
+    closePageDialog($page, '[data-testid="report-dialog"]');
 
     $page->script(failNextLivewireCall('open'));
     $page->script("window.dispatchEvent(new CustomEvent('open-report', { detail: { type: 'post', id: {$second->id} } }))");
@@ -205,8 +205,7 @@ it('shows nothing of an earlier opening when the same post\'s dialogs are opened
 
         $page->script("window.dispatchEvent(new CustomEvent('{$event}', { detail: {$detail} }))");
         waitForScript($page, "{$shown}?.checkVisibility() === true");
-        $page->keys("[data-testid=\"{$dialog}\"] [data-testid=\"modal-close\"]", 'Escape');
-        waitForScript($page, "{$shown}?.checkVisibility() !== true");
+        closePageDialog($page, "[data-testid=\"{$dialog}\"]");
 
         $page->script(failNextLivewireCall($method));
         $page->script("window.dispatchEvent(new CustomEvent('{$event}', { detail: {$detail} }))");
@@ -215,6 +214,6 @@ it('shows nothing of an earlier opening when the same post\'s dialogs are opened
         // Opened again — its placeholder on screen — and nothing of the earlier opening in it.
         expect($page->script("document.querySelector('[data-testid=\"{$dialog}\"] [data-testid=\"{$loading}\"]').checkVisibility()"))->toBeTrue("{$dialog} did not open again")
             ->and($page->script("{$shown}.checkVisibility()"))->toBeFalse("{$dialog} showed what its earlier opening answered");
-        $page->keys("[data-testid=\"{$dialog}\"] [data-testid=\"modal-close\"]", 'Escape');
+        closePageDialog($page, "[data-testid=\"{$dialog}\"]");
     }
 });
