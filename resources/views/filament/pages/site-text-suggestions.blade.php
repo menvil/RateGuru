@@ -41,6 +41,21 @@
                 @endif
             </div>
 
+            @if ($tab === 'batches')
+                {{-- How a batch reaches the site: nothing here changes it by itself; a release does. --}}
+                <x-admin.ui.inline-notice tone="info" icon="info" strip>
+                    <p class="rg-admin-site-text__steps-title">How a batch reaches the site</p>
+                    <p>The site reads its texts from the files of its release, so a batch changes nothing by itself: the server never reads the file. A developer applies it to <code>lang/</code>, and the next release brings it.</p>
+                    <ol class="rg-admin-site-text__steps">
+                        <li>On the Accepted tab, put the accepted changes in a batch, then download its file here, just before applying it. Never apply a copy kept from before.</li>
+                        <li>On a checkout of the latest develop, see what it would do: <code>php artisan rateguru:translations:apply-reviews &lt;file&gt; --check</code>. Then apply it without <code>--check</code>. A line is changed only while it reads what it read when the change was accepted; one changed since is reported and left as it is.</li>
+                        <li>If the batch changes English, translate those lines again in every other language, run <code>php artisan rateguru:translations:confirm-english</code>, and commit the record it writes.</li>
+                        <li>Read <code>git diff lang/</code>, commit <code>lang/</code> — never the file, which holds the translators’ reasons — and open a pull request to develop.</li>
+                        <li>Once a release with it is deployed, each change is shown as On the site within the hour and its translator is told. History can revert it from then on.</li>
+                    </ol>
+                </x-admin.ui.inline-notice>
+            @endif
+
             @if ($rows !== [] && $tab === 'batches')
                 <div class="rg-admin-table__scroll">
                     <div class="rg-admin-table__grid" role="table" aria-label="Batches" style="{{ $batchColumns }}">

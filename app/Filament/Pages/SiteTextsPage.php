@@ -6,6 +6,7 @@ use App\Actions\Translations\AskAboutSiteTextAction;
 use App\Actions\Translations\DecideSiteTextSuggestionAction;
 use App\Actions\Translations\DraftSiteTextTranslationAction;
 use App\Actions\Translations\MarkSiteTextReviewedAction;
+use App\Actions\Translations\ReopenSiteTextReviewAction;
 use App\Actions\Translations\SaveSiteTextNoteAction;
 use App\Actions\Translations\SuggestSiteTextChangeAction;
 use App\Enums\SiteTextSuggestionKind;
@@ -66,8 +67,8 @@ final class SiteTextsPage extends Page
     /** How long a search kept in the URL may be. */
     public const QUERY_LIMIT = TranslationCenterPage::QUERY_LIMIT;
 
-    /** Not reviewed / Changed / All, as the URL carries them; All is the default. */
-    public const MODES = ['all', SiteTextReviewStatus::UNREVIEWED, SiteTextReviewStatus::CHANGED];
+    /** Not reviewed / Changed / Reviewed / All, as the URL carries them; All is the default. */
+    public const MODES = ['all', SiteTextReviewStatus::UNREVIEWED, SiteTextReviewStatus::CHANGED, SiteTextReviewStatus::REVIEWED];
 
     protected string $view = 'filament.pages.site-texts';
 
@@ -132,6 +133,31 @@ final class SiteTextsPage extends Page
         }
 
         return ['reviewed' => true, 'review' => self::reviewNote(SiteTextReviewStatus::reviewed($review))];
+    }
+
+    /**
+     * Review again: takes back the check of one line in one language, so it is
+     * Not reviewed again; the row is updated from the answer, as after Looks
+     * right.
+     *
+     * @return array{reopened: true, review: array{state: string, by: ?string, when: ?string, note: string}}|array{reopened: false, error: string}
+     */
+    #[Renderless]
+    public function reviewAgain(mixed $key = null, mixed $locale = null): array
+    {
+        $user = auth()->user();
+
+        try {
+            if (! $user instanceof User) {
+                throw CannotReviewSiteTextException::becauseUserIsNotAllowed();
+            }
+
+            $text = app(ReopenSiteTextReviewAction::class)->handle($user, $key, $locale);
+        } catch (CannotReviewSiteTextException $exception) {
+            return ['reopened' => false, 'error' => $exception->getMessage()];
+        }
+
+        return ['reopened' => true, 'review' => self::reviewNote(SiteTextReviewStatus::of($text, null))];
     }
 
     /**

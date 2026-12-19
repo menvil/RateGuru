@@ -346,3 +346,40 @@ it('opens a result with Enter only while the list is open and no IME composition
 
     $page->assertPathIs('/admin');
 });
+
+it('shows the page you are on in the sidebar however long the list, and keeps the list where it was from page to page', function () {
+    actingAs(User::factory()->admin()->create());
+    // The window at its size first, as a visitor's is when a page opens.
+    $page = adminShellAt('/admin', 1440, 560);
+
+    $inView = <<<'JS'
+        (() => {
+            const nav = document.querySelector('.rg-admin-sidebar__nav')
+            const current = nav?.querySelector('[aria-current="page"]')
+
+            if (! current) {
+                return false
+            }
+
+            const box = current.getBoundingClientRect()
+            const frame = nav.getBoundingClientRect()
+
+            return nav.scrollHeight > nav.clientHeight && box.top >= frame.top && box.bottom <= frame.bottom
+        })()
+    JS;
+
+    // Low in a list taller than the window: brought into view as it opens.
+    $page->navigate('/admin/project-settings');
+    waitForScript($page, $inView, true);
+
+    $place = (int) $page->script("Math.round(document.querySelector('.rg-admin-sidebar__nav').scrollTop)");
+
+    expect($place)->toBeGreaterThan(0);
+
+    // A page beside it in the list: opened, the list is where it was, not back at the top.
+    $page->navigate('/admin/media-diagnostics');
+    waitForScript($page, $inView, true);
+    waitForScript($page, "Math.abs(document.querySelector('.rg-admin-sidebar__nav').scrollTop - {$place}) <= 1", true);
+
+    $page->assertNoJavaScriptErrors();
+});

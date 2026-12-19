@@ -104,7 +104,7 @@
                         />
                         <x-admin.ui.segmented
                             label="Show"
-                            :options="['unreviewed' => 'Not reviewed', 'changed' => 'Changed', 'all' => 'All']"
+                            :options="['unreviewed' => 'Not reviewed', 'changed' => 'Changed', 'reviewed' => 'Reviewed', 'all' => 'All']"
                             :value="$filters['mode']"
                             x-model="mode"
                         />
@@ -132,12 +132,17 @@
                     </div>
 
                     {{-- Done only when nothing is left in either list; one empty list says where the rest is. --}}
-                    <div x-cloak x-show="shown === 0 && mode !== 'all' && query.trim() === '' && area === '' && count('unreviewed') === 0 && count('changed') === 0">
+                    <div x-cloak x-show="shown === 0 && (mode === 'unreviewed' || mode === 'changed') && query.trim() === '' && area === '' && count('unreviewed') === 0 && count('changed') === 0">
                         <x-admin.ui.empty-state icon="check" tone="success" title="Nothing left to check here">
                             Every {{ $target['label'] }} text has been checked on the English and the text it has now.
                         </x-admin.ui.empty-state>
                     </div>
-                    <div x-cloak x-show="shown === 0 && mode !== 'all' && query.trim() === '' && area === '' && (count('unreviewed') > 0 || count('changed') > 0)">
+                    <div x-cloak x-show="shown === 0 && mode === 'reviewed' && query.trim() === '' && area === ''">
+                        <x-admin.ui.empty-state icon="check" title="Nothing checked yet">
+                            No {{ $target['label'] }} text has been checked yet. A text marked Looks right is listed here, with who checked it and when.
+                        </x-admin.ui.empty-state>
+                    </div>
+                    <div x-cloak x-show="shown === 0 && (mode === 'unreviewed' || mode === 'changed') && query.trim() === '' && area === '' && (count('unreviewed') > 0 || count('changed') > 0)">
                         <x-admin.ui.empty-state icon="check" title="Nothing in this view">
                             <span x-text="mode === 'unreviewed' ? 'Every line has been checked once. Some changed since: see Changed since review.' : 'No checked line has changed since. Some are still to be checked: see Not reviewed.'"></span>
                         </x-admin.ui.empty-state>

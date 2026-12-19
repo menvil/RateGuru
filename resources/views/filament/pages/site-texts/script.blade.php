@@ -224,6 +224,45 @@
                 }
             },
 
+            // Review again: the line's check taken back, so it is Not reviewed once more. Focus stays on its
+            // row — on Looks right, now shown again — unless the row leaves the list under Reviewed.
+            async reviewAgain(key) {
+                if (this.marking !== null) {
+                    return
+                }
+
+                const text = this.texts[key]
+
+                this.marking = key
+
+                try {
+                    const result = await this.server().reviewAgain(key, this.locale)
+
+                    if (! result?.reopened) {
+                        this.toast(result?.error ?? 'The check was not taken back. Try again.', 'error')
+
+                        return
+                    }
+
+                    Object.assign(text, result.review)
+
+                    if (this.context?.key === key) {
+                        this.context.review = result.review
+                    }
+
+                    this.toast('Sent back to be checked again: it is Not reviewed now.')
+                    this.$nextTick(() => {
+                        const button = this.shows(key) ? document.getElementById(text.dom)?.querySelector('.rg-admin-site-text__looks-right') : null
+
+                        ;(button ?? document.getElementById('rg-admin-site-texts-search'))?.focus()
+                    })
+                } catch {
+                    this.toast('The check was not taken back: the server did not answer. Try again.', 'error')
+                } finally {
+                    this.marking = null
+                }
+            },
+
             // Suggestions ---------------------------------------------------------
 
             // Opens the form on a line's text as its row draws it — the language's, or the English —

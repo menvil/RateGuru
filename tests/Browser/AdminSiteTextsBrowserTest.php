@@ -380,3 +380,25 @@ it('switches the target language on the server, keeping it in the URL', function
 
     $page->assertNoJavaScriptErrors();
 });
+
+it('lists a checked line under Reviewed and sends it back to be checked again', function () {
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'mode' => 'reviewed'], false), 1440, 900);
+
+    expect(siteTextsScreen($page)['rows'])->toBe([]);
+
+    $page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].mode = 'all'");
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__looks-right');
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"] .rg-admin-translation-row__note').textContent.startsWith('Checked by')", true);
+
+    $page->script("document.querySelector('[x-data*=\"rgAdminSiteTexts\"]')._x_dataStack[0].mode = 'reviewed'");
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"]').style.display !== 'none'", true);
+
+    $page->click('[data-key="ui.nav.hot"] .rg-admin-site-text__review-again');
+
+    // Not reviewed again: it leaves the Reviewed list, and nothing records its check.
+    waitForScript($page, "document.querySelector('[data-key=\"ui.nav.hot\"]').style.display === 'none'", true);
+
+    expect(SiteTextReview::query()->where('locale', 'bg')->where('key', 'ui.nav.hot')->exists())->toBeFalse();
+
+    $page->assertNoJavaScriptErrors();
+});

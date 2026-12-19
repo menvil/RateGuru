@@ -1,6 +1,8 @@
 <?php
 
+use App\Actions\Translations\ReopenSiteTextReviewAction;
 use App\Enums\UserRole;
+use App\Exceptions\Translations\CannotReviewSiteTextException;
 use App\Filament\Pages\SiteTextsPage;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Models\Category;
@@ -437,3 +439,35 @@ it('answers nothing for a key or a language it does not have, whatever is sent',
     'an unknown language' => ['ui.nav.hot', 'xx'],
     'no language' => ['ui.nav.hot', null],
 ]);
+
+it('sends a checked line back to be checked again, listing checked lines under Reviewed', function () {
+    $this->actingAs(User::factory()->translator()->create(['name' => 'Мария']));
+    $text = app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg');
+    siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', $text->fingerprint());
+
+    expect(SiteTextsPage::MODES)->toContain('reviewed')
+        ->and((string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'))->toContain('Review again');
+
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'bg')
+        ->assertReturned(['reopened' => true, 'review' => ['state' => 'unreviewed', 'by' => null, 'when' => null, 'note' => 'Nobody has checked it yet']]);
+
+    expect(SiteTextReview::query()->count())->toBe(0)
+        ->and((string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'))->toContain('Not reviewed');
+});
+
+it('refuses to send a line back for anyone who does not translate, or for a line or language it does not know', function () {
+    $this->actingAs($translator = User::factory()->translator()->create());
+    siteTexts('bg')->call('markReviewed', 'ui.nav.hot', 'bg', app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint());
+
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.nowhere', 'bg')->assertReturned(fn (array $answer): bool => $answer['reopened'] === false);
+    siteTexts('bg')->call('reviewAgain', 'ui.nav.hot', 'en')->assertReturned(fn (array $answer): bool => $answer['reopened'] === false);
+
+    expect(fn () => app(ReopenSiteTextReviewAction::class)->handle(User::factory()->moderator()->create(), 'ui.nav.hot', 'bg'))->toThrow(CannotReviewSiteTextException::class)
+        ->and(SiteTextReview::query()->count())->toBe(1);
+});
+
+it('dims a line the AI is drafting under a veil that says so', function () {
+    $this->actingAs(User::factory()->translator()->create());
+
+    expect((string) siteTextRow(siteTexts('bg'), 'ui.nav.hot'))->toContain('rg-admin-site-text__drafting')->toContain('The AI is writing a draft');
+});
