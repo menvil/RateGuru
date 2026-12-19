@@ -98,7 +98,7 @@ it('continues processing posts and reports failures', function () {
     expect((float) $valid->fresh()->hot_score)->toBeGreaterThan(0);
 });
 
-it('is scheduled hourly, so the score of a post nobody touches still decays', function () {
+it('is scheduled hourly, so the score of a post nobody touches still decays, in a process of its own', function () {
     $events = collect(app(Schedule::class)->events())
         ->filter(fn ($event) => str_contains($event->command ?? '', 'posts:recalculate-hot-scores'))
         ->values();
@@ -107,7 +107,9 @@ it('is scheduled hourly, so the score of a post nobody touches still decays', fu
         ->and($events->first()->expression)->toBe('0 * * * *')
         ->and($events->first()->withoutOverlapping)->toBeTrue()
         // Lapsing within the hour, so a sweep killed midway stops the decay for no longer.
-        ->and($events->first()->expiresAt)->toBe(60);
+        ->and($events->first()->expiresAt)->toBe(60)
+        // The hour's heaviest pass: the minute's other tasks do not wait behind it.
+        ->and($events->first()->runInBackground)->toBeTrue();
 });
 
 it('lowers the score of an old post nobody has voted on or commented since', function () {

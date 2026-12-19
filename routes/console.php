@@ -34,8 +34,11 @@ Schedule::command('import:check-ytdlp-sites')->dailyAt('04:20')->withoutOverlapp
 // keeps the score it had at its last activity, and stays on top of Hot. Each
 // post is recalculated under its own lock, the one votes and comments take.
 // Its overlap lock lasts an hour, not the default day: a scheduler killed in
-// the middle of a sweep would otherwise stop the decay for a day.
-Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(60)
+// the middle of a sweep would otherwise stop the decay for a day. It is the
+// heaviest pass of the hour, so it runs in a process of its own: a scheduler
+// runs the rest of a minute's tasks one after another, and the ones that
+// come after it would wait behind the whole sweep.
+Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(60)->runInBackground()
     // The posts on the first page of Hot for Engagement, read from the scores just recounted.
     ->onSuccess(fn () => Artisan::call('engagement:record-hot-posts'));
 
@@ -239,8 +242,10 @@ Schedule::command('queue:prune-failed --hours=720')->daily()->withoutOverlapping
 // minutes, not the default day: a scheduler killed in the middle of a run
 // would otherwise stop every send for a day. A run takes seconds, and two
 // runs at once never send one action twice, so a lock that lapses early
-// costs nothing.
-Schedule::command('studio:dispatch-due')->everyMinute()->withoutOverlapping(5);
+// costs nothing. In a process of its own, as a minute's other sends are: it
+// comes last of the minute's tasks, and would otherwise start only once the
+// hour's or the midnight's passes before it had finished.
+Schedule::command('studio:dispatch-due')->everyMinute()->withoutOverlapping(5)->runInBackground();
 
 // The sample library's uploads no import points at any more: each is deleted
 // the moment its import lets go of it, and this takes whatever a worker that

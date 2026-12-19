@@ -12,7 +12,7 @@ use Illuminate\Console\Scheduling\Schedule;
  * existing `schedule:run` — and off on every installation until switched
  * on, so the first deploy publishes nothing.
  */
-it('is scheduled every minute, never overlapping itself, its lock lasting minutes rather than a day', function () {
+it('is scheduled every minute in a process of its own, never overlapping itself, its lock lasting minutes rather than a day', function () {
     $events = collect(app(Schedule::class)->events())
         ->filter(fn ($event) => str_contains($event->command ?? '', 'studio:dispatch-due'))
         ->values();
@@ -21,7 +21,9 @@ it('is scheduled every minute, never overlapping itself, its lock lasting minute
         ->and($events->first()->expression)->toBe('* * * * *')
         ->and($events->first()->withoutOverlapping)->toBeTrue()
         // A scheduler killed mid-run leaves the lock behind: it must lapse well before Laravel's default 1440 minutes.
-        ->and($events->first()->expiresAt)->toBe(5);
+        ->and($events->first()->expiresAt)->toBe(5)
+        // Never waiting behind the hour's or the midnight's passes declared before it.
+        ->and($events->first()->runInBackground)->toBeTrue();
 });
 
 it('is off on an installation that never switched it on: a run sends and changes nothing', function () {
