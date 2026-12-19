@@ -91,11 +91,12 @@ final class CaptureTrafficArrival
 
         // A post its author deleted answers Gone and records nothing (notice()). The address's post is checked as
         // an id first: one no post can have — not a number, or past a key's range — is no page to land on, and is
-        // never handed to the database, which would refuse it outright.
+        // never handed to the database, which would refuse it outright. Leading zeros are a spelling the live route
+        // takes ("007" finds post 7), so they are allowed; the range is counted on the digits after them.
         if ($route->getName() === 'posts.show') {
             $post = $route->parameter('post');
 
-            if (! is_string($post) || preg_match('/^[1-9][0-9]{0,17}$/', $post) !== 1 || Post::onlyTrashed()->whereKey($post)->exists()) {
+            if (! is_string($post) || preg_match('/^0*[1-9][0-9]{0,17}$/', $post) !== 1 || Post::onlyTrashed()->whereKey($post)->exists()) {
                 return false;
             }
         }
