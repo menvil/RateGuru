@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Seo\RobotsTxtController;
 use App\Http\Controllers\SiteManifestController;
 use Illuminate\Support\Facades\Route;
 
@@ -12,3 +13,7 @@ use Illuminate\Support\Facades\Route;
  */
 
 Route::get('/site.webmanifest', SiteManifestController::class)->name('site-manifest');
+
+// What crawlers are kept off, by the environment the site runs in (RobotsTxtController): asked for by every
+// crawler, which gets no session, no cookie and no visit for it either.
+Route::get('/robots.txt', RobotsTxtController::class)->name('robots');

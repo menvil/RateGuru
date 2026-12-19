@@ -1,0 +1,23 @@
+<?php
+
+return [
+    'feed' => [
+        'page_title' => 'Faqja :page',
+    ],
+    'post' => [
+        'description' => ':title — shiko dhe vlerëso këtë postim në :site.',
+    ],
+    'profile' => [
+        'title' => ':name (@:username)',
+        'description' => 'Postimet e :name (@:username) në :site.',
+    ],
+    'pages' => [
+        'about' => 'Çfarë është :site dhe si funksionon.',
+        'contact' => 'Si të kontaktosh ekipin e :site.',
+        'cookies' => 'Cookie-t dhe hapësira e ruajtjes së shfletuesit që përdor :site.',
+        'copyright' => 'Si të raportosh përmbajtje në :site që shkel të drejtat e tua të autorit.',
+        'guidelines' => 'Rregullat për postimin, votimin dhe komentimin në :site.',
+        'privacy' => 'Çfarë ruan :site për ty, pse dhe për sa kohë.',
+        'terms' => 'Kushtet e përdorimit të :site.',
+    ],
+];

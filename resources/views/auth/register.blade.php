@@ -1,4 +1,4 @@
-<x-guest-layout>
+<x-guest-layout :title="__('auth.register.title')">
     <x-auth.panel mode="register" />
     {{-- A sign-in or sign-up form shown: the traffic tracker counts the visit as having seen one. The
          page opens on the email, as Log in does; the sign-in screen counts the registration form once
