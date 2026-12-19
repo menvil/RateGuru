@@ -11177,8 +11177,9 @@
         margin-top: 3px;
     }
 
-    /* What changed in a line's English, drawn into its row as Project content draws it: no box of its own. */
-    .rg-admin-site-text__change {
+    /* What changed in a line's English, drawn into its row as Project content draws it: no box of its own. Its
+       own class, not the Suggestions page's change wrapper, which keeps its grid of the current and proposed text. */
+    .rg-admin-site-text__english-change {
         display: contents;
     }
 

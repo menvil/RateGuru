@@ -67,7 +67,7 @@
         <template x-if="text.change !== null && text.state === 'changed'">
             <div class="rg-admin-translation-row__previous">
                 <span class="rg-admin-translation-row__previous-label">Changed since it was checked</span>
-                <div class="rg-admin-site-text__change" x-html="text.change"></div>
+                <div class="rg-admin-site-text__english-change" x-html="text.change"></div>
             </div>
         </template>
     </div>
