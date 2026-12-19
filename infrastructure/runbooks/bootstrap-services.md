@@ -92,34 +92,83 @@ drop-in its `postgresql.conf` includes (`include_dir = 'conf.d'`); the
 distribution's `postgresql.conf` is never edited. The values — `shared_buffers`,
 `effective_cache_size`, `work_mem`, `maintenance_work_mem`, the parallel worker
 limits and `random_page_cost` — are sized for the machine the targets share
-(4 vCPU, 5.8 GiB), and the file explains each.
+(4 vCPU, 5.8 GiB), and the file explains each. It also turns on statement
+statistics for index and query decisions: `shared_preload_libraries =
+'pg_stat_statements'`, `pg_stat_statements.max = 5000`,
+`pg_stat_statements.track = top` and `track_io_timing = on` (see
+[database support](../../docs/architecture/database-support.md#pg_stat_statements);
+`install-target-database` creates the extension in each target's database).
+
+> **PostgreSQL is restarted only when the operator asks for it.**
+> `shared_preload_libraries` and `pg_stat_statements.max` are read only at a
+> server start, so once the file is reloaded PostgreSQL reports them waiting
+> for a restart. Staging and production share that one cluster, and a restart
+> cuts **both** off their databases for a few seconds, so a Prepare of one
+> must never do it under the other unasked. Prepare Host's `restart_postgresql`
+> input (`--restart-postgresql` down to this installer) is that consent:
+> - **off (the default):** the run installs and reloads the settings, reports
+>   `WARN config-test:postgresql — PostgreSQL waits for a restart to apply:
+>   shared_preload_libraries … — run Prepare with restart_postgresql`, and
+>   carries on; `--verify` says the same, as a WARN. The rollback of a failed
+>   run does not restart either.
+> - **on:** a pending restart is drift — `--verify` reports it as `DRIFT`, so
+>   the orchestrators run this slice instead of skipping it — and `--apply`
+>   restarts `postgresql@18-main` once. The first time, choose a quiet moment.
+>   Every later run finds nothing waiting for a restart and restarts nothing.
+>
+> Each Prepare installs the settings and `restore-common` of the branch it runs from — host-wide.
+> While the statement statistics are on develop and not yet on main, a Prepare from main (the
+> production workflow) puts main's settings back, which preload nothing, and
+> main's `restore-common`, which refuses a dump carrying `pg_stat_statements`;
+> and main's tooling restarts the cluster for any pending restart without
+> asking. So the release should follow soon, and **no production Prepare
+> should run in between**.
 
 - **Validation.** `postgres -C shared_buffers --config-file=…/postgresql.conf`,
   run as `postgres`, parses every configuration file the way a start would and
   fails on a syntax error, an unknown setting or a value out of range, without
   touching the running server. `pg_file_settings` cannot serve: it reports a
   setting waiting for a restart exactly as it reports an invalid one.
+  `postgres -C` parses `shared_preload_libraries` but loads none of what it
+  names, and a start that cannot load a preloaded library does not come up at
+  all. So every library it names (`postgres -C shared_preload_libraries`, a
+  plain lowercase name each) is loaded once by the running server first
+  (`LOAD`, in a session of its own); one that does not load fails the run
+  before any reload, with the previous file restored.
 - **Apply.** A changed file is validated, then PostgreSQL reloads
   (`pg_reload_conf()`). An unchanged file reloads too when the running cluster
   has not loaded a setting it holds (the running value did not come from the
   file — a reload an earlier run never reached, or an `ALTER SYSTEM RESET` no
   reload followed). If PostgreSQL then reports a setting waiting for a restart
-  (`pg_settings.pending_restart`; `shared_buffers` is one), the cluster's unit
+  (`pg_settings.pending_restart`; `shared_buffers`, `shared_preload_libraries`
+  and `pg_stat_statements.max` are such settings), the cluster's unit
   `postgresql@18-main` is restarted once — a short interruption of every
   target's database — and the run waits until it answers again. A file that is
   unchanged and loaded, with no restart pending, costs neither a reload nor a
   restart. A setting that a later file overrides (`postgresql.auto.conf`,
-  written by `ALTER SYSTEM`) fails the run with the way out:
-  `ALTER SYSTEM RESET` it.
+  written by `ALTER SYSTEM`) fails the run before any reload or restart, with
+  the way out: `ALTER SYSTEM RESET` it (`pg_file_settings` parses the files on
+  disk, the candidate included, so it needs neither). A value PostgreSQL reads
+  and refuses — `pg_stat_statements.track = bogus` passes `postgres -C` and
+  `LOAD`, and the server keeps its default with a WARNING in its log — fails
+  the run once it is loaded: any row of RateGuru's file in `pg_file_settings`
+  with an error that is not a setting waiting for a restart. For a library's
+  own settings that is after the restart that loads the library.
 - **Rollback.** A failed run restores the previous file and puts PostgreSQL
   back onto it: the cluster's unit started again if the restart left it down
   (`postgresql.service` is an umbrella that stays active with the cluster
-  stopped, so it is never the question), otherwise reloaded, and restarted when
-  a restart-only setting changed back.
+  stopped, so it is never the question), otherwise reloaded, and — with
+  `--restart-postgresql` only — restarted when a restart-only setting changed
+  back; without it, a WARN says the restart waits.
 - **Report.** `config-test:postgresql` is `PASS` when the files parse and the
-  running cluster applies every setting it read, `DRIFT` while a setting is not
-  loaded yet or a restart is pending, `CONFLICT` when a later file overrides
-  RateGuru's settings.
+  running cluster applies every setting it read — naming the libraries it
+  preloads (`it preloads pg_stat_statements`) — `WARN` while a restart is
+  pending (`DRIFT` with `--restart-postgresql`), `DRIFT` while a setting is
+  not loaded yet, `CONFLICT` when a later file overrides RateGuru's settings,
+  PostgreSQL refuses one of them, or a preloaded library does not load. While
+  the restart that preloads a library waits, the library's own settings
+  (`pg_stat_statements.*`) are placeholders the server shows nowhere; they
+  are the restart's to load, and are not reported as not loaded.
 
 PostgreSQL's settings, like SSH's, belong to the host run: a target-scoped run
 neither reports, installs nor restarts them.

@@ -176,6 +176,42 @@ it('creates the dump\'s extension as the superuser and restores everything else 
     }
 });
 
+it('restores a dump carrying the statement statistics extension the way it restores roaringbitmap', function () {
+    $scratch = restoreScratchDir();
+
+    try {
+        // Every target's database carries pg_stat_statements as well, so
+        // every backup taken since names both.
+        $operation = restoreDatabaseFixture($scratch);
+        $staged = stagedDatabaseName($operation);
+
+        $result = restoreDatabaseRun($scratch, $operation, 'stage', [
+            'RGTEST_DUMP_TOC' => restoreDatabaseDumpToc($scratch, ['roaringbitmap', 'pg_stat_statements']),
+        ]);
+
+        expect($result['exit'])->toBe(0, $result['output']);
+        expect($result['output'])->toContain("creating the extension(s) roaringbitmap pg_stat_statements in {$staged} as postgres");
+
+        expect(File::get($scratch.'/psql.log'))
+            ->toContain("--dbname={$staged} --command=CREATE EXTENSION IF NOT EXISTS roaringbitmap WITH SCHEMA public;")
+            ->toContain("--dbname={$staged} --command=CREATE EXTENSION IF NOT EXISTS pg_stat_statements WITH SCHEMA public;")
+            ->not->toContain('--dbname=parity_db --command=CREATE EXTENSION');
+
+        expect(File::get($scratch.'/pg_restore.log'))->toContain('--use-list=')->toContain('--username=parity_app');
+
+        expect(File::get($scratch.'/pg_restore.log.list'))
+            ->not->toContain('EXTENSION - pg_stat_statements')
+            ->not->toContain('COMMENT - EXTENSION pg_stat_statements')
+            ->not->toContain('EXTENSION - roaringbitmap')
+            ->toContain('TABLE public migrations parity_app')
+            ->toContain('TABLE DATA public analytics_day_people parity_app');
+
+        expect(restoreOperationState($scratch.'/run/restores/parity-target/'.$operation)['phase'])->toBe('database-staged');
+    } finally {
+        removeScratchDir($scratch);
+    }
+});
+
 it('restores a dump without extensions exactly as before, with no list and no extension statement', function () {
     $scratch = restoreScratchDir();
 
@@ -203,7 +239,7 @@ it('refuses a dump naming an extension no host provides, before any database is 
         ]);
 
         expect($result['exit'])->not->toBe(0);
-        expect($result['output'])->toContain('the backup creates the extension postgis, which no RateGuru host provides (allowed: roaringbitmap) — nothing was created');
+        expect($result['output'])->toContain('the backup creates the extension postgis, which no RateGuru host provides (allowed: roaringbitmap pg_stat_statements) — nothing was created');
         expect(File::get($scratch.'/createdb.log'))->toBe('');
         expect(File::get($scratch.'/psql.log'))->not->toContain('CREATE EXTENSION');
         expect(fakePostgresDatabases($scratch))->toBe(['parity_db']);

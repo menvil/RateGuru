@@ -12751,12 +12751,16 @@ function bsvcWriteStubs(string $scratch): void
  * The PostgreSQL cluster install-bootstrap-services asks about RateGuru's
  * settings, as three stubs: runuser (runs the command it is given), the
  * server binary's `postgres -C` parse (fails when the postgres-config-fail
- * toggle exists) and psql. psql reports shared_buffers waiting for a restart
- * while the postgres-pending toggle exists and systemctl has not restarted
- * the cluster, work_mem not loaded while postgres-unloaded exists and no
- * reload has run, work_mem overridden by a later file while
- * postgres-overridden exists, and fails outright while postgres-unreachable
- * exists. Every call is logged to postgres.log.
+ * toggle exists; `-C shared_preload_libraries` prints the value the installed
+ * settings file gives it) and psql. psql reports a setting waiting for a
+ * restart while the postgres-pending toggle exists and systemctl has not
+ * restarted the cluster (the settings the toggle names, shared_buffers when
+ * it is empty), work_mem not loaded while postgres-unloaded exists and no
+ * reload has run (or the settings it names, until a restart: a library's
+ * placeholders), work_mem overridden by a later file while
+ * postgres-overridden exists, the settings postgres-rejected names refused,
+ * fails a LOAD while postgres-load-fail exists, and fails outright while
+ * postgres-unreachable exists. Every call is logged to postgres.log.
  */
 function writePostgresSettingsStubs(string $scratch): void
 {
@@ -12769,7 +12773,12 @@ function writePostgresSettingsStubs(string $scratch): void
         'pg-postgres' => <<<'STUB'
             #!/bin/bash
             printf 'postgres %s\n' "$*" >> "${STUB_LOG}/postgres.log"
-            [[ ! -e "${STUB_TOGGLES}/postgres-config-fail" ]]
+            [[ ! -e "${STUB_TOGGLES}/postgres-config-fail" ]] || exit 1
+            if [[ "$*" == *"-C shared_preload_libraries"* ]]; then
+                sed -n "s/^shared_preload_libraries = '\(.*\)'$/\1/p" \
+                    "${RATEGURU_BOOTSTRAPSVC_FS_ROOT}/etc/postgresql/18/main/conf.d/70-rateguru.conf" 2>/dev/null
+            fi
+            exit 0
             STUB,
         'pg-psql' => <<<'STUB'
             #!/bin/bash
@@ -12792,11 +12801,18 @@ function writePostgresSettingsStubs(string $scratch): void
                 done < "${STUB_LOG}/postgres.log"
             fi
             case "${cmd}" in
+                *"f.error IS NOT NULL"*)
+                    if [[ -s "${STUB_TOGGLES}/postgres-rejected" ]]; then cat "${STUB_TOGGLES}/postgres-rejected"; else printf '\n'; fi
+                    ;;
                 *"s.sourcefile"*)
-                    if [[ -e "${STUB_TOGGLES}/postgres-unloaded" && "${reloaded}" == false ]]; then printf 'work_mem\n'; else printf '\n'; fi
+                    if [[ -s "${STUB_TOGGLES}/postgres-unloaded" && "${restarted}" == false ]]; then cat "${STUB_TOGGLES}/postgres-unloaded"
+                    elif [[ -e "${STUB_TOGGLES}/postgres-unloaded" && ! -s "${STUB_TOGGLES}/postgres-unloaded" && "${reloaded}" == false ]]; then printf 'work_mem\n'
+                    else printf '\n'; fi
                     ;;
                 *pending_restart*)
-                    if [[ -e "${STUB_TOGGLES}/postgres-pending" && "${restarted}" == false ]]; then
+                    if [[ -s "${STUB_TOGGLES}/postgres-pending" && "${restarted}" == false ]]; then
+                        cat "${STUB_TOGGLES}/postgres-pending"
+                    elif [[ -e "${STUB_TOGGLES}/postgres-pending" && "${restarted}" == false ]]; then
                         printf 'shared_buffers\n'
                     else
                         printf '\n'
@@ -12806,6 +12822,7 @@ function writePostgresSettingsStubs(string $scratch): void
                     if [[ -e "${STUB_TOGGLES}/postgres-overridden" ]]; then printf 'work_mem\n'; else printf '\n'; fi
                     ;;
                 *pg_reload_conf*) printf 't\n' ;;
+                "LOAD '"*) [[ ! -e "${STUB_TOGGLES}/postgres-load-fail" ]] || exit 3 ;;
                 "SELECT 1;") printf '1\n' ;;
                 *) exit 1 ;;
             esac
@@ -14042,6 +14059,7 @@ function publicHttpStubs(): array
                 [[ -z "$2" ]] || printf 'Retry-After: %s\r\n' "$2" >> "${headers}"
                 [[ -z "$4" ]] || printf 'Location: %s\r\n' "$4" >> "${headers}"
                 [[ -z "${5:-}" ]] || printf 'Cache-Control: %s\r\n' "$5" >> "${headers}"
+                [[ -z "${6:-}" ]] || printf 'Content-Type: %s\r\n' "$6" >> "${headers}"
                 printf '\r\n' >> "${headers}"
                 printf '%s' "$3" > "${out}"
                 printf '%s' "$1"
@@ -14087,8 +14105,15 @@ function publicHttpStubs(): array
                 fi
                 if grep -q 'fastcgi_pass' "${live}"; then
                     # Post media: files from Nginx itself, with the week's cache
-                    # only where the loaded render gives it one.
+                    # only where the loaded render gives it one, typed by a
+                    # mime.types without avif, as Ubuntu 22.04 ships it,
+                    # unless the render types AVIF files itself.
                     if [[ "${path}" == /storage/media/* ]]; then
+                        type=application/octet-stream
+                        case "${path}" in
+                            *.webp) type=image/webp ;;
+                            *.avif) ! grep -q 'default_type image/avif;' "${live}" || type=image/avif ;;
+                        esac
                         # Post media that answers once on each address, and is unreadable after.
                         if [[ -e "${STUB_TOGGLES}/media-unreadable-after-one" ]]; then
                             asked="${STUB_STATE}/media-asked-${address//[^0-9A-Za-z.]/_}"
@@ -14096,9 +14121,9 @@ function publicHttpStubs(): array
                             touch "${asked}"
                         fi
                         if [[ -e "${STUB_TOGGLES}/media-unreadable" ]]; then respond 403 "" "Forbidden"
-                        elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media"
+                        elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media" "" "" "${type}"
                         elif [[ -e "${STUB_TOGGLES}/media-refused" ]]; then respond 403 "" "Forbidden"
-                        else respond 200 "" "media" "" "public, max-age=604800"; fi
+                        else respond 200 "" "media" "" "public, max-age=604800" "${type}"; fi
                         exit 0
                     fi
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
@@ -14432,20 +14457,23 @@ function publicHttpsRender(string $state, string $render = ''): string
 
 /**
  * HOST live, as GO LIVE left it, but holding the earlier public-active RENDER:
- * a site opened before the render it would get today. The environment of an
- * active tits-guru.
+ * a site opened before the render it would get today, with a post's PICTURES
+ * deployed. The environment of an active tits-guru.
  *
+ * @param  list<string>  $pictures
  * @return array<string, string>
  */
-function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-media-locations'): array
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-media-locations', array $pictures = ['feed.webp']): array
 {
     publicHttpsTlsReady($host);
     $env = publicHttpsActiveTarget($host);
     publicHttpsDeployed($host);
-    // A post's picture, for the answer that tells one render from another.
+    // A post's pictures, for the answer that tells one render from another.
     $media = $host['fs'].'/home/www/rateguru/production/tits-guru/current/public/storage/media/posts/1';
     @mkdir($media, 0o755, true);
-    file_put_contents($media.'/feed.webp', 'webp');
+    foreach ($pictures as $picture) {
+        file_put_contents($media.'/'.$picture, pathinfo($picture, PATHINFO_EXTENSION));
+    }
     [$exit, $output] = publicHttpsRun($host, 'activate', $env, 'tits-guru', ['--confirm-public']);
     expect($exit)->toBe(0, $output);
 

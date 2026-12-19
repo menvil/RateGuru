@@ -1,12 +1,13 @@
 name: Prepare staging host
 
-# Manual-only by design, and deliberately without a single operator input.
+# Manual-only by design, with one operator input: restart_postgresql.
 #
-# There is nothing to choose here. The environment is staging, the target is
-# staging-main, and the tooling always comes from develop — all three are
+# There is nothing else to choose here. The environment is staging, the target
+# is staging-main, and the tooling always comes from develop — all three are
 # structural properties of this workflow rather than things an operator selects.
 # An operator presses "Run workflow"; every decision the operation makes belongs
-# to infrastructure/scripts/prepare-host on the server.
+# to infrastructure/scripts/prepare-host on the server, but one: restarting the
+# PostgreSQL cluster, which production shares, is the operator's to allow.
 #
 # There is deliberately no `ref`, `mode` or `run-migrations` input either: this
 # prepares infrastructure and never deploys application code. The operation is
@@ -15,6 +16,18 @@ name: Prepare staging host
 # available to an operator on the host itself.
 on:
   workflow_dispatch:
+    inputs:
+      # The one choice an operator makes: whether this run may restart the
+      # PostgreSQL cluster staging and production share, when a setting only
+      # a restart applies waits for one. Off by default, so no Prepare of one
+      # environment ever restarts the database under the other; on, the
+      # restart happens once, and every target's database connections drop
+      # for a few seconds — choose a quiet moment.
+      restart_postgresql:
+        description: "Restart PostgreSQL if a setting waits for it (staging and production lose their database connections for a few seconds)"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   contents: read
@@ -151,6 +164,8 @@ jobs:
           deploy-authorized-keys: ${{ secrets.PREPARE_DEPLOY_AUTHORIZED_KEYS }}
           rclone-config: ${{ secrets.PREPARE_RCLONE_CONFIG }}
           basic-auth: ${{ secrets.PREPARE_BASIC_AUTH }}
+          restart-postgresql: ${{ inputs.restart_postgresql }}
+
           tls-certificate: ${{ secrets.PREPARE_TLS_CERTIFICATE }}
           tls-private-key: ${{ secrets.PREPARE_TLS_PRIVATE_KEY }}
           tls-dhparams: ${{ secrets.PREPARE_TLS_DHPARAMS }}
