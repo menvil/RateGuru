@@ -531,12 +531,25 @@ final class MediaLifecycleService
         $this->storage->deleteIfExists($location);
     }
 
+    private function purgeLock(int $assetId): Lock
+    {
+        return self::assetFilesLock($assetId);
+    }
+
     /**
+     * The per-asset lock under which an asset's files are moved or deleted:
+     * purge(), withdraw() and reinstate() each make one non-blocking attempt
+     * at it, and MediaVariantWriter holds it while it reads where the asset
+     * is and writes a variant there — so a withdrawal never runs between the
+     * two and leaves the new file on the public disk, a reinstatement never
+     * leaves it on the private one. A move that finds it held is tried again
+     * by its caller, as one that finds a purge running is.
+     *
      * Same Cache::store('database')/LockProvider pattern as
      * MediaVariantWriter::variantWriteLock() — see that class's docblock for
      * why `database`, not Redis or config('cache.default').
      */
-    private function purgeLock(int $assetId): Lock
+    public static function assetFilesLock(int $assetId): Lock
     {
         $store = Cache::store('database')->getStore();
 

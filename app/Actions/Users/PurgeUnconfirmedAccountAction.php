@@ -10,6 +10,7 @@ use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Actions\Profile\ForgetAccountBrowsersAction;
 use App\Actions\Ranking\RecalculatePostScoreAction;
+use App\Actions\Rating\RefreshPostRatingTotalsAction;
 use App\Enums\CommentStatus;
 use App\Enums\GameEventType;
 use App\Enums\UnconfirmedAccountPurgeOutcome;
@@ -74,6 +75,7 @@ final class PurgeUnconfirmedAccountAction
         private readonly MarkAnalyticsDayAction $analytics,
         private readonly MarkAnalyticsPeriodHourAction $periodHours,
         private readonly MarkAnalyticsGameCellsAction $gameCells,
+        private readonly RefreshPostRatingTotalsAction $ratingTotals,
     ) {}
 
     public function handle(int $userId, CarbonInterface $signedUpBefore, bool $dryRun = false): UnconfirmedAccountPurgeOutcome
@@ -113,12 +115,26 @@ final class PurgeUnconfirmedAccountAction
     private function erase(int $id): void
     {
         $posts = $this->lockTouchedPosts($id);
+        // Read before its votes go: the posts whose counts it moved. One it
+        // only answered a question on keeps its counts; only its answers'
+        // stored totals are counted again.
+        $moved = Post::withTrashed()
+            ->where(fn (Builder $touched) => $this->whereTouched($touched, $id))
+            ->pluck('id')
+            ->map(fn (mixed $postId): int => (int) $postId)
+            ->all();
 
         foreach ($posts->where('user_id', $id) as $post) {
             $this->postGraph->deleteGraph($post);
         }
 
         $others = $posts->reject(fn (Post $post): bool => (int) $post->user_id === $id);
+        $answered = RatingVote::query()
+            ->where('user_id', $id)
+            ->distinct()
+            ->pluck('post_id')
+            ->map(fn (mixed $postId): int => (int) $postId)
+            ->all();
         $comments = $this->lockTouchedComments($id);
 
         $this->eraseComments($id);
@@ -135,7 +151,7 @@ final class PurgeUnconfirmedAccountAction
             }
         }
 
-        foreach ($others as $post) {
+        foreach ($others->whereIn('id', $moved) as $post) {
             $this->countPost($post);
         }
 
@@ -154,26 +170,47 @@ final class PurgeUnconfirmedAccountAction
         // A device that subscribed keeps its permission as the browser it is: only its tie to the account goes.
         PushSubscription::query()->where('user_id', $id)->update(['user_id' => null]);
         app(ForgetAccountEngagementAction::class)->handle($id);
+
+        // The answers on every post it answered counted again without its own, each post's row locked above
+        // (docs/rating/configurable-voting.md, "Stored totals"). Last: writing a total holds a key-share lock
+        // on its question and option until the purge commits, and a vote locks its question before it writes,
+        // so every answer to those questions, on any post, waits for whatever the purge still has to do.
+        $this->ratingTotals->forPosts($answered);
     }
 
     /**
-     * The posts the account wrote, commented on, voted on or reported, or
-     * whose comments it voted on or reported, locked in ascending id.
+     * The posts the account wrote, commented on, voted on, answered a
+     * question on or reported, or whose comments it voted on or reported,
+     * locked in ascending id: each in one pass, as a vote or an answer takes
+     * its post's row before it writes.
      *
      * @return Collection<int, Post>
      */
     private function lockTouchedPosts(int $id): Collection
     {
         return Post::withTrashed()
-            ->where(fn ($posts) => $posts
-                ->where('user_id', $id)
-                ->orWhereIn('id', Comment::withTrashed()->select('post_id')->whereIn('id', $this->touchedComments($id)))
-                ->orWhereIn('id', PostVote::query()->select('post_id')->where('user_id', $id))
-                ->orWhereIn('id', Report::query()->select('target_id')->where('reporter_id', $id)->where('target_type', Post::class)))
+            ->where(fn (Builder $posts) => $this->whereTouched($posts, $id)
+                ->orWhereIn('id', RatingVote::query()->select('post_id')->where('user_id', $id)))
             ->orderBy('id')
             ->lockForUpdate()
             ->get()
             ->toBase();
+    }
+
+    /**
+     * The posts the account wrote, commented on, voted on or reported, or
+     * whose comments it voted on or reported: those whose counts it moved.
+     *
+     * @param  Builder<Post>  $posts
+     * @return Builder<Post>
+     */
+    private function whereTouched(Builder $posts, int $id): Builder
+    {
+        return $posts
+            ->where('user_id', $id)
+            ->orWhereIn('id', Comment::withTrashed()->select('post_id')->whereIn('id', $this->touchedComments($id)))
+            ->orWhereIn('id', PostVote::query()->select('post_id')->where('user_id', $id))
+            ->orWhereIn('id', Report::query()->select('target_id')->where('reporter_id', $id)->where('target_type', Post::class));
     }
 
     /**

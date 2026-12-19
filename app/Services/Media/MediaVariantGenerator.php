@@ -25,6 +25,10 @@ use Throwable;
  * being caught and skipped: updateOrCreate() makes redoing already-succeeded
  * specs on retry a safe, idempotent no-op, so failing the whole call is a
  * simple, deliberate tradeoff over partial-success bookkeeping.
+ *
+ * A lighter copy (an AVIF) weighed before and not kept, because it came out
+ * no smaller than the variant it copies, is not missing: it is weighed again
+ * only with $force (MediaVariantWriter::NOT_KEPT).
  */
 final class MediaVariantGenerator
 {
@@ -38,40 +42,7 @@ final class MediaVariantGenerator
 
     public function generateAll(MediaAsset $asset, ?MediaVariantName $only = null, bool $force = false): void
     {
-        if ($asset->trashed() || $asset->status !== MediaStatus::Ready) {
-            return;
-        }
-
-        if (! in_array($asset->mime_type, self::RASTER_MIME_TYPES, true)) {
-            return;
-        }
-
-        $existingByName = $asset->relationLoaded('variants')
-            ? $asset->variants
-            : MediaVariant::query()->where('media_asset_id', $asset->id)->get();
-        $existingByName = $existingByName->keyBy(fn (MediaVariant $variant): string => $variant->name->value);
-
-        $specifications = [];
-
-        foreach ($this->registry->for($asset->kind) as $specification) {
-            if ($only !== null && $specification->name !== $only) {
-                continue;
-            }
-
-            // Cover/CoverSquare specs are skipped when the source is too
-            // small to crop-to-fill without upscaling — Contain specs always
-            // generate, capped at the source's own size when smaller than
-            // the bounds, never upscaled.
-            if ($specification->wouldUpscale($asset->width, $asset->height)) {
-                continue;
-            }
-
-            if (! $force && $this->isAlreadyGenerated($existingByName, $specification)) {
-                continue;
-            }
-
-            $specifications[] = $specification;
-        }
+        $specifications = $this->pending($asset, $only, $force);
 
         if ($specifications === []) {
             return;
@@ -96,6 +67,62 @@ final class MediaVariantGenerator
                 throw $exception;
             }
         }
+    }
+
+    /**
+     * The specs generateAll() would make for the asset without $force: none
+     * for an asset it never makes variants for. Reads the loaded `variants`
+     * when they are, and checks each one's file.
+     *
+     * @return list<MediaVariantSpecification>
+     */
+    public function missing(MediaAsset $asset, ?MediaVariantName $only = null): array
+    {
+        return $this->pending($asset, $only, force: false);
+    }
+
+    /**
+     * @return list<MediaVariantSpecification>
+     */
+    private function pending(MediaAsset $asset, ?MediaVariantName $only, bool $force): array
+    {
+        if ($asset->trashed() || $asset->status !== MediaStatus::Ready) {
+            return [];
+        }
+
+        if (! in_array($asset->mime_type, self::RASTER_MIME_TYPES, true)) {
+            return [];
+        }
+
+        $existingByName = $asset->relationLoaded('variants')
+            ? $asset->variants
+            : MediaVariant::query()->where('media_asset_id', $asset->id)->get();
+        $existingByName = MediaVariant::byName($existingByName);
+        $notKept = MediaVariantWriter::notKept($asset);
+
+        $specifications = [];
+
+        foreach ($this->registry->for($asset->kind) as $specification) {
+            if ($only !== null && $specification->name !== $only) {
+                continue;
+            }
+
+            // Cover/CoverSquare specs are skipped when the source is too
+            // small to crop-to-fill without upscaling — Contain specs always
+            // generate, capped at the source's own size when smaller than
+            // the bounds, never upscaled.
+            if ($specification->wouldUpscale($asset->width, $asset->height)) {
+                continue;
+            }
+
+            if (! $force && (in_array($specification->name->value, $notKept, true) || $this->isAlreadyGenerated($existingByName, $specification))) {
+                continue;
+            }
+
+            $specifications[] = $specification;
+        }
+
+        return $specifications;
     }
 
     /**

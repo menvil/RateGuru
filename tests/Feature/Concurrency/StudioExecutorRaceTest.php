@@ -169,6 +169,7 @@ function forgetExecutorRace(ConnectionInterface $db, array $userIds, string $dir
     $postIds = $db->table('posts')->whereIn('user_id', $userIds)->pluck('id');
 
     $db->table('rating_votes')->whereIn('post_id', $postIds)->delete();
+    $db->table('post_rating_totals')->whereIn('post_id', $postIds)->delete();
     $db->table('comment_votes')->whereIn('comment_id', $db->table('comments')->whereIn('post_id', $postIds)->pluck('id'))->delete();
     $db->table('comments')->whereIn('post_id', $postIds)->whereNotNull('parent_id')->delete();
     $db->table('comments')->whereIn('post_id', $postIds)->delete();

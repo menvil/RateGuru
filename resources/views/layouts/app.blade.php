@@ -172,6 +172,7 @@
                                     <x-ui.avatar
                                         :src="auth()->user()->resolved_avatar_url"
                                         :srcset="auth()->user()->resolved_avatar_srcset"
+                                        :avif-srcset="auth()->user()->resolved_avatar_avif_srcset"
                                         :name="auth()->user()->name ?: auth()->user()->username"
                                         color="purple"
                                         size="lg"
