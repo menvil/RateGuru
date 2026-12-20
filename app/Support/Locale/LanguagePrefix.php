@@ -7,7 +7,6 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Routing\Router;
-use Symfony\Component\HttpKernel\Exception\HttpException;
 
 /**
  * The language edition an address names in front of its path — `/de/posts/12`
@@ -225,13 +224,24 @@ final class LanguagePrefix
         }
 
         if (! array_key_exists($path, $this->pathTakes)) {
-            try {
-                $this->pathTakes[$path] = $this->takes($this->router->getRoutes()->match(Request::create($path)));
-            } catch (HttpException) {
-                $this->pathTakes[$path] = false;
-            }
+            $route = $this->routeFor(Request::create($path));
+            $this->pathTakes[$path] = $route !== null && $this->takes($route);
         }
 
         return $this->pathTakes[$path];
+    }
+
+    /**
+     * The route a request would be served by, as the router picks it — a
+     * fallback route last — without binding it: the collection hands back the
+     * very route being served, and binding it to this request would put this
+     * path's parameters on the page's own route.
+     */
+    private function routeFor(Request $request): ?Route
+    {
+        [$fallbacks, $routes] = collect($this->router->getRoutes()->get($request->getMethod()))
+            ->partition(fn (Route $route): bool => $route->isFallback);
+
+        return $routes->merge($fallbacks)->first(fn (Route $route): bool => $route->matches($request));
     }
 }

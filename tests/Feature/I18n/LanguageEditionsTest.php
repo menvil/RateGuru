@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Notifications\PostCommentedNotification;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Settings\ProjectSettingsManager;
+use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
 
@@ -43,6 +44,21 @@ function addressesOn(string $html): array
 function isAtPrefix(string $address, string $locale): bool
 {
     return $address === url('/'.$locale) || str_starts_with($address, url('/'.$locale).'/') || str_starts_with($address, url('/'.$locale).'?');
+}
+
+/** The route table cached and loaded the way `route:cache` leaves it in production (CompiledRouteCollection). */
+function cacheRoutesAsProductionDoes(): void
+{
+    $router = app('router');
+    $routes = $router->getRoutes();
+    $routes->refreshNameLookups();
+    $routes->refreshActionLookups();
+
+    foreach ($routes as $route) {
+        $route->prepareForSerialization();
+    }
+
+    $router->setCompiledRoutes($routes->compile());
 }
 
 // The switch ----------------------------------------------------------------------------------------------------------
@@ -249,6 +265,20 @@ it('sends a guest at an edition\'s page for members to the edition\'s sign-in, a
         ->assertRedirect(url("/{$this->edition}/saved"));
 });
 
+it('leaves the route being served as it was bound when it tells whether a path takes a prefix', function (bool $cached) {
+    if ($cached) {
+        cacheRoutesAsProductionDoes();
+    }
+
+    $route = app('router')->getRoutes()->getByName('profile.show');
+    $route->bind(Request::create('/u/alice'));
+    app(LanguagePrefix::class)->use($this->edition);
+
+    expect(url('/u/bob'))->toBe(url("/{$this->edition}/u/bob"))
+        ->and(app('router')->getRoutes()->getByName('profile.show'))->toBe($route)
+        ->and($route->parameter('username'))->toBe('alice');
+})->with(['routes as written' => false, 'routes cached' => true]);
+
 it('starts a test\'s next request plain: an edition ends with its response', function () {
     $this->get("/{$this->edition}/about")->assertOk();
 
@@ -386,16 +416,7 @@ it('gives a prefix only to the pages a visitor reads and the forms on them', fun
 
 it('serves an edition with the routes cached, as production does', function () {
     $post = Post::factory()->published()->create();
-    $router = app('router');
-    $routes = $router->getRoutes();
-    $routes->refreshNameLookups();
-    $routes->refreshActionLookups();
-
-    foreach ($routes as $route) {
-        $route->prepareForSerialization();
-    }
-
-    $router->setCompiledRoutes($routes->compile());
+    cacheRoutesAsProductionDoes();
 
     $this->get("/{$this->edition}/posts/{$post->id}")->assertOk()->assertSee('href="'.url("/{$this->edition}/about").'"', false);
     $this->get("/{$this->edition}")->assertOk();
