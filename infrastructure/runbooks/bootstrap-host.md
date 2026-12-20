@@ -448,6 +448,10 @@ The contract reproduces what the real staging VPS runs, inspected directly:
   `postgresql-18-roaringbitmap` from the same repository, the extension
   Analytics keeps each day's people in. It needs no preloading and no
   restart; `install-target-database` creates it in each target's database.
+  `pg_stat_statements` comes with `postgresql-18` itself (PGDG builds the
+  contrib modules into it); the PostgreSQL settings preload it, which takes
+  one restart of the cluster (see
+  [bootstrap services](bootstrap-services.md#postgresql-settings)).
 - **Nginx, Redis, Supervisor** and every base utility (including `unzip`,
   which extracts the pinned rclone release archive, `bind9-dnsutils` and
   `openssl`, whose `dig` and `openssl` the read-only mail identity

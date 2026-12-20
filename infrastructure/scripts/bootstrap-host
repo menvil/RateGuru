@@ -141,12 +141,18 @@ fail() {
 MODE=""
 MODE_SEEN=false
 
+# Explicit, argv-only consent to restart the host's PostgreSQL cluster when a
+# setting only a restart applies waits for one — handed to the services slice
+# alone, which owns PostgreSQL's settings (install-bootstrap-services
+# --restart-postgresql says what it changes).
+RESTART_POSTGRESQL=false
+
 usage() {
     cat <<'USAGE'
 Usage:
   bootstrap-host --check
-  bootstrap-host --apply
-  bootstrap-host --verify
+  bootstrap-host --apply  [--restart-postgresql]
+  bootstrap-host --verify [--restart-postgresql]
   bootstrap-host --help
 
 All modes require root.
@@ -164,6 +170,11 @@ All modes require root.
             slice. Ends with the final bootstrap preflight.
   --verify  Read-only: every slice --verify must pass, then the final
             bootstrap preflight must pass.
+  --restart-postgresql
+            With --apply or --verify, handed to the services slice: consent
+            to restart the PostgreSQL cluster when a setting only a restart
+            applies waits for one. Without it a pending restart is a warning
+            and is never performed.
 
 Orchestration only: ordering, status, fail-fast and readiness aggregation.
 Each child installer stays authoritative for its own contract. No
@@ -202,6 +213,16 @@ slice_duration_note() {
         5.4) printf ' (runs several child contract verifies — this may take a while)' ;;
         *)   printf '' ;;
     esac
+}
+
+# slice_args SLICE_ID MODE — the child's own argv for one mode: the mode, and
+# for the services slice the consent to restart PostgreSQL when it was given.
+slice_args() {
+    printf '%s\n' "--$2"
+
+    if [[ "$1" == 5.4 && "${RESTART_POSTGRESQL}" == true && "$2" != check ]]; then
+        printf '%s\n' --restart-postgresql
+    fi
 }
 
 declare -A SLICE_STATUS
@@ -248,6 +269,14 @@ print_child_excerpt() {
     else
         awk '{ print "    | " $0 }' <<<"${CHILD_OUTPUT}"
     fi
+}
+
+# print_child_warnings — the warnings of a child that passed, each on a line
+# of its own: a satisfied slice is otherwise reported by its verdict alone, and
+# a warning — a PostgreSQL restart still waiting, for one — is the operator's
+# to read.
+print_child_warnings() {
+    grep -E '^[[:space:]]+WARN[[:space:]]' <<<"${CHILD_OUTPUT}" | sed 's/^[[:space:]]*/    /' || true
 }
 
 # child_failed SLICE_DESCRIPTION CMD... — the uniform fail-fast exit:
@@ -300,6 +329,7 @@ print_summary() {
 run_readonly_walk() {
     local child_mode="$1" unsatisfied_status="$2"
     local blocked=false previous_slice="" slice_id label bin
+    local -a child_args
 
     for slice_id in "${SLICE_IDS[@]}"; do
         label="$(slice_label "${slice_id}")"
@@ -322,11 +352,13 @@ run_readonly_walk() {
 
         printf '  %s %s %s%s...\n' "${child_mode^^}" "${slice_id}" "${label}" "$(slice_duration_note "${slice_id}")"
 
-        run_child_captured "${bin}" "--${child_mode}"
+        mapfile -t child_args < <(slice_args "${slice_id}" "${child_mode}")
+        run_child_captured "${bin}" "${child_args[@]}"
 
         if (( CHILD_STATUS == 0 )); then
             SLICE_STATUS[${slice_id}]=PASS
-            printf '  PASS — slice contract satisfied (%s --%s)\n' "${bin}" "${child_mode}"
+            printf '  PASS — slice contract satisfied (%s %s)\n' "${bin}" "${child_args[*]}"
+            print_child_warnings
             continue
         fi
 
@@ -336,15 +368,15 @@ run_readonly_walk() {
         # reinterpreted as an unsatisfied contract.
         if (( CHILD_STATUS != 1 )); then
             print_child_excerpt
-            child_failed "slice ${slice_id} ${child_mode}" "${bin}" "--${child_mode}"
+            child_failed "slice ${slice_id} ${child_mode}" "${bin}" "${child_args[@]}"
         fi
 
         SLICE_STATUS[${slice_id}]="${unsatisfied_status}"
         blocked=true
-        printf '  %s — slice contract not satisfied (%s --%s, exit status %d)\n' \
-            "${unsatisfied_status}" "${bin}" "${child_mode}" "${CHILD_STATUS}"
+        printf '  %s — slice contract not satisfied (%s %s, exit status %d)\n' \
+            "${unsatisfied_status}" "${bin}" "${child_args[*]}" "${CHILD_STATUS}"
         print_child_excerpt
-        printf '  run for the full report: %s --%s\n' "${bin}" "${child_mode}"
+        printf '  run for the full report: %s %s\n' "${bin}" "${child_args[*]}"
     done
 
     printf '\nFINAL PREFLIGHT\n'
@@ -398,19 +430,23 @@ run_apply() {
     printf 'Convergent, fail-fast; safely converged earlier slices are never rolled back — re-run to resume\n'
 
     local slice_id label bin apply_status
+    local -a verify_args apply_args
 
     for slice_id in "${SLICE_IDS[@]}"; do
         label="$(slice_label "${slice_id}")"
         bin="$(slice_bin "${slice_id}")"
+        mapfile -t verify_args < <(slice_args "${slice_id}" verify)
+        mapfile -t apply_args < <(slice_args "${slice_id}" apply)
 
         printf '\nPHASE %s %s\n' "${slice_id}" "${label}"
         printf '  VERIFY %s %s%s...\n' "${slice_id}" "${label}" "$(slice_duration_note "${slice_id}")"
 
-        run_child_captured "${bin}" --verify
+        run_child_captured "${bin}" "${verify_args[@]}"
 
         if (( CHILD_STATUS == 0 )); then
             SLICE_STATUS[${slice_id}]='PASS (already satisfied — skipped)'
-            printf '  SKIP — already satisfied (%s --verify passed); no child apply\n' "${bin}"
+            printf '  SKIP — already satisfied (%s %s passed); no child apply\n' "${bin}" "${verify_args[*]}"
+            print_child_warnings
             continue
         fi
 
@@ -420,20 +456,20 @@ run_apply() {
         # is propagated verbatim and never escalated into a child apply.
         if (( CHILD_STATUS != 1 )); then
             print_child_excerpt
-            child_failed "slice ${slice_id} pre-apply verification" "${bin}" --verify
+            child_failed "slice ${slice_id} pre-apply verification" "${bin}" "${verify_args[@]}"
         fi
 
-        printf '  APPLY required (%s --verify exit status %d)\n' "${bin}" "${CHILD_STATUS}"
-        printf '  APPLY %s %s --apply (child output follows)\n' "${slice_id}" "${bin}"
+        printf '  APPLY required (%s %s exit status %d)\n' "${bin}" "${verify_args[*]}" "${CHILD_STATUS}"
+        printf '  APPLY %s %s %s (child output follows)\n' "${slice_id}" "${bin}" "${apply_args[*]}"
 
         # The child's own --apply streams directly: its transaction, its
         # rollback, its diagnostics — never captured, never swallowed.
         apply_status=0
-        "${bin}" --apply || apply_status=$?
+        "${bin}" "${apply_args[@]}" || apply_status=$?
 
         if (( apply_status != 0 )); then
-            printf 'ERROR: slice %s apply failed: %s --apply (exit status %d)\n' \
-                "${slice_id}" "${bin}" "${apply_status}" >&2
+            printf 'ERROR: slice %s apply failed: %s %s (exit status %d)\n' \
+                "${slice_id}" "${bin}" "${apply_args[*]}" "${apply_status}" >&2
             printf 'Earlier slices remain safely converged; fix the surfaced problem and re-run bootstrap-host --apply to resume at slice %s\n' \
                 "${slice_id}" >&2
             exit "${apply_status}"
@@ -441,15 +477,17 @@ run_apply() {
 
         printf '  VERIFY %s %s (post-apply)%s...\n' "${slice_id}" "${label}" "$(slice_duration_note "${slice_id}")"
 
-        run_child_captured "${bin}" --verify
+        run_child_captured "${bin}" "${verify_args[@]}"
 
         # The child's own apply reported success while its authoritative
         # contract still does not hold — the one case where a summary
         # excerpt is not enough, so the complete child report is printed.
         if (( CHILD_STATUS != 0 )); then
             printf '%s\n' "${CHILD_OUTPUT}"
-            child_failed "slice ${slice_id} post-apply verification" "${bin}" --verify
+            child_failed "slice ${slice_id} post-apply verification" "${bin}" "${verify_args[@]}"
         fi
+
+        print_child_warnings
 
         SLICE_STATUS[${slice_id}]='PASS (applied and verified)'
         printf '  PASS verified\n'
@@ -488,6 +526,15 @@ parse_args() {
                 MODE_SEEN=true
                 shift
                 ;;
+            --restart-postgresql)
+                if [[ "${RESTART_POSTGRESQL}" == true ]]; then
+                    usage >&2
+                    fail "--restart-postgresql given more than once"
+                fi
+
+                RESTART_POSTGRESQL=true
+                shift
+                ;;
             --help|-h)
                 usage
                 exit 0
@@ -502,6 +549,11 @@ parse_args() {
     if [[ "${MODE_SEEN}" != true ]]; then
         usage >&2
         fail "one of --check, --apply or --verify is required"
+    fi
+
+    if [[ "${RESTART_POSTGRESQL}" == true && "${MODE}" == check ]]; then
+        usage >&2
+        fail "--restart-postgresql goes with --apply or --verify"
     fi
 }
 

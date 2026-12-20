@@ -253,7 +253,8 @@ restores. Instead:
   application role. The live database is not read, written, locked or renamed.
 
   A dump of a database holding an extension (roaringbitmap, which Analytics
-  uses) carries `CREATE EXTENSION` and `COMMENT ON EXTENSION`, and the
+  uses, and pg_stat_statements, the statement statistics every target's
+  database carries) carries `CREATE EXTENSION` and `COMMENT ON EXTENSION`, and the
   application role may run neither: the first needs a superuser, the second
   the extension's owner. So before the staged database exists, the dump's
   table of contents is read (`pg_restore --list`) and every extension it
@@ -263,7 +264,10 @@ restores. Instead:
   superuser creates those extensions in the staged database, and the restore
   reads `--use-list` with exactly those two entries left out; everything else
   in the dump is restored as before, as the application role. A dump without
-  extensions is restored exactly as it always was. `restore-test` and
+  extensions is restored exactly as it always was. A dump taken before the
+  target's database carried pg_stat_statements restores without it, and the
+  restored database lacks it until the next Prepare Host
+  (`install-target-database --apply`) adds it. `restore-test` and
   `offsite-restore-test` restore as `postgres` already and need only the
   package.
 * **activate** — block new connections to the live database, terminate the

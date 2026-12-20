@@ -990,7 +990,7 @@ restore_superuser_statement() {
 # them in every target's database (its REQUIRED_EXTENSIONS; a test keeps the
 # two lists equal). A dump naming any other is refused before anything is
 # created: a backup is not a way to install an extension on a host.
-RESTORE_ALLOWED_EXTENSIONS=(roaringbitmap)
+RESTORE_ALLOWED_EXTENSIONS=(roaringbitmap pg_stat_statements)
 
 # restore_dump_extensions DUMP — the extensions DUMP creates, read from its
 # table of contents, space-separated into RESTORE_DUMP_EXTENSIONS. pg_dump

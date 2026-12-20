@@ -125,18 +125,47 @@ it('is dispatch-only, with no trigger that could prepare a host automatically', 
     }
 });
 
-it('gives the operator no input at all — no target, no environment, no ref', function () {
+it('gives the operator one input, whether PostgreSQL may restart — no target, no environment, no ref', function () {
     foreach (['prepare-staging-host.yml', 'prepare-production-host.yml'] as $file) {
         $workflow = phwWorkflow($file);
         $triggers = $workflow[true] ?? $workflow['on'];
 
-        expect($triggers['workflow_dispatch'] ?? null)->toBeNull(
-            "{$file} must expose no workflow_dispatch inputs");
+        // Staging and production share the PostgreSQL cluster: a restart is
+        // the operator's to allow, off unless they tick it.
+        expect(array_keys($triggers['workflow_dispatch']['inputs'] ?? []))->toBe(['restart_postgresql'], $file);
+        expect($triggers['workflow_dispatch']['inputs']['restart_postgresql'])
+            ->toMatchArray(['type' => 'boolean', 'default' => false, 'required' => false]);
 
+        // It reaches the action, and nothing else reads an input.
         $source = File::get(base_path('.github/workflows/'.$file));
-        expect($source)->not->toContain('inputs:');
-        expect($source)->not->toContain('${{ inputs.');
+        expect(substr_count($source, '${{ inputs.'))->toBe(1, $file);
+        expect(data_get(phwPrepareStep($file), 'with.restart-postgresql'))->toBe('${{ inputs.restart_postgresql }}');
     }
+});
+
+it('hands the restart consent to prepare-host --apply alone, as exactly true or false', function () {
+    $input = phwAction()['inputs']['restart-postgresql'] ?? null;
+
+    expect($input)->not->toBeNull();
+    expect($input['required'] ?? false)->toBeFalse();
+    expect($input['default'] ?? null)->toBe('false');
+
+    $executable = phwExecutable(phwActionSource());
+
+    expect($executable)
+        ->toContain('case "${RESTART_POSTGRESQL}" in')
+        ->toContain('restart-postgresql must be true or false (got: ${RESTART_POSTGRESQL})');
+    expect(substr_count($executable, 'remote_command+=(--restart-postgresql)'))->toBe(1);
+
+    // The apply carries it; the independent verification never does.
+    $verify = collect(phwAction()['runs']['steps'])->firstWhere('name', 'Verify the prepared host');
+    expect(phwExecutable((string) data_get($verify, 'run')))->not->toContain('--restart-postgresql');
+
+    $apply = collect(phwAction()['runs']['steps'])->firstWhere('name', 'Prepare the host');
+    expect(phwExecutable((string) data_get($apply, 'run')))
+        ->toContain('if [[ "${RESTART_POSTGRESQL}" == true ]]; then')
+        ->toContain('remote_command+=(--restart-postgresql)');
+    expect(data_get($apply, 'env.RESTART_POSTGRESQL'))->toBe('${{ inputs.restart-postgresql }}');
 });
 
 it('fixes the target, its GitHub Environment and its environment class in each workflow', function () {
@@ -668,12 +697,35 @@ function phwStepEnv(string $scratch, array $overrides = []): array
         'DEPLOYMENT_TARGET' => 'staging-main',
         'ENVIRONMENT' => 'staging',
         'RECOVERY_BACKUP' => '20260909-113248',
+        'RESTART_POSTGRESQL' => 'false',
         'RATEGURU_PRIVILEGED_PREFIX' => 'sudo -n',
         'RATEGURU_REMOTE_ROOT' => '/root/.rateguru-bootstrap-1-1',
         'RATEGURU_BOOTSTRAP_SSH_KEY_PATH' => $scratch.'/key',
         'RATEGURU_BOOTSTRAP_KNOWN_HOSTS_PATH' => $scratch.'/known_hosts',
     ], $overrides));
 }
+
+it('asks prepare-host for the PostgreSQL restart only when the operator ticked it', function (string $restart, bool $asked) {
+    $scratch = restoreScratchDir();
+
+    try {
+        $result = runActionStep('.github/actions/prepare-rateguru-host/action.yml', 'Prepare the host', phwStepEnv($scratch, [
+            'RECOVERY_BACKUP' => '',
+            'RESTART_POSTGRESQL' => $restart,
+        ]));
+
+        expect($result['exit'])->toBe(0, $result['output']);
+
+        $remote = File::get($scratch.'/ssh.log');
+        expect($remote)->toContain('prepare-host')->toContain('--apply')->toContain('staging-main');
+        expect(str_contains($remote, '--restart-postgresql'))->toBe($asked);
+    } finally {
+        removeScratchDir($scratch);
+    }
+})->with([
+    'ticked' => ['true', true],
+    'left off' => ['false', false],
+]);
 
 it('always prints what a failed remote preparation said and exits with its status', function () {
     $scratch = restoreScratchDir();

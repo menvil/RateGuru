@@ -2962,7 +2962,7 @@ it('keeps every scheduler in /etc/cron.d and never in a crontab', function () {
 
 const BSVC_POSTGRES_SETTINGS = '/etc/postgresql/18/main/conf.d/70-rateguru.conf';
 
-it('installs the PostgreSQL settings, parses them before PostgreSQL reloads, and restarts it once for a restart-only setting', function () {
+it('installs the PostgreSQL settings, parses them before PostgreSQL reloads, and with consent restarts it once for a restart-only setting', function () {
     $scratch = bsvcScratchDir();
 
     try {
@@ -2973,7 +2973,7 @@ it('installs the PostgreSQL settings, parses them before PostgreSQL reloads, and
         // restart, as it does for every setting only a restart applies.
         touch($scratch.'/toggles/postgres-pending');
 
-        [$exit, $output] = bsvcRun(['--apply'], $env);
+        [$exit, $output] = bsvcRun(['--apply', '--restart-postgresql'], $env);
 
         expect($exit)->toBe(0, $output);
         expect(file_get_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS))
@@ -3013,6 +3013,246 @@ it('installs the PostgreSQL settings, parses them before PostgreSQL reloads, and
     }
 });
 
+/**
+ * The committed PostgreSQL settings as name => value, quotes removed.
+ *
+ * @return array<string, string>
+ */
+function bsvcPostgresSettings(): array
+{
+    $settings = [];
+
+    foreach (file(base_path('infrastructure/config/postgresql/70-rateguru.conf'), FILE_IGNORE_NEW_LINES) as $line) {
+        if (preg_match("/^([a-z_.]+) = '?([^']*)'?$/", $line, $match) === 1) {
+            $settings[$match[1]] = $match[2];
+        }
+    }
+
+    return $settings;
+}
+
+it('preloads pg_stat_statements, bounds what it keeps, and times block reads and writes', function () {
+    $settings = bsvcPostgresSettings();
+
+    expect($settings['shared_preload_libraries'] ?? null)->toBe('pg_stat_statements');
+    expect($settings['pg_stat_statements.max'] ?? null)->toBe('5000');
+    expect($settings['pg_stat_statements.track'] ?? null)->toBe('top');
+    expect($settings['track_io_timing'] ?? null)->toBe('on');
+
+    // Each says what it is for, directly above it.
+    $source = File::get(base_path('infrastructure/config/postgresql/70-rateguru.conf'));
+
+    foreach (['shared_preload_libraries', 'pg_stat_statements.max', 'pg_stat_statements.track', 'track_io_timing'] as $name) {
+        expect($source)->toMatch('/#[^\n]*\n'.preg_quote($name, '/').' = /');
+    }
+});
+
+it('restarts PostgreSQL once when the settings first preload a library, after loading it, and never again', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        // A cluster running the settings from before they preloaded anything.
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        file_put_contents(
+            $scratch.'/fs'.BSVC_POSTGRES_SETTINGS,
+            "# the settings installed before\nshared_buffers = 1GB\nwork_mem = 32MB\n",
+        );
+
+        // Once reloaded, PostgreSQL holds shared_preload_libraries until a
+        // restart, as it does every setting only a start reads.
+        file_put_contents($scratch.'/toggles/postgres-pending', "shared_preload_libraries\n");
+
+        [$exit, $output] = bsvcRun(['--apply', '--restart-postgresql'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('service:postgresql reloading (validated settings changed)');
+        expect($output)->toContain('service:postgresql@18-main restarting — only a restart applies: shared_preload_libraries');
+        expect(substr_count(bsvcLog($scratch, 'systemctl.log'), "systemctl restart postgresql@18-main\n"))->toBe(1);
+
+        // The library is loaded once by the running server before the reload
+        // that leads to the restart: postgres -C parses the list, it does not
+        // open the library, and a start that cannot is a cluster that stays
+        // down.
+        $postgres = bsvcLog($scratch, 'postgres.log');
+        $listed = strpos($postgres, 'postgres --config-file=/etc/postgresql/18/main/postgresql.conf -C shared_preload_libraries');
+        $loaded = strpos($postgres, "psql LOAD 'pg_stat_statements';");
+        $reload = strpos($postgres, 'psql SELECT pg_reload_conf();');
+
+        expect($listed)->not->toBeFalse();
+        expect($loaded)->toBeGreaterThan($listed);
+        expect($reload)->toBeGreaterThan($loaded);
+
+        [$exit, $output] = bsvcRun(['--verify'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('PASS     config-test:postgresql — postgres -C passed, and the running cluster applies every setting it read; it preloads pg_stat_statements');
+
+        // The next run — the cluster restarted, so nothing waits for one —
+        // neither reloads nor restarts it, consent or not.
+        file_put_contents($scratch.'/log/postgres.log', '');
+
+        [$exit, $output] = bsvcRun(['--apply', '--restart-postgresql'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('postgresql settings already byte-identical and loaded — no reload needed');
+        expect($output)->not->toContain('restarting — only a restart applies');
+        expect(bsvcLog($scratch, 'postgres.log'))->not->toContain('pg_reload_conf');
+        expect(substr_count(bsvcLog($scratch, 'systemctl.log'), 'restart postgresql@18-main'))->toBe(1);
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('never reloads or restarts PostgreSQL onto a preloaded library it cannot load, and restores the previous file', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        $previous = "# the settings installed before\nwork_mem = 16MB\n";
+        file_put_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS, $previous);
+        file_put_contents($scratch.'/toggles/postgres-pending', "shared_preload_libraries\n");
+        touch($scratch.'/toggles/postgres-load-fail');
+
+        [$exit, $output] = bsvcRun(['--apply'], $env);
+
+        expect($exit)->toBe(1, $output);
+        expect($output)->toContain('PostgreSQL cannot load pg_stat_statements, which the candidate settings preload, and a restart onto them would not bring the cluster up');
+        expect($output)->toContain('rollback complete');
+        expect(file_get_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS))->toBe($previous);
+        expect(bsvcLog($scratch, 'postgres.log'))->not->toContain('pg_reload_conf');
+        expect(bsvcLog($scratch, 'systemctl.log'))->not->toContain('restart postgresql@18-main');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('reports a preloaded library PostgreSQL cannot load as a conflict', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        touch($scratch.'/toggles/postgres-load-fail');
+
+        [$exit, $output] = bsvcRun(['--verify'], $env);
+
+        expect($exit)->toBe(1, $output);
+        expect($output)->toContain('CONFLICT config-test:postgresql — PostgreSQL cannot load pg_stat_statements, which its settings preload — a restart would not bring the cluster up');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('leaves a preloaded library\'s settings to the restart that loads them, and still reports any other setting not loaded', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        // Between the reload and the restart, pg_stat_statements.* are
+        // placeholders pg_settings does not show — not loaded, and only the
+        // restart loads them.
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        file_put_contents($scratch.'/toggles/postgres-pending', "shared_preload_libraries\n");
+        file_put_contents($scratch.'/toggles/postgres-unloaded', "pg_stat_statements.max pg_stat_statements.track\n");
+
+        [$exit, $output] = bsvcRun(['--verify', '--restart-postgresql'], $env);
+
+        expect($exit)->toBe(1, $output);
+        expect($output)->toContain('DRIFT    config-test:postgresql — waiting for a restart: shared_preload_libraries');
+        expect($output)->not->toContain('not loaded yet');
+
+        // A setting of no preloaded library is a reload's, and still named.
+        file_put_contents($scratch.'/toggles/postgres-unloaded', "pg_stat_statements.max work_mem\n");
+
+        [$exit, $output] = bsvcRun(['--verify'], $env);
+
+        expect($exit)->toBe(1, $output);
+        expect($output)->toContain('DRIFT    config-test:postgresql — not loaded yet: work_mem');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('fails on a value PostgreSQL read and refused, which postgres -C and LOAD both let through', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        // pg_stat_statements.track = bogus parses, and the library loads; the
+        // server keeps its default with nothing but a WARNING in its log.
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        file_put_contents($scratch.'/toggles/postgres-rejected', "pg_stat_statements.track\n");
+
+        [$exit, $output] = bsvcRun(['--verify'], $env);
+
+        expect($exit)->toBe(1, $output);
+        expect($output)->toContain('CONFLICT config-test:postgresql — PostgreSQL refuses pg_stat_statements.track from '.BSVC_POSTGRES_SETTINGS.' and runs its default instead');
+
+        $previous = "# the settings installed before\nwork_mem = 16MB\n";
+        file_put_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS, $previous);
+
+        [$exit, $output] = bsvcRun(['--apply'], $env);
+
+        expect($exit)->toBe(1, $output);
+        expect($output)->toContain('PostgreSQL refuses pg_stat_statements.track from '.BSVC_POSTGRES_SETTINGS.' and runs its default instead');
+        expect($output)->toContain('rollback complete');
+        expect(file_get_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS))->toBe($previous);
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('never takes what PostgreSQL would restart for before it is seen reading its settings, on the way in or on rollback', function (array $consent) {
+    $scratch = bsvcScratchDir();
+
+    try {
+        // pg_reload_conf() only signals the postmaster: until pg_conf_load_time() moves, pending_restart still
+        // describes the files as they were. Held still here, as a postmaster that has not got to the signal.
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        $previous = "# the settings installed before\nwork_mem = 16MB\n";
+        file_put_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS, $previous);
+        touch($scratch.'/toggles/postgres-reload-unseen');
+
+        [$exit, $output] = bsvcRun(['--apply', ...$consent], $env);
+
+        expect($exit)->toBe(1, $output);
+        expect($output)
+            ->toContain('PostgreSQL was asked to reload its settings but was not seen reading them within 5s')
+            ->toContain('ROLLBACK WARN: PostgreSQL was asked to read the restored settings but was not seen reading them within 5s — check pending_restart')
+            ->not->toContain('rollback: postgresql reloaded with the restored settings');
+        expect(file_get_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS))->toBe($previous);
+        expect(bsvcLog($scratch, 'systemctl.log'))->not->toContain('restart postgresql@18-main');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+})->with([
+    'without consent to a restart' => [[]],
+    // Consent changes nothing: a restart is decided only from settings seen read.
+    'with consent to a restart' => [['--restart-postgresql']],
+]);
+
+it('puts the previous settings back without a restart when the run had no consent to one', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        // A failure after the reload, with a restart waiting: the rollback
+        // reloads the restored file and leaves the restart to the operator.
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        $previous = "# the settings installed before\nwork_mem = 16MB\n";
+        file_put_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS, $previous);
+        file_put_contents($scratch.'/toggles/postgres-pending', "shared_preload_libraries\n");
+        file_put_contents($scratch.'/toggles/postgres-rejected', "pg_stat_statements.track\n");
+
+        [$exit, $output] = bsvcRun(['--apply'], $env);
+
+        expect($exit)->toBe(1, $output);
+        expect(file_get_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS))->toBe($previous);
+        expect($output)
+            ->toContain('rollback: postgresql reloaded with the restored settings')
+            ->toContain('ROLLBACK WARN: PostgreSQL waits for a restart to apply the restored settings: shared_preload_libraries — run Prepare with restart_postgresql');
+        expect(bsvcLog($scratch, 'systemctl.log'))->not->toContain('restart postgresql@18-main');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
 it('never reloads or restarts PostgreSQL onto settings its parser rejects, and restores the previous file', function () {
     $scratch = bsvcScratchDir();
 
@@ -3035,27 +3275,114 @@ it('never reloads or restarts PostgreSQL onto settings its parser rejects, and r
     }
 });
 
-it('reports a setting waiting for a restart as drift, and --apply restarts PostgreSQL for it', function () {
+it('reports a setting waiting for a restart as a warning, as drift once a restart is consented to, and restarts only then', function () {
     $scratch = bsvcScratchDir();
 
     try {
         $env = bsvcFixture($scratch, ['profile' => 'compliant']);
         touch($scratch.'/toggles/postgres-pending');
 
+        // Without consent the restart is the operator's to choose: a warning,
+        // and the contract holds.
         [$exit, $output] = bsvcRun(['--verify'], $env);
 
-        expect($exit)->toBe(1, $output);
-        expect($output)->toContain('DRIFT    config-test:postgresql — waiting for a restart: shared_buffers');
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('WARN     config-test:postgresql — PostgreSQL waits for a restart to apply: shared_buffers — run Prepare with restart_postgresql');
 
         [$exit, $output] = bsvcRun(['--apply'], $env);
 
         expect($exit)->toBe(0, $output);
+        expect($output)->toContain('WARN     config-test:postgresql — PostgreSQL waits for a restart to apply: shared_buffers');
+        expect(bsvcLog($scratch, 'systemctl.log'))->not->toContain('restart postgresql@18-main');
+
+        // With it, the pending restart is drift — an orchestrator gating on
+        // --verify converges it rather than skip it — and --apply performs it.
+        [$exit, $output] = bsvcRun(['--verify', '--restart-postgresql'], $env);
+
+        expect($exit)->toBe(1, $output);
+        expect($output)->toContain('DRIFT    config-test:postgresql — waiting for a restart: shared_buffers');
+
+        [$exit, $output] = bsvcRun(['--apply', '--restart-postgresql'], $env);
+
+        expect($exit)->toBe(0, $output);
         expect(bsvcLog($scratch, 'postgres.log'))->not->toContain('pg_reload_conf');
         expect(substr_count(bsvcLog($scratch, 'systemctl.log'), "systemctl restart postgresql@18-main\n"))->toBe(1);
+
+        [$exit, $output] = bsvcRun(['--verify', '--restart-postgresql'], $env);
+
+        expect($exit)->toBe(0, $output);
     } finally {
         bsvcCleanup($scratch);
     }
 });
+
+it('never restarts PostgreSQL without consent: the first run that preloads a library installs and reloads, warns, and carries on', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        file_put_contents(
+            $scratch.'/fs'.BSVC_POSTGRES_SETTINGS,
+            "# the settings installed before\nshared_buffers = 1GB\nwork_mem = 32MB\n",
+        );
+        file_put_contents($scratch.'/toggles/postgres-pending', "shared_preload_libraries\n");
+        // Until the restart, the library's own settings are placeholders the
+        // server shows nowhere.
+        file_put_contents($scratch.'/toggles/postgres-unloaded', "pg_stat_statements.max pg_stat_statements.track\n");
+
+        [$exit, $output] = bsvcRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect(file_get_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS))
+            ->toBe(file_get_contents(base_path('infrastructure/config/postgresql/70-rateguru.conf')));
+        expect($output)
+            ->toContain('service:postgresql reloading (validated settings changed)')
+            ->toContain('WARN     config-test:postgresql — PostgreSQL waits for a restart to apply: shared_preload_libraries — run Prepare with restart_postgresql')
+            ->toContain('HOST SERVICES CONTRACT: SATISFIED')
+            ->not->toContain('restarting — only a restart applies');
+        expect(bsvcLog($scratch, 'systemctl.log'))->not->toContain('restart postgresql@18-main');
+
+        // A later run reloads nothing for the placeholders — a reload would
+        // never load them — and still restarts nothing.
+        file_put_contents($scratch.'/log/postgres.log', '');
+
+        [$exit, $output] = bsvcRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('postgresql settings already byte-identical and loaded — no reload needed');
+        expect(bsvcLog($scratch, 'postgres.log'))->not->toContain('pg_reload_conf');
+        expect(bsvcLog($scratch, 'systemctl.log'))->not->toContain('restart postgresql@18-main');
+
+        [$exit, $output] = bsvcRun(['--verify'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)
+            ->toContain('WARN     config-test:postgresql — PostgreSQL waits for a restart to apply: shared_preload_libraries')
+            ->not->toContain('not loaded yet');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('takes --restart-postgresql for the host run\'s apply and verify alone', function (array $arguments, string $reported) {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+
+        [$exit, $output] = bsvcRun($arguments, $env);
+
+        expect($exit)->toBe(1, $output);
+        expect($output)->toContain($reported);
+        expect(bsvcLog($scratch, 'systemctl.log'))->not->toContain('restart');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+})->with([
+    'with --check' => [['--check', '--restart-postgresql'], '--restart-postgresql goes with --apply or --verify'],
+    'with --target' => [['--apply', '--target', 'staging-main', '--restart-postgresql'], '--restart-postgresql belongs to the host run'],
+    'twice' => [['--apply', '--restart-postgresql', '--restart-postgresql'], '--restart-postgresql given more than once'],
+]);
 
 it('reloads PostgreSQL for settings the unchanged file holds but the running cluster has not loaded', function () {
     $scratch = bsvcScratchDir();
@@ -3094,7 +3421,7 @@ it('starts the stopped cluster again on rollback, even while the postgresql umbr
         touch($scratch.'/toggles/postgres-pending');
         touch($scratch.'/toggles/postgresql@18-main-restart-fail');
 
-        [$exit, $output] = bsvcRun(['--apply'], $env);
+        [$exit, $output] = bsvcRun(['--apply', '--restart-postgresql'], $env);
 
         expect($exit)->toBe(1, $output);
         expect($output)->toContain('systemctl restart postgresql@18-main failed');
@@ -3123,10 +3450,21 @@ it('refuses PostgreSQL settings a later file overrides, naming the way out', fun
         expect($exit)->toBe(1, $output);
         expect($output)->toContain('CONFLICT config-test:postgresql — a later file overrides work_mem (postgresql.auto.conf, written by ALTER SYSTEM)');
 
-        [$exit, $output] = bsvcRun(['--apply'], $env);
+        // Refused before PostgreSQL reloads or restarts — pg_file_settings
+        // reads the files on disk — so even a run that may restart, with a
+        // changed file and a restart waiting, does neither, and its rollback
+        // has nothing to put back onto the server.
+        file_put_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS, "# the settings installed before\nwork_mem = 16MB\n");
+        touch($scratch.'/toggles/postgres-pending');
+
+        [$exit, $output] = bsvcRun(['--apply', '--restart-postgresql'], $env);
 
         expect($exit)->toBe(1, $output);
-        expect($output)->toContain('PostgreSQL runs work_mem from a later file, not from '.BSVC_POSTGRES_SETTINGS.' — ALTER SYSTEM RESET each of them as postgres');
+        expect($output)->toContain('PostgreSQL would run work_mem from a later file, not from '.BSVC_POSTGRES_SETTINGS.' — ALTER SYSTEM RESET each of them as postgres');
+        expect($output)->toContain('PostgreSQL was neither reloaded nor restarted');
+        expect(bsvcLog($scratch, 'postgres.log'))->not->toContain('pg_reload_conf');
+        expect(bsvcLog($scratch, 'systemctl.log'))->not->toContain('restart postgresql@18-main');
+        expect(file_get_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS))->toBe("# the settings installed before\nwork_mem = 16MB\n");
     } finally {
         bsvcCleanup($scratch);
     }

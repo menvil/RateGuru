@@ -43,8 +43,12 @@ upgrade procedures.
 
 ## PostgreSQL extensions
 
-PostgreSQL deployments carry one extension, **roaringbitmap**
-(`pg_roaringbitmap`, from PGDG): Growth → Analytics keeps each day's people as a
+PostgreSQL deployments carry two extensions: **roaringbitmap**, which the
+application uses, and **pg_stat_statements**, which the operator reads.
+
+### roaringbitmap
+
+**roaringbitmap** (`pg_roaringbitmap`, from PGDG): Growth → Analytics keeps each day's people as a
 roaring bitmap, so a period's unique people are a union of days rather than a
 sort of every visit — and each game's people of a day the same way, so a
 game's visitors and players are a union of days rather than a grouping of
@@ -77,6 +81,72 @@ creates or needs it.
   lacking it: run the suite once with `--recreate-databases`, or create the
   extension in each. `brew upgrade postgresql@18` removes the built files;
   build it again after one.
+
+### pg_stat_statements
+
+**pg_stat_statements** (a contrib module of the `postgresql-18` package
+itself) keeps statistics of every statement the cluster runs, normalised so
+that one query shape is one row: how often it runs, the time it takes in all
+and at most, the rows it returns, and the blocks it found in the cache or had
+to read — with `track_io_timing` on, how long those reads took. It is there
+so that index and query decisions rest on the production traffic: a
+composite index proposed from synthetic data (`comments(parent_id,
+created_at)`, `notifications(type, notifiable_type, id)`) is added once the
+statements it would serve are shown to cost something. The application
+neither reads nor needs it; SQLite, MariaDB and CI run without it.
+
+- **Hosts.** The cluster's settings (`infrastructure/config/postgresql/70-rateguru.conf`)
+  preload the library (`shared_preload_libraries`), keep up to 5000 distinct
+  statements (`pg_stat_statements.max`), count the statements the application
+  sends rather than the ones inside functions (`pg_stat_statements.track =
+  top`), and time block reads and writes (`track_io_timing`).
+  `install-target-database` creates the extension in each target's database as
+  the `postgres` superuser, as it does roaringbitmap, and its verification
+  reads the statistics as the application role. Restores create it the same
+  way roaringbitmap is created.
+- **A restart, only when asked for.** Only a server start loads a preloaded
+  library, and a restart of the PostgreSQL cluster cuts the connections of
+  both staging and production, which share it, for a few seconds. So Prepare
+  Host never restarts it unless the operator ticks its `restart_postgresql`
+  input; without it, the settings file is installed and reloaded, and the run
+  reports `PostgreSQL waits for a restart to apply: shared_preload_libraries`
+  as a WARN and carries on. The extension is still created in each target's
+  database — `CREATE EXTENSION` does not need the library loaded — and the
+  statistics check, which cannot read the statistics until the restart, is a
+  WARN too, so preparation finishes. It is a WARN only while the value the
+  restart waits with names `pg_stat_statements`; when the settings do not
+  preload it, or a pending restart would preload some other library alone,
+  unreadable statistics fail the check. The first run with
+  `restart_postgresql` **restarts the PostgreSQL cluster** once — choose a
+  quiet moment — and later runs find nothing waiting and restart nothing
+  (`infrastructure/runbooks/bootstrap-services.md`). Each Prepare installs
+  the settings and `restore-common` of the branch it runs from — host-wide.
+  While the statement statistics are on develop and not yet on main, a Prepare from main (the
+  production workflow) puts main's settings back, which preload nothing, and
+  main's `restore-common`, which refuses a dump carrying `pg_stat_statements`;
+  and main's tooling restarts the cluster for any pending restart without
+  asking. So the release should follow soon, and **no production Prepare
+  should run in between**.
+- **Reading it.** As the application role, in the target's database:
+
+  ```sql
+  SELECT calls, round(total_exec_time) AS total_ms, round(mean_exec_time::numeric, 2) AS mean_ms,
+         rows, shared_blks_hit, shared_blks_read, round(shared_blk_read_time) AS read_ms,
+         query
+  FROM pg_stat_statements
+  WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+  ORDER BY total_exec_time DESC
+  LIMIT 20;
+  ```
+
+  The role sees the text of its own statements; another role's show as
+  `<insufficient privilege>`. **The statistics are the cluster's, not the
+  database's**: staging's application role sees production's rows too — how
+  often each statement ran, its timings and row counts, its database — just
+  not their text, and the same the other way round. Filter by `dbid`, as
+  above. The statistics survive a clean restart
+  (`pg_stat_statements.save`, on by default), and `pg_stat_statements_reset()`
+  is the superuser's alone.
 
 ## Development and tests
 
