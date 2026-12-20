@@ -224,13 +224,14 @@
             onPage(key) {
                 return this.pageOf(key) === this.current
             },
-            // A page chosen in the footer: its rows from the top, focus left on what was pressed.
+            // A page chosen in the footer: its rows from the top, focus left on what was pressed. The top is
+            // below the sticky top bar, which the grid's scroll-margin-top keeps it clear of.
             goToPage(page) {
                 this.page = Math.min(Math.max(1, Number(page) || 1), this.pages)
                 this.$nextTick(() => {
                     const grid = this.$refs.grid
 
-                    grid && grid.getBoundingClientRect().top < 0 && grid.scrollIntoView({ block: 'start' })
+                    grid && grid.getBoundingClientRect().top < (Number.parseFloat(getComputedStyle(grid).scrollMarginTop) || 0) && grid.scrollIntoView({ block: 'start' })
                 })
             },
             // The page a line is on, shown, for focus to go on to it there.

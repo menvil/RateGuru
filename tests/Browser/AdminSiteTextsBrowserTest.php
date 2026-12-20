@@ -600,7 +600,9 @@ it('draws one page of rows from every line, the next one from the footer, asking
     expect(siteTextsScreen($page)['rows'])->toBe(array_slice($keys, $size, $size))
         ->and($page->script("document.querySelector('.rg-admin-pagination [aria-current=\"page\"]').textContent.trim()"))->toBe('2')
         ->and($page->script('document.activeElement?.getAttribute("aria-label")'))->toBe('Next page')
-        ->and($page->script('window.rgRequests'))->toBe(0);
+        ->and($page->script('window.rgRequests'))->toBe(0)
+        // Its rows from the top, just below the sticky top bar rather than under it.
+        ->and($page->script("Math.round(document.querySelector('[role=\"table\"]').getBoundingClientRect().top) - Math.round(document.querySelector('.rg-admin-shell-topbar').getBoundingClientRect().bottom)"))->toBe(0);
 
     $page->assertNoJavaScriptErrors();
 });
