@@ -7,11 +7,13 @@ use App\Models\User;
 use App\Notifications\PostCommentedNotification;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Settings\ProjectSettingsManager;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route as RouteFacade;
+use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
 
@@ -64,6 +66,23 @@ function cacheRoutesAsProductionDoes(): void
     }
 
     $router->setCompiledRoutes($routes->compile());
+}
+
+/**
+ * A request sent with its REQUEST_URI exactly as written, as the web server
+ * hands it over: Symfony's Request::create() refuses some of what a client can
+ * send — a backslash — before the application would ever see it.
+ */
+function sentAsTheServerHandsItOver(string $uri): TestResponse
+{
+    $request = Request::create(rtrim((string) config('app.url'), '/').'/');
+    $request->server->set('REQUEST_URI', $uri);
+    $request->server->set('QUERY_STRING', (string) parse_url($uri, PHP_URL_QUERY));
+    $kernel = app(HttpKernel::class);
+    $response = $kernel->handle($request);
+    $kernel->terminate($request, $response);
+
+    return TestResponse::fromBaseResponse($response);
 }
 
 // The switch ----------------------------------------------------------------------------------------------------------
@@ -195,6 +214,41 @@ it('sends a language the project does not offer to the plain address for now, an
     $this->get("/{$this->withheld}/about?x=1")->assertStatus(302)->assertRedirect('/about?x=1');
     $this->get('/xx/about')->assertNotFound();
 });
+
+it('keeps a redirect away from a prefix on the site\'s own host, whatever follows the prefix', function (string $address) {
+    $redirects = function (string $address, int $status): void {
+        $response = sentAsTheServerHandsItOver($address)->assertStatus($status);
+        $location = (string) $response->headers->get('Location');
+
+        expect(parse_url($location, PHP_URL_HOST))->toBe(parse_url((string) config('app.url'), PHP_URL_HOST))
+            ->and($location)->toStartWith(rtrim((string) config('app.url'), '/').'/');
+    };
+
+    // The default language's prefix, for good.
+    $redirects('/en'.$address, 301);
+    // A language the project does not offer, for now.
+    $redirects("/{$this->withheld}".$address, 302);
+
+    // An edition's: no page there, and nowhere else either.
+    sentAsTheServerHandsItOver("/{$this->edition}".$address)->assertNotFound();
+
+    // Every prefix while the switch is off.
+    allowLanguageEditions(false);
+    $redirects("/{$this->edition}".$address, 302);
+})->with([
+    'a second slash' => ['//evil.com'],
+    'a second slash with a query' => ['//evil.com?a=b'],
+    'encoded slashes' => ['/%2F%2Fevil'],
+    'a backslash' => ['/\\evil.com'],
+    'an address' => ['/https://evil.com'],
+]);
+
+it('takes no code written otherwise for a prefix', function (string $address) {
+    $this->get($address)->assertNotFound();
+})->with([
+    'in capitals' => fn () => '/'.strtoupper(twoTranslatedLocales()[0]).'/about',
+    'with a region' => fn () => '/'.twoTranslatedLocales()[0].'-AT/about',
+]);
 
 it('sends nobody anywhere by their language: an edition answers whoever asks', function () {
     $this->actingAs(User::factory()->create(['locale' => $this->saved]))->withHeaders(acceptLanguage($this->chosen))

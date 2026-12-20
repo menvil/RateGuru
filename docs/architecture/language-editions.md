@@ -132,3 +132,7 @@ absolute.
 
 Canonical and hreflang links per edition, a sitemap per language, an edition's own feed ranking, and mail and push
 links that lead into an edition. Until then every one of them names the plain address.
+
+Nor can analytics tell editions apart yet: a visit's landing path is recorded without its prefix
+(`CaptureTrafficArrival`), and a sign-up from an edition's page counts as made elsewhere (`SignupPlace` finds no page at
+a prefixed path).
