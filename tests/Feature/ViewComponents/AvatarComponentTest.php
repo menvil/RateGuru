@@ -56,7 +56,8 @@ it('asks for the size it is drawn at, holds its box before it loads, and loads l
     $html = Blade::render('<x-ui.avatar :size="$size" src="/a.jpg" srcset="/a-64.jpg 64w, /a-256.jpg 256w" avif-srcset="/a-64.avif 64w, /a-256.avif 256w" name="Ivan" />', ['size' => $size]);
 
     expect($html)
-        ->toContain("sizes=\"{$pixels}px\"")
+        // On the img itself: the AVIF source carries the same sizes, and an img without them falls back to the screen's width.
+        ->toMatch('/<img\b[^>]*\bsizes="'.$pixels.'px"/')
         ->toContain("width=\"{$pixels}\"")
         ->toContain("height=\"{$pixels}\"")
         ->toContain('loading="lazy"')
