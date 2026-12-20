@@ -157,6 +157,7 @@ use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
 use App\Support\Auth\GoogleIdTokenVerifier;
+use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
 use App\Support\Engagement\Conditions\EngagementCondition;
@@ -8603,6 +8604,12 @@ function googleIdToken(string $nonce, array $claims = [], string $kid = 'test-ke
     ], fn (mixed $value): bool => $value !== null);
 
     return JWT::encode($claims, googleSigningKey($kid)['private'], 'RS256', $kid);
+}
+
+/** The nonce the session gave its pages, as the page hands it to Google's sign-in button. */
+function oneTapNonce(): string
+{
+    return app(GoogleSignInButton::class)->nonce(session()->driver());
 }
 
 /** Google's published signing keys, answered by the faked HTTP client: the test key, or those named. */

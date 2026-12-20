@@ -54,7 +54,11 @@ reads `/de/…` in Russian, and the page is still the German edition — its lin
 choice — a newcomer, a crawler — reads an edition entirely in its language, whatever their browser asks for. Entering
 through `/de/` writes nothing: not the account, not the session, not the cookie. The language is never inferred from
 the visitor's country or IP address. An account created on an edition's page takes the language its owner was reading,
-as an account created anywhere does.
+as an account created anywhere does — through Google or Facebook too: the provider's callback is a plain address, so the
+edition and the language being read are kept in the session as the visitor leaves for the provider
+(`App\Support\Auth\ProviderRoundTripLanguage`) and used only for the way back and for an account the callback creates.
+They are not a choice of language: `SetLocale` never reads them, and a visitor who comes back without signing up has
+saved nothing.
 
 ## The language switcher
 
@@ -85,7 +89,9 @@ What is made for someone else names the plain address, whichever edition the pag
 A route takes a prefix when its group says so (`LanguagePrefix::ROUTE_ACTION`, in `routes/web.php` and
 `routes/auth.php`): the pages a visitor reads and the forms on them — the feed, a post, a profile, medals and
 leaderboards, a game and its results, the static pages and the contact form, the notification settings, the account
-pages, and signing in, signing up, resetting and confirming a password, logging out.
+pages, and signing in, signing up, resetting and confirming a password, logging out — with a provider too, up to the
+provider: starting its round trip, Google's sign-in button, and connecting, disconnecting or confirming with one from the
+profile. Their way back leads into the edition they started from.
 
 Never prefixed, and not found at a prefix:
 
@@ -95,8 +101,7 @@ Never prefixed, and not found at a prefix:
 - the language switch, what a page's script reports (visit signals, pushes and their receipts, installing the app,
   the member's time zone, the cookie choice);
 - a share on its way to a provider;
-- signing in with a provider and its callback, Google's sign-in button, a connected account, a provider's half of a
-  password confirmation, and the signed confirmation link a mail carries.
+- a provider's callback, the address registered with it, and the signed confirmation link a mail carries.
 
 A new route takes no prefix until it is put in such a group.
 

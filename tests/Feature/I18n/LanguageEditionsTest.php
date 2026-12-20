@@ -2,6 +2,7 @@
 
 use App\Models\Comment;
 use App\Models\Post;
+use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Notifications\PostCommentedNotification;
 use App\Support\Locale\LanguagePrefix;
@@ -9,7 +10,9 @@ use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route as RouteFacade;
+use Laravel\Socialite\Facades\Socialite;
 use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
 
 /**
@@ -281,6 +284,70 @@ it('leaves the route being served as it was bound when it tells whether a path t
         ->and($route->parameter('username'))->toBe('alice');
 })->with(['routes as written' => false, 'routes cached' => true]);
 
+// Signing in with a provider -------------------------------------------------------------------------------------------
+
+it('makes the account a newcomer signs up for through a provider from an edition in its language, and leads back into it', function () {
+    Socialite::fake('google', fakeSocialiteUser(['email' => 'newcomer@example.com']));
+
+    $this->get("/{$this->edition}/login")->assertOk()->assertSee(url("/{$this->edition}/auth/google"), false);
+    $this->withHeaders(acceptLanguage($this->saved))->get("/{$this->edition}/auth/google")->assertRedirect()->assertCookieMissing('locale');
+
+    expect(session('locale'))->toBeNull();
+
+    $this->withHeaders(acceptLanguage($this->saved))->get(socialCallbackUrl('google'))
+        ->assertRedirect(url("/{$this->edition}/dashboard"))
+        ->assertCookieMissing('locale');
+
+    expect(User::query()->where('email', 'newcomer@example.com')->sole()->locale)->toBe($this->edition)
+        ->and(session('locale'))->toBeNull();
+});
+
+it('makes the account in the language a guest chose earlier when they sign up through a provider from an edition', function () {
+    Socialite::fake('google', fakeSocialiteUser(['email' => 'chooser@example.com']));
+
+    $this->withCookie('locale', $this->saved)->get("/{$this->edition}/auth/google")->assertRedirect();
+    $this->withCookie('locale', $this->saved)->get(socialCallbackUrl('google'))->assertRedirect(url("/{$this->edition}/dashboard"));
+
+    expect(User::query()->where('email', 'chooser@example.com')->sole()->locale)->toBe($this->saved);
+});
+
+it('saves nothing for a visitor who leaves an edition for a provider and comes back without signing up', function () {
+    $this->withHeaders(noBrowserLanguage())->get("/{$this->edition}/auth/google")->assertRedirect();
+
+    $this->withHeaders(acceptLanguage($this->chosen))->get('/about')->assertOk();
+
+    expect(app()->getLocale())->toBe($this->chosen)
+        ->and(session('locale'))->toBeNull();
+});
+
+it('makes the account Google\'s own button signs up for on an edition in its language, and stays in the edition', function () {
+    Cache::flush();
+    fakeGoogleSigningKeys();
+    $settings = ProjectSettings::query()->findOrFail(1);
+    $settings->forceFill(['feature_flags' => [...$settings->feature_flags, 'google_one_tap' => true]])->save();
+    app(ProjectSettingsManager::class)->flush();
+
+    $this->withHeaders(acceptLanguage($this->saved))->post("/{$this->edition}/auth/google/one-tap", ['credential' => googleIdToken(oneTapNonce())])
+        ->assertRedirect(url("/{$this->edition}/dashboard"));
+
+    expect(User::query()->where('email', 'tapper@gmail.com')->sole()->locale)->toBe($this->edition)
+        ->and(session('locale'))->toBeNull();
+});
+
+it('lands a member who connects or disconnects a provider on an edition\'s profile back on it', function () {
+    Socialite::fake('google', fakeSocialiteUser(['id' => 'subject-9', 'email' => 'member@example.com']));
+    $member = User::factory()->create(['email' => 'member@example.com', 'locale' => $this->saved]);
+    $card = url("/{$this->edition}/profile").'#connected-accounts';
+
+    $this->actingAs($member)->withSession(recentlyConfirmedSession())
+        ->post("/{$this->edition}/profile/connected-accounts/google")->assertRedirect();
+    $this->get(socialCallbackUrl('google'))->assertRedirect($card);
+
+    $this->delete("/{$this->edition}/profile/connected-accounts/google")->assertRedirect($card);
+
+    expect($member->fresh()->locale)->toBe($this->saved);
+});
+
 it('starts a test\'s next request plain: an edition ends with its response', function () {
     $this->get("/{$this->edition}/about")->assertOk();
 
@@ -375,9 +442,7 @@ it('finds no machine endpoint, admin page, asset, robots.txt or sitemap at a pre
     'a push receipt' => ['POST', '/push/receipts/1/shown'],
     'a push opened' => ['GET', '/push/open/1'],
     'the app\'s hand-over' => ['POST', '/app/handover'],
-    'a provider\'s sign-in' => ['GET', '/auth/google'],
     'a provider\'s callback' => ['GET', '/auth/google/callback'],
-    'Google\'s sign-in button' => ['POST', '/auth/google/one-tap'],
     'a mail\'s confirmation link' => ['GET', '/verify-email/1/hash'],
     'the cookie choice' => ['POST', '/cookies/measurement'],
 ]);
@@ -403,9 +468,11 @@ it('gives a prefix only to the pages a visitor reads and the forms on them', fun
         ->filter(fn (Route $route): bool => app(LanguagePrefix::class)->takes($route));
     $names = $taking->map(fn (Route $route): ?string => $route->getName())->filter()->values()->all();
 
-    expect($names)->toContain('feed', 'posts.show', 'profile.show', 'pages.about', 'pages.contact.submit', 'login', 'register', 'games.play', 'profile.edit', 'push.settings', 'logout');
+    expect($names)->toContain('feed', 'posts.show', 'profile.show', 'pages.about', 'pages.contact.submit', 'login', 'register', 'games.play', 'profile.edit', 'push.settings', 'logout')
+        // What starts a provider's round trip, or signs in through Google's button, from a page: its way back leads into the edition.
+        ->toContain('auth.social.redirect', 'auth.google.one-tap', 'profile.connected-accounts.store', 'profile.connected-accounts.destroy', 'password.confirm.provider');
 
-    $machine = '/^(filament\.|livewire\.|storage\.|locale\.|traffic\.|app\.|auth\.social\.|auth\.google\.|sitemap|robots|site-manifest|dev\.|moderation\.|profile\.connected-accounts\.|account\.timezone|verification\.verify|password\.confirm\.provider|pages\.cookies\.measurement|games\.preview)|share$|^push\.(?!settings$)/';
+    $machine = '/^(filament\.|livewire\.|storage\.|locale\.|traffic\.|app\.|auth\.social\.callback|sitemap|robots|site-manifest|dev\.|moderation\.|account\.timezone|verification\.verify|pages\.cookies\.measurement|games\.preview)|share$|^push\.(?!settings$)/';
 
     foreach ($names as $name) {
         expect(preg_match($machine, $name))->toBe(0, "{$name} takes a prefix");

@@ -17,8 +17,9 @@ use App\Support\Locale\LanguagePrefix;
 use Illuminate\Support\Facades\Route;
 
 // The sign-in pages and their forms take a language prefix like the pages they
-// are opened from (routes/web.php); the provider round trip and the signed link
-// a mail carries do not.
+// are opened from (routes/web.php), and so does the start of a provider's round
+// trip, which remembers the edition for the way back (ProviderRoundTripLanguage);
+// the provider's callback and the signed link a mail carries do not.
 $languagePrefix = [LanguagePrefix::ROUTE_ACTION => true];
 
 Route::group($languagePrefix, function (): void {
@@ -72,21 +73,25 @@ Route::group($languagePrefix, function (): void {
 // The closed provider list is enforced twice — here, so an unknown provider
 // never reaches a controller, and again by the enum binding in the
 // controller signature.
-Route::get('auth/{provider}', [SocialAuthController::class, 'redirect'])
-    ->whereIn('provider', SocialProvider::values())
-    ->name('auth.social.redirect');
+Route::group($languagePrefix, function (): void {
+    // Started from a page, so its way back leads into the page's edition.
+    Route::get('auth/{provider}', [SocialAuthController::class, 'redirect'])
+        ->whereIn('provider', SocialProvider::values())
+        ->name('auth.social.redirect');
 
+    // Google's own sign-in button hands the page an ID token; the page posts it
+    // here (GoogleSignInButton). Outside the `guest` group for the same reason as
+    // the callback, and refusing a signed-in session itself.
+    Route::post('auth/google/one-tap', [SocialAuthController::class, 'oneTap'])
+        ->middleware('throttle:20,1')
+        ->name('auth.google.one-tap');
+});
+
+// The provider sends the person back to this address, as registered with it: plain, whichever edition they left from.
 Route::get('auth/{provider}/callback', [SocialAuthController::class, 'callback'])
     ->whereIn('provider', SocialProvider::values())
     ->middleware('throttle:20,1')
     ->name('auth.social.callback');
-
-// Google's own sign-in button hands the page an ID token; the page posts it
-// here (GoogleSignInButton). Outside the `guest` group for the same reason as
-// the callback, and refusing a signed-in session itself.
-Route::post('auth/google/one-tap', [SocialAuthController::class, 'oneTap'])
-    ->middleware('throttle:20,1')
-    ->name('auth.google.one-tap');
 
 Route::middleware('auth')->group(function () use ($languagePrefix) {
     // The signed link a mail carries: its signature names the plain address.
@@ -94,14 +99,14 @@ Route::middleware('auth')->group(function () use ($languagePrefix) {
         ->middleware(['signed', 'throttle:6,1,verification-link'])
         ->name('verification.verify');
 
-    // The same confirmation for an account without a password: a sign-in
-    // with a provider connected to it, finished by the provider callback.
-    Route::post('confirm-password/{provider}', [ConfirmablePasswordController::class, 'provider'])
-        ->whereIn('provider', SocialProvider::values())
-        ->middleware('throttle:6,1,password-confirm-provider')
-        ->name('password.confirm.provider');
-
     Route::group($languagePrefix, function (): void {
+        // The same confirmation for an account without a password: a sign-in
+        // with a provider connected to it, finished by the provider callback.
+        Route::post('confirm-password/{provider}', [ConfirmablePasswordController::class, 'provider'])
+            ->whereIn('provider', SocialProvider::values())
+            ->middleware('throttle:6,1,password-confirm-provider')
+            ->name('password.confirm.provider');
+
         Route::get('verify-email', EmailVerificationPromptController::class)
             ->name('verification.notice');
 

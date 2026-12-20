@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Support\Auth\AuthSurfaceContext;
 use App\Support\Auth\GoogleIdTokenVerifier;
 use App\Support\Auth\GoogleSignInButton;
+use App\Support\Auth\ProviderRoundTripLanguage;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\SocialIdentityNormalizer;
 use App\Support\Auth\SocialLinkContext;
@@ -60,6 +61,7 @@ class SocialAuthController extends Controller
         }
 
         $surface->remember($request->session());
+        ProviderRoundTripLanguage::remember($request->session());
 
         try {
             $steps->socialStarted($visitors->browserHash(), $provider->value, CarbonImmutable::now());
@@ -89,6 +91,9 @@ class SocialAuthController extends Controller
         $session = $request->session();
         $surface = AuthSurfaceContext::pull($session);
         app(SignupOrigin::class)->remember($surface);
+        // The callback is a plain address: the edition the round trip left from is where every way back leads.
+        $roundTrip = ProviderRoundTripLanguage::pull($session);
+        $roundTrip->resumeEdition();
         $user = $request->user();
         $user = $user instanceof User ? $user : null;
 
@@ -143,7 +148,7 @@ class SocialAuthController extends Controller
             return $surface->redirectAfterSocialFailure($exception->userMessage());
         }
 
-        return $this->signIn($identity, $provider, $surface, $session, $resolveSocialLogin, $completePendingSocialLink);
+        return $this->signIn($identity, $provider, $surface, $session, $resolveSocialLogin, $completePendingSocialLink, $roundTrip->reading());
     }
 
     /**
@@ -203,7 +208,9 @@ class SocialAuthController extends Controller
     /**
      * An identity a provider vouched for, signed in: the account it names,
      * made or found — or parked until the person proves the account its
-     * email belongs to is theirs — and the page they go to next.
+     * email belongs to is theirs — and the page they go to next. An account
+     * made here takes $language, the one its owner was reading as they set
+     * out, when the request does not know it itself.
      */
     private function signIn(
         SocialIdentity $identity,
@@ -212,9 +219,10 @@ class SocialAuthController extends Controller
         Session $session,
         ResolveSocialLoginAction $resolveSocialLogin,
         CompletePendingSocialLinkAction $completePendingSocialLink,
+        ?string $language = null,
     ): RedirectResponse {
         try {
-            $result = $resolveSocialLogin->execute($identity, null, $session);
+            $result = $resolveSocialLogin->execute($identity, null, $session, $language);
         } catch (SocialAuthenticationException $exception) {
             return $surface->redirectAfterSocialFailure($exception->userMessage());
         }

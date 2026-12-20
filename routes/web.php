@@ -221,16 +221,17 @@ Route::middleware('auth')->group(function () use ($languagePrefix) {
         Route::patch('/profile', [ProfileController::class, 'update'])->middleware('throttle:6,1,profile-update')->name('profile.update');
         // Limited, as it checks the password, or the address of an account without one.
         Route::delete('/profile', [ProfileController::class, 'destroy'])->middleware('throttle:6,1,profile-destroy')->name('profile.destroy');
-    });
 
-    Route::post('/profile/connected-accounts/{provider}', [ConnectedAccountController::class, 'store'])
-        ->whereIn('provider', SocialProvider::values())
-        ->middleware('throttle:10,1')
-        ->name('profile.connected-accounts.store');
-    Route::delete('/profile/connected-accounts/{provider}', [ConnectedAccountController::class, 'destroy'])
-        ->whereIn('provider', SocialProvider::values())
-        ->middleware('throttle:10,1')
-        ->name('profile.connected-accounts.destroy');
+        // The Connected accounts card's buttons: back on the card, in the edition it was drawn in, however the round trip went.
+        Route::post('/profile/connected-accounts/{provider}', [ConnectedAccountController::class, 'store'])
+            ->whereIn('provider', SocialProvider::values())
+            ->middleware('throttle:10,1')
+            ->name('profile.connected-accounts.store');
+        Route::delete('/profile/connected-accounts/{provider}', [ConnectedAccountController::class, 'destroy'])
+            ->whereIn('provider', SocialProvider::values())
+            ->middleware('throttle:10,1')
+            ->name('profile.connected-accounts.destroy');
+    });
 
     // The member's time zone, sent by the page when their browser's differs from the one kept (resources/js/timezone.js).
     Route::post('/account/timezone', MemberTimezoneController::class)->middleware('throttle:10,1,account-timezone')->name('account.timezone');

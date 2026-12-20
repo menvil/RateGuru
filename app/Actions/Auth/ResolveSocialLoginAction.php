@@ -39,15 +39,16 @@ final class ResolveSocialLoginAction
 
     /**
      * @param  User|null  $actor  the account that started connecting this provider, if any
+     * @param  string|null  $language  the language an account made for a new identity takes; the request's when null
      *
      * @throws SocialAuthenticationException for every controlled refusal
      */
-    public function execute(SocialIdentity $identity, ?User $actor, Session $session): SocialLoginResult
+    public function execute(SocialIdentity $identity, ?User $actor, Session $session, ?string $language = null): SocialLoginResult
     {
         for ($attempt = 1; ; $attempt++) {
             try {
                 return $actor === null
-                    ? $this->resolveForGuest($identity, $session)
+                    ? $this->resolveForGuest($identity, $session, $language)
                     : $this->resolveForAuthenticated($identity, $actor);
             } catch (UniqueConstraintViolationException $exception) {
                 if ($attempt >= self::MAX_RESOLUTION_ATTEMPTS) {
@@ -57,7 +58,7 @@ final class ResolveSocialLoginAction
         }
     }
 
-    private function resolveForGuest(SocialIdentity $identity, Session $session): SocialLoginResult
+    private function resolveForGuest(SocialIdentity $identity, Session $session, ?string $language): SocialLoginResult
     {
         $account = $this->findAccount($identity);
 
@@ -113,7 +114,7 @@ final class ResolveSocialLoginAction
             return SocialLoginResult::pendingLink();
         }
 
-        $user = $this->registerSocialUser->execute($identity);
+        $user = $this->registerSocialUser->execute($identity, $language);
 
         Auth::login($user);
 
