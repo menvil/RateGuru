@@ -884,15 +884,25 @@ variants"). A `srcset` never lists one width twice: variants of
 a small upload that all keep its size are one candidate. `sizes` is the width
 the picture is drawn at in that context — measured off the rendered pages,
 switching at Tailwind's own `sm`/`lg` breakpoints (`min-width` in rem), never
-less than the box, since the picture is drawn `w-auto` at its slot's width —
+less than the box, so the browser never fetches a copy smaller than the
+picture is drawn —
 capped at the widest file offered and at the width the context's height cap
-(`max-h-[75vh]`, the drawer's `70vh`) leaves a photo of its shape. The post's
+(`max-h-[75vh]`, the drawer's `70vh`) leaves a photo of its shape. The picture
+fills a box of its own (`post-image.blade.php`), drawn before it loads from the
+variant's width and height: an `aspect-ratio` of the picture's shape, as wide
+as the room up to the widest copy the `srcset` offers and the width the height
+cap leaves it; a video is boxed the same way, up to its own width. Only a
+picture whose size is not known has no box, and is sized by the picture itself
+once it loads. The post's
 panel has two contexts: `drawer` beside the feed and `overlay` over a page (a
 profile, the saved posts, or the feed in overlay mode), which is wider;
 `ResponsiveMediaBrowserTest` compares each slot with the drawn width. Avatars
-always prefer `avatar_128`/`avatar_256`, with `sizes` always `null` (both
-candidate widths are small enough that a default `100vw` selection never
-needs a hint). Whenever an expected variant hasn't been generated yet (e.g. an
+always prefer `avatar_128`/`avatar_256`; `x-ui.avatar` sets `sizes` to the
+size it draws the avatar at (`24px` to `64px`), on the `<img>` and its AVIF
+`<source>` alike, so the browser picks the copy for that size rather than for
+a `100vw` default, which would always fetch the largest (`AvatarUrlResolver`
+itself returns `sizes` as `null`: only the call site knows the size). Whenever
+an expected variant hasn't been generated yet (e.g. an
 older or in-flight asset), presentation falls back to the master image
 gracefully — never a broken `<img>`. `width`/`height` on the rendered `<img>`
 always match whichever source was actually chosen, not always the master's.
