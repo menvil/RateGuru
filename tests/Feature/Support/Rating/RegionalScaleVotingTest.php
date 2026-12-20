@@ -5,13 +5,16 @@ use App\Actions\Rating\VoteRatingOptionAction;
 use App\Actions\Settings\ApplyProjectPresetAction;
 use App\Actions\Votes\CastWaitingVoteAction;
 use App\Exceptions\Rating\CannotVoteForRatingOptionException;
+use App\Exceptions\Settings\ProjectPresetHasContentException;
 use App\Models\Post;
 use App\Models\PostRatingTotal;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\RatingScale;
+use App\Models\RatingVote;
 use App\Models\User;
+use App\Queries\Votes\WaitingVotesQuery;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\RatingVoteDistribution;
 use App\Support\Rating\RatingVotingStateLoader;
@@ -125,4 +128,39 @@ it('turns the scales off as a preset is applied, keeping their options for the v
         ->and($option->fresh())->is_active->toBeTrue()->archived_at->toBeNull()
         ->and(RatingOption::query()->where('rating_group_id', $this->group->id)->whereNull('rating_scale_id')->whereNull('archived_at')->exists())->toBeFalse()
         ->and(RatingGroup::query()->whereKey($this->group->id)->value('is_active'))->toBeFalse();
+});
+
+it('deletes the scales of a question a preset gives answers anew, and refuses the preset once someone answered in one', function () {
+    ProjectSettings::factory()->create();
+    $question = ratingQuestionWithOwnOptions(3);
+    $question->update(['key' => 'photographer_type']);
+    $unanswered = evenRegionalScale($question, ['S', 'L'], ['JP'], 'Japan');
+
+    app(ApplyProjectPresetAction::class)->handle('nature');
+
+    expect(RatingScale::query()->find($unanswered->id))->toBeNull();
+
+    $answered = evenRegionalScale($question->fresh(), ['S', 'L'], ['JP'], 'Japan');
+    app(VoteRatingOptionAction::class)->handle(User::factory()->create(), Post::factory()->published()->create(), $answered->currentOptions()->first());
+
+    expect(fn () => app(ApplyProjectPresetAction::class)->handle('nature', force: true))
+        ->toThrow(ProjectPresetHasContentException::class, 'has answers in its regional scale “Japan”')
+        ->and(RatingScale::query()->find($answered->id))->not->toBeNull();
+});
+
+it('tells a guest they agree with most voters by the answers read in their own scale', function () {
+    turnGuestVotesOn();
+    $post = Post::factory()->published()->create();
+    $own = $this->group->options()->ordered()->get();
+    RatingVote::factory()->count(2)->for($post)->for($this->group, 'group')->for($own[0], 'option')->create();
+
+    // Five votes for Europe's E, 6.67–8.33: one, three and one of the question's own seventh to ninth.
+    foreach (range(1, 5) as $ignored) {
+        app(VoteRatingOptionAction::class)->handle(User::factory()->create(), $post, $this->europe->currentOptions()->firstWhere('label', 'E'));
+    }
+
+    app(CastWaitingVoteAction::class)->onRating(WaitingVoter::guest(str_repeat('c', 64)), $post, $own[7]);
+    $match = app(WaitingVotesQuery::class)->tasteMatch('b:'.str_repeat('c', 64));
+
+    expect([$match->agreed, $match->votes])->toBe([1, 1]);
 });

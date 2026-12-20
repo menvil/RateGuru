@@ -90,6 +90,9 @@ A question may show visitors from some countries answers of their own: a regiona
 - **`RatingGroup::options()` returns only the question's own options.** `allOptions()` adds the options of its scales, and `RatingScale::options()` returns one scale's options, archived ones included. A vote can go to any option that currently takes votes: one of the question's own, or one in a switched-on scale.
 - **Translations.** A regional option is translated in Translation Center, listed under its scale, while visitors can see it. Options marked `same_in_every_language` (letters or numbers) need no translation, whether they belong to the question itself or to a scale.
 - **Applying a project preset** archives the questions' own options and turns every scale off. The scales keep their options, so their votes still count.
+  - A question whose answers the preset replaces loses the scales nobody answered in, since their stretches lie over the old answers.
+  - If anyone answered in such a scale, the preset is refused, even when forced. Otherwise those answers would be read as the preset's.
+- **A guest's taste match** (`WaitingVotesQuery::tasteMatch()`) reads each question's answers in the scale of the option the guest chose.
 
 ## Runtime configuration
 

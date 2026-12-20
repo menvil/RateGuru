@@ -42,12 +42,19 @@ return new class extends Migration
         DB::statement(
             'ALTER TABLE rating_options ADD CONSTRAINT rating_options_scale_range_check CHECK ('
             .'(rating_scale_id IS NULL AND range_from IS NULL AND range_to IS NULL)'
-            .' OR (rating_scale_id IS NOT NULL AND range_from >= 0 AND range_to > range_from AND range_to <= 15))'
+            .' OR (rating_scale_id IS NOT NULL AND range_from IS NOT NULL AND range_to IS NOT NULL'
+            .' AND range_from >= 0 AND range_to > range_from AND range_to <= 15))'
         );
     }
 
     public function down(): void
     {
+        // Without its scale, a regional scale's option would read as one of its question's own answers, and the
+        // votes cast for it with it.
+        if (DB::table('rating_options')->whereNotNull('rating_scale_id')->exists()) {
+            throw new RuntimeException('Regional scales have options: delete the scales before rolling this migration back.');
+        }
+
         DB::statement('ALTER TABLE rating_options DROP CONSTRAINT rating_options_scale_range_check');
 
         Schema::table('rating_options', function (Blueprint $table) {

@@ -1219,7 +1219,7 @@ function ratingQuestionWithOwnOptions(int $own = 10): RatingGroup
  */
 function evenRegionalScale(RatingGroup $group, array $labels, array $countries = ['DE'], string $name = 'Europe'): RatingScale
 {
-    $length = $group->options()->count();
+    $length = $group->lineLength();
     $options = array_map(fn (string $label, int $index): array => [
         'label' => $label,
         'to' => round($length * ($index + 1) / count($labels), 4),

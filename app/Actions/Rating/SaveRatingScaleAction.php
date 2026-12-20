@@ -60,7 +60,7 @@ final class SaveRatingScaleAction
                 throw new InvalidRatingScaleException('A scale turned off keeps its options as they were. Switch it on to change it.');
             }
 
-            $length = $lockedGroup->options()->active()->whereNull('archived_at')->count();
+            $length = $lockedGroup->lineLength();
 
             if ($length < RatingGroup::FEWEST_OPTIONS || $length > RatingGroup::MOST_OPTIONS) {
                 throw new InvalidRatingScaleException('The question needs between '.RatingGroup::FEWEST_OPTIONS.' and '.RatingGroup::MOST_OPTIONS.' options of its own before it can have a regional scale.');
@@ -114,7 +114,7 @@ final class SaveRatingScaleAction
     private function countries(RatingGroup $group, ?RatingScale $scale, mixed $countries): array
     {
         $codes = collect(is_array($countries) ? $countries : [])
-            ->map(fn (mixed $code): string => strtoupper(trim((string) $code)))
+            ->map(fn (mixed $code): string => is_string($code) ? strtoupper(trim($code)) : '?')
             ->unique()
             ->values();
 
@@ -129,15 +129,7 @@ final class SaveRatingScaleAction
         }
 
         // A country sees one scale of a question: those of its other scales switched on are not free.
-        $taken = [];
-
-        foreach ($group->scales()->active()->when($scale !== null, fn ($query) => $query->whereKeyNot($scale->id))->get() as $other) {
-            foreach ($codes as $code) {
-                if ($other->hasCountry($code)) {
-                    $taken[] = Countries::name($code)." (in {$other->name})";
-                }
-            }
-        }
+        $taken = $group->countriesTaken($codes, except: $scale);
 
         if ($taken !== []) {
             throw new InvalidRatingScaleException('A country sees one scale of a question. Already taken: '.implode(', ', $taken).'.');
@@ -205,13 +197,14 @@ final class SaveRatingScaleAction
     private function writeOptions(RatingScale $scale, array $options): void
     {
         $current = $scale->currentOptions()->keyBy('id');
+        $used = $scale->usedOptionIds();
         $named = array_filter(array_column($options, 'id'));
         // The same options as before, only moved or renamed: their votes move with them.
         $sameOptions = count($named) === count($options) && count($named) === $current->count();
 
         foreach ($current as $id => $option) {
             if (! in_array($id, $named, true)) {
-                $this->retire($option);
+                $this->retire($option, in_array($id, $used, true));
             }
         }
 
@@ -232,7 +225,7 @@ final class SaveRatingScaleAction
 
             $moved = abs((float) $option->range_from - $asked['from']) > 1e-9 || abs((float) $option->range_to - $asked['to']) > 1e-9;
 
-            if ($moved && ! $sameOptions && $option->isInUse()) {
+            if ($moved && ! $sameOptions && in_array($option->id, $used, true)) {
                 // Its votes keep the stretch they were cast in; the new option takes its words, translated as
                 // they were, as a renamed option keeps its translations.
                 $option->update(['is_active' => false, 'archived_at' => now()]);
@@ -250,9 +243,9 @@ final class SaveRatingScaleAction
     }
 
     /** An option taken away: archived when someone answered with it, deleted when nobody did. */
-    private function retire(RatingOption $option): void
+    private function retire(RatingOption $option, bool $used): void
     {
-        if ($option->isInUse()) {
+        if ($used) {
             $option->update(['is_active' => false, 'archived_at' => now()]);
 
             return;

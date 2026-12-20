@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Geo\Countries;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Translations\TranslatableField;
 use Illuminate\Database\Eloquent\Builder;
@@ -91,6 +92,35 @@ class RatingGroup extends Model
     public function currentScales(): Collection
     {
         return $this->scales->filter(fn (RatingScale $scale): bool => $scale->is_active)->values();
+    }
+
+    /** How many of its own answers take votes: the length of the line its scales' options lie over. */
+    public function lineLength(): int
+    {
+        return $this->options()->active()->whereNull('archived_at')->count();
+    }
+
+    /**
+     * Of these countries, the ones a switched-on scale of the question other than $except shows already, each
+     * named with that scale: "France (in Europe)". A country sees one scale of a question.
+     *
+     * @param  iterable<string>  $codes
+     * @return list<string>
+     */
+    public function countriesTaken(iterable $codes, ?RatingScale $except = null): array
+    {
+        $taken = [];
+        $others = $this->scales()->active()->when($except !== null, fn (Builder $query) => $query->whereKeyNot($except->id))->get();
+
+        foreach ($others as $other) {
+            foreach ($codes as $code) {
+                if ($other->hasCountry($code)) {
+                    $taken[] = Countries::name($code)." (in {$other->name})";
+                }
+            }
+        }
+
+        return $taken;
     }
 
     /**

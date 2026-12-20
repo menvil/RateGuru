@@ -78,7 +78,7 @@ class RatingScale extends Model
     public function currentOptions(): Collection
     {
         return $this->options
-            ->filter(fn (RatingOption $option): bool => $option->is_active && $option->archived_at === null)
+            ->filter(fn (RatingOption $option): bool => $option->isCurrent())
             ->values();
     }
 
@@ -93,19 +93,29 @@ class RatingScale extends Model
      */
     public function isInUse(): bool
     {
+        return $this->usedOptionIds() !== [];
+    }
+
+    /**
+     * Its options a vote or an author's answer points at, archived ones too, in one read for the lot: what
+     * may only be archived, never deleted, and keeps the stretch it was answered in.
+     *
+     * @return list<int>
+     */
+    public function usedOptionIds(): array
+    {
         $options = RatingOption::query()->where('rating_scale_id', $this->id)->select('id');
 
-        return RatingVote::query()->whereIn('rating_option_id', $options)->exists()
-            || PostAuthorAnswer::query()->whereIn('rating_option_id', $options)->exists();
+        return RatingVote::query()->whereIn('rating_option_id', $options)->distinct()->pluck('rating_option_id')
+            ->merge(PostAuthorAnswer::query()->whereIn('rating_option_id', $options)->distinct()->pluck('rating_option_id'))
+            ->map(fn (mixed $id): int => (int) $id)
+            ->unique()
+            ->values()
+            ->all();
     }
 
     public function scopeActive(Builder $query): Builder
     {
         return $query->where('is_active', true);
-    }
-
-    public function scopeOrdered(Builder $query): Builder
-    {
-        return $query->orderBy('sort_order')->orderBy('id');
     }
 }

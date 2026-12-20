@@ -34,7 +34,9 @@ class RatingVoteDistribution
 
         // Answers given in a regional scale, read in the question's own by how they overlap
         // (docs/rating/configurable-voting.md, "Regional scales"): a read of their totals only where it has one.
-        if ($group->hasScales()) {
+        $scaled = $group->hasScales();
+
+        if ($scaled) {
             $counts += PostRatingTotal::query()
                 ->where('post_id', $post->id)
                 ->where('rating_group_id', $group->id)
@@ -44,7 +46,8 @@ class RatingVoteDistribution
                 ->all();
         }
 
-        $results = RatingScaleLine::forGroup($group, $options)->results($counts, $options->modelKeys());
+        $line = $scaled ? RatingScaleLine::forGroup($group, $options) : RatingScaleLine::of($options);
+        $results = $line->results($counts, $options->modelKeys());
 
         return $options
             ->mapWithKeys(fn (RatingOption $option): array => [

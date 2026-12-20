@@ -79,6 +79,7 @@ it('refuses a scale it cannot read votes by', function (array $data, string $mes
     'no country' => [['countries' => [], 'options' => [['label' => 'A', 'to' => 5], ['label' => 'B', 'to' => 10]]], 'Pick at least one country'],
     'an unknown country' => [['countries' => ['DE', 'ZZ'], 'options' => [['label' => 'A', 'to' => 5], ['label' => 'B', 'to' => 10]]], 'Unknown country codes: ZZ'],
     'no name' => [['name' => '', 'options' => [['label' => 'A', 'to' => 5], ['label' => 'B', 'to' => 10]]], 'Give the scale a name'],
+    'a country that is no code' => [['countries' => [['DE']], 'options' => [['label' => 'A', 'to' => 5], ['label' => 'B', 'to' => 10]]], 'Unknown country codes: ?'],
 ]);
 
 it('gives a country one scale of a question, a scale turned off taking none', function () {

@@ -74,6 +74,23 @@ final readonly class RatingScaleLine
         return self::of($own, $regional);
     }
 
+    /**
+     * The options of the scale an option is an answer of, left to right: its regional scale's current ones, or
+     * the question's own; the option itself among them when it no longer takes votes. What a vote for it is read
+     * against, as the one who cast it saw it. The question's scales and their options as loaded.
+     *
+     * @return list<int>
+     */
+    public static function viewOf(RatingGroup $group, int $optionId): array
+    {
+        $scale = $group->scales->first(fn (RatingScale $scale): bool => $scale->options->contains('id', $optionId));
+        $view = $scale !== null
+            ? $scale->currentOptions()->modelKeys()
+            : $group->options->filter(fn (RatingOption $option): bool => $option->isCurrent())->sortBy([['sort_order', 'asc'], ['id', 'asc']])->modelKeys();
+
+        return in_array($optionId, $view, true) ? array_values($view) : [...array_values($view), $optionId];
+    }
+
     /** @return array{0: float, 1: float}|null the option's stretch; null for one with no place on the line (an archived own answer) */
     public function segment(int $optionId): ?array
     {

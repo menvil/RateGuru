@@ -7,7 +7,6 @@ use App\Models\RatingGroup;
 use App\Models\RatingScale;
 use App\Models\User;
 use App\Services\Rating\RatingGroupMutationLock;
-use App\Support\Geo\Countries;
 use Illuminate\Auth\Access\AuthorizationException;
 
 /**
@@ -51,22 +50,14 @@ final class SwitchRatingScaleAction
 
     private function ensureMaySwitchOn(RatingGroup $group, RatingScale $scale): void
     {
-        $taken = [];
-
-        foreach ($group->scales()->active()->whereKeyNot($scale->id)->get() as $other) {
-            foreach ($scale->countries ?? [] as $code) {
-                if ($other->hasCountry($code)) {
-                    $taken[] = Countries::name($code)." (in {$other->name})";
-                }
-            }
-        }
+        $taken = $group->countriesTaken($scale->countries ?? [], except: $scale);
 
         if ($taken !== []) {
             throw new InvalidRatingScaleException('Its countries see another scale now: '.implode(', ', $taken).'. Take them out of it first.');
         }
 
         $options = $scale->currentOptions();
-        $length = $group->options()->active()->whereNull('archived_at')->count();
+        $length = $group->lineLength();
         $end = 0.0;
 
         foreach ($options as $option) {

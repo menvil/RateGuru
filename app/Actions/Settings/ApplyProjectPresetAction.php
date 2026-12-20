@@ -143,6 +143,29 @@ class ApplyProjectPresetAction
     }
 
     /**
+     * The regional scales of the questions the preset gives answers of its own anew: their stretches lie over the
+     * answers being replaced, and would read their votes as the preset's. A scale nobody answered in is deleted; one
+     * someone did refuses the preset, forced or not, rather than have its answers read as something else.
+     *
+     * @param  list<mixed>  $keys  the keys of the preset's questions
+     */
+    private function releaseRegionalScales(array $keys): void
+    {
+        $scales = RatingScale::query()
+            ->whereHas('group', fn ($group) => $group->whereIn('key', $keys))
+            ->with('group')
+            ->get();
+
+        foreach ($scales as $scale) {
+            if ($scale->isInUse()) {
+                throw ProjectPresetHasContentException::becauseOfRegionalAnswers((string) $scale->group->key, $scale->name);
+            }
+
+            $scale->delete();
+        }
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>|null  $groups
      * @return array{0: int, 1: int}
      */
@@ -151,6 +174,8 @@ class ApplyProjectPresetAction
         if ($groups === null) {
             return [0, 0];
         }
+
+        $this->releaseRegionalScales(array_column($groups, 'key'));
 
         RatingGroup::query()->update(['is_active' => false]);
         // The questions' own options archived and their regional scales turned off: a scale's options keep the
