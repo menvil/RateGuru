@@ -86,13 +86,14 @@ class SocialAuthController extends Controller
         CompletePendingSocialLinkAction $completePendingSocialLink,
         ConfirmIdentityWithProviderAction $confirmIdentity,
     ): RedirectResponse {
-        /** @var array{code?: string|null, error?: string|null} $validated */
+        /** @var array{code?: string|null, state?: string|null, error?: string|null} $validated */
         $validated = $request->validated();
         $session = $request->session();
         $surface = AuthSurfaceContext::pull($session);
         app(SignupOrigin::class)->remember($surface);
-        // The callback is a plain address: the edition the round trip left from is where every way back leads.
-        $roundTrip = ProviderRoundTripLanguage::pull($session);
+        // The callback is a plain address: the edition the round trip its state names left from is where every way
+        // back leads.
+        $roundTrip = ProviderRoundTripLanguage::pull($session, $validated['state'] ?? null);
         $roundTrip->resumeEdition();
         $user = $request->user();
         $user = $user instanceof User ? $user : null;

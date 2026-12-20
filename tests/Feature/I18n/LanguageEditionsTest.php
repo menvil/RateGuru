@@ -344,7 +344,7 @@ it('makes the account a newcomer signs up for through a provider from an edition
     Socialite::fake('google', fakeSocialiteUser(['email' => 'newcomer@example.com']));
 
     $this->get("/{$this->edition}/login")->assertOk()->assertSee(url("/{$this->edition}/auth/google"), false);
-    $this->withHeaders(acceptLanguage($this->saved))->get("/{$this->edition}/auth/google")->assertRedirect()->assertCookieMissing('locale');
+    $this->withSession(['state' => 'fake-state'])->withHeaders(acceptLanguage($this->saved))->get("/{$this->edition}/auth/google")->assertRedirect()->assertCookieMissing('locale');
 
     expect(session('locale'))->toBeNull();
 
@@ -359,7 +359,7 @@ it('makes the account a newcomer signs up for through a provider from an edition
 it('makes the account in the language a guest chose earlier when they sign up through a provider from an edition', function () {
     Socialite::fake('google', fakeSocialiteUser(['email' => 'chooser@example.com']));
 
-    $this->withCookie('locale', $this->saved)->get("/{$this->edition}/auth/google")->assertRedirect();
+    $this->withSession(['state' => 'fake-state'])->withCookie('locale', $this->saved)->get("/{$this->edition}/auth/google")->assertRedirect();
     $this->withCookie('locale', $this->saved)->get(socialCallbackUrl('google'))->assertRedirect(url("/{$this->edition}/dashboard"));
 
     expect(User::query()->where('email', 'chooser@example.com')->sole()->locale)->toBe($this->saved);
@@ -372,6 +372,34 @@ it('saves nothing for a visitor who leaves an edition for a provider and comes b
 
     expect(app()->getLocale())->toBe($this->chosen)
         ->and(session('locale'))->toBeNull();
+});
+
+it('keeps each round trip its own edition and language when an older one comes back first and fails', function () {
+    Socialite::fake('google', fakeSocialiteUser(['email' => 'second@example.com']));
+
+    $this->withSession(['state' => 'older'])->withHeaders(noBrowserLanguage())->get("/{$this->edition}/auth/google")->assertRedirect();
+    $this->withSession(['state' => 'newer'])->withHeaders(noBrowserLanguage())->get("/{$this->chosen}/auth/google")->assertRedirect();
+
+    $this->withHeaders(noBrowserLanguage())->get(socialCallbackUrl('google', ['state' => 'older', 'code' => null, 'error' => 'access_denied']))
+        ->assertRedirect(url("/{$this->edition}/login"));
+
+    $this->withHeaders(noBrowserLanguage())->get(socialCallbackUrl('google', ['state' => 'newer']))->assertRedirect(url("/{$this->chosen}/dashboard"));
+
+    expect(User::query()->where('email', 'second@example.com')->sole()->locale)->toBe($this->chosen);
+});
+
+it('keeps the round trips of a session to a few, each for an hour', function () {
+    Socialite::fake('google');
+
+    foreach (range(1, 6) as $trip) {
+        $this->withSession(['state' => "trip-{$trip}"])->get("/{$this->edition}/auth/google")->assertRedirect();
+    }
+
+    // The oldest of six is no longer kept, nor one older than an hour.
+    $this->get(socialCallbackUrl('google', ['state' => 'trip-1', 'code' => null, 'error' => 'access_denied']))->assertRedirect(url('/login'));
+    $this->get(socialCallbackUrl('google', ['state' => 'trip-2', 'code' => null, 'error' => 'access_denied']))->assertRedirect(url("/{$this->edition}/login"));
+    $this->travel(61)->minutes();
+    $this->get(socialCallbackUrl('google', ['state' => 'trip-3', 'code' => null, 'error' => 'access_denied']))->assertRedirect(url('/login'));
 });
 
 it('makes the account Google\'s own button signs up for on an edition in its language, and stays in the edition', function () {
@@ -393,7 +421,7 @@ it('lands a member who connects or disconnects a provider on an edition\'s profi
     $member = User::factory()->create(['email' => 'member@example.com', 'locale' => $this->saved]);
     $card = url("/{$this->edition}/profile").'#connected-accounts';
 
-    $this->actingAs($member)->withSession(recentlyConfirmedSession())
+    $this->actingAs($member)->withSession([...recentlyConfirmedSession(), 'state' => 'fake-state'])
         ->post("/{$this->edition}/profile/connected-accounts/google")->assertRedirect();
     $this->get(socialCallbackUrl('google'))->assertRedirect($card);
 
