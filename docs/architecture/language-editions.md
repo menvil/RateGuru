@@ -120,9 +120,11 @@ the prefix back on the ones that lead to a page taking it. A prefixed request th
 not found (a `RouteMatched` listener in `App\Providers\LanguagePrefixServiceProvider`). Once the response is out, the
 request and the URL generator are plain again.
 
-A relative route (`route(..., absolute: false)`) is the path within the site, without the prefix — Laravel takes the
-request's base URL off it — and becomes the page's address again when `url()` or `redirect()->to()` turns it back into
-one. Laravel takes those letters off without looking where the segment ends, so on an edition's page a route that takes
+A relative route (`route(..., absolute: false)`) on an edition's own request is the path within the site, without the
+prefix — Laravel takes the request's base URL off it — and becomes the page's address again when `url()` or
+`redirect()->to()` turns it back into one. On a Livewire update, whose request has no base of its own, the same route
+carries the edition, so a path a page draws for the browser to keep — a sign-up's way back — is taken from the absolute
+address instead. Laravel takes those letters off without looking where the segment ends, so on an edition's page a route that takes
 no prefix and whose path begins with the edition's code (`/dev/…` at `/de/`, `/visit/…` at `/vi/`) is generated
 absolute.
 

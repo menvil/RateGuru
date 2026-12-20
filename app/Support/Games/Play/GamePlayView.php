@@ -330,11 +330,23 @@ final readonly class GamePlayView
         }
 
         return [
-            'returnTo' => route('games.play', ['slug' => $game->slug], absolute: false),
+            'returnTo' => self::returnPath($game),
             'providers' => app(SocialProviderAvailability::class)->available(),
             'screen' => DuelSaveBlock::screenOf($draft, $steps),
             'folded' => $draft->type === GameFlowStepType::ResultPreview,
         ];
+    }
+
+    /**
+     * Where a sign-up started on the game comes back to: the game's page, in
+     * the language edition it is drawn in. The path of its whole address: a
+     * relative route names the plain path on the page's own request — Laravel
+     * takes the request's base URL, where the edition is mounted, off it — and
+     * the edition's on a Livewire update.
+     */
+    private static function returnPath(Game $game): string
+    {
+        return (string) parse_url(route('games.play', ['slug' => $game->slug]), PHP_URL_PATH);
     }
 
     /** The share of players a result beats, once a version has players to compare with (GameResultPercentileQuery). */
@@ -364,7 +376,7 @@ final readonly class GamePlayView
 
         if ($step->type === GameFlowStepType::Duel) {
             $signup = [
-                'returnTo' => route('games.play', ['slug' => $game->slug], absolute: false),
+                'returnTo' => self::returnPath($game),
                 'providers' => app(SocialProviderAvailability::class)->available(),
             ];
             $gameStep = GameFlowRunner::ofType($snapshot->flowSteps(), GameFlowStepType::Game);
