@@ -51,8 +51,15 @@ final class ScaleCountryPreference
         $country = self::known($country);
         $this->rememberInBrowser($country);
 
-        if ($user !== null) {
-            $this->update->handle($user, $country, $unlessChosen);
+        if ($user === null) {
+            return;
+        }
+
+        $stored = $this->update->handle($user, $country, $unlessChosen);
+
+        // The account kept a choice saved meanwhile: the browser follows it.
+        if ($unlessChosen && $stored !== null && self::known($stored) !== $country) {
+            $this->rememberInBrowser(self::known($stored));
         }
     }
 

@@ -32,7 +32,8 @@ one, the line says so.
 - **Account** (`users`, `app/Models/User.php`): name, display name, username,
   email (and, for Gmail, the mailbox without dots and +tags), password hash
   (bcrypt), remember token, verification dates, role, status, trust level,
-  locale (the page's language at sign-up), theme, notification and rating
+  locale (the page's language at sign-up), theme, Sizes and units country (the
+  regional rating scales they see, or "auto"), notification and rating
   activity choices, bio, website, avatar, last seen and previous visit, and
   the time zone the member's browser names (sent by the page only when it
   differs from the one kept; Engagement counts the member's days in it). Kept
@@ -279,6 +280,7 @@ counted whenever measurement is on, whatever the switches.
 | `rg_game_visitor` | game versions, visits and attribution (above) | 1 year; the session once measurement is off | first, HttpOnly, encrypted |
 | `rg_cookie_notice` | the home page's note about cookies was closed | 1 year | first, written by the page's script |
 | `rg_measurement` | measurement turned off on the Cookies page | 1 year | first, HttpOnly, encrypted |
+| `rg_scale_country` | the country whose sizes and units the questions show, or "auto", as chosen in Sizes and units | 1 year | first, HttpOnly, encrypted |
 | localStorage `rg.push.seen` | the day the browser last told the site its notifications still work | persistent | first, only with notifications on |
 | localStorage `rg.push.first-day`, `rg.push.quiet-until`, `rg.install.quiet-until` | the first visit's day, and until when the notifications window and the offer to install stay quiet after being closed | persistent | first, only while the site asks or offers |
 | sessionStorage `rg.push.votes` | votes cast in the tab, for the moment to ask or offer | until the tab closes | first, only while the site asks or offers |

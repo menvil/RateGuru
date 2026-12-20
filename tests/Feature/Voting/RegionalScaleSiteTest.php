@@ -101,7 +101,14 @@ it('shows the question’s own options where the visitor’s scale is left with 
     app(RatingConfigurationManager::class)->forget();
     $group = app(RatingConfigurationManager::class)->activeGroupByKey('size');
 
-    expect(app(ViewerRatingScales::class)->buttonsOf($group, $member)->count())->toBe(10);
+    expect(app(ViewerRatingScales::class)->buttonsOf($group, $member)->count())->toBe(10)
+        ->and(app(ViewerRatingScales::class)->scaleOf($group, $member))->toBeNull();
+
+    $this->actingAs($member);
+
+    Livewire::test(RatingVoting::class, ['post' => $this->post, 'groupKey' => 'size'])
+        ->assertDontSee('Sizes and units: Germany')
+        ->assertSee('Sizes and units');
 });
 
 it('keeps Sizes and units in the browser and on the account, Automatically following where the visitor is', function () {
@@ -166,7 +173,9 @@ it('never lets a browser’s choice brought in at sign-in overwrite one the acco
 
     app(SyncScaleCountryOnSignIn::class)->handle(new Login('web', $stale, false));
 
-    expect($member->fresh()->scale_country)->toBe('DE');
+    expect($member->fresh()->scale_country)->toBe('DE')
+        ->and(request()->cookie(ScaleCountryPreference::COOKIE))->toBe('DE')
+        ->and(app(ViewerRatingScales::class)->country($member->fresh()))->toBe('DE');
 });
 
 it('finds an author’s answer wider than a fifth of every option it covers by each of them, as it reads under a card', function () {

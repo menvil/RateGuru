@@ -50,7 +50,10 @@ final class ViewerRatingScales
     /** The scale of the question this visitor sees; null for its own answers. */
     public function scaleOf(RatingGroup $group, ?User $user): ?RatingScale
     {
-        return self::scaleFor($group, $group->scales->isEmpty() ? null : $this->country($user));
+        $scale = self::scaleFor($group, $group->scales->isEmpty() ? null : $this->country($user));
+
+        // A scale left with no options takes none: its countries see the question's own.
+        return $scale !== null && $scale->currentOptions()->isNotEmpty() ? $scale : null;
     }
 
     /**
@@ -60,10 +63,7 @@ final class ViewerRatingScales
      */
     public function buttonsOf(RatingGroup $group, ?User $user): Collection
     {
-        $scaled = $this->scaleOf($group, $user)?->currentOptions();
-
-        // A scale left with no options takes none: its countries see the question's own.
-        return $scaled !== null && $scaled->isNotEmpty() ? $scaled : $group->currentOptions();
+        return $this->scaleOf($group, $user)?->currentOptions() ?? $group->currentOptions();
     }
 
     /** The scale of the question a visitor from $country sees; null for its own answers. */

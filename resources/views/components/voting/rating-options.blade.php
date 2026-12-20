@@ -39,7 +39,7 @@
         <p class="-mt-2 flex flex-wrap items-center gap-x-1.5 text-xs text-rg-muted" data-testid="{{ $testIdPrefix }}-sizes">
             <span>{{ $sizesCountry === null ? __('ui.voting.sizes_unknown') : __('ui.voting.sizes_in', ['country' => \App\Support\Rating\ViewerRatingScales::countryName($sizesCountry)]) }}</span>
             <span aria-hidden="true">&middot;</span>
-            <button type="button" class="font-medium text-rg-accent hover:underline" x-on:click.stop="$dispatch('rg-sizes-and-units')">{{ __('ui.voting.sizes_change') }}</button>
+            <button type="button" class="rg-tap font-medium text-rg-accent hover:underline" x-on:click.stop="$dispatch('rg-sizes-and-units')">{{ __('ui.voting.sizes_change') }}</button>
         </p>
     @endif
 

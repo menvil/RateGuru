@@ -20,21 +20,31 @@ final class UpdateScaleCountryPreferenceAction
      * @param  string|null  $country  a code of App\Support\Geo\Countries; null to follow the country they are in
      * @param  bool  $unlessChosen  only for an account that has chosen nothing yet: a browser's choice brought in at
      *                              sign-in never overwrites one the account saved meanwhile
+     * @return string|null what the account holds now, "auto" or a code; null for an account gone
      */
-    public function handle(User $user, ?string $country, bool $unlessChosen = false): void
+    public function handle(User $user, ?string $country, bool $unlessChosen = false): ?string
     {
         // Living accounts only: a stale request never writes to a deleted
         // account. Skipped silently — the browser's own choice already holds.
-        DB::transaction(function () use ($user, $country, $unlessChosen): void {
+        return DB::transaction(function () use ($user, $country, $unlessChosen): ?string {
             $locked = $this->lockActor($user);
 
-            if ($locked === null || ! $locked->canAuthenticate() || ($unlessChosen && $locked->scale_country !== null)) {
-                return;
+            if ($locked === null || ! $locked->canAuthenticate()) {
+                return null;
+            }
+
+            // A choice saved meanwhile stays, and is what the caller's browser should follow.
+            if ($unlessChosen && $locked->scale_country !== null) {
+                $user->setRawAttributes($locked->getAttributes(), true);
+
+                return $locked->scale_country;
             }
 
             // An explicit Automatically is kept too, apart from a choice never made.
             $locked->forceFill(['scale_country' => $country ?? ScaleCountryPreference::AUTOMATIC])->save();
             $user->setRawAttributes($locked->getAttributes(), true);
+
+            return $locked->scale_country;
         });
     }
 }
