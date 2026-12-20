@@ -158,6 +158,16 @@ it('takes the grace period from the configuration', function () {
     expect(app(SearchableEditions::class)->codes())->toBe([]);
 });
 
+it('takes an edition out of search at the first reading that finds it short, with no grace period', function () {
+    config(['locales.editions.search_grace_days' => 0]);
+    app(SearchableEditions::class)->codes();
+    untranslatedCategory();
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([])
+        ->and(EditionInSearch::query()->count())->toBe(0);
+});
+
 it('takes an edition out of search at once when its language is no longer offered', function () {
     app(SearchableEditions::class)->codes();
     offerLocales([$this->untranslated]);

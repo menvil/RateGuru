@@ -55,7 +55,8 @@ final class KeepEditionsInSearchAction
                     default => $edition->failing_since,
                 };
 
-                if (! $complete && $edition->failing_since !== null && $edition->failing_since->lessThanOrEqualTo($leaveBefore)) {
+                // Short of translated since the grace began — or, with no grace, from this reading on.
+                if ($failingSince !== null && $failingSince->lessThanOrEqualTo($leaveBefore)) {
                     $leaving[] = $locale;
 
                     continue;
