@@ -204,6 +204,7 @@
                                         :name="auth()->user()->name ?: auth()->user()->username"
                                         color="purple"
                                         size="lg"
+                                        loading="eager"
                                     />
                                 </button>
 
