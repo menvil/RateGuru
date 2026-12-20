@@ -2,6 +2,8 @@
 
 use App\Models\ProjectSettings;
 use App\Models\User;
+use Dom\Element;
+use Dom\HTMLDocument;
 
 /*
  * The scripts a page loads, as its head names them: the site's bundle, with
@@ -18,10 +20,10 @@ beforeEach(function () {
 function pageScriptsAt(string $address): array
 {
     $html = throughViteDevServer(fn () => test()->get($address)->assertOk()->getContent());
-    $document = Dom\HTMLDocument::createFromString($html);
+    $document = HTMLDocument::createFromString($html);
     // The entries, without the dev server's own client, which it adds before each.
     $sources = fn (string $selector): array => array_values(array_filter(array_map(
-        fn (Dom\Element $script): string => str_replace('http://vite.test/', '', $script->getAttribute('src')),
+        fn (Element $script): string => str_replace('http://vite.test/', '', $script->getAttribute('src')),
         iterator_to_array($document->querySelectorAll($selector)),
     ), fn (string $source): bool => $source !== '@vite/client'));
 

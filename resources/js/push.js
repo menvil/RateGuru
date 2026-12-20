@@ -119,7 +119,8 @@ window.rgPush = {
 // What was last said, so the site is told once a day, when the language changes, and in every new session of the
 // site's — which a new CSRF token stands for, kept only as a short fingerprint — so a session always knows this
 // browser's subscription, and a sign-out on a shared computer unties it.
-const SEEN_KEY = 'rg.push.seen'
+import { OPENED_KEY, SEEN_KEY } from './push-acknowledgements.js'
+
 
 // Turns of the measurement switch (resources/views/components/cookie-settings.blade.php): each changes whether the site
 // keeps the browser with its subscription, so it is said again, and an answer to a report sent before is not trusted.
@@ -556,7 +557,6 @@ whenAlpine(() => {
 // kept from beforeinstallprompt for a good moment — and the hand-over code an iPhone's Home Screen app starts with, put in
 // the manifest's start address while Safari shows how to add the site. The installed app says once a day that it opened.
 const INSTALLED_KEY = 'rg.app.installed'
-const OPENED_KEY = 'rg.app.opened'
 const INSTALL_QUIET_KEY = 'rg.install.quiet-until'
 
 let installPrompt = null

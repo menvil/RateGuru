@@ -21,6 +21,11 @@ import './feed-links.js';
 import './post-video.js';
 import './traffic.js';
 import './timezone.js';
+// Registration's challenge: in the bundle, not fetched when a form shows one. A chunk fetched later can be gone by then
+// — a release rolled back, or another one out since the page loaded — and a sign-up form without its challenge cannot
+// be sent where Turnstile is enforced.
+import { mountTurnstile } from './turnstile.js';
+import { forgetAcknowledgements } from './push-acknowledgements.js';
 
 // Started once the whole page is parsed and every script in its head has run,
 // as Livewire's own script started it: a page's own scripts (layouts.app's
@@ -36,7 +41,7 @@ function whenPageIs(check) {
     document.addEventListener('livewire:navigated', check);
 }
 
-// Cloudflare Turnstile on the sign-up forms (turnstile.js), fetched with the
+// Cloudflare Turnstile on the sign-up forms (turnstile.js), mounted with the
 // first form on screen that has one: the sign-in dialog is on every guest page,
 // and most visitors never open it. A form shown later — a dialog opened, a step
 // reached — asks for it then.
@@ -44,9 +49,13 @@ window.rgMountTurnstile = function (root = document) {
     const shown = [...(root?.querySelectorAll('[data-rg-turnstile]') ?? [])].some((element) => element.getClientRects().length > 0);
 
     if (shown) {
-        import('./turnstile.js').then(({ mountTurnstile }) => mountTurnstile(root));
+        mountTurnstile(root);
     }
 };
+
+// A turn of the measurement switch (cookie-settings) on any page: the push and app reports taken before it are
+// forgotten here, where push.js may never load (push-acknowledgements.js).
+window.addEventListener('rg:measurement-changed', forgetAcknowledgements);
 
 whenPageIs(() => window.rgMountTurnstile());
 
