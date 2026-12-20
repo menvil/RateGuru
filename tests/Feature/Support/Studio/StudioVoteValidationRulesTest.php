@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Studio\StudioPlanValidationRules;
 use App\Support\Studio\StudioVoteValidationRules;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -279,6 +280,27 @@ it('asks more of votes to be cast: every Persona Active and able to vote, every 
             'votes.1.personaUserId' => 'This persona is limited, banned or shadowbanned and cannot vote. Choose another one.',
             'votes.2.ratingOptionId' => 'This option is archived, or its rating question is not active. Choose an option of an active rating question.',
         ]);
+});
+
+it('marks each vote with its own problem from one read of the votes', function () {
+    $carl = User::factory()->persona()->create();
+    $kept = StudioPlanVote::factory()->for($this->plan, 'plan')->create(['persona_user_id' => $this->anna->id, 'offset_seconds' => 60]);
+    $limited = StudioPlanVote::factory()->for($this->plan, 'plan')->create(['persona_user_id' => $carl->id, 'offset_seconds' => 120]);
+    $carl->forceFill(['status' => UserStatus::Limited])->save();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $problems = app(StudioVoteValidationRules::class)->readinessByVote($this->plan);
+    DB::disableQueryLog();
+
+    // The votes in their order read once, the errors' indexes and the ids they are mapped to both from it: a save
+    // between two such reads could reorder the votes and put one vote's mark on another. (A read that only checks a
+    // vote is the plan's, in no order, maps nothing.)
+    $voteReads = array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $query): bool => preg_match('/^select\b.*\bfrom\W+studio_plan_votes\W.*\border by\W+\W*offset_seconds/i', $query) === 1);
+
+    expect($voteReads)->toHaveCount(1)
+        ->and($problems)->toBe([$limited->id => 'This persona is limited, banned or shadowbanned and cannot vote. Choose another one.'])
+        ->and($problems)->not->toHaveKey($kept->id);
 });
 
 it('finds a vote the post\'s new author would cast on its own post, and an option deleted since, before they are cast', function () {
