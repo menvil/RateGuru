@@ -35,7 +35,7 @@ final class ValidateRatingOptionTransitionAction
         if (! $allowed) {
             throw new InvalidRatingGroupConfigurationException(
                 "Rating group [{$group->key}] must keep between "
-                ."{$group->min_options} and {$group->max_options} active options.",
+                .RatingGroup::FEWEST_OPTIONS.' and '.RatingGroup::MOST_OPTIONS.' active options.',
             );
         }
     }

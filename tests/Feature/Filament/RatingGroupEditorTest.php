@@ -14,8 +14,8 @@ use Livewire\Livewire;
 /**
  * A rating group's own page: created with a key made from its label and
  * fixed afterwards, starting inactive; its settings saved from the top bar,
- * with the range checked against the group's active options as they are
- * typed; its translations, read-only.
+ * an active group's active options checked against the two to fifteen a
+ * group takes as Active is switched; its translations, read-only.
  */
 beforeEach(function () {
     ProjectSettings::factory()->create();
@@ -25,7 +25,7 @@ beforeEach(function () {
 /** The editor of a group with this many active options. */
 function groupEditor(int $active = 3, array $attributes = []): Testable
 {
-    $group = RatingGroup::factory()->create(['min_options' => 2, 'max_options' => 4, ...$attributes]);
+    $group = RatingGroup::factory()->create([...$attributes]);
     RatingOption::factory()->count($active)->for($group, 'group')->create(['is_active' => true]);
 
     return Livewire::test(EditRatingGroup::class, ['record' => $group->id]);
@@ -69,8 +69,6 @@ it('creates a group inactive, last on post pages, and opens its editor', functio
         ->assertSet('draftSort', 8)
         ->set('draftLabel', 'Real or fake')
         ->set('draftDescription', 'Is the photo real?')
-        ->set('draftMin', 2)
-        ->set('draftMax', 3)
         // Forged: a new group has no options, so it cannot start active.
         ->set('draftActive', true)
         ->dispatch('save-rating-group')
@@ -78,7 +76,7 @@ it('creates a group inactive, last on post pages, and opens its editor', functio
 
     $group = RatingGroup::query()->where('key', 'real_or_fake')->firstOrFail();
 
-    expect($group)->label->toBe('Real or fake')->description->toBe('Is the photo real?')->min_options->toBe(2)->max_options->toBe(3)->is_active->toBeFalse()->sort_order->toBe(8)
+    expect($group)->label->toBe('Real or fake')->description->toBe('Is the photo real?')->is_active->toBeFalse()->sort_order->toBe(8)
         ->and(session('rg-admin-toast'))->toBe('Real or fake created. Add its options, then activate it.');
 
     $page->assertRedirect(EditRatingGroup::getUrl(['record' => $group->id]));
@@ -101,8 +99,6 @@ it('says what to do when a new group cannot be saved', function (array $draft, s
     'no label' => [['draftLabel' => '', 'draftKey' => 'cuteness'], 'draftLabel', 'Enter a label.'],
     'a key in use' => [['draftLabel' => 'Existing', 'draftKey' => 'existing_group'], 'draftKey', 'This key is already used by another group. Choose another one.'],
     'a key that is not lowercase with underscores' => [['draftLabel' => 'Group', 'draftKey' => 'Existing group'], 'draftKey', 'Use lowercase letters and numbers, with single underscores between words: real_or_fake.'],
-    'a minimum above the maximum' => [['draftLabel' => 'Group', 'draftMin' => 5, 'draftMax' => 4], 'draftMin', 'Minimum can’t be higher than the maximum.'],
-    'a maximum past the most a group allows' => [['draftLabel' => 'Group', 'draftMax' => 16], 'draftMax', 'Enter a whole number from 2 to 15.'],
 ]);
 
 it('saves a group\'s settings from the top bar, keeping its key', function () {
@@ -111,81 +107,42 @@ it('saves a group\'s settings from the top bar, keeping its key', function () {
 
     $page->set('draftLabel', '  Cuteness   level ')
         ->set('draftDescription', 'How cute?')
-        ->set('draftMax', 5)
         ->set('draftSort', 40)
         ->dispatch('save-rating-group')
         ->assertHasNoErrors()
         ->assertDispatched('rg-admin-toast', message: 'Cuteness level saved')
-        ->assertSet('saved.label', 'Cuteness level')
-        ->assertSet('saved.max', 5);
+        ->assertSet('saved.label', 'Cuteness level');
 
-    expect($group->fresh())->label->toBe('Cuteness level')->key->toBe('cuteness')->description->toBe('How cute?')->max_options->toBe(5)->sort_order->toBe(40);
+    expect($group->fresh())->label->toBe('Cuteness level')->key->toBe('cuteness')->description->toBe('How cute?')->sort_order->toBe(40);
 });
 
-it('checks the range against the active options as it is typed, and refuses to save an active group outside it', function () {
-    $page = groupEditor(3, ['is_active' => true]);
+it('refuses to switch on a group with fewer or more active options than a group takes, and says why', function () {
+    $page = groupEditor(1, ['is_active' => false]);
     $group = RatingGroup::query()->latest('id')->firstOrFail();
 
-    $page->set('draftMin', 4)
+    // Inactive, it may have too few while its options are made.
+    $page->assertSet('settingsBlocked', false)
+        ->assertSeeHtml('Activate 1 more before the group is active.')
+        ->set('draftActive', true)
         ->assertSet('settingsBlocked', true)
-        ->assertSeeHtml('3 options are active, fewer than this minimum.')
-        ->assertSeeHtml('Saving is blocked until you activate 1 more.')
+        ->assertSeeHtml('1 option is active. An active group needs at least 2.')
         ->dispatch('save-rating-group')
-        ->assertHasErrors(['draftMin']);
+        ->assertHasErrors(['draftActive' => '1 option is active. An active group needs at least 2.']);
 
-    $page->set('draftMin', 2)->set('draftMax', 2)
-        ->assertSeeHtml('3 options are active. Raise the maximum to 3, or deactivate or archive 1.')
-        ->dispatch('save-rating-group')
-        ->assertHasErrors(['draftMax']);
+    expect($group->fresh()->is_active)->toBeFalse();
 
-    expect($group->fresh())->min_options->toBe(2)->max_options->toBe(4);
-});
-
-it('offers to raise a maximum left under the group\'s active options, as a group made when fewer were allowed has it, and saves it raised', function () {
-    $page = groupEditor(11, ['is_active' => true, 'max_options' => 10]);
-    $group = RatingGroup::query()->latest('id')->firstOrFail();
-
-    $page->assertSet('settingsBlocked', true)
-        ->assertSeeHtml('11 options are active. Raise the maximum to 11, or deactivate or archive 1.')
-        ->set('draftMax', 11)
-        ->assertSet('settingsBlocked', false)
-        ->assertDontSeeHtml('options are active.')
-        ->dispatch('save-rating-group')
-        ->assertHasNoErrors();
-
-    expect($group->fresh()->max_options)->toBe(11);
-
-    // More active options than any maximum may be: only fewer of them will do.
-    groupEditor(RatingGroup::MOST_OPTIONS + 1, ['is_active' => true, 'max_options' => 10])
-        ->assertSeeHtml((RatingGroup::MOST_OPTIONS + 1).' options are active. Deactivate or archive 6 first.');
-});
-
-it('lets an inactive group sit outside its range while its options are made', function () {
-    $page = groupEditor(1, ['is_active' => false, 'min_options' => 2, 'max_options' => 4]);
-    $group = RatingGroup::query()->latest('id')->firstOrFail();
-
-    $page->set('draftMin', 3)
-        ->assertSet('settingsBlocked', false)
-        ->assertSeeHtml('Activate 2 more before the group is active.')
-        ->dispatch('save-rating-group')
-        ->assertHasNoErrors();
-
-    expect($group->fresh()->min_options)->toBe(3);
-
-    // Activating it now is refused with the reason.
-    $page->set('draftActive', true)
+    groupEditor(RatingGroup::MOST_OPTIONS + 1, ['is_active' => true])
         ->assertSet('settingsBlocked', true)
-        ->dispatch('save-rating-group')
-        ->assertHasErrors(['draftMin' => '1 option is active, fewer than this minimum.']);
+        ->assertSeeHtml((RatingGroup::MOST_OPTIONS + 1).' options are active. An active group takes at most 15: deactivate or archive 1 first.');
 });
 
 it('puts the saved settings back on Discard', function () {
     groupEditor(3, ['label' => 'Cuteness'])
         ->set('draftLabel', 'Something else')
-        ->set('draftMax', 3)
+        ->set('draftSort', 999)
         ->dispatch('discard-rating-group')
         ->assertSet('draftLabel', 'Cuteness')
-        ->assertSet('draftMax', 4);
+        ->assertSet('draftSort', RatingGroup::query()->latest('id')->value('sort_order'));
 });
 
 it('keeps what is saved and whether Save may run on the server', function (string $property, mixed $value) {

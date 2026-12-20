@@ -1,8 +1,8 @@
 @php
     /*
      * The list's confirmations (OVL-01). Deactivating warns that voters stop
-     * seeing the group and that its votes stay. Activating a group outside
-     * its range cannot happen: the dialog says what it lacks and opens its
+     * seeing the group and that its votes stay. Activating a group without
+     * 2 to 15 active options cannot happen: the dialog says what it lacks and opens its
      * editor, with nothing to confirm.
      */
     $label = $row['label'];
@@ -33,7 +33,7 @@
         wire:key="confirm-blocked-rating-group-{{ $row['id'] }}"
         x-on:dismiss="$wire.closeConfirmation()"
     >
-        <p>An active group must have between {{ $row['min'] }} and {{ $row['max'] }} active options. {{ $label }} has {{ number_format($active) }}.</p>
+        <p>An active group has between {{ $row['min'] }} and {{ $row['max'] }} active options. {{ $label }} has {{ number_format($active) }}.</p>
 
         <x-slot:details>
             <div>
@@ -43,16 +43,10 @@
                 <ul class="rg-admin-dialog-facts">
                     @if ($active < $row['min'])
                         @php($missing = $row['min'] - $active)
-                        <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="plus" :size="16" />Activate or create {{ $missing }} more {{ \Illuminate\Support\Str::plural('option', $missing) }}{{ $active >= \App\Models\RatingGroup::FEWEST_OPTIONS ? ', or' : '.' }}</li>
-                        @if ($active >= \App\Models\RatingGroup::FEWEST_OPTIONS)
-                            <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="minus" :size="16" />lower the minimum to {{ $active }} in the group settings.</li>
-                        @endif
+                        <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="plus" :size="16" />Activate or create {{ $missing }} more {{ \Illuminate\Support\Str::plural('option', $missing) }}.</li>
                     @else
                         @php($extra = $active - $row['max'])
-                        <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="minus" :size="16" />Deactivate or archive {{ $extra }} {{ \Illuminate\Support\Str::plural('option', $extra) }}{{ $active <= \App\Models\RatingGroup::MOST_OPTIONS ? ', or' : '.' }}</li>
-                        @if ($active <= \App\Models\RatingGroup::MOST_OPTIONS)
-                            <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="plus" :size="16" />raise the maximum to {{ $active }} in the group settings.</li>
-                        @endif
+                        <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="minus" :size="16" />Deactivate or archive {{ $extra }} {{ \Illuminate\Support\Str::plural('option', $extra) }}.</li>
                     @endif
                 </ul>
             </div>

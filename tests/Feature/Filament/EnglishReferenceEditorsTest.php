@@ -115,7 +115,7 @@ it('keeps a category\'s and a tag\'s translations when their English name is edi
 });
 
 it('keeps a rating group\'s and its options\' translations when their English is edited', function () {
-    $group = RatingGroup::factory()->create(['min_options' => 2, 'label_translations' => translationsOf('Cuteness'), 'description_translations' => translationsOf('How cute')]);
+    $group = RatingGroup::factory()->create(['label_translations' => translationsOf('Cuteness'), 'description_translations' => translationsOf('How cute')]);
     $option = RatingOption::factory()->for($group, 'group')->create(['label_translations' => translationsOf('Very'), 'description_translations' => translationsOf('Very cute')]);
     RatingOption::factory()->count(2)->for($group, 'group')->create();
 

@@ -50,8 +50,6 @@ final class CreateRatingGroup extends Page
             'key' => '',
             'label' => '',
             'description' => '',
-            'min' => RatingGroup::FEWEST_OPTIONS,
-            'max' => 4,
             // Last on post pages, after every group there is.
             'sort' => min(self::MAX_SORT_ORDER, (int) RatingGroup::query()->max('sort_order') + 1),
             'active' => false,

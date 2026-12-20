@@ -15,10 +15,10 @@ class RatingGroup extends Model
 {
     use HasFactory;
 
-    /** The fewest active options any group's range may ask for. */
+    /** The fewest active options a question has: a choice of two at least. */
     public const FEWEST_OPTIONS = 2;
 
-    /** The most active options any group's range may allow: the vote form stays short. */
+    /** The most active options a question has: the vote form stays short. */
     public const MOST_OPTIONS = 15;
 
     protected $fillable = [
@@ -27,8 +27,6 @@ class RatingGroup extends Model
         'label_translations',
         'description',
         'description_translations',
-        'min_options',
-        'max_options',
         'same_in_every_language',
         'is_active',
         'sort_order',
@@ -157,21 +155,21 @@ class RatingGroup extends Model
         return $query->where('is_active', true);
     }
 
-    /** Whether this many active options sit inside the group's range, as an active group's must. */
+    /** Whether this many active options are what an active question has: from FEWEST_OPTIONS to MOST_OPTIONS. */
     public function holdsActiveOptions(int $count): bool
     {
-        return $count >= $this->min_options && $count <= $this->max_options;
+        return $count >= self::FEWEST_OPTIONS && $count <= self::MOST_OPTIONS;
     }
 
-    /** Whether a group with this many active options can take one more without passing its maximum. */
+    /** Whether a question with this many active options can take one more. */
     public function hasRoomForActiveOption(int $active): bool
     {
-        return $active < $this->max_options;
+        return $active < self::MOST_OPTIONS;
     }
 
-    /** Whether a group with this many active options can lose one without falling under its minimum. */
+    /** Whether a question with this many active options can lose one. */
     public function canSpareActiveOption(int $active): bool
     {
-        return $active > $this->min_options;
+        return $active > self::FEWEST_OPTIONS;
     }
 }

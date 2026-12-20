@@ -91,7 +91,7 @@ class RatingConfigurationManager
         if (! $group->holdsActiveOptions($activeOptionCount)) {
             throw new InvalidRatingGroupConfigurationException(
                 "Rating group [{$group->key}] has {$activeOptionCount} active options; "
-                ."expected between {$group->min_options} and {$group->max_options}.",
+                .'expected between '.RatingGroup::FEWEST_OPTIONS.' and '.RatingGroup::MOST_OPTIONS.'.',
             );
         }
     }

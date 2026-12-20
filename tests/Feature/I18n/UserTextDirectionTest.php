@@ -124,7 +124,7 @@ function postWrittenInEnglish(): Post
     $post->tags()->attach(Tag::factory()->create(['slug' => 'streetwear']));
     Comment::factory()->for($post)->for(User::factory()->create(['display_name' => 'Kate Commenter']))->create(['body' => 'I like the first one!']);
 
-    $group = RatingGroup::factory()->create(['label' => 'Would you wear it?', 'min_options' => 2]);
+    $group = RatingGroup::factory()->create(['label' => 'Would you wear it?']);
     RatingOption::factory()->create(['rating_group_id' => $group->id, 'label' => 'Yes!', 'sort_order' => 1]);
     RatingOption::factory()->create(['rating_group_id' => $group->id, 'label' => 'No way.', 'sort_order' => 2]);
 

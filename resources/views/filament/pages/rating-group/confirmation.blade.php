@@ -2,16 +2,14 @@
     /*
      * The options' confirmations (OVL-01). Archive warns and names the
      * option; Delete is a danger confirmation for an option never voted on.
-     * The rest explain: an option with votes can only be archived, a group at
-     * its minimum cannot spare an active option, and one at its maximum
-     * takes another only if the maximum rises — which the dialog offers in
-     * one step while the group may allow one more.
+     * The rest explain: an option with votes can only be archived, a group
+     * with the fewest active options a group takes cannot spare one, and one
+     * with the most takes no other.
      */
     $label = $row['label'];
     $votes = $row['votes'];
     $votesText = number_format($votes).' '.\Illuminate\Support\Str::plural('vote', $votes);
     $subjectMeta = $row['key'].' · '.($row['active'] ? 'Active' : ($row['archived'] !== null ? 'Archived' : 'Inactive'));
-    $canRaise = $active + 1 <= \App\Models\RatingGroup::MOST_OPTIONS;
 @endphp
 
 @if ($confirming === 'archive')
@@ -74,7 +72,7 @@
     </x-admin.ui.confirm-dialog>
 @elseif ($confirming === 'below-min')
     <x-admin.ui.confirm-dialog id="rg-admin-rating-group-confirm" tone="warning" :title="$label.' can’t be '.$blockedAs" wire:key="confirm-below-min-option-{{ $row['id'] }}" x-on:dismiss="$wire.closeConfirmation()">
-        <p>{{ $group->label }} needs at least {{ $group->min_options }} active options and has exactly {{ $active }}. Activate another option first, or lower the minimum.</p>
+        <p>{{ $group->label }} needs at least {{ \App\Models\RatingGroup::FEWEST_OPTIONS }} active options and has exactly {{ $active }}. Activate another option first.</p>
 
         <x-slot:actions>
             <x-admin.ui.button x-on:click="dismiss()" autofocus>Close</x-admin.ui.button>
@@ -82,36 +80,10 @@
     </x-admin.ui.confirm-dialog>
 @elseif ($confirming === 'above-max')
     <x-admin.ui.confirm-dialog id="rg-admin-rating-group-confirm" tone="warning" :title="$label.' can’t be activated'" wire:key="confirm-above-max-option-{{ $row['id'] }}" x-on:dismiss="$wire.closeConfirmation()">
-        {{-- An inactive group's maximum may have been lowered below its active options. --}}
-        @if ($active > $group->max_options)
-            <p>{{ $group->label }} already has {{ $active }} active options, more than its maximum of {{ $group->max_options }}.</p>
-        @else
-            <p>{{ $group->label }} already has {{ $active }} active options, the maximum allowed.</p>
-        @endif
-
-        <x-slot:details>
-            <div>
-                <div class="rg-admin-section-label">
-                    <h3 class="rg-admin-section-label__text">To activate it</h3>
-                </div>
-                <ul class="rg-admin-dialog-facts">
-                    {{-- As many as it takes to leave room for one more: one at the maximum, more above it. --}}
-                    @php($toFree = $active - $group->max_options + 1)
-                    <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="minus" :size="16" />Deactivate or archive {{ $toFree === 1 ? 'another option' : $toFree.' other options' }} first{{ $canRaise ? ', or' : '.' }}</li>
-                    @if ($canRaise)
-                        <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="plus" :size="16" />raise the maximum to {{ $active + 1 }}. Voters will see one more choice.</li>
-                    @endif
-                </ul>
-            </div>
-        </x-slot:details>
+        <p>{{ $group->label }} already has {{ $active }} active options, the most a group takes. Deactivate or archive another option first.</p>
 
         <x-slot:actions>
-            @if ($canRaise)
-                <x-admin.ui.button x-on:click="dismiss()" autofocus>Keep inactive</x-admin.ui.button>
-                <x-admin.ui.button variant="primary" wire:click="raiseMaximumAndActivate({{ $row['id'] }})" wire:loading.attr="disabled">Raise maximum to {{ $active + 1 }} and activate</x-admin.ui.button>
-            @else
-                <x-admin.ui.button x-on:click="dismiss()" autofocus>Close</x-admin.ui.button>
-            @endif
+            <x-admin.ui.button x-on:click="dismiss()" autofocus>Close</x-admin.ui.button>
         </x-slot:actions>
     </x-admin.ui.confirm-dialog>
 @endif

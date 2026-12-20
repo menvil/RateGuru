@@ -28,19 +28,8 @@ final class CreateRatingGroupAction
             throw new InvalidRatingGroupConfigurationException('A new rating group has no options yet, so it cannot start active.');
         }
 
-        $min = (int) ($data['min_options'] ?? 0);
-        $max = (int) ($data['max_options'] ?? 0);
-
-        if ($min < RatingGroup::FEWEST_OPTIONS || $max > RatingGroup::MOST_OPTIONS) {
-            throw new InvalidRatingGroupConfigurationException('A rating group\'s range of active options must lie between '.RatingGroup::FEWEST_OPTIONS.' and '.RatingGroup::MOST_OPTIONS.'.');
-        }
-
-        if ($min > $max) {
-            throw new InvalidRatingGroupConfigurationException('A rating group\'s minimum of active options cannot be higher than its maximum.');
-        }
-
         return RatingGroup::query()->create([
-            ...Arr::only($data, ['key', 'label', 'description', 'min_options', 'max_options', 'sort_order']),
+            ...Arr::only($data, ['key', 'label', 'description', 'sort_order']),
             'is_active' => false,
         ]);
     }

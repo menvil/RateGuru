@@ -202,8 +202,6 @@ class ApplyProjectPresetAction
                     'description_translations' => $descriptionTranslations,
                     'sort_order' => $groupData['sort_order'] ?? 10,
                     'is_active' => true,
-                    'min_options' => RatingGroup::FEWEST_OPTIONS,
-                    'max_options' => RatingGroup::MOST_OPTIONS,
                 ],
             );
 

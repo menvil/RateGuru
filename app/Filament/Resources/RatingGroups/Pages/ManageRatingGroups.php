@@ -260,8 +260,8 @@ final class ManageRatingGroups extends Page
                     'activeOptions' => $active,
                     'inactiveOptions' => (int) $group->getAttribute('inactive_options_count'),
                     'archivedOptions' => (int) $group->getAttribute('archived_options_count'),
-                    'min' => $group->min_options,
-                    'max' => $group->max_options,
+                    'min' => RatingGroup::FEWEST_OPTIONS,
+                    'max' => RatingGroup::MOST_OPTIONS,
                     'valid' => $group->holdsActiveOptions($active),
                     // Translation Center lists the groups visitors can see: an inactive one waits until it is active again.
                     'translate' => $translate && $group->is_active ? $status->translateUrl(ProjectContentSection::RatingGroups, $group->id, $fields) : null,

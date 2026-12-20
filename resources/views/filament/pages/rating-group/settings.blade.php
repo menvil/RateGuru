@@ -2,13 +2,11 @@
     /*
      * The group's settings (LAY-02 card, two columns): the key — made from the
      * label on create, fixed once saved (FRM-04) — the English label and
-     * description, the range of active options and the place on post pages
-     * (FRM-05), and whether voters see it (FRM-06). Min, Max and Active are
-     * sent as they change, so the range is checked against the group's
-     * active options before Save.
+     * description and the place on post pages (FRM-05), and whether voters
+     * see it (FRM-06). Active is sent as it changes, so the group's active
+     * options are checked against what an active group needs before Save.
      */
-    $minError = $errors->first('draftMin') ?: ($problems['draftMin'] ?? null);
-    $maxError = $errors->first('draftMax') ?: ($problems['draftMax'] ?? null);
+    $activeError = $errors->first('draftActive') ?: ($problems['draftActive'] ?? null);
 @endphp
 
 <x-admin.ui.card title="Group" description="English reference text.">
@@ -72,28 +70,6 @@
         />
 
         <x-admin.ui.number-stepper
-            label="Minimum active options"
-            id="rg-admin-rating-group-min"
-            :value="$draftMin"
-            :min="\App\Models\RatingGroup::FEWEST_OPTIONS"
-            :max="\App\Models\RatingGroup::MOST_OPTIONS"
-            hint="Voters always see at least this many."
-            :error="$minError"
-            wire:model.live.debounce.400ms="draftMin"
-        />
-
-        <x-admin.ui.number-stepper
-            label="Maximum active options"
-            id="rg-admin-rating-group-max"
-            :value="$draftMax"
-            :min="\App\Models\RatingGroup::FEWEST_OPTIONS"
-            :max="\App\Models\RatingGroup::MOST_OPTIONS"
-            hint="Keeps the vote form short."
-            :error="$maxError"
-            wire:model.live.debounce.400ms="draftMax"
-        />
-
-        <x-admin.ui.number-stepper
             label="Sort order"
             id="rg-admin-rating-group-sort"
             :value="$draftSort"
@@ -125,6 +101,12 @@
                 off-hint="Activate once the options are ready."
                 wire:model.live="draftActive"
             />
+            @if ($activeError !== null)
+                <p class="rg-admin-error" id="rg-admin-rating-group-active-error">
+                    <x-admin.ui.icon name="circle-alert" :size="12" />
+                    {{ $activeError }}
+                </p>
+            @endif
         @endif
     </div>
 </x-admin.ui.card>
