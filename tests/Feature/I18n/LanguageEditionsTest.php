@@ -650,7 +650,9 @@ it('opens a push into the edition of the language it was written in, and plain f
 
 it('opens every kind of push for a reader of an edition at a page that serves it, a signed link still signed', function (Closure $path, Closure $expected) {
     $version = liveGame(publishableGameDraft());
-    $attempt = GameAttempt::factory()->create(['game_id' => $version->game_id, 'version_id' => $version->id, 'locale' => $this->edition]);
+    // The reader's own attempt, played in their browser.
+    $browser = str_repeat('r', 40);
+    $attempt = GameAttempt::factory()->create(['game_id' => $version->game_id, 'version_id' => $version->id, 'locale' => $this->edition, 'visitor_hash' => browserHashOf($browser)]);
     $stored = $path($this, $attempt);
     $push = queuedPush([], ['status' => PushDeliveryStatus::Sent, 'url' => $stored, 'locale' => $this->edition]);
 
@@ -659,7 +661,7 @@ it('opens every kind of push for a reader of an edition at a page that serves it
     expect($location)->toBe($expected($this, $stored));
 
     // The page it leads to answers, and a signed one with its signature whole.
-    $onward = $this->get($location);
+    $onward = $this->withCookie((string) config('games.visitor_cookie.name'), $browser)->get($location);
     expect($onward->status())->toBeIn([200, 302]);
 
     if (str_contains($stored, 'signature=')) {
@@ -673,12 +675,19 @@ it('opens every kind of push for a reader of an edition at a page that serves it
     'a rematch, signed' => [fn ($test, GameAttempt $attempt) => URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false), fn ($test, string $stored) => url($stored)],
 ]);
 
-it('leads a rematch push on into the edition of the language the game was played in', function () {
-    $attempt = GameAttempt::factory()->create(['locale' => $this->edition]);
-    $english = GameAttempt::factory()->create(['locale' => 'en']);
+it('leads the player\'s own rematch push on into the edition of the language the game was played in, and anyone else\'s plain', function () {
+    $browser = str_repeat('r', 40);
+    $attempt = GameAttempt::factory()->create(['locale' => $this->edition, 'visitor_hash' => browserHashOf($browser)]);
+    $english = GameAttempt::factory()->create(['locale' => 'en', 'visitor_hash' => browserHashOf($browser)]);
+    $signed = fn (GameAttempt $attempt): string => URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false);
+    $player = fn () => $this->withCookie((string) config('games.visitor_cookie.name'), $browser);
 
-    $this->get("/push/rematch/{$attempt->public_id}")->assertRedirect(url("/{$this->edition}/games/{$attempt->game->slug}"));
-    $this->get("/push/rematch/{$english->public_id}")->assertRedirect(url("/games/{$english->game->slug}"));
+    $player()->get($signed($attempt))->assertRedirect(url("/{$this->edition}/games/{$attempt->game->slug}"));
+    $player()->get($signed($english))->assertRedirect(url("/games/{$english->game->slug}"));
+
+    // An attempt's id alone, or a signed link in another browser, tells nothing of the language it was played in.
+    $player()->get("/push/rematch/{$attempt->public_id}")->assertRedirect(url("/games/{$attempt->game->slug}"));
+    $this->withCookie((string) config('games.visitor_cookie.name'), str_repeat('o', 40))->get($signed($attempt))->assertRedirect(url("/games/{$attempt->game->slug}"));
 });
 it('puts the edition\'s language first in its feed, whoever reads it, and leaves the plain feed in its own order', function (bool $rankingOn) {
     $this->travelTo(now()->startOfHour());
