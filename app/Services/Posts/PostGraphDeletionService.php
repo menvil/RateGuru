@@ -6,6 +6,7 @@ use App\Models\Comment;
 use App\Models\CommentVote;
 use App\Models\Post;
 use App\Models\PostAuthorAnswer;
+use App\Models\PostRatingTotal;
 use App\Models\PostSave;
 use App\Models\PostVote;
 use App\Models\RatingVote;
@@ -25,7 +26,8 @@ use RuntimeException;
  * locked. Explicit FK-safe order (the RESTRICT graph, leaves first):
  * comment votes → comment-targeted reports → comments strictly
  * leaves-first (depth-agnostic) →
- * post votes / rating votes / saves / author answers / tag pivot →
+ * post votes / rating votes and their stored totals / saves / author
+ * answers / tag pivot →
  * post-targeted reports → the post row → DB-only media release (shared
  * assets stay active, final references soft-delete; physical files always
  * wait for the media grace). Moderation logs are audit history and are
@@ -67,6 +69,7 @@ final class PostGraphDeletionService
 
         PostVote::query()->where('post_id', $post->id)->delete();
         RatingVote::query()->where('post_id', $post->id)->delete();
+        PostRatingTotal::query()->where('post_id', $post->id)->delete();
         PostSave::query()->where('post_id', $post->id)->delete();
         PostAuthorAnswer::query()->where('post_id', $post->id)->delete();
 

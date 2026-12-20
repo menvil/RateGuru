@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\AnalyticsWarmFiguresCommand;
+use App\Console\Commands\MediaBackfillVariantsCommand;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -42,9 +43,30 @@ Schedule::command('media:sweep-videos')->hourly()->withoutOverlapping();
 // move failed (docs/architecture/media.md, "Withdrawn pictures").
 Schedule::command('media:withdraw-removed')->dailyAt('04:40')->withoutOverlapping();
 
+// The variants older pictures miss — one added to the registry since they
+// were uploaded, or their AVIF copies once the host's GD can write AVIF
+// (docs/architecture/media.md, "Backfilling new variants"): at most 50
+// pictures a run, none started after four minutes, at a lower CPU priority
+// than the site, so a shared host gains them over days without a spike.
+// Every ten minutes, staging's runs five minutes after production's on the
+// host they share. A run goes to the background, and its overlap lock lasts
+// half an hour: a scheduler killed mid-run holds the next runs back for no
+// longer than that.
+Schedule::command('media:backfill-variants')->cron(MediaBackfillVariantsCommand::cron((string) app()->environment()))->withoutOverlapping(30)->runInBackground();
+
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.
 Schedule::command('import:check-ytdlp-sites')->dailyAt('04:20')->withoutOverlapping(30)->runInBackground();
+
+// The stored totals of posts' rating answers, which the cards read in place of
+// counting the votes (docs/rating/configurable-voting.md, "Stored totals"):
+// every write of an answer writes them again, so this hourly comparison with
+// the votes finds nothing — except the answers a release from before them took:
+// the one still serving while a deploy filled them, or one rolled back to. Within
+// the hour those cards show their answers again. A total that differs is written
+// again under its post's lock, the one every answer takes, and logged. It reads
+// every vote once, so it goes to the background; its overlap lock lasts an hour.
+Schedule::command('ratings:rebuild-totals')->hourlyAt(10)->withoutOverlapping(60)->runInBackground();
 
 // Retention purge for author-deleted posts (docs/architecture/
 // post-lifecycle.md): eligibility is re-verified per post under lock by

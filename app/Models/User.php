@@ -557,6 +557,15 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
         return app(AvatarUrlResolver::class)->responsive($this)?->srcset;
     }
 
+    /**
+     * The same srcset in AVIF, for the avatar's <source type="image/avif">:
+     * null unless every size of it has its AVIF copy.
+     */
+    public function getResolvedAvatarAvifSrcsetAttribute(): ?string
+    {
+        return app(AvatarUrlResolver::class)->responsive($this)?->avifSrcset;
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         if ($panel->getId() !== 'admin') {

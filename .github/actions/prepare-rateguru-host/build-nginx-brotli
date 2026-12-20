@@ -1,0 +1,534 @@
+#!/usr/bin/env bash
+#
+# build-nginx-brotli — Nginx's brotli modules, built for the nginx of the
+# host's Ubuntu release on the machine that prepares the host, never on the
+# host itself.
+#
+#   build-nginx-brotli --output DIR
+#   build-nginx-brotli --in-container --output DIR --owner UID:GID
+#
+# Ubuntu 22.04 ships no brotli module, and a host carries no compiler. So the
+# two dynamic modules of google/ngx_brotli are built here, in a container of
+# the host's own release, against the source of the nginx version that
+# release's nginx package runs, configured --with-compat — the flag that lets
+# a module built outside the package load into the package's nginx. The first
+# form runs on the GitHub runner and starts that container; the second is what
+# runs inside it.
+#
+# Every input is pinned in infrastructure/config/nginx-brotli.json: the build
+# image by digest, the nginx source tarball and its SHA-256, the ngx_brotli
+# commit, and the commit of its brotli submodule — which must also be the one
+# that ngx_brotli commit records. The one input that is not pinned is the
+# release's nginx package itself, and the build reads it rather than trusts
+# it. It refuses to build when:
+#
+#   - that nginx's version (nginx -v) is not the pinned source's: the nginx
+#     that loads a module must be the version it was built from; or
+#   - its configure flags (nginx -V) do not carry --with-compat.
+#
+# Before a module leaves the container, the release's own nginx loads both,
+# serves a stylesheet with brotli on, and the build fails unless the answer
+# comes back brotli-encoded.
+#
+# The same pins give the same bytes: the build always runs in one fixed
+# directory, and every path it compiles in is mapped to a fixed one. On the
+# host a module is installed under a name taken from its SHA-256, so a new
+# build is a new file nginx loads on reload, and an unchanged build changes
+# nothing there. Each module is linked -Bsymbolic, with the brotli library's
+# symbols kept inside it: nginx loads modules into one global namespace, and a
+# new build that bound to the names of the build loaded before it would go on
+# running that build's code after the reload. The build refuses a module
+# linked any other way.
+#
+# Nothing in it waits forever: every download is bounded, the whole container
+# run is stopped after BUILD_TIMEOUT_SECONDS, and the container — named, so it
+# can be found — is removed whenever this script ends, however it ends.
+#
+# What it writes, whole or not at all, for install-nginx-brotli on the host:
+#
+#   DIR/ngx_http_brotli_filter_module.so
+#   DIR/ngx_http_brotli_static_module.so
+#   DIR/manifest.json     the nginx version the modules were built for, each
+#                         module's SHA-256, and the commits they came from
+#
+# It lives beside the shared prepare action that runs it, on the runner, with
+# DIR inside the infrastructure/ tree that action bundles — and outside that
+# tree itself, so the recipe never travels to a host. A host receives the two
+# modules and their manifest, and nothing that builds them.
+#
+# Test overrides: the RATEGURU_BROTLIBUILD_* variables below are honoured only
+# alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
+
+set -Eeuo pipefail
+
+SCRIPT_PATH="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)/$(basename -- "${BASH_SOURCE[0]}")"
+# .github/actions/prepare-rateguru-host/ — three levels below the checkout.
+REPO_ROOT="$(cd -- "$(dirname -- "${SCRIPT_PATH}")/../../.." >/dev/null 2>&1 && pwd -P)"
+
+# --- Test override gate -------------------------------------------------------
+
+rateguru_test_overrides_allowed() {
+    [[ "${RATEGURU_ALLOW_TEST_OVERRIDES:-false}" == true ]]
+}
+
+gated_default() {
+    local var_name="$1" default_value="$2"
+
+    if rateguru_test_overrides_allowed && [[ -n "${!var_name:-}" ]]; then
+        printf '%s\n' "${!var_name}"
+    else
+        printf '%s\n' "${default_value}"
+    fi
+}
+
+EFFECTIVE_UID="$(gated_default RATEGURU_BROTLIBUILD_EUID "${EUID}")"
+
+DOCKER_BIN="$(gated_default RATEGURU_BROTLIBUILD_DOCKER_BIN docker)"
+TIMEOUT_BIN="$(gated_default RATEGURU_BROTLIBUILD_TIMEOUT_BIN timeout)"
+APT_GET_BIN="$(gated_default RATEGURU_BROTLIBUILD_APT_GET_BIN apt-get)"
+NGINX_BIN="$(gated_default RATEGURU_BROTLIBUILD_NGINX_BIN nginx)"
+CURL_BIN="$(gated_default RATEGURU_BROTLIBUILD_CURL_BIN curl)"
+GIT_BIN="$(gated_default RATEGURU_BROTLIBUILD_GIT_BIN git)"
+
+DEFAULT_CONFIG="${REPO_ROOT}/infrastructure/config/nginx-brotli.json"
+
+# How long the container may run, all of it: well inside the prepare job's own
+# limit, so a stalled build never takes the preparation down with it. A normal
+# build takes a few minutes.
+BUILD_TIMEOUT_SECONDS="$(gated_default RATEGURU_BROTLIBUILD_TIMEOUT_SECONDS 720)"
+
+# Where the container builds: always the same directory, so nothing about one
+# build's location reaches its bytes.
+WORK="$(gated_default RATEGURU_BROTLIBUILD_WORK_DIR /rateguru/build)"
+PREFIX_MAP="-ffile-prefix-map=${WORK}=/rateguru-nginx-brotli"
+
+# How each module is linked. nginx loads modules RTLD_GLOBAL, so without these
+# a new build loaded by a reload would bind its own module structure and its
+# brotli encoder to the same names in the build loaded before — and go on
+# running the old build's code. -Bsymbolic binds the module's references to
+# its own definitions; --exclude-libs keeps the brotli library's symbols out of
+# the global namespace altogether.
+MODULE_LINK_FLAGS="-Wl,-Bsymbolic -Wl,--exclude-libs,ALL"
+
+# The bounds of each download inside the container.
+APT_TIMEOUT_SECONDS=600
+FETCH_TIMEOUT_SECONDS=300
+
+# Where the runner's files appear inside the container.
+CONTAINER_SCRIPT="/rateguru/build-nginx-brotli"
+CONTAINER_CONFIG="/rateguru/nginx-brotli.json"
+CONTAINER_OUTPUT="/rateguru/out"
+
+MODULES=(ngx_http_brotli_filter_module.so ngx_http_brotli_static_module.so)
+
+# What the build installs in the container: the release's nginx, to read and
+# to load the result with, and the tools the build itself needs. The source
+# configure needs PCRE and zlib headers for nginx's own default modules.
+BUILD_PACKAGES=(nginx build-essential cmake git ca-certificates curl jq libpcre3-dev zlib1g-dev)
+
+# --- Output -----------------------------------------------------------------------
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+say() {
+    printf '[build-nginx-brotli] %s\n' "$*"
+}
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  build-nginx-brotli --output DIR [--config FILE]
+  build-nginx-brotli --in-container --output DIR --owner UID:GID [--config FILE]
+
+Builds google/ngx_brotli's two dynamic modules for the nginx of Ubuntu 22.04,
+in the container image infrastructure/config/nginx-brotli.json pins, from the
+sources it pins, and writes them to DIR with a manifest. DIR must not exist;
+it is written whole or not at all.
+USAGE
+}
+
+require_tools() {
+    local tool
+    for tool in "$@"; do
+        command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool}"
+    done
+}
+
+# --- The pinned inputs -----------------------------------------------------------------
+
+CONFIG=""
+BUILD_IMAGE=""
+BUILD_PLATFORM=""
+NGINX_VERSION=""
+SOURCE_URL=""
+SOURCE_SHA256=""
+NGX_BROTLI_REPOSITORY=""
+NGX_BROTLI_COMMIT=""
+BROTLI_REPOSITORY=""
+BROTLI_COMMIT=""
+
+config_field() {
+    jq -er "$1 | select(type == \"string\")" "${CONFIG}" 2>/dev/null \
+        || fail "${CONFIG}: $1 is missing or not a string"
+}
+
+# load_config — every pinned input, each proved to be the exact, immutable
+# reference it claims to be before anything is fetched with it.
+load_config() {
+    [[ -f "${CONFIG}" ]] || fail "the brotli build configuration is missing: ${CONFIG}"
+    jq -e '.schema_version == 1' "${CONFIG}" >/dev/null 2>&1 \
+        || fail "${CONFIG} is not a schema_version 1 brotli build configuration"
+
+    BUILD_IMAGE="$(config_field .build_image)"
+    BUILD_PLATFORM="$(config_field .build_platform)"
+    NGINX_VERSION="$(config_field .nginx.version)"
+    SOURCE_URL="$(config_field .nginx.source_url)"
+    SOURCE_SHA256="$(config_field .nginx.source_sha256)"
+    NGX_BROTLI_REPOSITORY="$(config_field .ngx_brotli.repository)"
+    NGX_BROTLI_COMMIT="$(config_field .ngx_brotli.commit)"
+    BROTLI_REPOSITORY="$(config_field .brotli.repository)"
+    BROTLI_COMMIT="$(config_field .brotli.commit)"
+
+    # The host's release, and nothing a tag can move.
+    [[ "${BUILD_IMAGE}" =~ ^ubuntu:22\.04@sha256:[0-9a-f]{64}$ ]] \
+        || fail "build_image must be ubuntu:22.04 pinned by digest (ubuntu:22.04@sha256:<64 hex>), got: ${BUILD_IMAGE}"
+    [[ "${BUILD_PLATFORM}" == linux/amd64 ]] \
+        || fail "build_platform must be linux/amd64, the architecture every host runs, got: ${BUILD_PLATFORM}"
+    [[ "${NGINX_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] \
+        || fail "nginx.version is not a version: ${NGINX_VERSION}"
+    [[ "${SOURCE_URL}" == "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" ]] \
+        || fail "nginx.source_url must be nginx.org's tarball of nginx ${NGINX_VERSION}, got: ${SOURCE_URL}"
+    [[ "${SOURCE_SHA256}" =~ ^[0-9a-f]{64}$ ]] \
+        || fail "nginx.source_sha256 is not a SHA-256: ${SOURCE_SHA256}"
+    [[ "${NGX_BROTLI_REPOSITORY}" == https://github.com/google/ngx_brotli.git ]] \
+        || fail "ngx_brotli.repository must be https://github.com/google/ngx_brotli.git, got: ${NGX_BROTLI_REPOSITORY}"
+    [[ "${BROTLI_REPOSITORY}" == https://github.com/google/brotli.git ]] \
+        || fail "brotli.repository must be https://github.com/google/brotli.git, got: ${BROTLI_REPOSITORY}"
+    [[ "${NGX_BROTLI_COMMIT}" =~ ^[0-9a-f]{40}$ ]] \
+        || fail "ngx_brotli.commit must be a full commit hash, got: ${NGX_BROTLI_COMMIT}"
+    [[ "${BROTLI_COMMIT}" =~ ^[0-9a-f]{40}$ ]] \
+        || fail "brotli.commit must be a full commit hash, got: ${BROTLI_COMMIT}"
+}
+
+# check_output_dir DIR — the modules and their manifest, and nothing else: each
+# module's SHA-256 is what the manifest says, and the manifest names the nginx
+# version the configuration pins.
+check_output_dir() {
+    local dir="$1" module recorded actual
+
+    [[ -f "${dir}/manifest.json" ]] || fail "the build wrote no manifest.json"
+    jq -e --arg version "${NGINX_VERSION}" \
+        '.schema_version == 1 and .nginx_version == $version and (.modules | keys) == ["ngx_http_brotli_filter_module.so", "ngx_http_brotli_static_module.so"]' \
+        "${dir}/manifest.json" >/dev/null \
+        || fail "the build's manifest.json does not describe the two modules for nginx ${NGINX_VERSION}"
+
+    for module in "${MODULES[@]}"; do
+        [[ -f "${dir}/${module}" && ! -L "${dir}/${module}" ]] || fail "the build wrote no ${module}"
+        recorded="$(jq -r --arg m "${module}" '.modules[$m]' "${dir}/manifest.json")"
+        actual="$(sha256sum "${dir}/${module}" | cut -d' ' -f1)"
+        [[ "${recorded}" == "${actual}" ]] || fail "${module} does not match the SHA-256 its manifest records"
+    done
+
+    [[ "$(find "${dir}" -mindepth 1 | wc -l)" -eq 3 ]] \
+        || fail "the build wrote more than the two modules and their manifest"
+}
+
+# --- On the runner -----------------------------------------------------------------------
+
+STAGING=""
+CONTAINER=""
+BUILD_PID=""
+
+# on_runner_exit — however this script ends: the build stopped, its container
+# removed, and nothing half-written left at --output.
+on_runner_exit() {
+    if [[ -n "${BUILD_PID}" ]]; then
+        kill "${BUILD_PID}" 2>/dev/null || true
+    fi
+    if [[ -n "${CONTAINER}" ]]; then
+        "${DOCKER_BIN}" rm -f "${CONTAINER}" >/dev/null 2>&1 || true
+    fi
+    [[ -z "${STAGING}" ]] || rm -rf -- "${STAGING}"
+}
+
+run_on_runner() {
+    local output="$1" parent
+
+    require_tools jq sha256sum find mktemp "${DOCKER_BIN}" "${TIMEOUT_BIN}"
+    load_config
+    # Mounted into the container, which needs an absolute path.
+    CONFIG="$(cd -- "$(dirname -- "${CONFIG}")" && pwd -P)/$(basename -- "${CONFIG}")"
+
+    [[ "${output}" == /* ]] || fail "--output must be an absolute path: ${output}"
+    [[ ! -e "${output}" && ! -L "${output}" ]] || fail "--output already exists: ${output} — it is written whole or not at all"
+    parent="$(dirname -- "${output}")"
+    [[ -d "${parent}" ]] || fail "--output's parent directory does not exist: ${parent}"
+
+    # Beside the output, so the finished directory is renamed into place.
+    STAGING="$(mktemp -d "${parent}/.nginx-brotli-build.XXXXXX")"
+    CONTAINER="rateguru-nginx-brotli-build-$$-${RANDOM}"
+    trap on_runner_exit EXIT
+    # A signal ends the wait below at once, and the EXIT trap stops the build.
+    trap 'exit 143' TERM INT HUP
+
+    say "building ngx_brotli ${NGX_BROTLI_COMMIT} (brotli ${BROTLI_COMMIT}) for nginx ${NGINX_VERSION} in ${BUILD_IMAGE} (${BUILD_PLATFORM})"
+
+    local status=0
+
+    # In the background, and waited for: a signal to this script interrupts the
+    # wait rather than waiting for the build.
+    "${TIMEOUT_BIN}" --kill-after=30 "${BUILD_TIMEOUT_SECONDS}" \
+        "${DOCKER_BIN}" run --rm --name "${CONTAINER}" --platform "${BUILD_PLATFORM}" \
+            --volume "${SCRIPT_PATH}:${CONTAINER_SCRIPT}:ro" \
+            --volume "${CONFIG}:${CONTAINER_CONFIG}:ro" \
+            --volume "${STAGING}:${CONTAINER_OUTPUT}" \
+            "${BUILD_IMAGE}" \
+            bash "${CONTAINER_SCRIPT}" --in-container \
+                --config "${CONTAINER_CONFIG}" \
+                --output "${CONTAINER_OUTPUT}" \
+                --owner "$(id -u):$(id -g)" &
+    BUILD_PID=$!
+    wait "${BUILD_PID}" || status=$?
+    BUILD_PID=""
+
+    case "${status}" in
+        0)       CONTAINER="" ;;
+        124|137) fail "the container build did not finish within ${BUILD_TIMEOUT_SECONDS} seconds — it was stopped and removed, and nothing was written to ${output}" ;;
+        *)       fail "the container build failed (above) — nothing was written to ${output}" ;;
+    esac
+
+    check_output_dir "${STAGING}"
+
+    mv -- "${STAGING}" "${output}"
+    STAGING=""
+    chmod 0755 "${output}"
+
+    say "wrote ${output}:"
+    jq -r '"  nginx \(.nginx_version) (package \(.nginx_package)), ngx_brotli \(.ngx_brotli_commit), brotli \(.brotli_commit)", (.modules | to_entries[] | "  \(.key)  sha256 \(.value)")' \
+        "${output}/manifest.json"
+}
+
+# --- Inside the container --------------------------------------------------------------
+
+# fetch_commit DIR REPOSITORY COMMIT — exactly that commit, proved by the hash
+# git computes for what it fetched.
+fetch_commit() {
+    local dir="$1" repository="$2" commit="$3"
+
+    "${GIT_BIN}" init -q "${dir}"
+    timeout "${FETCH_TIMEOUT_SECONDS}" "${GIT_BIN}" -C "${dir}" fetch -q --depth 1 "${repository}" "${commit}" \
+        || fail "could not fetch ${commit} from ${repository} within ${FETCH_TIMEOUT_SECONDS} seconds"
+    "${GIT_BIN}" -C "${dir}" -c advice.detachedHead=false checkout -q FETCH_HEAD
+    [[ "$("${GIT_BIN}" -C "${dir}" rev-parse HEAD)" == "${commit}" ]] \
+        || fail "${repository} gave something other than ${commit}"
+}
+
+# load_test SRC — the release's own nginx loads both modules, and answers a
+# browser that accepts brotli with brotli.
+load_test() {
+    local src="$1" root="${WORK}/load-test" i encoding
+
+    mkdir -p "${root}/html" "${root}/logs"
+    for i in $(seq 1 400); do
+        printf '.rateguru-load-test-%d { color: #%06x; margin: %dpx; }\n' "${i}" "$((i * 4099))" "${i}"
+    done > "${root}/html/load-test.css"
+
+    cat > "${root}/nginx.conf" <<EOF
+user root;
+pid ${root}/nginx.pid;
+error_log ${root}/logs/error.log;
+load_module ${src}/objs/ngx_http_brotli_filter_module.so;
+load_module ${src}/objs/ngx_http_brotli_static_module.so;
+events { worker_connections 16; }
+http {
+    include /etc/nginx/mime.types;
+    access_log off;
+    brotli on;
+    brotli_comp_level 5;
+    brotli_min_length 1024;
+    brotli_types text/css;
+    brotli_static off;
+    server {
+        listen 127.0.0.1:8089;
+        root ${root}/html;
+    }
+}
+EOF
+
+    "${NGINX_BIN}" -t -q -p "${root}" -c "${root}/nginx.conf" \
+        || fail "the release's nginx refuses the built modules (nginx -t, above)"
+    "${NGINX_BIN}" -p "${root}" -c "${root}/nginx.conf" \
+        || fail "the release's nginx would not start with the built modules"
+
+    "${CURL_BIN}" -fsS --connect-timeout 5 --max-time 30 --retry 5 --retry-connrefused --retry-delay 1 \
+        -H 'Accept-Encoding: br' -D "${root}/headers" -o "${root}/body" \
+        http://127.0.0.1:8089/load-test.css \
+        || { "${NGINX_BIN}" -p "${root}" -c "${root}/nginx.conf" -s stop || true; fail "the release's nginx did not answer with the built modules loaded"; }
+    "${NGINX_BIN}" -p "${root}" -c "${root}/nginx.conf" -s stop || true
+
+    encoding="$(tr -d '\r' < "${root}/headers" | awk -F': *' 'tolower($1) == "content-encoding" { print tolower($2) }')"
+    [[ "${encoding}" == br ]] \
+        || fail "the release's nginx loaded the modules but did not answer brotli (Content-Encoding: ${encoding:-none})"
+
+    say "the release's nginx loaded both modules and answered a $(wc -c < "${root}/html/load-test.css")-byte stylesheet with $(wc -c < "${root}/body") bytes of brotli"
+}
+
+run_in_container() {
+    local output="$1" owner="$2" version_line version flags src ngx_brotli gitlink module package dynamic exported
+
+    [[ "${EFFECTIVE_UID}" == 0 ]] || fail "--in-container runs as the container's root"
+    [[ "${owner}" =~ ^[0-9]+:[0-9]+$ ]] || fail "--owner must be UID:GID, got: ${owner}"
+    [[ -d "${output}" ]] || fail "--output is not a directory: ${output}"
+
+    export DEBIAN_FRONTEND=noninteractive
+    say "installing Ubuntu 22.04's nginx and the build tools"
+    timeout "${APT_TIMEOUT_SECONDS}" "${APT_GET_BIN}" -o Acquire::Retries=3 -o Acquire::http::Timeout=30 update -qq >/dev/null \
+        || fail "apt-get update did not finish within ${APT_TIMEOUT_SECONDS} seconds"
+    timeout "${APT_TIMEOUT_SECONDS}" "${APT_GET_BIN}" -o Acquire::Retries=3 -o Acquire::http::Timeout=30 \
+        install -y -qq --no-install-recommends "${BUILD_PACKAGES[@]}" >/dev/null \
+        || fail "apt-get could not install the build's packages within ${APT_TIMEOUT_SECONDS} seconds"
+
+    load_config
+
+    # The release's nginx decides what may be built for it.
+    version_line="$("${NGINX_BIN}" -v 2>&1)" || fail "the release's nginx did not report its version"
+    version="$(sed -n 's#^.*nginx/\([0-9][0-9.]*\).*$#\1#p' <<<"${version_line}" | head -n 1)"
+    [[ "${version}" == "${NGINX_VERSION}" ]] \
+        || fail "Ubuntu 22.04's nginx package is now nginx ${version:-unknown} (${version_line}), but infrastructure/config/nginx-brotli.json pins the source of nginx ${NGINX_VERSION}. A module built from that source would be refused by this nginx, so nothing is built: pin nginx ${version:-<version>}'s tarball and SHA-256 to build again"
+
+    flags="$("${NGINX_BIN}" -V 2>&1)" || fail "the release's nginx did not report its configure flags"
+    grep -q -- '--with-compat' <<<"${flags}" \
+        || fail "Ubuntu 22.04's nginx ${version} is no longer configured --with-compat, so no module built outside its package can load into it — nothing is built"
+
+    say "the release's nginx is ${version}, configured --with-compat"
+
+    rm -rf -- "${WORK}"
+    mkdir -p -- "${WORK}"
+
+    say "fetching nginx ${NGINX_VERSION}'s source"
+    "${CURL_BIN}" -fsSL --connect-timeout 20 --max-time "${FETCH_TIMEOUT_SECONDS}" --retry 3 -o "${WORK}/nginx.tar.gz" "${SOURCE_URL}" \
+        || fail "could not download ${SOURCE_URL} within ${FETCH_TIMEOUT_SECONDS} seconds"
+    printf '%s  %s\n' "${SOURCE_SHA256}" "${WORK}/nginx.tar.gz" | sha256sum -c --quiet - \
+        || fail "${SOURCE_URL} does not have the pinned SHA-256 ${SOURCE_SHA256}"
+    tar -xzf "${WORK}/nginx.tar.gz" -C "${WORK}"
+    src="${WORK}/nginx-${NGINX_VERSION}"
+    [[ -x "${src}/configure" ]] || fail "the nginx source has no configure script"
+
+    say "fetching ngx_brotli ${NGX_BROTLI_COMMIT} and brotli ${BROTLI_COMMIT}"
+    ngx_brotli="${WORK}/ngx_brotli"
+    fetch_commit "${ngx_brotli}" "${NGX_BROTLI_REPOSITORY}" "${NGX_BROTLI_COMMIT}"
+    gitlink="$("${GIT_BIN}" -C "${ngx_brotli}" ls-tree HEAD deps/brotli | awk '{ print $3 }')"
+    [[ "${gitlink}" == "${BROTLI_COMMIT}" ]] \
+        || fail "ngx_brotli ${NGX_BROTLI_COMMIT} records brotli ${gitlink:-nothing} as its submodule, but the configuration pins ${BROTLI_COMMIT}"
+    fetch_commit "${ngx_brotli}/deps/brotli" "${BROTLI_REPOSITORY}" "${BROTLI_COMMIT}"
+
+    # The brotli encoder as static, position-independent libraries where
+    # ngx_brotli's build looks for them (deps/brotli/out), so each module
+    # carries its own copy and needs nothing installed beside it.
+    say "building the brotli encoder"
+    cmake -S "${ngx_brotli}/deps/brotli" -B "${ngx_brotli}/deps/brotli/out" \
+        -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DBROTLI_DISABLE_TESTS=ON \
+        -DCMAKE_C_FLAGS="${PREFIX_MAP}" >"${WORK}/cmake.log" 2>&1 \
+        || { tail -n 40 "${WORK}/cmake.log" >&2; fail "cmake could not configure brotli"; }
+    cmake --build "${ngx_brotli}/deps/brotli/out" --target brotlienc -j "$(nproc)" >>"${WORK}/cmake.log" 2>&1 \
+        || { tail -n 40 "${WORK}/cmake.log" >&2; fail "brotli did not build"; }
+
+    say "building the modules: ./configure --with-compat --add-dynamic-module=ngx_brotli && make modules"
+    (
+        cd "${src}"
+        ./configure --with-compat --with-cc-opt="${PREFIX_MAP}" --with-ld-opt="${MODULE_LINK_FLAGS}" \
+            --add-dynamic-module="${ngx_brotli}" >"${WORK}/configure.log" 2>&1 \
+            || { tail -n 40 "${WORK}/configure.log" >&2; exit 1; }
+        make -j "$(nproc)" modules >"${WORK}/make.log" 2>&1 \
+            || { tail -n 40 "${WORK}/make.log" >&2; exit 1; }
+    ) || fail "the modules did not build (above)"
+
+    for module in "${MODULES[@]}"; do
+        [[ -f "${src}/objs/${module}" ]] || fail "make modules produced no ${module}"
+        # What a reload onto a new build depends on: see MODULE_LINK_FLAGS.
+        # Read whole, then judged: grep -q on a pipe can end the reader early.
+        dynamic="$(readelf -d "${src}/objs/${module}")"
+        [[ "${dynamic}" == *SYMBOLIC* ]] \
+            || fail "${module} is not linked -Bsymbolic, so a reload would leave nginx running the build before"
+        exported="$(readelf --dyn-syms -W "${src}/objs/${module}" | awk '$7 != "UND" && $8 ~ /^Brotli/ { print $8 }')"
+        [[ -z "${exported}" ]] \
+            || fail "${module} exports the brotli library's symbols into nginx's global namespace"
+    done
+
+    load_test "${src}"
+
+    for module in "${MODULES[@]}"; do
+        install -m 0644 "${src}/objs/${module}" "${output}/${module}"
+    done
+
+    package="$(dpkg-query -W -f='${Version}' nginx-core 2>/dev/null || printf 'unknown')"
+
+    jq -n \
+        --arg version "${NGINX_VERSION}" \
+        --arg package "${package}" \
+        --arg ngx_brotli "${NGX_BROTLI_COMMIT}" \
+        --arg brotli "${BROTLI_COMMIT}" \
+        --arg filter "$(sha256sum "${output}/${MODULES[0]}" | cut -d' ' -f1)" \
+        --arg static "$(sha256sum "${output}/${MODULES[1]}" | cut -d' ' -f1)" \
+        '{schema_version: 1, nginx_version: $version, nginx_package: $package,
+          ngx_brotli_commit: $ngx_brotli, brotli_commit: $brotli,
+          modules: {"ngx_http_brotli_filter_module.so": $filter, "ngx_http_brotli_static_module.so": $static}}' \
+        > "${output}/manifest.json"
+    chmod 0644 "${output}/manifest.json"
+
+    check_output_dir "${output}"
+    chown -R "${owner}" "${output}"
+    say "built for nginx ${NGINX_VERSION} (Ubuntu package ${package})"
+}
+
+# --- Entry point --------------------------------------------------------------------------
+
+main() {
+    local in_container=false output="" owner=""
+
+    CONFIG="${DEFAULT_CONFIG}"
+
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --in-container)
+                in_container=true
+                shift
+                ;;
+            --output|--owner|--config)
+                [[ $# -ge 2 && -n "${2:-}" ]] || { usage >&2; fail "$1 requires a value"; }
+                case "$1" in
+                    --output) output="$2" ;;
+                    --owner)  owner="$2" ;;
+                    --config) CONFIG="$2" ;;
+                esac
+                shift 2
+                ;;
+            -h|--help)
+                usage
+                exit 0
+                ;;
+            *)
+                usage >&2
+                fail "unknown argument: $1"
+                ;;
+        esac
+    done
+
+    [[ -n "${output}" ]] || { usage >&2; fail "--output is required"; }
+
+    if [[ "${in_container}" == true ]]; then
+        [[ -n "${owner}" ]] || { usage >&2; fail "--in-container requires --owner"; }
+        run_in_container "${output}" "${owner}"
+    else
+        [[ -z "${owner}" ]] || { usage >&2; fail "--owner is only for --in-container"; }
+        run_on_runner "${output}"
+    fi
+}
+
+if [[ "${BASH_SOURCE[0]}" == "${0}" ]]; then
+    main "$@"
+fi

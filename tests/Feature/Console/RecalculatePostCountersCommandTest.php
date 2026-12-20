@@ -50,7 +50,7 @@ it('continues the batch and fails when one post errors', function () {
 
     PostVote::factory()->for($good)->create(['type' => VoteType::Up]);
 
-    $real = new RecalculatePostCountersAction;
+    $real = app(RecalculatePostCountersAction::class);
 
     $fake = new class($bad->id, $real) extends RecalculatePostCountersAction
     {

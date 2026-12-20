@@ -11,8 +11,8 @@ use Symfony\Component\Yaml\Yaml;
  *
  * The verifier is run as shipped. Every contract owner it composes —
  * prepare-host, repair-target, bootstrap-host, configure-target,
- * bootstrap-host-preflight, install-target-perimeter, verify-mail-capture,
- * verify-mail-gateway, activate-mail-inbound, health-check — is a stub that records exactly how it was
+ * bootstrap-host-preflight, install-target-perimeter, install-nginx-brotli,
+ * verify-mail-capture, verify-mail-gateway, activate-mail-inbound, health-check — is a stub that records exactly how it was
  * called; mail-identity is the real one, with real keys and a DNS stub. What is
  * proved is the verifier's own job: which contracts the target's CURRENT
  * reviewed state requires, in which read-only modes, and how their verdicts
@@ -27,6 +27,7 @@ const VERIFY_INFRA_PRIMITIVES = [
     'configure-target' => 'RATEGURU_VERIFYINFRA_CONFIGURE_TARGET_BIN',
     'bootstrap-host-preflight' => 'RATEGURU_VERIFYINFRA_HOST_PREFLIGHT_BIN',
     'install-target-perimeter' => 'RATEGURU_VERIFYINFRA_TARGET_PERIMETER_BIN',
+    'install-nginx-brotli' => 'RATEGURU_VERIFYINFRA_NGINX_BROTLI_BIN',
     'verify-mail-capture' => 'RATEGURU_VERIFYINFRA_MAIL_CAPTURE_BIN',
     'verify-mail-gateway' => 'RATEGURU_VERIFYINFRA_MAIL_GATEWAY_BIN',
     'activate-mail-inbound' => 'RATEGURU_VERIFYINFRA_MAIL_INBOUND_BIN',
@@ -48,7 +49,9 @@ const VERIFY_INFRA_PRIMITIVES = [
  * names it: an active target before its first release, or `broken` names it:
  * a `current` link with nothing behind it.
  *
- * @param  array{fail?: list<string>, signal?: list<string>, unrunnable?: list<string>, missing?: list<string>, dns?: array<string, mixed>, inbound?: string, undeployed?: list<string>, broken?: list<string>}  $options
+ * The brotli verifier prints the state `brotli` names (enabled unless given).
+ *
+ * @param  array{fail?: list<string>, signal?: list<string>, unrunnable?: list<string>, missing?: list<string>, dns?: array<string, mixed>, inbound?: string, undeployed?: list<string>, broken?: list<string>, brotli?: string}  $options
  * @return array{scratch: string, env: array<string, string>}
  */
 function verifyInfraHost(array $options = []): array
@@ -81,6 +84,10 @@ function verifyInfraHost(array $options = []): array
             'address' => null, 'firewall' => 'none',
         ]);
         file_put_contents($scratch.'/bin/activate-mail-inbound', "echo '{$line}'\n", FILE_APPEND);
+    }
+
+    if (is_file($scratch.'/bin/install-nginx-brotli')) {
+        file_put_contents($scratch.'/bin/install-nginx-brotli', "echo 'BROTLI ".($options['brotli'] ?? 'enabled — nginx 1.18.0 answers brotli to every browser that accepts it, gzip to the rest')."'\n", FILE_APPEND);
     }
 
     foreach (['fail', 'signal', 'unrunnable'] as $how) {
@@ -186,6 +193,7 @@ const VERIFY_INFRA_STAGING_CALLS = [
     'bootstrap-host-preflight --report',
     'repair-target --verify --target staging-main',
     'install-target-perimeter --verify',
+    'install-nginx-brotli --verify',
     'verify-mail-capture --read-only',
     'verify-mail-gateway --read-only',
     'health-check --target staging-main',
@@ -196,6 +204,7 @@ const VERIFY_INFRA_PLANNED_CALLS = [
     'bootstrap-host-preflight --report',
     'configure-target --verify --target tits-guru',
     'install-target-perimeter --verify',
+    'install-nginx-brotli --verify',
     'verify-mail-gateway --read-only',
     'activate-mail-inbound --verify --target tits-guru',
 ];
@@ -222,6 +231,7 @@ it('verifies active staging-main through its preparation and live-target contrac
             'preparation' => 'pass',
             'live-target' => 'pass',
             'operations-perimeter' => 'pass',
+            'nginx-compression' => 'pass',
             'mail-capture' => 'pass',
             'mail-gateway' => 'pass',
             'mail-identity' => 'not_applicable',
@@ -229,13 +239,14 @@ it('verifies active staging-main through its preparation and live-target contrac
             'application' => 'pass',
         ]);
 
-        foreach (['PREPARATION CONTRACT', 'HOST INVENTORY', 'LIVE TARGET CONTRACT', 'OPERATIONS & BACKUP PERIMETER', 'MAIL CAPTURE', 'MAIL GATEWAY', 'MAIL IDENTITY', 'MAIL INBOUND', 'APPLICATION', 'SUMMARY'] as $section) {
+        foreach (['PREPARATION CONTRACT', 'HOST INVENTORY', 'LIVE TARGET CONTRACT', 'OPERATIONS & BACKUP PERIMETER', 'NGINX COMPRESSION', 'MAIL CAPTURE', 'MAIL GATEWAY', 'MAIL IDENTITY', 'MAIL INBOUND', 'APPLICATION', 'SUMMARY'] as $section) {
             expect($run['output'])->toContain("\n{$section}\n");
         }
 
         expectVerifyItem($run['output'], 'PASS', 'prepare-host --verify --target staging-main', 'runtime, host prerequisites, host bootstrap, target prerequisites, target database');
         expectVerifyItem($run['output'], 'PASS', 'repair-target --verify --target staging-main', 'Repair would change nothing');
         expectVerifyItem($run['output'], 'PASS', 'install-target-perimeter --verify', 'backup cron');
+        expectVerifyItem($run['output'], 'PASS', 'install-nginx-brotli --verify', 'brotli enabled — nginx 1.18.0 answers brotli');
         expectVerifyItem($run['output'], 'PASS', 'verify-mail-capture --read-only');
         expectVerifyItem($run['output'], 'PASS', 'verify-mail-gateway --read-only');
         expectVerifyItem($run['output'], 'N/A', 'mail-identity', 'a staging target has no production mail identity');
@@ -252,7 +263,7 @@ it('verifies active staging-main through its preparation and live-target contrac
             'lifecycle' => 'active',
             'delivery_mode' => 'capture',
             'status' => 'pass',
-            'pass' => 6,
+            'pass' => 7,
             'fail' => 0,
             'deferred' => 0,
             'not_applicable' => 2,
@@ -285,10 +296,32 @@ it('fails staging when any required group fails, and still inspects every other 
     'the preparation contract' => ['prepare-host', 'prepare-host --verify --target staging-main', 'preparation'],
     'the live-target contract' => ['repair-target', 'repair-target --verify --target staging-main', 'live-target'],
     'the operations perimeter' => ['install-target-perimeter', 'install-target-perimeter --verify', 'operations-perimeter'],
+    'the nginx compression' => ['install-nginx-brotli', 'install-nginx-brotli --verify', 'nginx-compression'],
     'the capture services' => ['verify-mail-capture', 'verify-mail-capture --read-only', 'mail-capture'],
     'the mail gateway' => ['verify-mail-gateway', 'verify-mail-gateway --read-only', 'mail-gateway'],
     'the application' => ['health-check', 'health-check', 'application'],
 ]);
+
+it('passes brotli disabled for a stated reason, says why, and fails brotli that is not what Prepare Host leaves', function () {
+    $host = verifyInfraHost(['brotli' => 'disabled (module built for nginx 1.20.0, host runs nginx 1.18.0) — nginx serves gzip']);
+
+    try {
+        $run = verifyInfraRun($host, 'staging-main');
+
+        expect($run['status'])->toBe(0, $run['output']);
+        expect($run['groups']['nginx-compression'])->toBe('pass');
+        expectVerifyItem($run['output'], 'PASS', 'install-nginx-brotli --verify', 'brotli disabled (module built for nginx 1.20.0, host runs nginx 1.18.0) — nginx serves gzip');
+
+        touch($host['scratch'].'/toggles/install-nginx-brotli.fail');
+        $failed = verifyInfraRun($host, 'staging-main');
+
+        expect($failed['status'])->not->toBe(0);
+        expect($failed['groups']['nginx-compression'])->toBe('fail');
+        expectVerifyItem($failed['output'], 'FAIL', 'install-nginx-brotli --verify', 'the host\'s brotli files are not what Prepare Host leaves');
+    } finally {
+        removeScratchDir($host['scratch']);
+    }
+});
 
 it('names the operation that converges each failing contract, and repairs nothing itself', function () {
     $host = verifyInfraHost(['fail' => ['prepare-host', 'repair-target', 'install-target-perimeter']]);
@@ -323,7 +356,7 @@ it('prints the full host inventory, and never lets it decide anything', function
 
         expect($run['result']['status'])->toBe('pass');
         expect(array_keys($run['groups']))->not->toContain('host-inventory');
-        expect($run['result']['pass'] + $run['result']['fail'] + $run['result']['deferred'] + $run['result']['not_applicable'])->toBe(8);
+        expect($run['result']['pass'] + $run['result']['fail'] + $run['result']['deferred'] + $run['result']['not_applicable'])->toBe(9);
 
         // It is only ever --report: never the preflight's gate mode.
         expect(collect($run['calls'])->filter(fn (string $call): bool => str_starts_with($call, 'bootstrap-host-preflight'))->values()->all())
@@ -377,6 +410,7 @@ it('stops before verifying anything when the trusted bundle is incomplete', func
     'production without repair-target' => ['tits-guru', 'repair-target'],
     'production without health-check' => ['tits-guru', 'health-check'],
     'production without the perimeter verifier' => ['tits-guru', 'install-target-perimeter'],
+    'staging without the compression verifier' => ['staging-main', 'install-nginx-brotli'],
     'production without the inventory' => ['tits-guru', 'bootstrap-host-preflight'],
 ]);
 
@@ -431,6 +465,7 @@ it('verifies planned tits-guru through the host bootstrap and its planned-target
             'planned-target' => 'pass',
             'live-target' => 'deferred',
             'operations-perimeter' => 'pass',
+            'nginx-compression' => 'pass',
             'mail-capture' => 'not_applicable',
             'mail-gateway' => 'pass',
             'mail-identity' => 'pass',
@@ -457,7 +492,7 @@ it('verifies planned tits-guru through the host bootstrap and its planned-target
             ->toContain("Target: tits-guru\nEnvironment class: production\nLifecycle: planned\nMail delivery mode: held")
             ->toContain('  Mail identity                   PASS (2 deferred)')
             ->toContain("VERIFY INFRASTRUCTURE: PASS\nPASS means the CURRENT reviewed planned state is correct. It does NOT mean production is live.");
-        expect($run['result'])->toMatchArray(['status' => 'pass', 'pass' => 5, 'fail' => 0, 'deferred' => 5, 'not_applicable' => 1, 'lifecycle' => 'planned', 'delivery_mode' => 'held']);
+        expect($run['result'])->toMatchArray(['status' => 'pass', 'pass' => 6, 'fail' => 0, 'deferred' => 5, 'not_applicable' => 1, 'lifecycle' => 'planned', 'delivery_mode' => 'held']);
     } finally {
         removeScratchDir($host['scratch']);
     }
@@ -618,6 +653,7 @@ it('holds an active production target to the preparation, live-target and applic
             'bootstrap-host-preflight --report',
             'repair-target --verify --target demo-shop',
             'install-target-perimeter --verify',
+            'install-nginx-brotli --verify',
             'verify-mail-gateway --read-only',
             'health-check --target demo-shop',
         ]);
@@ -657,6 +693,7 @@ it('holds an active production target before its first release to its preparatio
             'prepare-host --verify --target tits-guru',
             'bootstrap-host-preflight --report',
             'install-target-perimeter --verify',
+            'install-nginx-brotli --verify',
             'verify-mail-gateway --read-only',
             'activate-mail-inbound --verify --target tits-guru',
         ]);
@@ -810,6 +847,7 @@ it('runs every primitive in its read-only mode and nothing that could change the
         'run_child "${PLANNED_TARGET_VERIFIER}" --verify --target "${TARGET_ID}"',
         'run_child "${HOST_INVENTORY}" --report',
         'run_child "${PERIMETER_VERIFIER}" --verify',
+        'run_child "${NGINX_COMPRESSION_VERIFIER}" --verify',
         'run_child "${MAIL_CAPTURE_VERIFIER}" --read-only',
         'run_child "${MAIL_GATEWAY_VERIFIER}" --read-only',
         'run_child "${MAIL_INBOUND_VERIFIER}" --verify --target "${TARGET_ID}"',
@@ -818,7 +856,7 @@ it('runs every primitive in its read-only mode and nothing that could change the
         expect(substr_count($code, $call))->toBe(1, "expected exactly one {$call}");
     }
 
-    foreach (['PREPARATION_VERIFIER', 'LIVE_TARGET_VERIFIER', 'HOST_BOOTSTRAP_VERIFIER', 'PLANNED_TARGET_VERIFIER', 'HOST_INVENTORY', 'PERIMETER_VERIFIER', 'MAIL_CAPTURE_VERIFIER', 'MAIL_GATEWAY_VERIFIER', 'MAIL_INBOUND_VERIFIER', 'HEALTH_CHECK'] as $child) {
+    foreach (['PREPARATION_VERIFIER', 'LIVE_TARGET_VERIFIER', 'HOST_BOOTSTRAP_VERIFIER', 'PLANNED_TARGET_VERIFIER', 'HOST_INVENTORY', 'PERIMETER_VERIFIER', 'NGINX_COMPRESSION_VERIFIER', 'MAIL_CAPTURE_VERIFIER', 'MAIL_GATEWAY_VERIFIER', 'MAIL_INBOUND_VERIFIER', 'HEALTH_CHECK'] as $child) {
         expect(substr_count($code, 'run_child "${'.$child.'}"'))->toBe(1, "{$child} is run more than once");
     }
 
@@ -836,7 +874,7 @@ it('runs every primitive in its read-only mode and nothing that could change the
     preg_match_all('/\$\{SCRIPT_DIR\}\/([a-z-]+)/', $code, $scripts);
     expect(array_values(array_unique($scripts[1])))->toEqualCanonicalizing([
         'prepare-host', 'repair-target', 'bootstrap-host', 'configure-target', 'bootstrap-host-preflight', 'install-target-perimeter',
-        'verify-mail-capture', 'verify-mail-gateway', 'activate-mail-inbound', 'health-check', 'mail-identity', 'mail-inbound',
+        'install-nginx-brotli', 'verify-mail-capture', 'verify-mail-gateway', 'activate-mail-inbound', 'health-check', 'mail-identity', 'mail-inbound',
         'mail-routing', 'targets', 'recovery-outbound-hold',
     ]);
     preg_match_all('/\brecovery_outbound_hold_[a-z_]+/', $code, $holdCalls);

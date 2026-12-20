@@ -6,11 +6,8 @@ use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
 use App\Enums\MediaVariantName;
 use App\Models\MediaAsset;
-use App\Models\MediaVariant;
-use App\Services\Media\MediaLocation;
-use App\Services\Media\MediaStorage;
+use App\Services\Media\AvifEncoding;
 use App\Services\Media\MediaVariantGenerator;
-use App\Services\Media\MediaVariantSpecificationRegistry;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Log;
@@ -22,15 +19,15 @@ final class GenerateMediaVariantsCommand extends Command
 
     protected $signature = 'media:generate-variants
         {--asset= : Only process the MediaAsset with this id}
-        {--kind= : Only process assets of this kind (post_image or avatar)}
-        {--variant= : Only process this specific variant name (e.g. open_graph)}
+        {--kind= : Only process assets of this kind (post_image, avatar or medal)}
+        {--variant= : Only process this specific variant name (e.g. open_graph, post_feed_960_avif)}
         {--missing-only : Only process assets missing at least one applicable variant (default)}
         {--force : Regenerate every matching asset\'s variants, even ones that already exist}
         {--chunk=200 : Number of assets to load per chunk}';
 
-    protected $description = 'Generate responsive media variants for post image / avatar assets.';
+    protected $description = 'Generate responsive media variants for post image, avatar and medal assets.';
 
-    public function handle(MediaVariantGenerator $generator, MediaVariantSpecificationRegistry $registry, MediaStorage $storage): int
+    public function handle(MediaVariantGenerator $generator, AvifEncoding $avif): int
     {
         $force = (bool) $this->option('force');
         $missingOnly = (bool) $this->option('missing-only');
@@ -45,6 +42,12 @@ final class GenerateMediaVariantsCommand extends Command
 
         if ($variantFilter === false) {
             return self::FAILURE;
+        }
+
+        // Not an error: the copies are never made here, and pages serve the
+        // WebP (MediaVariantSpecificationRegistry).
+        if (in_array($variantFilter, self::avifNames(), true) && ! $avif->available()) {
+            $this->warn('This PHP\'s GD cannot write AVIF: no AVIF copy is made, and pages serve WebP alone.');
         }
 
         $query = MediaAsset::query()
@@ -65,7 +68,7 @@ final class GenerateMediaVariantsCommand extends Command
         $generated = 0;
         $failures = 0;
 
-        $query->orderBy('id')->chunkById($chunkSize, function ($assets) use (&$processed, &$generated, &$failures, $progress, $generator, $registry, $storage, $force, $variantFilter): void {
+        $query->orderBy('id')->chunkById($chunkSize, function ($assets) use (&$processed, &$generated, &$failures, $progress, $generator, $force, $variantFilter): void {
             foreach ($assets as $asset) {
                 $progress?->advance();
 
@@ -75,7 +78,7 @@ final class GenerateMediaVariantsCommand extends Command
                 $counted = false;
 
                 try {
-                    if (! $force && ! $this->isMissingAnyVariant($asset, $registry, $storage, $variantFilter)) {
+                    if (! $force && $generator->missing($asset, $variantFilter) === []) {
                         continue;
                     }
 
@@ -165,38 +168,13 @@ final class GenerateMediaVariantsCommand extends Command
     }
 
     /**
-     * A Cover/CoverSquare spec too small to ever generate (see
-     * MediaVariantGenerator::wouldUpscale()) doesn't count as "missing" — it
-     * will never be generated regardless of how many times this command
-     * runs. A spec whose row exists but whose physical file is gone also
-     * counts as missing, so --missing-only recovers from manual file loss
-     * (e.g. a wiped staging disk) as well as from a never-generated row.
+     * The AVIF copies, which only a PHP whose GD can write AVIF makes.
+     *
+     * @return list<MediaVariantName>
      */
-    private function isMissingAnyVariant(MediaAsset $asset, MediaVariantSpecificationRegistry $registry, MediaStorage $storage, ?MediaVariantName $only): bool
+    private static function avifNames(): array
     {
-        $existingByName = $asset->variants->keyBy(fn (MediaVariant $variant): string => $variant->name->value);
-
-        foreach ($registry->for($asset->kind) as $specification) {
-            if ($only !== null && $specification->name !== $only) {
-                continue;
-            }
-
-            if ($specification->wouldUpscale($asset->width, $asset->height)) {
-                continue;
-            }
-
-            $existing = $existingByName->get($specification->name->value);
-
-            if ($existing === null) {
-                return true;
-            }
-
-            if (! $storage->exists(new MediaLocation($existing->disk, $existing->path))) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_values(array_filter(array_map(fn (MediaVariantName $name): ?MediaVariantName => $name->avif(), MediaVariantName::cases())));
     }
 
     /**

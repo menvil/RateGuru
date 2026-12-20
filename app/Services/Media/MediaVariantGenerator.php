@@ -25,6 +25,10 @@ use Throwable;
  * being caught and skipped: updateOrCreate() makes redoing already-succeeded
  * specs on retry a safe, idempotent no-op, so failing the whole call is a
  * simple, deliberate tradeoff over partial-success bookkeeping.
+ *
+ * A lighter copy (an AVIF) weighed before and not kept, because it came out
+ * no smaller than the variant it copies, is not missing: it is weighed again
+ * only with $force (MediaVariantWriter::NOT_KEPT).
  */
 final class MediaVariantGenerator
 {
@@ -38,40 +42,7 @@ final class MediaVariantGenerator
 
     public function generateAll(MediaAsset $asset, ?MediaVariantName $only = null, bool $force = false): void
     {
-        if ($asset->trashed() || $asset->status !== MediaStatus::Ready) {
-            return;
-        }
-
-        if (! in_array($asset->mime_type, self::RASTER_MIME_TYPES, true)) {
-            return;
-        }
-
-        $existingByName = $asset->relationLoaded('variants')
-            ? $asset->variants
-            : MediaVariant::query()->where('media_asset_id', $asset->id)->get();
-        $existingByName = $existingByName->keyBy(fn (MediaVariant $variant): string => $variant->name->value);
-
-        $specifications = [];
-
-        foreach ($this->registry->for($asset->kind) as $specification) {
-            if ($only !== null && $specification->name !== $only) {
-                continue;
-            }
-
-            // Cover/CoverSquare specs are skipped when the source is too
-            // small to crop-to-fill without upscaling — Contain specs always
-            // generate, capped at the source's own size when smaller than
-            // the bounds, never upscaled.
-            if ($specification->wouldUpscale($asset->width, $asset->height)) {
-                continue;
-            }
-
-            if (! $force && $this->isAlreadyGenerated($existingByName, $specification)) {
-                continue;
-            }
-
-            $specifications[] = $specification;
-        }
+        $specifications = $this->pending($asset, $only, $force);
 
         if ($specifications === []) {
             return;
@@ -96,6 +67,72 @@ final class MediaVariantGenerator
                 throw $exception;
             }
         }
+    }
+
+    /**
+     * The specs generateAll() would make for the asset without $force: none
+     * for an asset it never makes variants for. Reads the loaded `variants`
+     * when they are, and checks each one's file.
+     *
+     * @return list<MediaVariantSpecification>
+     */
+    public function missing(MediaAsset $asset, ?MediaVariantName $only = null): array
+    {
+        return $this->pending($asset, $only, force: false);
+    }
+
+    /**
+     * @return list<MediaVariantSpecification>
+     */
+    private function pending(MediaAsset $asset, ?MediaVariantName $only, bool $force): array
+    {
+        if ($asset->trashed() || $asset->status !== MediaStatus::Ready) {
+            return [];
+        }
+
+        if (! in_array($asset->mime_type, self::RASTER_MIME_TYPES, true)) {
+            return [];
+        }
+
+        $existingByName = $asset->relationLoaded('variants')
+            ? $asset->variants
+            : MediaVariant::query()->where('media_asset_id', $asset->id)->get();
+        $existingByName = MediaVariant::byName($existingByName);
+        $notKept = MediaVariantWriter::notKept($asset);
+
+        $specifications = [];
+        $registered = $this->registry->for($asset->kind);
+        // A copy asked for alone (an AVIF) is written from its base variant's file: a base not made yet is made
+        // first — listed before every copy — rather than the copy silently not being made.
+        $base = $only === null ? null : collect($registered)->first(fn (MediaVariantSpecification $specification): bool => $specification->name === $only)?->alternativeOf;
+
+        foreach ($registered as $specification) {
+            if ($only !== null && $specification->name !== $only) {
+                if ($specification->name !== $base || $this->isAlreadyGenerated($existingByName, $specification)) {
+                    continue;
+                }
+
+                $specifications[] = $specification;
+
+                continue;
+            }
+
+            // Cover/CoverSquare specs are skipped when the source is too
+            // small to crop-to-fill without upscaling — Contain specs always
+            // generate, capped at the source's own size when smaller than
+            // the bounds, never upscaled.
+            if ($specification->wouldUpscale($asset->width, $asset->height)) {
+                continue;
+            }
+
+            if (! $force && (in_array($specification->name->value, $notKept, true) || $this->isAlreadyGenerated($existingByName, $specification))) {
+                continue;
+            }
+
+            $specifications[] = $specification;
+        }
+
+        return $specifications;
     }
 
     /**

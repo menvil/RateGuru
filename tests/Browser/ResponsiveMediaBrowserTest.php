@@ -1,11 +1,94 @@
 <?php
 
+use App\Enums\MediaKind;
 use App\Models\Post;
 use App\Models\User;
 use Tests\Browser\Support\ImageFixtures;
 
+beforeEach(function () {
+    // Measured as pages draw them: in a <picture> with the AVIF copies first
+    // wherever this PHP's GD writes AVIF, as the <img> alone where it cannot.
+    withAvifCopiesWhereGdCan();
+});
+
 afterEach(function () {
     ImageFixtures::cleanup();
+});
+
+it('serves the AVIF copy to a browser that reads AVIF, from a picture that adds no box of its own', function () {
+    withGdAvifEncoder();
+    // Textured like a photo, so its AVIF copies come out well under their
+    // WebP whatever the codecs' build: a flat picture's margin is thin.
+    $post = Post::factory()->published()->create([
+        'title' => 'AVIF Feed Post',
+        'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::LANDSCAPE_16X9, textured: true)->id,
+    ]);
+
+    $page = resizeAndSettle(visit(route('feed')), 1440, 900)->assertSee('AVIF Feed Post');
+    $selector = '[data-testid="post-card-image-open"] img';
+    waitForImageLoaded($page, $selector);
+
+    $drawn = $page->script(<<<JS
+        (() => {
+            const img = document.querySelector('{$selector}');
+            const picture = img.parentElement;
+            return {
+                parent: picture.tagName,
+                display: getComputedStyle(picture).display,
+                source: picture.querySelector('source')?.type,
+                current: img.currentSrc,
+                fallback: img.getAttribute('src'),
+            };
+        })()
+    JS);
+
+    expect($drawn['parent'])->toBe('PICTURE')
+        ->and($drawn['display'])->toBe('contents')
+        ->and($drawn['source'])->toBe('image/avif')
+        ->and($drawn['current'])->toEndWith('.avif')
+        ->and($drawn['fallback'])->toEndWith('.webp');
+
+    // Drawn as the img alone was: filling the box its slot was measured for.
+    $feed = drawnAgainstItsSlot($page, $selector);
+    expect(abs($feed['drawn'] - $feed['box']))->toBeLessThan(2)
+        ->and($feed['slot'])->toBeGreaterThanOrEqual((int) floor($feed['drawn']) - 1);
+
+    $page = resizeAndSettle(visit(route('posts.show', $post)), 1440, 900);
+    $show = drawnAgainstItsSlot($page, '[data-testid="post-show-hero"] img');
+    expect($page->script('document.querySelector(\'[data-testid="post-show-hero"] img\').currentSrc'))->toEndWith('.avif')
+        ->and(abs($show['drawn'] - $show['box']))->toBeLessThan(2);
+});
+
+it('draws an avatar\'s AVIF copy filling its circle, as its img did', function () {
+    withGdAvifEncoder();
+    $author = User::factory()->create([
+        'avatar_asset_id' => ImageFixtures::writeWithVariants(400, 400, MediaKind::Avatar, textured: true)->id,
+    ]);
+    $post = Post::factory()->published()->for($author)->create(['title' => 'AVIF Avatar Post']);
+
+    $page = resizeAndSettle(visit(route('posts.show', $post)), 1440, 900)->assertSee('AVIF Avatar Post');
+    $selector = 'img[srcset*="avatar_128"]';
+    waitForImageLoaded($page, $selector);
+
+    $drawn = $page->script(<<<JS
+        (() => {
+            const img = document.querySelector('{$selector}');
+            const circle = img.closest('picture').parentElement.getBoundingClientRect();
+            const shown = img.getBoundingClientRect();
+            return {
+                parent: img.parentElement.tagName,
+                current: img.currentSrc,
+                offset: Math.max(Math.abs(shown.left - circle.left), Math.abs(shown.top - circle.top), Math.abs(shown.width - circle.width), Math.abs(shown.height - circle.height)),
+                size: Math.round(circle.width),
+            };
+        })()
+    JS);
+
+    expect($drawn['parent'])->toBe('PICTURE')
+        ->and($drawn['current'])->toEndWith('.avif')
+        // size-9 for the author on a post's page; the img covers it exactly.
+        ->and($drawn['size'])->toBe(36)
+        ->and($drawn['offset'])->toBeLessThan(0.5);
 });
 
 it('renders a positive intrinsic width/height and a real srcset once variants exist', function () {

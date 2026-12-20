@@ -175,3 +175,27 @@ it('throws a MediaVariantGenerationException for undecodable bytes', function ()
     expect(fn () => (new GdImageVariantProcessor)->generate('not an image', 'image/jpeg', $spec))
         ->toThrow(MediaVariantGenerationException::class);
 });
+
+it('encodes an AVIF variant at the spec\'s size, its corners where they were', function () {
+    withGdAvifEncoder();
+    $spec = variantSpec(MediaVariantName::PostFeed960Avif, 960, 1600, quality: 52, outputMimeType: 'image/avif', alternativeOf: MediaVariantName::PostFeed960);
+
+    $variant = (new GdImageVariantProcessor)->generate(containResizeMarkerBytes(2400, 1600), 'image/jpeg', $spec);
+
+    expect([$variant->mimeType, $variant->extension, $variant->width, $variant->height])->toBe(['image/avif', 'avif', 960, 640])
+        ->and($variant->byteSize)->toBe(strlen($variant->bytes))
+        ->and(markerCorners($variant->bytes))->toMatchArray(['tl' => 'RED', 'tr' => 'GREEN', 'bl' => 'BLUE', 'br' => 'WHITE']);
+});
+
+it('preserves alpha through a contain resize to avif', function () {
+    withGdAvifEncoder();
+    $spec = variantSpec(maxWidth: 100, maxHeight: 100, quality: 52, outputMimeType: 'image/avif');
+
+    $variant = (new GdImageVariantProcessor)->generate(markerBytesWithAlpha('png', 200, 100), 'image/png', $spec);
+
+    $image = imagecreatefromstring($variant->bytes);
+    $rgba = imagecolorsforindex($image, imagecolorat($image, imagesx($image) - 1, imagesy($image) - 1));
+
+    // AVIF's alpha is coded lossily too: transparent, give or take a step.
+    expect($rgba['alpha'])->toBeGreaterThanOrEqual(120);
+});

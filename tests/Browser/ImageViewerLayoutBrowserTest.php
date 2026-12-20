@@ -152,6 +152,23 @@ it('keeps equal gaps below the header and above the bottom of the screen in the 
     'panorama' => [ImageFixtures::PANORAMA],
 ]);
 
+it('keeps the same layout for a picture drawn from its variants, their AVIF copies first where GD writes AVIF', function (array $screen) {
+    withAvifCopiesWhereGdCan();
+    Post::factory()->published()->create([
+        'title' => 'Viewer Layout Post',
+        'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::PORTRAIT_9X16)->id,
+    ]);
+
+    $page = visit(route('feed'))
+        ->resize(...$screen)
+        ->click('[data-testid="post-card-image-open"]');
+
+    expectViewerBelowHeader(imageViewerGeometry($page));
+})->with([
+    '15-inch laptop, browser chrome included' => [[1440, 790]],
+    'phone' => [MobileViewports::SMALL_MOBILE],
+]);
+
 it('keeps the same layout on the post page', function (array $screen) {
     $post = Post::factory()->published()->create([
         'title' => 'Viewer Layout Post',

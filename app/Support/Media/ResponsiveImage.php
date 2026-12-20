@@ -6,7 +6,10 @@ namespace App\Support\Media;
  * Everything a Blade template needs to render one context-appropriate
  * <img>: the chosen src, an optional srcset/sizes pair, and the real
  * width/height of whichever source src points at (never the master's,
- * unless the master is what was actually chosen).
+ * unless the master is what was actually chosen). $avifSrcset is the same
+ * srcset in AVIF, for a <source type="image/avif"> before the <img>: only
+ * when every file of the srcset has an AVIF copy, so a browser that takes
+ * the AVIF picks from the same widths.
  */
 final readonly class ResponsiveImage
 {
@@ -24,5 +27,6 @@ final readonly class ResponsiveImage
         // (`$image?->width`, `@if($width)`) rather than as an error.
         public ?int $width,
         public ?int $height,
+        public ?string $avifSrcset = null,
     ) {}
 }

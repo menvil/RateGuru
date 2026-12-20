@@ -3,13 +3,14 @@
 namespace App\Actions\Counters;
 
 use App\Data\Counters\PostCounterSnapshot;
-use App\Enums\VoteType;
 use App\Models\Post;
-use App\Models\PostVote;
+use App\Queries\Votes\VoteTypeCountsQuery;
 use Illuminate\Support\Facades\DB;
 
 class RecalculatePostCountersAction
 {
+    public function __construct(private readonly VoteTypeCountsQuery $votes) {}
+
     public function handle(Post $post): PostCounterSnapshot
     {
         return DB::transaction(function () use ($post) {
@@ -41,24 +42,17 @@ class RecalculatePostCountersAction
      */
     public function fill(Post $post): PostCounterSnapshot
     {
-        $upvotes = PostVote::query()
-            ->where('post_id', $post->id)
-            ->where('type', VoteType::Up)
-            ->count();
-
-        $downvotes = PostVote::query()
-            ->where('post_id', $post->id)
-            ->where('type', VoteType::Down)
-            ->count();
+        // Both sides in one pass over the post's votes.
+        $counts = $this->votes->forPost((int) $post->id);
 
         $post->forceFill([
-            'upvotes_count' => $upvotes,
-            'downvotes_count' => $downvotes,
+            'upvotes_count' => $counts['upvotes'],
+            'downvotes_count' => $counts['downvotes'],
         ]);
 
         return new PostCounterSnapshot(
-            upvotes: $upvotes,
-            downvotes: $downvotes,
+            upvotes: $counts['upvotes'],
+            downvotes: $counts['downvotes'],
         );
     }
 }
