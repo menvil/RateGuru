@@ -14,6 +14,7 @@ use App\Support\Translations\SiteTextCatalog;
 use App\Support\Urls\PostUrl;
 use App\Support\Urls\SiteUrl;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\Events\CacheHit;
 use Illuminate\Cache\Events\CacheMissed;
 use Illuminate\Cache\Events\KeyWritten;
 use Illuminate\Support\Facades\Cache;
@@ -258,6 +259,19 @@ it('lets no withdrawal of an earlier offering take out of search an edition a ne
     app(KeepEditionsInSearchAction::class)->withdraw([$this->edition], $earlier);
 
     expect(EditionInSearch::query()->pluck('locale')->all())->toEqualCanonicalizing([$this->edition, $third]);
+});
+
+it('reads which offering it is in once for a reading, its key and its writes alike', function () {
+    // The reading made, and a page after it: only a write reads the offering again, to see whether a newer one began.
+    app(SearchableEditions::class)->codes();
+    app()->forgetScopedInstances();
+    $read = 0;
+    Event::listen([CacheHit::class, CacheMissed::class], function (CacheHit|CacheMissed $event) use (&$read): void {
+        $read += $event->key === 'seo:editions-in-search:offering' ? 1 : 0;
+    });
+
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition])
+        ->and($read)->toBe(1);
 });
 
 it('goes by the editions the last reading left in search while another page works a missing reading out, reading nothing itself', function () {

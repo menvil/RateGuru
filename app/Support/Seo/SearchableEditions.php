@@ -94,13 +94,14 @@ final class SearchableEditions
             return [];
         }
 
-        $candidates = $this->candidates();
+        // One reading of the offering — its languages and its period — for the key, the reading and its writes alike.
+        $offering = $this->offeringNow();
 
-        if ($candidates === []) {
+        if ($offering['candidates'] === []) {
             return [];
         }
 
-        return array_values(array_intersect($candidates, $this->inSearch($candidates)));
+        return array_values(array_intersect($offering['candidates'], $this->inSearch($offering)));
     }
 
     public function passes(string $locale): bool
@@ -116,7 +117,8 @@ final class SearchableEditions
     public function warm(): void
     {
         $this->read = [];
-        app(KeepEditionsInSearchAction::class)->withdraw($this->candidates(), $this->offering->current());
+        $offering = $this->offeringNow();
+        app(KeepEditionsInSearchAction::class)->withdraw($offering['candidates'], $offering['period']);
         $this->codes();
     }
 
@@ -131,20 +133,30 @@ final class SearchableEditions
     {
         $this->offering->begin();
         $this->read = [];
-        app(KeepEditionsInSearchAction::class)->withdraw($this->candidates(), $this->offering->current());
+        // One waiting its turn too long is finished by the next reading, or the next warm-up.
+        $offering = $this->offeringNow();
+        app(KeepEditionsInSearchAction::class)->withdraw($offering['candidates'], $offering['period']);
     }
 
     /** Worked out again on the next ask: what a test, or a change that should show at once, wants. */
     public function forget(): void
     {
         $this->read = [];
-        Cache::forget($this->cacheKey($this->candidates()));
+        Cache::forget($this->cacheKey($this->offeringNow()));
     }
 
-    /** @return list<string> the offered languages besides the default, in config order */
-    private function candidates(): array
+    /**
+     * The offering of languages now: its period (EditionOffering) and the
+     * languages besides the default it offers, in config order.
+     *
+     * @return array{period: int, candidates: list<string>}
+     */
+    private function offeringNow(): array
     {
-        return array_values(array_filter($this->locales->enabledCodes(), fn (string $locale): bool => ! $this->locales->isDefault($locale)));
+        return [
+            'period' => $this->offering->current(),
+            'candidates' => array_values(array_filter($this->locales->enabledCodes(), fn (string $locale): bool => ! $this->locales->isDefault($locale))),
+        ];
     }
 
     /**
@@ -152,36 +164,36 @@ final class SearchableEditions
      * so a language offered or withdrawn — or offered again — is read at once
      * rather than when the last reading runs out.
      *
-     * @param  list<string>  $candidates
+     * @param  array{period: int, candidates: list<string>}  $offering
      */
-    private function cacheKey(array $candidates): string
+    private function cacheKey(array $offering): string
     {
-        return self::CACHE_KEY.':'.$this->offering->current().':'.implode(',', $candidates);
+        return self::CACHE_KEY.':'.$offering['period'].':'.implode(',', $offering['candidates']);
     }
 
     /**
-     * @param  list<string>  $candidates
+     * @param  array{period: int, candidates: list<string>}  $offering
      * @return list<string>
      */
-    private function inSearch(array $candidates): array
+    private function inSearch(array $offering): array
     {
-        $key = $this->cacheKey($candidates);
+        $key = $this->cacheKey($offering);
 
-        return $this->read[$key] ??= array_values(array_intersect($this->reading($key, $candidates), $candidates));
+        return $this->read[$key] ??= array_values(array_intersect($this->reading($key, $offering), $offering['candidates']));
     }
 
     /**
-     * @param  list<string>  $candidates
+     * @param  array{period: int, candidates: list<string>}  $offering  the offering it begins in: by the time it writes,
+     *                                                                  another may have begun
      * @return list<string>
      */
-    private function reading(string $key, array $candidates): array
+    private function reading(string $key, array $offering): array
     {
-        // The offering it begins in: by the time it writes, another may have begun.
-        $offering = $this->offering->current();
+        $candidates = $offering['candidates'];
         $read = fn (): array => Cache::flexible(
             $key,
             self::STANDS_THEN_KEPT_UNTIL,
-            fn (): array => app(KeepEditionsInSearchAction::class)->handle($candidates, self::workOut($candidates), CarbonImmutable::now(), $offering),
+            fn (): array => app(KeepEditionsInSearchAction::class)->handle($candidates, self::workOut($candidates), CarbonImmutable::now(), $offering['period']),
             ['seconds' => self::WORKING_OUT_SECONDS],
         );
 
@@ -206,6 +218,7 @@ final class SearchableEditions
      */
     private static function workOut(array $candidates): array
     {
+
         $catalogs = app(TranslationCatalogInspector::class);
         $units = app(ProjectTranslationCatalog::class)->units();
         $content = app(ProjectTranslationCompleteness::class)->reportsFor($units, $candidates);
