@@ -93,3 +93,18 @@ it('counts a vote with no place on the line toward the whole, as an archived ans
         ->and($results[1])->toBe(['exact' => 1.0, 'count' => 1, 'percent' => 50.0])
         ->and($results[2]['count'])->toBe(0);
 });
+
+it('gives tied remainders to the first, floating noise aside', function () {
+    // Two votes for 0.3–2.7 over three: 7/12, 5/6 and 7/12 of them.
+    [$line, $own] = scaleLineOver(3, [0.3, 2.7, 3.0]);
+
+    expect(array_column($line->results([102 => 2], $own), 'count'))->toBe([1, 1, 0]);
+});
+
+it('reads a vote as the option of a view it overlaps most', function () {
+    [$line, $own, $europe] = scaleLineOver(10, [1.6667, 3.3333, 5.0, 6.6667, 8.3333, 10.0]);
+
+    expect($line->mainReading(105, $own))->toBe(8)
+        ->and($line->mainReading(105, $europe))->toBe(105)
+        ->and($line->mainReading(7, $europe))->toBe(104);
+});

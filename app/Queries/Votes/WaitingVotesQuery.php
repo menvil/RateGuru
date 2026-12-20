@@ -108,8 +108,15 @@ final class WaitingVotesQuery
             $answers->pluck('post_id')->unique()->values()->all(),
             $answers->pluck('rating_group_id')->unique()->values()->all(),
         );
-        // The questions in use as the page read them, their scales with them: no read of their own.
+        // The questions in use as the page read them, their scales with them; one switched off since an answer
+        // waited, read with its own.
         $groups = $this->ratingConfiguration->activeGroups()->keyBy('id');
+        $off = $answers->pluck('rating_group_id')->unique()->reject(fn (mixed $id): bool => $groups->has((int) $id))->values()->all();
+
+        if ($off !== []) {
+            $groups = $groups->union(RatingGroup::query()->whereKey($off)->with(['options', 'scales.options'])->get()->keyBy('id'));
+        }
+
         $lines = [];
         $entries = [];
 
@@ -138,8 +145,16 @@ final class WaitingVotesQuery
             // Where the question has regional scales, the answers are read in the scale of the one chosen, those
             // cast in another shared by how they overlap (docs/rating/configurable-voting.md, "Regional scales").
             if ($group instanceof RatingGroup && $group->scales->isNotEmpty()) {
-                $lines[$group->id] ??= RatingScaleLine::forGroup($group);
-                $answers = array_map(fn (array $result): float => $result['exact'], $lines[$group->id]->results($answers, RatingScaleLine::viewOf($group, $chosen)));
+                $line = $lines[$group->id] ??= RatingScaleLine::forGroup($group);
+                $view = RatingScaleLine::viewOf($group, $chosen);
+                // An answer no longer among the buttons reads as the one it overlaps most; one with no place on the
+                // line is compared as it was counted.
+                $reads = $line->mainReading($chosen, $view);
+
+                if ($reads !== null) {
+                    $answers = array_map(fn (array $result): float => $result['exact'], $line->results($answers, $view));
+                    $chosen = $reads;
+                }
             }
 
             $entries[] = ['chosen' => $chosen, 'counts' => $answers];

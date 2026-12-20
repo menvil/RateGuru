@@ -76,19 +76,38 @@ final readonly class RatingScaleLine
 
     /**
      * The options of the scale an option is an answer of, left to right: its regional scale's current ones, or
-     * the question's own; the option itself among them when it no longer takes votes. What a vote for it is read
-     * against, as the one who cast it saw it. The question's scales and their options as loaded.
+     * the question's own. What a vote for it is read against, as the one who cast it saw it — an option no longer
+     * taking votes as the one of them it overlaps most (mainReading()). The question's scales and their options as
+     * loaded.
      *
      * @return list<int>
      */
     public static function viewOf(RatingGroup $group, int $optionId): array
     {
         $scale = $group->scales->first(fn (RatingScale $scale): bool => $scale->options->contains('id', $optionId));
-        $view = $scale !== null
-            ? $scale->currentOptions()->modelKeys()
-            : $group->options->filter(fn (RatingOption $option): bool => $option->isCurrent())->sortBy([['sort_order', 'asc'], ['id', 'asc']])->modelKeys();
 
-        return in_array($optionId, $view, true) ? array_values($view) : [...array_values($view), $optionId];
+        return array_values($scale !== null
+            ? $scale->currentOptions()->modelKeys()
+            : $group->options->filter(fn (RatingOption $option): bool => $option->isCurrent())->sortBy([['sort_order', 'asc'], ['id', 'asc']])->modelKeys());
+    }
+
+    /**
+     * The option of a view a vote for $source reads as most: itself where it is one of them, else the one getting
+     * the largest share of it, the first of equal ones; null for a vote with no place on the line.
+     *
+     * @param  list<int>  $view
+     */
+    public function mainReading(int $source, array $view): ?int
+    {
+        $shares = array_filter($this->shares($source, $view), fn (float $share): bool => $share > 0.0);
+
+        if ($shares === []) {
+            return null;
+        }
+
+        $highest = max($shares);
+
+        return (int) array_key_first(array_filter($shares, fn (float $share): bool => $share >= $highest - self::EPSILON));
     }
 
     /** @return array{0: float, 1: float}|null the option's stretch; null for one with no place on the line (an archived own answer) */
@@ -211,7 +230,9 @@ final readonly class RatingScaleLine
 
         foreach ($exact as $key => $value) {
             $whole[$key] = (int) floor($value + self::EPSILON);
-            $remainders[$key] = $value - $whole[$key];
+            // Rounded past the bounds' four places: two remainders that are the same apart from floating noise
+            // tie, and the first of them is given the unit.
+            $remainders[$key] = round($value - $whole[$key], 9);
         }
 
         $left = (int) round(array_sum($exact)) - array_sum($whole);

@@ -151,6 +151,10 @@ class ApplyProjectPresetAction
      */
     private function releaseRegionalScales(array $keys): void
     {
+        // Their rows locked first, as a scale's save and a vote lock them: no scale is added or answered in between
+        // this read and the answers replaced.
+        RatingGroup::query()->whereIn('key', $keys)->orderBy('id')->lockForUpdate()->get(['id']);
+
         $scales = RatingScale::query()
             ->whereHas('group', fn ($group) => $group->whereIn('key', $keys))
             ->with('group')

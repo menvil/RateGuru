@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Rating\SaveRatingScaleAction;
 use App\Actions\Rating\SwitchRatingScaleAction;
 use App\Actions\Rating\VoteRatingOptionAction;
 use App\Actions\Settings\ApplyProjectPresetAction;
@@ -161,6 +162,50 @@ it('tells a guest they agree with most voters by the answers read in their own s
 
     app(CastWaitingVoteAction::class)->onRating(WaitingVoter::guest(str_repeat('c', 64)), $post, $own[7]);
     $match = app(WaitingVotesQuery::class)->tasteMatch('b:'.str_repeat('c', 64));
+
+    expect([$match->agreed, $match->votes])->toBe([1, 1]);
+});
+
+it('reads a guest’s answer since archived as the option it overlaps most, counting every vote once', function () {
+    turnGuestVotesOn();
+    $group = ratingQuestionWithOwnOptions(3);
+    $scale = evenRegionalScale($group, ['A', 'B', 'C'], ['JP'], 'Japan');
+    [$a, $b, $c] = $scale->currentOptions()->all();
+    $post = Post::factory()->published()->create();
+    $own = $group->options()->ordered()->get();
+
+    foreach ([0 => 2, 1 => 3, 2 => 2] as $index => $count) {
+        RatingVote::factory()->count($count)->for($post)->for($group, 'group')->for($own[$index], 'option')->create();
+    }
+
+    RatingVote::factory()->for($post)->for($group, 'group')->for($b, 'option')->create();
+    app(CastWaitingVoteAction::class)->onRating(WaitingVoter::guest(str_repeat('d', 64)), $post, $b);
+    // B taken away (archived, as someone answered with it) and A widened over it.
+    app(SaveRatingScaleAction::class)->handle(User::factory()->admin()->create(), $group->fresh(), $scale, [
+        'name' => 'Japan', 'countries' => ['JP'], 'options' => [['id' => $a->id, 'label' => 'A', 'to' => 2], ['id' => $c->id, 'label' => 'C', 'to' => 3]],
+    ]);
+    app(RatingConfigurationManager::class)->forget();
+
+    $match = app(WaitingVotesQuery::class)->tasteMatch('b:'.str_repeat('d', 64));
+
+    expect([$match->agreed, $match->votes])->toBe([1, 1]);
+});
+
+it('reads a guest’s answer in its scale though its question was switched off since', function () {
+    turnGuestVotesOn();
+    $post = Post::factory()->published()->create();
+    $own = $this->group->options()->ordered()->get();
+    RatingVote::factory()->count(2)->for($post)->for($this->group, 'group')->for($own[0], 'option')->create();
+
+    foreach (range(1, 5) as $ignored) {
+        app(VoteRatingOptionAction::class)->handle(User::factory()->create(), $post, $this->europe->currentOptions()->firstWhere('label', 'E'));
+    }
+
+    app(CastWaitingVoteAction::class)->onRating(WaitingVoter::guest(str_repeat('e', 64)), $post, $own[7]);
+    $this->group->update(['is_active' => false]);
+    app(RatingConfigurationManager::class)->forget();
+
+    $match = app(WaitingVotesQuery::class)->tasteMatch('b:'.str_repeat('e', 64));
 
     expect([$match->agreed, $match->votes])->toBe([1, 1]);
 });
