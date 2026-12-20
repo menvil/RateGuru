@@ -136,12 +136,16 @@ final class LanguagePrefix
      */
     public function route(?string $edition, string $name, mixed $parameters = []): string
     {
+        $generator = app('url');
         $url = $this->within($edition, fn (): string => route($name, $parameters));
-        $path = (string) parse_url($url, PHP_URL_PATH);
-        $query = parse_url($url, PHP_URL_QUERY);
+
+        // Within the site: what follows the root it was built from — the host asked, and the folder the site is installed
+        // in, which `app.url` names too.
+        $root = $generator->formatRoot($generator->formatScheme());
+        $within = str_starts_with($url, $root) ? substr($url, strlen($root)) : (string) parse_url($url, PHP_URL_PATH);
 
         // The home page is the origin itself, as Laravel writes it.
-        return rtrim((string) config('app.url'), '/').($path === '/' ? '' : $path).(is_string($query) ? '?'.$query : '');
+        return rtrim((string) config('app.url'), '/').(in_array($within, ['', '/'], true) ? '' : $within);
     }
 
     /**

@@ -9,8 +9,11 @@ use App\Support\Seo\Indexing;
 use App\Support\Seo\SearchableEditions;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
+use App\Support\Urls\PostUrl;
+use App\Support\Urls\SiteUrl;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\URL;
 
 /**
  * Language editions in search (docs/architecture/language-editions.md,
@@ -357,4 +360,24 @@ it('lists the sitemap as before while the switch is off', function () {
     expect(sitemapLocations($this->get('/sitemap.xml')->assertOk()->getContent()))->toBe([url('/sitemaps/pages.xml'), url('/sitemaps/posts-1.xml')])
         ->and(sitemapLocations($this->get('/sitemaps/posts-1.xml')->assertOk()->getContent()))->toBe([url("/posts/{$post->id}")]);
     $this->get("/sitemaps/pages-{$this->edition}.xml")->assertNotFound();
+});
+
+it('names the site\'s own address once, under the path it is installed at, whatever host was asked', function () {
+    config(['app.url' => 'https://example.test/community']);
+    // A request to the site installed under /community, as the web server hands it over: its root carries the folder.
+    URL::forceRootUrl('https://other.example/community');
+    $post = Post::factory()->published()->create(['language' => $this->edition]);
+
+    expect(SiteUrl::route('pages.about'))->toBe('https://example.test/community/about')
+        ->and(SiteUrl::route('feed'))->toBe('https://example.test/community')
+        ->and(SiteUrl::route('pages.about', edition: $this->edition))->toBe("https://example.test/community/{$this->edition}/about")
+        ->and(app(PostUrl::class)->canonical($post))->toBe("https://example.test/community/{$this->edition}/posts/{$post->id}")
+        ->and(app(PostUrl::class)->shareable($post))->toBe("https://example.test/community/posts/{$post->id}");
+});
+
+it('lists an edition\'s pages at the site\'s own address, whatever host the crawler asked', function () {
+    config(['app.url' => 'https://site.example']);
+
+    expect(sitemapLocations($this->get("http://other.example/sitemaps/pages-{$this->edition}.xml")->assertOk()->getContent()))
+        ->each->toStartWith("https://site.example/{$this->edition}");
 });
