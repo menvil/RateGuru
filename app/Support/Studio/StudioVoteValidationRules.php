@@ -56,7 +56,8 @@ use Illuminate\Validation\ValidationException;
  * readinessErrors(): every Persona Active and able to vote, every option
  * still one to vote for — on top of everything a Draft is held to. The same
  * pass says each problem as a stable code too (readinessProblems()), which is
- * what an approval refuses the plan for.
+ * what an approval refuses the plan for, and by the vote it stands in the way
+ * of (readinessByVote()), which is what the vote editors mark.
  *
  * The same bounds hold the other way round, for the rest of the Draft: a new
  * date for the post is refused when a vote would then fall past the dates a
@@ -222,14 +223,38 @@ final class StudioVoteValidationRules
     }
 
     /**
+     * What stands in the way of casting each saved vote, by its id: the first
+     * of readinessErrors() on any of the vote's fields — what the vote
+     * editors mark the vote with. Only reads.
+     *
+     * @return array<int, string> none when the votes may be cast
+     */
+    public function readinessByVote(StudioPlan $plan): array
+    {
+        // One read of the votes for both the errors and the ids they are mapped to: a save between two reads could
+        // reorder the votes and put a vote's mark on another.
+        $data = StudioVotesData::of($plan);
+        $votes = $data->votes;
+        $problems = [];
+
+        foreach (array_map(fn (array $problem): string => $problem[1], $this->readiness($plan, $data)) as $field => $message) {
+            if (preg_match('/^votes\.(\d+)\./', $field, $match) === 1 && ($votes[(int) $match[1]]->id ?? null) !== null) {
+                $problems[(int) $votes[(int) $match[1]]->id] ??= $message;
+            }
+        }
+
+        return $problems;
+    }
+
+    /**
      * Everything that stands in the way of casting the plan's saved votes,
      * the first problem of each field as its code and its message.
      *
      * @return array<string, array{0: StudioPlanApprovalProblem, 1: string}>
      */
-    private function readiness(StudioPlan $plan): array
+    private function readiness(StudioPlan $plan, ?StudioVotesData $data = null): array
     {
-        $data = StudioVotesData::of($plan);
+        $data ??= StudioVotesData::of($plan);
 
         if ($data->votes === []) {
             return [];

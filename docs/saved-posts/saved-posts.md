@@ -54,7 +54,7 @@ Constraints:
 The save button calls Save or Unsave for what it shows, never a toggle of
 what is stored: a second button for the same post (the card and the open
 drawer) may have changed it since, and the buttons tell each other through a
-`saved-post-changed` event.
+`saved-post-changed.{postId}` event, so only the buttons of that post hear it.
 
 ## Services
 

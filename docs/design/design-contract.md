@@ -35,6 +35,15 @@
 - Chips: 12px, semibold.
 - Actions: 13px, medium, icon plus text.
 
+## Tap targets
+
+- On a phone every control answers a tap at least 40px square. A control drawn smaller — a vote arrow, an
+  action under a card, a rating chip, a header icon — carries `rg-tap`: an invisible `::after` 40px square
+  around its middle, so nothing around it moves. It is not for a control positioned absolute or fixed, and no
+  square may cover another control's own box (`PhoneTapTargetsBrowserTest`, at 360px). Controls in a row that
+  may stand closer than 40px — a question's rating chips — add `rg-tap-row`: their square grows up and down
+  only.
+
 ## Components
 
 - Topbar
