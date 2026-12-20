@@ -10033,7 +10033,8 @@ function translationCenterFingerprint(Testable $page, string $unit): string
 /**
  * Counts, from here on, every Livewire update the page sends — through the
  * fetch Livewire calls, and through the browser's own record of requests, so
- * the proof does not rest on how Livewire happens to send them.
+ * the proof does not rest on how Livewire happens to send them. What each
+ * fetch carried is kept too, for a test to say what a request was for.
  *
  * The browser records a request when it finishes, so the record is read by
  * when each one started: a request the page sent while it was still loading
@@ -10051,11 +10052,13 @@ function watchLivewireUpdates(mixed $page): void
 
             window.livewireUri = uri
             window.livewireFetches = 0
+            window.livewireBodies = []
             window.livewireWatchedFrom = performance.now()
             window.notReloaded = true
             window.fetch = function (input, ...rest) {
                 if (String(input?.url ?? input).startsWith(uri)) {
                     window.livewireFetches++
+                    window.livewireBodies.push(String(rest[0]?.body ?? ''))
                 }
 
                 return fetch.call(this, input, ...rest)
@@ -10064,12 +10067,16 @@ function watchLivewireUpdates(mixed $page): void
     JS);
 }
 
-/** What the page has sent to Livewire since watchLivewireUpdates(), and whether it is still the same page. */
+/**
+ * What the page has sent to Livewire since watchLivewireUpdates(), and whether it is still the same page: `bodies`
+ * holds what each fetch carried, as sent.
+ */
 function livewireUpdatesSinceWatching(mixed $page): array
 {
     return $page->script(<<<'JS'
         (() => ({
             fetches: window.livewireFetches ?? null,
+            bodies: window.livewireBodies ?? [],
             requests: performance.getEntriesByType('resource').filter((entry) => entry.name.startsWith(window.livewireUri) && entry.startTime >= window.livewireWatchedFrom).length,
             sameDocument: window.notReloaded === true,
         }))()
