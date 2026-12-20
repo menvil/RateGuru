@@ -11,7 +11,6 @@ use App\Models\Post;
 use App\Support\Votes\WaitingVoters;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
-use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -25,30 +24,6 @@ final class PostVoting extends Component
     public string $variant = 'buttons';
 
     public string $error = '';
-
-    /**
-     * What the list that drew this card already read for the whole page —
-     * the counts, the viewer's vote, whether they may vote — so the first
-     * render asks nothing of its own. Dropped once anything here changes.
-     */
-    #[Locked]
-    public bool $hasPreloadedState = false;
-
-    #[Locked]
-    public int $preloadedUpvotes = 0;
-
-    #[Locked]
-    public int $preloadedDownvotes = 0;
-
-    #[Locked]
-    public ?string $preloadedVote = null;
-
-    #[Locked]
-    public bool $preloadedCanVote = false;
-
-    /** Whether the viewer's vote preloaded is one waiting for an account (docs/architecture/guest-votes.md). */
-    #[Locked]
-    public bool $preloadedWaiting = false;
 
     /**
      * The post as the page that draws this already loaded it — the post page,
@@ -74,9 +49,6 @@ final class PostVoting extends Component
     public function vote(string $type): void
     {
         $this->error = '';
-        // From here on the post as it is: a refusal below — the post gone, a vote
-        // no longer allowed — is drawn beside the buttons it now has.
-        $this->hasPreloadedState = false;
 
         $voteType = VoteType::tryFrom($type);
 
@@ -96,9 +68,9 @@ final class PostVoting extends Component
     }
 
     /**
-     * Its post's other copies — the card and the drawer — hear the vote by
-     * the event named for the post; every card of the feed would hear the
-     * plain one, which the page's own script and the post page listen to.
+     * Its post's other copies — a card, the panel — hear the vote by the
+     * event named for the post; every card of the feed would hear the plain
+     * one, which the page's own script and the post page listen to.
      */
     #[On('post-voted.{postId}')]
     public function refreshAfterPostVote(int $postId): void
@@ -106,17 +78,12 @@ final class PostVoting extends Component
         if ($postId === $this->postId) {
             unset($this->post);
             $this->loadedPost = null;
-            $this->hasPreloadedState = false;
         }
     }
 
     public function render(WaitingVoters $voters): View
     {
         $markWaiting = $voters->settings()->markWaiting;
-
-        if ($this->hasPreloadedState) {
-            return $this->voting(true, $this->preloadedUpvotes, $this->preloadedDownvotes, $this->preloadedVote, $this->preloadedCanVote, $this->preloadedWaiting, $markWaiting);
-        }
 
         $post = $this->post;
         $user = auth()->user();

@@ -32,20 +32,10 @@ class RatingVoting extends Component
 
     public string $variant = 'default';
 
-    public bool $hasPreloadedState = false;
-
-    public array $preloadedDistribution = [];
-
-    public ?int $preloadedSelectedOptionId = null;
-
-    /** Whether the answer preloaded is one waiting for an account (docs/architecture/guest-votes.md). */
-    #[Locked]
-    public bool $preloadedWaiting = false;
-
     /**
-     * The group as the list that drew this card loaded it, active options
-     * and all. Protected, so it lives for the first render only: every later
-     * request reads the group as it is then.
+     * The group as the page that draws this loaded it — the post page, the
+     * panel — active options and all. Protected, so it lives for the first
+     * render only: every later request reads the group as it is then.
      */
     protected ?RatingGroup $drawnGroup = null;
 
@@ -66,7 +56,7 @@ class RatingVoting extends Component
     /**
      * Re-sync this component when a rating vote happens for the same post +
      * group, so results stay in sync across the feed card and the open post
-     * drawer / page without reloading the whole card. The event is named for
+     * drawer / page without reloading the whole panel. The event is named for
      * the post and the group: only their copies hear it, not every question
      * on every card of the feed.
      */
@@ -75,20 +65,13 @@ class RatingVoting extends Component
     {
         // By the post it was drawn for, so a copy whose post went away finds it again once it is back.
         if ($this->listenPostId === $postId && $this->groupKey === $groupKey) {
-            $this->hasPreloadedState = false;
             $this->post = Post::query()->published()->find($postId);
         }
     }
 
     public function vote(int $optionId): void
     {
-        $error = $this->answerRatingQuestion($this->post, $this->groupKey, $optionId);
-
-        if ($error === null) {
-            $this->hasPreloadedState = false;
-        }
-
-        $this->error = $error ?? '';
+        $this->error = $this->answerRatingQuestion($this->post, $this->groupKey, $optionId) ?? '';
     }
 
     public function render(
@@ -100,8 +83,8 @@ class RatingVoting extends Component
         $group = $this->drawnGroup?->key === $this->groupKey
             ? $this->drawnGroup
             : $configuration->activeGroupByKey($this->groupKey);
-        $selectedOptionId = $this->hasPreloadedState ? $this->preloadedSelectedOptionId : null;
-        $waiting = $this->hasPreloadedState && $this->preloadedWaiting;
+        $selectedOptionId = null;
+        $waiting = false;
         $user = auth()->user();
         $waits = $voters->waits($user);
         $canVote = $this->post !== null && ($waits ? Gate::allows('voteWhileWaiting', $this->post) : ($user === null || $user->can('vote', $this->post)));
@@ -110,18 +93,16 @@ class RatingVoting extends Component
         // no longer implies "own post".
         $isOwnPost = $this->post !== null && $user !== null
             && (int) $this->post->user_id === (int) $user->id;
-        $distribution = $this->hasPreloadedState
-            ? $this->preloadedDistribution
-            : ($group === null || $this->post === null
+        $distribution = $group === null || $this->post === null
             ? []
-            : $voteDistribution->forPostAndGroup($this->post, $group));
+            : $voteDistribution->forPostAndGroup($this->post, $group);
 
-        $waiter = $waits && ! $this->hasPreloadedState && $group !== null && $this->post !== null ? $voters->current($user) : null;
+        $waiter = $waits && $group !== null && $this->post !== null ? $voters->current($user) : null;
 
         if ($waiter !== null) {
             $selectedOptionId = $waitingVotes->ratingAnswers($waiter->owner, [(int) $this->post->id])[$this->post->id.':'.$group->id] ?? null;
             $waiting = $selectedOptionId !== null;
-        } elseif (! $waits && ! $this->hasPreloadedState && $group !== null && $this->post !== null && auth()->check()) {
+        } elseif (! $waits && $group !== null && $this->post !== null && auth()->check()) {
             $selectedOptionId = RatingVote::query()
                 ->where('user_id', auth()->id())
                 ->where('post_id', $this->post->id)
