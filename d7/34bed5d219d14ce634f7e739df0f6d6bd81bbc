@@ -1,0 +1,23 @@
+docs/architecture/language-editions.md
+  ai_agent 162-164
+app/Support/Seo/SearchableEditions.php
+  s_4b9dc6ab6b25d3::t_ac3a3c1167641e 98,218-221
+tests/Feature/Seo/LanguageEditionsInSearchTest.php
+  s_4b9dc6ab6b25d3::t_ac3a3c1167641e 251-267
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "d734bed5d219d14ce634f7e739df0f6d6bd81bbc",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
