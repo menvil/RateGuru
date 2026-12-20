@@ -12,7 +12,7 @@ use Illuminate\Support\Arr;
 final class UpdateRatingGroupAction
 {
     /** What a saved group's editor may change. The key is fixed once the group exists. */
-    private const FIELDS = ['label', 'description', 'min_options', 'max_options', 'is_active', 'sort_order'];
+    private const FIELDS = ['label', 'description', 'min_options', 'max_options', 'is_active', 'sort_order', 'same_in_every_language'];
 
     public function __construct(private readonly RatingGroupMutationLock $mutationLock) {}
 

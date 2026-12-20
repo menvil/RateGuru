@@ -42,6 +42,22 @@ final class RatingVoteCountsQuery implements RawSqlPersistenceBoundary
     }
 
     /**
+     * A question's stored answers over every post, by option: what its admin page reads its results from.
+     *
+     * @return array<int, int> option id => answers
+     */
+    public function overEveryPost(int $groupId): array
+    {
+        return PostRatingTotal::query()
+            ->where('rating_group_id', $groupId)
+            ->selectRaw('rating_option_id, SUM(votes) as votes')
+            ->groupBy('rating_option_id')
+            ->pluck('votes', 'rating_option_id')
+            ->mapWithKeys(fn (mixed $votes, mixed $option): array => [(int) $option => (int) $votes])
+            ->all();
+    }
+
+    /**
      * The answers of these posts counted from their votes, by question and option (COLUMNS): what
      * RefreshPostRatingTotalsAction inserts into post_rating_totals, and what they are checked against. Every
      * question's when none are named.

@@ -147,10 +147,21 @@ final class EditRatingGroup extends Page
         $this->toast("{$this->group()->label} saved");
     }
 
+    /** A regional scale was added, changed or removed: the options' lock and the votes are read again. */
+    #[On('rating-scales-changed')]
+    public function scalesChanged(): void
+    {
+        $this->loaded = null;
+    }
+
     // The option drawer ----------------------------------------------------------
 
     public function createOption(): void
     {
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
+
         $group = $this->group();
         $this->closeConfirmation();
         $this->closeOptionDrawer();
@@ -263,6 +274,15 @@ final class EditRatingGroup extends Page
             'is_active' => $this->draftOptionActive,
         ];
 
+        // While the question has a regional scale its own options are the line the scale lies over: only their
+        // words change.
+        if ($group->hasScales() && ($option === null || $data['sort_order'] !== $option->sort_order || $data['is_active'] !== $option->is_active)) {
+            $this->loaded = null;
+            $this->addError('draftOptionActive', $this->scaledMessage());
+
+            return;
+        }
+
         try {
             if ($option === null) {
                 $created = app(CreateRatingOptionAction::class)->handle($this->actor(), $group, [...$data, 'key' => $this->draftOptionKey]);
@@ -307,6 +327,10 @@ final class EditRatingGroup extends Page
     public function raiseMaximumAndActivate(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -334,6 +358,10 @@ final class EditRatingGroup extends Page
     public function askToArchive(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -354,6 +382,10 @@ final class EditRatingGroup extends Page
     public function archiveOption(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -378,6 +410,10 @@ final class EditRatingGroup extends Page
     public function unarchiveOption(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -408,6 +444,10 @@ final class EditRatingGroup extends Page
     public function askToDeleteOption(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -426,6 +466,10 @@ final class EditRatingGroup extends Page
     public function deleteOption(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -489,6 +533,7 @@ final class EditRatingGroup extends Page
             'descriptionLimit' => self::descriptionLimit(),
             'position' => $this->position($group),
             'votes' => $group->votes()->count(),
+            'scaled' => $group->hasScales(),
             'options' => $options,
             'counts' => [
                 'inactive' => count(array_filter($options, fn (array $row): bool => ! $row['active'] && $row['archived'] === null)),
@@ -521,6 +566,10 @@ final class EditRatingGroup extends Page
     private function setOptionActive(mixed $id, bool $active, bool $undo): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -607,6 +656,23 @@ final class EditRatingGroup extends Page
         $group = $this->group();
 
         return "{$group->label} needs at least {$group->min_options} active options, so this one can’t be turned off right now.";
+    }
+
+    /** Says why an option of a question with regional scales cannot be added, removed, switched or moved. */
+    private function refuseWhileScaled(): bool
+    {
+        if (! $this->group()->hasScales()) {
+            return false;
+        }
+
+        $this->toast($this->scaledMessage(), 'info');
+
+        return true;
+    }
+
+    private function scaledMessage(): string
+    {
+        return "{$this->group()->label} has regional scales lying over its options: they can be renamed, but not added, removed, switched or reordered.";
     }
 
     private function refuseMissing(): void

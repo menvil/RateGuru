@@ -54,6 +54,7 @@
             Edit<span class="rg-admin-sr-only"> {{ $option['label'] }}</span>
         </x-admin.ui.button>
 
+        @unless ($scaled)
         <x-admin.ui.row-menu :id="$id.'-actions'" :label="'More actions for '.$option['label']">
             @if ($archived)
                 <x-admin.ui.menu-item icon="archive-restore" hint="Returns as inactive" wire:click="unarchiveOption({{ $option['id'] }})">Unarchive</x-admin.ui.menu-item>
@@ -74,5 +75,6 @@
                 <x-admin.ui.menu-item icon="trash-2" tone="danger" hint="Never voted on" wire:click="askToDeleteOption({{ $option['id'] }})">Delete unused option</x-admin.ui.menu-item>
             @endif
         </x-admin.ui.row-menu>
+        @endunless
     </div>
 </div>
