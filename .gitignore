@@ -120,3 +120,8 @@ Homestead.yaml
 /release.json
 
 /storage/geoip
+
+# The Nginx brotli modules the shared prepare action builds into the bundle
+# it packages (.github/actions/prepare-rateguru-host/build-nginx-brotli):
+# build output for one preparation, never committed.
+/infrastructure/build/

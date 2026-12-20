@@ -165,6 +165,7 @@ use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
 use App\Support\Auth\GoogleIdTokenVerifier;
+use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
 use App\Support\Engagement\Conditions\EngagementCondition;
@@ -185,6 +186,7 @@ use App\Support\Import\ImportFetchPolicy;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
 use App\Support\Import\ResolvedImportTarget;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
 use App\Support\Push\Base64Url;
@@ -8659,6 +8661,12 @@ function googleIdToken(string $nonce, array $claims = [], string $kid = 'test-ke
     return JWT::encode($claims, googleSigningKey($kid)['private'], 'RS256', $kid);
 }
 
+/** The nonce the session gave its pages, as the page hands it to Google's sign-in button. */
+function oneTapNonce(): string
+{
+    return app(GoogleSignInButton::class)->nonce(session()->driver());
+}
+
 /** Google's published signing keys, answered by the faked HTTP client: the test key, or those named. */
 function fakeGoogleSigningKeys(string ...$kids): void
 {
@@ -11058,7 +11066,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -11306,7 +11314,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -11371,6 +11379,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTALLER_BIN' => $scratch.'/bin/operations-installer',
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
+        'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
@@ -12778,11 +12787,14 @@ function bsvcWriteStubs(string $scratch): void
         STUB);
 
     // nginx / sshd / php-fpm: config tests whose verdict a toggle controls.
+    // "<name>-unfit-module" stands for a module the installed binary refuses
+    // to load: the test fails until something takes the toggle away.
     foreach (['nginx' => 'nginx', 'sshd' => 'sshd', 'php-fpm8.5' => 'php-fpm'] as $bin => $log) {
         bsvcWriteStub($scratch.'/bin/'.$bin, <<<STUB
             #!/bin/bash
             printf '{$log} %s\\n' "\$*" >> "\${STUB_LOG}/{$log}.log"
             [[ -e "\${STUB_TOGGLES}/{$log}-t-fail" ]] && exit 1
+            [[ -e "\${STUB_TOGGLES}/{$log}-unfit-module" ]] && exit 1
             exit 0
             STUB);
     }
@@ -12822,7 +12834,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -12856,7 +12868,22 @@ function bsvcWriteStubs(string $scratch): void
                     fi
                     exit 0
                     ;;
+                # The brotli installer's narrow mode: it takes out a brotli the
+                # installed nginx would refuse — here, the module toggle the
+                # nginx stub fails its test on.
+                *--disable-unfit*)
+                    [[ -e "${STUB_TOGGLES}/${me}-disable-unfit-fail" ]] && exit 1
+                    rm -f "${STUB_TOGGLES}/nginx-unfit-module"
+                    exit 0
+                    ;;
                 *)
+                    # The brotli installer names the state it verified, as the
+                    # real one does, for the coordinator to carry into its report.
+                    if [[ "${me}" == nginx-brotli-installer ]]; then
+                        [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo 'BROTLI enabled — stub'; exit 0; }
+                        echo 'BROTLI not as this bundle leaves it — --apply makes it enabled'
+                        exit 1
+                    fi
                     [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && exit 0
                     exit 1
                     ;;
@@ -13118,7 +13145,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'media-fetch-installer', 'public-storage-installer', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -13152,6 +13179,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTALLER_BIN' => $scratch.'/bin/operations-installer',
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
+        'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
@@ -16653,6 +16681,14 @@ function allowGames(bool $allowed = true): void
 {
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_games' => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** Language editions at `/de/…` switched on in Project settings, or off, as an administrator switches them (LanguagePrefix). */
+function allowLanguageEditions(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), LanguagePrefix::SWITCH => $allowed]])->save();
     app(ProjectSettingsManager::class)->flush();
 }
 

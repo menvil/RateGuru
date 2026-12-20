@@ -20,6 +20,7 @@ use App\Support\Games\Snapshot\SnapshotDuel;
 use App\Support\Games\Snapshot\SnapshotDuelSet;
 use App\Support\Games\Snapshot\SnapshotRound;
 use App\Support\Games\Snapshot\SnapshotStep;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Media\ResponsiveImage;
 use App\Support\Sharing\ShareMetadata;
 use App\Support\Urls\DisplayHost;
@@ -272,7 +273,8 @@ final class DuelPlayView
 
         $context = $sharing();
         $route = ['slug' => $context['slug'], 'version' => $context['version'], 'set' => SnapshotDuelSet::idOf($fight->set_key), 'profile' => $profile->key];
-        $url = $context['version'] > 0 ? route('games.duel-result', $route) : route('games.play', ['slug' => $context['slug']]);
+        // Shared plain, like every share, whichever language edition the page is drawn in.
+        $url = app(LanguagePrefix::class)->plain(fn (): string => $context['version'] > 0 ? route('games.duel-result', $route) : route('games.play', ['slug' => $context['slug']]));
         $text = GameShare::text($profile, $locale, $context['title']);
         $links = GameShare::links(
             new ShareMetadata(title: $context['title'], shareText: $text, description: $text, url: $url, imageUrl: null, siteName: $context['site']),

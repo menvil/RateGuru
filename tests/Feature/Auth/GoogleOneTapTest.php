@@ -6,7 +6,6 @@ use App\Models\GameFlowStep;
 use App\Models\ProjectSettings;
 use App\Models\SocialAccount;
 use App\Models\User;
-use App\Support\Auth\GoogleSignInButton;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\Cache;
 
@@ -23,12 +22,6 @@ beforeEach(function () {
     fakeGoogleSigningKeys();
     $this->settings = ProjectSettings::factory()->create(['feature_flags' => ['google_one_tap' => true, 'allow_games' => true]]);
 });
-
-/** The nonce the session gave its pages, as the page hands it to Google. */
-function oneTapNonce(): string
-{
-    return app(GoogleSignInButton::class)->nonce(session()->driver());
-}
 
 it('makes the account Google names, signs it in and sends the page back where the button was pressed', function () {
     $nonce = oneTapNonce();

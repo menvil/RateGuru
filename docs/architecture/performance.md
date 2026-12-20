@@ -56,6 +56,54 @@ A large difference on a busy server can therefore be the worker pool, not
 the distance. Comparing quiet hours with busy ones tells them apart, before
 deciding between a faster server and one closer to people (a CDN).
 
+## Compression
+
+Every text response — pages, stylesheets, scripts, JSON, SVG — is
+compressed by nginx. A browser that accepts brotli (`Accept-Encoding: br`,
+which every current browser sends over HTTPS) gets brotli; every other one
+gets gzip. Brotli at the same level makes text responses smaller than gzip,
+so a page and its assets arrive sooner on a slow connection.
+
+Both are switched on for the same types and from the same size (1 KB): gzip
+in each site's own configuration, brotli once for every site on the host.
+Pictures, video and fonts are compressed formats already and are left alone.
+Nothing is pre-compressed at build time; nginx compresses each response as it
+sends it.
+
+**Where brotli is built.** Ubuntu 22.04, which the server runs, ships no
+brotli module for its nginx, and the server has no compiler. The module is
+built on GitHub, by the shared action every host preparation and recovery
+uses (`.github/actions/prepare-rateguru-host`, step "Build the Nginx brotli
+modules"): in an Ubuntu 22.04 container, from sources pinned in
+`infrastructure/config/nginx-brotli.json`, for exactly the nginx version that
+Ubuntu's package runs. The build proves the package's own nginx loads the
+module and answers brotli before anything leaves the container. The same pins
+always build the same bytes, and the build is stopped if it takes too long; a
+failed or stopped build only means that preparation brings no new modules.
+
+**How it is installed.** The modules travel with the rest of the
+infrastructure bundle, and `infrastructure/scripts/install-nginx-brotli`
+installs them during Prepare Host, right after the sites' nginx
+configuration. Each build is installed under its own file names, so a reload
+really switches nginx to it. It tests nginx with brotli in place and takes
+brotli back out if nginx refuses it; it reloads nginx only for a change.
+
+**When nginx changes.** A module only loads into the nginx version it was
+built for, and brotli is only switched on while the two match. Ubuntu's
+updates for 22.04 keep its nginx at one version, so they never undo it. A
+brotli that does not fit the nginx on the server — a build for another
+version, or a half-finished install — is taken out by Prepare Host before
+anything tests nginx, and the site keeps serving gzip. An nginx from outside
+Ubuntu's archive is refused by Prepare Host as a whole, brotli or not; the
+operator puts Ubuntu's nginx back, and brotli fits again.
+
+**How to see its state.** Verify staging/production infrastructure has an
+"Nginx compression" group whose line reads `brotli enabled` or
+`brotli disabled (reason)`. From any machine,
+`curl -sI -H 'Accept-Encoding: br' https://<site>/` shows
+`Content-Encoding: br` while it is enabled. The operator detail is in
+`infrastructure/runbooks/bootstrap-host.md`, "Nginx brotli".
+
 ## A page reads its data once
 
 What a page has already read, the components it draws are handed rather than
