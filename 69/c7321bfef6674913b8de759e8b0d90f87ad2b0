@@ -1,0 +1,27 @@
+resources/js/app.js
+  s_4b9dc6ab6b25d3::t_dd7f284aa12bd9 24-28,44,52,56-58
+resources/js/push.js
+  s_4b9dc6ab6b25d3::t_dd7f284aa12bd9 122
+tests/Feature/Views/PageScriptsTest.php
+  s_4b9dc6ab6b25d3::t_dd7f284aa12bd9 5-6,23,26
+tests/Browser/PushNotificationsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_c743a0fbc81aba 269-281
+resources/js/push-acknowledgements.js
+  s_4b9dc6ab6b25d3::t_dd7f284aa12bd9 1-17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "69c7321bfef6674913b8de759e8b0d90f87ad2b0",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
