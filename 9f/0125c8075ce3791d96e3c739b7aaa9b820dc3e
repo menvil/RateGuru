@@ -1,0 +1,27 @@
+app/Actions/Engagement/RecordAnniversariesAction.php
+  s_4b9dc6ab6b25d3::t_a0a0aa77f165db 38-39,57-86
+.github/workflows/ci.yml
+  s_4b9dc6ab6b25d3::t_a0a0aa77f165db 544,547-553
+app/Console/Commands/RecalculateHotScoresCommand.php
+  s_4b9dc6ab6b25d3::t_a0a0aa77f165db 30,32,49-50
+app/Livewire/Feed/FeedPage.php
+  s_4b9dc6ab6b25d3::t_a0a0aa77f165db 175-180,182-185
+app/Filament/Pages/SiteTextsPage.php
+  s_4b9dc6ab6b25d3::t_a0a0aa77f165db 57-61,75-77,428,430-432,435,439,444-445,447,456,462,465,474-478,483,486,490,493-494,498,500-502,600-612,615,679
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9f0125c8075ce3791d96e3c739b7aaa9b820dc3e",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
