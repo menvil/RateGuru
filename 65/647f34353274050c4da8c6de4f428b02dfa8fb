@@ -1,0 +1,93 @@
+app/Actions/Rating/ValidateRatingOptionTransitionAction.php
+  s_b888557d4d545d::t_f88addfa35c8bd 10-24
+app/Support/Rating/RatingVoteDistribution.php
+  s_b888557d4d545d::t_31c1f82deb5a59 6,32-33,35-47,50-57
+app/Actions/Rating/UnarchiveRatingOptionAction.php
+  s_b888557d4d545d::t_f88addfa35c8bd 13-16,41
+app/Models/RatingGroup.php
+  s_b888557d4d545d::t_5a3b30dd627b0a 8,84-93
+  s_b888557d4d545d::t_f62b0a27144784 31,47,58-64,66-75,80-83,94-102
+app/Actions/Rating/DeleteRatingScaleAction.php
+  s_b888557d4d545d::t_0427e3fa4b3e01 1-41
+tests/Feature/Support/Rating/RegionalScaleVotingTest.php
+  s_b888557d4d545d::t_6e9f8d6a750add 21,29,41,50,66
+  s_b888557d4d545d::t_7b0538e24353bb 1-20,22-28,30-40,42-49,51-65,67-128
+database/migrations/2026_12_20_200100_add_regional_scale_fields_to_rating_options_table.php
+  s_b888557d4d545d::t_4c56c84f2ad21d 1-63
+app/Actions/Rating/VoteRatingOptionAction.php
+  s_b888557d4d545d::t_4dce8cab107228 156
+  s_b888557d4d545d::t_05bf8d307e97c0 142-144,153-155
+app/Support/Rating/RatingConfigurationManager.php
+  s_b888557d4d545d::t_5a3b30dd627b0a 33-35
+app/Models/RatingScale.php
+  s_b888557d4d545d::t_bf6851e34bfc69 1-111
+app/Actions/Rating/ArchiveRatingOptionAction.php
+  s_b888557d4d545d::t_f88addfa35c8bd 31-32
+app/Actions/Rating/SaveRatingScaleAction.php
+  s_b888557d4d545d::t_52316277341486 1-37,42-100,103-169,174-235,238,240-242,244-247,249-287
+  s_b888557d4d545d::t_89528706c95166 38-41,101-102
+  s_b888557d4d545d::t_717c1de03f48be 170-173
+  s_b888557d4d545d::t_57592a8c1c1953 236-237,239,243,248
+app/Actions/Translations/BackfillProjectTranslationsAction.php
+  s_b888557d4d545d::t_7fc27cfe170720 106,108
+app/Actions/Rating/ActivateRatingOptionRaisingMaximumAction.php
+  s_b888557d4d545d::t_f88addfa35c8bd 14-17,45
+tests/Feature/Support/Rating/RatingVotingStateLoaderTest.php
+  s_b888557d4d545d::t_ba5032b1462045 40-42
+tests/Feature/Docs/RatingDocsTest.php
+  s_b888557d4d545d::t_1bebfd33020f73 26-37
+app/Actions/Rating/UpdateRatingOptionAction.php
+  s_b888557d4d545d::t_f88addfa35c8bd 40-48
+app/Support/Rating/RatingVotingStateLoader.php
+  s_b888557d4d545d::t_5a3b30dd627b0a 55,60-61,63-65,67-71
+app/Actions/Rating/DeleteRatingOptionAction.php
+  s_b888557d4d545d::t_f88addfa35c8bd 32-33
+app/Support/Rating/ViewerRatingScales.php
+  s_b888557d4d545d::t_98b8abc7a0bf0b 1-53
+app/Actions/Votes/CastWaitingVoteAction.php
+  s_b888557d4d545d::t_4dce8cab107228 156
+  s_b888557d4d545d::t_05bf8d307e97c0 148,150
+tests/Pest.php
+  s_b888557d4d545d::t_faeec1dbc4d954 14,120,1197-1232
+tests/Feature/Support/Rating/RatingScaleLineTest.php
+  s_b888557d4d545d::t_b072176e8fe037 1-95
+app/Actions/Rating/SwitchRatingScaleAction.php
+  s_b888557d4d545d::t_0427e3fa4b3e01 1-86
+database/migrations/2026_12_20_200000_create_rating_scales_table.php
+  s_b888557d4d545d::t_840d824f5a5629 1-41
+app/Models/RatingOption.php
+  s_b888557d4d545d::t_f62b0a27144784 16-18,38-39,56-71
+  s_b888557d4d545d::t_4dce8cab107228 74-83
+app/Exceptions/Rating/InvalidRatingScaleException.php
+  s_b888557d4d545d::t_723da9ec895f1c 1-8
+app/Actions/Settings/ApplyProjectPresetAction.php
+  s_b888557d4d545d::t_7fc27cfe170720 15,156-159
+app/Support/Translations/ProjectTranslationCatalog.php
+  s_b888557d4d545d::t_7fc27cfe170720 582-583,588-593,783-787,790
+app/Support/Rating/RatingScaleLine.php
+  s_b888557d4d545d::t_43446d37850f8e 1-214
+app/Actions/Rating/CreateRatingOptionAction.php
+  s_b888557d4d545d::t_f88addfa35c8bd 30
+database/factories/RatingScaleFactory.php
+  s_b888557d4d545d::t_986ba3039e5f36 1-27
+tests/Feature/Actions/RatingScaleActionsTest.php
+  s_b888557d4d545d::t_025cd44c99ba7b 1-233
+docs/rating/configurable-voting.md
+  s_b888557d4d545d::t_1bebfd33020f73 70-93,96,98
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "65647f34353274050c4da8c6de4f428b02dfa8fb",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
