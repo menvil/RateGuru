@@ -33,7 +33,8 @@ final class RegisterSocialUserAction
         private readonly LocaleManager $locales,
     ) {}
 
-    public function execute(SocialIdentity $identity): User
+    /** @param  string|null  $language  the language the person was reading as they signed up; the request's when null */
+    public function execute(SocialIdentity $identity, ?string $language = null): User
     {
         if ($identity->email === null) {
             throw new InvalidArgumentException('A social account cannot be registered without an email address.');
@@ -44,14 +45,15 @@ final class RegisterSocialUserAction
         $user = $this->createUserWithUniqueUsername(
             $this->generateUniqueUsername,
             $name,
-            function (string $username) use ($identity, $name): User {
+            function (string $username) use ($identity, $name, $language): User {
                 $user = User::create([
                     'name' => $name,
                     'username' => $username,
                     'email' => $identity->email,
                     // The language the person signed up in — the same rule,
-                    // for the same reason, as RegisterUserAction.
-                    'locale' => $this->locales->enabledOrDefault(app()->getLocale()),
+                    // for the same reason, as RegisterUserAction. A callback
+                    // at a plain address names the one read as they set out.
+                    'locale' => $this->locales->enabledOrDefault($language ?? app()->getLocale()),
                     // A social-only account has no password at all. Never a
                     // random placeholder: a credential nobody knows is still a
                     // credential, and password reset exists for the day the

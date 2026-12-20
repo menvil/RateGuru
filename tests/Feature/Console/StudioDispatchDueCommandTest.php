@@ -24,6 +24,15 @@ it('is scheduled every minute, never overlapping itself, its lock lasting minute
         ->and($events->first()->expiresAt)->toBe(5);
 });
 
+it('starts before every pass the scheduler runs in its own process, so no purge or sweep holds up a minute\'s sends', function () {
+    $events = array_values(app(Schedule::class)->events());
+    $dispatcher = collect($events)->search(fn ($event): bool => str_contains($event->command ?? '', 'studio:dispatch-due'));
+    $firstForeground = collect($events)->search(fn ($event): bool => ! $event->runInBackground && ! str_contains($event->command ?? '', 'studio:dispatch-due'));
+
+    expect($dispatcher)->toBeInt()
+        ->and($dispatcher)->toBeLessThan($firstForeground);
+});
+
 it('is off on an installation that never switched it on: a run sends and changes nothing', function () {
     config(['queue.default' => 'database']);
     $action = approvedStudioAction();

@@ -10998,7 +10998,17 @@
      * second list, read only. A line with a number shows its forms one under another,
      * each named by the numbers that choose it; a :placeholder is set apart, and
      * isolated so a right-to-left line keeps it whole.
+     *
+     * A page of rows holds more than a screen: the ones below the fold are laid out
+     * and painted only as they come near it, at the height they last had (or about a
+     * row's, before they have had one), so drawing a page, or clearing a search, lays
+     * out what is seen. Whatever asks where a row is gets it laid out at once.
      */
+    .rg-admin-site-text {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 200px;
+    }
+
     .rg-admin-site-text__key {
         font-family: var(--rg-admin-font-mono);
         font-size: var(--rg-admin-text-caption);
@@ -11165,6 +11175,80 @@
     .rg-admin-site-text__note > svg {
         flex-shrink: 0;
         margin-top: 3px;
+    }
+
+    /* What changed in a line's English, drawn into its row as Project content draws it: no box of its own. A class of its own: the Suggestions page's change wrapper keeps its grid. */
+    .rg-admin-site-text__english-change {
+        display: contents;
+    }
+
+    /* Batches: how a batch reaches the site, step by step. */
+    .rg-admin-site-text__steps-title {
+        margin: 0;
+        font-weight: var(--rg-admin-weight-medium);
+        color: var(--rg-admin-text-strong);
+    }
+
+    .rg-admin-site-text__steps {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: var(--rg-admin-space-2) 0 0;
+        padding-left: var(--rg-admin-space-5);
+    }
+
+    .rg-admin-site-text__steps code {
+        overflow-wrap: anywhere;
+    }
+
+    /* A line the AI is drafting: its language's cell blurred under a veil that moves, with what is going on. */
+    .rg-admin-site-text__target {
+        position: relative;
+    }
+
+    .rg-admin-site-text__target--drafting > :not(.rg-admin-site-text__drafting) {
+        filter: blur(2px);
+        opacity: 0.55;
+        transition: filter var(--rg-admin-transition-fast), opacity var(--rg-admin-transition-fast);
+        pointer-events: none;
+    }
+
+    .rg-admin-site-text__drafting {
+        position: absolute;
+        inset: 0;
+        z-index: 1;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: var(--rg-admin-space-2);
+        color: var(--rg-admin-status-info-fg);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+        font-weight: var(--rg-admin-weight-medium);
+        background: linear-gradient(100deg, transparent 20%, color-mix(in srgb, var(--rg-admin-status-info-cell) 85%, transparent) 50%, transparent 80%);
+        background-size: 200% 100%;
+        animation: rg-admin-site-text-drafting 1.6s ease-in-out infinite;
+    }
+
+    @keyframes rg-admin-site-text-drafting {
+        from {
+            background-position: 120% 0;
+        }
+
+        to {
+            background-position: -120% 0;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .rg-admin-site-text__drafting {
+            animation: none;
+            background: color-mix(in srgb, var(--rg-admin-status-info-cell) 60%, transparent);
+        }
+
+        /* Still too: the veil says it in words. */
+        .rg-admin-site-text__drafting .rg-admin-translation-row__spinner {
+            animation: none;
+        }
     }
 
     /* A long key or address with no space in it wraps inside the column, never across the next one. */

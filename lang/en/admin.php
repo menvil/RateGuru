@@ -51,6 +51,7 @@ return [
         'guest_actions_open_sign_up' => 'Offer new guests sign-up when they vote',
         'google_one_tap' => 'Sign in with Google without leaving the page',
         'keep_ip_addresses' => 'Keep members\' IP addresses',
+        'language_editions' => 'Language editions at /de/…',
         'label' => 'Label',
         'title' => 'Title',
         'content' => 'Content',

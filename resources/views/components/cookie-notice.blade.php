@@ -34,6 +34,7 @@
     x-data="{
         shown: true,
         room: null,
+        observer: null,
         remember() { document.cookie = '{{ MeasurementChoice::NOTICE_COOKIE }}=1; Max-Age={{ MeasurementChoice::LIFETIME_MINUTES * 60 }}; Path=/; SameSite=Lax'; },
         close() { this.remember(); this.shown = false; this.$dispatch('rg-cookie-notice-closed'); },
         measure() {
@@ -43,14 +44,16 @@
             const room = document.documentElement.dir === 'rtl' ? document.documentElement.clientWidth - box.right : box.left;
             this.room = room >= 180 ? Math.floor(room) : null;
         },
+        // A page left by wire:navigate keeps nothing of this notice alive: its listeners go with it.
+        destroy() { this.observer?.disconnect(); },
     }"
     @unless ($inSidebar)
         x-init="
             measure();
-            window.addEventListener('resize', () => measure());
             const feed = document.querySelector('[data-feed-column]');
-            if (feed && window.ResizeObserver) { new ResizeObserver(() => measure()).observe(feed); }
+            if (feed && window.ResizeObserver) { observer = new ResizeObserver(() => measure()); observer.observe(feed); }
         "
+        x-on:resize.window="measure()"
         x-bind:style="room !== null ? { insetInlineStart: '6px', insetInlineEnd: 'auto', width: (room - 12) + 'px', maxWidth: 'none', paddingInlineStart: '6px', paddingInlineEnd: '3px' } : {}"
     @endunless
     x-show="shown"

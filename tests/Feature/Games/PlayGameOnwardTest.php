@@ -190,7 +190,10 @@ it('keeps the share row on a result that sends the player on to the feed', funct
 
     playOnwardGameToResult($this->draft['game']->slug)
         ->assertSee('data-testid="game-share"', false)
-        ->assertSee('data-testid="game-share-copy"', false);
+        ->assertSee('data-testid="game-share-copy"', false)
+        // A share leads away from the site, so crawlers are not sent along it.
+        ->assertSee('rel="nofollow noopener noreferrer" data-testid="game-share-', false)
+        ->assertDontSee('rel="noopener noreferrer" data-testid="game-share-', false);
 });
 
 it('shows the post the visitor goes to as the feed does: its title, author, upvotes, votes and comments, each as the step chooses', function () {
