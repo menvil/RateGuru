@@ -16,9 +16,11 @@ use Illuminate\Support\Facades\DB;
 final class MarkPushOpenedAction
 {
     /**
-     * @return array{path: string, kind: string, first: bool}|null the site's own path the push leads to, its kind,
-     *                                                             and whether this was its first open; null when
-     *                                                             there is no such push
+     * @return array{path: string, kind: string, locale: string, first: bool}|null the site's own path the push leads
+     *                                                                             to, its kind, the language it was
+     *                                                                             written in, and whether this was
+     *                                                                             its first open; null when there is
+     *                                                                             no such push
      */
     public function handle(int $deliveryId): ?array
     {
@@ -48,7 +50,7 @@ final class MarkPushOpenedAction
             }
         }
 
-        return ['path' => $opened['path'], 'kind' => $opened['kind'], 'first' => $opened['first']];
+        return ['path' => $opened['path'], 'kind' => $opened['kind'], 'locale' => $opened['locale'], 'first' => $opened['first']];
     }
 
     /**
@@ -59,7 +61,7 @@ final class MarkPushOpenedAction
      * the row that replaced it, as long as that is what ended it — each
      * locked after the one before, as the renewals took them.
      *
-     * @return array{path: string, first: bool, kind: string, resetLater: bool}|false|null false when the push moved past the rows locked and it may be tried again
+     * @return array{path: string, first: bool, kind: string, locale: string, resetLater: bool}|false|null false when the push moved past the rows locked and it may be tried again
      */
     private function openOnce(int $deliveryId, bool $last): array|false|null
     {
@@ -104,7 +106,7 @@ final class MarkPushOpenedAction
                 }
             }
 
-            return ['path' => $delivery->url, 'kind' => $delivery->kind->value, 'first' => $first, 'resetLater' => $first && $moved];
+            return ['path' => $delivery->url, 'kind' => $delivery->kind->value, 'locale' => $delivery->locale, 'first' => $first, 'resetLater' => $first && $moved];
             // An account deleted meanwhile takes its rows in its own order: a deadlock with it is tried again.
         }, 3);
     }

@@ -110,6 +110,7 @@ use App\Models\Post;
 use App\Models\PostRatingTotal;
 use App\Models\ProjectSettings;
 use App\Models\ProjectTranslationSource;
+use App\Models\PushDelivery;
 use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
@@ -191,6 +192,7 @@ use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
 use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
+use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
@@ -217,6 +219,7 @@ use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
 use Firebase\JWT\JWT;
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -16737,6 +16740,12 @@ function allowEngagementOnSite(bool $allowed = true): void
     app(ProjectSettingsManager::class)->flush();
 }
 
+/** A push waiting to go to a device of its own, each made from the attributes given. */
+function queuedPush(array $subscription = [], array $delivery = []): PushDelivery
+{
+    return PushDelivery::factory()->for(PushSubscription::factory()->create($subscription), 'subscription')->create($delivery);
+}
+
 /** Games switched on in Project settings, as an administrator switches them on. */
 function allowGames(bool $allowed = true): void
 {
@@ -16751,6 +16760,57 @@ function allowLanguageEditions(bool $allowed = true): void
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), LanguagePrefix::SWITCH => $allowed]])->save();
     app(ProjectSettingsManager::class)->flush();
+}
+
+/**
+ * A request sent with its REQUEST_URI exactly as written, as the web server
+ * hands it over — Symfony's Request::create() refuses some of what a client can
+ * send, a backslash among them, before the application would ever see it —
+ * with these server variables besides: a site installed under a folder is
+ * told by SCRIPT_NAME.
+ *
+ * @param  array<string, string>  $server
+ */
+function sentAsTheServerHandsItOver(string $uri, array $server = []): TestResponse
+{
+    $request = Request::create(rtrim((string) config('app.url'), '/').'/');
+    $request->server->set('REQUEST_URI', $uri);
+    $request->server->set('QUERY_STRING', (string) parse_url($uri, PHP_URL_QUERY));
+
+    foreach ($server as $name => $value) {
+        $request->server->set($name, $value);
+    }
+
+    $kernel = app(HttpKernel::class);
+    $response = $kernel->handle($request);
+    $kernel->terminate($request, $response);
+
+    return TestResponse::fromBaseResponse($response);
+}
+
+/**
+ * The addresses a sitemap file, or the sitemap's index, lists, in its order.
+ *
+ * @return list<string>
+ */
+function sitemapLocations(string $xml): array
+{
+    preg_match_all('#<loc>([^<]+)</loc>#', $xml, $matches);
+
+    return array_map(fn (string $loc): string => html_entity_decode($loc, ENT_XML1 | ENT_QUOTES), $matches[1]);
+}
+
+/**
+ * The project's content translated into these languages — every project
+ * setting and static page, all a fresh installation shows — and the reading of
+ * which editions search engines are offered worked out again (SearchableEditions).
+ *
+ * @param  list<string>  $locales
+ */
+function fullyTranslateInto(array $locales): void
+{
+    settingsTranslatedInto($locales);
+    app(SearchableEditions::class)->forget();
 }
 
 /** Guests let in to the site, or kept out, as Project settings says. */

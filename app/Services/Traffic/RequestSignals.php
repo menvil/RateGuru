@@ -2,6 +2,7 @@
 
 namespace App\Services\Traffic;
 
+use App\Http\Middleware\ReadLanguagePrefix;
 use App\Support\Geo\GeoLookup;
 use App\Support\Geo\NetworkLookup;
 use App\Support\Privacy\IpAddressHash;
@@ -60,7 +61,8 @@ final readonly class RequestSignals
             referrer: is_string($referrer) ? mb_substr($referrer, 0, 1000) : null,
             // A host is at most 253 characters, but a bot can send anything: kept to what the column holds.
             referrerHost: is_string($referrer) && ($host = ChannelClassifier::host($referrer)) !== null ? mb_substr($host, 0, 190) : null,
-            path: mb_substr('/'.ltrim($this->request->path(), '/'), 0, 255),
+            // As it came in, an edition's prefix in front (`/de/…`).
+            path: mb_substr(ReadLanguagePrefix::pathAsItCameIn($this->request), 0, 255),
             network: $network,
         );
     }

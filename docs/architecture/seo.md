@@ -34,6 +34,11 @@ layouts, Filament and any response that is no page at all.
 
   Most sign-ups that never post, the bots above all, stay out. The page
   decides this itself while it is drawn, through `Indexing::leaveOut()`.
+- **A language edition not in search.** Every page of an edition that is
+  not in search gets `noindex, follow` (`Indexing::atEditionOutOfSearch()`,
+  `SearchableEditions`). An edition enters search fully translated and leaves
+  only after a grace period short of it, or at once when its language is
+  withdrawn (`docs/architecture/language-editions.md`, "Search").
 - **A post its author deleted after it was public** answers `410 Gone`, so
   search engines drop it at once. The `posts.show` route binds trashed posts
   for this, `PostShow` refuses them, and the Gone page is no arrival: the
@@ -109,9 +114,17 @@ sign-in pages drawn in the guest layout too:
 - **Canonical.** The page's path alone (`App\Support\Seo\Canonical`). A page
   number stays, so each page of the feed or of a profile's posts is a page of
   its own; every choice of the visitor's — search, tags, sort — goes, so those
-  all point at the page itself.
+  all point at the page itself. At a language edition's address (`/de/…`) it
+  is the edition's own while the edition is in search, and the plain address
+  while it is not; a post names its own language's edition, a game its
+  plain address (`docs/architecture/language-editions.md`, "Search").
+- **Languages.** While a language edition is in search, a page links its
+  languages with `<link rel="alternate" hreflang>`: the plain address as `en`
+  and as `x-default`, and the page in each edition in search
+  (`Canonical::alternates()`). A post, a game and a page left out of the index
+  link none.
 - **Card.** `og:type` website, the page's title and description, the
-  canonical address and the site's own picture
+  page's plain address (`Canonical::plainUrl()`) and the site's own picture
   (`share.open_graph.fallback_path`), with a large-image Twitter card.
 - **What the site is.** The home page's first page also carries schema.org
   JSON-LD: the site (`WebSite`) and the organisation behind it with its logo
@@ -148,7 +161,12 @@ index, by the same rules the pages keep themselves:
   and its publication date as `lastmod` (a vote touches a post's row, and a
   date that always moves is one search engines stop reading);
 - `profiles-N` — the profiles worth a result (`Indexing::profileIsIndexable()`,
-  asked of the database).
+  asked of the database);
+- `pages-de`, `profiles-de-N` — for each language edition in search
+  (`SearchableEditions`), its home page, static pages and profiles at its own
+  addresses (`docs/architecture/language-editions.md`, "Search"); an edition
+  not in search has no files, and asking for one keeps nothing. A post is
+  listed once, at its canonical address.
 
 A posts or profiles file holds at most 5,000 addresses — they are what grows;
 the games, counted in dozens, are one file. Each is built at most once an
@@ -160,8 +178,8 @@ then lists is dropped as the index is built, so the address it gives answers. Re
 again each time and gets the server's hour-old copy, never its own. Every address is on the site's
 own origin (`app.url`, `SiteUrl`; a post's is its canonical), whatever host a
 crawler asked. A file is kept per state of the switches that decide it —
-guests viewing the site, games on — so turning one off takes its pages out at
-once. While
+guests viewing the site, games on, the language editions offered — so turning
+one off takes its pages out at once. While
 guests cannot view the site, only the static pages are open to a crawler, so
 the index lists only `pages`, without the home page. Like `robots.txt`, the
 sitemap sits outside the web middleware: no session, no cookie, no visit.
