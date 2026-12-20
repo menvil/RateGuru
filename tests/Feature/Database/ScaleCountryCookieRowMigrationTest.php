@@ -14,17 +14,9 @@ function scaleCountryCookieRowMigration(): object
     return require database_path('migrations/2026_12_20_210100_add_the_scale_country_cookie_to_the_cookies_page.php');
 }
 
-function cookiesPageWithoutTheScaleCountryRow(): string
-{
-    return implode("\n", array_filter(
-        explode("\n", (string) config('static-pages.defaults.cookies.en.content')),
-        fn (string $line): bool => ! str_starts_with($line, '| rg_scale_country |'),
-    ));
-}
-
 it('adds the Sizes and units cookie after the content mode one, dropping the content\'s translations and keeping the titles', function () {
     ProjectSettings::factory()->create(['static_pages' => ['cookies' => [
-        'en' => ['title' => 'Cookies', 'content' => cookiesPageWithoutTheScaleCountryRow()],
+        'en' => ['title' => 'Cookies', 'content' => cookiesPageWithoutRow('rg_scale_country')],
         'de' => ['title' => 'Cookies', 'content' => 'Übersetzt.'],
     ]]]);
 

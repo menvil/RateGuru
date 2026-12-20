@@ -28,7 +28,8 @@
 @php($cardQuestion = \Illuminate\Support\Js::from((string) $group->key))
 
 @php($scaled = $group->relationLoaded('scales') && $group->currentScales()->isNotEmpty())
-@php($sizesCountry = $scaled ? app(\App\Support\Rating\ViewerRatingScales::class)->country(auth()->user()) : null)
+{{-- The country named is the one whose scale is shown: a visitor whose country has none sees the question's own. --}}
+@php($sizesCountry = $scale !== null ? app(\App\Support\Rating\ViewerRatingScales::class)->country(auth()->user()) : null)
 
 <div class="flex flex-col gap-3" data-testid="{{ $testIdPrefix }}-list">
     <h3 {{ \App\Support\Locale\WrittenText::dir($group->translatedLabel()) }} class="text-base font-semibold text-rg-text">{{ $group->translatedLabel() }}</h3>

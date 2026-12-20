@@ -100,6 +100,7 @@ class RatingVoting extends Component
             && (int) $this->post->user_id === (int) $user->id;
         // The question as this viewer sees it: their scale's buttons, every answer read into them
         // (docs/rating/configurable-voting.md, "Regional scales").
+        $scale = $group === null ? null : $scales->scaleOf($group, $user);
         $buttons = $group === null ? new Collection : $scales->buttonsOf($group, $user);
         $distribution = $group === null || $this->post === null
             ? []
@@ -123,10 +124,10 @@ class RatingVoting extends Component
             'group' => $group,
             'options' => $buttons,
             'reading' => $group === null ? [] : RatingVotingStateLoader::reading(RatingScaleLine::forGroup($group), $selectedOptionId === null ? null : (int) $selectedOptionId, $buttons),
-            'scale' => $group === null ? null : $scales->scaleOf($group, $user),
+            'scale' => $scale,
             // The buttons' size follows how many there are in a regional scale the viewer sees, not the page's
             // guess from the question's own (a public property, which would win over this under its own name).
-            'buttonVariant' => $group !== null && $scales->scaleOf($group, $user) !== null
+            'buttonVariant' => $scale !== null
                 ? ($buttons->count() <= 2 ? 'default' : 'compact')
                 : $this->variant,
             'isOwnPost' => $isOwnPost,

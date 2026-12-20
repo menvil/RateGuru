@@ -7,6 +7,7 @@ use App\Livewire\Voting\CardVoting;
 use App\Livewire\Voting\RatingVoting;
 use App\Models\Post;
 use App\Models\ProjectSettings;
+use App\Models\RatingOption;
 use App\Models\RatingVote;
 use App\Models\User;
 use App\Queries\Feed\FeedQuery;
@@ -87,9 +88,20 @@ it('reads the answers given in the question’s own options in the visitor’s s
 it('shows the question’s own options to a visitor whose country is in no scale', function () {
     $this->actingAs(User::factory()->create(['scale_country' => 'JP']));
 
+    // No country is named: the buttons are the question's own, not Japan's.
     Livewire::test(RatingVoting::class, ['post' => $this->post, 'groupKey' => 'size'])
         ->assertViewHas('options', fn (Collection $options): bool => $options->count() === 10)
-        ->assertSee('Sizes and units: Japan');
+        ->assertDontSee('Sizes and units: Japan')
+        ->assertSee('Sizes and units');
+});
+
+it('shows the question’s own options where the visitor’s scale is left with none', function () {
+    $member = User::factory()->create(['scale_country' => 'DE']);
+    RatingOption::query()->where('rating_scale_id', $this->europe->id)->update(['is_active' => false, 'archived_at' => now()]);
+    app(RatingConfigurationManager::class)->forget();
+    $group = app(RatingConfigurationManager::class)->activeGroupByKey('size');
+
+    expect(app(ViewerRatingScales::class)->buttonsOf($group, $member)->count())->toBe(10);
 });
 
 it('keeps Sizes and units in the browser and on the account, Automatically following where the visitor is', function () {

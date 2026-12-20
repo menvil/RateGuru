@@ -60,8 +60,10 @@ final class ViewerRatingScales
      */
     public function buttonsOf(RatingGroup $group, ?User $user): Collection
     {
-        return $this->scaleOf($group, $user)?->currentOptions()
-            ?? new Collection($group->options->filter(fn (RatingOption $option): bool => $option->isCurrent())->sortBy([['sort_order', 'asc'], ['id', 'asc']])->values()->all());
+        $scaled = $this->scaleOf($group, $user)?->currentOptions();
+
+        // A scale left with no options takes none: its countries see the question's own.
+        return $scaled !== null && $scaled->isNotEmpty() ? $scaled : $group->currentOptions();
     }
 
     /** The scale of the question a visitor from $country sees; null for its own answers. */

@@ -64,6 +64,7 @@ use App\Support\Push\LinkPushSubscriptionsOnSignIn;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\SyncScaleCountryOnSignIn;
+use App\Support\Rating\ViewerRatingScales;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\OpenAiStudioPostWriter;
 use App\Support\StudioAi\OpenAiStudioSampleReader;
@@ -130,6 +131,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(SiteMedals::class);
         // The rating questions in use, read once a request however many cards draw them.
         $this->app->scoped(RatingConfigurationManager::class);
+        // One per request: the visitor's country is looked up once, however many questions are drawn.
+        $this->app->scoped(ViewerRatingScales::class);
         $this->app->scoped(ThemeManager::class);
         // Whether Analytics reads its own rows of the visits, decided once a request.
         $this->app->scoped(AnalyticsRollupGate::class);

@@ -92,9 +92,7 @@ final readonly class RatingScaleLine
     {
         $scale = $group->scales->first(fn (RatingScale $scale): bool => $scale->options->contains('id', $optionId));
 
-        return array_values($scale !== null
-            ? $scale->currentOptions()->modelKeys()
-            : $group->options->filter(fn (RatingOption $option): bool => $option->isCurrent())->sortBy([['sort_order', 'asc'], ['id', 'asc']])->modelKeys());
+        return array_values($scale !== null ? $scale->currentOptions()->modelKeys() : $group->currentOptions()->modelKeys());
     }
 
     /**

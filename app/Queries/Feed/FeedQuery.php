@@ -335,8 +335,9 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
             return null;
         }
 
-        $chosen = $group->options->whereIn('key', $optionKeys)->modelKeys();
-        $view = $group->options->modelKeys();
+        // By key, as the filter always matched: an option switched off since keeps the answers given to it.
+        $chosen = RatingOption::query()->where('rating_group_id', $group->id)->whereNull('rating_scale_id')->whereIn('key', $optionKeys)->pluck('id')->map(intval(...))->all();
+        $view = $group->currentOptions()->modelKeys();
         $line = RatingScaleLine::forGroup($group);
         $regional = $group->scales
             ->flatMap(fn ($scale) => $scale->options)
