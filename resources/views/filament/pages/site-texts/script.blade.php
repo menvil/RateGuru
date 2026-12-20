@@ -1,15 +1,23 @@
 {{--
-    The browser's half of Translation Center's site texts: the lines of the
-    target language as the server drew them, the filters and the URL.
+    The browser's half of Translation Center's site texts: every line of the
+    target language as the server sent it — data, not rows — the filters, the
+    page of rows drawn and the URL.
 
     Filtering never asks the server: the search, the area and Not reviewed /
-    Changed / All run over the lines already on the page and are kept in the
-    URL with replaceState. A link with ?key= shows that line, loosening the
-    filters if they would hide it. Opening a line's context asks the server for
-    that line alone, and Looks right sends one line's key, the language and the
-    fingerprint of the text it showed, the row and the figures then updated from
-    the answer; choosing another target language is the one thing that
-    re-renders the page. Nothing here writes a text: they come with a release.
+    Changed / All run over every line, the search over a compact index of
+    each line's key and text made once as the screen starts, and the rows of
+    one page (perPage) are drawn from what they let through; the search, the
+    filters and the page are kept in the URL with replaceState. Any change of
+    the search or a filter goes back to the first page. A link with ?key=
+    shows that line — on its page, the filters loosened if they would hide
+    it. The form being written and the AI draft on its way are the screen's,
+    not a row's: a row drawn again shows them as they were left, and a form
+    left open on another page is said so, with a way back to it. Opening a
+    line's context asks the server for that line alone, and Looks right sends
+    one line's key, the language and the fingerprint of the text it showed,
+    the row and the figures then updated from the answer; choosing another
+    target language is the one thing that re-renders the page. Nothing here
+    writes a text: they come with a release.
 
     Registered once, before Alpine starts; a re-render keeps the registration.
 --}}
@@ -33,9 +41,14 @@
             savingNote: false,
             texts: {},
             order: [],
-            query: '',
-            area: '',
-            mode: 'all',
+            // The keys the search and the filters let through, in the catalogs' order: worked out again (refilter)
+            // at the moment anything they depend on changes — never in an effect of its own, which Alpine may run
+            // after the rows it changes have been drawn.
+            matches: [],
+            // The filters, each change of which goes back to the first page; read and written as query, area and mode.
+            filters: { query: '', area: '', mode: 'all' },
+            page: 1,
+            perPage: config.perPage,
             // The key whose check is on its way, so its button waits.
             marking: null,
             linked: null,
@@ -56,13 +69,14 @@
                 this.server = () => wire
                 this.notify = (name, detail) => dispatch(name, detail)
 
-                // What the search looks in: the key, then the English and the language's text as the row draws them.
-                for (const text of config.texts) {
-                    const shown = document.getElementById(text.dom)?.querySelectorAll('div.rg-admin-translation-row__source, .rg-admin-site-text__forms dd') ?? []
+                // What the search looks in: the key, then the English, the language's text and the text it was
+                // checked on, every form of each, as the row draws them.
+                JSON.parse(this.$el.querySelector(':scope > script[data-site-texts]').textContent).forEach((text, index) => {
+                    const forms = [...text.english, ...text.translation, ...(text.checked ?? [])]
 
-                    this.texts[text.key] = { ...text, search: [text.key, ...[...shown].map((element) => element.textContent)].join(' ').toLowerCase() }
+                    this.texts[text.key] = { ...text, dom: `rg-admin-site-text-${index}`, search: [text.key, ...forms.map((form) => form.text)].join(' ').toLowerCase() }
                     this.order.push(text.key)
-                }
+                })
 
                 const params = new URLSearchParams(location.search)
                 const area = params.get('area') ?? ''
@@ -70,10 +84,15 @@
                 this.query = (params.get('q') ?? '').trim().slice(0, config.queryLimit)
                 this.area = config.areas.includes(area) ? area : ''
                 this.mode = config.modes.includes(params.get('mode') ?? '') ? params.get('mode') : 'all'
+                // After the filters, which go back to the first page as they are set.
+                this.page = Math.max(1, Number.parseInt(params.get('page') ?? '1', 10) || 1)
+
+                this.refilter()
 
                 this.$watch('query', () => this.remember())
                 this.$watch('area', () => this.remember())
                 this.$watch('mode', () => this.remember())
+                this.$watch('current', () => this.remember())
                 this.$nextTick(() => {
                     this.remember()
                     this.follow(params.get('key'))
@@ -88,6 +107,33 @@
 
             // Filters -------------------------------------------------------------
 
+            get query() {
+                return this.filters.query
+            },
+            set query(value) {
+                this.filter('query', value)
+            },
+            get area() {
+                return this.filters.area
+            },
+            set area(value) {
+                this.filter('area', value)
+            },
+            get mode() {
+                return this.filters.mode
+            },
+            set mode(value) {
+                this.filter('mode', value)
+            },
+            // A search or a filter changed: the first page of what it shows. Set to what it already is — as a
+            // control bound to it may, starting — it stays where it is.
+            filter(name, value) {
+                if (this.filters[name] !== value) {
+                    this.filters[name] = value
+                    this.page = 1
+                    this.refilter()
+                }
+            },
             get needle() {
                 return this.query.trim().toLowerCase()
             },
@@ -111,8 +157,15 @@
 
                 return this.needle === '' || text.search.includes(this.needle)
             },
+            // What the filters let through, worked out now: after a filter, the form open or a line's check
+            // changed (setEditing, review), so every row, figure and page drawn from it reads the new list. A
+            // page its lines have all left is the last page left, so the list growing again later moves no one.
+            refilter() {
+                this.matches = this.order.filter((key) => this.shows(key))
+                this.page = Math.min(this.page, this.pages)
+            },
             get shown() {
-                return this.order.filter((key) => this.shows(key)).length
+                return this.matches.length
             },
             get resultText() {
                 return `${this.figure(this.shown)} of ${this.figure(this.order.length)} ${this.order.length === 1 ? 'text' : 'texts'}`
@@ -133,6 +186,7 @@
                 query === '' ? url.searchParams.delete('q') : url.searchParams.set('q', query)
                 this.area === '' ? url.searchParams.delete('area') : url.searchParams.set('area', this.area)
                 this.mode === 'all' ? url.searchParams.delete('mode') : url.searchParams.set('mode', this.mode)
+                this.current === 1 ? url.searchParams.delete('page') : url.searchParams.set('page', this.current)
                 // A link to one text is followed once, not again on every reload or language.
                 url.searchParams.delete('key')
 
@@ -142,7 +196,78 @@
                 }
             },
 
-            // A link to one text: shown, scrolled to, and its Context button focused.
+            // Pages ---------------------------------------------------------------
+
+            get pages() {
+                return Math.max(1, Math.ceil(this.matches.length / this.perPage))
+            },
+            // The page asked for, within the pages there are now (refilter keeps it so; a page asked for from the
+            // URL may be past them until it has run).
+            get current() {
+                return Math.min(this.page, this.pages)
+            },
+            get pageTexts() {
+                const start = (this.current - 1) * this.perPage
+
+                return this.matches.slice(start, start + this.perPage).map((key) => this.texts[key])
+            },
+            // What the footer is drawn from (x-admin.ui.pagination).
+            get paging() {
+                return { page: this.current, last: this.pages, total: this.matches.length, perPage: this.perPage }
+            },
+            // The page the filters put a line on, or null for one they hide.
+            pageOf(key) {
+                const index = this.matches.indexOf(key)
+
+                return index < 0 ? null : Math.floor(index / this.perPage) + 1
+            },
+            onPage(key) {
+                return this.pageOf(key) === this.current
+            },
+            // A page chosen in the footer: its rows from the top, focus left on what was pressed.
+            goToPage(page) {
+                this.page = Math.min(Math.max(1, Number(page) || 1), this.pages)
+                this.$nextTick(() => {
+                    const grid = this.$refs.grid
+
+                    grid && grid.getBoundingClientRect().top < 0 && grid.scrollIntoView({ block: 'start' })
+                })
+            },
+            // The page a line is on, shown, for focus to go on to it there.
+            reveal(key) {
+                const page = this.pageOf(key)
+
+                if (page !== null) {
+                    this.page = page
+                }
+            },
+            // The page of the line whose form is open, while another page is on screen.
+            get openElsewhere() {
+                return this.editing === null || this.onPage(this.editing.key) ? null : this.pageOf(this.editing.key)
+            },
+            get openElsewhereText() {
+                const editing = this.editing
+                const what = { english: 'An English suggestion', question: 'A question' }[editing?.kind] ?? 'A suggestion'
+
+                return editing ? `${what} for ${editing.key} is still being written, on page ${this.figure(this.openElsewhere ?? 1)}. What is in it is kept.` : ''
+            },
+            showOpenForm() {
+                const key = this.editing?.key
+
+                if (! key) {
+                    return
+                }
+
+                this.reveal(key)
+                this.$nextTick(() => {
+                    const field = document.getElementById(this.texts[key].dom)?.querySelector('.rg-admin-site-text__editor textarea')
+
+                    field?.scrollIntoView({ block: 'center' })
+                    field?.focus({ preventScroll: true })
+                })
+            },
+
+            // A link to one text: shown on its page, scrolled to, and its Context button focused.
             follow(key) {
                 // Its own keys only: "constructor" is on every object.
                 if (! key || ! Object.hasOwn(this.texts, key)) {
@@ -155,12 +280,13 @@
                     this.mode = 'all'
                 }
 
+                this.reveal(key)
                 this.linked = key
                 this.focusWhenShown(key)
                 setTimeout(() => this.linked === key && (this.linked = null), 4000)
             },
-            // The page is still starting: the row appears once Alpine has applied the filters and lifted
-            // x-cloak, which is not before this runs, so focus waits for the row to be drawn.
+            // The page is still starting: the row appears once Alpine has drawn the page it is on, which is not
+            // before this runs, so focus waits for the row to be drawn.
             focusWhenShown(key, frames = 30) {
                 const button = document.getElementById(this.texts[key].dom)?.querySelector('.rg-admin-translation-row__context')
 
@@ -174,6 +300,45 @@
                 if (frames > 0) {
                     requestAnimationFrame(() => this.focusWhenShown(key, frames - 1))
                 }
+            },
+
+            // The form being written, opened or closed: a line whose form is open stays in the list.
+            setEditing(editing) {
+                this.editing = editing
+                this.refilter()
+            },
+            // A line's check as the server now says it, which may take it out of Not reviewed or Reviewed.
+            review(key, review) {
+                Object.assign(this.texts[key], review)
+                this.refilter()
+            },
+            // Once the rows have been drawn again — Alpine's next tick, then the frame in which x-show shows
+            // again what it hid — so what focus goes to is there to take it.
+            afterDrawn(callback) {
+                const frame = document.visibilityState === 'visible' ? requestAnimationFrame : setTimeout
+
+                this.$nextTick(() => frame(() => callback()))
+            },
+
+            // Drawing a row -------------------------------------------------------
+
+            areaLabel(area) {
+                return config.areaLabels[area] ?? area
+            },
+            // A line's forms are one unnamed box, or named forms one under another.
+            single(forms) {
+                return forms.length === 1 && ! forms[0].name
+            },
+            named(forms) {
+                return forms.length > 1 || (forms.length === 1 && !! forms[0].name)
+            },
+            // A form as HTML: escaped first, so nothing in it is ever read as markup, then each :placeholder —
+            // letters, digits and underscores only, which escaping leaves as they are — isolated left to right,
+            // as SiteTextsPage::marked() does on the server.
+            marked(text) {
+                return String(text)
+                    .replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' })[character])
+                    .replace(/:[a-zA-Z_][a-zA-Z0-9_]*/g, '<bdi dir="ltr" class="rg-admin-site-text__placeholder">$&</bdi>')
             },
 
             // Review --------------------------------------------------------------
@@ -216,13 +381,15 @@
                     // Never the line whose form is open: its Looks right waits for the form.
                     const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state !== 'reviewed' && this.editing?.key !== other)
 
-                    Object.assign(text, result.review)
+                    this.review(key, result.review)
 
                     if (this.context?.key === key) {
                         this.context.review = result.review
                     }
 
-                    this.$nextTick(() => {
+                    // On the page it is on now, the rows having moved up; the next page when it is there.
+                    next && this.reveal(next)
+                    this.afterDrawn(() => {
                         const button = next ? document.getElementById(this.texts[next].dom)?.querySelector('.rg-admin-site-text__looks-right') : null
 
                         ;(button ?? document.getElementById('rg-admin-site-texts-search'))?.focus()
@@ -257,14 +424,15 @@
 
                     const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state === 'reviewed' && this.editing?.key !== other)
 
-                    Object.assign(text, result.review)
+                    this.review(key, result.review)
 
                     if (this.context?.key === key) {
                         this.context.review = result.review
                     }
 
                     this.toast('Sent back to be checked again: it is Not reviewed now.')
-                    this.$nextTick(() => {
+                    this.reveal(this.shows(key) ? key : next)
+                    this.afterDrawn(() => {
                         const button = this.shows(key)
                             ? document.getElementById(text.dom)?.querySelector('.rg-admin-site-text__looks-right')
                             : (next ? document.getElementById(this.texts[next].dom)?.querySelector('.rg-admin-site-text__review-again') : null)
@@ -289,17 +457,14 @@
                     return
                 }
 
-                const row = document.getElementById(this.texts[key].dom)
-                const cell = row?.querySelectorAll(':scope > [role="cell"]')[kind === 'english' ? 1 : 2]
-                const forms = cell ? [...cell.querySelectorAll(':scope > .rg-admin-site-text__forms .rg-admin-site-text__form')] : []
-                const single = cell?.querySelector(':scope > div.rg-admin-translation-row__source')
                 const english = kind === 'english'
+                const forms = this.texts[key][english ? 'english' : 'translation']
 
-                this.editing = {
+                this.setEditing({
                     key,
                     kind,
-                    forms: forms.length ? forms.map((form) => form.querySelector('dd').textContent) : (single ? [single.textContent] : (this.texts[key].plural ? config.formNames.map(() => '') : [''])),
-                    names: forms.length ? forms.map((form) => form.querySelector('dt').textContent) : config.formNames,
+                    forms: forms.length ? forms.map((form) => form.text) : (this.texts[key].plural ? config.formNames.map(() => '') : ['']),
+                    names: this.named(forms) ? forms.map((form) => form.name) : config.formNames,
                     why: '',
                     error: null,
                     saving: false,
@@ -309,9 +474,9 @@
                     from: document.activeElement,
                     // Who drafted it, when the AI did.
                     ai: null,
-                }
+                })
 
-                this.$nextTick(() => row?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
+                this.$nextTick(() => document.getElementById(this.texts[key].dom)?.querySelector('.rg-admin-site-text__editor textarea')?.focus())
             },
             // AI translate (a line the language lacks), Suggest alternative (one it has) and Update with AI
             // (one whose English changed) ask the engine for a draft of the line, form by form, and put it in
@@ -401,8 +566,8 @@
                 // A draft still on its way is nobody's now.
                 this.draftAsked++
                 this.drafting = null
-                this.editing = null
-                this.$nextTick(() => {
+                this.setEditing(null)
+                this.afterDrawn(() => {
                     const shown = (element) => element?.isConnected && element.getClientRects().length > 0 ? element : null
 
                     ;(shown(editing?.from) ?? shown(this.suggestButton(editing?.key)) ?? document.getElementById('rg-admin-site-texts-search'))?.focus()
@@ -504,7 +669,7 @@
                 // The drawer reads the check afresh: one made meanwhile, in another tab, shows in the row too —
                 // as long as the row shows the text it was made on; a release since, and the row is to be reloaded.
                 if (context.fingerprint === this.texts[key].fingerprint) {
-                    Object.assign(this.texts[key], context.review)
+                    this.review(key, context.review)
                 } else {
                     this.toast('A release changed this text since the page was opened. Reload the page to check it as it is now.', 'error')
                 }

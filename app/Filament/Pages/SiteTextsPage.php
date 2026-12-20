@@ -54,9 +54,11 @@ use Livewire\Attributes\Url;
  * with what changed (SiteTextReviewStatus).
  *
  * The target language is the page's one piece of server state, in the URL
- * (`?locale=`), as on the first list; the search, the area and Not reviewed /
- * Changed / All are the browser's, over the lines already on the page, kept in
- * the URL with replaceState. The context drawer asks for one line's details
+ * (`?locale=`), as on the first list. Every line of it comes with the page
+ * once, as data — its text, never its markup — and the browser draws a page
+ * of PER_PAGE rows at a time from it: the search, the area, Not reviewed /
+ * Changed / All and the page are the browser's, over every line, kept in the
+ * URL with replaceState. The context drawer asks for one line's details
  * when it opens, and Looks right sends one line's key, language and the
  * fingerprint of the text it showed, the row then updated from the answer.
  *
@@ -69,6 +71,9 @@ final class SiteTextsPage extends Page
 
     /** Not reviewed / Changed / Reviewed / All, as the URL carries them; All is the default. */
     public const MODES = ['all', SiteTextReviewStatus::UNREVIEWED, SiteTextReviewStatus::CHANGED, SiteTextReviewStatus::REVIEWED];
+
+    /** How many lines the list draws at once; the rest wait on their own pages, searched all the same. */
+    public const PER_PAGE = 25;
 
     protected string $view = 'filament.pages.site-texts';
 
@@ -420,25 +425,26 @@ final class SiteTextsPage extends Page
         $viewer = auth()->user();
         $mine = $viewer instanceof User ? $suggestions->latestOf($viewer, $locale) : [];
         $notes = app(SiteTextNotesQuery::class)->all();
-        $rows = [];
+        $lines = [];
 
-        foreach ($texts as $index => $text) {
-            $rows[] = [
-                ...self::row($text, $index, $target, $forms, SiteTextReviewStatus::of($text, $reviews[$text->key] ?? null)),
+        foreach ($texts as $text) {
+            $lines[] = [
+                ...self::line($text, $target, $forms, SiteTextReviewStatus::of($text, $reviews[$text->key] ?? null)),
                 'waiting' => $waiting[$text->key] ?? 0,
                 'mine' => array_map(self::mine(...), $mine[$text->key] ?? []),
-                'note' => $notes[$text->key]->note ?? null,
+                'lineNote' => $notes[$text->key]->note ?? null,
             ];
         }
 
-        $states = array_count_values(array_map(fn (array $row): string => $row['review']['state'], $rows));
+        $states = array_count_values(array_column($lines, 'state'));
 
         return [
             'target' => $target,
             'options' => self::targetOptions($targets, count($texts)),
-            'rows' => $rows,
+            // Every line, for the browser to search and to draw a page of: the text itself, never its markup.
+            'lines' => $lines,
             'stats' => [
-                'total' => count($rows),
+                'total' => count($lines),
                 'same' => count(array_filter($texts, fn (SiteText $text): bool => $text->isSameAsEnglish())),
                 'missing' => count(array_filter($texts, fn (SiteText $text): bool => $text->isMissing())),
                 'reviewed' => $states[SiteTextReviewStatus::REVIEWED] ?? 0,
@@ -447,52 +453,53 @@ final class SiteTextsPage extends Page
             ],
             'areas' => self::areaOptions($catalog, $texts),
             'filters' => self::requestedFilters($catalog),
-            'tabs' => self::tabs($locale, $this->projectItems, count($rows)),
-            // The browser searches the texts the rows draw, so they are not sent twice.
+            'tabs' => self::tabs($locale, $this->projectItems, count($lines)),
             'client' => [
                 'locale' => $locale,
                 'label' => $target['label'],
                 'direction' => $target['direction'],
                 'areas' => $catalog->catalogs(),
+                'areaLabels' => array_combine($catalog->catalogs(), array_map(SiteTextCatalog::areaLabel(...), $catalog->catalogs())),
                 'queryLimit' => self::QUERY_LIMIT,
                 'modes' => self::MODES,
+                'perPage' => self::PER_PAGE,
                 // The forms a new translation of a line with a number takes, named, for a line the language lacks.
                 'formNames' => $forms->names($locale, implode('|', array_fill(0, $forms->count($locale), 'x'))),
-                'texts' => array_map(fn (array $row): array => ['key' => $row['key'], 'dom' => $row['dom'], 'area' => $row['catalog'], 'fingerprint' => $row['fingerprint'], 'plural' => $row['plural'], 'mine' => $row['mine'], 'lineNote' => $row['note'], ...$row['review']], $rows),
                 'suggestionsUrl' => SiteTextSuggestionsPage::canAccess() ? SiteTextSuggestionsPage::getUrl(['language' => $locale]) : null,
             ],
         ];
     }
 
     /**
-     * One line as its row draws it.
+     * One line as the browser draws its row: its text form by form, never as
+     * markup — the browser escapes it and marks its placeholders as marked()
+     * does — with its check, and, once a release changed it since, what
+     * changed. The few lines that changed since their check bring that change
+     * drawn, as Project content draws it.
      *
      * @param  TargetLanguage  $target
      * @return array<string, mixed>
      */
-    private static function row(SiteText $text, int $index, array $target, PluralForms $forms, SiteTextReviewStatus $status): array
+    private static function line(SiteText $text, array $target, PluralForms $forms, SiteTextReviewStatus $status): array
     {
-        $english = $text->englishForms();
-        $translation = $text->translationForms();
         $checked = $status->review;
+        $change = $status->englishChanged && $checked !== null ? EnglishChange::between($checked->english, $text->english) : null;
 
         return [
             'key' => $text->key,
-            'dom' => "rg-admin-site-text-{$index}",
-            'catalog' => $text->catalog,
-            'area' => SiteTextCatalog::areaLabel($text->catalog),
+            'area' => $text->catalog,
             'plural' => $text->isPlural(),
             'placeholders' => $text->placeholders(),
-            'english' => self::forms($english, $forms->names(TranslationCatalogInspector::REFERENCE_LOCALE, $text->english), $text->isPlural()),
-            'translation' => self::forms($translation, $forms->names($target['code'], (string) $text->translation), $text->isPlural()),
+            'english' => self::named($text->englishForms(), $forms->names(TranslationCatalogInspector::REFERENCE_LOCALE, $text->english), $text->isPlural()),
+            'translation' => self::named($text->translationForms(), $forms->names($target['code'], (string) $text->translation), $text->isPlural()),
             'same' => $text->isSameAsEnglish(),
             'missing' => $text->isMissing(),
             'fingerprint' => $text->fingerprint(),
-            'review' => self::reviewNote($status),
+            ...self::reviewNote($status),
             // What a release changed since the line was checked: the English sentence by sentence, the language's text whole.
-            'englishChange' => $status->englishChanged && $checked !== null ? EnglishChange::between($checked->english, $text->english) : null,
-            'checkedTranslation' => $status->translationChanged && $checked !== null
-                ? self::forms((new SiteText($text->key, $text->catalog, $text->english, $checked->translation))->translationForms(), $forms->names($target['code'], $checked->translation), $text->isPlural())
+            'change' => $change === null ? null : view('filament.pages.translation-center.english-change', ['change' => $change])->render(),
+            'checked' => $status->translationChanged && $checked !== null
+                ? self::named((new SiteText($text->key, $text->catalog, $text->english, $checked->translation))->translationForms(), $forms->names($target['code'], $checked->translation), $text->isPlural())
                 : null,
         ];
     }
@@ -591,8 +598,21 @@ final class SiteTextsPage extends Page
      */
     private static function forms(array $texts, array $names, bool $plural): array
     {
+        return array_map(fn (array $form): array => [...$form, 'html' => self::marked($form['text'])], self::named($texts, $names, $plural));
+    }
+
+    /**
+     * A line's forms as forms() names them, the text alone: what a row is
+     * drawn from in the browser.
+     *
+     * @param  list<string>  $texts
+     * @param  list<string>  $names
+     * @return list<array{name: ?string, text: string}>
+     */
+    private static function named(array $texts, array $names, bool $plural): array
+    {
         return array_map(
-            fn (string $text, int $index): array => ['name' => $plural || count($texts) > 1 ? ($names[$index] ?? null) : null, 'text' => $text, 'html' => self::marked($text)],
+            fn (string $text, int $index): array => ['name' => $plural || count($texts) > 1 ? ($names[$index] ?? null) : null, 'text' => $text],
             $texts,
             array_keys($texts),
         );
@@ -656,20 +676,18 @@ final class SiteTextsPage extends Page
      * The filters the page was opened with, so its first response draws them
      * before the browser takes over.
      *
-     * @return array{query: string, area: string, mode: string, key: ?string}
+     * @return array{query: string, area: string, mode: string}
      */
     private static function requestedFilters(SiteTextCatalog $catalog): array
     {
         $query = request()->query('q');
         $area = request()->query('area');
-        $key = request()->query('key');
         $mode = request()->query('mode');
 
         return [
             'query' => is_string($query) ? Str::limit(trim($query), self::QUERY_LIMIT, '') : '',
             'area' => is_string($area) && in_array($area, $catalog->catalogs(), true) ? $area : '',
             'mode' => in_array($mode, self::MODES, true) ? $mode : 'all',
-            'key' => is_string($key) ? $key : null,
         ];
     }
 }
