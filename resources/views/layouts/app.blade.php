@@ -605,6 +605,12 @@
             <livewire:votes.waiting-votes-bar />
         @endif
 
+        {{-- Sizes and units, opened by a question's "Change" (docs/rating/configurable-voting.md, "Regional
+             scales"): drawn empty, reading nothing, until it is opened. --}}
+        @unless ($focused)
+            <livewire:rating.sizes-and-units layout="dialog" />
+        @endunless
+
         {{-- A new level's or a medal's moment, once, while members see Engagement (EngagementMoment); a game's own
              page keeps its steps clear of it. --}}
         @if (! $focused && app(\App\Support\Engagement\EngagementOnSite::class)->isForMember(auth()->user()))

@@ -240,6 +240,10 @@ return [
         'language_description' => 'Изберете предпочитания език на интерфейса.',
         'notifications' => 'Известия',
         'notifications_description' => 'Управление на предпочитанията за известия в приложението.',
+        'sizes' => 'Размери и единици',
+        'sizes_description' => 'Отговорите за размери, разстояния и други подобни се показват така, както се използват в избраната държава.',
+        'sizes_automatic' => 'Автоматично (:country)',
+        'sizes_automatic_unknown' => 'Автоматично',
     ],
     'actions' => [
         'save' => 'Запази',
@@ -263,6 +267,12 @@ return [
         'up' => 'За',
         'down' => 'Против',
         'option_unavailable' => 'Тази опция за оценка не е достъпна за тази група.',
+        'sizes_in' => 'Размери и единици: :country',
+        'sizes_unknown' => 'Размери и единици',
+        'sizes_change' => 'Промяна',
+        'answer_reads_one' => 'Вашият отговор ≈ :option',
+        'answer_reads_two' => 'Вашият отговор ≈ :first или :second',
+        'answer_reads_range' => 'Вашият отговор ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Гостите не могат да гласуват.',
             'guest_comment' => 'Гостите не могат да гласуват за коментари.',

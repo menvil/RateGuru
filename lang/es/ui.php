@@ -240,6 +240,10 @@ return [
         'language_description' => 'Elige el idioma de la interfaz que prefieras.',
         'notifications' => 'Notificaciones',
         'notifications_description' => 'Gestiona tus preferencias de notificaciones en la aplicación.',
+        'sizes' => 'Tallas y unidades',
+        'sizes_description' => 'Las respuestas sobre tallas, distancias y similares se muestran como se usan en el país que elijas.',
+        'sizes_automatic' => 'Automático (:country)',
+        'sizes_automatic_unknown' => 'Automático',
     ],
     'actions' => [
         'save' => 'Guardar',
@@ -263,6 +267,12 @@ return [
         'up' => 'A favor',
         'down' => 'En contra',
         'option_unavailable' => 'Esta opción de valoración no está disponible para este grupo.',
+        'sizes_in' => 'Tallas y unidades: :country',
+        'sizes_unknown' => 'Tallas y unidades',
+        'sizes_change' => 'Cambiar',
+        'answer_reads_one' => 'Tu respuesta ≈ :option',
+        'answer_reads_two' => 'Tu respuesta ≈ :first o :second',
+        'answer_reads_range' => 'Tu respuesta ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Los invitados no pueden votar.',
             'guest_comment' => 'Los invitados no pueden votar comentarios.',

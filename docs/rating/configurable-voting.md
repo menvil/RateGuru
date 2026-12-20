@@ -89,6 +89,13 @@ A question may show visitors from some countries answers of their own: a regiona
 - **The question's own options can only be renamed while it has a scale**, switched on or off. They define the line, so adding, removing, switching off or reordering one would move every stretch.
 - **`RatingGroup::options()` returns only the question's own options.** `allOptions()` adds the options of its scales, and `RatingScale::options()` returns one scale's options, archived ones included. A vote can go to any option that currently takes votes: one of the question's own, or one in a switched-on scale.
 - **Translations.** A regional option is translated in Translation Center, listed under its scale, while visitors can see it. Options marked `same_in_every_language` (letters or numbers) need no translation, whether they belong to the question itself or to a scale.
+- **On the site.** Every place that draws a question shows the visitor's scale and reads every answer into it: the feed's cards (`RatingVotingStateLoader`), the post page and panel (`RatingVoting`), the upload form's author answer and the answers the site takes (`AnswersRatingQuestions`, `CreatePostAction`).
+  - A question with a scale says whose sizes it shows, "Sizes and units: Germany · Change". Change opens the Sizes and units dialog (`SizesAndUnits`).
+  - A visitor whose own answer was given in another scale sees no button picked, and "Your answer ≈ D or E" under the results.
+  - The feed's filter by an author's answer finds answers given in any scale that give the option picked at least a fifth (`RatingScaleLine::READING_SHARE`).
+- **Sizes and units** (`ScaleCountryPreference`) is Automatically or any country, chosen in the dialog or in the settings page's card.
+  - It is kept in the `rg_scale_country` cookie and, for a member, in `users.scale_country`, as the content mode is.
+  - Signing in brings the account's choice to the browser, or the browser's choice to an account without one (`SyncScaleCountryOnSignIn`).
 - **Applying a project preset** archives the questions' own options and turns every scale off. The scales keep their options, so their votes still count.
   - A question whose answers the preset replaces loses the scales nobody answered in, since their stretches lie over the old answers.
   - If anyone answered in such a scale, the preset is refused, even when forced. Otherwise those answers would be read as the preset's.

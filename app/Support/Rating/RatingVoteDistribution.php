@@ -6,18 +6,21 @@ use App\Models\Post;
 use App\Models\PostRatingTotal;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use Illuminate\Database\Eloquent\Collection;
 
 class RatingVoteDistribution
 {
     /**
+     * @param  Collection<int, RatingOption>|null  $view
      * @return array<int, array{
      *     option: RatingOption,
      *     count: int,
      *     percent: float,
      *     label: string
-     * }>
+     * }>  by option, in the order of the options read in: the question's own, archived ones too, unless $view names
+     *      the buttons the viewer sees (ViewerRatingScales::buttonsOf())
      */
-    public function forPostAndGroup(Post $post, RatingGroup $group): array
+    public function forPostAndGroup(Post $post, RatingGroup $group, ?Collection $view = null): array
     {
         // Each option's answers on the post as stored (post_rating_totals), never its votes counted: one read of the
         // options with their row each beside them (docs/rating/configurable-voting.md, "Stored totals").
@@ -47,9 +50,10 @@ class RatingVoteDistribution
         }
 
         $line = $scaled ? RatingScaleLine::forGroup($group, $options) : RatingScaleLine::of($options);
-        $results = $line->results($counts, $options->modelKeys());
+        $shown = $view ?? $options;
+        $results = $line->results($counts, $shown->modelKeys());
 
-        return $options
+        return $shown
             ->mapWithKeys(fn (RatingOption $option): array => [
                 $option->id => [
                     'option' => $option,

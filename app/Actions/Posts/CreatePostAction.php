@@ -336,8 +336,11 @@ final class CreatePostAction
         $answers = [];
 
         foreach ($authorAnswerOptionIds as $optionId) {
+            // One of a question's active options, or of a regional scale of it switched on: the author answers in
+            // the scale they see (docs/rating/configurable-voting.md, "Regional scales").
             $group = $ratingGroups->first(
-                fn ($group): bool => $group->options->firstWhere('id', (int) $optionId) !== null,
+                fn ($group): bool => $group->options->firstWhere('id', (int) $optionId) !== null
+                    || $group->currentScales()->contains(fn ($scale): bool => $scale->currentOptions()->contains('id', (int) $optionId)),
             );
 
             if ($group === null || isset($answers[$group->id])) {

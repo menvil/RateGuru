@@ -240,6 +240,10 @@ return [
         'language_description' => 'इंटरफ़ेस के लिए अपनी पसंदीदा भाषा चुनें।',
         'notifications' => 'सूचनाएँ',
         'notifications_description' => 'ऐप में मिलने वाली सूचनाओं की अपनी पसंद संभालें।',
+        'sizes' => 'आकार और इकाइयाँ',
+        'sizes_description' => 'आकार, दूरी और ऐसे ही सवालों के जवाब उसी तरह दिखाए जाते हैं जैसे आपके चुने देश में चलते हैं।',
+        'sizes_automatic' => 'अपने-आप (:country)',
+        'sizes_automatic_unknown' => 'अपने-आप',
     ],
     'actions' => [
         'save' => 'सेव करें',
@@ -263,6 +267,12 @@ return [
         'up' => 'अपवोट',
         'down' => 'डाउनवोट',
         'option_unavailable' => 'यह रेटिंग विकल्प इस समूह के लिए उपलब्ध नहीं है।',
+        'sizes_in' => 'आकार और इकाइयाँ: :country',
+        'sizes_unknown' => 'आकार और इकाइयाँ',
+        'sizes_change' => 'बदलें',
+        'answer_reads_one' => 'आपका जवाब ≈ :option',
+        'answer_reads_two' => 'आपका जवाब ≈ :first या :second',
+        'answer_reads_range' => 'आपका जवाब ≈ :first–:last',
         'errors' => [
             'guest_post' => 'मेहमान वोट नहीं कर सकते।',
             'guest_comment' => 'मेहमान कमेंट पर वोट नहीं कर सकते।',

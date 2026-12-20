@@ -240,6 +240,10 @@ return [
         'language_description' => 'Pilih bahasa tampilan yang kamu inginkan.',
         'notifications' => 'Notifikasi',
         'notifications_description' => 'Kelola preferensi notifikasi di aplikasi.',
+        'sizes' => 'Ukuran dan satuan',
+        'sizes_description' => 'Jawaban tentang ukuran, jarak, dan sejenisnya ditampilkan seperti yang dipakai di negara yang kamu pilih.',
+        'sizes_automatic' => 'Otomatis (:country)',
+        'sizes_automatic_unknown' => 'Otomatis',
     ],
     'actions' => [
         'save' => 'Simpan',
@@ -263,6 +267,12 @@ return [
         'up' => 'Naik',
         'down' => 'Turun',
         'option_unavailable' => 'Opsi penilaian tidak tersedia untuk grup ini.',
+        'sizes_in' => 'Ukuran dan satuan: :country',
+        'sizes_unknown' => 'Ukuran dan satuan',
+        'sizes_change' => 'Ubah',
+        'answer_reads_one' => 'Jawabanmu ≈ :option',
+        'answer_reads_two' => 'Jawabanmu ≈ :first atau :second',
+        'answer_reads_range' => 'Jawabanmu ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Tamu tidak bisa memberi suara.',
             'guest_comment' => 'Tamu tidak bisa memberi suara pada komentar.',

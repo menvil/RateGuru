@@ -85,6 +85,20 @@ class RatingGroup extends Model
     }
 
     /**
+     * Its own options taking votes, in their order: the buttons of a visitor who sees no scale, and the line every
+     * scale lies over.
+     *
+     * @return Collection<int, RatingOption>
+     */
+    public function currentOptions(): Collection
+    {
+        return $this->options
+            ->filter(fn (RatingOption $option): bool => $option->isCurrent())
+            ->sortBy([['sort_order', 'asc'], ['id', 'asc']])
+            ->values();
+    }
+
+    /**
      * Its scales switched on: the ones visitors see.
      *
      * @return Collection<int, RatingScale>

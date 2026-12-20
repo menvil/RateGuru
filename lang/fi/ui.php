@@ -240,6 +240,10 @@ return [
         'language_description' => 'Valitse käyttöliittymän kieli.',
         'notifications' => 'Ilmoitukset',
         'notifications_description' => 'Hallitse sovelluksen sisäisten ilmoitusten asetuksia.',
+        'sizes' => 'Koot ja yksiköt',
+        'sizes_description' => 'Kokoja, etäisyyksiä ja vastaavia koskevat vastaukset näytetään niin kuin valitsemassasi maassa on tapana.',
+        'sizes_automatic' => 'Automaattisesti (:country)',
+        'sizes_automatic_unknown' => 'Automaattisesti',
     ],
     'actions' => [
         'save' => 'Tallenna',
@@ -263,6 +267,12 @@ return [
         'up' => 'Ylös',
         'down' => 'Alas',
         'option_unavailable' => 'Arviointivaihtoehto ei ole käytettävissä tässä ryhmässä.',
+        'sizes_in' => 'Koot ja yksiköt: :country',
+        'sizes_unknown' => 'Koot ja yksiköt',
+        'sizes_change' => 'Muuta',
+        'answer_reads_one' => 'Vastauksesi ≈ :option',
+        'answer_reads_two' => 'Vastauksesi ≈ :first tai :second',
+        'answer_reads_range' => 'Vastauksesi ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Vierailijat eivät voi äänestää.',
             'guest_comment' => 'Vierailijat eivät voi äänestää kommentteja.',

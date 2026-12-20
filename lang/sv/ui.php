@@ -240,6 +240,10 @@ return [
         'language_description' => 'Välj vilket språk du vill använda i gränssnittet.',
         'notifications' => 'Aviseringar',
         'notifications_description' => 'Hantera dina inställningar för aviseringar i appen.',
+        'sizes' => 'Storlekar och enheter',
+        'sizes_description' => 'Svar om storlekar, avstånd och liknande visas så som de används i landet du väljer.',
+        'sizes_automatic' => 'Automatiskt (:country)',
+        'sizes_automatic_unknown' => 'Automatiskt',
     ],
     'actions' => [
         'save' => 'Spara',
@@ -263,6 +267,12 @@ return [
         'up' => 'Upp',
         'down' => 'Ned',
         'option_unavailable' => 'Betygsalternativet är inte tillgängligt för den här gruppen.',
+        'sizes_in' => 'Storlekar och enheter: :country',
+        'sizes_unknown' => 'Storlekar och enheter',
+        'sizes_change' => 'Ändra',
+        'answer_reads_one' => 'Ditt svar ≈ :option',
+        'answer_reads_two' => 'Ditt svar ≈ :first eller :second',
+        'answer_reads_range' => 'Ditt svar ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Gäster kan inte rösta.',
             'guest_comment' => 'Gäster kan inte rösta på kommentarer.',

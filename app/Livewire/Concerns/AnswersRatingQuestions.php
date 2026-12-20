@@ -17,6 +17,7 @@ use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Observability\GuestVoteAttemptLog;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\ViewerRatingScales;
 use App\Support\Votes\WaitingVoters;
 use Carbon\CarbonImmutable;
 
@@ -161,14 +162,14 @@ trait AnswersRatingQuestions
     }
 
     /**
-     * The option asked for, while it is still one of its question's active
-     * options; archived counts as inactive whatever its flag says, as
-     * VoteRatingOptionAction counts it.
+     * The option asked for, while it is one of the buttons this visitor sees for the question: its active options,
+     * or those of the regional scale the visitor sees (ViewerRatingScales); archived counts as inactive whatever its
+     * flag says, as VoteRatingOptionAction counts it.
      */
     private function activeRatingOption(string $groupKey, int $optionId): ?RatingOption
     {
-        return app(RatingConfigurationManager::class)->activeGroupByKey($groupKey)?->options
-            ->whereNull('archived_at')
-            ->firstWhere('id', $optionId);
+        $group = app(RatingConfigurationManager::class)->activeGroupByKey($groupKey);
+
+        return $group === null ? null : app(ViewerRatingScales::class)->buttonsOf($group, auth()->user())->firstWhere('id', $optionId);
     }
 }

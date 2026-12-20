@@ -240,6 +240,10 @@ return [
         'language_description' => 'Wybierz preferowany język interfejsu.',
         'notifications' => 'Powiadomienia',
         'notifications_description' => 'Zarządzaj ustawieniami powiadomień w aplikacji.',
+        'sizes' => 'Rozmiary i jednostki',
+        'sizes_description' => 'Odpowiedzi dotyczące rozmiarów, odległości i podobnych są pokazywane tak, jak w wybranym kraju.',
+        'sizes_automatic' => 'Automatycznie (:country)',
+        'sizes_automatic_unknown' => 'Automatycznie',
     ],
     'actions' => [
         'save' => 'Zapisz',
@@ -263,6 +267,12 @@ return [
         'up' => 'W górę',
         'down' => 'W dół',
         'option_unavailable' => 'Ta opcja oceny nie jest dostępna w tej grupie.',
+        'sizes_in' => 'Rozmiary i jednostki: :country',
+        'sizes_unknown' => 'Rozmiary i jednostki',
+        'sizes_change' => 'Zmień',
+        'answer_reads_one' => 'Twoja odpowiedź ≈ :option',
+        'answer_reads_two' => 'Twoja odpowiedź ≈ :first lub :second',
+        'answer_reads_range' => 'Twoja odpowiedź ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Goście nie mogą głosować.',
             'guest_comment' => 'Goście nie mogą głosować na komentarze.',

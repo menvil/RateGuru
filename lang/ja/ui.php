@@ -240,6 +240,10 @@ return [
         'language_description' => '表示言語を選択してください。',
         'notifications' => '通知',
         'notifications_description' => 'アプリ内通知の設定を管理します。',
+        'sizes' => 'サイズと単位',
+        'sizes_description' => 'サイズや距離などの回答は、選んだ国で使われている形で表示されます。',
+        'sizes_automatic' => '自動（:country）',
+        'sizes_automatic_unknown' => '自動',
     ],
     'actions' => [
         'save' => '保存',
@@ -263,6 +267,12 @@ return [
         'up' => '高評価',
         'down' => '低評価',
         'option_unavailable' => 'この評価オプションはこのグループでは利用できません。',
+        'sizes_in' => 'サイズと単位: :country',
+        'sizes_unknown' => 'サイズと単位',
+        'sizes_change' => '変更',
+        'answer_reads_one' => 'あなたの回答 ≈ :option',
+        'answer_reads_two' => 'あなたの回答 ≈ :first または :second',
+        'answer_reads_range' => 'あなたの回答 ≈ :first–:last',
         'errors' => [
             'guest_post' => 'ゲストは投票できません。',
             'guest_comment' => 'ゲストはコメントに投票できません。',

@@ -482,7 +482,7 @@
                                 class="mt-1 block w-full rounded-rgControl border border-rg-border2 bg-rg-card px-3 py-2 text-sm text-rg-text shadow-sm focus:border-rg-accent focus:outline-none focus:ring-1 focus:ring-rg-accent"
                             >
                                 <option value="">{{ __('ui.upload.answer_not_selected') }}</option>
-                                @foreach($group->options as $option)
+                                @foreach(app(\App\Support\Rating\ViewerRatingScales::class)->buttonsOf($group, auth()->user()) as $option)
                                     <option value="{{ $option->id }}">{{ $option->translatedLabel() }}</option>
                                 @endforeach
                             </select>

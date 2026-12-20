@@ -155,6 +155,9 @@
                         'waiting' => $ratingVotingState[$ratingGroup->key]['waiting'] ?? false,
                         'canVote' => $viewerState['canVote'] ?? false,
                         'distribution' => $ratingVotingState[$ratingGroup->key]['distribution'] ?? [],
+                        'options' => $ratingVotingState[$ratingGroup->key]['options'] ?? null,
+                        'reading' => $ratingVotingState[$ratingGroup->key]['reading'] ?? [],
+                        'scale' => $ratingVotingState[$ratingGroup->key]['scale'] ?? null,
                         'error' => '',
                     ])
                 @endforeach
