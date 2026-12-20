@@ -230,3 +230,17 @@ it('reads the question’s own options again when the page around it changes the
     $editor->dispatch('rating-options-changed')
         ->assertViewHas('length', 9);
 });
+
+it('tells its scales card when the page saves, switches, archives, unarchives or deletes an option', function () {
+    [$first, $second, $third] = $this->group->options()->ordered()->take(3)->get()->all();
+    $third->update(['is_active' => false, 'archived_at' => now()]);
+    $page = Livewire::test(EditRatingGroup::class, ['record' => $this->group->id]);
+
+    $page->call('editOption', $first->id)->set('draftOptionLabel', 'One')->call('saveOption')->assertDispatched('rating-options-changed');
+    $page->call('deactivateOption', $second->id)->assertDispatched('rating-options-changed');
+    $page->call('archiveOption', $second->id)->assertDispatched('rating-options-changed');
+    $page->call('unarchiveOption', $third->id)->assertDispatched('rating-options-changed');
+    $page->call('deleteOption', $third->id)->assertDispatched('rating-options-changed');
+
+    expect(RatingOption::query()->find($third->id))->toBeNull();
+});
