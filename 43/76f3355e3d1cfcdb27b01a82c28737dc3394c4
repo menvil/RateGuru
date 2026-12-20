@@ -1,0 +1,396 @@
+resources/views/livewire/feed/post-drawer-content.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 25,28,89,209
+app/Services/Posts/PostGraphDeletionService.php
+  s_4b9dc6ab6b25d3::t_e6e0541d566044 9,29-30,72
+app/Queries/Votes/VoteTypeCountsQuery.php
+  s_4b9dc6ab6b25d3::t_372a78ce6d0f72 1-48
+docs/architecture/media.md
+  s_4b9dc6ab6b25d3::t_46403b0f90502e 468,759-764,877-883,903,944-946,967-1081
+  s_4b9dc6ab6b25d3::t_d209f939385b21 469-470,1092-1096
+docs/architecture/community-fk-safety.md
+  s_4b9dc6ab6b25d3::t_b4e3eb0a81d217 44-45
+app/Support/Auth/ProviderRoundTripLanguage.php
+  s_4b9dc6ab6b25d3::t_69f6c65cbe671e 1-16,28-30,41-46,53-54,64-65,70-71,74,83-84,87-109,121
+  s_4b9dc6ab6b25d3::t_10d0aa4132f0a2 17-23,31-40,47-52,55-63,66-69,72-73,75-82,85-86,110-119
+app/Enums/MediaVariantName.php
+  s_4b9dc6ab6b25d3::t_64534d5fcec254 8-11,24-50
+app/Support/Settings/ProjectSettingsManager.php
+  s_4b9dc6ab6b25d3::t_5d198229b19aef 73-76
+infrastructure/scripts/verify-infrastructure
+  s_4b9dc6ab6b25d3::t_d5e2c6bf523ce4 31-35,126,366,484-503,765
+tests/Browser/MediaAspectRatioBrowserTest.php
+  s_4b9dc6ab6b25d3::t_20de384509873c 22-69,73-74
+  s_4b9dc6ab6b25d3::t_aa5d93ab3c78e3 70-72
+app/Services/Media/MediaVariantSpecification.php
+  s_4b9dc6ab6b25d3::t_0c7f6471b5784f 22-25
+resources/views/components/media/post-image.blade.php
+  s_4b9dc6ab6b25d3::t_7027fd2f1ea80b 5-7,187-198,200-204,219
+  s_4b9dc6ab6b25d3::t_31f707f2e99f4d 42-51,58-60,69,73,110-111,132,182,199,216
+  s_4b9dc6ab6b25d3::t_a17d29165126a7 55-57,61-68,70
+  s_4b9dc6ab6b25d3::t_a3648e4a3992c5 71-72
+  s_4b9dc6ab6b25d3::t_33a997a32478ae 52-54
+app/Http/Middleware/SetLocale.php
+  s_4b9dc6ab6b25d3::t_d9ba961500ff3a 5,7,20-27,46,57-59
+  s_4b9dc6ab6b25d3::t_45daf68b02c555 28-29
+tests/Feature/Services/Media/MediaVariantGeneratorTest.php
+  s_4b9dc6ab6b25d3::t_28d7b31ceac19e 149,362,387,393,408,458,461
+  s_4b9dc6ab6b25d3::t_92570548c3d7eb 8,157-250
+app/Actions/Users/PurgeUnconfirmedAccountAction.php
+  s_4b9dc6ab6b25d3::t_bfad63ba36de09 13
+  s_4b9dc6ab6b25d3::t_5b6daa5fae3289 78,118-120,154,182-185,192-193,200-213
+  s_4b9dc6ab6b25d3::t_d15c87d38cf0b7 173-178
+  s_4b9dc6ab6b25d3::t_ced421441ed9a9 121-125,132-137
+tests/Feature/Console/RecalculatePostCountersCommandTest.php
+  s_4b9dc6ab6b25d3::t_78e70d712055a2 53
+tests/Feature/Support/Media/AvatarUrlResolverResponsiveTest.php
+  s_4b9dc6ab6b25d3::t_f21a4ec8502883 87-117
+tests/Feature/Architecture/VerifyInfrastructureTest.php
+  s_4b9dc6ab6b25d3::t_54b845029221ad 14-15,30,52-54,89-92,196,207,234,242,249,266,299,305-324,413,468,495,656,696,850,859,877
+  s_4b9dc6ab6b25d3::t_3c33767a9fb8a2 359
+tests/Feature/Database/PostRatingTotalsTableTest.php
+  s_4b9dc6ab6b25d3::t_58c0c630597eef 5,8,35-36,38-40
+  s_4b9dc6ab6b25d3::t_1c9190713fa916 1-4,6-7,9-34,37,41-42,56,58-89
+  s_4b9dc6ab6b25d3::t_b4e3eb0a81d217 43-55,57
+app/Actions/Rating/ReconcilePostRatingTotalsAction.php
+  s_4b9dc6ab6b25d3::t_f3e30e434f51cc 1-56
+composer.json
+  s_4b9dc6ab6b25d3::t_9ca5956e5752c5 91
+tests/Browser/Support/ImageFixtures.php
+  s_4b9dc6ab6b25d3::t_a0e348a81e5def 109-114,116,126-135,145,165-166,168,170
+app/Actions/Votes/VoteCommentAction.php
+  s_4b9dc6ab6b25d3::t_8ad3bb58d10170 136-138
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_c45941e5accfb9 11076,11324,11389,12844,12887-12893,13155,13189
+  s_4b9dc6ab6b25d3::t_d362bbd2ae757f 12797-12798,12804,12878-12883
+  s_4b9dc6ab6b25d3::t_aef79b7b58da3b 1488-1515
+  s_4b9dc6ab6b25d3::t_a0e348a81e5def 1466,1468-1479,1483-1484
+  s_4b9dc6ab6b25d3::t_9f8140195523a6 146
+  s_4b9dc6ab6b25d3::t_9c1f5cd82fef01 1373,1375
+  s_4b9dc6ab6b25d3::t_e81313bdd973b2 16733-16740
+  s_4b9dc6ab6b25d3::t_ad4630ac5e85a9 1395-1399,1412-1416,1425,1440,1442,1449-1465,1467,1480-1482
+  s_4b9dc6ab6b25d3::t_cb8ac62bdd5711 53,153,155-156,161,17611-17682
+  s_4b9dc6ab6b25d3::t_288071669726c7 110,118,15937-15967
+  s_4b9dc6ab6b25d3::t_013a42f019be1e 189
+app/Services/Media/MediaVariantSpecificationRegistry.php
+  s_4b9dc6ab6b25d3::t_8bb051b9cd65f1 18-22,28,34-36,39-40,46,49-50,64-97
+  s_4b9dc6ab6b25d3::t_5c9ec8d1722218 29-33
+app/Http/Controllers/Locale/ChangeLocaleController.php
+  s_4b9dc6ab6b25d3::t_d9ba961500ff3a 8,16,20-23,28
+tests/Feature/Console/GenerateMediaVariantsCommandTest.php
+  s_4b9dc6ab6b25d3::t_28d7b31ceac19e 18,26,36,46,69,90,127,144
+  s_4b9dc6ab6b25d3::t_5c53d924c91e79 184-200
+  s_4b9dc6ab6b25d3::t_f4d606cb9dfbe3 146-183,201-210
+  s_4b9dc6ab6b25d3::t_94f746333e9777 78
+app/Filament/Pages/ProjectSettingsPage.php
+  s_4b9dc6ab6b25d3::t_5d198229b19aef 120
+lang/en/admin.php
+  s_4b9dc6ab6b25d3::t_5d198229b19aef 54
+routes/auth.php
+  s_4b9dc6ab6b25d3::t_d540186829478b 16,19-64,76-88,90,96-97,102-136
+resources/views/components/profile/header.blade.php
+  s_4b9dc6ab6b25d3::t_0e6703d9486ac0 9
+infrastructure/runbooks/prepare-host.md
+  s_4b9dc6ab6b25d3::t_ece8ffb5d70fdf 278-279
+  s_4b9dc6ab6b25d3::t_b3935089ca18fc 277,280-281
+  s_4b9dc6ab6b25d3::t_3a53ab9e8c1f30 274-276,282
+app/Services/Media/MediaVariantGenerator.php
+  s_4b9dc6ab6b25d3::t_0c1e1818fe51ee 128
+  s_4b9dc6ab6b25d3::t_875eba57200f3d 28-31,45-47,51-92,94,100-101,135
+  s_4b9dc6ab6b25d3::t_06d270d32d33ab 104-107,109,111-116
+infrastructure/runbooks/bootstrap-services.md
+  s_4b9dc6ab6b25d3::t_3a53ab9e8c1f30 304-305
+  s_4b9dc6ab6b25d3::t_b3935089ca18fc 46,296-299
+tools/phpstan/architecture.neon
+  s_4b9dc6ab6b25d3::t_63a2ee793ee954 144
+  s_4b9dc6ab6b25d3::t_889b1555606e67 149-154
+database/migrations/2026_12_19_100100_fill_post_rating_totals_table.php
+  s_4b9dc6ab6b25d3::t_1cea23f334927a 1-7,15-21,24-51
+  s_4b9dc6ab6b25d3::t_0cf6964eb00cc2 8-14,22-23
+tests/Feature/Services/Media/MediaVariantWriterTest.php
+  s_4b9dc6ab6b25d3::t_89ae3f5654403b 342-343,345-408,427-438,440-450
+  s_4b9dc6ab6b25d3::t_cb8ac62bdd5711 416
+  s_4b9dc6ab6b25d3::t_edf6dfc269187e 11,344
+  s_4b9dc6ab6b25d3::t_b6b7d75af3ce34 409-415,417-426
+  s_4b9dc6ab6b25d3::t_04e0945be8b4ce 439
+database/factories/MediaVariantFactory.php
+  s_4b9dc6ab6b25d3::t_5c726df0e38778 10,54-58,90-93,96,98
+tests/Feature/Queries/RatingVoteCountsQueryTest.php
+  s_4b9dc6ab6b25d3::t_52c222a2903a50 4,42-54,59-104
+  s_4b9dc6ab6b25d3::t_f2853f43a41582 55-58
+resources/views/components/ui/avatar.blade.php
+  s_4b9dc6ab6b25d3::t_3aae7191d9460a 9-10,25-28,55,58-60,62-63
+  s_4b9dc6ab6b25d3::t_7027fd2f1ea80b 4-5,56-57,61,64-66
+resources/views/engagement/medal-art.blade.php
+  s_4b9dc6ab6b25d3::t_4cde8696ab7410 4-7,10
+  s_4b9dc6ab6b25d3::t_7027fd2f1ea80b 18-20
+tests/Feature/Support/Rating/RatingVoteDistributionTest.php
+  s_4b9dc6ab6b25d3::t_e71c9a522bb92e 65-66
+  s_4b9dc6ab6b25d3::t_64e5b236e5eaa6 4,57-64,67-73
+app/Livewire/Hooks/SupportLanguagePrefix.php
+  s_4b9dc6ab6b25d3::t_6b513a0fce0fd6 1-38
+routes/console.php
+  s_4b9dc6ab6b25d3::t_7d0263ca6d4280 46-56
+  s_4b9dc6ab6b25d3::t_f9891f60222aef 61-62,70
+  s_4b9dc6ab6b25d3::t_040674c7db12ef 63-69
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_0e6703d9486ac0 203
+tests/Browser/ResponsiveMediaBrowserTest.php
+  s_4b9dc6ab6b25d3::t_b564289c92f85c 3,8-13,18-91
+tests/Feature/Queries/VoteTypeCountsQueryTest.php
+  s_4b9dc6ab6b25d3::t_889b1555606e67 1-32
+resources/views/livewire/posts/post-show.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 66,69,123,263
+app/Actions/Rating/VoteRatingOptionAction.php
+  s_4b9dc6ab6b25d3::t_03f0aa8181fa9f 26,183-191
+app/Actions/Counters/RecalculatePostCountersAction.php
+  s_4b9dc6ab6b25d3::t_8ad3bb58d10170 7,12-13,45-46,49-50,54-55
+resources/views/livewire/engagement/medal-page.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 49
+  s_4b9dc6ab6b25d3::t_4cde8696ab7410 8,29
+app/Http/Middleware/ReadLanguagePrefix.php
+  s_4b9dc6ab6b25d3::t_e2cbc02600d974 1-43,50-143,145-153,155-167,169,172,175-205
+  s_4b9dc6ab6b25d3::t_e25a9f17bb3f4c 44-46,144,154,168,170-171,173-174
+app/Models/RatingOption.php
+  s_4b9dc6ab6b25d3::t_ddeb43090dd8c0 57-66
+tests/Feature/Services/Media/GdImageVariantProcessorTest.php
+  s_4b9dc6ab6b25d3::t_c426e74219620c 178-201
+bootstrap/providers.php
+  s_4b9dc6ab6b25d3::t_d9ba961500ff3a 5,13
+infrastructure/runbooks/bootstrap-host.md
+  s_4b9dc6ab6b25d3::t_3a53ab9e8c1f30 1423-1448,1461-1468,1471-1474,1499,1529-1532,1586-1587,1590-1598,1605
+  s_4b9dc6ab6b25d3::t_5f29e3831c36f2 1541-1544,1557-1561
+  s_4b9dc6ab6b25d3::t_d61cf157e19562 1546-1556
+  s_4b9dc6ab6b25d3::t_b3935089ca18fc 1449-1454,1458-1460,1469-1470,1500-1501,1527-1528,1533-1540,1545,1572-1585,1588-1589,1602
+  s_4b9dc6ab6b25d3::t_e1185a2044cf24 1502-1503,1505,1520-1521,1523-1526
+  s_4b9dc6ab6b25d3::t_39decc45e60e4a 1504,1506-1519,1522
+  s_4b9dc6ab6b25d3::t_c4cc0d3fe987d8 1475-1489
+  s_4b9dc6ab6b25d3::t_25bcbf1e367c75 1490-1498,1562-1571,1603-1604
+  s_4b9dc6ab6b25d3::t_ece8ffb5d70fdf 1455-1457
+  s_4b9dc6ab6b25d3::t_8335d161082531 1599-1601
+docs/architecture/performance.md
+  s_4b9dc6ab6b25d3::t_d34dd237e7f3f1 80-82,86-89,92-98
+  s_4b9dc6ab6b25d3::t_772681d015b28c 59-79,83-85,90-91,99-105
+tests/Feature/I18n/LanguageEditionsTest.php
+  s_4b9dc6ab6b25d3::t_e0e6c1714a58cf 371-391
+  s_4b9dc6ab6b25d3::t_63ddb040ff1cda 570-574
+  s_4b9dc6ab6b25d3::t_a96efe626c3368 629-635
+  s_4b9dc6ab6b25d3::t_e00fc5653dcb51 1-14,21-120,122-138,140-370,531-569,575-628,636-701
+  s_4b9dc6ab6b25d3::t_8c89651c86bceb 20
+  s_4b9dc6ab6b25d3::t_2a9efba67a09ca 121,139
+tests/Feature/Jobs/GenerateMediaVariantsJobTest.php
+  s_4b9dc6ab6b25d3::t_28d7b31ceac19e 50,106
+app/Support/Engagement/SiteMedals.php
+  s_4b9dc6ab6b25d3::t_63d94950a292f8 47,68
+.github/actions/prepare-rateguru-host/action.yml
+  s_4b9dc6ab6b25d3::t_28f901c871e9e2 452-454,469
+  s_4b9dc6ab6b25d3::t_63e95b1603590a 437-439,442-443,448-451,458-468,473-484
+  s_4b9dc6ab6b25d3::t_ece8ffb5d70fdf 455-457
+  s_4b9dc6ab6b25d3::t_ad1f01ecb1832c 440-441,444-447
+  s_4b9dc6ab6b25d3::t_23a45862c7e824 470-472
+  s_4b9dc6ab6b25d3::t_99ebe53d34bf19 511-516
+resources/views/livewire/profile/profile-page.blade.php
+  s_4b9dc6ab6b25d3::t_0e6703d9486ac0 15
+  s_4b9dc6ab6b25d3::t_4cde8696ab7410 249
+tests/Feature/Architecture/PrepareHostWorkflowsTest.php
+  s_4b9dc6ab6b25d3::t_bb6c759192e3c4 225-227,232
+  s_4b9dc6ab6b25d3::t_0d254bc56f8095 277-278,280-281
+  s_4b9dc6ab6b25d3::t_cd9984cbff6443 215-224,228-231,233-276,279,282-296
+infrastructure/config/required-clis.txt
+  s_4b9dc6ab6b25d3::t_f35917a1335a5b 18
+resources/views/livewire/feed/feed-page.blade.php
+  s_4b9dc6ab6b25d3::t_0e6703d9486ac0 122
+infrastructure/config/nginx-brotli.json
+  s_4b9dc6ab6b25d3::t_63a27cea5b8bf7 1-18
+tests/Feature/Console/RatingsRebuildTotalsCommandTest.php
+  s_4b9dc6ab6b25d3::t_7773e2fc72a6da 1-93,95-99,101-104
+  s_4b9dc6ab6b25d3::t_7dbf63804a7c47 105-117
+  s_4b9dc6ab6b25d3::t_ac94b5f3482556 94,100
+  s_4b9dc6ab6b25d3::t_aaf85a18cf73af 118-128,130-131
+  s_4b9dc6ab6b25d3::t_621b949ce75aca 129
+app/Console/Commands/GenerateMediaVariantsCommand.php
+  s_4b9dc6ab6b25d3::t_0c1e1818fe51ee 9,22-23,28,30,50-52,71,81,171-173,175,177
+  s_4b9dc6ab6b25d3::t_c2c5e4d014cbbb 47-49
+app/Actions/Rating/RefreshPostRatingTotalsAction.php
+  s_4b9dc6ab6b25d3::t_658e5d35f2e648 1-46
+database/seeders/DemoVotesSeeder.php
+  s_4b9dc6ab6b25d3::t_bfad63ba36de09 7
+  s_4b9dc6ab6b25d3::t_e5eef711c5da5d 81-82
+app/Support/Media/AvatarUrlResolver.php
+  s_4b9dc6ab6b25d3::t_9689fa47c098cb 6,77,90,92-93,111,115,118-131
+  s_4b9dc6ab6b25d3::t_e5b6f17b7f87f7 94-103,105-106
+tests/Feature/Architecture/InstallNginxBrotliTest.php
+  s_4b9dc6ab6b25d3::t_a6b5d688e5710d 133
+  s_4b9dc6ab6b25d3::t_04f84f888d4c19 406-407,409,416-417,437-453
+  s_4b9dc6ab6b25d3::t_e28de0915269b5 1463
+  s_4b9dc6ab6b25d3::t_df0bcd8c7c5bc1 12-18,20,25-28,33-34,71-72,87-89,96-99,120,127,155-157,168-182,232-264,269,279,287-295,297,302,305,312,316-317,331,335-340,347,350,354,357-359,362-363,369-405,408,410-415,637,655,791-797,800-803,806-807,809,840-864,866-869,874-878,1007-1041,1044-1046,1048,1050-1058,1060-1067,1148-1162,1176,1189-1194,1210-1215,1222,1224,1228,1239,1242,1247,1261,1277,1315-1323,1335-1347,1349,1355,1364-1365,1377-1402,1404-1406,1408-1417,1420-1442,1450,1459-1462,1464
+  s_4b9dc6ab6b25d3::t_a9ce58c6d90a50 418-436
+  s_4b9dc6ab6b25d3::t_d61cf157e19562 879-914,1096-1119
+  s_4b9dc6ab6b25d3::t_0daee0bae1542b 1324-1332
+  s_4b9dc6ab6b25d3::t_26d3fe9e98ae5c 1175,1195-1209
+  s_4b9dc6ab6b25d3::t_317f3c9f19b39f 100-101,125-126,456-501,513-514,798-799,804-805,808,810-828,870-873,932-1006,1042-1043,1047,1049,1059,1068-1095,1132-1133,1138,1140-1145
+  s_4b9dc6ab6b25d3::t_f1da37bc38ec53 50,85,105-106,111-119,195,665,678,706-733,749-758,760-778,780,786
+  s_4b9dc6ab6b25d3::t_57307fe333324a 90-91,93,689-690,692-693,702-703
+  s_4b9dc6ab6b25d3::t_5a075d6a5a6b38 1163
+  s_4b9dc6ab6b25d3::t_889dc7f70553da 1-11,19,21-24,29-32,35-49,51-55,61-70,73-84,95,102-104,107-110,121-124,135-154,158-167,183-185,187,189-194,196-197,199-204,211-230,265-268,271-278,280-286,296,298-301,303-304,306-311,313-315,318-330,332-334,342-346,348-349,351-353,355-356,360-361,364-368,454-455,563-636,638-654,656-664,666-677,734-748,759,779,781-785,787-790,829-839,1164-1174,1177-1188,1216-1221,1223,1225-1227,1229-1238,1240-1241,1243-1246,1248-1260,1262-1276,1278-1314,1333,1348,1350-1354,1356-1363,1366-1376,1403,1407,1418,1443-1449,1451-1458,1465-1472
+  s_4b9dc6ab6b25d3::t_9ff835a53313db 92,94,679-688,691,694-701,704-705
+  s_4b9dc6ab6b25d3::t_f6a35b9c3b8dea 1419
+  s_4b9dc6ab6b25d3::t_5d47ef832bb4bd 1121-1131,1134-1137,1139,1146-1147
+  s_4b9dc6ab6b25d3::t_655f0b5130b72b 270,865
+  s_4b9dc6ab6b25d3::t_330e0fcee1190f 56-60,86,128-132,134,186,188,198,205-210,502-512,515-562,915-929
+docs/architecture/http-and-database-boundaries.md
+  s_4b9dc6ab6b25d3::t_78e70d712055a2 237-238
+  s_4b9dc6ab6b25d3::t_63a2ee793ee954 169-175
+tests/Unit/Services/Media/MediaVariantSpecificationRegistryTest.php
+  s_4b9dc6ab6b25d3::t_f3e61cdaad3ba2 6,10-17,19-22,28,34,42-43,47-56,60,79,94-133,135-136
+resources/views/components/media/picture.blade.php
+  s_4b9dc6ab6b25d3::t_b42888bd987560 16
+  s_4b9dc6ab6b25d3::t_7027fd2f1ea80b 7-8
+  s_4b9dc6ab6b25d3::t_bd83d0be4bea39 1-6,9-15,17-19
+docs/architecture/language-editions.md
+  s_4b9dc6ab6b25d3::t_065a1cd1e5614f 1-127,135-139
+  s_4b9dc6ab6b25d3::t_47d6fe5a728d65 133-134
+resources/views/livewire/account/guru-journey-page.blade.php
+  s_4b9dc6ab6b25d3::t_4cde8696ab7410 261
+tests/Feature/Console/MediaBackfillVariantsCommandTest.php
+  s_4b9dc6ab6b25d3::t_bbbf2abd7b92b0 1-235
+database/seeders/DemoFillSeeder.php
+  s_4b9dc6ab6b25d3::t_bfad63ba36de09 8
+  s_4b9dc6ab6b25d3::t_e5eef711c5da5d 670-673
+infrastructure/runbooks/infrastructure-verification.md
+  s_4b9dc6ab6b25d3::t_3a53ab9e8c1f30 59,127,164
+app/Models/MediaVariant.php
+  s_4b9dc6ab6b25d3::t_198eb489128e45 6,10,16,36-76
+tests/Feature/Seeders/DemoFillSeederTest.php
+  s_4b9dc6ab6b25d3::t_44d97b48d01c93 176-179,181
+tests/Feature/Architecture/InstallBootstrapServicesTest.php
+  s_4b9dc6ab6b25d3::t_d61cf157e19562 1800
+  s_4b9dc6ab6b25d3::t_ab8b83c13c88b3 274-275,1676-1677,1679,1697-1712,1717-1723,1726,1728-1729,1784-1796,1803-1806
+  s_4b9dc6ab6b25d3::t_b3c635c270d392 1713-1716
+  s_4b9dc6ab6b25d3::t_0f75ec50a615e9 1797-1799,1801-1802
+  s_4b9dc6ab6b25d3::t_a6928272d59a2a 270-273,1724-1725,1727,1730-1763,1766-1783
+  s_4b9dc6ab6b25d3::t_ea45587118ea2d 1764-1765
+app/Support/Media/ResponsiveImage.php
+  s_4b9dc6ab6b25d3::t_10aaa60b1eb719 9-12,30
+docs/architecture/user-lifecycle.md
+  s_4b9dc6ab6b25d3::t_8d2490ac5f6472 180-181,188
+app/Actions/Counters/RecalculateCommentCountersAction.php
+  s_4b9dc6ab6b25d3::t_372a78ce6d0f72 6,11-12,14-15,26-28,30,34-39,41-43,46
+  s_4b9dc6ab6b25d3::t_8ad3bb58d10170 31-33,44
+tests/Feature/Actions/VotePostActionTest.php
+  s_4b9dc6ab6b25d3::t_a1044b38102675 9,229-230
+  s_4b9dc6ab6b25d3::t_ff440e2be0f519 212-228,231-238
+tests/TestCase.php
+  s_4b9dc6ab6b25d3::t_ad4630ac5e85a9 5,105-109
+docs/architecture/post-lifecycle.md
+  s_4b9dc6ab6b25d3::t_8d2490ac5f6472 159-160
+resources/views/components/comments/comment-item.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 26,29
+.gitignore
+  s_4b9dc6ab6b25d3::t_4a20475d415dcf 125-126
+  s_4b9dc6ab6b25d3::t_9ad2112693c112 123-124,127
+docs/rating/configurable-voting.md
+  s_4b9dc6ab6b25d3::t_183e3491d21aeb 49-50,52-67,69,74
+  s_4b9dc6ab6b25d3::t_f38b427baf7852 51
+  s_4b9dc6ab6b25d3::t_ac94b5f3482556 68
+database/migrations/2026_12_19_100000_create_post_rating_totals_table.php
+  s_4b9dc6ab6b25d3::t_921fc9308d7d77 1-17,22-28,35-41,43-52
+  s_4b9dc6ab6b25d3::t_b4e3eb0a81d217 18-21
+  s_4b9dc6ab6b25d3::t_a89b5f08f6ac2e 29-34,42
+.github/actions/prepare-rateguru-host/build-nginx-brotli
+  s_4b9dc6ab6b25d3::t_8f47f98c5a4b29 452,456,459
+  s_4b9dc6ab6b25d3::t_f0b5cfda826cc4 33-36,42-46,87,94-103,113-116,242-253,260,272-275,279-301,322-323,366,388-392,408-409,412-413,434-435
+  s_4b9dc6ab6b25d3::t_086debf48459cb 380
+  s_4b9dc6ab6b25d3::t_8a7f93a0ffe599 105-112
+  s_4b9dc6ab6b25d3::t_c94de28fe64551 443-444
+  s_4b9dc6ab6b25d3::t_363f67e7cf2fef 453-455,457-458
+  s_4b9dc6ab6b25d3::t_51c0ec1045a56c 262-263
+  s_4b9dc6ab6b25d3::t_fd66e166dd9d27 37-41
+  s_4b9dc6ab6b25d3::t_32f94e825666a1 1-32,47-86,88-93,117-241,254-259,261,264-271,276-278,302-321,324-365,367-379,381-387,393-407,410-411,414-433,436-442,445-451,460-534
+app/Services/Media/GdImageVariantProcessor.php
+  s_4b9dc6ab6b25d3::t_ff9659f4160701 23,30-32,37,139,200-202
+  s_4b9dc6ab6b25d3::t_5c9ec8d1722218 24-29
+tests/Feature/Livewire/FeedPageQueriesTest.php
+  s_4b9dc6ab6b25d3::t_faf6c883637dbc 82-99
+  s_4b9dc6ab6b25d3::t_9a0d10b80d6e2b 8
+  s_4b9dc6ab6b25d3::t_bfad63ba36de09 16-19
+app/Console/Commands/MediaBackfillVariantsCommand.php
+  s_4b9dc6ab6b25d3::t_47f7b1862525e4 1-7,9-28,41-52,55-57,68-77,80-82,84-91,94,100,103,108-123,125-129,153-163
+  s_4b9dc6ab6b25d3::t_26f6c446632a57 8,35,53-54,58-67,78-79,83,93,95-99,101-102,104-107,124,130-147
+docs/i18n/multilingual-ui.md
+  s_4b9dc6ab6b25d3::t_aa668a7080c7a2 77
+  s_4b9dc6ab6b25d3::t_b2ff741c9686ec 47-48
+  s_4b9dc6ab6b25d3::t_8161da48109df0 49,55
+resources/views/livewire/engagement/board-page.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 30
+resources/views/livewire/engagement/engagement-moment.blade.php
+  s_4b9dc6ab6b25d3::t_4cde8696ab7410 31
+resources/views/livewire/posts/post-viewer.blade.php
+  s_4b9dc6ab6b25d3::t_9dc48b31f52735 28
+app/Support/Rating/RatingVoteDistribution.php
+  s_4b9dc6ab6b25d3::t_d4e6d794682b52 21-22,25,27
+infrastructure/scripts/install-bootstrap-services
+  s_4b9dc6ab6b25d3::t_b3d3c908b65c0c 64-68
+  s_4b9dc6ab6b25d3::t_844196454e7130 2299-2300
+  s_4b9dc6ab6b25d3::t_1f553cf3889a61 3465-3476,3488,3844-3852,3859
+  s_4b9dc6ab6b25d3::t_ac7bc5fb706533 29-31,58-63,300-302,2177-2178,2274-2294,2302-2309,2615,3477-3487,3489-3490,3642-3654,3802,3860-3863
+  s_4b9dc6ab6b25d3::t_2518ec3efbb440 2295-2298,2301
+app/Models/User.php
+  s_4b9dc6ab6b25d3::t_63d94950a292f8 560-568
+tests/Feature/Support/Media/PostImagePresenterResponsiveTest.php
+  s_4b9dc6ab6b25d3::t_f21a4ec8502883 50-158
+app/Models/PostRatingTotal.php
+  s_4b9dc6ab6b25d3::t_770f8feecbdda7 1-66
+routes/web.php
+  s_4b9dc6ab6b25d3::t_cf2472e924ba58 41,44-50,96-98,100-133,135,138,170-188,217-234,239-240,242,244-246
+app/Actions/Votes/VotePostAction.php
+  s_4b9dc6ab6b25d3::t_ff440e2be0f519 160-164
+bootstrap/app.php
+  s_4b9dc6ab6b25d3::t_d9ba961500ff3a 9,52-54
+infrastructure/scripts/install-nginx-brotli
+  s_4b9dc6ab6b25d3::t_6c7bbe192e6eeb 93-100
+  s_4b9dc6ab6b25d3::t_562763db232148 144-147,158,303-335,718-727,917,928-935,952-963,1040-1051,1126-1130,1160,1166,1176-1177
+  s_4b9dc6ab6b25d3::t_c3f03fb3e109cb 1-5,11-13,18-23,36-61,74-84,91-92,101,106-138,140-143,151-155,159-185,187-191,196-203,205-209,214-235,240,250-252,264-269,271-281,301-302,336-340,342-363,368-369,371-380,382-395,402,404,410-473,476-478,481-490,492-493,499,507,510,515-522,524,526,528,530-535,551,553-557,562-567,569-618,650-655,659,661-671,683-688,692-693,702-717,728-732,736-745,752-779,786-807,809-824,826-827,832-838,842,844-845,854-856,859,870-874,877,884-887,889-891,894-898,910-912,915,918-919,925-927,936-939,948,950-951,973,981-982,1013,1054,1068-1070,1072,1079-1085,1088-1090,1115,1120-1123,1125,1131-1136,1148,1151,1153,1155-1156,1158-1159,1161,1178-1179,1208-1211,1272-1278,1280-1294,1296-1297,1302-1307
+  s_4b9dc6ab6b25d3::t_9ac69d725ac55f 696-700,733-735,746-751,828-831,843,860,920-924,1027-1037,1052-1053,1055-1067,1086-1087,1113,1149-1150,1152,1162,1167,1169-1173,1175,1182-1184,1243,1246-1256
+  s_4b9dc6ab6b25d3::t_7789b92771c4ca 62-73,983,985-1012,1014-1024,1138-1144
+  s_4b9dc6ab6b25d3::t_58950847cbdaa6 964-972,980,1078,1116,1119
+  s_4b9dc6ab6b25d3::t_2ede96094f245c 1163-1165
+  s_4b9dc6ab6b25d3::t_5028d8893848af 6-10,14-17,24-30,35,85-90,102-105,148-150,156-157,186,192-195,204,210-211,236-239,241-249,253-263,341,364-367,370,396-399,403,405,407-409,474-475,479-480,491,501-506,508-509,523,525,527,529,536-538,542-544,546-548,552,558-561,568,619-649,656-658,672-680,689-691,694-695,701,780-785,808,825,846-848,892-893,899-909,913-914,916,940-947,949,974-979,1038-1039,1071,1073-1077,1091-1093,1100-1103,1114,1118,1124,1147,1157,1174,1180-1181,1185-1207,1212-1213,1219-1223,1227-1241,1261-1271,1279,1295,1298-1301
+  s_4b9dc6ab6b25d3::t_2f842d1821cc07 1094-1099,1104-1112,1168
+  s_4b9dc6ab6b25d3::t_3462a9f9a32f39 139,270,282-300,381,400-401,406,494-498,500,511-514,539-541,545,660,984,1137,1145-1146,1154
+  s_4b9dc6ab6b25d3::t_49c6f40963aa1e 31-34
+  s_4b9dc6ab6b25d3::t_0ccc9576f77b62 212-213,839-841,849-853,857-858,861-869,875-876,878-883,888,1214-1218,1224-1226,1242,1244-1245,1257-1260
+  s_4b9dc6ab6b25d3::t_d818e12a7c3524 1117
+tests/Feature/Actions/VoteCommentActionTest.php
+  s_4b9dc6ab6b25d3::t_a1044b38102675 121-122,124-143
+  s_4b9dc6ab6b25d3::t_b275a2e4d6e183 123
+tests/Feature/ViewComponents/AvatarComponentTest.php
+  s_4b9dc6ab6b25d3::t_0ccaab2de04a8f 59
+  s_4b9dc6ab6b25d3::t_45022367b1f722 65
+  s_4b9dc6ab6b25d3::t_2f36253a2039ad 54-58,61-64,66-75
+app/Support/Media/PostImagePresenter.php
+  s_4b9dc6ab6b25d3::t_10aaa60b1eb719 170,181,207,251,308,318-319,339,343-345,349-362,365-383,466,511,530,584-587,591,593,595-596,601,605-620,622-623,642,662-664,667,674
+  s_4b9dc6ab6b25d3::t_1bd4e64d32cbb5 364
+app/Queries/Rating/RatingVoteCountsQuery.php
+  s_4b9dc6ab6b25d3::t_798c048f734d79 6,8,11-16,19-21,23-25,36,39,43-104
+tests/Feature/Concurrency/StudioExecutorRaceTest.php
+  s_4b9dc6ab6b25d3::t_92cf3de462573c 172
+database/factories/RatingVoteFactory.php
+  s_4b9dc6ab6b25d3::t_e5eef711c5da5d 5,28-36
+app/Services/Media/MediaVariantWriter.php
+  s_4b9dc6ab6b25d3::t_3497674031cb7e 9,14,59-68,72-74,84-85,87,89-127,133,141-145,149-160,173,188-199,201,203,205-237,239-241,243,254-256,281-301,303-305,309-334,342,350
+  s_4b9dc6ab6b25d3::t_922b28ac6fb9cc 248-253,264-269,272-273,275-276,278
+tests/Feature/Media/UnknownVariantNameTest.php
+  s_4b9dc6ab6b25d3::t_349552b9a0663d 1-108
+resources/views/components/feed/post-card.blade.php
+  s_4b9dc6ab6b25d3::t_9520dc052a6454 51,54,121
+app/Support/Media/MedalArtPresenter.php
+  s_4b9dc6ab6b25d3::t_63d94950a292f8 31,37-65
+tests/Browser/ImageViewerLayoutBrowserTest.php
+  s_4b9dc6ab6b25d3::t_79e1df9af9cf22 155-171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4376f3355e3d1cfcdb27b01a82c28737dc3394c4",
+  "prompts": {}
+}
