@@ -46,7 +46,7 @@ final class SitemapQuery
             ->with('imageAsset')
             ->orderBy('id')
             ->forPage($file, $this->perFile)
-            ->get(['id', 'image_asset_id', 'published_at']);
+            ->get(['id', 'image_asset_id', 'published_at', 'language']);
 
         // A video's picture is its poster, one of its variants, loaded for all of them at once; a photo's is its own file.
         (new EloquentCollection($posts->pluck('imageAsset')->filter(fn (?MediaAsset $asset): bool => $asset !== null && $asset->media_type !== MediaType::Image)->values()->all()))
@@ -65,8 +65,12 @@ final class SitemapQuery
         return (int) ceil(self::indexableProfiles($now)->count() / $this->perFile);
     }
 
-    /** @return list<array{loc: string, lastmod: ?string}> */
-    public function profiles(int $file, CarbonImmutable $now): array
+    /**
+     * A file's worth of profiles, at the plain address or at a language edition's.
+     *
+     * @return list<array{loc: string, lastmod: ?string}>
+     */
+    public function profiles(int $file, CarbonImmutable $now, ?string $edition = null): array
     {
         return self::indexableProfiles($now)
             ->withMax(['posts as last_published_at' => fn (Builder $posts) => $posts->where('status', PostStatus::Published)], 'published_at')
@@ -75,7 +79,7 @@ final class SitemapQuery
             ->get(['id', 'username', 'status'])
             ->filter(fn (User $user): bool => $user->public_username !== null)
             ->map(fn (User $user): array => [
-                'loc' => SiteUrl::route('profile.show', $user->public_username),
+                'loc' => SiteUrl::route('profile.show', $user->public_username, $edition),
                 'lastmod' => is_string($user->getAttribute('last_published_at'))
                     ? CarbonImmutable::parse($user->getAttribute('last_published_at'))->toAtomString()
                     : null,
