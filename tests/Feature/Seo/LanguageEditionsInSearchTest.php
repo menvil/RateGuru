@@ -1,16 +1,19 @@
 <?php
 
+use App\Actions\Languages\KeepEditionsInSearchAction;
 use App\Models\EditionInSearch;
 use App\Models\Post;
 use App\Models\SiteTextReview;
 use App\Models\User;
 use App\Support\Locale\LanguagePrefix;
+use App\Support\Seo\EditionOffering;
 use App\Support\Seo\Indexing;
 use App\Support\Seo\SearchableEditions;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Urls\PostUrl;
 use App\Support\Urls\SiteUrl;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\URL;
@@ -209,6 +212,36 @@ it('keeps the editions in search while the switch is off', function () {
     app(SearchableEditions::class)->warm();
 
     expect(EditionInSearch::query()->pluck('locale')->all())->toBe([$this->edition]);
+});
+
+it('lets no reading of an earlier offering take out of search an edition a newer one entered', function () {
+    $third = translatedLocales()[2];
+    // A reading of today's languages begins, and takes its time over every catalog...
+    $earlier = app(EditionOffering::class)->current();
+
+    // ...while a third language is offered, and the new offering's reading enters it.
+    offerLocales([$this->edition, $this->untranslated, $third]);
+    fullyTranslateInto([$this->edition, $third]);
+
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition, $third]);
+
+    // The earlier reading writes last: the third language is none of its own, and it stays.
+    app(KeepEditionsInSearchAction::class)->handle([$this->edition, $this->untranslated], [$this->edition], CarbonImmutable::now(), $earlier);
+
+    expect(EditionInSearch::query()->orderBy('locale')->pluck('locale')->all())->toEqualCanonicalizing([$this->edition, $third]);
+});
+
+it('writes the editions in search one reading at a time', function () {
+    $writing = Cache::lock('seo:editions-in-search:writing', 60);
+    expect($writing->get())->toBeTrue();
+
+    // Another reading writing: this one waits its turn, and writes nothing past it.
+    expect(app(KeepEditionsInSearchAction::class)->handle([$this->edition], [$this->edition], CarbonImmutable::now(), app(EditionOffering::class)->current()))->toBe([])
+        ->and(EditionInSearch::query()->count())->toBe(0);
+
+    $writing->release();
+
+    expect(app(KeepEditionsInSearchAction::class)->handle([$this->edition], [$this->edition], CarbonImmutable::now(), app(EditionOffering::class)->current()))->toBe([$this->edition]);
 });
 
 it('goes by the editions the last reading left in search while another page works a missing reading out, reading nothing itself', function () {

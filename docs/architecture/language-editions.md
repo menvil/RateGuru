@@ -158,7 +158,9 @@ alternates and its posts' canonicals come and go with every such edit. A gap clo
 next one starts the grace afresh. A language withdrawn leaves at once, with no grace — its addresses no longer serve an
 edition — and offered again it enters only fully translated, as a new edition does. While the switch is off no edition is offered and nothing is read; switched on again, the editions pick up
 where they were. Which editions are in search, since when, and since when each has been short of translated is kept in
-the `editions_in_search` table rather than the cache, which a deploy may flush.
+the `editions_in_search` table rather than the cache, which a deploy may flush. One reading writes it at a time,
+under one lock for the table, and a reading begun in an earlier offering of languages writes nothing: it would take
+out of search an edition a newer one entered.
 
 An edition not in search is still served, but its pages answer `X-Robots-Tag: noindex, follow`
 (`Indexing::atEditionOutOfSearch()`), name the plain address as canonical, and appear in no sitemap and no hreflang.

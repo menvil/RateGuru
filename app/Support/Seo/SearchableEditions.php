@@ -63,9 +63,6 @@ final class SearchableEditions
 {
     private const string CACHE_KEY = 'seo:editions-in-search';
 
-    /** The offering of languages a reading belongs to: moved on each time one is offered or withdrawn. */
-    private const string OFFERING_KEY = 'seo:editions-in-search:offering';
-
     /** Seconds a reading stands, and seconds after it was made that it is still taken while the next is worked out. */
     private const array STANDS_THEN_KEPT_UNTIL = [600, 3600];
 
@@ -81,6 +78,7 @@ final class SearchableEditions
     public function __construct(
         private readonly LanguagePrefix $prefix,
         private readonly LocaleManager $locales,
+        private readonly EditionOffering $offering,
     ) {}
 
     /**
@@ -131,8 +129,7 @@ final class SearchableEditions
      */
     public function offeringChanged(): void
     {
-        Cache::add(self::OFFERING_KEY, 0);
-        Cache::increment(self::OFFERING_KEY);
+        $this->offering->begin();
         $this->read = [];
         app(KeepEditionsInSearchAction::class)->withdraw($this->candidates());
     }
@@ -159,7 +156,7 @@ final class SearchableEditions
      */
     private function cacheKey(array $candidates): string
     {
-        return self::CACHE_KEY.':'.((int) Cache::get(self::OFFERING_KEY, 0)).':'.implode(',', $candidates);
+        return self::CACHE_KEY.':'.$this->offering->current().':'.implode(',', $candidates);
     }
 
     /**
@@ -179,10 +176,12 @@ final class SearchableEditions
      */
     private function reading(string $key, array $candidates): array
     {
+        // The offering it begins in: by the time it writes, another may have begun.
+        $offering = $this->offering->current();
         $read = fn (): array => Cache::flexible(
             $key,
             self::STANDS_THEN_KEPT_UNTIL,
-            fn (): array => app(KeepEditionsInSearchAction::class)->handle($candidates, self::workOut($candidates), CarbonImmutable::now()),
+            fn (): array => app(KeepEditionsInSearchAction::class)->handle($candidates, self::workOut($candidates), CarbonImmutable::now(), $offering),
             ['seconds' => self::WORKING_OUT_SECONDS],
         );
 
