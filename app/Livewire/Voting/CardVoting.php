@@ -52,12 +52,12 @@ final class CardVoting extends Component
     #[Renderless]
     public function answer(int $postId, string $groupKey, int $optionId): string
     {
-        // The post as the question's own component holds it, whatever became of it since: one gone from
-        // the site is refused below, under the question it had.
-        $post = Post::query()->find($postId);
-        $error = $this->answerRatingQuestion($post, $groupKey, $optionId) ?? '';
+        // A post no longer published is refused, and its question drawn bare under the message: none of
+        // the answers it had, nothing to press.
+        $post = $this->publishedPost($postId);
+        $error = $this->answerRatingQuestion($postId, $post, $groupKey, $optionId) ?? '';
 
-        return $this->drawQuestion($postId, $post, $groupKey, $error, shown: $post !== null);
+        return $this->drawQuestion($postId, $post, $groupKey, $error, shown: $post !== null || $error !== '');
     }
 
     /** A card's arrows as they are now: for a vote on its post elsewhere, the open panel's. */

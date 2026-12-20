@@ -176,6 +176,42 @@ it('answers a question for a member, drawing the answers so far: two sides for t
     expect(RatingVote::query()->where('user_id', $member->id)->count())->toBe(2);
 });
 
+it('refuses an answer on a post no longer published, drawing its question bare under the message', function (PostStatus $status) {
+    $member = User::factory()->create();
+    $post = Post::factory()->published()->create();
+    $type = RatingGroup::query()->where('key', 'type')->firstOrFail();
+    [$first, $second] = $type->options()->ordered()->get()->all();
+    // An answer of theirs from while it was published: not shown, nor any other.
+    RatingVote::factory()->for($post)->for($type, 'group')->for($first, 'option')->create(['user_id' => $member->id]);
+    $post->update(['status' => $status]);
+
+    Livewire::actingAs($member)->test(CardVoting::class)
+        ->call('answer', $post->id, 'type', $second->id)
+        ->assertNotDispatched('rating-voted.'.$post->id.'.type')
+        ->assertReturned(fn (string $html): bool => str_contains($html, 'data-testid="rating-voting-type-'.$post->id.'"')
+            && str_contains($html, e(__('ui.post.unavailable')))
+            && ! str_contains($html, '-results"')
+            && ! str_contains($html, 'answerQuestion(')
+            && livewireDom($html)->query("//button[@data-testid='rating-option-{$post->id}-{$second->id}'][@disabled]")->length === 1);
+
+    expect(RatingVote::query()->sole()->rating_option_id)->toBe($first->id);
+})->with([PostStatus::Draft, PostStatus::Pending, PostStatus::Hidden, PostStatus::Rejected]);
+
+it('refuses an answer from another of the post\'s questions', function () {
+    $member = User::factory()->create();
+    $post = Post::factory()->published()->create();
+    $attribute = RatingGroup::query()->where('key', 'attribute')->firstOrFail()->options()->ordered()->firstOrFail();
+
+    Livewire::actingAs($member)->test(CardVoting::class)
+        ->call('answer', $post->id, 'type', $attribute->id)
+        ->assertNotDispatched('rating-voted.'.$post->id.'.type')
+        ->assertReturned(fn (string $html): bool => str_contains($html, e(__('ui.voting.option_unavailable')))
+            && str_contains($html, 'answerQuestion(')
+            && ! str_contains($html, '-results"'));
+
+    expect(RatingVote::query()->exists())->toBeFalse();
+});
+
 it('keeps each of a card\'s questions with its own block by its key, drawn with the card or anew', function () {
     $post = Post::factory()->published()->create();
     $html = (string) $this->get(route('feed'))->assertOk()->getContent();

@@ -71,7 +71,7 @@ class RatingVoting extends Component
 
     public function vote(int $optionId): void
     {
-        $this->error = $this->answerRatingQuestion($this->post, $this->groupKey, $optionId) ?? '';
+        $this->error = $this->answerRatingQuestion($this->post?->id, $this->post, $this->groupKey, $optionId) ?? '';
     }
 
     public function render(

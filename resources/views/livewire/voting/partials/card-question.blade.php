@@ -3,7 +3,7 @@
      which the card puts in place of this (docs/architecture/performance.md, "One voting per list"). The list's
      own redrawing leaves it alone (wire:ignore), as it left the component alone, and keeps each question with
      its own block by its key, as it kept each component. The card hears its answers while it is drawn
-     (watchQuestion). --}}
+     (watchQuestion). A post no longer published draws its question bare: no answers, nothing to press. --}}
 <div
     data-testid="post-card-rating-{{ $groupKey }}"
     data-card-question="{{ $groupKey }}"

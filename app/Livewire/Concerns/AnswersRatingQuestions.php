@@ -28,22 +28,25 @@ use Carbon\CarbonImmutable;
  */
 trait AnswersRatingQuestions
 {
-    /** @return string|null null once the answer is in; otherwise what to say under the question, '' for nothing */
-    private function answerRatingQuestion(?Post $post, string $groupKey, int $optionId): ?string
+    /**
+     * @param  int|null  $postId  the post the answer was given for, as a guest's attempt is logged: kept when the post is gone
+     * @return string|null null once the answer is in; otherwise what to say under the question, '' for nothing
+     */
+    private function answerRatingQuestion(?int $postId, ?Post $post, string $groupKey, int $optionId): ?string
     {
         $user = auth()->user();
         $voters = app(WaitingVoters::class);
 
         if ($voters->waits($user)) {
             if ($user === null) {
-                $this->recordGuestRatingAttempt($post, $groupKey, $optionId);
+                $this->recordGuestRatingAttempt($postId, $groupKey, $optionId);
             }
 
             return $this->answerRatingQuestionAndWait($post, $groupKey, $optionId, $voters);
         }
 
         if ($user === null) {
-            $this->recordGuestRatingAttempt($post, $groupKey, $optionId);
+            $this->recordGuestRatingAttempt($postId, $groupKey, $optionId);
 
             // Signing in cannot bring back a post or an option that is gone:
             // that is the answer then, as a member gets it, not the dialog.
@@ -142,10 +145,10 @@ trait AnswersRatingQuestions
         return null;
     }
 
-    private function recordGuestRatingAttempt(?Post $post, string $groupKey, int $optionId): void
+    private function recordGuestRatingAttempt(?int $postId, string $groupKey, int $optionId): void
     {
         app(GuestVoteAttemptLog::class)->record('rating', [
-            'post_id' => $post?->id,
+            'post_id' => $postId,
             'rating_group' => $groupKey,
             'rating_option_id' => $optionId,
         ]);
