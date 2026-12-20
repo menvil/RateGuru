@@ -31,7 +31,7 @@ return new class extends Migration
         $line = self::LINE;
 
         // A page that has a row for the cookie, in whatever words, keeps it.
-        if (! is_string($english) || preg_match('/^\|\s*rg_scale_country\s*\|/m', $english) === 1 || ! str_contains($english, self::AFTER)) {
+        if (! is_string($english) || preg_match('/^[ \t]*\|\s*rg_scale_country\s*\|/m', $english) === 1 || ! str_contains($english, self::AFTER)) {
             return;
         }
 

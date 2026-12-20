@@ -42,6 +42,7 @@ it('leaves a page that has the row already, or that the project rewrote without 
     'already there' => [fn () => config('static-pages.defaults.cookies.en.content')],
     'there in the project\'s own words' => [fn () => str_replace('when you chose one in Sizes and units', 'as you picked it', (string) config('static-pages.defaults.cookies.en.content'))],
     'there unpadded' => [fn () => str_replace('| rg_scale_country |', '|rg_scale_country|', (string) config('static-pages.defaults.cookies.en.content'))],
+    'there indented' => [fn () => str_replace('| rg_scale_country |', '  | rg_scale_country |', (string) config('static-pages.defaults.cookies.en.content'))],
     'rewritten' => ['A cookies page the project wrote itself.'],
 ]);
 
