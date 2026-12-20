@@ -6,6 +6,7 @@ use App\Http\Middleware\ReadLanguagePrefix;
 use App\Livewire\Hooks\SupportLanguagePrefix;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Notifications\ChannelWithPlainLinks;
+use App\Support\Seo\SearchableEditions;
 use Illuminate\Notifications\Channels\DatabaseChannel;
 use Illuminate\Notifications\Channels\MailChannel;
 use Illuminate\Routing\Events\RouteMatched;
@@ -30,6 +31,7 @@ final class LanguagePrefixServiceProvider extends ServiceProvider
     {
         // Scoped, like the settings it reads: a queued job starts plain, with this project's settings of the moment.
         $this->app->scoped(LanguagePrefix::class);
+        $this->app->scoped(SearchableEditions::class);
 
         // Before Livewire boots: it wires the hooks registered by then.
         Livewire::componentHook(SupportLanguagePrefix::class);

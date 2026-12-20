@@ -183,6 +183,7 @@ use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
 use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
+use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
@@ -16555,6 +16556,19 @@ function allowLanguageEditions(bool $allowed = true): void
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), LanguagePrefix::SWITCH => $allowed]])->save();
     app(ProjectSettingsManager::class)->flush();
+}
+
+/**
+ * The project's content translated into these languages — every project
+ * setting and static page, all a fresh installation shows — and the reading of
+ * which editions search engines are offered worked out again (SearchableEditions).
+ *
+ * @param  list<string>  $locales
+ */
+function fullyTranslateInto(array $locales): void
+{
+    settingsTranslatedInto($locales);
+    app(SearchableEditions::class)->forget();
 }
 
 /** Guests let in to the site, or kept out, as Project settings says. */
