@@ -115,4 +115,17 @@ it('refuses a post id that is not one, rather than checking another post or none
 
     // Nothing was written: post 123's total still differs.
     expect(storedRatingTotals()["123:{$group->id}:{$option->id}"])->toBe(9);
-})->with(['digits then letters' => ['123abc'], 'not a number' => ['not-a-number'], 'zero' => ['0'], 'negative' => ['-123']]);
+})->with(['digits then letters' => ['123abc'], 'not a number' => ['not-a-number'], 'zero' => ['0'], 'negative' => ['-123'], 'blank' => ['   '], 'empty' => ['']]);
+
+it('fails for a post id no post has, rather than passing on nothing checked', function () {
+    [$group, [$option]] = votableRatingQuestion();
+    $post = Post::factory()->published()->create();
+    RatingVote::factory()->for($post)->for($group, 'group')->for($option, 'option')->create();
+
+    $this->artisan('ratings:rebuild-totals', ['--post-id' => (string) ($post->id + 1000)])
+        ->expectsOutputToContain('nothing was checked')
+        ->assertExitCode(1);
+
+    // With no post asked for, the run checks them all and passes.
+    $this->artisan('ratings:rebuild-totals')->assertExitCode(0);
+});

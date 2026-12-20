@@ -35,7 +35,8 @@ it('counts a first answer, a changed answer and the same answer again as the vot
     $vote->handle($member, $post, $second);
 
     expect(storedRatingTotals())->toBe(countedRatingVotes())
-        ->and(storedRatingTotals())->toBe(["{$post->id}:{$group->id}:{$first->id}" => 2, "{$post->id}:{$group->id}:{$second->id}" => 1]);
+        // In the order storedRatingTotals() keeps: by key, as strings — option 10 before option 9.
+        ->and(storedRatingTotals())->toBe(collect(["{$post->id}:{$group->id}:{$first->id}" => 2, "{$post->id}:{$group->id}:{$second->id}" => 1])->sortKeys()->all());
 
     $vote->handle($member, $post, $second);
 

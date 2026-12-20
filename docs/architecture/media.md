@@ -466,8 +466,8 @@ the original (private disk, media/originals/Y/m/<uuid>.<ext>), asset Processing
      public at media/post-videos/Y/m/<uuid>.mp4 (MediaStorage::putFile)
   -> renditions below it: video_720, video_480 (only those smaller than the master)
   -> a PNG poster frame -> the photo variants (post_feed_640/960/1280,
-     post_detail_1920, open_graph, and their AVIF copies where GD writes
-     AVIF) through GdImageVariantProcessor
+     post_detail_1920, open_graph; no AVIF copies — see "Not for a video's
+     poster" below) through GdImageVariantProcessor
   -> the asset Ready: the master's picture, length (duration_ms) and sound (has_audio)
 ```
 
@@ -1089,7 +1089,11 @@ lists it under its stored name. So code rolled back past a variant added
 later keeps serving the variants it knows. Code older than that reading
 threw on every page that loads such a row — the 960 and the AVIF copies are
 the first names it does not know — so before rolling back to it, delete
-those rows:
+those rows. Stop every writer of variants first, and keep them stopped until
+the older release serves: an upload, a regeneration or the scheduled
+`media:backfill-variants` writes those names again after the rows are gone.
+Pause the scheduler's backfill and let a running one finish (its overlap lock
+says so), then delete:
 
 ```sql
 DELETE FROM media_variants

@@ -101,9 +101,19 @@ final class MediaVariantGenerator
         $notKept = MediaVariantWriter::notKept($asset);
 
         $specifications = [];
+        $registered = $this->registry->for($asset->kind);
+        // A copy asked for alone (an AVIF) is written from its base variant's file: a base not made yet is made
+        // first — listed before every copy — rather than the copy silently not being made.
+        $base = $only === null ? null : collect($registered)->first(fn (MediaVariantSpecification $specification): bool => $specification->name === $only)?->alternativeOf;
 
-        foreach ($this->registry->for($asset->kind) as $specification) {
+        foreach ($registered as $specification) {
             if ($only !== null && $specification->name !== $only) {
+                if ($specification->name !== $base || $this->isAlreadyGenerated($existingByName, $specification)) {
+                    continue;
+                }
+
+                $specifications[] = $specification;
+
                 continue;
             }
 

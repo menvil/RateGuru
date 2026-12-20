@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\MediaVariantName;
+use App\Livewire\Posts\PostViewer;
 use App\Models\EngagementMedal;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
@@ -9,6 +10,7 @@ use App\Models\User;
 use App\Support\Engagement\SiteMedals;
 use App\Support\Media\MedalArtPresenter;
 use Illuminate\Support\Facades\Storage;
+use Livewire\Livewire;
 
 /*
  * Where a post's picture, an avatar or a medal is drawn, its AVIF copies
@@ -39,7 +41,7 @@ function postWithDisplayVariants(bool $avif, array $attributes = []): Post
 }
 
 it('draws the feed\'s picture with its AVIF copies first, keeping the img as it was', function () {
-    postWithDisplayVariants(avif: true, attributes: ['title' => 'Picture Post', 'published_at' => now()]);
+    $post = postWithDisplayVariants(avif: true, attributes: ['title' => 'Picture Post', 'published_at' => now()]);
 
     $dom = livewireDom($this->get(route('feed'))->assertOk()->getContent());
     $picture = $dom->query("//*[@data-testid='post-card-image-open']/picture")->item(0);
@@ -64,8 +66,12 @@ it('draws the feed\'s picture with its AVIF copies first, keeping the img as it 
         ->and($img->getAttribute('fetchpriority'))->toBe('high')
         ->and($img->getAttribute('class'))->toContain('max-h-[75vh]')->toContain('w-auto');
 
-    // The viewer keeps its WebP <img>, its srcset perhaps ending in the master.
-    expect($dom->query("//*[@data-testid='post-card-fullscreen-image']")->item(0)?->parentNode->nodeName)->not->toBe('picture');
+    // The page's viewer, opened on it, keeps its WebP <img>: its srcset perhaps ends in the master, which has no copy.
+    $viewer = livewireDom(Livewire::test(PostViewer::class)->call('show', $post->id, 1)->html());
+    $fullscreen = $viewer->query("//*[@data-testid='post-card-fullscreen-image']")->item(0);
+
+    expect($fullscreen)->not->toBeNull()
+        ->and($fullscreen->parentNode->nodeName)->not->toBe('picture');
 });
 
 it('draws the img alone for a picture without AVIF copies', function () {
@@ -85,7 +91,8 @@ it('draws the post page\'s picture with its AVIF copies first, the detail size a
 
     expect($source?->getAttribute('srcset'))->toContain('.avif 1920w')
         ->and($dom->query("//*[@data-testid='post-show-image-open']/picture/img")->item(0)?->getAttribute('srcset'))->toContain('.webp 1920w')
-        ->and($dom->query("//*[@data-testid='post-fullscreen-image']")->item(0)?->parentNode->nodeName)->not->toBe('picture');
+        ->and($dom->query("//*[@data-testid='post-fullscreen-image']")->item(0))->not->toBeNull()
+        ->and($dom->query("//*[@data-testid='post-fullscreen-image']")->item(0)->parentNode->nodeName)->not->toBe('picture');
 });
 
 it('draws an avatar with its AVIF copies first, the img still filling its circle', function () {

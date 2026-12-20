@@ -181,6 +181,23 @@ it('makes one AVIF copy by its name', function () {
         ->and($asset->variants()->where('name', MediaVariantName::PostFeed1280Avif)->exists())->toBeTrue();
 });
 
+it('makes an AVIF copy asked for by name on an asset that lacks its WebP, the WebP first', function () {
+    withAvifCopies();
+    $processor = bindRecordingImageVariantProcessor();
+    // An asset from before the 960 px size: it has no post_feed_960 for the copy to be made beside.
+    $asset = postAssetWithEarlierVariants();
+
+    $this->artisan('media:generate-variants --variant=post_feed_960_avif')->assertExitCode(0);
+
+    expect($processor->invoked)->toBe(['post_feed_960', 'post_feed_960_avif'])
+        ->and($asset->variants()->where('name', MediaVariantName::PostFeed960Avif)->exists())->toBeTrue();
+
+    // Run again: both are there, so nothing is made.
+    $processor->invoked = [];
+    $this->artisan('media:generate-variants --variant=post_feed_960_avif --missing-only')->assertExitCode(0);
+    expect($processor->invoked)->toBe([]);
+});
+
 it('says an AVIF copy asked for by name is not made where GD cannot write AVIF, and makes nothing', function () {
     $processor = bindRecordingImageVariantProcessor();
     postAssetWithEarlierVariants();

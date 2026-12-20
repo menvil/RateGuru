@@ -245,6 +245,12 @@ final class MediaVariantWriter
      * the asset records it as weighed, all under the locks a write of it
      * takes — so a write that keeps it, before or after, never ends with the
      * row there and the mark saying otherwise.
+     *
+     * The file goes before its row: a file that will not go keeps the row,
+     * which a withdrawal of the asset still finds and takes back, and the
+     * copy stays as it was, unmarked, for the next regeneration to weigh
+     * again. A row gone with its file still served would leave nothing to
+     * take that file back by.
      */
     private function discard(MediaAsset $asset, MediaVariantName $name): void
     {
@@ -255,8 +261,24 @@ final class MediaVariantWriter
                 ->first();
 
             if ($previous !== null) {
+                $location = new MediaLocation($previous->disk, $previous->path);
+                $claimedElsewhere = MediaVariant::query()
+                    ->where('disk', $location->disk)
+                    ->where('path', $location->path)
+                    ->whereKeyNot($previous->getKey())
+                    ->exists();
+
+                try {
+                    if (! $claimedElsewhere) {
+                        $this->storage->deleteIfExists($location);
+                    }
+                } catch (Throwable $cleanupException) {
+                    report($cleanupException);
+
+                    return;
+                }
+
                 $previous->delete();
-                $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path));
             }
 
             MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): ?array => self::withNotKept($metadata, $name, true));
