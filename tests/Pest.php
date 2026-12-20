@@ -9367,6 +9367,17 @@ function resizeAndSettle(mixed $page, int $width, int $height): mixed
     $page = $page->resize($width, $height);
 
     waitForScript($page, "window.innerWidth === {$width} && window.innerHeight === {$height}");
+
+    return waitForTwoFrames($page);
+}
+
+/**
+ * Returns the page once two rendering frames have gone by, so whatever it put
+ * off to its next frame — focus moved once Alpine has drawn the rows again,
+ * say — has had its turn: for a test that a thing did not happen.
+ */
+function waitForTwoFrames(mixed $page): mixed
+{
     $page->script('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
 
     return $page;

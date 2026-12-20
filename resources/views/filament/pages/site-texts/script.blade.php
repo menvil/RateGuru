@@ -234,6 +234,11 @@
                     grid && grid.getBoundingClientRect().top < (Number.parseFloat(getComputedStyle(grid).scrollMarginTop) || 0) && grid.scrollIntoView({ block: 'start' })
                 })
             },
+            // Where the list is — its page, search and filters — so an answer that comes after the translator
+            // took it somewhere else moves neither the list nor focus.
+            listView() {
+                return JSON.stringify([this.current, this.filters.query, this.filters.area, this.filters.mode])
+            },
             // The page a line is on, shown, for focus to go on to it there.
             reveal(key) {
                 const page = this.pageOf(key)
@@ -365,6 +370,7 @@
                 }
 
                 const text = this.texts[key]
+                const view = this.listView()
 
                 this.marking = key
 
@@ -381,11 +387,17 @@
                     // and under Not reviewed or Changed the whole row with it.
                     // Never the line whose form is open: its Looks right waits for the form.
                     const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state !== 'reviewed' && this.editing?.key !== other)
+                    const moved = this.listView() !== view
 
                     this.review(key, result.review)
 
                     if (this.context?.key === key) {
                         this.context.review = result.review
+                    }
+
+                    // Another page, search or filter chosen while the check was on its way: they stay, focus too.
+                    if (moved) {
+                        return
                     }
 
                     // On the page it is on now, the rows having moved up; the next page when it is there.
@@ -411,6 +423,7 @@
                 }
 
                 const text = this.texts[key]
+                const view = this.listView()
 
                 this.marking = key
 
@@ -424,6 +437,7 @@
                     }
 
                     const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state === 'reviewed' && this.editing?.key !== other)
+                    const moved = this.listView() !== view
 
                     this.review(key, result.review)
 
@@ -432,6 +446,12 @@
                     }
 
                     this.toast('Sent back to be checked again: it is Not reviewed now.')
+
+                    // Another page, search or filter chosen while it was on its way: they stay, focus too.
+                    if (moved) {
+                        return
+                    }
+
                     this.reveal(this.shows(key) ? key : next)
                     this.afterDrawn(() => {
                         const button = this.shows(key)
