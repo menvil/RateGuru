@@ -541,10 +541,16 @@ jobs:
           # and a workflow command only counts at the start of a line.
           printf '\n::error::%s\n' "The Browser suite was still running after 12 minutes. What each part of it was doing follows; it is uploaded with the Laravel logs."
           {
-            echo "== The last line of each worker's trace, at $(date -u +%H:%M:%S): one ending in a test's name is in that test; an old 'end' is stuck between two"
+            echo "== The last line of each worker's trace, at $(date -u +%H:%M:%S): one ending in a test's name is in that test; an old 'end' is stuck between two; a step a test traced follows the test it is in"
             for trace in "${BROWSER_TEST_TRACE_DIR}"/*.log; do
               [ -e "${trace}" ] || continue
-              echo "worker ${trace##*/}, $(grep -c ' start ' "${trace}") tests started: $(tail -n 1 "${trace}" | cut -c1-300)"
+              last=$(tail -n 1 "${trace}" | cut -c1-300)
+              echo "worker ${trace##*/}, $(grep -c ' start ' "${trace}") tests started: ${last}"
+              # A test's own step lines name no test: the one it is in is the last started.
+              case "${last}" in
+                *' start '*|*' end'*) ;;
+                *) echo "  in: $(grep ' start ' "${trace}" | tail -n 1 | cut -c1-300)" ;;
+              esac
             done
             echo "== Processes"
             ps -eo pid,ppid,etimes,pcpu,stat,wchan:32,args --forest | grep -v -E '\[.*\]$' | cut -c1-260

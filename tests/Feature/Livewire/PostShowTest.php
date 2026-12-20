@@ -8,7 +8,6 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\User;
-use Livewire\Attributes\On;
 use Livewire\Livewire;
 
 it('can render post show component for published post', function () {
@@ -150,11 +149,12 @@ it('does not delete another users post from the post show page delete event', fu
     expect(Post::query()->find($post->id))->not->toBeNull();
 });
 
-it('leaves the post page as it is when its post is voted on: the vote buttons draw their own counts', function () {
-    // A vote redrew the whole page, and every component in it, for a panel that is no longer there.
-    $events = collect((new ReflectionClass(PostShow::class))->getMethods())
-        ->flatMap(fn (ReflectionMethod $method): array => array_map(fn (ReflectionAttribute $on): mixed => $on->getArguments()[0] ?? null, $method->getAttributes(On::class)));
+it('leaves the post page as it is when its post is voted on: the vote buttons draw their own counts', function (string $event) {
+    // A vote redrew the whole page, and every component in it, for a panel that is no longer there. Nor rating
+    // votes: their results update in place in the nested rating components.
+    $post = Post::factory()->published()->create();
 
-    // Nor rating votes: their results update in place in the nested rating components.
-    expect($events)->not->toContain('post-voted')->not->toContain('rating-voted');
-});
+    // No handler at all — an #[On] or getListeners() alike — so the event never sends the page a request.
+    expect(fn () => Livewire::test(PostShow::class, ['post' => $post])->dispatch($event, postId: $post->id))
+        ->toThrow(Exception::class, "Handler for event {$event} does not exist");
+})->with(['a vote on the post' => ['post-voted'], 'an answer to its rating' => ['rating-voted']]);

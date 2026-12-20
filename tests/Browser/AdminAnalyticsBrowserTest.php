@@ -211,14 +211,17 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display !== 'none'");
 
     // A start, then an end: the range is taken at once — the address, the trigger, the top bar and the figures follow, and the panel closes.
+    $day = dateRangeDayButton($page, $panel, $first);
     traceBrowserTest('calendar step 2: click');
-    $page->click(dateRangeDayButton($page, $panel, $first));
+    $page->click($day);
     waitForScript($page, $status, 'From '.$first->format('d M Y').' · pick the end date');
+    $day = dateRangeDayButton($page, $panel, $last);
     traceBrowserTest('calendar step 3: hover');
-    $page->hover(dateRangeDayButton($page, $panel, $last));
+    $page->hover($day);
     waitForScript($page, "document.querySelector('".dateRangeDayButton($page, $panel, $first->addDay())."').classList.contains('rg-admin-date-range__day--between')");
+    $day = dateRangeDayButton($page, $panel, $last);
     traceBrowserTest('calendar step 4: click');
-    $page->click(dateRangeDayButton($page, $panel, $last));
+    $page->click($day);
     waitForScript($page, "document.querySelector('.rg-admin-analytics__kpi-value')?.textContent.trim()", '1', 10.0);
     expect(analyticsScreen($page))->toMatchArray(['search' => '?period=30d&from='.$first->toDateString().'&to='.$last->toDateString(), 'range' => $first->format($first->year === $last->year ? 'd M' : 'd M Y').' — '.$last->format('d M Y')])
         ->and($page->script("document.querySelector('#rg-admin-analytics-period .rg-admin-period__name').textContent.trim()"))->toBe('Custom range')
@@ -229,8 +232,9 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
     $page->click('#rg-admin-analytics-period');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display !== 'none'");
     $start = $today->subDays(150);
+    $day = dateRangeDayButton($page, $panel, $start);
     traceBrowserTest('calendar step 6: click');
-    $page->click(dateRangeDayButton($page, $panel, $start));
+    $page->click($day);
     waitForScript($page, $status, 'From '.$start->format('d M Y').' · pick the end date');
     expect($page->script("document.querySelector('".dateRangeDayButton($page, $panel, $start->addDays(92))."').disabled"))->toBeFalse()
         ->and($page->script("document.querySelector('".dateRangeDayButton($page, $panel, $start->addDays(93))."').disabled"))->toBeTrue()
@@ -248,8 +252,9 @@ it('picks a custom range in the period picker’s own calendar with two clicks, 
     $page->click('#rg-admin-analytics-period');
     waitForScript($page, "getComputedStyle(document.querySelector('{$panel}')).display !== 'none'");
     waitForScript($page, $status, $taken);
+    $day = dateRangeDayButton($page, $panel, $first->addDay());
     traceBrowserTest('calendar step 9: click');
-    $page->click(dateRangeDayButton($page, $panel, $first->addDay()));
+    $page->click($day);
     waitForScript($page, $status, 'From '.$first->addDay()->format('d M Y').' · pick the end date');
     $page->script("document.querySelector('{$panel} .rg-admin-period__preset').focus()");
     traceBrowserTest('calendar step 10: keys');

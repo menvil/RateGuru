@@ -167,7 +167,7 @@
                                     aria-haspopup="true"
                                     :aria-expanded="userMenuOpen"
                                     @click="$dispatch('close-notification-menu'); userMenuOpen = ! userMenuOpen"
-                                    class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:ring-2 hover:ring-rg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg"
+                                    class="rg-tap inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:ring-2 hover:ring-rg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg"
                                 >
                                     <x-ui.avatar
                                         :src="auth()->user()->resolved_avatar_url"
@@ -465,7 +465,7 @@
                         </div>
                         <button
                             type="button"
-                            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-rgSm border border-rg-border2 bg-rg-card2 text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+                            class="rg-tap grid size-8 shrink-0 cursor-pointer place-items-center rounded-rgSm border border-rg-border2 bg-rg-card2 text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                             aria-label="{{ __('ui.nav.close_menu') }}"
                             data-testid="mobile-nav-close"
                             x-on:click="mobileNavOpen = false"

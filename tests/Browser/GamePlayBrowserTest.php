@@ -77,11 +77,14 @@ it('says Next is on its way while the next pair loads, and takes no second press
             };
         })()
     JS);
-    $page->script('document.querySelector(\'[data-testid="game-next"]\').click(); document.querySelector(\'[data-testid="game-next"]\').click()');
-
+    $page->script('document.querySelector(\'[data-testid="game-next"]\').click()');
     waitForScript($page, "document.querySelector('[data-testid=\"game-next\"]')?.getAttribute('aria-busy') === 'true' && window.__rgNextAsked === 1");
+
+    // Pressed again while the next pair is held on its way: the button takes it as nothing.
+    $page->script('document.querySelector(\'[data-testid="game-next"]\').click()');
     $page->script('window.__rgReleaseNext()');
     waitForScript($page, "document.querySelector('[data-testid=\"game-step-game\"]')?.dataset.round === '1'", true, 10.0);
+    proveNothingHappensFor($page, 1, 'the second press asking for the pair after');
 
     expect($page->script('window.__rgNextAsked'))->toBe(1);
 });
