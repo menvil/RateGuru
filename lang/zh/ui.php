@@ -240,6 +240,10 @@ return [
         'language_description' => '选择您偏好的界面语言。',
         'notifications' => '通知',
         'notifications_description' => '管理您的站内通知偏好。',
+        'sizes' => '尺码和单位',
+        'sizes_description' => '关于尺码、距离等的回答会按所选国家的习惯显示。',
+        'sizes_automatic' => '自动（:country）',
+        'sizes_automatic_unknown' => '自动',
     ],
     'actions' => [
         'save' => '保存',
@@ -263,6 +267,12 @@ return [
         'up' => '赞',
         'down' => '踩',
         'option_unavailable' => '此评分选项不适用于该组。',
+        'sizes_in' => '尺码和单位：:country',
+        'sizes_unknown' => '尺码和单位',
+        'sizes_change' => '更改',
+        'answer_reads_one' => '您的回答 ≈ :option',
+        'answer_reads_two' => '您的回答 ≈ :first 或 :second',
+        'answer_reads_range' => '您的回答 ≈ :first–:last',
         'errors' => [
             'guest_post' => '访客无法投票。',
             'guest_comment' => '访客无法为评论投票。',

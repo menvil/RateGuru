@@ -240,6 +240,10 @@ return [
         'language_description' => 'เลือกภาษาที่คุณต้องการใช้ในอินเทอร์เฟซ',
         'notifications' => 'การแจ้งเตือน',
         'notifications_description' => 'จัดการการตั้งค่าการแจ้งเตือนในแอป',
+        'sizes' => 'ขนาดและหน่วย',
+        'sizes_description' => 'คำตอบเกี่ยวกับขนาด ระยะทาง และอื่นๆ จะแสดงตามที่ใช้ในประเทศที่คุณเลือก',
+        'sizes_automatic' => 'อัตโนมัติ (:country)',
+        'sizes_automatic_unknown' => 'อัตโนมัติ',
     ],
     'actions' => [
         'save' => 'บันทึก',
@@ -263,6 +267,12 @@ return [
         'up' => 'โหวตขึ้น',
         'down' => 'โหวตลง',
         'option_unavailable' => 'ตัวเลือกการให้คะแนนนี้ไม่มีให้สำหรับกลุ่มนี้',
+        'sizes_in' => 'ขนาดและหน่วย: :country',
+        'sizes_unknown' => 'ขนาดและหน่วย',
+        'sizes_change' => 'เปลี่ยน',
+        'answer_reads_one' => 'คำตอบของคุณ ≈ :option',
+        'answer_reads_two' => 'คำตอบของคุณ ≈ :first หรือ :second',
+        'answer_reads_range' => 'คำตอบของคุณ ≈ :first–:last',
         'errors' => [
             'guest_post' => 'ผู้เยี่ยมชมไม่สามารถโหวตได้',
             'guest_comment' => 'ผู้เยี่ยมชมไม่สามารถโหวตความคิดเห็นได้',

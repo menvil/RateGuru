@@ -240,6 +240,10 @@ return [
         'language_description' => 'Alege limba preferată pentru interfață.',
         'notifications' => 'Notificări',
         'notifications_description' => 'Gestionează preferințele pentru notificările din aplicație.',
+        'sizes' => 'Mărimi și unități',
+        'sizes_description' => 'Răspunsurile despre mărimi, distanțe și altele asemenea sunt afișate așa cum se folosesc în țara aleasă.',
+        'sizes_automatic' => 'Automat (:country)',
+        'sizes_automatic_unknown' => 'Automat',
     ],
     'actions' => [
         'save' => 'Salvează',
@@ -263,6 +267,12 @@ return [
         'up' => 'Pentru',
         'down' => 'Contra',
         'option_unavailable' => 'Opțiunea de evaluare nu este disponibilă pentru acest grup.',
+        'sizes_in' => 'Mărimi și unități: :country',
+        'sizes_unknown' => 'Mărimi și unități',
+        'sizes_change' => 'Schimbă',
+        'answer_reads_one' => 'Răspunsul tău ≈ :option',
+        'answer_reads_two' => 'Răspunsul tău ≈ :first sau :second',
+        'answer_reads_range' => 'Răspunsul tău ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Vizitatorii nu pot vota.',
             'guest_comment' => 'Vizitatorii nu pot vota comentarii.',

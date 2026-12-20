@@ -240,6 +240,10 @@ return [
         'language_description' => 'Vali eelistatud liidese keel.',
         'notifications' => 'Teavitused',
         'notifications_description' => 'Halda saidisiseste teavituste eelistusi.',
+        'sizes' => 'Suurused ja ühikud',
+        'sizes_description' => 'Vastuseid suuruste, kauguste ja muu sarnase kohta näidatakse nii, nagu valitud riigis kombeks.',
+        'sizes_automatic' => 'Automaatselt (:country)',
+        'sizes_automatic_unknown' => 'Automaatselt',
     ],
     'actions' => [
         'save' => 'Salvesta',
@@ -263,6 +267,12 @@ return [
         'up' => 'Poolt',
         'down' => 'Vastu',
         'option_unavailable' => 'See hindamisvalik pole selle grupi jaoks saadaval.',
+        'sizes_in' => 'Suurused ja ühikud: :country',
+        'sizes_unknown' => 'Suurused ja ühikud',
+        'sizes_change' => 'Muuda',
+        'answer_reads_one' => 'Sinu vastus ≈ :option',
+        'answer_reads_two' => 'Sinu vastus ≈ :first või :second',
+        'answer_reads_range' => 'Sinu vastus ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Külalised ei saa hääletada.',
             'guest_comment' => 'Külalised ei saa kommentaaridele häält anda.',

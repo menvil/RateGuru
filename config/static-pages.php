@@ -136,6 +136,7 @@ Cookies are small files a site stores in your browser. This page lists every coo
 | rg_cookie_notice | Remembers that you closed the note about cookies on the home page | 1 year |
 | rg_measurement | Remembers that you turned measurement off | 1 year |
 | rg_content_mode | Which posts the feed shows you, as you chose: all, only those safe for work, or those that are not | 1 year |
+| rg_scale_country | Which country's sizes and units questions show you, when you chose one in Sizes and units | 1 year |
 
 All of them are set by this site only, and none is used to follow you on other sites.
 

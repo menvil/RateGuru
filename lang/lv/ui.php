@@ -243,6 +243,10 @@ return [
         'language_description' => 'Izvēlieties vēlamo saskarnes valodu.',
         'notifications' => 'Paziņojumi',
         'notifications_description' => 'Pārvaldiet paziņojumu iestatījumus vietnē.',
+        'sizes' => 'Izmēri un mērvienības',
+        'sizes_description' => 'Atbildes par izmēriem, attālumiem un tamlīdzīgi tiek rādītas tā, kā pieņemts izvēlētajā valstī.',
+        'sizes_automatic' => 'Automātiski (:country)',
+        'sizes_automatic_unknown' => 'Automātiski',
     ],
     'actions' => [
         'save' => 'Saglabāt',
@@ -266,6 +270,12 @@ return [
         'up' => 'Par',
         'down' => 'Pret',
         'option_unavailable' => 'Šī vērtējuma opcija šai grupai nav pieejama.',
+        'sizes_in' => 'Izmēri un mērvienības: :country',
+        'sizes_unknown' => 'Izmēri un mērvienības',
+        'sizes_change' => 'Mainīt',
+        'answer_reads_one' => 'Jūsu atbilde ≈ :option',
+        'answer_reads_two' => 'Jūsu atbilde ≈ :first vai :second',
+        'answer_reads_range' => 'Jūsu atbilde ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Viesi nevar balsot.',
             'guest_comment' => 'Viesi nevar balsot par komentāriem.',

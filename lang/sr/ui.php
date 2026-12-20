@@ -240,6 +240,10 @@ return [
         'language_description' => 'Изабери жељени језик интерфејса.',
         'notifications' => 'Обавештења',
         'notifications_description' => 'Управљај подешавањима обавештења у апликацији.',
+        'sizes' => 'Величине и јединице',
+        'sizes_description' => 'Одговори о величинама, удаљеностима и сличном приказују се како се користе у изабраној земљи.',
+        'sizes_automatic' => 'Аутоматски (:country)',
+        'sizes_automatic_unknown' => 'Аутоматски',
     ],
     'actions' => [
         'save' => 'Сачувај',
@@ -263,6 +267,12 @@ return [
         'up' => 'За',
         'down' => 'Против',
         'option_unavailable' => 'Ова опција оцењивања није доступна за ову групу.',
+        'sizes_in' => 'Величине и јединице: :country',
+        'sizes_unknown' => 'Величине и јединице',
+        'sizes_change' => 'Промени',
+        'answer_reads_one' => 'Твој одговор ≈ :option',
+        'answer_reads_two' => 'Твој одговор ≈ :first или :second',
+        'answer_reads_range' => 'Твој одговор ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Гости не могу да гласају.',
             'guest_comment' => 'Гости не могу да гласају за коментаре.',

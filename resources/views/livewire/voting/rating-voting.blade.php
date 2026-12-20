@@ -3,7 +3,9 @@
         <div data-testid="rating-voting-{{ $group->key }}-{{ $post->id }}">
             <x-voting.rating-options
                 :group="$group"
-                :options="$group->options"
+                :options="$options"
+                :reading="$reading"
+                :scale="$scale"
                 :selected-option-id="$selectedOptionId"
                 :guest="! auth()->check()"
                 :waiting="$waiting"

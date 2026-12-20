@@ -8,7 +8,10 @@ use App\Enums\FeedContentMode;
 use App\Models\Category;
 use App\Models\Follow;
 use App\Models\Post;
+use App\Models\RatingGroup;
+use App\Models\RatingOption;
 use App\Support\Database\LikePattern;
+use App\Support\Rating\RatingScaleLine;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -82,7 +85,7 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
             $query->whereHas('authorAnswers', function (Builder $answerQuery) use ($groupKey, $optionKeys) {
                 $answerQuery
                     ->whereHas('group', fn (Builder $groupQuery) => $groupQuery->where('key', $groupKey))
-                    ->whereHas('option', fn (Builder $optionQuery) => $optionQuery->whereIn('key', $optionKeys));
+                    ->whereIn('rating_option_id', $this->answersReadingAs($groupKey, $optionKeys));
             });
         }
 
@@ -308,6 +311,35 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         }
 
         return $normalized;
+    }
+
+    /**
+     * The options an author's answer may be to read as one of these options of the question: the options
+     * themselves, and those of its regional scales giving one of them at least a fifth of a vote
+     * (RatingScaleLine::READING_SHARE, docs/rating/configurable-voting.md, "Regional scales").
+     *
+     * @param  list<string>  $optionKeys
+     * @return list<int>
+     */
+    private function answersReadingAs(string $groupKey, array $optionKeys): array
+    {
+        $group = RatingGroup::query()->where('key', $groupKey)->with(['options', 'scales.options'])->first();
+
+        if ($group === null) {
+            return [];
+        }
+
+        $chosen = $group->options->whereIn('key', $optionKeys)->modelKeys();
+        $line = RatingScaleLine::forGroup($group);
+        $regional = $group->scales
+            ->flatMap(fn ($scale) => $scale->options)
+            ->filter(fn (RatingOption $option): bool => collect($line->shares((int) $option->id, $chosen))
+                ->contains(fn (float $share): bool => $share >= RatingScaleLine::READING_SHARE - RatingScaleLine::SHARE_TOLERANCE))
+            ->map(fn (RatingOption $option): int => (int) $option->id)
+            ->values()
+            ->all();
+
+        return array_map(intval(...), [...$chosen, ...$regional]);
     }
 
     private function normalizePerPage(?int $perPage): int

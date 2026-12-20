@@ -240,6 +240,10 @@ return [
         'language_description' => 'Chọn ngôn ngữ giao diện bạn muốn dùng.',
         'notifications' => 'Thông báo',
         'notifications_description' => 'Quản lý tùy chọn thông báo trong ứng dụng.',
+        'sizes' => 'Kích cỡ và đơn vị',
+        'sizes_description' => 'Câu trả lời về kích cỡ, khoảng cách và những thứ tương tự được hiển thị theo cách dùng ở quốc gia bạn chọn.',
+        'sizes_automatic' => 'Tự động (:country)',
+        'sizes_automatic_unknown' => 'Tự động',
     ],
     'actions' => [
         'save' => 'Lưu',
@@ -263,6 +267,12 @@ return [
         'up' => 'Tán thành',
         'down' => 'Phản đối',
         'option_unavailable' => 'Tùy chọn đánh giá này không khả dụng cho nhóm này.',
+        'sizes_in' => 'Kích cỡ và đơn vị: :country',
+        'sizes_unknown' => 'Kích cỡ và đơn vị',
+        'sizes_change' => 'Đổi',
+        'answer_reads_one' => 'Câu trả lời của bạn ≈ :option',
+        'answer_reads_two' => 'Câu trả lời của bạn ≈ :first hoặc :second',
+        'answer_reads_range' => 'Câu trả lời của bạn ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Khách không thể bình chọn.',
             'guest_comment' => 'Khách không thể bình chọn cho bình luận.',

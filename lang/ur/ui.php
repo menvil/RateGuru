@@ -248,6 +248,10 @@ return [
         'language_description' => 'انٹرفیس کے لیے اپنی پسندیدہ زبان منتخب کریں۔',
         'notifications' => 'اطلاعات',
         'notifications_description' => 'ایپ میں اطلاعات کی اپنی ترجیحات کا انتظام کریں۔',
+        'sizes' => 'سائز اور اکائیاں',
+        'sizes_description' => 'سائز، فاصلے اور اس طرح کے جوابات اسی طرح دکھائے جاتے ہیں جیسے آپ کے منتخب ملک میں رائج ہیں۔',
+        'sizes_automatic' => 'خودکار (:country)',
+        'sizes_automatic_unknown' => 'خودکار',
     ],
     'actions' => [
         'save' => 'محفوظ کریں',
@@ -271,6 +275,12 @@ return [
         'up' => 'مثبت',
         'down' => 'منفی',
         'option_unavailable' => 'ریٹنگ کا یہ آپشن اس گروپ کے لیے دستیاب نہیں ہے۔',
+        'sizes_in' => 'سائز اور اکائیاں: :country',
+        'sizes_unknown' => 'سائز اور اکائیاں',
+        'sizes_change' => 'تبدیل کریں',
+        'answer_reads_one' => 'آپ کا جواب ≈ :option',
+        'answer_reads_two' => 'آپ کا جواب ≈ :first یا :second',
+        'answer_reads_range' => 'آپ کا جواب ≈ :first–:last',
         'errors' => [
             'guest_post' => 'مہمان ووٹ نہیں دے سکتے۔',
             'guest_comment' => 'مہمان تبصروں پر ووٹ نہیں دے سکتے۔',

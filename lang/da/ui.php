@@ -240,6 +240,10 @@ return [
         'language_description' => 'Vælg dit foretrukne sprog til brugerfladen.',
         'notifications' => 'Notifikationer',
         'notifications_description' => 'Administrer dine indstillinger for notifikationer i appen.',
+        'sizes' => 'Størrelser og enheder',
+        'sizes_description' => 'Svar om størrelser, afstande og lignende vises, som de bruges i det land, du vælger.',
+        'sizes_automatic' => 'Automatisk (:country)',
+        'sizes_automatic_unknown' => 'Automatisk',
     ],
     'actions' => [
         'save' => 'Gem',
@@ -263,6 +267,12 @@ return [
         'up' => 'Op',
         'down' => 'Ned',
         'option_unavailable' => 'Bedømmelsesmuligheden er ikke tilgængelig for denne gruppe.',
+        'sizes_in' => 'Størrelser og enheder: :country',
+        'sizes_unknown' => 'Størrelser og enheder',
+        'sizes_change' => 'Skift',
+        'answer_reads_one' => 'Dit svar ≈ :option',
+        'answer_reads_two' => 'Dit svar ≈ :first eller :second',
+        'answer_reads_range' => 'Dit svar ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Gæster kan ikke stemme.',
             'guest_comment' => 'Gæster kan ikke stemme på kommentarer.',

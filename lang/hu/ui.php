@@ -240,6 +240,10 @@ return [
         'language_description' => 'Válaszd ki, milyen nyelven szeretnéd használni a felületet.',
         'notifications' => 'Értesítések',
         'notifications_description' => 'Kezeld az alkalmazáson belüli értesítési beállításaidat.',
+        'sizes' => 'Méretek és mértékegységek',
+        'sizes_description' => 'A méretekről, távolságokról és hasonlókról szóló válaszok úgy jelennek meg, ahogy a választott országban szokás.',
+        'sizes_automatic' => 'Automatikusan (:country)',
+        'sizes_automatic_unknown' => 'Automatikusan',
     ],
     'actions' => [
         'save' => 'Mentés',
@@ -263,6 +267,12 @@ return [
         'up' => 'Fel',
         'down' => 'Le',
         'option_unavailable' => 'Ez az értékelési lehetőség nem érhető el ebben a csoportban.',
+        'sizes_in' => 'Méretek és mértékegységek: :country',
+        'sizes_unknown' => 'Méretek és mértékegységek',
+        'sizes_change' => 'Módosítás',
+        'answer_reads_one' => 'A válaszod ≈ :option',
+        'answer_reads_two' => 'A válaszod ≈ :first vagy :second',
+        'answer_reads_range' => 'A válaszod ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Vendégek nem szavazhatnak.',
             'guest_comment' => 'Vendégek nem szavazhatnak hozzászólásokra.',

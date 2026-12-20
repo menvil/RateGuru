@@ -31,6 +31,7 @@ use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\ViewerRatingScales;
 use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -608,12 +609,16 @@ final class UploadPostForm extends Component
      */
     private function authorAnswerChoices(Collection $ratingGroups): array
     {
+        // The author answers in the scale they see, as any visitor votes in it (docs/rating/configurable-voting.md,
+        // "Regional scales").
+        $scales = app(ViewerRatingScales::class);
+
         return [
             '',
-            ...array_map(
-                fn (int $optionId): string => (string) $optionId,
-                app(RatingConfigurationManager::class)->allActiveOptionIds($ratingGroups),
-            ),
+            ...$ratingGroups->flatMap(fn (RatingGroup $group) => $scales->buttonsOf($group, auth()->user())->modelKeys())
+                ->map(fn (mixed $optionId): string => (string) $optionId)
+                ->values()
+                ->all(),
         ];
     }
 

@@ -63,6 +63,7 @@ use App\Support\Observability\DomainLogger;
 use App\Support\Push\LinkPushSubscriptionsOnSignIn;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\SyncScaleCountryOnSignIn;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\OpenAiStudioPostWriter;
 use App\Support\StudioAi\OpenAiStudioSampleReader;
@@ -216,6 +217,7 @@ class AppServiceProvider extends ServiceProvider
         // (docs/architecture/engagement.md, "Guests"), dated on the days of the place recorded above.
         Event::listen([Registered::class, Login::class], ClaimGuestEngagementFactsOnSignIn::class);
         Event::listen([Registered::class, Login::class], SyncContentModeOnSignIn::class);
+        Event::listen([Registered::class, Login::class], SyncScaleCountryOnSignIn::class);
         // A browser's push subscriptions follow who is signed in on it (docs/architecture/push.md).
         Event::listen([Registered::class, Login::class, Logout::class], LinkPushSubscriptionsOnSignIn::class);
         // A moment of a play becomes its visit's mark, conversion and

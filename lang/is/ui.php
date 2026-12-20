@@ -240,6 +240,10 @@ return [
         'language_description' => 'Veldu tungumálið sem þú vilt nota í viðmótinu.',
         'notifications' => 'Tilkynningar',
         'notifications_description' => 'Stjórnaðu stillingum fyrir tilkynningar á vefnum.',
+        'sizes' => 'Stærðir og einingar',
+        'sizes_description' => 'Svör um stærðir, fjarlægðir og þess háttar eru sýnd eins og þau eru notuð í landinu sem þú velur.',
+        'sizes_automatic' => 'Sjálfvirkt (:country)',
+        'sizes_automatic_unknown' => 'Sjálfvirkt',
     ],
     'actions' => [
         'save' => 'Vista',
@@ -263,6 +267,12 @@ return [
         'up' => 'Upp',
         'down' => 'Niður',
         'option_unavailable' => 'Þessi einkunnavalkostur er ekki í boði fyrir þennan hóp.',
+        'sizes_in' => 'Stærðir og einingar: :country',
+        'sizes_unknown' => 'Stærðir og einingar',
+        'sizes_change' => 'Breyta',
+        'answer_reads_one' => 'Svarið þitt ≈ :option',
+        'answer_reads_two' => 'Svarið þitt ≈ :first eða :second',
+        'answer_reads_range' => 'Svarið þitt ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Gestir geta ekki kosið.',
             'guest_comment' => 'Gestir geta ekki kosið um athugasemdir.',

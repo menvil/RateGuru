@@ -240,6 +240,10 @@ return [
         'language_description' => 'Kies de taal waarin je de interface wilt gebruiken.',
         'notifications' => 'Notificaties',
         'notifications_description' => 'Beheer je voorkeuren voor in-app-notificaties.',
+        'sizes' => 'Maten en eenheden',
+        'sizes_description' => 'Antwoorden over maten, afstanden en dergelijke worden getoond zoals ze in het gekozen land gebruikelijk zijn.',
+        'sizes_automatic' => 'Automatisch (:country)',
+        'sizes_automatic_unknown' => 'Automatisch',
     ],
     'actions' => [
         'save' => 'Opslaan',
@@ -263,6 +267,12 @@ return [
         'up' => 'Omhoog',
         'down' => 'Omlaag',
         'option_unavailable' => 'Deze beoordelingsoptie is niet beschikbaar voor deze groep.',
+        'sizes_in' => 'Maten en eenheden: :country',
+        'sizes_unknown' => 'Maten en eenheden',
+        'sizes_change' => 'Wijzigen',
+        'answer_reads_one' => 'Je antwoord ≈ :option',
+        'answer_reads_two' => 'Je antwoord ≈ :first of :second',
+        'answer_reads_range' => 'Je antwoord ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Gasten kunnen niet stemmen.',
             'guest_comment' => 'Gasten kunnen niet op reacties stemmen.',

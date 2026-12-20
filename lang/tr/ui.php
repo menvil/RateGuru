@@ -240,6 +240,10 @@ return [
         'language_description' => 'Tercih ettiğiniz arayüz dilini seçin.',
         'notifications' => 'Bildirimler',
         'notifications_description' => 'Uygulama içi bildirim tercihlerinizi yönetin.',
+        'sizes' => 'Bedenler ve birimler',
+        'sizes_description' => 'Beden, mesafe ve benzeri konulardaki yanıtlar, seçtiğiniz ülkede kullanıldığı gibi gösterilir.',
+        'sizes_automatic' => 'Otomatik (:country)',
+        'sizes_automatic_unknown' => 'Otomatik',
     ],
     'actions' => [
         'save' => 'Kaydet',
@@ -263,6 +267,12 @@ return [
         'up' => 'Artı',
         'down' => 'Eksi',
         'option_unavailable' => 'Bu değerlendirme seçeneği bu grup için kullanılamıyor.',
+        'sizes_in' => 'Bedenler ve birimler: :country',
+        'sizes_unknown' => 'Bedenler ve birimler',
+        'sizes_change' => 'Değiştir',
+        'answer_reads_one' => 'Yanıtınız ≈ :option',
+        'answer_reads_two' => 'Yanıtınız ≈ :first veya :second',
+        'answer_reads_range' => 'Yanıtınız ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Ziyaretçiler oy veremez.',
             'guest_comment' => 'Ziyaretçiler yorumlara oy veremez.',

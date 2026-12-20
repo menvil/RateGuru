@@ -244,6 +244,10 @@ return [
         'language_description' => 'Выберите предпочтительный язык интерфейса.',
         'notifications' => 'Уведомления',
         'notifications_description' => 'Управление настройками уведомлений в приложении.',
+        'sizes' => 'Размеры и единицы',
+        'sizes_description' => 'Ответы о размерах, расстояниях и тому подобном показываются так, как принято в выбранной стране.',
+        'sizes_automatic' => 'Автоматически (:country)',
+        'sizes_automatic_unknown' => 'Автоматически',
     ],
     'actions' => [
         'save' => 'Сохранить',
@@ -267,6 +271,12 @@ return [
         'up' => 'За',
         'down' => 'Против',
         'option_unavailable' => 'Этот вариант оценки недоступен для этой группы.',
+        'sizes_in' => 'Размеры и единицы: :country',
+        'sizes_unknown' => 'Размеры и единицы',
+        'sizes_change' => 'Изменить',
+        'answer_reads_one' => 'Ваш ответ ≈ :option',
+        'answer_reads_two' => 'Ваш ответ ≈ :first или :second',
+        'answer_reads_range' => 'Ваш ответ ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Гости не могут голосовать.',
             'guest_comment' => 'Гости не могут голосовать за комментарии.',

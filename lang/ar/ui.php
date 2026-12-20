@@ -250,6 +250,10 @@ return [
         'language_description' => 'اختر لغة الواجهة المفضلة لديك.',
         'notifications' => 'الإشعارات',
         'notifications_description' => 'إدارة تفضيلات الإشعارات داخل الموقع.',
+        'sizes' => 'المقاسات والوحدات',
+        'sizes_description' => 'تُعرض الإجابات عن المقاسات والمسافات وما شابهها كما تُستخدم في البلد الذي تختاره.',
+        'sizes_automatic' => 'تلقائيًا (:country)',
+        'sizes_automatic_unknown' => 'تلقائيًا',
     ],
     'actions' => [
         'save' => 'حفظ',
@@ -273,6 +277,12 @@ return [
         'up' => 'إيجابي',
         'down' => 'سلبي',
         'option_unavailable' => 'خيار التقييم غير متاح لهذه المجموعة.',
+        'sizes_in' => 'المقاسات والوحدات: :country',
+        'sizes_unknown' => 'المقاسات والوحدات',
+        'sizes_change' => 'تغيير',
+        'answer_reads_one' => 'إجابتك ≈ :option',
+        'answer_reads_two' => 'إجابتك ≈ :first أو :second',
+        'answer_reads_range' => 'إجابتك ≈ :first–:last',
         'errors' => [
             'guest_post' => 'لا يمكن للزوار التصويت.',
             'guest_comment' => 'لا يمكن للزوار التصويت على التعليقات.',

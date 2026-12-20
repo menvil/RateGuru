@@ -240,6 +240,10 @@ return [
         'language_description' => 'Velg hvilket språk du vil bruke i grensesnittet.',
         'notifications' => 'Varsler',
         'notifications_description' => 'Administrer innstillingene for varsler i appen.',
+        'sizes' => 'Størrelser og enheter',
+        'sizes_description' => 'Svar om størrelser, avstander og lignende vises slik de brukes i landet du velger.',
+        'sizes_automatic' => 'Automatisk (:country)',
+        'sizes_automatic_unknown' => 'Automatisk',
     ],
     'actions' => [
         'save' => 'Lagre',
@@ -263,6 +267,12 @@ return [
         'up' => 'Opp',
         'down' => 'Ned',
         'option_unavailable' => 'Vurderingsalternativet er ikke tilgjengelig for denne gruppen.',
+        'sizes_in' => 'Størrelser og enheter: :country',
+        'sizes_unknown' => 'Størrelser og enheter',
+        'sizes_change' => 'Endre',
+        'answer_reads_one' => 'Svaret ditt ≈ :option',
+        'answer_reads_two' => 'Svaret ditt ≈ :first eller :second',
+        'answer_reads_range' => 'Svaret ditt ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Gjester kan ikke stemme.',
             'guest_comment' => 'Gjester kan ikke stemme på kommentarer.',

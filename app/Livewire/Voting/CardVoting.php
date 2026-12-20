@@ -115,6 +115,9 @@ final class CardVoting extends Component
             'waiting' => $state['waiting'] ?? false,
             'canVote' => $post !== null && app(PostCardViewerState::class)->mayVote($post, $user),
             'distribution' => $state['distribution'] ?? [],
+            'options' => $state['options'] ?? null,
+            'reading' => $state['reading'] ?? [],
+            'scale' => $state['scale'] ?? null,
             'error' => $error,
         ])->render();
     }
