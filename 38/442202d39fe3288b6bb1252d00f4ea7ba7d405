@@ -1,0 +1,9 @@
+tests/Pest.php
+  ai_agent 13950-13952
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "38442202d39fe3288b6bb1252d00f4ea7ba7d405",
+  "prompts": {}
+}

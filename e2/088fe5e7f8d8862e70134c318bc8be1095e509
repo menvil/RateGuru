@@ -1,0 +1,32 @@
+resources/css/app.css
+  s_4b9dc6ab6b25d3::t_f4796132de668a 239-248
+resources/views/livewire/posts/save-post-button.blade.php
+  s_4b9dc6ab6b25d3::t_f4796132de668a 8
+docs/saved-posts/saved-posts.md
+  s_4b9dc6ab6b25d3::t_f4796132de668a 57
+tests/Browser/PhoneTapTargetsBrowserTest.php
+  s_4b9dc6ab6b25d3::t_15283b6a265df5 107-108
+  s_4b9dc6ab6b25d3::t_dc589dd1bc5408 74-76
+  s_4b9dc6ab6b25d3::t_24fc9f5d9299be 32-42,46
+  s_4b9dc6ab6b25d3::t_f4796132de668a 5,65-68,73,77-80,90,95-100
+docs/design/design-contract.md
+  s_4b9dc6ab6b25d3::t_f4796132de668a 43-45
+resources/views/components/voting/rating-options.blade.php
+  s_4b9dc6ab6b25d3::t_f4796132de668a 32
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e2088fe5e7f8d8862e70134c318bc8be1095e509",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

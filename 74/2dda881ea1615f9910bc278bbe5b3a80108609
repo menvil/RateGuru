@@ -1,0 +1,11 @@
+resources/js/card-voting.js
+  s_4b9dc6ab6b25d3::t_0c69fc24f3b8ea 8,10-17,26-31,36-99,107,114-135,144,147,151-154,165,168,173-174,178-187
+resources/views/livewire/voting/partials/card-question.blade.php
+  s_4b9dc6ab6b25d3::t_17010a4d14dcec 4-5,7-15,23,27
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "742dda881ea1615f9910bc278bbe5b3a80108609",
+  "prompts": {}
+}

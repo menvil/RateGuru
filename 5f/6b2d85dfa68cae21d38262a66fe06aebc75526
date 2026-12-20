@@ -1,0 +1,24 @@
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_c74df20a9d7f23 12825-12834
+infrastructure/scripts/install-bootstrap-services
+  s_4b9dc6ab6b25d3::t_6f9d83b446ac29 399-400,2029-2050,2898-2899,3303-3308
+  s_4b9dc6ab6b25d3::t_7a569ddca0b891 2897,2900-2917
+tests/Feature/Architecture/InstallBootstrapServicesTest.php
+  s_4b9dc6ab6b25d3::t_6802643b4066aa 3079-3103
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "5f6b2d85dfa68cae21d38262a66fe06aebc75526",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

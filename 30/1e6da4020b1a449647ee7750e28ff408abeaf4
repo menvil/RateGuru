@@ -1,0 +1,22 @@
+app/Support/Studio/StudioVoteValidationRules.php
+  s_4b9dc6ab6b25d3::t_148421b6cd99ff 234-237,240,255,257
+tests/Feature/Support/Studio/StudioVoteValidationRulesTest.php
+  s_4b9dc6ab6b25d3::t_2974690569a98b 296-299
+  s_4b9dc6ab6b25d3::t_a3586b5c999854 15,285-295,300-303
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "301e6da4020b1a449647ee7750e28ff408abeaf4",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

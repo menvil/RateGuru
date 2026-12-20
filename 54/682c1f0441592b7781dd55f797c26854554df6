@@ -1,0 +1,55 @@
+routes/web.php
+  s_4b9dc6ab6b25d3::t_cf2472e924ba58 41,44-50,96-98,100-133,135,138,170-188,217-224,238-239,241,243-245
+bootstrap/app.php
+  s_4b9dc6ab6b25d3::t_d9ba961500ff3a 9,52-54
+tests/Feature/I18n/LanguageEditionsTest.php
+  s_4b9dc6ab6b25d3::t_2a9efba67a09ca 63,81
+  s_4b9dc6ab6b25d3::t_a96efe626c3368 322-328
+  s_4b9dc6ab6b25d3::t_8c89651c86bceb 8
+  s_4b9dc6ab6b25d3::t_e00fc5653dcb51 1-7,9-62,64-80,82-212,234-272,278-321,329-374
+  s_4b9dc6ab6b25d3::t_e0e6c1714a58cf 213-233
+  s_4b9dc6ab6b25d3::t_63ddb040ff1cda 273-277
+app/Support/Locale/LanguagePrefix.php
+  s_4b9dc6ab6b25d3::t_523de3d8a12be3 1-237
+app/Support/Settings/ProjectSettingsManager.php
+  s_4b9dc6ab6b25d3::t_5d198229b19aef 73-76
+app/Filament/Pages/ProjectSettingsPage.php
+  s_4b9dc6ab6b25d3::t_5d198229b19aef 120
+app/Http/Middleware/SetLocale.php
+  s_4b9dc6ab6b25d3::t_d9ba961500ff3a 6,20-27,46,71-72
+  s_4b9dc6ab6b25d3::t_45daf68b02c555 28-29
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_013a42f019be1e 180
+  s_4b9dc6ab6b25d3::t_e81313bdd973b2 16545-16552
+app/Providers/LanguagePrefixServiceProvider.php
+  s_4b9dc6ab6b25d3::t_e7e6328308c996 1-17,20-45
+app/Livewire/Hooks/SupportLanguagePrefix.php
+  s_4b9dc6ab6b25d3::t_6b513a0fce0fd6 1-38
+app/Http/Controllers/Locale/ChangeLocaleController.php
+  s_4b9dc6ab6b25d3::t_d9ba961500ff3a 8,16,20-23,28
+lang/en/admin.php
+  s_4b9dc6ab6b25d3::t_5d198229b19aef 54
+app/Http/Middleware/ReadLanguagePrefix.php
+  s_4b9dc6ab6b25d3::t_e2cbc02600d974 1-37,41-79,81-89,91-103,105,108,111-114,116,118-121
+  s_4b9dc6ab6b25d3::t_e25a9f17bb3f4c 38-40,80,90,104,106-107,109-110,115,117
+routes/auth.php
+  s_4b9dc6ab6b25d3::t_d540186829478b 16,19-63,91-92,104-106,108-127,129-131
+bootstrap/providers.php
+  s_4b9dc6ab6b25d3::t_d9ba961500ff3a 5,13
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "54682c1f0441592b7781dd55f797c26854554df6",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

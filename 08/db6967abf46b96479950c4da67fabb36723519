@@ -1,0 +1,28 @@
+app/Http/Middleware/CaptureTrafficArrival.php
+  s_4b9dc6ab6b25d3::t_e94b6a39f15001 15,87-91,218-219
+app/Services/Traffic/RequestSignals.php
+  s_4b9dc6ab6b25d3::t_e94b6a39f15001 5,64-65
+tests/Feature/Traffic/CaptureTrafficArrivalTest.php
+  s_4b9dc6ab6b25d3::t_736be876701212 5,27
+  s_4b9dc6ab6b25d3::t_1265fa329d1214 620-645
+app/Support/Traffic/Attribution/SignupPlace.php
+  s_4b9dc6ab6b25d3::t_e94b6a39f15001 6,27-28
+app/Http/Middleware/ReadLanguagePrefix.php
+  s_4b9dc6ab6b25d3::t_e94b6a39f15001 86-96
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "08db6967abf46b96479950c4da67fabb36723519",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

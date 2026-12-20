@@ -1,0 +1,23 @@
+routes/console.php
+  s_4b9dc6ab6b25d3::t_5b6b042ccce93b 12-28,242-254
+tests/Feature/Console/StudioDispatchDueCommandTest.php
+  s_4b9dc6ab6b25d3::t_67ce5f7367435d 27-35
+tests/Feature/Console/RecalculateHotScoresCommandTest.php
+  s_4b9dc6ab6b25d3::t_67ce5f7367435d 113-121
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "71cc7eef2efe842d21b559d4d9645baf1872a9d0",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,20 @@
+tests/Feature/ViewComponents/AvatarComponentTest.php
+  s_4b9dc6ab6b25d3::t_45022367b1f722 64
+  s_4b9dc6ab6b25d3::t_2f36253a2039ad 54-63,65-74
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "35f536cef9d90769c71abfb062e304cf2c2aa2cc",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

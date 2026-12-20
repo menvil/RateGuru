@@ -1,0 +1,25 @@
+app/Http/Controllers/Seo/SitemapController.php
+  s_4b9dc6ab6b25d3::t_e8328f70f195e4 7,22-26,37,62-69,134-139,141-143,156-163,167,175,182-183,189,191
+tests/Feature/Seo/LanguageEditionsInSearchTest.php
+  s_4b9dc6ab6b25d3::t_4c87c59cd170f2 200-263
+routes/manifest.php
+  s_4b9dc6ab6b25d3::t_e8328f70f195e4 23,26
+app/Queries/Seo/SitemapQuery.php
+  s_4b9dc6ab6b25d3::t_e8328f70f195e4 49,68-73,82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f56041b0b5d7a1749177d1504b2bad2fc9991408",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

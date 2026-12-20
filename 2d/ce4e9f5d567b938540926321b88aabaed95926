@@ -1,0 +1,29 @@
+tests/Feature/Livewire/CardVotingTest.php
+  s_4b9dc6ab6b25d3::t_b364d894c9efc5 286,291-292
+resources/js/card-voting.js
+  s_4b9dc6ab6b25d3::t_b364d894c9efc5 10-12
+docs/architecture/performance.md
+  s_4b9dc6ab6b25d3::t_b364d894c9efc5 124-130,148-149
+tests/Browser/GuestVotesBrowserTest.php
+  s_4b9dc6ab6b25d3::t_f549e32c95bed2 71-73,77-79,84-86,88-97
+  s_4b9dc6ab6b25d3::t_06ad709a5f2932 80-83,87
+  s_4b9dc6ab6b25d3::t_80478223f79389 5-7,74-76
+app/Livewire/Voting/CardVoting.php
+  s_4b9dc6ab6b25d3::t_b364d894c9efc5 27-31
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2dce4e9f5d567b938540926321b88aabaed95926",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

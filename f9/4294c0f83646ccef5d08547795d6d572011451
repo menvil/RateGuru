@@ -1,0 +1,41 @@
+tests/Feature/ViewComponents/ModalComponentTest.php
+  s_4b9dc6ab6b25d3::t_4774658644d36f 120,122
+tests/Feature/Views/PageStructureTest.php
+  s_4b9dc6ab6b25d3::t_28bd038fa23ae9 1-2,4-8,10-72,74-86,88,90-91,94,99
+  s_4b9dc6ab6b25d3::t_3814f915cf83d1 3,9,73,87,89,92-93,95-98
+resources/views/livewire/posts/post-show.blade.php
+  s_4b9dc6ab6b25d3::t_513c275518f456 53-54,306
+tests/Feature/ViewComponents/PostCardComponentTest.php
+  s_4b9dc6ab6b25d3::t_6c29aa18dba5b8 203-205,208-209,211
+tests/Browser/PostDrawerBrowserTest.php
+  s_4b9dc6ab6b25d3::t_d841e62ff7fb87 451
+  s_4b9dc6ab6b25d3::t_4aa7b0a22698f9 136
+  s_4b9dc6ab6b25d3::t_e6984165529cfa 29,53-54,57-60,106,116,126,135,148-149,229,258
+resources/views/components/feed/post-card.blade.php
+  s_4b9dc6ab6b25d3::t_f9e2470e5063d7 238,258,271
+  s_4b9dc6ab6b25d3::t_cc573e86038b18 19-24,26-28,77-83,85-88
+  s_4b9dc6ab6b25d3::t_095d3ed70e270a 84
+resources/views/components/ui/modal.blade.php
+  s_4b9dc6ab6b25d3::t_f9e2470e5063d7 19-21,34-38,40,42-46
+  s_4b9dc6ab6b25d3::t_1f42a9207fc6a3 39,41
+resources/views/livewire/feed/feed-page.blade.php
+  s_4b9dc6ab6b25d3::t_15d7f26365704b 71-73
+resources/views/livewire/account/guru-journey-page.blade.php
+  s_4b9dc6ab6b25d3::t_5e051b8a39d47b 194
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f94294c0f83646ccef5d08547795d6d572011451",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

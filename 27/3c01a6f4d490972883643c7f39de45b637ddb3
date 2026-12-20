@@ -1,0 +1,9 @@
+tests/Feature/Console/BackfillLanguagesCommandTest.php
+  ai_agent 32-33,35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "273c01a6f4d490972883643c7f39de45b637ddb3",
+  "prompts": {}
+}

@@ -1,0 +1,31 @@
+resources/js/app.js
+  s_4b9dc6ab6b25d3::t_cfb072224dc0f7 1
+docs/profile/profile-2.md
+  s_4b9dc6ab6b25d3::t_e5fa4c7c734a1b 38
+tests/Feature/Models/UserResolvedDisplayNameTest.php
+  s_4b9dc6ab6b25d3::t_e5fa4c7c734a1b 1-21
+docs/profile/profile-privacy-rules.md
+  s_4b9dc6ab6b25d3::t_e5fa4c7c734a1b 117
+package.json
+  s_4b9dc6ab6b25d3::t_cfb072224dc0f7 21
+tests/Feature/Domain/PostStaleWriteProtectionTest.php
+  s_4b9dc6ab6b25d3::t_a83638c41e88c3 6,199-200,205,212-213,218
+docs/architecture/traffic.md
+  s_4b9dc6ab6b25d3::t_e5fa4c7c734a1b 640-641
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "f5cdc52b8c97787905bc237e0a9ab295435f0a11",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

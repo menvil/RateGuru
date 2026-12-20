@@ -1,0 +1,37 @@
+app/Support/Urls/PostUrl.php
+  s_4b9dc6ab6b25d3::t_4e0f9a7320d67d 7,14-19,23-32
+app/Support/Seo/Canonical.php
+  s_4b9dc6ab6b25d3::t_14998eff5aa903 6,16-21,26-35,45-71
+tests/Feature/Seo/LanguageEditionsInSearchTest.php
+  ai_agent 6,123
+  s_4b9dc6ab6b25d3::t_92383c4b5ef40c 3,5,30-52,117-122,124-198
+resources/views/components/share/post-share-panel.blade.php
+  s_4b9dc6ab6b25d3::t_4e0f9a7320d67d 7
+resources/views/layouts/partials/share-meta.blade.php
+  s_4b9dc6ab6b25d3::t_5e1e6eea4d5557 5-9,13-14,18-20,27
+  s_4b9dc6ab6b25d3::t_48ee29656711b3 35
+app/Support/Sharing/PostShareMetadata.php
+  s_4b9dc6ab6b25d3::t_4e0f9a7320d67d 27
+app/Support/Urls/SiteUrl.php
+  s_4b9dc6ab6b25d3::t_4e0f9a7320d67d 11-12,17,19
+resources/views/livewire/posts/post-show.blade.php
+  s_4b9dc6ab6b25d3::t_4e0f9a7320d67d 17-18
+app/Support/Locale/LanguagePrefix.php
+  s_4b9dc6ab6b25d3::t_4e0f9a7320d67d 131-146
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3143a11b081d91aa17f8f30395724d67363c2067",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

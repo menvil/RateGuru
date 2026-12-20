@@ -1,0 +1,25 @@
+tests/Feature/Media/UnknownVariantNameTest.php
+  s_4b9dc6ab6b25d3::t_349552b9a0663d 1-70,74-108
+app/Console/Commands/MediaBackfillVariantsCommand.php
+  s_4b9dc6ab6b25d3::t_26f6c446632a57 8,35,53-54,58-67,78-79,83,93,95-99,101-102,104-107,124,130-132,134,136-147
+app/Models/MediaVariant.php
+  s_4b9dc6ab6b25d3::t_198eb489128e45 6,10,16,36-76
+app/Services/Media/AvifEncoding.php
+  s_4b9dc6ab6b25d3::t_27ffd7215229ea 5-7,10-15,20,22-25,29-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0866696f8fef5ee2f5c4aae7c798ab45c858b25a",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,25 @@
+tests/Feature/Filament/StudioVoteEditorsRefusalTest.php
+  s_4b9dc6ab6b25d3::t_819bbde353d564 34-35
+  s_4b9dc6ab6b25d3::t_7c577d8d262d6c 1-33,36-94
+app/Livewire/Admin/StudioPlanDiscussionVotesEditor.php
+  s_4b9dc6ab6b25d3::t_bc49f7d5aa5254 1886,1907
+  s_4b9dc6ab6b25d3::t_ced695781531a3 21,703,1896,1917
+app/Support/Studio/StudioVoteValidationRules.php
+  s_4b9dc6ab6b25d3::t_e4c013c3fd55d0 59-60
+  s_4b9dc6ab6b25d3::t_c4fc47bd70f00b 226-245
+app/Livewire/Admin/StudioPlanPostVotesEditor.php
+  s_4b9dc6ab6b25d3::t_bc49f7d5aa5254 1637,1658
+  s_4b9dc6ab6b25d3::t_ced695781531a3 23,808,1647,1668
+app/Support/Studio/StudioPlanRefusal.php
+  s_4b9dc6ab6b25d3::t_ee84075f0bb8fa 1-44
+app/Actions/Studio/SaveStudioVotesAction.php
+  s_4b9dc6ab6b25d3::t_411aea6e7b492d 16,109
+app/Actions/Studio/SaveStudioDiscussionTreeAction.php
+  s_4b9dc6ab6b25d3::t_411aea6e7b492d 16,112
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0e289eb612295c4bd09676d08671ebb27f5c225c",
+  "prompts": {}
+}
