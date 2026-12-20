@@ -14,8 +14,11 @@ use App\Support\Translations\SiteTextCatalog;
 use App\Support\Urls\PostUrl;
 use App\Support\Urls\SiteUrl;
 use Carbon\CarbonImmutable;
+use Illuminate\Cache\Events\CacheMissed;
+use Illuminate\Cache\Events\KeyWritten;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
 
 /**
@@ -481,6 +484,23 @@ it('keeps an edition\'s files through a gap in its translations, and takes them 
     expect(sitemapLocations($this->get('/sitemap.xml')->getContent()))->not->toContain(url("/sitemaps/pages-{$this->edition}.xml"));
     $this->get("/sitemaps/pages-{$this->edition}.xml")->assertNotFound();
 });
+it('finds no sitemap file of an edition not in search, keeping nothing of it, the switch off or the code unknown', function (Closure $setUp, string $file) {
+    $setUp($this);
+    $file = str_replace(['{edition}', '{untranslated}'], [$this->edition, $this->untranslated], $file);
+    Event::fake([CacheMissed::class, KeyWritten::class]);
+
+    $this->get("/sitemaps/{$file}.xml")->assertNotFound();
+
+    Event::assertNotDispatched(CacheMissed::class, fn (CacheMissed $event): bool => str_starts_with($event->key, 'seo:sitemap'));
+    Event::assertNotDispatched(KeyWritten::class, fn (KeyWritten $event): bool => str_starts_with($event->key, 'seo:sitemap'));
+})->with([
+    'editions off' => [fn ($test) => allowLanguageEditions(false), 'pages-{edition}'],
+    'editions off, a profiles file' => [fn ($test) => allowLanguageEditions(false), 'profiles-{edition}-1'],
+    'an edition not in search' => [fn ($test) => null, 'pages-{untranslated}'],
+    'a code that is no language' => [fn ($test) => null, 'pages-zz'],
+    'a code that is no language, a profiles file' => [fn ($test) => null, 'profiles-zz-1'],
+]);
+
 it('lists the sitemap as before while the switch is off', function () {
     $post = Post::factory()->published()->create(['language' => $this->edition]);
     allowLanguageEditions(false);

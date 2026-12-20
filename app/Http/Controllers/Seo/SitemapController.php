@@ -86,6 +86,10 @@ final class SitemapController extends Controller
 
     public function file(string $file): Response
     {
+        // An edition's file, of an edition not in search — editions off, a code that is no language — is found
+        // missing before anything is kept of it: neither a lock nor an hour's empty entry for each name asked.
+        abort_if(preg_match('/^(?:pages|profiles)-([a-z]{2,3})(?:-|$)/', $file, $edition) === 1 && ! $this->editions->passes($edition[1]), 404);
+
         // A file that does not exist is kept as such for the hour too (''), so asking for it again — a crawler, or
         // anyone — builds nothing, until the index lists it.
         $xml = $this->remembered($this->cacheKey($file), fn (): string => $this->build($file) ?? '');
