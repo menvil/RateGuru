@@ -396,6 +396,8 @@ restart_postgresql_allowed() {
 
 # The hint every pending-restart report ends with: the one way to apply it.
 POSTGRESQL_RESTART_HINT="run Prepare with restart_postgresql (install-bootstrap-services --apply --restart-postgresql)"
+# How long a reload is waited for, read by postgresql_reload_and_wait().
+POSTGRESQL_RELOAD_WAIT_SECONDS=5
 
 COUNT_PASS=0
 COUNT_MISSING=0
@@ -2024,6 +2026,28 @@ postgresql_query() {
         2>/dev/null
 }
 
+# postgresql_reload_and_wait — asks PostgreSQL to read its configuration
+# files again and waits until it has: pg_reload_conf() only signals the
+# postmaster, which reads them a moment later, and pending_restart read before
+# then still describes the files as they were. Read through pg_conf_load_time(),
+# which moves when the files are read, for up to POSTGRESQL_RELOAD_WAIT_SECONDS.
+# 0: read again; 1: the reload could not be asked for; 2: asked, but not seen
+# read in time — what pending_restart says then cannot be trusted.
+postgresql_reload_and_wait() {
+    local before now attempt
+
+    before="$(postgresql_query "SELECT pg_conf_load_time();")" || return 1
+    postgresql_query "SELECT pg_reload_conf();" >/dev/null || return 1
+
+    for (( attempt = 0; attempt < POSTGRESQL_RELOAD_WAIT_SECONDS * 10; attempt++ )); do
+        now="$(postgresql_query "SELECT pg_conf_load_time();")" || return 2
+        [[ -n "${now}" && "${now}" != "${before}" ]] && return 0
+        sleep 0.1
+    done
+
+    return 2
+}
+
 # postgresql_pending_restart — the settings PostgreSQL has read but applies
 # only on a restart, space-separated; empty when there are none.
 postgresql_pending_restart() {
@@ -2869,22 +2893,29 @@ restore_runtime_after_rollback() {
                     "${SYSTEMCTL_BIN}" start "${POSTGRESQL_CLUSTER_UNIT}" >/dev/null 2>&1 \
                         && action "rollback: ${POSTGRESQL_CLUSTER_UNIT} started with the restored settings" \
                         || printf 'ROLLBACK ERROR: %s did not start with the restored settings\n' "${POSTGRESQL_CLUSTER_UNIT}" >&2
-                elif postgresql_query "SELECT pg_reload_conf();" >/dev/null; then
-                    action "rollback: ${POSTGRESQL_SERVICE} reloaded with the restored settings"
-
-                    local rollback_pending
-                    rollback_pending="$(postgresql_pending_restart)" || rollback_pending=""
-
-                    # Restarted only with the run's consent, as on the way in.
-                    if [[ -n "${rollback_pending}" ]] && restart_postgresql_allowed; then
-                        "${SYSTEMCTL_BIN}" restart "${POSTGRESQL_CLUSTER_UNIT}" >/dev/null 2>&1 \
-                            && action "rollback: ${POSTGRESQL_CLUSTER_UNIT} restarted onto the restored settings" \
-                            || printf 'ROLLBACK ERROR: %s restart onto the restored settings failed\n' "${POSTGRESQL_CLUSTER_UNIT}" >&2
-                    elif [[ -n "${rollback_pending}" ]]; then
-                        printf 'ROLLBACK WARN: PostgreSQL waits for a restart to apply the restored settings: %s — %s\n' "${rollback_pending}" "${POSTGRESQL_RESTART_HINT}" >&2
-                    fi
                 else
-                    printf 'ROLLBACK ERROR: %s reload with the restored settings failed\n' "${POSTGRESQL_SERVICE}" >&2
+                    local rollback_reloaded=0 rollback_pending
+                    postgresql_reload_and_wait || rollback_reloaded=$?
+
+                    if (( rollback_reloaded == 1 )); then
+                        printf 'ROLLBACK ERROR: %s reload with the restored settings failed\n' "${POSTGRESQL_SERVICE}" >&2
+                    elif (( rollback_reloaded == 2 )); then
+                        # Asked, but not seen read: whether a restart-only setting (the preloaded statistics among
+                        # them) is still the candidate's cannot be told, so the rollback is not called done.
+                        printf 'ROLLBACK WARN: PostgreSQL was asked to read the restored settings but was not seen reading them within %ss — check pending_restart and restart it if a setting waits for one: %s\n' "${POSTGRESQL_RELOAD_WAIT_SECONDS}" "${POSTGRESQL_RESTART_HINT}" >&2
+                    else
+                        action "rollback: ${POSTGRESQL_SERVICE} reloaded with the restored settings"
+                        rollback_pending="$(postgresql_pending_restart)" || rollback_pending=""
+
+                        # Restarted only with the run's consent, as on the way in.
+                        if [[ -n "${rollback_pending}" ]] && restart_postgresql_allowed; then
+                            "${SYSTEMCTL_BIN}" restart "${POSTGRESQL_CLUSTER_UNIT}" >/dev/null 2>&1 \
+                                && action "rollback: ${POSTGRESQL_CLUSTER_UNIT} restarted onto the restored settings" \
+                                || printf 'ROLLBACK ERROR: %s restart onto the restored settings failed\n' "${POSTGRESQL_CLUSTER_UNIT}" >&2
+                        elif [[ -n "${rollback_pending}" ]]; then
+                            printf 'ROLLBACK WARN: PostgreSQL waits for a restart to apply the restored settings: %s — %s\n' "${rollback_pending}" "${POSTGRESQL_RESTART_HINT}" >&2
+                        fi
+                    fi
                 fi
                 ;;
         esac
@@ -3269,8 +3300,12 @@ converge_postgresql_settings() {
 
         TXN_RELOADED_UNITS+=("${POSTGRESQL_SERVICE}")
 
-        postgresql_query "SELECT pg_reload_conf();" >/dev/null \
-            || fail "PostgreSQL did not reload its settings"
+        local reloaded=0
+        postgresql_reload_and_wait || reloaded=$?
+
+        (( reloaded != 1 )) || fail "PostgreSQL did not reload its settings"
+        (( reloaded != 2 )) \
+            || fail "PostgreSQL was asked to reload its settings but was not seen reading them within ${POSTGRESQL_RELOAD_WAIT_SECONDS}s — what it would restart for is not known yet; re-run once it has"
     else
         action "postgresql settings already byte-identical and loaded — no reload needed"
     fi

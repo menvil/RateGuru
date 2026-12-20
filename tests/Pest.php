@@ -12822,6 +12822,16 @@ function writePostgresSettingsStubs(string $scratch): void
                     if [[ -e "${STUB_TOGGLES}/postgres-overridden" ]]; then printf 'work_mem\n'; else printf '\n'; fi
                     ;;
                 *pg_reload_conf*) printf 't\n' ;;
+                *pg_conf_load_time*)
+                    # When the cluster last read its files: moves with every reload and restart, unless the toggle
+                    # holds it, as a postmaster that has not got to the signal yet.
+                    reads=0
+                    if [[ ! -e "${STUB_TOGGLES}/postgres-reload-unseen" ]]; then
+                        reads=$(grep -c '^psql SELECT pg_reload_conf();$' "${STUB_LOG}/postgres.log" 2>/dev/null || true)
+                        [[ "${restarted}" == true ]] && reads=$((reads + 100))
+                    fi
+                    printf '2026-01-01 00:00:00+00 #%s\n' "${reads}"
+                    ;;
                 "LOAD '"*) [[ ! -e "${STUB_TOGGLES}/postgres-load-fail" ]] || exit 3 ;;
                 "SELECT 1;") printf '1\n' ;;
                 *) exit 1 ;;

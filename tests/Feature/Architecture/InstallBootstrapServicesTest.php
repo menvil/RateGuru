@@ -3076,6 +3076,31 @@ it('fails on a value PostgreSQL read and refused, which postgres -C and LOAD bot
     }
 });
 
+it('never takes what PostgreSQL would restart for before it is seen reading its settings, on the way in or on rollback', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        // pg_reload_conf() only signals the postmaster: until pg_conf_load_time() moves, pending_restart still
+        // describes the files as they were. Held still here, as a postmaster that has not got to the signal.
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+        $previous = "# the settings installed before\nwork_mem = 16MB\n";
+        file_put_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS, $previous);
+        touch($scratch.'/toggles/postgres-reload-unseen');
+
+        [$exit, $output] = bsvcRun(['--apply'], $env);
+
+        expect($exit)->toBe(1, $output);
+        expect($output)
+            ->toContain('PostgreSQL was asked to reload its settings but was not seen reading them within 5s')
+            ->toContain('ROLLBACK WARN: PostgreSQL was asked to read the restored settings but was not seen reading them within 5s — check pending_restart')
+            ->not->toContain('rollback: postgresql reloaded with the restored settings');
+        expect(file_get_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS))->toBe($previous);
+        expect(bsvcLog($scratch, 'systemctl.log'))->not->toContain('restart postgresql@18-main');
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
 it('puts the previous settings back without a restart when the run had no consent to one', function () {
     $scratch = bsvcScratchDir();
 
