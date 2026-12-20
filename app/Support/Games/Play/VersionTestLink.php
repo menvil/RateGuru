@@ -2,6 +2,7 @@
 
 namespace App\Support\Games\Play;
 
+use App\Http\Middleware\ReadLanguagePrefix;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\URL;
 
@@ -20,6 +21,10 @@ use Illuminate\Support\Facades\URL;
  * A parameter is told by the name PHP reads it under, so any other spelling
  * of a signed one — `%76`, ` v`, `v[]` — counts as signed: it would replace
  * the signed value, so it breaks the signature instead.
+ *
+ * The link is made for the plain address, and works at a language edition's
+ * too (`/de/games/…`, where the language switcher takes it): the signature is
+ * checked against the address without the edition, which is the same page.
  */
 final class VersionTestLink
 {
@@ -39,7 +44,7 @@ final class VersionTestLink
         $version = $request->query('v');
 
         if (! is_string($version) || preg_match('/\A[1-9][0-9]{0,17}\z/', $version) !== 1
-            || ! $request->hasValidSignatureWhileIgnoring(self::unsigned(...))) {
+            || ! ReadLanguagePrefix::atPlainAddress($request)->hasValidSignatureWhileIgnoring(self::unsigned(...))) {
             return null;
         }
 

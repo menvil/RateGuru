@@ -16,6 +16,7 @@ use App\Models\TrafficVisit;
 use App\Models\User;
 use App\Models\UserActivityDay;
 use App\Support\Games\Play\VersionTestLink;
+use App\Support\Locale\LanguagePrefix;
 use Illuminate\Testing\TestResponse;
 use Livewire\Livewire;
 
@@ -74,6 +75,31 @@ it('plays the version for whoever holds its link, through to the result, recordi
     callPage($page, 'games.preview-game', [['init'], ['continue'], ['choose', [0]], ['next'], ['choose', [0]], ['next']])->assertOk();
 
     expect(recordedByGames())->toBe($before);
+});
+
+it('plays the version, recording nothing, from its link opened at a language edition\'s address', function () {
+    [$edition] = twoTranslatedLocales();
+    offerLocales([$edition]);
+    allowLanguageEditions();
+    $before = recordedByGames();
+    // Where the language switcher takes a reader of the link who chooses the edition's language.
+    $link = app(LanguagePrefix::class)->swap(VersionTestLink::url($this->game->slug, (int) $this->v2->id), $edition);
+
+    expect($link)->toStartWith(url("/{$edition}/games/"));
+
+    $page = $this->withCookie('locale', 'en')->get($link)
+        ->assertOk()
+        ->assertSee('Preview — V2 — nothing is recorded')
+        ->assertCookieMissing((string) config('games.visitor_cookie.name'));
+
+    callPage($page, 'games.preview-game', [['init'], ['continue'], ['choose', [0]], ['next'], ['choose', [0]], ['next']])->assertOk();
+
+    expect(recordedByGames())->toBe($before);
+
+    // Signed for this version alone, there as anywhere.
+    $this->withCookie('locale', 'en')->get(str_replace('v='.$this->v2->id, 'v='.$this->v1->id, $link))
+        ->assertOk()
+        ->assertDontSee('nothing is recorded');
 });
 
 it('shows nothing of a version whose post a moderator has since hidden, as the game itself would not, while the admin preview still does', function () {

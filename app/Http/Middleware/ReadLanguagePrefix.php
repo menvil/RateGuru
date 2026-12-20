@@ -83,6 +83,26 @@ final class ReadLanguagePrefix
     }
 
     /**
+     * The request as it would be at the plain address — a copy, its query
+     * string untouched — or the request itself at a plain one: what a signed
+     * link made for the plain address is checked against, as an edition is
+     * the same page.
+     */
+    public static function atPlainAddress(Request $request): Request
+    {
+        $mounted = $request->attributes->get(self::MOUNTED);
+
+        if (! is_array($mounted) || ! is_string($mounted['plain'] ?? null)) {
+            return $request;
+        }
+
+        $copy = $request->duplicate();
+        $copy->server->set('REQUEST_URI', $mounted['plain']);
+
+        return $copy;
+    }
+
+    /**
      * The page found, the server's REQUEST_URI is the address as it came in
      * again: the plain path was only for the route cache to match, and a copy
      * of the request made from here on — a form request, duplicate() — names
@@ -136,9 +156,10 @@ final class ReadLanguagePrefix
         // A copy of the request is read from the server's variables again, and the route cache matches one
         // (CompiledRouteCollection): they name the plain path until the page is found (routed()), so the copy finds
         // the page this request does.
-        $request->server->set('REQUEST_URI', $base.$request->getPathInfo().($query !== '' ? '?'.$query : ''));
+        $plain = $base.$request->getPathInfo().($query !== '' ? '?'.$query : '');
+        $request->server->set('REQUEST_URI', $plain);
 
-        $request->attributes->set(self::MOUNTED, ['code' => $code, 'uri' => $uri]);
+        $request->attributes->set(self::MOUNTED, ['code' => $code, 'uri' => $uri, 'plain' => $plain]);
         $this->prefix->use($code);
         URL::forceRootUrl($root);
     }
