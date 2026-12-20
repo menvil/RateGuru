@@ -106,9 +106,11 @@ A new route takes no prefix until it is put in such a group.
 scheme and host. For an edition it mounts the prefix as the request's base URL, the way an application installed under
 a folder is served: the router, the route names, `request()->is()` and the route cache read `/posts/12`, while
 `url()`, `fullUrl()`, the paginator, the address kept to return to after signing in and the session's previous address
-keep `/de/posts/12`. The server's `REQUEST_URI` is set to the plain path as well: the route cache matches a copy of the
-request read again from it (`CompiledRouteCollection`), and without that a cached route table finds no page at a
-prefix. Generated links start from the site's root again (`URL::forceRootUrl()`), and `URL::formatPathUsing()` puts
+keep `/de/posts/12`. Until the page is found, the server's `REQUEST_URI` names the plain path as well: the route cache
+matches a copy of the request read again from it (`CompiledRouteCollection`), and without that a cached route table
+finds no page at a prefix. Once the route has matched it is the address as it came in again
+(`ReadLanguagePrefix::routed()`), so a copy of the request made later — a form request, `duplicate()` — names the same
+full address as the request itself, though its own path, read from the server alone, keeps the prefix in front. Generated links start from the site's root again (`URL::forceRootUrl()`), and `URL::formatPathUsing()` puts
 the prefix back on the ones that lead to a page taking it. A prefixed request that matches a route taking no prefix is
 not found (a `RouteMatched` listener in `App\Providers\LanguagePrefixServiceProvider`). Once the response is out, the
 request and the URL generator are plain again.

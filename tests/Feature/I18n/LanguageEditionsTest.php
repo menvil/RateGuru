@@ -6,8 +6,10 @@ use App\Models\User;
 use App\Notifications\PostCommentedNotification;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Settings\ProjectSettingsManager;
+use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
+use Illuminate\Support\Facades\Route as RouteFacade;
 use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
 
 /**
@@ -412,6 +414,25 @@ it('gives a prefix only to the pages a visitor reads and the forms on them', fun
     foreach ($taking as $route) {
         expect($route->uri())->not->toStartWith('admin')->not->toStartWith('api/')->not->toBe('up');
     }
+});
+
+it('lets a copy of the request — a form request, a duplicate — name the address as it came in once the page is found', function () {
+    RouteFacade::group([LanguagePrefix::ROUTE_ACTION => true], function (): void {
+        RouteFacade::get('/edition-probe', fn (Request $request): array => [
+            'server' => $request->server('REQUEST_URI'),
+            'copy' => $request->duplicate()->fullUrl(),
+            'form' => FormRequest::createFrom($request)->fullUrl(),
+            'path' => $request->path(),
+        ]);
+    });
+    cacheRoutesAsProductionDoes();
+
+    $this->get("/{$this->edition}/edition-probe?x=1")->assertOk()->assertExactJson([
+        'server' => "/{$this->edition}/edition-probe?x=1",
+        'copy' => url("/{$this->edition}/edition-probe?x=1"),
+        'form' => url("/{$this->edition}/edition-probe?x=1"),
+        'path' => 'edition-probe',
+    ]);
 });
 
 it('serves an edition with the routes cached, as production does', function () {

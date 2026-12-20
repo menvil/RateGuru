@@ -42,9 +42,15 @@ final class LanguagePrefixServiceProvider extends ServiceProvider
         // `/de/admin`, `/de/up`, `/de/livewire/update`, `/de/auth/google/callback`: a machine endpoint or the admin is
         // never at a prefix. Told by the request itself, not by the edition in use, which a Livewire update restores.
         Event::listen(RouteMatched::class, function (RouteMatched $event): void {
-            if (ReadLanguagePrefix::editionOf($event->request) !== null && ! $this->app->make(LanguagePrefix::class)->takes($event->route)) {
+            if (ReadLanguagePrefix::editionOf($event->request) === null) {
+                return;
+            }
+
+            if (! $this->app->make(LanguagePrefix::class)->takes($event->route)) {
                 throw new NotFoundHttpException;
             }
+
+            ReadLanguagePrefix::routed($event->request);
         });
 
         // Mail and in-app notifications reach someone else, who reads them from wherever they are: their links are

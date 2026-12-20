@@ -82,6 +82,21 @@ final class ReadLanguagePrefix
         return is_array($mounted) && is_string($mounted['code'] ?? null) ? $mounted['code'] : null;
     }
 
+    /**
+     * The page found, the server's REQUEST_URI is the address as it came in
+     * again: the plain path was only for the route cache to match, and a copy
+     * of the request made from here on — a form request, duplicate() — names
+     * the same full address as the request itself.
+     */
+    public static function routed(Request $request): void
+    {
+        $mounted = $request->attributes->get(self::MOUNTED);
+
+        if (is_array($mounted) && is_string($mounted['uri'] ?? null)) {
+            $request->server->set('REQUEST_URI', $mounted['uri']);
+        }
+    }
+
     /** Back to plain once the response is out: whatever this process does next — a test's next request — is no edition. */
     public function terminate(Request $request, Response $response): void
     {
@@ -119,7 +134,8 @@ final class ReadLanguagePrefix
         })->call($request, $code);
 
         // A copy of the request is read from the server's variables again, and the route cache matches one
-        // (CompiledRouteCollection): they name the plain path, so the copy finds the page this request does.
+        // (CompiledRouteCollection): they name the plain path until the page is found (routed()), so the copy finds
+        // the page this request does.
         $request->server->set('REQUEST_URI', $base.$request->getPathInfo().($query !== '' ? '?'.$query : ''));
 
         $request->attributes->set(self::MOUNTED, ['code' => $code, 'uri' => $uri]);
