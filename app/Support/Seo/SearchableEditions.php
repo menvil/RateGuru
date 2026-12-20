@@ -95,11 +95,8 @@ final class SearchableEditions
         }
 
         // One reading of the offering — its languages and its period — for the key, the reading and its writes alike.
+        // With no language besides English it is read too: its writes finish a withdrawal that once waited too long.
         $offering = $this->offeringNow();
-
-        if ($offering['candidates'] === []) {
-            return [];
-        }
 
         return array_values(array_intersect($offering['candidates'], $this->inSearch($offering)));
     }
@@ -218,6 +215,10 @@ final class SearchableEditions
      */
     private static function workOut(array $candidates): array
     {
+        // No language besides English: nothing to read.
+        if ($candidates === []) {
+            return [];
+        }
 
         $catalogs = app(TranslationCatalogInspector::class);
         $units = app(ProjectTranslationCatalog::class)->units();

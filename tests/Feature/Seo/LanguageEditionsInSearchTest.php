@@ -248,6 +248,23 @@ it('writes the editions in search one reading at a time', function () {
     expect(app(KeepEditionsInSearchAction::class)->handle([$this->edition], [$this->edition], CarbonImmutable::now(), app(EditionOffering::class)->current()))->toBe([$this->edition]);
 });
 
+it('finishes a withdrawal that waited too long for its turn at the next reading, the last edition\'s too', function () {
+    app(SearchableEditions::class)->codes();
+    $writing = Cache::lock('seo:editions-in-search:writing', 60);
+    expect($writing->get())->toBeTrue();
+
+    // Withdrawn while another reading writes: this withdrawal waits its turn too long, and the edition stays for now.
+    offerLocales([]);
+
+    expect(EditionInSearch::query()->count())->toBe(1);
+
+    $writing->release();
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([])
+        ->and(EditionInSearch::query()->count())->toBe(0);
+});
+
 it('lets no withdrawal of an earlier offering take out of search an edition a newer one entered', function () {
     $third = translatedLocales()[2];
     $earlier = app(EditionOffering::class)->current();
