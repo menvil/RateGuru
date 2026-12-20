@@ -3076,7 +3076,7 @@ it('fails on a value PostgreSQL read and refused, which postgres -C and LOAD bot
     }
 });
 
-it('never takes what PostgreSQL would restart for before it is seen reading its settings, on the way in or on rollback', function () {
+it('never takes what PostgreSQL would restart for before it is seen reading its settings, on the way in or on rollback', function (array $consent) {
     $scratch = bsvcScratchDir();
 
     try {
@@ -3087,7 +3087,7 @@ it('never takes what PostgreSQL would restart for before it is seen reading its 
         file_put_contents($scratch.'/fs'.BSVC_POSTGRES_SETTINGS, $previous);
         touch($scratch.'/toggles/postgres-reload-unseen');
 
-        [$exit, $output] = bsvcRun(['--apply'], $env);
+        [$exit, $output] = bsvcRun(['--apply', ...$consent], $env);
 
         expect($exit)->toBe(1, $output);
         expect($output)
@@ -3099,7 +3099,11 @@ it('never takes what PostgreSQL would restart for before it is seen reading its 
     } finally {
         bsvcCleanup($scratch);
     }
-});
+})->with([
+    'without consent to a restart' => [[]],
+    // Consent changes nothing: a restart is decided only from settings seen read.
+    'with consent to a restart' => [['--restart-postgresql']],
+]);
 
 it('puts the previous settings back without a restart when the run had no consent to one', function () {
     $scratch = bsvcScratchDir();

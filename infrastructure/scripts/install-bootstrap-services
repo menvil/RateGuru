@@ -2034,18 +2034,20 @@ postgresql_query() {
 # 0: read again; 1: the reload could not be asked for; 2: asked, but not seen
 # read in time — what pending_restart says then cannot be trusted.
 postgresql_reload_and_wait() {
-    local before now attempt
+    local before now deadline
 
     before="$(postgresql_query "SELECT pg_conf_load_time();")" || return 1
     postgresql_query "SELECT pg_reload_conf();" >/dev/null || return 1
 
-    for (( attempt = 0; attempt < POSTGRESQL_RELOAD_WAIT_SECONDS * 10; attempt++ )); do
+    # By the clock, not by tries: each try is a query of its own, which takes its own time.
+    deadline=$((SECONDS + POSTGRESQL_RELOAD_WAIT_SECONDS))
+
+    while :; do
         now="$(postgresql_query "SELECT pg_conf_load_time();")" || return 2
         [[ -n "${now}" && "${now}" != "${before}" ]] && return 0
+        (( SECONDS < deadline )) || return 2
         sleep 0.1
     done
-
-    return 2
 }
 
 # postgresql_pending_restart — the settings PostgreSQL has read but applies
