@@ -6,6 +6,7 @@ use App\Models\GameAttempt;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Notifications\EmailAddressChangedNotification;
 use App\Notifications\PostCommentedNotification;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Settings\ProjectSettingsManager;
@@ -17,6 +18,7 @@ use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
@@ -512,6 +514,19 @@ it('sends a mail whose links lead into the edition of its recipient\'s language,
     expect($html(0))->toContain(url("/{$this->edition}/reset-password/a-token"))
         ->and($html(1))->toContain(url('/verify-email/'.$recipient->id.'/'))
         ->not->toContain(url("/{$this->edition}/verify-email"));
+});
+
+it('leads a mail written in a language of its own into that language\'s edition, as its text is', function () {
+    config(['mail.default' => 'array']);
+    Mail::purge('array');
+
+    // The notice of a changed address goes to the old one, in the account's language: no recipient's to read.
+    Notification::route('mail', 'old@example.com')->notify((new EmailAddressChangedNotification('new@example.com'))->locale($this->edition));
+
+    $html = html_entity_decode((string) app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()[0]->getOriginalMessage()->getHtmlBody());
+
+    expect($html)->toContain(url("/{$this->edition}/profile"))
+        ->toContain(url("/{$this->edition}/contact"));
 });
 
 it('opens a push into the edition of the language it was written in, and plain for English or while the switch is off', function () {
