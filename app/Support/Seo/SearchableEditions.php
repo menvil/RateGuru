@@ -115,9 +115,9 @@ final class SearchableEditions
     {
         $key = $this->cacheKey($candidates);
 
-        return $this->read[$key] ??= array_values(array_filter(
-            (array) Cache::flexible($key, self::FRESH_THEN_STALE, fn (): array => self::workOut($candidates)),
-            fn (mixed $locale): bool => is_string($locale) && in_array($locale, $candidates, true),
+        return $this->read[$key] ??= array_values(array_intersect(
+            Cache::flexible($key, self::FRESH_THEN_STALE, fn (): array => self::workOut($candidates)),
+            $candidates,
         ));
     }
 
