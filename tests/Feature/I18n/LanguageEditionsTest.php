@@ -476,6 +476,37 @@ it('writes a notification\'s links plain, whichever edition the action that sent
     expect($post->user->notifications()->sole()->data['url'] ?? null)->toBe(url("/posts/{$post->id}"));
 });
 
+// The edition's feed ---------------------------------------------------------------------------------------------------
+
+it('puts the edition\'s language first in its feed, whoever reads it, and leaves the plain feed in its own order', function (bool $rankingOn) {
+    $this->travelTo(now()->startOfHour());
+    ProjectSettings::query()->findOrFail(1)->forceFill(['language_ranking' => ['enabled' => $rankingOn]])->save();
+    app(ProjectSettingsManager::class)->flush();
+    $publish = fn (?string $language, int $hoursAgo, string $title): Post => Post::factory()->published()->create(['language' => $language, 'title' => $title, 'published_at' => now()->subHours($hoursAgo), 'created_at' => now()->subHours($hoursAgo)]);
+    $publish($this->edition, 5, 'Dish of the edition');
+    $publish('en', 1, 'English dish');
+    $publish($this->saved, 2, 'Dish of the reader');
+
+    // A reader who chose another language: the interface is theirs, the feed the edition's.
+    $this->withCookie('locale', $this->saved)->get("/{$this->edition}?sort=newest")->assertOk()
+        ->assertSeeInOrder(['Dish of the edition', 'English dish', 'Dish of the reader']);
+
+    $plain = $this->withCookie('locale', $this->saved)->get('/?sort=newest')->assertOk();
+    $rankingOn
+        ? $plain->assertSeeInOrder(['Dish of the reader', 'English dish', 'Dish of the edition'])
+        : $plain->assertSeeInOrder(['English dish', 'Dish of the reader', 'Dish of the edition']);
+})->with(['ranking by language on' => true, 'ranking by language off' => false]);
+
+it('keeps the feed in today\'s order while the switch is off', function () {
+    allowLanguageEditions(false);
+    $this->travelTo(now()->startOfHour());
+    Post::factory()->published()->create(['language' => $this->edition, 'title' => 'Dish of the edition', 'published_at' => now()->subHours(5), 'created_at' => now()->subHours(5)]);
+    Post::factory()->published()->create(['language' => 'en', 'title' => 'English dish', 'published_at' => now()->subHour(), 'created_at' => now()->subHour()]);
+
+    $this->get("/{$this->edition}?sort=newest")->assertRedirect('/?sort=newest');
+    $this->get('/?sort=newest')->assertOk()->assertSeeInOrder(['English dish', 'Dish of the edition']);
+});
+
 // Excluded addresses ---------------------------------------------------------------------------------------------------
 
 it('finds no machine endpoint, admin page, asset, robots.txt or sitemap at a prefix', function (string $method, string $path) {
