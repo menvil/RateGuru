@@ -1,0 +1,9 @@
+docs/architecture/performance.md
+  ai_agent 144-145
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "611220b76d9a8ab35ed7d0a62d72dd0524cbcb95",
+  "prompts": {}
+}
