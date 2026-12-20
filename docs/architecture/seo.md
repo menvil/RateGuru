@@ -34,10 +34,11 @@ layouts, Filament and any response that is no page at all.
 
   Most sign-ups that never post, the bots above all, stay out. The page
   decides this itself while it is drawn, through `Indexing::leaveOut()`.
-- **A language edition not offered to search.** Every page of an edition
-  whose language is not fully translated gets `noindex, follow`
-  (`Indexing::atEditionOutOfSearch()`, `SearchableEditions`;
-  `docs/architecture/language-editions.md`, "Search").
+- **A language edition not in search.** Every page of an edition that is
+  not in search gets `noindex, follow` (`Indexing::atEditionOutOfSearch()`,
+  `SearchableEditions`). An edition enters search fully translated and leaves
+  only after a grace period short of it, or at once when its language is
+  withdrawn (`docs/architecture/language-editions.md`, "Search").
 - **A post its author deleted after it was public** answers `410 Gone`, so
   search engines drop it at once. The `posts.show` route binds trashed posts
   for this, `PostShow` refuses them, and the Gone page is no arrival: the
@@ -113,13 +114,13 @@ sign-in pages drawn in the guest layout too:
 - **Canonical.** The page's path alone (`App\Support\Seo\Canonical`). A page
   number stays, so each page of the feed or of a profile's posts is a page of
   its own; every choice of the visitor's — search, tags, sort — goes, so those
-  all point at the page itself. At a language edition's address (`/de/…`) it is
-  the edition's own while the edition is offered to search, and the plain
-  address while it is not; a post names its own language's edition, a game its
+  all point at the page itself. At a language edition's address (`/de/…`) it
+  is the edition's own while the edition is in search, and the plain address
+  while it is not; a post names its own language's edition, a game its
   plain address (`docs/architecture/language-editions.md`, "Search").
-- **Languages.** A page offered to search in more than one language links the
-  others with `<link rel="alternate" hreflang>`: the plain address as `en` and
-  as `x-default`, and the page in each edition offered
+- **Languages.** While a language edition is in search, a page links its
+  languages with `<link rel="alternate" hreflang>`: the plain address as `en`
+  and as `x-default`, and the page in each edition in search
   (`Canonical::alternates()`). A post, a game and a page left out of the index
   link none.
 - **Card.** `og:type` website, the page's title and description, the
@@ -161,9 +162,10 @@ index, by the same rules the pages keep themselves:
   date that always moves is one search engines stop reading);
 - `profiles-N` — the profiles worth a result (`Indexing::profileIsIndexable()`,
   asked of the database);
-- `pages-de`, `profiles-de-N` — for each language edition offered to search
+- `pages-de`, `profiles-de-N` — for each language edition in search
   (`SearchableEditions`), its home page, static pages and profiles at its own
-  addresses (`docs/architecture/language-editions.md`, "Search"). A post is
+  addresses (`docs/architecture/language-editions.md`, "Search"); an edition
+  not in search has no files, and asking for one keeps nothing. A post is
   listed once, at its canonical address.
 
 A posts or profiles file holds at most 5,000 addresses — they are what grows;
