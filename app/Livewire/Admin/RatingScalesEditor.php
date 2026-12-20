@@ -19,6 +19,7 @@ use App\Support\Geo\Countries;
 use App\Support\Rating\RatingScaleLine;
 use App\Support\Translations\ProjectContentSection;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -307,11 +308,13 @@ final class RatingScalesEditor extends Component
         abort_if($group === null, 404);
 
         $totals = app(RatingVoteCountsQuery::class)->overEveryPost($group->id);
-        $own = $group->options->filter(fn (RatingOption $option): bool => $option->isCurrent())->sortBy([['sort_order', 'asc'], ['id', 'asc']])->values();
+        $own = $group->currentOptions();
         $line = RatingScaleLine::forGroup($group);
         $scales = $group->scales;
+        // Read once a render: the table, the map and the results all draw from them.
+        $switchedOn = $group->currentScales();
 
-        if ($this->resultsIn !== 'own' && ! $group->currentScales()->contains('id', (int) $this->resultsIn)) {
+        if ($this->resultsIn !== 'own' && ! $switchedOn->contains('id', (int) $this->resultsIn)) {
             $this->resultsIn = 'own';
         }
 
@@ -320,10 +323,10 @@ final class RatingScalesEditor extends Component
             'length' => $own->count(),
             'own' => $own->map(fn (RatingOption $option): array => ['id' => $option->id, 'label' => $option->label])->all(),
             'rows' => $scales->map(fn (RatingScale $scale): array => $this->row($scale, $totals))->all(),
-            'ownVotes' => array_sum(array_intersect_key($totals, array_flip($group->options->modelKeys()))),
+            'ownVotes' => self::votesOf($totals, $group->options),
             'ownTranslations' => $this->translations($group->same_in_every_language, $own),
-            'map' => $this->map($own, $group->currentScales()),
-            'results' => $this->results($group, $line, $totals),
+            'map' => $this->map($own, $switchedOn),
+            'results' => $this->results($group, $own, $switchedOn, $line, $totals),
             'drawer' => $this->drawer($group, $totals),
             'countries' => $this->countryChoices($group),
         ]);
@@ -345,7 +348,7 @@ final class RatingScalesEditor extends Component
             'name' => $scale->name,
             'countries' => count($names) > 3 ? implode(', ', array_slice($names, 0, 3)).' +'.(count($names) - 3) : implode(', ', $names),
             'options' => $current->count(),
-            'votes' => array_sum(array_intersect_key($totals, array_flip($scale->options->modelKeys()))),
+            'votes' => self::votesOf($totals, $scale->options),
             'even' => self::isEven($current->map(fn (RatingOption $option): float => (float) $option->range_to)->values()->all()),
             'active' => $scale->is_active,
             'translations' => $this->translations($scale->same_in_every_language, $current, $scale->is_active),
@@ -416,26 +419,26 @@ final class RatingScalesEditor extends Component
      * The question's votes over every post, read in the scale picked: exact shares, the whole numbers the site
      * shows, their share; and where they were cast.
      *
+     * @param  Collection<int, RatingOption>  $own  the question's current own options, in order
+     * @param  Collection<int, RatingScale>  $switchedOn  its scales switched on
      * @param  array<int, int>  $totals
      * @return array<string, mixed>
      */
-    private function results(RatingGroup $group, RatingScaleLine $line, array $totals): array
+    private function results(RatingGroup $group, Collection $own, Collection $switchedOn, RatingScaleLine $line, array $totals): array
     {
-        $scale = $this->resultsIn === 'own' ? null : $group->currentScales()->firstWhere('id', (int) $this->resultsIn);
-        $options = $scale === null
-            ? $group->options->filter(fn (RatingOption $option): bool => $option->isCurrent())->sortBy([['sort_order', 'asc'], ['id', 'asc']])->values()
-            : $scale->currentOptions();
+        $scale = $this->resultsIn === 'own' ? null : $switchedOn->firstWhere('id', (int) $this->resultsIn);
+        $options = $scale === null ? $own : $scale->currentOptions();
         $read = $line->results($totals, $options->modelKeys());
         $highest = max([1.0, ...array_column($read, 'exact')]);
-        $from = [['name' => 'Own options', 'votes' => array_sum(array_intersect_key($totals, array_flip($group->options->modelKeys())))]];
+        $from = [['name' => 'Own options', 'votes' => self::votesOf($totals, $group->options)]];
 
         foreach ($group->scales as $each) {
-            $from[] = ['name' => $each->name.($each->is_active ? '' : ' (off)'), 'votes' => array_sum(array_intersect_key($totals, array_flip($each->options->modelKeys())))];
+            $from[] = ['name' => $each->name.($each->is_active ? '' : ' (off)'), 'votes' => self::votesOf($totals, $each->options)];
         }
 
         return [
             'in' => $this->resultsIn,
-            'views' => ['own' => 'Own options'] + $group->currentScales()->mapWithKeys(fn (RatingScale $each): array => [(string) $each->id => $each->name])->all(),
+            'views' => ['own' => 'Own options'] + $switchedOn->mapWithKeys(fn (RatingScale $each): array => [(string) $each->id => $each->name])->all(),
             'rows' => $options->map(fn (RatingOption $option): array => [
                 'label' => $option->label,
                 'exact' => $read[$option->id]['exact'],
@@ -468,7 +471,7 @@ final class RatingScalesEditor extends Component
         }
 
         $current = $scale?->currentOptions() ?? collect();
-        $votes = $scale === null ? 0 : array_sum(array_intersect_key($totals, array_flip($scale->options->modelKeys())));
+        $votes = $scale === null ? 0 : self::votesOf($totals, $scale->options);
 
         return [
             'scale' => $scale,
@@ -589,5 +592,16 @@ final class RatingScalesEditor extends Component
     private function toast(string $message, string $tone = 'success', ?array $action = null): void
     {
         $this->dispatch('rg-admin-toast', message: $message, tone: $tone, action: $action);
+    }
+
+    /**
+     * Every vote cast for these options over every post: archived ones too, since their votes still count.
+     *
+     * @param  array<int, int>  $totals
+     * @param  Collection<int, RatingOption>  $options
+     */
+    private static function votesOf(array $totals, Collection $options): int
+    {
+        return array_sum(array_intersect_key($totals, array_flip($options->modelKeys())));
     }
 }
