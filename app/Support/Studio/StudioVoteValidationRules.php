@@ -231,10 +231,13 @@ final class StudioVoteValidationRules
      */
     public function readinessByVote(StudioPlan $plan): array
     {
-        $votes = StudioVotesData::of($plan)->votes;
+        // One read of the votes for both the errors and the ids they are mapped to: a save between two reads could
+        // reorder the votes and put a vote's mark on another.
+        $data = StudioVotesData::of($plan);
+        $votes = $data->votes;
         $problems = [];
 
-        foreach ($this->readinessErrors($plan) as $field => $message) {
+        foreach (array_map(fn (array $problem): string => $problem[1], $this->readiness($plan, $data)) as $field => $message) {
             if (preg_match('/^votes\.(\d+)\./', $field, $match) === 1 && ($votes[(int) $match[1]]->id ?? null) !== null) {
                 $problems[(int) $votes[(int) $match[1]]->id] ??= $message;
             }
@@ -249,9 +252,9 @@ final class StudioVoteValidationRules
      *
      * @return array<string, array{0: StudioPlanApprovalProblem, 1: string}>
      */
-    private function readiness(StudioPlan $plan): array
+    private function readiness(StudioPlan $plan, ?StudioVotesData $data = null): array
     {
-        $data = StudioVotesData::of($plan);
+        $data ??= StudioVotesData::of($plan);
 
         if ($data->votes === []) {
             return [];
