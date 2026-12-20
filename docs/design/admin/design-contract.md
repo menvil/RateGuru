@@ -954,38 +954,37 @@ Rating groups are drawn entirely in Admin v2 too: the list (`ManageRatingGroups`
 (`CreateRatingGroup`) and one group with its options (`EditRatingGroup`). The resource keeps the routes, the
 navigation item, the policy and global search, whose results open a group's editor.
 
-- **List header band:** “Voters pick one option in every active group. Each group must keep its number of active
-  options inside its allowed range.” Stats: Active groups, Active options (over active groups) and Votes. Create
+- **List header band:** “Voters pick one option in every active group. Each active group keeps from 2 to 15 active
+  options.” Stats: Active groups, Active options (over active groups) and Votes. Create
   group in the top bar opens the new group's page.
 - **List table (TBL-01):** groups in the order post pages show them (sort order, then id), no search — the list is
   short. Label (a link to the editor) with its description; Key in mono; Options — “n active” and the inactive and
-  archived ones; Votes; Active range — the slots (STS-04, one past the widest range for every row alike) and “2–4
-  allowed”, “· at maximum”, or “· needs n more” in the due colour; Active; Sort; Edit and the row menu. A legend
+  archived ones; Votes; Active range — the slots (STS-04, fifteen for every row alike, more for a group with more
+  active options) and “2–15 allowed”, “· at maximum”, or “· needs n more” in the due colour; Active; Sort; Edit and the row menu. A legend
   of the slot states sits in the card's footer.
 - **List row menu (TBL-04):** Manage options; Deactivate (“Hide from voters, keep the votes”) or Activate (with
-  “Needs n more active options” when its range does not hold them); Translate — Translation Center on the group's
+  “Needs n more active options” when it has fewer than 2); Translate — Translation Center on the group's
   first missing label or description, unavailable for an inactive group; and Delete, unavailable (“Groups are
   kept · deactivate instead”): a group is never deleted, since its votes are the project's results.
-- **Activate and deactivate:** activating a group whose range holds its active options is immediate, with Undo;
-  one whose range does not is a blocked dialog — “Tricks can’t be activated yet”, what it has against its range,
-  what to do (activate or create n more, or lower the minimum when that is allowed) and Open Tricks. Deactivating
+- **Activate and deactivate:** activating a group with 2 to 15 active options is immediate, with Undo; one
+  without is a blocked dialog — “Tricks can’t be activated yet”, what it has against the 2 to 15, what to do
+  (activate or create n more, or deactivate or archive n) and Open Tricks. Deactivating
   is a warning confirmation (its votes stay stored) with Undo after it.
 - **Editor header band:** the saved label with its Active or Inactive badge, then the key in mono, the votes and
   “Shown second on post pages” (its place among the active groups) or “Not shown on post pages”; stats Active
-  options and Allowed range, as saved. A new group reads “New rating group”, inactive.
+  options, as saved. A new group reads “New rating group”, inactive.
 - **Save from the top bar (NAV-02):** the settings are a draft; the top bar shows “Unsaved group changes” in the due
   colour, Discard and Save group (Create group on a new one) while the draft differs from what is saved, compared in
   the browser against the server's `saved` copy through one Alpine store, since the top bar is a component of its
-  own. Save also waits while the draft's range cannot hold the group's active options and the group would be active.
+  own. Save also waits while the group would be active without 2 to 15 active options.
 - **Group card (LAY-02):** “English reference text.”; Key (FRM-04) — made from the label on create until typed,
   then “Fixed after creation”, with nothing to unlock it; Label (“English · reference”); Description (FRM-03,
-  counted to its translation limit); Minimum and Maximum active options (FRM-05, 2 to 15) and Sort order; Active
-  (FRM-06), unavailable on a new group, which has no options yet. Minimum, Maximum and Active are sent as they
-  change, so their errors — “3 options are active, fewer than this minimum.”, “3 options are active. Deactivate or
-  archive 1 first.”, “Minimum can’t be higher than the maximum.” — show before Save.
-- **Active options check:** the slots at editor size (STS-04, up to 15) for the draft's range, “3 active · 2–4
-  allowed”, and a notice: valid with room for n more (success), at the maximum (info), or outside the range
-  (warning — saving blocked while the group would be active, otherwise what to do before activating it).
+  counted to its translation limit); Sort order (FRM-05); Active (FRM-06), unavailable on a new group, which has
+  no options yet. Active is sent as it changes, so its error — “1 option is active. An active group needs at least
+  2.” — shows before Save.
+- **Active options check:** the slots at editor size (STS-04, 15), “3 active · 2–15 allowed”, and a notice: valid
+  with room for n more (success), at the most a group takes (info), or outside (warning — saving blocked while the
+  group would be active, otherwise what to do before activating it).
 - **Translations of this group:** each offered language besides English with “Label and description”, “Description
   missing” or “Label and description missing”, and Open in Translation Center on what is missing — unavailable,
   with the reason, for an inactive group.
@@ -993,22 +992,22 @@ navigation item, the policy and global search, whose results open a group's edit
   and unarchived options stay inactive; the table (Label with description · Key · Active, Inactive or Archived ·
   Sort · Votes · Archived date · Actions) on the sunken ground for archived rows; the footer note that options with
   votes are archived, not deleted.
-- **Option row menu (TBL-04):** Activate or Deactivate — with “Blocked · minimum is 2” or “Blocked · maximum is 4”
-  in its hint when the range will refuse it — and Archive (“Hide from voters, keep votes”); for an archived option
+- **Option row menu (TBL-04):** Activate or Deactivate — with “Blocked · a group needs 2” or “Blocked · a group
+  takes 15” in its hint when it will be refused — and Archive (“Hide from voters, keep votes”); for an archived option
   Unarchive (“Returns as inactive”); after a separator Delete unused option (danger, “Never voted on”, or “Has votes
   · archive instead”).
 - **Option drawer (OVL-02):** “New option in Vibe” / “Edit Goofball”; Label; Key (FRM-04, made from the label on
   create, fixed after); Description; Sort order; Active (FRM-06) — unavailable, with the reason in an info notice,
-  for an archived option, in a group at its maximum, or for an active option the minimum cannot spare; Archived at,
+  for an archived option, in a group with the most active options a group takes (15), or for an active option a
+  group with the fewest (2) cannot spare; Archived at,
   read-only. A new option is active while the group has room.
 - **Option dialogs (OVL-01):** Archive (warning, the option in a subject row, its votes stay); Delete (danger, never
   voted on, deleted with its translations); “has vote history” — only archived, offering Archive instead; “can’t be
-  deactivated / archived / deleted” at the minimum, with nothing to confirm; and “can’t be activated” at the
-  maximum, offering “Raise maximum to n and activate”, one step under the group's lock, while the group may allow
-  one more (10 at most). Activating and deactivating an option toast with Undo.
-- **The range:** the option actions keep every group's active options inside its range, active or not, as they
-  always have; saving a group's range or making it active is refused when an active group's options would fall
-  outside it. A new group is created inactive.
+  deactivated / archived / deleted” at 2 active options, with nothing to confirm; and “can’t be activated” at 15,
+  with nothing to confirm either. Activating and deactivating an option toast with Undo.
+- **The bounds:** every active group takes from 2 to 15 active options; a group sets no range of its own. The
+  option actions keep a group's active options inside them, active or not, and making a group active is refused
+  when its options fall outside them. A new group is created inactive.
 - **Access:** rating groups are an administrator's; every write goes through its action, which checks the policy
   again.
 
@@ -2389,7 +2388,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Group card translations note | “English reference text. Translations are managed in Translation Center.” | “English reference text.” | as on Categories and Tags: Translation Center is already the one editor of translations |
 | Group key on create | a read-only key | made from the label until typed (FRM-04), fixed once saved | a new group needs a key, and nobody should have to type one |
 | Active options check outside the range | a danger strip | a warning notice | FBK-02 keeps danger for irreversible dialogs |
-| Option range for inactive groups | blocked only while the group is active | refused for every group | the option actions have always held every group's active options inside its range |
+| Option range for inactive groups | blocked only while the group is active | refused for every group | the option actions hold every group's active options within the 2 to 15 a group takes |
 | New option | inactive by default | active while the group has room for one more | an option is usually made to be voted for; at the maximum it is inactive and says why |
 | Archive Undo | Undo restores an archived option | no Undo: the archive is confirmed, and Unarchive is in the row menu | archiving asks first, so it is not a reversible action that toasts with Undo |
 | Translate on Rating groups | opens Translation Center on the section | on the group's first missing label or description | the record is what was asked about |

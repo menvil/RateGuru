@@ -12,11 +12,11 @@ Important fields:
 
 - `key`: stable integration key such as `type` or `attribute`.
 - `label` and `description`: admin-managed display copy.
-- `min_options` and `max_options`: allowed active option range.
+- `same_in_every_language`: its own options are letters or numbers, so Translation Center asks for none of their labels.
 - `is_active`: controls public availability.
 - `sort_order`: controls group ordering.
 
-The database enforces a unique key and `min_options <= max_options`.
+The database enforces a unique key. Every active group has from 2 to 15 active options (`RatingGroup::FEWEST_OPTIONS`, `MOST_OPTIONS`); a group sets no range of its own.
 
 ### `rating_options`
 
@@ -103,7 +103,7 @@ A question may show visitors from some countries answers of their own: a regiona
 
 ## Runtime configuration
 
-`RatingConfigurationManager` returns the active groups and their active options in configured sort order. Each group also comes with every regional scale and every option that scale has ever had. The manager checks that each active group has between its configured minimum and maximum number of active options.
+`RatingConfigurationManager` returns the active groups and their active options in configured sort order. Each group also comes with every regional scale and every option that scale has ever had. The manager checks that each active group has from 2 to 15 active options.
 
 `RatingVoteDistribution` returns each option's count and percentage for a post and group, from the stored totals. Votes cast in a regional scale are shared among the question's own options. Groups with no votes return zero counts and percentages.
 
@@ -132,14 +132,14 @@ The Filament Rating Groups resource is admin-only. Moderators and regular users 
 Admins can:
 
 - create and edit groups;
-- change group labels, descriptions, ranges, state, and sort order;
+- change group labels, descriptions, state, and sort order;
 - create and edit options;
 - change option labels, descriptions, state, and sort order;
 - see option and vote counts;
 - archive options while retaining vote history;
-- delete only unvoted options when the minimum active count remains satisfied.
+- delete only unvoted options, while the group keeps the 2 active options it needs.
 
-The admin UI enforces 2-10 options through group validation and prospective active-option checks.
+The admin UI keeps an active group's own options from 2 to 15 through group validation and prospective active-option checks. A regional scale has 2 to 15 options of its own.
 
 ### Regional scales in the admin
 
@@ -159,6 +159,6 @@ A question's page has a **Regional scales** card (`RatingScalesEditor`).
 
 `DeleteRatingOptionAction` blocks physical deletion when votes exist. This prevents the option foreign key from cascading away historical votes.
 
-`ArchiveRatingOptionAction` sets `is_active` to false and records `archived_at`. Archiving and deleting an active option are both blocked when the change would reduce the group below `min_options`.
+`ArchiveRatingOptionAction` sets `is_active` to false and records `archived_at`. Archiving and deleting an active option are both blocked when the change would leave the group fewer than 2 active options.
 
 Never reuse an archived option ID for a different meaning. Create a new option instead.

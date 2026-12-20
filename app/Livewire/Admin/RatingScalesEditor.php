@@ -228,14 +228,18 @@ final class RatingScalesEditor extends Component
                 return;
             }
 
-            $saved = app(SaveRatingScaleAction::class)->handle($this->actor(), $group, $scale, $data);
+            // Turning it off is all that is saved: a scale turned off keeps its options as they are, and a draft
+            // the scale would refuse never stands in the way.
+            if ($scale !== null && $switchedOff) {
+                app(SwitchRatingScaleAction::class)->handle($this->actor(), $scale, false);
+                $this->toast("{$scale->name} turned off");
+                $this->finish();
 
-            if ($switchedOff) {
-                app(SwitchRatingScaleAction::class)->handle($this->actor(), $saved, false);
-                $this->toast("{$saved->name} saved and turned off");
-            } else {
-                $this->toast($scale === null ? "{$saved->name} added" : "{$saved->name} saved");
+                return;
             }
+
+            $saved = app(SaveRatingScaleAction::class)->handle($this->actor(), $group, $scale, $data);
+            $this->toast($scale === null ? "{$saved->name} added" : "{$saved->name} saved");
         } catch (InvalidRatingScaleException $exception) {
             $this->loaded = null;
             $this->addError('scale', $exception->getMessage());
@@ -253,6 +257,13 @@ final class RatingScalesEditor extends Component
 
     public function removeScale(): void
     {
+        // Asked twice, on the server too: a call that skipped the question asks it.
+        if (! $this->confirmingRemove) {
+            $this->confirmingRemove = true;
+
+            return;
+        }
+
         $scale = $this->findScale($this->scaleEditing);
 
         if ($scale === null) {

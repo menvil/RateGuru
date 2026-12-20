@@ -19,8 +19,6 @@ class RatingGroupFactory extends Factory
             'key' => $key,
             'label' => fake()->words(2, true),
             'description' => fake()->optional()->sentence(),
-            'min_options' => 2,
-            'max_options' => 10,
             'is_active' => true,
             'sort_order' => fake()->numberBetween(0, 100),
         ];

@@ -11,8 +11,6 @@ it('creates rating groups table with required columns', function () {
         'key',
         'label',
         'description',
-        'min_options',
-        'max_options',
         'is_active',
         'sort_order',
         'created_at',
@@ -30,10 +28,7 @@ it('uses rating group defaults', function () {
 
     $group = DB::table('rating_groups')->find($id);
 
-    expect($group)
-        ->min_options->toBe(2)
-        ->max_options->toBe(10)
-        ->sort_order->toBe(0);
+    expect($group)->sort_order->toBe(0);
 
     expect((bool) $group->is_active)->toBeTrue();
 });
@@ -54,27 +49,8 @@ it('requires unique rating group keys', function () {
     ]))->toThrow(QueryException::class);
 });
 
-it('rejects rating groups whose minimum options exceed maximum options', function () {
-    expect(fn () => DB::table('rating_groups')->insert([
-        'key' => 'invalid-range',
-        'label' => 'Invalid range',
-        'min_options' => 9,
-        'max_options' => 2,
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
+it('keeps no range of active options on a group: every group takes two to fifteen', function () {
+    // SQLite keeps the columns a CHECK reads, read by nothing (the migration dropping the range).
+    expect(Schema::hasColumn('rating_groups', 'min_options') || Schema::hasColumn('rating_groups', 'max_options'))
+        ->toBe(DB::getDriverName() === 'sqlite');
 });
-
-it('rejects rating group option limits outside unsigned tiny integer range', function (int $min, int $max) {
-    expect(fn () => DB::table('rating_groups')->insert([
-        'key' => "invalid-range-{$min}-{$max}",
-        'label' => 'Invalid range',
-        'min_options' => $min,
-        'max_options' => $max,
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]))->toThrow(QueryException::class);
-})->with([
-    'negative minimum' => [-1, 10],
-    'oversized maximum' => [2, 256],
-]);

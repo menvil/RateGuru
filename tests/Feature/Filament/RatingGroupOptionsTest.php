@@ -24,13 +24,13 @@ beforeEach(function () {
 });
 
 /**
- * A group in its range with this many active options, and its editor.
+ * A group with this many active options, and its editor.
  *
  * @return array{0: RatingGroup, 1: list<RatingOption>}
  */
-function optionsGroup(int $active, int $min = 2, int $max = 4, int $inactive = 0): array
+function optionsGroup(int $active, int $inactive = 0): array
 {
-    $group = RatingGroup::factory()->create(['label' => 'Vibe', 'min_options' => $min, 'max_options' => $max]);
+    $group = RatingGroup::factory()->create(['label' => 'Vibe']);
     $options = [
         ...RatingOption::factory()->count($active)->for($group, 'group')->create(['is_active' => true])->all(),
         ...RatingOption::factory()->count($inactive)->for($group, 'group')->create(['is_active' => false])->all(),
@@ -62,13 +62,13 @@ it('creates an option in English, its key made from its label and active while t
         ->label->toBe('Couch potato')->description->toBe('Never leaves the sofa.')->is_active->toBeTrue()->label_translations->toBeEmpty();
 });
 
-it('creates an option inactive, with the reason, in a group at its maximum', function () {
-    [$group] = optionsGroup(4, max: 4);
+it('creates an option inactive, with the reason, in a group with the most active options a group takes', function () {
+    [$group] = optionsGroup(RatingGroup::MOST_OPTIONS);
 
     optionsEditor($group)
         ->call('createOption')
         ->assertSet('draftOptionActive', false)
-        ->assertSeeHtml('Vibe already has 4 of 4 active options. This option stays inactive until another is deactivated or the maximum is raised.')
+        ->assertSeeHtml('Vibe already has 15 active options, the most a group takes. This option stays inactive until another is deactivated.')
         ->set('draftOptionLabel', 'Extra')
         // Forged: Active is locked.
         ->set('draftOptionActive', true)
@@ -123,8 +123,8 @@ it('edits an option, keeping its key', function () {
     expect($option->fresh())->label->toBe('Updated option')->key->toBe($key)->description->toBe('Updated description.')->sort_order->toBe(30)->is_active->toBeFalse();
 });
 
-it('keeps Active as it is while the range would refuse the change', function () {
-    [$group, [$option]] = optionsGroup(2, min: 2);
+it('keeps Active as it is while the group could not spare the option', function () {
+    [$group, [$option]] = optionsGroup(2);
 
     optionsEditor($group)
         ->call('editOption', $option->id)
@@ -152,10 +152,10 @@ it('deactivates an option with Undo, and Undo activates it again', function () {
 });
 
 it('explains why an option cannot be deactivated at the minimum', function () {
-    [$group, [$option]] = optionsGroup(2, min: 2);
+    [$group, [$option]] = optionsGroup(2);
 
     optionsEditor($group)
-        ->assertSeeHtml('Blocked · minimum is 2')
+        ->assertSeeHtml('Blocked · a group needs 2')
         ->call('deactivateOption', $option->id)
         ->assertSet('confirming', 'below-min')
         ->assertSeeHtml("{$option->label} can’t be deactivated")
@@ -164,43 +164,21 @@ it('explains why an option cannot be deactivated at the minimum', function () {
     expect($option->fresh()->is_active)->toBeTrue();
 });
 
-it('raises the maximum and activates an option in one step, while one more is allowed', function () {
-    [$group, $options] = optionsGroup(4, max: 4, inactive: 1);
+it('explains why an option cannot be activated in a group with the most active options a group takes', function () {
+    [$group, $options] = optionsGroup(RatingGroup::MOST_OPTIONS, inactive: 1);
     $inactive = end($options);
 
-    $page = optionsEditor($group)
-        ->assertSeeHtml('Blocked · maximum is 4')
+    optionsEditor($group)
+        ->assertSeeHtml('Blocked · a group takes 15')
         ->call('activateOption', $inactive->id)
         ->assertSet('confirming', 'above-max')
-        ->assertSeeHtml('Vibe already has 4 active options, the maximum allowed.')
-        ->assertSeeHtml('Deactivate or archive another option first')
-        ->assertSeeHtml('Raise maximum to 5 and activate')
-        ->call('raiseMaximumAndActivate', $inactive->id)
-        ->assertDispatched('rg-admin-toast', message: "Maximum raised to 5 · {$inactive->label} activated")
-        ->assertSet('saved.max', 5)
-        ->assertSet('draftMax', 5);
+        ->assertSeeHtml('Vibe already has 15 active options, the most a group takes. Deactivate or archive another option first.');
 
-    expect($group->fresh()->max_options)->toBe(5)
-        ->and($inactive->fresh()->is_active)->toBeTrue();
+    expect($inactive->fresh()->is_active)->toBeFalse();
 });
 
-it('names both the active options and the maximum when the group already has more than it allows', function () {
-    // An inactive group's maximum can be saved below its active options.
-    [$group, $options] = optionsGroup(5, max: 3, inactive: 1);
-    $group->update(['is_active' => false]);
-
-    optionsEditor($group)
-        ->call('activateOption', end($options)->id)
-        ->assertSet('confirming', 'above-max')
-        ->assertSeeHtml('Vibe already has 5 active options, more than its maximum of 3.')
-        ->assertDontSeeHtml('the maximum allowed')
-        // Room for one more takes three fewer, not one.
-        ->assertSeeHtml('Deactivate or archive 3 other options first')
-        ->assertDontSeeHtml('another option first');
-});
-
-it('drops a limit\'s explanation once another administrator has moved the limit', function (string $confirming) {
-    [$group, $options] = $confirming === 'above-max' ? optionsGroup(3, max: 3, inactive: 1) : optionsGroup(2, min: 2);
+it('drops a limit\'s explanation once another administrator has made room', function (string $confirming) {
+    [$group, $options] = $confirming === 'above-max' ? optionsGroup(RatingGroup::MOST_OPTIONS, inactive: 1) : optionsGroup(2, inactive: 1);
 
     $page = $confirming === 'above-max'
         ? optionsEditor($group)->call('activateOption', end($options)->id)
@@ -208,21 +186,13 @@ it('drops a limit\'s explanation once another administrator has moved the limit'
 
     $page->assertSet('confirming', $confirming);
 
-    $group->update($confirming === 'above-max' ? ['max_options' => 5] : ['min_options' => 1]);
+    // Another administrator switches one off, or one on.
+    $confirming === 'above-max' ? $options[0]->update(['is_active' => false]) : end($options)->update(['is_active' => true]);
 
     $page->call('$refresh')
         ->assertSet('confirming', null)
         ->assertDontSeeHtml('id="rg-admin-rating-group-confirm"');
 })->with(['above-max', 'below-min']);
-
-it('offers no higher maximum past the most a group allows', function () {
-    [$group, $options] = optionsGroup(RatingGroup::MOST_OPTIONS, max: RatingGroup::MOST_OPTIONS, inactive: 1);
-
-    optionsEditor($group)
-        ->call('activateOption', end($options)->id)
-        ->assertSet('confirming', 'above-max')
-        ->assertDontSeeHtml('Raise maximum to');
-});
 
 it('archives an option after asking, keeping its votes, and unarchives it inactive', function () {
     [$group, [$option]] = optionsGroup(3);
@@ -246,7 +216,7 @@ it('archives an option after asking, keeping its votes, and unarchives it inacti
 });
 
 it('says an option is not archived rather than switching it off past the minimum', function () {
-    [$group, [$option]] = optionsGroup(2, min: 2);
+    [$group, [$option]] = optionsGroup(2);
 
     optionsEditor($group)
         ->call('unarchiveOption', $option->id)
@@ -321,4 +291,4 @@ it('refuses what names no option of the group', function (string $method) {
         ->assertDispatched('rg-admin-toast', message: 'That option no longer exists.', tone: 'error');
 
     expect($foreign->fresh())->not->toBeNull()->is_active->toBeTrue();
-})->with(['editOption', 'activateOption', 'deactivateOption', 'askToArchive', 'archiveOption', 'unarchiveOption', 'askToDeleteOption', 'deleteOption', 'raiseMaximumAndActivate']);
+})->with(['editOption', 'activateOption', 'deactivateOption', 'askToArchive', 'archiveOption', 'unarchiveOption', 'askToDeleteOption', 'deleteOption']);

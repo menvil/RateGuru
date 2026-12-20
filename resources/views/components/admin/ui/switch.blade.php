@@ -8,6 +8,8 @@
     'offHint' => null,
     'disabled' => false,
     'layout' => 'field',
+    // What is wrong with the setting as it is: said under the switch, which it describes and marks invalid.
+    'error' => null,
 ])
 
 @php
@@ -32,6 +34,7 @@
 
     $checked = (bool) $checked;
     $hasHint = $onHint !== null || $offHint !== null;
+    $describedBy = implode(' ', array_filter([$hasHint ? $id.'-hint' : null, $error !== null ? $id.'-error' : null]));
 @endphp
 
 @if ($layout === 'row')
@@ -57,12 +60,19 @@
         class="rg-admin-switch"
         aria-checked="{{ $checked ? 'true' : 'false' }}"
         x-bind:aria-checked="checked ? 'true' : 'false'"
-        @if ($hasHint) aria-describedby="{{ $id }}-hint" @endif
+        @if ($describedBy !== '') aria-describedby="{{ $describedBy }}" @endif
+        @if ($error !== null) aria-invalid="true" @endif
         @disabled($disabled)
         x-on:click="checked = ! checked"
     >
         <span class="rg-admin-switch__knob" aria-hidden="true"></span>
     </button>
+    @if ($error !== null)
+        <p class="rg-admin-error" id="{{ $id }}-error">
+            <x-admin.ui.icon name="circle-alert" :size="12" />
+            {{ $error }}
+        </p>
+    @endif
 </div>
 @else
 
@@ -81,7 +91,8 @@
             class="rg-admin-switch"
             aria-checked="{{ $checked ? 'true' : 'false' }}"
             x-bind:aria-checked="checked ? 'true' : 'false'"
-            @if ($onHint !== null || $offHint !== null) aria-describedby="{{ $id }}-hint" @endif
+            @if ($describedBy !== '') aria-describedby="{{ $describedBy }}" @endif
+            @if ($error !== null) aria-invalid="true" @endif
             @disabled($disabled)
             x-on:click="checked = ! checked"
         >
@@ -92,6 +103,13 @@
 
     @if ($onHint !== null || $offHint !== null)
         <p id="{{ $id }}-hint" class="rg-admin-hint" x-text="checked ? @js($onHint ?? '') : @js($offHint ?? '')">{{ $checked ? $onHint : $offHint }}</p>
+    @endif
+
+    @if ($error !== null)
+        <p class="rg-admin-error" id="{{ $id }}-error">
+            <x-admin.ui.icon name="circle-alert" :size="12" />
+            {{ $error }}
+        </p>
     @endif
 </div>
 @endif

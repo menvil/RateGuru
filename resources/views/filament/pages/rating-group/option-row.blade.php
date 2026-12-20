@@ -17,8 +17,8 @@
     };
 
     $toggleHint = match (true) {
-        $option['active'] && ! $group->canSpareActiveOption($active) => 'Blocked · minimum is '.$group->min_options,
-        ! $option['active'] && ! $group->hasRoomForActiveOption($active) => 'Blocked · maximum is '.$group->max_options,
+        $option['active'] && ! $group->canSpareActiveOption($active) => 'Blocked · a group needs '.\App\Models\RatingGroup::FEWEST_OPTIONS,
+        ! $option['active'] && ! $group->hasRoomForActiveOption($active) => 'Blocked · a group takes '.\App\Models\RatingGroup::MOST_OPTIONS,
         default => null,
     };
 @endphp
