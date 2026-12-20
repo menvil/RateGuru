@@ -79,7 +79,7 @@
                 <div class="rg-app-header-layout mx-auto flex h-[60px] w-full max-w-[1440px] items-center gap-1 px-2 sm:gap-2 sm:px-4" data-header-fit-row>
                     <button
                         type="button"
-                        class="grid size-9 shrink-0 cursor-pointer place-items-center rounded-rgControl border border-rg-border2 bg-rg-card text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent lg:hidden"
+                        class="rg-tap grid size-9 shrink-0 cursor-pointer place-items-center rounded-rgControl border border-rg-border2 bg-rg-card text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent lg:hidden"
                         aria-label="{{ __('ui.nav.open_menu') }}"
                         data-testid="mobile-nav-trigger"
                         x-on:click="mobileNavOpen = true"
@@ -122,7 +122,7 @@
 
                     <button
                         type="button"
-                        class="ms-auto grid size-9 shrink-0 cursor-pointer place-items-center rounded-rgControl border border-rg-border2 bg-rg-card text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent lg:hidden"
+                        class="rg-tap ms-auto grid size-9 shrink-0 cursor-pointer place-items-center rounded-rgControl border border-rg-border2 bg-rg-card text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent lg:hidden"
                         aria-label="{{ __('ui.feed.search_label') }}"
                         aria-controls="mobile-search-row"
                         data-testid="mobile-search-trigger"
@@ -179,7 +179,7 @@
                                     aria-haspopup="true"
                                     :aria-expanded="userMenuOpen"
                                     @click="$dispatch('close-notification-menu'); userMenuOpen = ! userMenuOpen"
-                                    class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:ring-2 hover:ring-rg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg"
+                                    class="rg-tap inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:ring-2 hover:ring-rg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg"
                                 >
                                     <x-ui.avatar
                                         :src="auth()->user()->resolved_avatar_url"
@@ -477,7 +477,7 @@
                         </div>
                         <button
                             type="button"
-                            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-rgSm border border-rg-border2 bg-rg-card2 text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+                            class="rg-tap grid size-8 shrink-0 cursor-pointer place-items-center rounded-rgSm border border-rg-border2 bg-rg-card2 text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                             aria-label="{{ __('ui.nav.close_menu') }}"
                             data-testid="mobile-nav-close"
                             x-on:click="mobileNavOpen = false"

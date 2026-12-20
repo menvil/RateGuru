@@ -27,7 +27,9 @@ final class RecalculateHotScoresCommand extends Command
 
         $progress?->start();
 
+        // Only the ids: each post is read whole under its lock below.
         Post::query()
+            ->select('id')
             ->orderBy('id')
             ->chunkById($chunkSize, function ($posts) use (&$count, &$failures, $progress, $recalculatePostScore): void {
                 foreach ($posts as $post) {
@@ -44,7 +46,8 @@ final class RecalculateHotScoresCommand extends Command
                                 return false;
                             }
 
-                            $recalculatePostScore->handle($locked);
+                            // Read just now, under the lock: handle() would read it once more.
+                            $recalculatePostScore->saveWithCounts($locked);
 
                             return true;
                         });

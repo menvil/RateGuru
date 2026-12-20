@@ -9,6 +9,10 @@ document.addEventListener('alpine:init', () => {
         picked: null,
         progress: 0,
         frame: null,
+        // Next pressed, the next round on its way: the button says so and takes no second press.
+        // The next round is drawn under another key, so it starts afresh; a request that fails gives
+        // the button back.
+        moving: false,
 
         init() {
             if (! revealed || ! auto) {
@@ -59,12 +63,21 @@ document.addEventListener('alpine:init', () => {
         },
 
         next() {
+            if (this.moving) {
+                return;
+            }
+
             if (this.frame !== null) {
                 cancelAnimationFrame(this.frame);
                 this.frame = null;
             }
 
-            this.$wire.next();
+            this.moving = true;
+            const stay = () => {
+                this.moving = false;
+            };
+
+            this.$wire.next().then(stay, stay);
         },
     }));
 
