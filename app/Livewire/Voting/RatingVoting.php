@@ -2,28 +2,16 @@
 
 namespace App\Livewire\Voting;
 
-use App\Actions\Analytics\RecordUserActivityAction;
-use App\Actions\Games\CreditGameSiteActivityAction;
-use App\Actions\Rating\VoteRatingOptionAction;
-use App\Actions\Votes\CastWaitingVoteAction;
-use App\Enums\AuthTrigger;
-use App\Enums\UserActivity;
-use App\Exceptions\Rating\CannotVoteForRatingOptionException;
+use App\Livewire\Concerns\AnswersRatingQuestions;
 use App\Livewire\Concerns\CreditsGameSiteActivity;
 use App\Livewire\Concerns\OpensAuthModal;
-use App\Livewire\Votes\WaitingVotesBar;
 use App\Models\Post;
 use App\Models\RatingGroup;
-use App\Models\RatingOption;
 use App\Models\RatingVote;
 use App\Queries\Votes\WaitingVotesQuery;
-use App\Support\Engagement\SiteFacts;
-use App\Support\Games\Play\GameVisitorResolver;
-use App\Support\Observability\GuestVoteAttemptLog;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\RatingVoteDistribution;
 use App\Support\Votes\WaitingVoters;
-use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
@@ -32,11 +20,9 @@ use Livewire\Component;
 
 class RatingVoting extends Component
 {
-    use CreditsGameSiteActivity, OpensAuthModal;
+    use AnswersRatingQuestions, CreditsGameSiteActivity, OpensAuthModal;
 
     protected string $viewName = 'livewire.voting.rating-voting';
-
-    protected string $votedEventName = 'rating-voted';
 
     public ?Post $post = null;
 
@@ -94,166 +80,15 @@ class RatingVoting extends Component
         }
     }
 
-    public function vote(
-        int $optionId,
-        RatingConfigurationManager $configuration,
-        VoteRatingOptionAction $voteRatingOption,
-        GuestVoteAttemptLog $guestVoteAttempts,
-        WaitingVoters $voters,
-        CastWaitingVoteAction $castWaiting,
-    ): void {
-        $this->error = '';
-
-        $user = auth()->user();
-
-        if ($voters->waits($user)) {
-            if ($user === null) {
-                $guestVoteAttempts->record('rating', [
-                    'post_id' => $this->post?->id,
-                    'rating_group' => $this->groupKey,
-                    'rating_option_id' => $optionId,
-                ]);
-            }
-
-            $this->answerAndWait($optionId, $configuration, $voters, $castWaiting);
-
-            return;
-        }
-
-        if ($user === null) {
-            $guestVoteAttempts->record('rating', [
-                'post_id' => $this->post?->id,
-                'rating_group' => $this->groupKey,
-                'rating_option_id' => $optionId,
-            ]);
-
-            // Signing in cannot bring back a post or an option that is gone:
-            // that is the answer then, as a member gets it, not the dialog.
-            if ($this->post === null || ! $this->post->canReceiveRatingVotes()) {
-                $this->error = __('ui.post.unavailable');
-
-                return;
-            }
-
-            if ($this->activeOption($configuration, $optionId) === null) {
-                $this->error = __('ui.voting.option_unavailable');
-
-                return;
-            }
-
-            $this->error = __('ui.voting.sign_in_to_vote');
-            $this->askGuestToAuthenticate(AuthTrigger::Rating);
-
-            return;
-        }
-
-        if ($this->post === null) {
-            $this->error = __('ui.post.unavailable');
-
-            return;
-        }
-
-        if (! $user->can('vote', $this->post)) {
-            return;
-        }
-
-        $option = $this->activeOption($configuration, $optionId);
-
-        if ($option === null) {
-            $this->error = __('ui.voting.option_unavailable');
-
-            return;
-        }
-
-        // Whether the question had an answer of theirs already: a changed answer is no new vote.
-        $answered = RatingVote::query()
-            ->where('user_id', $user->id)
-            ->where('post_id', $this->post->id)
-            ->where('rating_group_id', $option->rating_group_id)
-            ->exists();
-
-        try {
-            $voteRatingOption->handle($user, $this->post, $option);
-        } catch (CannotVoteForRatingOptionException $e) {
-            $this->error = $e->getMessage();
-
-            return;
-        }
-
-        $this->hasPreloadedState = false;
-        $postId = (int) $this->post->id;
-        $this->creditGame(fn (CreditGameSiteActivityAction $credit) => $credit->ratingAnswered($user, $postId, $this->groupKey, app(GameVisitorResolver::class)->browserHash()));
-
-        if (! $answered) {
-            $now = CarbonImmutable::now();
-            app(RecordUserActivityAction::class)->quietly($user, UserActivity::Voted, $postId, app(GameVisitorResolver::class)->browserHash(), $now);
-            app(SiteFacts::class)->answeredRating($user, $this->post, (int) $option->rating_group_id, $now);
-        }
-        $this->dispatch($this->votedEvent(), postId: $this->post->id, groupKey: $this->groupKey);
-    }
-
-    /**
-     * A guest's answer, or an unconfirmed account's, while guest votes are on: it waits for the account, shown
-     * as the viewer's beside the answers so far, never among them (docs/architecture/guest-votes.md).
-     */
-    private function answerAndWait(int $optionId, RatingConfigurationManager $configuration, WaitingVoters $voters, CastWaitingVoteAction $cast): void
+    public function vote(int $optionId): void
     {
-        if ($this->post === null || ! $this->post->canReceiveRatingVotes()) {
-            $this->error = __('ui.post.unavailable');
+        $error = $this->answerRatingQuestion($this->post, $this->groupKey, $optionId);
 
-            return;
+        if ($error === null) {
+            $this->hasPreloadedState = false;
         }
 
-        $option = $this->activeOption($configuration, $optionId);
-
-        if ($option === null) {
-            $this->error = __('ui.voting.option_unavailable');
-
-            return;
-        }
-
-        $voter = $voters->casting(auth()->user());
-
-        if ($voter === null) {
-            return;
-        }
-
-        $postId = (int) $this->post->id;
-
-        try {
-            $answer = $cast->onRating($voter, $this->post, $option);
-        } catch (CannotVoteForRatingOptionException $e) {
-            $this->error = $e->getMessage();
-
-            return;
-        }
-
-        // A new answer, not one changed, counts on the browser's visit as a member's does.
-        if ($answer === CastWaitingVoteAction::ANSWER_NEW) {
-            app(RecordUserActivityAction::class)->waitingVoteQuietly($postId, $voter->browserHash, CarbonImmutable::now());
-        }
-
-        $this->hasPreloadedState = false;
-        $this->dispatch($this->votedEvent(), postId: $this->post->id, groupKey: $this->groupKey);
-        $this->dispatch(WaitingVotesBar::CAST);
-    }
-
-    /** The vote's event, named for this post and group (onRatingVoted). */
-    private function votedEvent(): string
-    {
-        return $this->votedEventName.'.'.$this->listenPostId.'.'.$this->groupKey;
-    }
-
-    /**
-     * The option asked for, while it is still one of this group's active
-     * options; archived counts as inactive whatever its flag says, as
-     * VoteRatingOptionAction counts it.
-     */
-    private function activeOption(RatingConfigurationManager $configuration, int $optionId): ?RatingOption
-    {
-        return $configuration->activeGroupByKey($this->groupKey)?->options
-            ->whereNull('archived_at')
-            ->firstWhere('id', $optionId);
+        $this->error = $error ?? '';
     }
 
     public function render(
