@@ -11,10 +11,16 @@
     'distribution' => [],
     'variant' => 'default',
     'testIdPrefix' => 'rating-option',
+    // Who an answer goes to: the question's own component (livewire:voting.rating-voting), or the post card's own
+    // state, which hands it to the list's one voting (livewire:voting.card-voting).
+    'wiring' => 'livewire',
 ])
 
 @php($voted = $selectedOptionId !== null)
 @php($isBinary = count($options) === 2)
+@php($answersOnWire = $wiring !== 'card' && ! $disabled)
+@php($answersOnCard = $wiring === 'card' && ! $disabled)
+@php($cardQuestion = \Illuminate\Support\Js::from((string) $group->key))
 
 <div class="flex flex-col gap-3" data-testid="{{ $testIdPrefix }}-list">
     <h3 {{ \App\Support\Locale\WrittenText::dir($group->translatedLabel()) }} class="text-base font-semibold text-rg-text">{{ $group->translatedLabel() }}</h3>
@@ -38,10 +44,13 @@
                     aria-pressed="false"
                     data-state="idle"
                     data-testid="{{ $testIdPrefix }}-{{ $option->id }}"
-                    :wire:click="$disabled ? false : 'vote('.$option->id.')'"
-                    :wire:target="$disabled ? false : 'vote'"
-                    :wire:loading.attr="$disabled ? false : 'disabled'"
-                    :wire:loading.class="$disabled ? false : 'opacity-60 cursor-not-allowed'"
+                    :wire:click="$answersOnWire ? 'vote('.$option->id.')' : false"
+                    :wire:target="$answersOnWire ? 'vote' : false"
+                    :wire:loading.attr="$answersOnWire ? 'disabled' : false"
+                    :wire:loading.class="$answersOnWire ? 'opacity-60 cursor-not-allowed' : false"
+                    :x-on:click="$answersOnCard ? 'answerQuestion('.$cardQuestion.', '.$option->id.')' : false"
+                    :x-bind:disabled="$answersOnCard ? 'answerPending['.$cardQuestion.'] === true' : false"
+                    :x-bind:class="$answersOnCard ? 'answerPending['.$cardQuestion.'] === true ? \'opacity-60 cursor-not-allowed\' : \'\'' : false"
                     :title="$option->translatedLabel()"
                 >
                     <span {{ \App\Support\Locale\WrittenText::dir($option->translatedLabel()) }} class="truncate">{{ $option->translatedLabel() }}</span>
