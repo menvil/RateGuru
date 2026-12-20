@@ -11,6 +11,7 @@ use App\Actions\Games\PublishGameVersionAction;
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\PlanDailyPushesAction;
 use App\Actions\Push\SetPushModeAction;
+use App\Actions\Rating\SaveRatingScaleAction;
 use App\Actions\Settings\UpdateProjectLocaleSettingsAction;
 use App\Actions\Studio\ApplyStudioDiscussionGenerationAction;
 use App\Actions\Studio\ApproveStudioPlanAction;
@@ -116,6 +117,7 @@ use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Models\RatingScale;
 use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\SiteTextSuggestion;
@@ -1190,6 +1192,44 @@ function seedFeedFilterGroups(): void
     RatingOption::factory()->create(['rating_group_id' => $attribute->id, 'key' => 'attribute_c', 'sort_order' => 30]);
     RatingOption::factory()->create(['rating_group_id' => $attribute->id, 'key' => 'attribute_d', 'sort_order' => 40]);
     RatingOption::factory()->create(['rating_group_id' => $attribute->id, 'key' => 'attribute_other', 'sort_order' => 50]);
+}
+
+/**
+ * A rating question with $own options of its own, labelled "1" to "$own" and
+ * ordered so: the line 0–$own a regional scale's options lie over
+ * (docs/rating/configurable-voting.md, "Regional scales").
+ */
+function ratingQuestionWithOwnOptions(int $own = 10): RatingGroup
+{
+    $group = RatingGroup::factory()->create(['min_options' => 2, 'max_options' => 15]);
+
+    foreach (range(1, $own) as $n) {
+        RatingOption::factory()->for($group, 'group')->create(['key' => "own_{$n}", 'label' => (string) $n, 'sort_order' => $n * 10]);
+    }
+
+    return $group;
+}
+
+/**
+ * A regional scale of $group saved as the admin would, its options splitting
+ * the question's own evenly.
+ *
+ * @param  list<string>  $labels
+ * @param  list<string>  $countries
+ */
+function evenRegionalScale(RatingGroup $group, array $labels, array $countries = ['DE'], string $name = 'Europe'): RatingScale
+{
+    $length = $group->options()->count();
+    $options = array_map(fn (string $label, int $index): array => [
+        'label' => $label,
+        'to' => round($length * ($index + 1) / count($labels), 4),
+    ], $labels, array_keys($labels));
+
+    return app(SaveRatingScaleAction::class)->handle(User::factory()->admin()->create(), $group, null, [
+        'name' => $name,
+        'countries' => $countries,
+        'options' => $options,
+    ]);
 }
 
 /**

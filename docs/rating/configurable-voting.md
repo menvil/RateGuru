@@ -67,11 +67,35 @@ Votes are never written anywhere else; a new place that writes them writes the t
 
 **Filled and checked.** A data migration filled the totals with the answers given before they were kept, a thousand posts at a time. `php artisan ratings:rebuild-totals` counts every post's answers again and writes again the totals that differ, each post asked again under its lock; `--check` only lists the posts that differ and fails, writing nothing; `--post-id=` takes one post. It runs every hour, at ten past, and logs a warning when it finds a difference: none is expected but the answers a release from before the totals took — the one still serving while a deploy filled them, or one rolled back to — which it puts right within the hour. The totals' foreign keys cascade for the same release: it deletes a post's votes and then the post, knowing nothing of this table.
 
+## Regional scales
+
+A question may show visitors from some countries answers of their own: a regional scale (`rating_scales`, `RatingScale`), such as cup sizes in US letters or distances in feet. A scale's options are stored in `rating_options` next to the question's own options. Each has a `rating_scale_id` and covers a stretch of the question's own options, from `range_from` to `range_to`. The question's own options, in their order, form a line from 0 to their count, so 2.8 is 80% of the way into the third option.
+
+- **A vote stores the option pressed.** `rating_votes` and `post_rating_totals` point at that one option, whichever scale it belongs to. No vote is ever rewritten or moved to another scale.
+- **Every view is computed when it is drawn.** `RatingScaleLine` shares a vote among the options of the scale it is shown in, by how much of the vote's stretch each option covers.
+  - Example: Europe's "E" covers 6.67–8.33. In the question's own options it counts as 0.2 of the seventh, 0.6 of the eighth and 0.2 of the ninth. In its own scale it counts as one whole vote for E.
+  - Whole numbers come from the largest remainder method, so a view's counts add up to its votes. Percentages come from the exact shares.
+  - A single vote reads as the options that get at least a fifth of it ("≈ D or E").
+- **Which scale a visitor sees** (`ViewerRatingScales`) is the switched-on scale that includes their country. The country comes from the request's address, or else from the account's last-seen country. A visitor whose country is in no scale sees the question's own options. A country can be in at most one switched-on scale of a question.
+- **Changing a scale** (`SaveRatingScaleAction`) never rewrites votes; it changes only where options lie.
+  - If the set of options stays the same, moving a bound moves the votes cast for those options. This corrects what an answer means.
+  - If options are added or removed, an option with votes whose stretch moves is archived together with its old stretch. A new option with the same words and translations takes its place. The old votes stay where they were cast and are shared among the options that now cover that stretch.
+  - A removed option with votes is archived; one without votes is deleted.
+  - A scale that is turned off cannot be changed.
+- **Turning a scale off or deleting it** (`SwitchRatingScaleAction`, `DeleteRatingScaleAction`).
+  - When a scale is off, nobody sees its buttons and its countries are free for other scales. Its votes still count, by the stretches its options had.
+  - It can be switched on again while its countries are still free.
+  - A scale is never deleted if any option it has ever had has a vote or an author answer.
+- **The question's own options can only be renamed while it has a scale**, switched on or off. They define the line, so adding, removing, switching off or reordering one would move every stretch.
+- **`RatingGroup::options()` returns only the question's own options.** `allOptions()` adds the options of its scales, and `RatingScale::options()` returns one scale's options, archived ones included. A vote can go to any option that currently takes votes: one of the question's own, or one in a switched-on scale.
+- **Translations.** A regional option is translated in Translation Center, listed under its scale, while visitors can see it. Options marked `same_in_every_language` (letters or numbers) need no translation, whether they belong to the question itself or to a scale.
+- **Applying a project preset** archives the questions' own options and turns every scale off. The scales keep their options, so their votes still count.
+
 ## Runtime configuration
 
-`RatingConfigurationManager` returns active groups and active options in configured sort order. It validates that each active group has between its configured minimum and maximum number of active options.
+`RatingConfigurationManager` returns the active groups and their active options in configured sort order. Each group also comes with every regional scale and every option that scale has ever had. The manager checks that each active group has between its configured minimum and maximum number of active options.
 
-`RatingVoteDistribution` returns each option's count and percentage for a post and group, from the stored totals. Zero-vote groups return zero counts and percentages.
+`RatingVoteDistribution` returns each option's count and percentage for a post and group, from the stored totals. Votes cast in a regional scale are shared among the question's own options. Groups with no votes return zero counts and percentages.
 
 ## Public components
 

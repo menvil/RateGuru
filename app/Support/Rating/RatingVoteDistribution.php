@@ -3,6 +3,7 @@
 namespace App\Support\Rating;
 
 use App\Models\Post;
+use App\Models\PostRatingTotal;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 
@@ -28,26 +29,32 @@ class RatingVoteDistribution
             ->get();
 
         $counts = $options->mapWithKeys(fn (RatingOption $option): array => [
-            $option->id => (int) $option->getAttribute('vote_count'),
-        ]);
+            (int) $option->id => (int) $option->getAttribute('vote_count'),
+        ])->all();
 
-        $total = (int) $counts->sum();
+        // Answers given in a regional scale, read in the question's own by how they overlap
+        // (docs/rating/configurable-voting.md, "Regional scales"): a read of their totals only where it has one.
+        if ($group->hasScales()) {
+            $counts += PostRatingTotal::query()
+                ->where('post_id', $post->id)
+                ->where('rating_group_id', $group->id)
+                ->whereIn('rating_option_id', RatingOption::query()->select('id')->where('rating_group_id', $group->id)->whereNotNull('rating_scale_id'))
+                ->pluck('votes', 'rating_option_id')
+                ->mapWithKeys(fn (mixed $votes, mixed $optionId): array => [(int) $optionId => (int) $votes])
+                ->all();
+        }
+
+        $results = RatingScaleLine::forGroup($group, $options)->results($counts, $options->modelKeys());
 
         return $options
-            ->mapWithKeys(function ($option) use ($counts, $total): array {
-                $count = (int) ($counts[$option->id] ?? 0);
-
-                return [
-                    $option->id => [
-                        'option' => $option,
-                        'count' => $count,
-                        'percent' => $percent = $total > 0
-                            ? round(($count / $total) * 100, 1)
-                            : 0.0,
-                        'label' => $this->label($count, $percent),
-                    ],
-                ];
-            })
+            ->mapWithKeys(fn (RatingOption $option): array => [
+                $option->id => [
+                    'option' => $option,
+                    'count' => $results[$option->id]['count'],
+                    'percent' => $percent = $results[$option->id]['percent'],
+                    'label' => $this->label($results[$option->id]['count'], $percent),
+                ],
+            ])
             ->all();
     }
 

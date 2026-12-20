@@ -12,6 +12,7 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Models\RatingScale;
 use App\Models\Tag;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
@@ -152,7 +153,10 @@ class ApplyProjectPresetAction
         }
 
         RatingGroup::query()->update(['is_active' => false]);
-        RatingOption::query()->update(['is_active' => false, 'archived_at' => now()]);
+        // The questions' own options archived and their regional scales turned off: a scale's options keep the
+        // stretches their votes are read by (docs/rating/configurable-voting.md, "Regional scales").
+        RatingOption::query()->whereNull('rating_scale_id')->update(['is_active' => false, 'archived_at' => now()]);
+        RatingScale::query()->update(['is_active' => false]);
 
         $optionCount = 0;
 

@@ -28,6 +28,8 @@ final class ArchiveRatingOptionAction
                 return;
             }
 
+            $this->validateTransition->ensureOwnAnswersMayChange($group);
+
             if ($locked->is_active) {
                 $this->validateTransition->handle($group, true, false);
             }

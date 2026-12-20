@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Translations\TranslatableField;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -27,6 +28,7 @@ class RatingGroup extends Model
         'description_translations',
         'min_options',
         'max_options',
+        'same_in_every_language',
         'is_active',
         'sort_order',
     ];
@@ -42,6 +44,7 @@ class RatingGroup extends Model
     {
         return [
             'is_active' => 'boolean',
+            'same_in_every_language' => 'boolean',
             'label_translations' => 'array',
             'description_translations' => 'array',
         ];
@@ -52,10 +55,51 @@ class RatingGroup extends Model
         return TranslatableField::resolve($this->label_translations, $this->label, $locale);
     }
 
-    /** @return HasMany<RatingOption, $this> */
+    /**
+     * The question's own answers: what it asks everyone who sees no regional scale of it, and the line every
+     * scale's options lie over (docs/rating/configurable-voting.md, "Regional scales"). A regional scale's
+     * options are its scale's (RatingScale::options()), never these.
+     *
+     * @return HasMany<RatingOption, $this>
+     */
     public function options(): HasMany
     {
+        return $this->hasMany(RatingOption::class)->whereNull('rating_scale_id');
+    }
+
+    /**
+     * Every answer of the question, its own and its regional scales': what a vote may point at.
+     *
+     * @return HasMany<RatingOption, $this>
+     */
+    public function allOptions(): HasMany
+    {
         return $this->hasMany(RatingOption::class);
+    }
+
+    /** @return HasMany<RatingScale, $this> */
+    public function scales(): HasMany
+    {
+        return $this->hasMany(RatingScale::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    /**
+     * Its scales switched on: the ones visitors see.
+     *
+     * @return Collection<int, RatingScale>
+     */
+    public function currentScales(): Collection
+    {
+        return $this->scales->filter(fn (RatingScale $scale): bool => $scale->is_active)->values();
+    }
+
+    /**
+     * Whether it has a regional scale, switched on or off: its own answers are then the line the scales'
+     * options lie over, and can only be renamed.
+     */
+    public function hasScales(): bool
+    {
+        return $this->relationLoaded('scales') ? $this->scales->isNotEmpty() : $this->scales()->exists();
     }
 
     /** @return HasMany<RatingVote, $this> */

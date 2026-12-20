@@ -23,3 +23,15 @@ it('documents dynamic public rating groups', function () {
         ->toContain('No group key is hardcoded')
         ->toContain('category selection is optional');
 });
+
+it('documents regional scales and how a vote is read in each', function () {
+    $content = file_get_contents(base_path('docs/rating/configurable-voting.md'));
+
+    expect($content)
+        ->toContain('## Regional scales')
+        ->toContain('A vote stores the option pressed.')
+        ->toContain('RatingScaleLine')
+        ->toContain('largest remainder')
+        ->toContain('archived together with its old stretch')
+        ->toContain('can only be renamed while it has a scale');
+});

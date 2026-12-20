@@ -52,21 +52,23 @@ final class RatingVotingStateLoader
                 ->get()
                 ->keyBy(fn (RatingVote $vote): string => "{$vote->post_id}:{$vote->rating_group_id}");
         $states = [];
+        $lines = [];
 
         foreach ($posts as $post) {
             foreach ($groups as $group) {
                 $groupCounts = collect($counts[$post->id][$group->id] ?? [])
-                    ->pluck('aggregate', 'rating_option_id');
-                $total = (int) $groupCounts->sum();
+                    ->mapWithKeys(fn ($row): array => [(int) $row->rating_option_id => (int) $row->aggregate])
+                    ->all();
                 $distribution = [];
+                // Votes cast in a regional scale are read in the question's own answers, shared by how they overlap.
+                $results = ($lines[$group->id] ??= RatingScaleLine::forGroup($group))
+                    ->results($groupCounts, $group->options->modelKeys());
 
-                foreach ($group->options as $option) {
-                    $count = (int) ($groupCounts[$option->id] ?? 0);
-                    $percent = $total > 0 ? round(($count / $total) * 100, 1) : 0.0;
-                    $distribution[$option->id] = [
-                        'count' => $count,
-                        'percent' => $percent,
-                        'label' => $this->distribution->label($count, $percent),
+                foreach ($results as $optionId => $result) {
+                    $distribution[$optionId] = [
+                        'count' => $result['count'],
+                        'percent' => $result['percent'],
+                        'label' => $this->distribution->label($result['count'], $result['percent']),
                     ];
                 }
 
