@@ -1,0 +1,21 @@
+tests/Feature/Seo/LanguageEditionsInSearchTest.php
+  s_4b9dc6ab6b25d3::t_ae8f7e9adc9b4e 196-225
+app/Actions/Languages/KeepEditionsInSearchAction.php
+  s_4b9dc6ab6b25d3::t_b05e409e9c8e91 34-36,40,42-46,52-60,64-65,67-74,77-79,81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "d7573a57fcb241ab08f4a7fce5d30d5806197de8",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
