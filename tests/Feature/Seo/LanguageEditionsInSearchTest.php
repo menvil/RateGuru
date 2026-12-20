@@ -301,18 +301,10 @@ it('names every page as before while the switch is off', function () {
 
 // The sitemap ---------------------------------------------------------------------------------------------------------
 
-/** @return list<string> the addresses a sitemap file or the index lists */
-function sitemapListing(string $xml): array
-{
-    preg_match_all('#<loc>([^<]+)</loc>#', $xml, $found);
-
-    return array_map(fn (string $loc): string => html_entity_decode($loc, ENT_XML1 | ENT_QUOTES), $found[1]);
-}
-
 it('lists files of their own for each edition offered, and none for one that is not', function () {
     indexableProfile();
 
-    expect(sitemapListing($this->get('/sitemap.xml')->assertOk()->getContent()))->toBe([
+    expect(sitemapLocations($this->get('/sitemap.xml')->assertOk()->getContent()))->toBe([
         url('/sitemaps/pages.xml'),
         url('/sitemaps/posts-1.xml'),
         url('/sitemaps/profiles-1.xml'),
@@ -328,10 +320,10 @@ it('lists files of their own for each edition offered, and none for one that is 
 it('lists an offered edition\'s home page, static pages and profiles at its addresses', function () {
     $owner = indexableProfile();
 
-    expect(sitemapListing($this->get("/sitemaps/pages-{$this->edition}.xml")->assertOk()->getContent()))
+    expect(sitemapLocations($this->get("/sitemaps/pages-{$this->edition}.xml")->assertOk()->getContent()))
         ->toContain(url("/{$this->edition}"), url("/{$this->edition}/about"), url("/{$this->edition}/privacy"))
         ->not->toContain(url('/about'))
-        ->and(sitemapListing($this->get("/sitemaps/profiles-{$this->edition}-1.xml")->assertOk()->getContent()))
+        ->and(sitemapLocations($this->get("/sitemaps/profiles-{$this->edition}-1.xml")->assertOk()->getContent()))
         ->toBe([url("/{$this->edition}/u/{$owner->username}")]);
 });
 
@@ -339,30 +331,30 @@ it('lists each post once, at the address it names', function () {
     $own = Post::factory()->published()->create(['language' => $this->edition]);
     $untranslated = Post::factory()->published()->create(['language' => $this->untranslated]);
 
-    expect(sitemapListing($this->get('/sitemaps/posts-1.xml')->assertOk()->getContent()))
+    expect(sitemapLocations($this->get('/sitemaps/posts-1.xml')->assertOk()->getContent()))
         ->toContain(url("/{$this->edition}/posts/{$own->id}"), url("/posts/{$untranslated->id}"))
         ->not->toContain(url("/posts/{$own->id}"));
 });
 
 it('keeps an edition\'s files through a gap in its translations, and takes them out at once when it leaves search', function () {
-    expect(sitemapListing($this->get('/sitemap.xml')->getContent()))->toContain(url("/sitemaps/pages-{$this->edition}.xml"));
+    expect(sitemapLocations($this->get('/sitemap.xml')->getContent()))->toContain(url("/sitemaps/pages-{$this->edition}.xml"));
 
     untranslatedCategory();
     app(SearchableEditions::class)->forget();
 
-    expect(sitemapListing($this->get('/sitemap.xml')->getContent()))->toContain(url("/sitemaps/pages-{$this->edition}.xml"));
+    expect(sitemapLocations($this->get('/sitemap.xml')->getContent()))->toContain(url("/sitemaps/pages-{$this->edition}.xml"));
 
     $this->travel(config('locales.editions.search_grace_days'))->days();
     app(SearchableEditions::class)->forget();
 
-    expect(sitemapListing($this->get('/sitemap.xml')->getContent()))->not->toContain(url("/sitemaps/pages-{$this->edition}.xml"));
+    expect(sitemapLocations($this->get('/sitemap.xml')->getContent()))->not->toContain(url("/sitemaps/pages-{$this->edition}.xml"));
     $this->get("/sitemaps/pages-{$this->edition}.xml")->assertNotFound();
 });
 it('lists the sitemap as before while the switch is off', function () {
     $post = Post::factory()->published()->create(['language' => $this->edition]);
     allowLanguageEditions(false);
 
-    expect(sitemapListing($this->get('/sitemap.xml')->assertOk()->getContent()))->toBe([url('/sitemaps/pages.xml'), url('/sitemaps/posts-1.xml')])
-        ->and(sitemapListing($this->get('/sitemaps/posts-1.xml')->assertOk()->getContent()))->toBe([url("/posts/{$post->id}")]);
+    expect(sitemapLocations($this->get('/sitemap.xml')->assertOk()->getContent()))->toBe([url('/sitemaps/pages.xml'), url('/sitemaps/posts-1.xml')])
+        ->and(sitemapLocations($this->get('/sitemaps/posts-1.xml')->assertOk()->getContent()))->toBe([url("/posts/{$post->id}")]);
     $this->get("/sitemaps/pages-{$this->edition}.xml")->assertNotFound();
 });

@@ -16566,6 +16566,18 @@ function allowLanguageEditions(bool $allowed = true): void
 }
 
 /**
+ * The addresses a sitemap file, or the sitemap's index, lists, in its order.
+ *
+ * @return list<string>
+ */
+function sitemapLocations(string $xml): array
+{
+    preg_match_all('#<loc>([^<]+)</loc>#', $xml, $matches);
+
+    return array_map(fn (string $loc): string => html_entity_decode($loc, ENT_XML1 | ENT_QUOTES), $matches[1]);
+}
+
+/**
  * The project's content translated into these languages — every project
  * setting and static page, all a fresh installation shows — and the reading of
  * which editions search engines are offered worked out again (SearchableEditions).
