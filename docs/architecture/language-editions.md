@@ -35,6 +35,11 @@ plain address.
 | any installed language's prefix, switch off | **302** to the plain address, query kept |
 | `/xx/…`, no installed language | just a path: not found |
 
+Only a page asked for (GET, HEAD) is redirected. A form sent to such an address — from a page drawn at an edition
+since switched off or withdrawn, a sign-out among them — is served at its plain address in place, with its token
+checked as anywhere: a redirect would bring it back as a page asked for, without what it sent. A route that takes no
+prefix finds no page there either.
+
 No redirect ever depends on the visitor's language, and a shared `/de/…` link is never sent anywhere because of who
 opens it.
 

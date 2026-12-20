@@ -2,9 +2,9 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\User;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Locale\LocaleManager;
+use App\Support\Locale\SavedLanguageChoice;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -54,21 +54,8 @@ class SetLocale
 
     private function resolveLocale(Request $request): string
     {
-        $user = $request->user();
-
-        $chosen = [
-            $user instanceof User ? $user->locale : null,
-            $request->session()->get('locale'),
-            $request->cookie('locale'),
-        ];
-
-        foreach ($chosen as $locale) {
-            if (is_string($locale) && $this->localeManager->isEnabled($locale)) {
-                return $locale;
-            }
-        }
-
-        return $this->prefix->current()
+        return SavedLanguageChoice::of($request)
+            ?? $this->prefix->current()
             ?? $this->localeManager->fromAcceptLanguage($request->header('Accept-Language'))
             ?? $this->localeManager->default();
     }

@@ -30,6 +30,12 @@ use Symfony\Component\HttpFoundation\Response;
  *    of a language the project does not offer, for now (302): either may be
  *    switched on.
  *
+ * Only a page asked for (GET, HEAD) is redirected. A form sent to such an
+ * address — from a page drawn at an edition since switched off or withdrawn,
+ * a sign-out among them — is served at its plain address in place: a
+ * redirect would bring it back as a page asked for, without what it sent.
+ * A route taking no prefix finds no page there either.
+ *
  * No redirect ever depends on the visitor's language. A code that is no
  * installed language is just a path, and finds no page.
  */
@@ -37,6 +43,9 @@ final class ReadLanguagePrefix
 {
     /** The request attribute that holds the edition mounted and the address as it came in. */
     private const string MOUNTED = 'language_prefix.mounted';
+
+    /** The request attribute that holds the prefix a form sent to a withdrawn edition came with, served plain. */
+    private const string SERVED_PLAIN = 'language_prefix.served_plain';
 
     public function __construct(
         private readonly LanguagePrefix $prefix,
@@ -63,6 +72,12 @@ final class ReadLanguagePrefix
             default => null,
         };
 
+        if ($status !== null && ! in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
+            $this->servePlain($request, $code);
+
+            return $next($request);
+        }
+
         if ($status !== null) {
             $query = (string) $request->server->get('QUERY_STRING', '');
 
@@ -72,6 +87,12 @@ final class ReadLanguagePrefix
         $this->mount($request, $code);
 
         return $next($request);
+    }
+
+    /** Whether a request came in at a prefix — an edition's, or one served plain — so it finds only a page that takes one. */
+    public static function cameAtPrefix(Request $request): bool
+    {
+        return self::editionOf($request) !== null || is_string($request->attributes->get(self::SERVED_PLAIN));
     }
 
     /** The edition a request is served at — its prefix, mounted — or null for a plain address. */
@@ -174,5 +195,23 @@ final class ReadLanguagePrefix
         $request->attributes->set(self::MOUNTED, ['code' => $code, 'uri' => $uri, 'plain' => $plain]);
         $this->prefix->use($code);
         URL::forceRootUrl($root);
+    }
+
+    /** The request as its plain address, the prefix it came with taken off: no edition, and no redirect. */
+    private function servePlain(Request $request, string $code): void
+    {
+        $query = (string) $request->server->get('QUERY_STRING', '');
+        $plain = $this->prefix->strip($request->getPathInfo()).($query !== '' ? '?'.$query : '');
+
+        $uri = (function (string $plain): string {
+            /** @var Request $this */
+            $this->requestUri = ($this->baseUrl ?? $this->prepareBaseUrl()).$plain;
+            $this->pathInfo = null;
+
+            return $this->requestUri;
+        })->call($request, $plain);
+
+        $request->server->set('REQUEST_URI', $uri);
+        $request->attributes->set(self::SERVED_PLAIN, $code);
     }
 }

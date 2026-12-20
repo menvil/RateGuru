@@ -14,6 +14,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Cache;
@@ -264,6 +265,55 @@ it('sends nobody anywhere by their language: an edition answers whoever asks', f
     $this->withCookie('locale', 'en')->get("/{$this->edition}/about")->assertOk();
 });
 
+/** Request forgery checked as outside the tests, where Laravel lets every test request through. */
+function checkRequestForgery(): void
+{
+    app()->instance(PreventRequestForgery::class, new class(app(), app('encrypter')) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+}
+
+it('signs a member out from a page drawn at an edition since switched off, or withdrawn, and only with the page\'s token', function (Closure $withdraw, string $address) {
+    checkRequestForgery();
+    $this->actingAs(User::factory()->create());
+    $withdraw($this);
+    $address = str_replace(['{edition}', '{withheld}'], [$this->edition, $this->withheld], $address);
+
+    // A form sent from another site has no token of the session's: refused, and nobody signed out.
+    $this->withSession(['_token' => 'the-page-token'])->post($address)->assertStatus(419);
+    $this->assertAuthenticated();
+
+    $this->withSession(['_token' => 'the-page-token'])->post($address, ['_token' => 'the-page-token'])->assertRedirect(url('/'));
+    $this->assertGuest();
+})->with([
+    'language editions switched off' => [fn ($test) => allowLanguageEditions(false), '/{edition}/logout'],
+    'its language withdrawn' => [fn ($test) => offerLocales([$test->saved]), '/{edition}/logout'],
+    'the default language\'s prefix' => [fn ($test) => null, '/en/logout'],
+    'a language never offered' => [fn ($test) => null, '/{withheld}/logout'],
+]);
+
+it('signs a member in from an edition\'s form sent after its language was withdrawn', function () {
+    $member = User::factory()->create();
+    offerLocales([$this->saved]);
+
+    $this->post("/{$this->edition}/login", ['email' => $member->email, 'password' => 'password'])->assertRedirect();
+
+    $this->assertAuthenticatedAs($member);
+});
+
+it('finds no page at a withdrawn edition\'s address for a form whose route takes no prefix, and redirects no form', function () {
+    allowLanguageEditions(false);
+
+    $this->post("/{$this->edition}/locale", ['locale' => $this->saved])->assertNotFound();
+    $this->post("/{$this->edition}/visit/signal")->assertNotFound();
+    // A page asked for, not a form sent, is still led to the plain address.
+    $this->get("/{$this->edition}/about")->assertRedirect('/about');
+});
+
 // The language switcher ------------------------------------------------------------------------------------------------
 
 it('moves a reader of an edition to the same page in the chosen language\'s edition, and saves the choice', function () {
@@ -352,7 +402,7 @@ it('makes the account a newcomer signs up for through a provider from an edition
     Socialite::fake('google', fakeSocialiteUser(['email' => 'newcomer@example.com']));
 
     $this->get("/{$this->edition}/login")->assertOk()->assertSee(url("/{$this->edition}/auth/google"), false);
-    $this->withHeaders(acceptLanguage($this->saved))->get("/{$this->edition}/auth/google")->assertRedirect()->assertCookieMissing('locale');
+    $this->withSession(['state' => 'fake-state'])->withHeaders(acceptLanguage($this->saved))->get("/{$this->edition}/auth/google")->assertRedirect()->assertCookieMissing('locale');
 
     expect(session('locale'))->toBeNull();
 
@@ -367,7 +417,7 @@ it('makes the account a newcomer signs up for through a provider from an edition
 it('makes the account in the language a guest chose earlier when they sign up through a provider from an edition', function () {
     Socialite::fake('google', fakeSocialiteUser(['email' => 'chooser@example.com']));
 
-    $this->withCookie('locale', $this->saved)->get("/{$this->edition}/auth/google")->assertRedirect();
+    $this->withSession(['state' => 'fake-state'])->withCookie('locale', $this->saved)->get("/{$this->edition}/auth/google")->assertRedirect();
     $this->withCookie('locale', $this->saved)->get(socialCallbackUrl('google'))->assertRedirect(url("/{$this->edition}/dashboard"));
 
     expect(User::query()->where('email', 'chooser@example.com')->sole()->locale)->toBe($this->saved);
@@ -380,6 +430,67 @@ it('saves nothing for a visitor who leaves an edition for a provider and comes b
 
     expect(app()->getLocale())->toBe($this->chosen)
         ->and(session('locale'))->toBeNull();
+});
+
+it('tells a newcomer back from a provider without an account why, in the language they left reading, and saves nothing', function (Closure $back, Closure $told) {
+    Socialite::fake('google');
+    $this->withSession(['state' => 'fake-state'])->withHeaders(acceptLanguage($this->saved))->get("/{$this->edition}/auth/google")->assertRedirect();
+
+    $response = $back($this)->assertRedirect(url("/{$this->edition}/login"))->assertCookieMissing('locale');
+
+    $told($this, $response);
+    expect(session('locale'))->toBeNull();
+})->with([
+    'the provider cancelled' => [
+        fn ($test) => $test->withHeaders(acceptLanguage($test->saved))->get(socialCallbackUrl('google', ['code' => null, 'error' => 'access_denied'])),
+        fn ($test, $response) => $response->assertSessionHasErrors(['social' => trans('auth.social.cancelled', ['provider' => 'Google'], $test->edition)]),
+    ],
+    'the address already has an account' => [
+        function ($test) {
+            User::factory()->create(['email' => 'taken@example.com']);
+            Socialite::fake('google', fakeSocialiteUser(['email' => 'taken@example.com']));
+
+            return $test->withHeaders(acceptLanguage($test->saved))->get(socialCallbackUrl('google'));
+        },
+        fn ($test, $response) => $response->assertSessionHas('status', trans('auth.social.pending_link', ['provider' => 'Google'], $test->edition)),
+    ],
+]);
+
+it('tells a guest who chose a language back from a provider in that language, whichever edition they left from', function () {
+    Socialite::fake('google');
+    $this->withSession(['state' => 'fake-state'])->withCookie('locale', $this->saved)->get("/{$this->edition}/auth/google")->assertRedirect();
+
+    $this->withCookie('locale', $this->saved)->get(socialCallbackUrl('google', ['code' => null, 'error' => 'access_denied']))
+        ->assertSessionHasErrors(['social' => trans('auth.social.cancelled', ['provider' => 'Google'], $this->saved)]);
+});
+
+it('keeps each round trip its own edition and language when an older one comes back first and fails', function () {
+    Socialite::fake('google', fakeSocialiteUser(['email' => 'second@example.com']));
+
+    $this->withSession(['state' => 'older'])->withHeaders(noBrowserLanguage())->get("/{$this->edition}/auth/google")->assertRedirect();
+    $this->withSession(['state' => 'newer'])->withHeaders(noBrowserLanguage())->get("/{$this->chosen}/auth/google")->assertRedirect();
+
+    $this->withHeaders(noBrowserLanguage())->get(socialCallbackUrl('google', ['state' => 'older', 'code' => null, 'error' => 'access_denied']))
+        ->assertRedirect(url("/{$this->edition}/login"))
+        ->assertSessionHasErrors(['social' => trans('auth.social.cancelled', ['provider' => 'Google'], $this->edition)]);
+
+    $this->withHeaders(noBrowserLanguage())->get(socialCallbackUrl('google', ['state' => 'newer']))->assertRedirect(url("/{$this->chosen}/dashboard"));
+
+    expect(User::query()->where('email', 'second@example.com')->sole()->locale)->toBe($this->chosen);
+});
+
+it('keeps the round trips of a session to a few, each for an hour', function () {
+    Socialite::fake('google');
+
+    foreach (range(1, 6) as $trip) {
+        $this->withSession(['state' => "trip-{$trip}"])->get("/{$this->edition}/auth/google")->assertRedirect();
+    }
+
+    // The oldest of six is no longer kept, nor one older than an hour.
+    $this->get(socialCallbackUrl('google', ['state' => 'trip-1', 'code' => null, 'error' => 'access_denied']))->assertRedirect(url('/login'));
+    $this->get(socialCallbackUrl('google', ['state' => 'trip-2', 'code' => null, 'error' => 'access_denied']))->assertRedirect(url("/{$this->edition}/login"));
+    $this->travel(61)->minutes();
+    $this->get(socialCallbackUrl('google', ['state' => 'trip-3', 'code' => null, 'error' => 'access_denied']))->assertRedirect(url('/login'));
 });
 
 it('makes the account Google\'s own button signs up for on an edition in its language, and stays in the edition', function () {
@@ -401,7 +512,7 @@ it('lands a member who connects or disconnects a provider on an edition\'s profi
     $member = User::factory()->create(['email' => 'member@example.com', 'locale' => $this->saved]);
     $card = url("/{$this->edition}/profile").'#connected-accounts';
 
-    $this->actingAs($member)->withSession(recentlyConfirmedSession())
+    $this->actingAs($member)->withSession([...recentlyConfirmedSession(), 'state' => 'fake-state'])
         ->post("/{$this->edition}/profile/connected-accounts/google")->assertRedirect();
     $this->get(socialCallbackUrl('google'))->assertRedirect($card);
 
@@ -690,4 +801,10 @@ it('serves an edition with the routes cached, as production does', function () {
     $this->get("/{$this->edition}")->assertOk();
     $this->get("/{$this->edition}/about/")->assertOk();
     $this->get("/{$this->edition}/up")->assertNotFound();
+
+    // A form sent to an edition switched off since is served at its plain address, as without the cache.
+    $this->actingAs(User::factory()->create());
+    allowLanguageEditions(false);
+    $this->post("/{$this->edition}/logout")->assertRedirect(url('/'));
+    $this->assertGuest();
 });
