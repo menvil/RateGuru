@@ -106,10 +106,14 @@ final class ImageFixtures
     /**
      * Writes a synthetic fixture PNG under public/ and registers a
      * throwaway filesystem disk rooted at that same directory, then creates
-     * and returns a MediaAsset (kind: post_image) with disk + path pointing
-     * at it.
+     * and returns a MediaAsset (kind: post_image, unless asked otherwise)
+     * with disk + path pointing at it.
+     *
+     * A textured fixture is a noisy gradient, like a photo to an encoder: a
+     * flat one at an avatar's size makes an AVIF copy larger than its WebP,
+     * which is not kept.
      */
-    public static function write(int $width, int $height): MediaAsset
+    public static function write(int $width, int $height, MediaKind $kind = MediaKind::PostImage, bool $textured = false): MediaAsset
     {
         $diskName = self::disk();
         $directory = self::directory();
@@ -118,6 +122,16 @@ final class ImageFixtures
 
         $background = imagecolorallocate($image, 88, 61, 158);
         imagefill($image, 0, 0, $background);
+
+        if ($textured) {
+            mt_srand($width * 10_000 + $height);
+
+            for ($y = 0; $y < $height; $y++) {
+                for ($x = 0; $x < $width; $x++) {
+                    imagesetpixel($image, $x, $y, imagecolorallocate($image, intdiv($x * 255, $width), intdiv($y * 255, $height), 128 + mt_rand(-40, 40)));
+                }
+            }
+        }
 
         $accent = imagecolorallocate($image, 247, 197, 92);
         imagefilledrectangle($image, 0, 0, (int) ($width / 5), (int) ($height / 5), $accent);
@@ -128,7 +142,7 @@ final class ImageFixtures
         imagedestroy($image);
 
         return MediaAsset::create([
-            'kind' => MediaKind::PostImage,
+            'kind' => $kind,
             'disk' => $diskName,
             'path' => $filename,
             'original_filename' => $filename,
@@ -148,11 +162,12 @@ final class ImageFixtures
      * Same as write(), but also synchronously generates every applicable
      * responsive variant for the fixture, so browser tests can assert on
      * srcset/fetchpriority behavior instead of always exercising the
-     * master-fallback path.
+     * master-fallback path — and the AVIF copies, where a test turned them
+     * on (withGdAvifEncoder()).
      */
-    public static function writeWithVariants(int $width, int $height): MediaAsset
+    public static function writeWithVariants(int $width, int $height, MediaKind $kind = MediaKind::PostImage, bool $textured = false): MediaAsset
     {
-        $asset = self::write($width, $height);
+        $asset = self::write($width, $height, $kind, $textured);
 
         app(MediaVariantGenerator::class)->generateAll($asset);
 

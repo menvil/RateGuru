@@ -8,6 +8,7 @@ use App\Exceptions\Auth\CannotDisconnectSocialAccountException;
 use App\Exceptions\Auth\SocialAuthenticationException;
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Support\Auth\ProviderRoundTripLanguage;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\SocialLinkContext;
 use App\Support\Auth\SocialProviderAvailability;
@@ -56,6 +57,7 @@ class ConnectedAccountController extends Controller
         }
 
         SocialLinkContext::start($user, $provider, now())->remember($request->session());
+        ProviderRoundTripLanguage::remember($request->session());
 
         return $response;
     }

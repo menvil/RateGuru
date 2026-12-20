@@ -41,6 +41,8 @@ services only decide HOW to delete an already-approved target safely.
 | rating_votes.user_id | users | CASCADE | **RESTRICT** | votes survive account deletion |
 | rating_votes.rating_group_id | rating_groups | CASCADE | **RESTRICT** | config deletion must not erase history |
 | rating_votes.(option,group) | rating_options | CASCADE | **RESTRICT** | same |
+| post_rating_totals.post_id | posts | — | CASCADE | implementation-owned: the stored totals of a post's answers, derived from its rating votes. `PostGraphDeletionService` deletes them with the votes; the key cascades for a delete that knows nothing of them, as a release from before them after a rollback |
+| post_rating_totals.rating_group_id / (option,group) | rating_groups / rating_options | — | CASCADE | implementation-owned, as above: an option counted on a post has votes and is archived, never deleted, so only an option without votes takes its (stale) totals with it. Indexed by `post_rating_totals_option_index` |
 | post_author_answers.post_id | posts | CASCADE | **RESTRICT** | authored content of the post |
 | post_author_answers.rating_group_id | rating_groups | CASCADE | **RESTRICT** | config deletion must not erase answers |
 | post_author_answers.(option,group) | rating_options | CASCADE | **RESTRICT** | same |

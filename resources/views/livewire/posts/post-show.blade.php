@@ -63,10 +63,10 @@
                 <div class="flex min-w-0 items-start gap-3">
                     @if($post->user?->public_username)
                         <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate class="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">
-                            <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :name="$post->user->resolved_display_name" size="lg" />
+                            <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user->resolved_display_name" size="lg" />
                         </a>
                     @else
-                        <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
+                        <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
                     @endif
 
                     <div class="min-w-0">
@@ -120,6 +120,7 @@
                     :post="$post"
                     :src="$standaloneImage?->src"
                     :srcset="$standaloneImage?->srcset"
+                    :avif-srcset="$standaloneImage?->avifSrcset"
                     :sizes="$standaloneImage?->sizes"
                     :width="$standaloneImage?->width"
                     :height="$standaloneImage?->height"
@@ -259,6 +260,7 @@
                         :post="$post"
                         :src="$fullscreenImage?->src"
                         :srcset="$fullscreenImage?->srcset"
+                        :avif-srcset="$fullscreenImage?->avifSrcset"
                         :sizes="$fullscreenImage?->sizes"
                         :width="$fullscreenImage?->width"
                         :height="$fullscreenImage?->height"

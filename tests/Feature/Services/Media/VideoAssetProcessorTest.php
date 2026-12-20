@@ -10,6 +10,7 @@ use App\Enums\PostStatus;
 use App\Jobs\ClassifyMediaAssetJob;
 use App\Jobs\ProcessVideoAssetJob;
 use App\Models\MediaAsset;
+use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Models\User;
 use App\Services\Media\Classification\QueueMediaClassification;
@@ -17,6 +18,7 @@ use App\Services\Media\Exceptions\MediaToolInterruptedException;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
 use App\Services\Media\VideoAssetProcessor;
+use App\Support\Media\MediaAssetMetadata;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Cache;
@@ -84,7 +86,7 @@ it('turns a landscape clip with sound into a public master, its renditions and t
         ->and(Storage::disk('public')->exists($asset->path))->toBeTrue();
 
     $variants = $asset->variants->keyBy(fn ($variant) => $variant->name->value);
-    expect($variants->keys()->sort()->values()->all())->toBe(['open_graph', 'post_detail_1920', 'post_feed_1280', 'post_feed_640', 'video_480', 'video_720'])
+    expect($variants->keys()->sort()->values()->all())->toBe(['open_graph', 'post_detail_1920', 'post_feed_1280', 'post_feed_640', 'post_feed_960', 'video_480', 'video_720'])
         ->and([$variants['video_720']->width, $variants['video_720']->height])->toBe([1280, 720])
         ->and([$variants['video_480']->width, $variants['video_480']->height])->toBe([852, 480])
         ->and($variants['video_720']->duration_ms)->toBeGreaterThan(2_900)
@@ -94,6 +96,38 @@ it('turns a landscape clip with sound into a public master, its renditions and t
     foreach ($variants as $variant) {
         expect(Storage::disk('public')->exists($variant->path))->toBeTrue($variant->name->value);
     }
+});
+
+it('makes the poster\'s WebP variants and none of their AVIF copies, which a <video poster> cannot use', function () {
+    $this->dir = requireRealFfmpeg();
+    withAvifCopies();
+    $processor = bindRecordingImageVariantProcessor();
+    makeWithRealFfmpeg(['-f', 'lavfi', '-i', 'testsrc=duration=2:size=1920x1080:rate=25', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $this->dir.'/clip.mp4']);
+    $asset = processingVideoAsset((string) file_get_contents($this->dir.'/clip.mp4'), 'mp4');
+
+    app(VideoAssetProcessor::class)->process($asset);
+
+    expect($asset->refresh()->status)->toBe(MediaStatus::Ready)
+        ->and($processor->invoked)->toBe(['post_feed_640', 'post_feed_960', 'post_feed_1280', 'post_detail_1920', 'open_graph']);
+});
+
+it('records when it processed the video beside the keys other writers added meanwhile', function () {
+    $this->dir = requireRealFfmpeg();
+    bindRecordingImageVariantProcessor();
+    makeWithRealFfmpeg(['-f', 'lavfi', '-i', 'testsrc=duration=2:size=640x360:rate=25', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $this->dir.'/clip.mp4']);
+    $asset = processingVideoAsset((string) file_get_contents($this->dir.'/clip.mp4'), 'mp4');
+    // Another writer — an author notice's claim — while the poster's variants are made.
+    MediaVariant::created(function (MediaVariant $variant): void {
+        MediaAssetMetadata::change((int) $variant->media_asset_id, fn (array $metadata): array => [...$metadata, 'told_author' => 'yes']);
+    });
+
+    try {
+        app(VideoAssetProcessor::class)->process($asset);
+    } finally {
+        MediaVariant::flushEventListeners();
+    }
+
+    expect($asset->refresh()->metadata)->toHaveKeys(['original', 'processed_at', 'told_author']);
 });
 
 it('keeps a portrait clip portrait, makes only the renditions below it, and leaves a silent clip silent', function () {

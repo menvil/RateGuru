@@ -5,6 +5,7 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Models\RatingVote;
 use App\Models\User;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Settings\ProjectSettingsManager;
@@ -12,8 +13,10 @@ use Illuminate\Support\Facades\DB;
 
 /*
  * What one page of the feed costs the database: the rating questions read
- * once however many cards ask for them, no post read again for each card,
- * nothing read for a feature that is off, and no query more for each card.
+ * once however many cards ask for them, their answers' counts read from the
+ * stored totals rather than counted from the votes, no post read again for
+ * each card, nothing read for a feature that is off, and no query more for
+ * each card.
  * A vote reaches only its own post's copies: the listeners each card
  * declares are named for its post.
  */
@@ -75,6 +78,24 @@ it('asks no more of the database for twelve cards than for one', function (strin
 
     expect($twelve)->toBe($one);
 })->with(['guest', 'member', 'moderator']);
+
+it('reads every card\'s answer counts from the stored totals in one read, never counting the votes', function (string $who) {
+    $viewer = $who === 'member' ? User::factory()->create() : null;
+    $group = RatingGroup::query()->where('key', 'type')->firstOrFail();
+
+    foreach (Post::factory()->count(3)->published()->create() as $post) {
+        RatingVote::factory()->count(2)->for($post)->for($group, 'group')->for($group->options()->firstOrFail(), 'option')->create();
+    }
+
+    $sql = feedPageSql($viewer, 12);
+    $counting = array_filter($sql, fn (string $query): bool => preg_match('/\bfrom\W+rating_votes\b/i', $query) === 1
+        && preg_match('/\bcount\s*\(|\bgroup by\b/i', $query) === 1);
+
+    // A member's own answers are still read from the votes: theirs, never a count.
+    expect(readsOf($sql, 'post_rating_totals'))->toBe(1)
+        ->and($counting)->toBe([])
+        ->and(readsOf($sql, 'rating_votes'))->toBe($who === 'member' ? 1 : 0);
+})->with(['guest', 'member']);
 
 it('reads no saved posts while saving posts is off, and reads them once while it is on', function () {
     $member = User::factory()->create();

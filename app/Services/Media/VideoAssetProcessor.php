@@ -9,6 +9,7 @@ use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
 use App\Services\Media\Exceptions\VideoIngestException;
 use App\Support\Media\ImageOrientationClassifier;
+use App\Support\Media\MediaAssetMetadata;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Facades\Cache;
@@ -138,11 +139,14 @@ final class VideoAssetProcessor
         $this->storePosterVariants($asset, $master, $masterProbe, $work);
 
         // When: media:sweep-videos deletes the original a retention period
-        // after it.
+        // after it. Through MediaAssetMetadata, not the copy loaded when the
+        // run began: another writer may have added its own key since — the
+        // sweeper's markers, an author notice's claim — which a save of that
+        // copy would take back. Recorded before the asset reads as ready.
+        MediaAssetMetadata::change((int) $asset->id, fn (array $metadata): array => [...$metadata, 'processed_at' => now()->toIso8601ZuluString()]);
         $asset->forceFill([
             'status' => MediaStatus::Ready,
             'processing_error' => null,
-            'metadata' => [...($asset->metadata ?? []), 'processed_at' => now()->toIso8601ZuluString()],
         ])->save();
     }
 
@@ -200,7 +204,10 @@ final class VideoAssetProcessor
 
     /**
      * The poster goes through the same image variants a photo gets, so a
-     * thumbnail, a share card or a game picker shows a video like a photo.
+     * thumbnail, a share card or a game picker shows a video like a photo —
+     * all but their AVIF copies: a <video poster> takes one address, never
+     * a <picture>, and nothing else draws a video's still from a srcset that
+     * could hold them, so they would only cost the run its CPU.
      */
     private function storePosterVariants(MediaAsset $asset, string $master, VideoProbeResult $masterProbe, string $work): void
     {
@@ -209,7 +216,7 @@ final class VideoAssetProcessor
         $bytes = (string) file_get_contents($poster);
 
         foreach ($this->registry->for(MediaKind::PostImage) as $specification) {
-            if ($specification->wouldUpscale($masterProbe->width, $masterProbe->height)) {
+            if ($specification->alternativeOf !== null || $specification->wouldUpscale($masterProbe->width, $masterProbe->height)) {
                 continue;
             }
 

@@ -4,6 +4,7 @@ namespace Database\Seeders;
 
 use App\Actions\Counters\RecalculatePostCountersAction;
 use App\Actions\Ranking\RecalculatePostScoreAction;
+use App\Actions\Rating\RefreshPostRatingTotalsAction;
 use App\Enums\PostStatus;
 use App\Enums\UserStatus;
 use App\Enums\VoteType;
@@ -77,6 +78,8 @@ class DemoVotesSeeder extends Seeder
         // update the same rows instead of adding to them.
         PostVote::query()->upsert($postVotes, ['post_id', 'user_id'], ['type']);
         RatingVote::query()->upsert($ratingVotes, ['user_id', 'post_id', 'rating_group_id'], ['rating_option_id']);
+        // The stored totals the cards read, counted from the votes just written.
+        app(RefreshPostRatingTotalsAction::class)->forPosts($posts->modelKeys());
 
         foreach ($posts as $post) {
             app(RecalculatePostCountersAction::class)->handle($post);

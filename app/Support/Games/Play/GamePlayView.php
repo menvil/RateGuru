@@ -33,6 +33,7 @@ use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotRound;
 use App\Support\Games\Snapshot\SnapshotStep;
 use App\Support\Locale\IsolatedTranslation;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Media\ImageOrientationClassifier;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Media\ResponsiveImage;
@@ -329,11 +330,23 @@ final readonly class GamePlayView
         }
 
         return [
-            'returnTo' => route('games.play', ['slug' => $game->slug], absolute: false),
+            'returnTo' => self::returnPath($game),
             'providers' => app(SocialProviderAvailability::class)->available(),
             'screen' => DuelSaveBlock::screenOf($draft, $steps),
             'folded' => $draft->type === GameFlowStepType::ResultPreview,
         ];
+    }
+
+    /**
+     * Where a sign-up started on the game comes back to: the game's page, in
+     * the language edition it is drawn in. The path of its whole address: a
+     * relative route names the plain path on the page's own request — Laravel
+     * takes the request's base URL, where the edition is mounted, off it — and
+     * the edition's on a Livewire update.
+     */
+    private static function returnPath(Game $game): string
+    {
+        return (string) parse_url(route('games.play', ['slug' => $game->slug]), PHP_URL_PATH);
     }
 
     /** The share of players a result beats, once a version has players to compare with (GameResultPercentileQuery). */
@@ -363,7 +376,7 @@ final readonly class GamePlayView
 
         if ($step->type === GameFlowStepType::Duel) {
             $signup = [
-                'returnTo' => route('games.play', ['slug' => $game->slug], absolute: false),
+                'returnTo' => self::returnPath($game),
                 'providers' => app(SocialProviderAvailability::class)->available(),
             ];
             $gameStep = GameFlowRunner::ofType($snapshot->flowSteps(), GameFlowStepType::Game);
@@ -404,7 +417,8 @@ final readonly class GamePlayView
             'cover' => self::image($cover, '(max-width: 767px) 100vw, 720px'),
             // The game's own link, shared: its cover, never a post's picture.
             'ogImage' => $cover !== null && ! $cover->trashed() ? app(PostImagePresenter::class)->openGraphAsset($cover) : null,
-            'url' => route('games.play', ['slug' => $game->slug]),
+            // Its canonical link and its card's: the plain address, whichever language edition the page is drawn in.
+            'url' => app(LanguagePrefix::class)->plain(fn (): string => route('games.play', ['slug' => $game->slug])),
             'versionId' => $versionId,
             'roundCount' => $snapshot?->roundCount() ?? 0,
         ];
@@ -562,11 +576,12 @@ final readonly class GamePlayView
         // A share to a provider goes by the attempt, so it is counted on it;
         // the attempt's address shares the profile's page while it names nobody.
         $played = $attempt->exists && $profile !== null;
-        $shareUrl = match (true) {
+        // Shared plain, like every share, whichever language edition the page is drawn in.
+        $shareUrl = app(LanguagePrefix::class)->plain(fn (): string => match (true) {
             $own => route('games.player-result', ['slug' => $game->slug, 'attempt' => $attempt->public_id]),
             $profile !== null && $versionNumber > 0 => route('games.result', ['slug' => $game->slug, 'version' => $versionNumber, 'profile' => $profile->key]),
             default => route('games.play', ['slug' => $game->slug]),
-        };
+        });
         $shareText = $profile !== null
             ? GameShare::text($profile, $locale, $title)
             : $title;

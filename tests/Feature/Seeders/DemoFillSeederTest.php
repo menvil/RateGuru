@@ -173,12 +173,12 @@ it('rebuilds generated interactions and media without accumulating rows', functi
         ->and(RatingVote::query()->count())->toBe(18)
         ->and(Comment::withTrashed()->count())->toBe(15)
         ->and(CommentVote::query()->count())->toBe(45)
-        // 3 master files + 3 responsive variants generated per post
-        // (post_feed_640/post_feed_1280/post_detail_1920, all Contain mode so
-        // none are skipped for size) = 3 + 3*3.
-        ->and(Storage::disk('public')->allFiles('posts'))->toHaveCount(12)
+        // 3 master files + 4 responsive variants generated per post
+        // (post_feed_640/post_feed_960/post_feed_1280/post_detail_1920, all
+        // Contain mode so none are skipped for size) = 3 + 3*4.
+        ->and(Storage::disk('public')->allFiles('posts'))->toHaveCount(15)
         ->and(MediaAsset::query()->count())->toBe(3)
-        ->and(MediaVariant::query()->count())->toBe(9)
+        ->and(MediaVariant::query()->count())->toBe(12)
         ->and($mediaAssetIdsAfterSecondRun)->toEqual($mediaAssetIdsAfterFirstRun);
 });
 

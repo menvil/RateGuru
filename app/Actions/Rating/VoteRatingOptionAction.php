@@ -23,6 +23,7 @@ final class VoteRatingOptionAction
     public function __construct(
         private readonly ActionRateLimiter $rateLimiter,
         private readonly PostListCacheManager $postListCache,
+        private readonly RefreshPostRatingTotalsAction $totals,
     ) {}
 
     /**
@@ -179,7 +180,15 @@ final class VoteRatingOptionAction
                 ['rating_option_id', 'updated_at'],
             );
 
-            return (int) $existingOptionId !== (int) $lockedOption->id;
+            $changed = (int) $existingOptionId !== (int) $lockedOption->id;
+
+            // The question's stored totals on the post counted again from its votes, under the post's lock: the
+            // cards read them in place of the votes (docs/rating/configurable-voting.md, "Stored totals").
+            if ($changed) {
+                $this->totals->forPostAndGroup((int) $lockedPost->id, (int) $group->id);
+            }
+
+            return $changed;
         });
     }
 }

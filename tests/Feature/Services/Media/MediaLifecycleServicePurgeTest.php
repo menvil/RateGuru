@@ -2,19 +2,14 @@
 
 use App\Actions\Studio\DeleteStudioPlanDraftAction;
 use App\Enums\MediaPurgeOutcome;
-use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Models\User;
 use App\Services\Media\MediaLifecycleService;
-use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaReferenceChecker;
 use App\Services\Media\MediaStorage;
-use App\Services\Media\MediaStoreRequest;
-use App\Services\Media\NormalizedImage;
-use App\Services\Media\StoredMedia;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -23,79 +18,6 @@ use Illuminate\Support\Facades\Storage;
 beforeEach(function () {
     Storage::fake('public');
 });
-
-/**
- * Delegates every call to a real MediaStorage except deleteIfExists(), which
- * throws for one specific path — lets a test simulate "this exact file's
- * delete failed for a real storage reason" (variant vs master) without
- * mocking the whole interface per scenario.
- */
-final class SelectiveDeleteFailureStorage implements MediaStorage
-{
-    public function __construct(
-        private readonly MediaStorage $real,
-        private readonly string $failingPath,
-    ) {}
-
-    public function storeNormalized(NormalizedImage $image, MediaStoreRequest $request, ?string $originalFilename): StoredMedia
-    {
-        return $this->real->storeNormalized($image, $request, $originalFilename);
-    }
-
-    public function putContents(MediaLocation $location, string $contents, MediaVisibility $visibility): void
-    {
-        $this->real->putContents($location, $contents, $visibility);
-    }
-
-    public function putFile(MediaLocation $location, string $localPath, MediaVisibility $visibility): void
-    {
-        $this->real->putFile($location, $localPath, $visibility);
-    }
-
-    public function copyToFile(MediaLocation $location, string $localPath): void
-    {
-        $this->real->copyToFile($location, $localPath);
-    }
-
-    public function exists(MediaLocation $location): bool
-    {
-        return $this->real->exists($location);
-    }
-
-    public function size(MediaLocation $location): int
-    {
-        return $this->real->size($location);
-    }
-
-    public function readStream(MediaLocation $location)
-    {
-        return $this->real->readStream($location);
-    }
-
-    public function delete(MediaLocation $location): void
-    {
-        $this->real->delete($location);
-    }
-
-    public function deleteIfExists(MediaLocation $location): void
-    {
-        if ($location->path === $this->failingPath) {
-            throw new RuntimeException('Simulated storage failure.');
-        }
-
-        $this->real->deleteIfExists($location);
-    }
-
-    public function allFiles(string $disk, string $directory): array
-    {
-        return $this->real->allFiles($disk, $directory);
-    }
-
-    public function lastModified(MediaLocation $location): int
-    {
-        return $this->real->lastModified($location);
-    }
-}
 
 afterEach(function () {
     Carbon::setTestNow();
