@@ -1,0 +1,39 @@
+app/Actions/Studio/SaveStudioDiscussionTreeAction.php
+  s_4b9dc6ab6b25d3::t_f8e270c50e6577 16,112
+app/Actions/Studio/SaveStudioVotesAction.php
+  s_4b9dc6ab6b25d3::t_f8e270c50e6577 16,109
+app/Livewire/Feed/FeedPage.php
+  s_4b9dc6ab6b25d3::t_f8e270c50e6577 175-180,182-185
+app/Filament/Pages/SiteTextsPage.php
+  s_4b9dc6ab6b25d3::t_f8e270c50e6577 57-61,75-77,428,430-432,435,439,444-445,447,456,462,465,474-478,483,486,490,493-494,498,500-502,600-612,615,679
+package-lock.json
+  ai_agent 9
+.github/workflows/ci.yml
+  s_4b9dc6ab6b25d3::t_f8e270c50e6577 544,547-553
+app/Livewire/Admin/StudioPlanPostVotesEditor.php
+  s_4b9dc6ab6b25d3::t_f8e270c50e6577 23,808,1637,1647,1658,1668
+routes/console.php
+  ai_agent 13-29,264-276
+app/Actions/Engagement/RecordAnniversariesAction.php
+  s_4b9dc6ab6b25d3::t_f8e270c50e6577 38-39,57-86
+app/Console/Commands/RecalculateHotScoresCommand.php
+  s_4b9dc6ab6b25d3::t_f8e270c50e6577 30,32,49-50
+app/Livewire/Admin/StudioPlanDiscussionVotesEditor.php
+  s_4b9dc6ab6b25d3::t_f8e270c50e6577 21,703,1886,1896,1907,1917
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "7c1609aecd1cbd63d7c018998905fd45f7c1a72a",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
