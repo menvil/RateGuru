@@ -182,7 +182,9 @@ the sitemap at once.
 An edition's feed ranks as the "own language first while fresh" feed does (`docs/architecture/language-ranking.md`),
 with the edition's language in place of the viewer's: fresh posts in German first at `/de/`, then fresh English ones,
 then the rest — whoever reads it, in whatever interface language, and whether or not ranking by language is on for the
-site, since that is what makes the feed the edition's. The plain feed keeps the ranking it had. With few posts in the
+site, since that is what makes the feed the edition's. It ranks with the saved ranking settings — the fresh windows,
+Hot's floor, a strong post in another language every so many places — even while ranking by language is off for the
+site. The plain feed keeps the ranking it had. With few posts in the
 edition's language, the edition's feed reads much like the plain one.
 
 ## Mail and push
