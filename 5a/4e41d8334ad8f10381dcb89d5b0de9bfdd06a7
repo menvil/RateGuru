@@ -1,0 +1,40 @@
+tests/Feature/Console/GenerateMediaVariantsCommandTest.php
+  s_4b9dc6ab6b25d3::t_5c53d924c91e79 184-200
+app/Services/Media/MediaVariantWriter.php
+  s_4b9dc6ab6b25d3::t_922b28ac6fb9cc 248-253,264-280
+docs/architecture/media.md
+  s_4b9dc6ab6b25d3::t_d209f939385b21 469-470,1092-1096
+tests/Feature/Media/AvifPictureMarkupTest.php
+  s_4b9dc6ab6b25d3::t_da8be3db457ec8 4,13,44
+  s_4b9dc6ab6b25d3::t_d209f939385b21 69-74,94-95
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_cb8ac62bdd5711 53,153,155-156,161,17532-17603
+tests/Feature/Services/Media/MediaVariantWriterTest.php
+  s_4b9dc6ab6b25d3::t_b6b7d75af3ce34 409-415,417-426
+  s_4b9dc6ab6b25d3::t_cb8ac62bdd5711 416
+tests/Feature/Console/RatingsRebuildTotalsCommandTest.php
+  s_4b9dc6ab6b25d3::t_621b949ce75aca 129
+  s_4b9dc6ab6b25d3::t_aaf85a18cf73af 118-128,130-131
+app/Console/Commands/RatingsRebuildTotalsCommand.php
+  s_4b9dc6ab6b25d3::t_6ecce0d3aeef88 38-39,59-63
+tests/Feature/Actions/StoredRatingTotalsTest.php
+  s_4b9dc6ab6b25d3::t_d209f939385b21 38-39
+app/Services/Media/MediaVariantGenerator.php
+  s_4b9dc6ab6b25d3::t_06d270d32d33ab 104-107,109,111-116
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "5a4e41d8334ad8f10381dcb89d5b0de9bfdd06a7",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
