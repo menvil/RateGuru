@@ -3,7 +3,10 @@
 namespace App\Support\Auth;
 
 use App\Support\Locale\LanguagePrefix;
+use App\Support\Locale\LocaleManager;
+use App\Support\Locale\SavedLanguageChoice;
 use Illuminate\Contracts\Session\Session;
+use Illuminate\Http\Request;
 
 /**
  * The language edition a visitor left from for Google or Facebook, and the
@@ -18,10 +21,10 @@ use Illuminate\Contracts\Session\Session;
  * few, each for an hour. Google's own sign-in button makes no round trip: its
  * request comes from the edition's page itself.
  *
- * The way back leads into the edition again, and an account the callback
- * creates takes the language its owner was reading. Nothing else reads it:
- * it is not the visitor's choice of language, SetLocale never consults it,
- * and a visitor who comes back without signing up has saved nothing.
+ * The way back leads into the edition again; its messages, for a visitor who
+ * never chose a language, are in the one they were reading, and so is an
+ * account the callback creates. Neither is the visitor's choice of language:
+ * nothing here is saved as one, and SetLocale never consults it.
  */
 final class ProviderRoundTripLanguage
 {
@@ -84,10 +87,19 @@ final class ProviderRoundTripLanguage
         );
     }
 
-    /** The rest of the callback's request is served as the edition it left from, so every way back leads into it. */
-    public function resumeEdition(): void
+    /**
+     * The rest of the callback's request is served as the round trip left: in
+     * its edition, so every way back leads into it, and — for a visitor who
+     * never chose a language — in the one they were reading, so every message
+     * it tells them is. Only for this request: nothing is saved.
+     */
+    public function resume(Request $request): void
     {
         app(LanguagePrefix::class)->use($this->edition);
+
+        if ($this->reading !== null && SavedLanguageChoice::of($request) === null && app(LocaleManager::class)->isEnabled($this->reading)) {
+            app()->setLocale($this->reading);
+        }
     }
 
     /** The language the visitor was reading as they left: the one an account made on the way back takes. */

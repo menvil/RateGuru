@@ -91,10 +91,10 @@ class SocialAuthController extends Controller
         $session = $request->session();
         $surface = AuthSurfaceContext::pull($session);
         app(SignupOrigin::class)->remember($surface);
-        // The callback is a plain address: the edition the round trip its state names left from is where every way
-        // back leads.
+        // The callback is a plain address: the round trip its state names left from an edition, where every way back
+        // leads, and in a language every message here is told in — before any of them is.
         $roundTrip = ProviderRoundTripLanguage::pull($session, $validated['state'] ?? null);
-        $roundTrip->resumeEdition();
+        $roundTrip->resume($request);
         $user = $request->user();
         $user = $user instanceof User ? $user : null;
 
