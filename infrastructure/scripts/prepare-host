@@ -297,11 +297,18 @@ MATERIAL_DIR_SEEN=false
 RECOVERY_BACKUP=""
 RECOVERY_BACKUP_SEEN=false
 
+# Explicit, argv-only consent, with --apply alone, to restart the host's one
+# PostgreSQL cluster — staging's and production's databases together — when a
+# setting only a restart applies waits for one. Handed to the host bootstrap,
+# whose services slice owns PostgreSQL's settings, for its verification as well
+# as its apply: a restart asked for is drift to converge, never a slice to skip.
+RESTART_POSTGRESQL=false
+
 usage() {
     cat <<'USAGE'
 Usage:
   prepare-host --check  --target TARGET_ID [--material-dir DIR]
-  prepare-host --apply  --target TARGET_ID [--material-dir DIR]
+  prepare-host --apply  --target TARGET_ID [--material-dir DIR] [--restart-postgresql]
   prepare-host --apply  --target TARGET_ID --material-dir SEED_DIR --recovery-backup YYYYMMDD-HHMMSS
   prepare-host --verify --target TARGET_ID
   prepare-host --verify --target TARGET_ID --recovery-backup YYYYMMDD-HHMMSS
@@ -336,6 +343,14 @@ what must be configured before Recover, how to verify the result):
                      offsite-write hold exists and names this target and this
                      backup, and that the outbound hold is held for this
                      backup. Never with --check.
+
+  --restart-postgresql
+                     With --apply only. Consent to restart the PostgreSQL
+                     cluster every target on this host shares, when a setting
+                     only a restart applies waits for one — every target's
+                     database is unreachable for a few seconds. Without it the
+                     restart is never performed: the run reports it as
+                     pending, as a WARN, and carries on.
 
   --check   Read-only, dependency-aware preparation status per slice
             (prerequisites -> host bootstrap -> database -> final), reporting
@@ -437,8 +452,15 @@ slice_args() {
     local slice_id="$1" mode="$2" scope=""
 
     case "${slice_id}" in
-        runtime|bootstrap)
+        runtime)
             printf '%s\n' "--${mode}"
+            ;;
+        bootstrap)
+            printf '%s\n' "--${mode}"
+
+            if [[ "${RESTART_POSTGRESQL}" == true && "${mode}" != check ]]; then
+                printf '%s\n' --restart-postgresql
+            fi
             ;;
         host-prerequisites|target-prerequisites)
             scope="${slice_id%-prerequisites}"
@@ -833,6 +855,15 @@ print_child_excerpt() {
     fi
 }
 
+# print_child_warnings — the warnings of a child that passed, each on a line
+# of its own: a satisfied slice is otherwise reported by its verdict alone, and
+# a warning — a PostgreSQL restart still waiting, for one — is the operator's
+# to read. The installers' report lines and the database installer's log lines
+# both.
+print_child_warnings() {
+    grep -E '^[[:space:]]+WARN[[:space:]]|^\[[^]]*\] WARN: ' <<<"${CHILD_OUTPUT}" | sed 's/^[[:space:]]*/    /' || true
+}
+
 child_failed() {
     local description="$1"
     shift
@@ -1050,6 +1081,7 @@ run_readonly_walk() {
         if (( CHILD_STATUS == 0 )); then
             SLICE_STATUS[${slice_id}]=PASS
             printf '  PASS — slice contract satisfied (%s %s)\n' "${bin}" "${child_args[*]}"
+            print_child_warnings
             continue
         fi
 
@@ -1193,6 +1225,7 @@ converge_slice() {
     if (( CHILD_STATUS == 0 )); then
         SLICE_STATUS[${slice_id}]='PASS (already satisfied — skipped)'
         printf '  SKIP — already satisfied (%s %s passed); no child apply\n' "${bin}" "${precheck_args[*]}"
+        print_child_warnings
         return 0
     fi
 
@@ -1239,6 +1272,7 @@ converge_slice() {
 
     SLICE_STATUS[${slice_id}]='PASS (applied and verified)'
     printf '  PASS verified\n'
+    print_child_warnings
 }
 
 # --- Recovery preparation ------------------------------------------------------
@@ -1452,6 +1486,15 @@ parse_args() {
                 RECOVERY_BACKUP_SEEN=true
                 shift 2
                 ;;
+            --restart-postgresql)
+                if [[ "${RESTART_POSTGRESQL}" == true ]]; then
+                    usage >&2
+                    fail "--restart-postgresql given more than once"
+                fi
+
+                RESTART_POSTGRESQL=true
+                shift
+                ;;
             --help|-h)
                 usage
                 exit 0
@@ -1466,6 +1509,11 @@ parse_args() {
     if [[ "${MODE_SEEN}" != true ]]; then
         usage >&2
         fail "one of --check, --apply or --verify is required"
+    fi
+
+    if [[ "${RESTART_POSTGRESQL}" == true && "${MODE}" != apply ]]; then
+        usage >&2
+        fail "--restart-postgresql goes with --apply alone: only an apply restarts PostgreSQL"
     fi
 
     if [[ "${TARGET_SEEN}" != true ]]; then

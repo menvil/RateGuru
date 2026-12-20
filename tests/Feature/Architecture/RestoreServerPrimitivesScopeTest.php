@@ -787,7 +787,11 @@ it('does not weaken deploy, rollback, cleanup or any earlier phase contract', fu
         // not a restore surface. What a restore relies on is said directly
         // below instead: it knows nothing of restores and changes nothing.
         'infrastructure/scripts/status',
-        'infrastructure/scripts/bootstrap-host',
+        // bootstrap-host left this list too. Its orchestration grows with
+        // what the slices it runs need — handing the services slice the
+        // operator's consent to restart PostgreSQL, for one — which is not a
+        // restore surface. What it may never gain is said directly below.
+        //
         // prepare-host is deliberately NOT here any more. It printed one
         // operator-facing label carrying a phase number, which the naming
         // convention in CLAUDE.md — enforced by ReleaseBookkeepingTest over
@@ -827,6 +831,15 @@ it('does not weaken deploy, rollback, cleanup or any earlier phase contract', fu
         ] as $forbidden) {
             expect(mb_strtolower($source))->not->toContain($forbidden);
         }
+    }
+
+    // Nor may bootstrap-host gain a restore of its own. `guard` and `rclone`
+    // are not asked for here: it has a source guard for its tests, and names
+    // rclone.conf among the secrets it never prints.
+    $bootstrapHost = mb_strtolower(File::get(base_path('infrastructure/scripts/bootstrap-host')));
+
+    foreach (['restore', 'backup_id', 'fetch-backup', 'restore-database', 'restore-storage', 'recover-host', 'pg_restore'] as $forbidden) {
+        expect($bootstrapHost)->not->toContain($forbidden);
     }
 
     // And health-check stays a probe: it reads over HTTP and writes nothing.
