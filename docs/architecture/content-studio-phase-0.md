@@ -220,7 +220,7 @@ Phase 7 общая классификация SFW/NSFW (может быть вы
 | Фон | `app/Support/Translations/Generation/ProjectTranslationGenerationStore.php:235-257`, `app/Jobs/Translations/GenerateProjectTranslationChunkJob.php:36-49, 73-77, 164-179` | Claim «только queued можно забрать» под блокировкой; `tries = 1`, `timeout = 75` < `retry_after 90` < воркер 120; `failed()` помечает состояние | Образец однократного применения результата и контракта тайм-аутов для исполнителя действий |
 | Фон | `app/Actions/Import/ImportFromUrlAction.php:35-37`, `app/Support/Settings/ProjectSettingsManager.php:45` | Feature-флаг проекта (`featureEnabled('allow_url_imports')`) с умолчанием в менеджере настроек | Образец выключателя для безопасного включения диспетчера после деплоя |
 | Фон | `app/Models/Concerns/LocksActorForWrite.php:18-27`, `LocksUsersInOrder.php:17-37`, `app/Services/Posts/PostRetentionPurgeService.php:49-90` | Единый порядок блокировок (актор → другие пользователи по возрастанию id → пост → комментарий/группа → рёбра); `lockForUpdate` + перепроверка состояния как compare-and-set | Захват строки действия под блокировкой; исполнитель берёт строки `users` шага по возрастанию id тем же приёмом (E4) |
-| Фон | `app/Actions/Posts/TogglePostSaveAction.php:87-100`, `CreatesUserWithUniqueUsername.php:37-58` | Уникальное ограничение как идемпотентный барьер (`UniqueConstraintViolationException`) | Страховка для голосов |
+| Фон | `app/Actions/Auth/Concerns/CreatesUserWithUniqueUsername.php:38-57` | Уникальное ограничение как идемпотентный барьер (`UniqueConstraintViolationException`) | Страховка для голосов |
 | Фон | `app/Models/FailedJob.php`, `app/Services/Media/FailedMediaJobReader.php` | Чтение `failed_jobs` для медиа-заданий; повтор — свежая диспетчеризация, не `queue:retry` | Тот же подход для Action queue (повтор — бизнес-решение администратора) |
 | Фон | `docs/architecture/http-and-database-boundaries.md`, `tools/phpstan/src/Rules/*` | Запреты `DB::table`, записей вне Actions, прямых capability-вызовов в презентации (`NoDirectControllerPermissionCheckRule.php:22-35`) | Новые методы вроде `isPersona()`/`canSignIn()` добавляются в список правила |
 | ИИ | `app/Support/TranslationEngine/Providers/OpenAiTranslationProvider.php:110-116, 194-217, 294-310, 357-367` | Responses API через `Http`: `withToken`, `acceptJson`, `asJson`, `withoutRedirecting`, таймауты 5/45 с, без повторов; строгий `json_schema`; один `input_text`; классификация ошибок по статусу и транспорту | Копируем рецепт транспорта, валидации настроек, классификации ошибок и разбора ответа в отдельный клиент Content Studio |
@@ -2021,8 +2021,8 @@ Personas справочником не блокируется. Поля `City`/`
   (`AnonymizeUserAccountAction.php:63-88`) и приватное состояние; страна/город и журнал
   входов должны войти в этот список и в таблицу `docs/architecture/user-lifecycle.md`;
   FK журнала входов — `restrictOnDelete` (физического удаления пользователей нет);
-  приватность профиля по умолчанию (`docs/profile/profile-privacy-rules.md`, закрытый DTO
-  `UserPublicProfilePresenter`); `ProfileActivityVisibility` регулирует только активность
+  приватность профиля по умолчанию (`docs/profile/profile-privacy-rules.md`);
+  `ProfileActivityVisibility` регулирует только активность
   рейтингов; поля формы профиля дублируются в компоненте, правилах и Action
   (`EditProfileForm.php:19-29`, `ProfileValidationRules.php:13-18`,
   `UpdateUserProfileAction.php:28-35`); паритет переводов на 39 языков

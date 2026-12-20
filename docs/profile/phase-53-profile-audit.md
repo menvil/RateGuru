@@ -156,7 +156,7 @@ Phase 53 must add:
 - `ProfileStats` service
 - `UserPublicPostsQuery`
 - `UserRatingActivityQuery`
-- `UserPublicProfilePresenter`
+- `User::resolved_display_name` (the name a profile shows)
 - `ProfileActivityVisibility` enum
 - `ProfileValidationRules`
 - `EditProfileForm` Livewire component

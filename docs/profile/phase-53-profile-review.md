@@ -33,7 +33,7 @@ All saved posts are **private by default**. Rating activity is **private by defa
 
 ### Profile Services
 
-- [x] `UserPublicProfilePresenter` exists and exposes no private fields
+- [x] `User::resolved_display_name` gives the name a profile shows — `display_name`, then `name`, then `username` — and no private field
 - [x] `ProfileStats` service exists with public + owner-only stats
 - [x] `UserPublicPostsQuery` exists, returns only published posts
 - [x] `UserRatingActivityQuery` exists with privacy-aware viewer check
@@ -71,7 +71,7 @@ All saved posts are **private by default**. Rating activity is **private by defa
 - [x] Validation tests pass (`ProfileValidationRulesTest`)
 - [x] Edit profile form tests pass (`EditProfileFormTest`)
 - [x] Avatar upload tests pass (`AvatarUploadTest`)
-- [x] Presenter tests pass (`UserPublicProfilePresenterTest`)
+- [x] Display name tests pass (`UserResolvedDisplayNameTest`)
 - [x] Stats service tests pass (`ProfileStatsTest`)
 - [x] Public posts query tests pass (`UserPublicPostsQueryTest`)
 - [x] Rating activity query tests pass (`UserRatingActivityQueryTest`)
