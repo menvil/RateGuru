@@ -28,10 +28,21 @@ final class SizesAndUnits extends Component
     /** A code of App\Support\Geo\Countries; empty for Automatically. */
     public string $country = '';
 
+    /**
+     * Whether the dialog was opened: on the site's pages it is drawn empty, reading nothing, until a question's
+     * Change opens it.
+     */
+    public bool $opened = false;
+
     public function mount(string $layout = 'card'): void
     {
         $this->layout = $layout === 'dialog' ? 'dialog' : 'card';
         $this->country = app(ScaleCountryPreference::class)->current(request(), $this->member()) ?? '';
+    }
+
+    public function open(): void
+    {
+        $this->opened = true;
     }
 
     public function save(ScaleCountryPreference $preference): void
@@ -45,6 +56,10 @@ final class SizesAndUnits extends Component
 
     public function render(): View
     {
+        if ($this->layout === 'dialog' && ! $this->opened) {
+            return view('livewire.rating.sizes-and-units', ['countries' => [], 'automatic' => '']);
+        }
+
         $located = app(ViewerRatingScales::class)->located($this->member());
         $countries = [];
 

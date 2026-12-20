@@ -8,9 +8,9 @@ use App\Enums\FeedContentMode;
 use App\Models\Category;
 use App\Models\Follow;
 use App\Models\Post;
-use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Support\Database\LikePattern;
+use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\RatingScaleLine;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -82,10 +82,13 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         }
 
         foreach ($this->normalizeRatingFilters($ratingFilters) as $groupKey => $optionKeys) {
-            $query->whereHas('authorAnswers', function (Builder $answerQuery) use ($groupKey, $optionKeys) {
-                $answerQuery
-                    ->whereHas('group', fn (Builder $groupQuery) => $groupQuery->where('key', $groupKey))
-                    ->whereIn('rating_option_id', $this->answersReadingAs($groupKey, $optionKeys));
+            $readingAs = $this->answersReadingAs($groupKey, $optionKeys);
+
+            $query->whereHas('authorAnswers', function (Builder $answerQuery) use ($groupKey, $optionKeys, $readingAs) {
+                $answerQuery->whereHas('group', fn (Builder $groupQuery) => $groupQuery->where('key', $groupKey));
+                $readingAs === null
+                    ? $answerQuery->whereHas('option', fn (Builder $optionQuery) => $optionQuery->whereIn('key', $optionKeys))
+                    : $answerQuery->whereIn('rating_option_id', $readingAs);
             });
         }
 
@@ -315,26 +318,29 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
 
     /**
      * The options an author's answer may be to read as one of these options of the question: the options
-     * themselves, and those of its regional scales giving one of them at least a fifth of a vote
-     * (RatingScaleLine::READING_SHARE, docs/rating/configurable-voting.md, "Regional scales").
+     * themselves, and those of its regional scales that read as one of them — given at least a fifth of a vote,
+     * or covering it where the vote is wider than that, as the answer reads under a card ("≈ D or E",
+     * RatingScaleLine::reading(), docs/rating/configurable-voting.md, "Regional scales"). Null for a question
+     * without scales, whose answers are matched by their option's key as they always were; the questions are the
+     * ones the page read.
      *
      * @param  list<string>  $optionKeys
-     * @return list<int>
+     * @return list<int>|null
      */
-    private function answersReadingAs(string $groupKey, array $optionKeys): array
+    private function answersReadingAs(string $groupKey, array $optionKeys): ?array
     {
-        $group = RatingGroup::query()->where('key', $groupKey)->with(['options', 'scales.options'])->first();
+        $group = app(RatingConfigurationManager::class)->activeGroupByKey($groupKey);
 
-        if ($group === null) {
-            return [];
+        if ($group === null || $group->scales->isEmpty()) {
+            return null;
         }
 
         $chosen = $group->options->whereIn('key', $optionKeys)->modelKeys();
+        $view = $group->options->modelKeys();
         $line = RatingScaleLine::forGroup($group);
         $regional = $group->scales
             ->flatMap(fn ($scale) => $scale->options)
-            ->filter(fn (RatingOption $option): bool => collect($line->shares((int) $option->id, $chosen))
-                ->contains(fn (float $share): bool => $share >= RatingScaleLine::READING_SHARE - RatingScaleLine::SHARE_TOLERANCE))
+            ->filter(fn (RatingOption $option): bool => array_intersect($line->reading((int) $option->id, $view), $chosen) !== [])
             ->map(fn (RatingOption $option): int => (int) $option->id)
             ->values()
             ->all();

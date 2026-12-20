@@ -11,6 +11,7 @@ use App\Models\Post;
 use App\Support\Feed\PostCardViewerState;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\RatingVotingStateLoader;
+use App\Support\Rating\ViewerRatingScales;
 use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Async;
 use Livewire\Attributes\Renderless;
@@ -115,7 +116,8 @@ final class CardVoting extends Component
             'waiting' => $state['waiting'] ?? false,
             'canVote' => $post !== null && app(PostCardViewerState::class)->mayVote($post, $user),
             'distribution' => $state['distribution'] ?? [],
-            'options' => $state['options'] ?? null,
+            // The viewer's buttons even where the post is gone and the question is drawn bare.
+            'options' => $state['options'] ?? ($group === null ? null : app(ViewerRatingScales::class)->buttonsOf($group, $user)),
             'reading' => $state['reading'] ?? [],
             'scale' => $state['scale'] ?? null,
             'error' => $error,

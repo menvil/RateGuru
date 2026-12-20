@@ -124,8 +124,11 @@ class RatingVoting extends Component
             'options' => $buttons,
             'reading' => $group === null ? [] : RatingVotingStateLoader::reading(RatingScaleLine::forGroup($group), $selectedOptionId === null ? null : (int) $selectedOptionId, $buttons),
             'scale' => $group === null ? null : $scales->scaleOf($group, $user),
-            // The buttons' size follows how many there are in the viewer's scale.
-            'variant' => $buttons->count() <= 2 ? 'default' : 'compact',
+            // The buttons' size follows how many there are in a regional scale the viewer sees, not the page's
+            // guess from the question's own (a public property, which would win over this under its own name).
+            'buttonVariant' => $group !== null && $scales->scaleOf($group, $user) !== null
+                ? ($buttons->count() <= 2 ? 'default' : 'compact')
+                : $this->variant,
             'isOwnPost' => $isOwnPost,
             'selectedOptionId' => $selectedOptionId,
             'votingDisabled' => ! $canVote,

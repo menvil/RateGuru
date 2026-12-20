@@ -98,7 +98,8 @@ it('keeps Sizes and units in the browser and on the account, Automatically follo
 
     app(ScaleCountryPreference::class)->choose(null, $member);
 
-    expect($member->fresh()->scale_country)->toBeNull()
+    // Kept on the account as chosen, apart from a choice never made.
+    expect($member->fresh()->scale_country)->toBe(ScaleCountryPreference::AUTOMATIC)
         ->and(request()->cookie(ScaleCountryPreference::COOKIE))->toBe(ScaleCountryPreference::AUTOMATIC)
         ->and(app(ViewerRatingScales::class)->country($member->fresh()))->toBe('FR');
 });
@@ -124,6 +125,37 @@ it('brings the account’s Sizes and units to the browser it signs in on, and th
     app(SyncScaleCountryOnSignIn::class)->handle(new Login('web', $other, false));
 
     expect($other->fresh()->scale_country)->toBe('FR');
+
+    // An account that chose Automatically keeps it over a browser's older country.
+    $automatic = User::factory()->create(['scale_country' => ScaleCountryPreference::AUTOMATIC]);
+    request()->cookies->set(ScaleCountryPreference::COOKIE, 'DE');
+    app(SyncScaleCountryOnSignIn::class)->handle(new Login('web', $automatic, false));
+
+    expect($automatic->fresh()->scale_country)->toBe(ScaleCountryPreference::AUTOMATIC)
+        ->and(request()->cookie(ScaleCountryPreference::COOKIE))->toBe(ScaleCountryPreference::AUTOMATIC);
+});
+
+it('finds an author’s answer wider than a fifth of every option it covers by each of them, as it reads under a card', function () {
+    $question = ratingQuestionWithOwnOptions(15);
+    $question->update(['key' => 'distance']);
+    $wide = evenRegionalScale($question, ['Near', 'Far'], ['US'], 'United States');
+    $post = Post::factory()->published()->create();
+    $post->authorAnswers()->create(['rating_group_id' => $question->id, 'rating_option_id' => $wide->currentOptions()->first()->id]);
+    app(RatingConfigurationManager::class)->forget();
+
+    // Near covers 0–7.5: an eighth of a vote or more for each of the first eight, none for the ninth on.
+    $found = fn (string $key): array => app(FeedQuery::class)->query(ratingFilters: ['distance' => [$key]])->pluck('id')->all();
+
+    expect($found('own_1'))->toContain($post->id)
+        ->and($found('own_8'))->toContain($post->id)
+        ->and($found('own_9'))->not->toContain($post->id);
+});
+
+it('draws the Sizes and units dialog empty, reading nothing, until it is opened', function () {
+    Livewire::test(SizesAndUnits::class, ['layout' => 'dialog'])
+        ->assertViewHas('countries', [])
+        ->call('open')
+        ->assertViewHas('countries', fn (array $countries): bool => isset($countries['DE']));
 });
 
 it('takes the author’s answer in their scale, and the feed’s filter by an option finds an answer that reads as it', function () {

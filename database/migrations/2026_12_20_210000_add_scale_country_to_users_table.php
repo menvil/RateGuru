@@ -9,10 +9,11 @@ return new class extends Migration
     public function up(): void
     {
         // Sizes and units: the country whose regional scales a member sees
-        // (ScaleCountryPreference), a code of App\Support\Geo\Countries; null
-        // while they leave it to the country they are in.
+        // (ScaleCountryPreference), a code of App\Support\Geo\Countries, or
+        // "auto" once they chose the country they are in; null while they
+        // have chosen nothing, when a browser's choice may still be brought in.
         Schema::table('users', function (Blueprint $table) {
-            $table->string('scale_country', 2)->nullable()->after('content_mode');
+            $table->string('scale_country', 4)->nullable()->after('content_mode');
         });
     }
 

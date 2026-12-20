@@ -49,7 +49,7 @@ use SensitiveParameter;
  * @property string|null $visit_ip
  * @property string|null $visit_ip_hash
  * @property string|null $visit_country
- * @property string|null $scale_country Sizes and units: the country whose regional rating scales the member sees; null for the one they are in
+ * @property string|null $scale_country Sizes and units: the country whose regional rating scales the member sees, or "auto" for the one they are in; null while they chose nothing
  * @property string|null $visit_city
  * @property string|null $timezone
  * @property bool $show_level

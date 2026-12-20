@@ -4,6 +4,7 @@ namespace App\Actions\Users;
 
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\User;
+use App\Support\Rating\ScaleCountryPreference;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -27,7 +28,8 @@ final class UpdateScaleCountryPreferenceAction
                 return;
             }
 
-            $locked->forceFill(['scale_country' => $country])->save();
+            // An explicit Automatically is kept too, apart from a choice never made.
+            $locked->forceFill(['scale_country' => $country ?? ScaleCountryPreference::AUTOMATIC])->save();
             $user->setRawAttributes($locked->getAttributes(), true);
         });
     }

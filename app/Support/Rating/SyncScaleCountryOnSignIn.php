@@ -29,13 +29,15 @@ final class SyncScaleCountryOnSignIn
         }
 
         try {
-            $account = ScaleCountryPreference::known($event->user->scale_country);
-            $browser = ScaleCountryPreference::known($this->request->cookie(ScaleCountryPreference::COOKIE));
+            $account = $event->user->scale_country;
+            $browser = $this->request->cookie(ScaleCountryPreference::COOKIE);
 
-            if ($account !== null) {
-                $this->preference->rememberInBrowser($account);
-            } elseif ($browser !== null) {
-                $this->preference->choose($browser, $event->user);
+            // A choice the account made, Automatically included, is the browser's; a browser's is the account's
+            // only while the account has made none.
+            if (is_string($account) && ($account === ScaleCountryPreference::AUTOMATIC || ScaleCountryPreference::known($account) !== null)) {
+                $this->preference->rememberInBrowser(ScaleCountryPreference::known($account));
+            } elseif ($browser === ScaleCountryPreference::AUTOMATIC || ScaleCountryPreference::known($browser) !== null) {
+                $this->preference->choose(ScaleCountryPreference::known($browser), $event->user);
             }
         } catch (Throwable $exception) {
             report($exception);

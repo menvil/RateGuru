@@ -13,7 +13,7 @@
                 :is-own-post="$isOwnPost"
                 :error="$error"
                 :distribution="$distribution"
-                :variant="$variant"
+                :variant="$buttonVariant"
                 test-id-prefix="rating-option-{{ $post->id }}"
             />
         </div>

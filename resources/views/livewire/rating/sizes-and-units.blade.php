@@ -2,10 +2,15 @@
      "Change" opens (rg-sizes-and-units, x-voting.rating-options). --}}
 <div>
     @if ($layout === 'dialog')
-        <div x-data="{ sizesOpen: false }" x-on:rg-sizes-and-units.window="sizesOpen = true" data-testid="sizes-and-units-dialog">
+        {{-- Drawn empty on every page, reading nothing, until a question's Change opens it. --}}
+        <div x-data="{ sizesOpen: false }" x-on:rg-sizes-and-units.window="sizesOpen = true; $wire.open()" data-testid="sizes-and-units-dialog">
             <x-ui.modal :title="__('ui.settings.sizes')" state="sizesOpen" size="sm" trap-focus close-on-escape sheet-on-phones>
                 <p class="text-sm leading-6 text-rg-muted">{{ __('ui.settings.sizes_description') }}</p>
-                @include('livewire.rating.sizes-and-units-form', ['dialog' => true])
+                @if ($opened)
+                    @include('livewire.rating.sizes-and-units-form', ['dialog' => true])
+                @else
+                    <div class="mt-4 h-10 w-full max-w-xs animate-pulse rounded-rgControl bg-rg-card2" aria-hidden="true"></div>
+                @endif
             </x-ui.modal>
         </div>
     @else
