@@ -12,9 +12,9 @@ final class CreateRatingGroupAction
 {
     /**
      * A rating group in English, with nothing translated yet. It starts with
-     * no options, so it starts inactive: an active group has to offer voters
-     * between its minimum and maximum of active options, and an empty one
-     * offers none. Its range stays within what any group allows.
+     * no options, so it starts inactive: an active group offers voters from
+     * RatingGroup::FEWEST_OPTIONS to MOST_OPTIONS active options, and an
+     * empty one offers none.
      *
      * @param  array<string, mixed>  $data
      */

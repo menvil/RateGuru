@@ -1,30 +1,32 @@
 @php
     /*
      * One rating group (TBL-01): its label and description, its key, its
-     * options by state, its votes, its active options against its allowed
-     * range (STS-04, said in words beside it), whether voters see it and its
+     * options by state, its votes, its active options against the 2 to 15 a
+     * group takes (STS-04, said in words beside it), whether voters see it and its
      * place on post pages. Edit is inline; the rest is in the row menu
      * (TBL-04).
      */
     $id = 'rg-admin-rating-group-'.$row['id'];
     $active = $row['activeOptions'];
+    $min = \App\Models\RatingGroup::FEWEST_OPTIONS;
+    $max = \App\Models\RatingGroup::MOST_OPTIONS;
 
     $meta = array_filter([
         $row['inactiveOptions'] > 0 ? number_format($row['inactiveOptions']).' inactive' : null,
         $row['archivedOptions'] > 0 ? number_format($row['archivedOptions']).' archived' : null,
     ]);
 
-    $range = $row['min'].'–'.$row['max'].' allowed'.match (true) {
-        $active < $row['min'] => ' · needs '.($row['min'] - $active).' more',
-        $active > $row['max'] => ' · '.($active - $row['max']).' too many',
-        $active === $row['max'] => ' · at maximum',
+    $range = $min.'–'.$max.' allowed'.match (true) {
+        $active < $min => ' · needs '.($min - $active).' more',
+        $active > $max => ' · '.($active - $max).' too many',
+        $active === $max => ' · at maximum',
         default => '',
     };
 
     $activateHint = match (true) {
         $row['valid'] => null,
-        $active < $row['min'] => 'Needs '.($row['min'] - $active).' more active '.\Illuminate\Support\Str::plural('option', $row['min'] - $active),
-        default => 'Has '.($active - $row['max']).' active '.\Illuminate\Support\Str::plural('option', $active - $row['max']).' too many',
+        $active < $min => 'Needs '.($min - $active).' more active '.\Illuminate\Support\Str::plural('option', $min - $active),
+        default => 'Has '.($active - $max).' active '.\Illuminate\Support\Str::plural('option', $active - $max).' too many',
     };
 @endphp
 
@@ -46,7 +48,7 @@
     <div class="rg-admin-table__cell rg-admin-table__cell--numeric" role="cell">{{ number_format($row['votes']) }}</div>
 
     <div class="rg-admin-table__cell rg-admin-rating-groups__range" role="cell">
-        <x-admin.ui.range-slots :active="$active" :min="$row['min']" :max="$row['max']" :count="$slotCount" />
+        <x-admin.ui.range-slots :active="$active" :min="$min" :max="$max" :count="$slotCount" />
         <span @class(['rg-admin-table__meta', 'rg-admin-table__meta--small', 'rg-admin-table__meta--due' => ! $row['valid']])>{{ $range }}</span>
     </div>
 

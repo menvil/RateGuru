@@ -6,7 +6,9 @@
      * see it (FRM-06). Active is sent as it changes, so the group's active
      * options are checked against what an active group needs before Save.
      */
-    $activeError = $errors->first('draftActive') ?: ($problems['draftActive'] ?? null);
+    // What the group's active options are now against it, read on every render: a refusal Save gave goes once
+    // Active is switched off, or options are added.
+    $activeError = $problems['draftActive'] ?? null;
 @endphp
 
 <x-admin.ui.card title="Group" description="English reference text.">

@@ -15,8 +15,8 @@ use Livewire\Attributes\On;
 
 /**
  * A new rating group, in Admin v2: its key — made from the label until one
- * is typed (FRM-04) and fixed once saved — its English text, its range and
- * its place on post pages. It starts without options, so it starts inactive;
+ * is typed (FRM-04) and fixed once saved — its English text and its place
+ * on post pages. It starts without options, so it starts inactive;
  * Create group in the top bar opens its editor, where its options are made
  * and it is activated.
  */
@@ -113,13 +113,14 @@ final class CreateRatingGroup extends Page
      */
     protected function getViewData(): array
     {
-        $this->settingsBlocked = $this->rangeProblems(0) !== [];
+        // A new group starts inactive, so nothing about its options blocks Save.
+        $this->settingsBlocked = false;
 
         return [
             'creating' => true,
             'group' => null,
             'active' => 0,
-            'problems' => $this->rangeProblems(0),
+            'problems' => [],
             'labelLimit' => self::labelLimit(),
             'descriptionLimit' => self::descriptionLimit(),
         ];

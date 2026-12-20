@@ -25,8 +25,9 @@ return new class extends Migration
             return;
         }
 
+        // IF EXISTS: a table restored or repaired without one of them still loses the columns.
         foreach (self::CHECKS as $check) {
-            DB::statement("ALTER TABLE rating_groups DROP CONSTRAINT {$check}");
+            DB::statement("ALTER TABLE rating_groups DROP CONSTRAINT IF EXISTS {$check}");
         }
 
         Schema::table('rating_groups', function (Blueprint $table) {

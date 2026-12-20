@@ -2,11 +2,13 @@
     /*
      * The list's confirmations (OVL-01). Deactivating warns that voters stop
      * seeing the group and that its votes stay. Activating a group without
-     * 2 to 15 active options cannot happen: the dialog says what it lacks and opens its
+     * the active options a group takes cannot happen: the dialog says what it lacks and opens its
      * editor, with nothing to confirm.
      */
     $label = $row['label'];
     $active = $row['activeOptions'];
+    $min = \App\Models\RatingGroup::FEWEST_OPTIONS;
+    $max = \App\Models\RatingGroup::MOST_OPTIONS;
 @endphp
 
 @if ($confirming === 'deactivate')
@@ -33,7 +35,7 @@
         wire:key="confirm-blocked-rating-group-{{ $row['id'] }}"
         x-on:dismiss="$wire.closeConfirmation()"
     >
-        <p>An active group has between {{ $row['min'] }} and {{ $row['max'] }} active options. {{ $label }} has {{ number_format($active) }}.</p>
+        <p>An active group has between {{ $min }} and {{ $max }} active options. {{ $label }} has {{ number_format($active) }}.</p>
 
         <x-slot:details>
             <div>
@@ -41,11 +43,11 @@
                     <h3 class="rg-admin-section-label__text">To activate it</h3>
                 </div>
                 <ul class="rg-admin-dialog-facts">
-                    @if ($active < $row['min'])
-                        @php($missing = $row['min'] - $active)
+                    @if ($active < $min)
+                        @php($missing = $min - $active)
                         <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="plus" :size="16" />Activate or create {{ $missing }} more {{ \Illuminate\Support\Str::plural('option', $missing) }}.</li>
                     @else
-                        @php($extra = $active - $row['max'])
+                        @php($extra = $active - $max)
                         <li class="rg-admin-dialog-facts__item"><x-admin.ui.icon name="minus" :size="16" />Deactivate or archive {{ $extra }} {{ \Illuminate\Support\Str::plural('option', $extra) }}.</li>
                     @endif
                 </ul>
