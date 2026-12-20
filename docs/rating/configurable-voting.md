@@ -54,9 +54,9 @@ The action also verifies that:
 
 ## Public components
 
-`RatingVoting` is the generic Livewire component. It receives a post and `groupKey`, renders configured options, records votes through `VoteRatingOptionAction`, and displays the selected option and distribution.
+`RatingVoting` is the generic Livewire component. It receives a post and `groupKey`, renders configured options, records votes through `VoteRatingOptionAction`, and displays the selected option and distribution. The post page and the post panel render one instance per group.
 
-Public post cards load all active groups in configured order and render one `RatingVoting` instance per group. The feed and saved-post pages preload distributions in bulk. No group key is hardcoded in the card, so a newly activated group appears without a new Livewire wrapper or Blade branch.
+Public post cards load all active groups in configured order and draw each with the same options (`x-voting.rating-options`), without a component of their own: an answer goes to their list's one voting (`CardVoting`), which records it as `RatingVoting` does (`AnswersRatingQuestions`) and draws the question anew (docs/architecture/performance.md, "One voting per list"). The feed, profile and saved-post pages preload distributions in bulk. No group key is hardcoded in the card, so a newly activated group appears without a new Livewire wrapper or Blade branch.
 
 ## Default configuration
 

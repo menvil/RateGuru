@@ -102,6 +102,47 @@ On a feed of 12 posts this took the page's HTML from 466 to 268 KB for a
 guest and from 705 to 372 KB for a member, and a member's Livewire components
 on it from 45 to 24.
 
+## One voting per list
+
+A post card draws its own voting — its arrows and each of its rating
+questions — rather than a Livewire component for each: on a feed of 12 posts
+with 2 questions those were 36 components, each carrying its own snapshot and
+started in the browser on its own.
+
+- **The card draws it** with Blade, from what its list already read for the
+  whole page (`PostCardViewerState`, `RatingVotingStateLoader`), in the markup
+  the post's own components draw (`livewire.voting.partials.card-arrows` and
+  `card-question`, sharing `livewire.posts.partials.vote-rail` and
+  `x-voting.rating-options`). A card drawn alone, outside a list, reads its
+  own (`PostCard`).
+- **The list carries one voting**, `livewire:voting.card-voting`, in the feed,
+  a profile and the saved posts. It keeps nothing: a card calls it with its
+  post and the choice (`vote`, `answer`), it casts the vote as the post's own
+  buttons do (`CastsPostVotes`, `AnswersRatingQuestions`, around
+  `VotePostAction` and `VoteRatingOptionAction`, the votes that wait for an
+  account included), and answers with the card's part drawn anew. Its calls
+  draw nothing of the component and run side by side (`Renderless`, `Async`),
+  so a vote on one card never waits for one on another. A vote is one
+  request, carrying its post alone.
+- **The card keeps the rest** (`card-voting.js`, part of the card's `x-data`):
+  while a vote or an answer is on its way, its buttons are disabled; the part
+  drawn anew is morphed into place, so the button pressed keeps the focus. The
+  list's own redrawing leaves the voting alone (`wire:ignore`), as it left the
+  components alone.
+- **The copies stay one.** The voting tells the page what it did by the events
+  the post's own components send: `post-voted` (the page's scripts —
+  `push.js` counts a visit's votes by it), `post-vote-error` (the card's
+  message line), `post-voted.{post}` and `rating-voted.{post}.{question}`.
+  The open panel and the post page keep those components (`PostVoting`,
+  `RatingVoting`), which hear a card's vote by them; a card hears the panel's
+  by the same events and asks for that part as it is now (`arrows`,
+  `question`). A card's own vote's events come while it still waits for that
+  vote's answer, and it lets them pass.
+
+On a feed of 12 posts with 2 questions this took a member's Livewire
+components from 48 to 13 and a guest's from 45 to 10, and the page's HTML
+from 470 to 410 KB for a member and from 384 to 327 KB for a guest.
+
 ## The upload form and the bell on demand
 
 Every member's header carries the upload form and the notification bell. The
