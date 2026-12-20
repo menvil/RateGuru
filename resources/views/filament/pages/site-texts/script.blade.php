@@ -530,9 +530,12 @@
                         return
                     }
 
-                    // Filtered out meanwhile: a form is never opened where nobody sees it.
-                    if (into === null && ! this.shows(key)) {
-                        this.toast('The filters hide that line now, so its draft was not opened. Ask again once it shows.', 'error')
+                    // Filtered out meanwhile, or on a page other than the one shown: a form is never opened where
+                    // nobody sees it, nor the page changed under the translator to show it.
+                    if (into === null && ! this.onPage(key)) {
+                        this.toast(this.shows(key)
+                            ? 'That line is on another page now, so its draft was not opened. Ask again from its page.'
+                            : 'The filters hide that line now, so its draft was not opened. Ask again once it shows.', 'error')
 
                         return
                     }

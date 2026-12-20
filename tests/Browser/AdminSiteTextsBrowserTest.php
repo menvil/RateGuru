@@ -805,6 +805,44 @@ it('leaves the page on screen when a line\'s check is taken back after another p
     $page->assertNoJavaScriptErrors();
 });
 
+it('opens no AI draft on a line another page was chosen over while it was on its way', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider(['Актуални']));
+    $this->actingAs(User::factory()->translator()->create());
+    $on = siteTextPageOf('ui.nav.hot', 'bg');
+    $other = $on === 1 ? 2 : 1;
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'page' => $on], false), 1440, 900);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            data.server = () => ({ ...wire, aiDraft: (...args) => held.then(() => wire.aiDraft(...args)) })
+            data.draftWithAi('ui.nav.hot').then(() => window.rgAnswered = true)
+        })()
+    JS);
+
+    waitForScript($page, "{$data}.drafting", 'ui.nav.hot');
+    $page->click(".rg-admin-pagination [aria-label=\"Page {$other}\"]");
+    waitForScript($page, "{$data}.current", $other);
+    $page->script('window.rgRelease()');
+    waitForScript($page, 'window.rgAnswered === true', true);
+
+    // No form opened out of sight, so every row on the page shown can still open its own.
+    expect($page->script("{$data}.editing"))->toBeNull()
+        ->and($page->script("{$data}.drafting"))->toBeNull()
+        ->and($page->script("getComputedStyle(document.querySelector('[data-strip=\"open-form\"]')).display"))->toBe('none')
+        ->and($page->script("[...document.querySelectorAll('[role=\"table\"] [data-key] .rg-admin-site-text__suggest, [role=\"table\"] [data-key] .rg-admin-site-text__ai')].every((button) => ! button.disabled && button.getAttribute('aria-disabled') !== 'true')"))->toBeTrue();
+
+    waitForScript($page, "[...document.querySelectorAll('.rg-admin-toast .rg-admin-toast__text')].at(-1)?.textContent.trim()", 'That line is on another page now, so its draft was not opened. Ask again from its page.');
+
+    expect(SiteTextSuggestion::query()->count())->toBe(0);
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('draws a line holding markup as text, in English and in the language, each placeholder still set apart', function () {
     app()->instance(TranslationCatalogInspector::class, catalogFixture([
         'en' => ['ui' => ['hot' => '<b onmouseover="window.rgInjected = true">Hot</b> :count']],
