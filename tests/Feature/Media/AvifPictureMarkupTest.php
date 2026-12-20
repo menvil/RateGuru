@@ -64,7 +64,9 @@ it('draws the feed\'s picture with its AVIF copies first, keeping the img as it 
         ->and($img->getAttribute('alt'))->toBe('Picture Post')
         ->and($img->getAttribute('decoding'))->toBe('async')
         ->and($img->getAttribute('fetchpriority'))->toBe('high')
-        ->and($img->getAttribute('class'))->toContain('max-h-[75vh]')->toContain('w-auto');
+        // Its size known, it fills the box its button draws before it loads (a capped width and its aspect ratio).
+        ->and($img->getAttribute('class'))->toContain('size-full')->toContain('object-contain')
+        ->and($picture->parentNode->getAttribute('style'))->toContain('aspect-ratio: 640 / 427')->toContain('max-width: 100%');
 
     // The page's viewer, opened on it, keeps its WebP <img>: its srcset perhaps ends in the master, which has no copy.
     $viewer = livewireDom(Livewire::test(PostViewer::class)->call('show', $post->id, 1)->html());
