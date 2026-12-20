@@ -57,7 +57,7 @@ it('asks for the size it is drawn at, holds its box before it loads, and loads l
 
     expect($html)
         // On the img itself: the AVIF source carries the same sizes, and an img without them falls back to the screen's width.
-        ->toMatch('/<img\b[^>]*\bsizes="'.$pixels.'px"/')
+        ->toMatch('/<img\b[^>]*\ssizes="'.$pixels.'px"/')
         ->toContain("width=\"{$pixels}\"")
         ->toContain("height=\"{$pixels}\"")
         ->toContain('loading="lazy"')
