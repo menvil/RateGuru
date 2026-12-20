@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\ConfirmPasswordRequest;
 use App\Models\User;
 use App\Queries\UserConnectedAccountsQuery;
+use App\Support\Auth\ProviderRoundTripLanguage;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\SocialLinkContext;
 use App\Support\Auth\SocialProviderAvailability;
@@ -100,6 +101,7 @@ class ConfirmablePasswordController extends Controller
         }
 
         SocialLinkContext::startConfirming($user, $provider, now())->remember($request->session());
+        ProviderRoundTripLanguage::remember($request->session());
 
         return $response;
     }

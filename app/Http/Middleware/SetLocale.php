@@ -2,8 +2,9 @@
 
 namespace App\Http\Middleware;
 
-use App\Models\User;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Locale\LocaleManager;
+use App\Support\Locale\SavedLanguageChoice;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -16,8 +17,16 @@ use Symfony\Component\HttpFoundation\Response;
  *  1. the account's chosen language
  *  2. the session — a choice made earlier in this visit
  *  3. the `locale` cookie — a choice made on an earlier visit
- *  4. the browser's Accept-Language, in its quality order
- *  5. English, the default — only when nothing above matches
+ *  4. at a language edition's address (`/de/…`, LanguagePrefix), the
+ *     edition's language: a visitor who never chose — a newcomer, a crawler
+ *     — reads the edition entirely in it
+ *  5. the browser's Accept-Language, in its quality order
+ *  6. English, the default — only when nothing above matches
+ *
+ * A visitor who chose a language reads every address in it, an edition's
+ * too: entering through `/de/` serves the German edition in their language,
+ * and changes nothing they chose. No language is ever guessed from the
+ * visitor's country or IP address.
  *
  * A stored value the project does not offer is skipped, never deleted: the
  * search goes on to the next place, and the account, session and cookie keep
@@ -34,7 +43,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class SetLocale
 {
-    public function __construct(private LocaleManager $localeManager) {}
+    public function __construct(private LocaleManager $localeManager, private LanguagePrefix $prefix) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -45,21 +54,9 @@ class SetLocale
 
     private function resolveLocale(Request $request): string
     {
-        $user = $request->user();
-
-        $chosen = [
-            $user instanceof User ? $user->locale : null,
-            $request->session()->get('locale'),
-            $request->cookie('locale'),
-        ];
-
-        foreach ($chosen as $locale) {
-            if (is_string($locale) && $this->localeManager->isEnabled($locale)) {
-                return $locale;
-            }
-        }
-
-        return $this->localeManager->fromAcceptLanguage($request->header('Accept-Language'))
+        return SavedLanguageChoice::of($request)
+            ?? $this->prefix->current()
+            ?? $this->localeManager->fromAcceptLanguage($request->header('Accept-Language'))
             ?? $this->localeManager->default();
     }
 }

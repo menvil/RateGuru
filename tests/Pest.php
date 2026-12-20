@@ -165,6 +165,7 @@ use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
 use App\Support\Auth\GoogleIdTokenVerifier;
+use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
 use App\Support\Engagement\Conditions\EngagementCondition;
@@ -185,6 +186,7 @@ use App\Support\Import\ImportFetchPolicy;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
 use App\Support\Import\ResolvedImportTarget;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
 use App\Support\Push\Base64Url;
@@ -8659,6 +8661,12 @@ function googleIdToken(string $nonce, array $claims = [], string $kid = 'test-ke
     return JWT::encode($claims, googleSigningKey($kid)['private'], 'RS256', $kid);
 }
 
+/** The nonce the session gave its pages, as the page hands it to Google's sign-in button. */
+function oneTapNonce(): string
+{
+    return app(GoogleSignInButton::class)->nonce(session()->driver());
+}
+
 /** Google's published signing keys, answered by the faked HTTP client: the test key, or those named. */
 function fakeGoogleSigningKeys(string ...$kids): void
 {
@@ -16653,6 +16661,14 @@ function allowGames(bool $allowed = true): void
 {
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_games' => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** Language editions at `/de/…` switched on in Project settings, or off, as an administrator switches them (LanguagePrefix). */
+function allowLanguageEditions(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), LanguagePrefix::SWITCH => $allowed]])->save();
     app(ProjectSettingsManager::class)->flush();
 }
 

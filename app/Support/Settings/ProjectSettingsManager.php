@@ -70,6 +70,10 @@ class ProjectSettingsManager
             // A feed's videos start by themselves, muted, while most of one is on screen: off until an
             // administrator switches it on — a video starts only from its play button, and nothing is fetched before.
             'autoplay_feed_videos' => false,
+            // Language editions — the site at `/de/…` for each offered language besides English, its links keeping the
+            // prefix (LanguagePrefix): off until an administrator switches it on. Off, a prefixed address leads to the
+            // plain one and no link carries a prefix.
+            'language_editions' => false,
         ],
         // How the feed and the threads put the viewer's language first: LanguageRankingSettings::DEFAULTS, read
         // under what the row holds as the flags are, so a key added later reaches every installation.
