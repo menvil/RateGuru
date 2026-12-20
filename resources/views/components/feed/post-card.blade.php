@@ -145,7 +145,9 @@
             @if($post->exists)
                 @foreach($ratingGroups as $ratingGroup)
                     @include('livewire.voting.partials.card-question', [
-                        'post' => $post,
+                        'postId' => $post->id,
+                        'drawn' => true,
+                        'ownPost' => auth()->check() && (int) $post->user_id === (int) auth()->id(),
                         'group' => $ratingGroup,
                         'groupKey' => $ratingGroup->key,
                         'selectedOptionId' => $ratingVotingState[$ratingGroup->key]['selected_option_id'] ?? null,

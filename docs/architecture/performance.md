@@ -136,8 +136,14 @@ started in the browser on its own.
   The open panel and the post page keep those components (`PostVoting`,
   `RatingVoting`), which hear a card's vote by them; a card hears the panel's
   by the same events and asks for that part as it is now (`arrows`,
-  `question`). A card's own vote's events come while it still waits for that
-  vote's answer, and it lets them pass.
+  `question`). A card's own vote's event comes back from the list's voting
+  while it still waits for that vote's answer, and it lets it pass; any other
+  vote heard meanwhile — the panel's at the same moment — may have been saved
+  after that answer was read, so the card asks for the part again once the
+  answer is in.
+- **Replies in any order.** Each call is a request of its own, so its reply
+  can come back after a later one's: a card numbers its calls for each part
+  (its arrows, each question) and drops a reply older than one already drawn.
 
 On a feed of 12 posts with 2 questions this took a member's Livewire
 components from 48 to 13 and a guest's from 45 to 10, and the page's HTML

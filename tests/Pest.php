@@ -13800,6 +13800,45 @@ function gateLivewireRequests(mixed $page): void
     JS);
 }
 
+/**
+ * Holds back the replies to the page's Livewire requests that call $method on the component named $component: each
+ * request is sent, and the server answers it, but the page is handed the reply only once released
+ * (`window.releaseLivewireReplies()`) — a reply that comes later than another sent after it, as two requests side
+ * by side can.
+ */
+function holdLivewireReplies(mixed $page, string $component, string $method): void
+{
+    $page->script(sprintf(<<<'JS'
+        (() => {
+            const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
+            const fetch = window.fetch
+            const held = []
+            let holding = true
+
+            window.fetch = function (input, ...rest) {
+                const reply = fetch.call(this, input, ...rest)
+                const calls = String(input?.url ?? input).startsWith(uri)
+                    ? (JSON.parse(String(rest[0]?.body ?? '{}')).components ?? [])
+                        .filter((component) => JSON.parse(component.snapshot).memo.name === %s)
+                        .flatMap((component) => component.calls ?? [])
+                    : []
+
+                if (holding && calls.some((call) => call.method === %s)) {
+                    return new Promise((resolve, reject) => held.push(() => reply.then(resolve, reject)))
+                }
+
+                return reply
+            }
+
+            window.heldLivewireReplies = () => held.length
+            window.releaseLivewireReplies = () => {
+                holding = false
+                held.splice(0).forEach((hand) => hand())
+            }
+        })()
+    JS, json_encode($component), json_encode($method)));
+}
+
 /** The id of one row's field. */
 function translationFieldId(mixed $page, string $unit): string
 {

@@ -55,8 +55,9 @@ final class CardVoting extends Component
         // The post as the question's own component holds it, whatever became of it since: one gone from
         // the site is refused below, under the question it had.
         $post = Post::query()->find($postId);
+        $error = $this->answerRatingQuestion($post, $groupKey, $optionId) ?? '';
 
-        return $this->drawQuestion($post, $groupKey, $this->answerRatingQuestion($post, $groupKey, $optionId) ?? '');
+        return $this->drawQuestion($postId, $post, $groupKey, $error, shown: $post !== null);
     }
 
     /** A card's arrows as they are now: for a vote on its post elsewhere, the open panel's. */
@@ -84,7 +85,9 @@ final class CardVoting extends Component
     public function question(int $postId, string $groupKey): string
     {
         // As the question's own component reads its post again on an answer elsewhere: while it is published.
-        return $this->drawQuestion($this->publishedPost($postId), $groupKey, '');
+        $post = $this->publishedPost($postId);
+
+        return $this->drawQuestion($postId, $post, $groupKey, '', shown: $post !== null);
     }
 
     public function render(): string
@@ -94,14 +97,17 @@ final class CardVoting extends Component
             HTML;
     }
 
-    private function drawQuestion(?Post $post, string $groupKey, string $error): string
+    /** @param  bool  $shown  whether the question is drawn at all: for its post, or for the message why not */
+    private function drawQuestion(int $postId, ?Post $post, string $groupKey, string $error, bool $shown): string
     {
         $group = app(RatingConfigurationManager::class)->activeGroupByKey($groupKey);
         $user = auth()->user();
         $state = $post === null || $group === null ? [] : app(RatingVotingStateLoader::class)->forPosts(new Collection([$post]), $user, new Collection([$group]))[$post->id][$group->key];
 
         return view('livewire.voting.partials.card-question', [
-            'post' => $post,
+            'postId' => $postId,
+            'drawn' => $shown,
+            'ownPost' => $post !== null && $user !== null && (int) $post->user_id === (int) $user->id,
             'group' => $group,
             'groupKey' => $groupKey,
             'selectedOptionId' => $state['selected_option_id'] ?? null,

@@ -176,6 +176,20 @@ it('answers a question for a member, drawing the answers so far: two sides for t
     expect(RatingVote::query()->where('user_id', $member->id)->count())->toBe(2);
 });
 
+it('keeps each of a card\'s questions with its own block by its key, drawn with the card or anew', function () {
+    $post = Post::factory()->published()->create();
+    $html = (string) $this->get(route('feed'))->assertOk()->getContent();
+
+    foreach (['type', 'attribute'] as $key) {
+        expect($html)->toContain('wire:key="post-card-rating-'.$key.'-'.$post->id.'"');
+    }
+
+    Livewire::test(CardVoting::class)
+        ->call('question', $post->id, 'attribute')
+        ->assertReturned(fn (string $html): bool => str_contains($html, 'wire:key="post-card-rating-attribute-'.$post->id.'"')
+            && str_contains($html, 'x-init="watchQuestion(\'attribute\')"'));
+});
+
 it('asks a guest to sign in on an answer, saying why under the question', function () {
     $post = Post::factory()->published()->create();
     $option = RatingGroup::query()->where('key', 'type')->firstOrFail()->options()->ordered()->firstOrFail();
