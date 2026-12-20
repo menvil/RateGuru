@@ -141,7 +141,8 @@ started in the browser on its own.
 
 On a feed of 12 posts with 2 questions this took a member's Livewire
 components from 48 to 13 and a guest's from 45 to 10, and the page's HTML
-from 470 to 410 KB for a member and from 384 to 327 KB for a guest.
+from 480 to 420 KB for a member and from 394 to 334 KB for a guest. The
+page's Alpine components stay as many: the card's own carries its votes.
 
 ## The upload form and the bell on demand
 
