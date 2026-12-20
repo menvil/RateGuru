@@ -31,37 +31,54 @@ final class KeepEditionsInSearchAction
 
         return DB::transaction(function () use ($candidates, $translated, $now, $leaveBefore): array {
             $kept = EditionInSearch::query()->lockForUpdate()->get()->keyBy('locale');
-
-            EditionInSearch::query()->whereNotIn('locale', $candidates)->delete();
+            $leaving = array_values(array_diff($kept->keys()->all(), $candidates));
+            $changed = [];
+            $offered = [];
 
             foreach ($candidates as $locale) {
                 $edition = $kept->get($locale);
+                $complete = in_array($locale, $translated, true);
 
-                if (in_array($locale, $translated, true)) {
-                    if ($edition === null) {
-                        // Entered by the reading that found it complete; another reading entering it meanwhile has.
-                        EditionInSearch::query()->insertOrIgnore(['locale' => $locale, 'entered_at' => $now, 'failing_since' => null, 'created_at' => $now, 'updated_at' => $now]);
-                    } elseif ($edition->failing_since !== null) {
-                        $edition->forceFill(['failing_since' => null])->save();
+                if ($edition === null) {
+                    // Entered by the reading that found it complete.
+                    if ($complete) {
+                        $changed[] = ['locale' => $locale, 'entered_at' => $now, 'failing_since' => null];
+                        $offered[] = $locale;
                     }
 
                     continue;
                 }
 
-                if ($edition === null) {
+                $failingSince = match (true) {
+                    $complete => null,
+                    $edition->failing_since === null => $now,
+                    default => $edition->failing_since,
+                };
+
+                if (! $complete && $edition->failing_since !== null && $edition->failing_since->lessThanOrEqualTo($leaveBefore)) {
+                    $leaving[] = $locale;
+
                     continue;
                 }
 
-                if ($edition->failing_since === null) {
-                    $edition->forceFill(['failing_since' => $now])->save();
-                } elseif ($edition->failing_since->lessThanOrEqualTo($leaveBefore)) {
-                    $edition->delete();
+                if ($failingSince?->getTimestamp() !== $edition->failing_since?->getTimestamp()) {
+                    $changed[] = ['locale' => $locale, 'entered_at' => $edition->entered_at, 'failing_since' => $failingSince];
                 }
+
+                $offered[] = $locale;
             }
 
-            $offered = EditionInSearch::query()->pluck('locale')->all();
+            // Every change of the reading at once: an edition entering, and one whose gap opened or closed, keeping
+            // when it entered; another reading entering one meanwhile has entered it.
+            if ($changed !== []) {
+                EditionInSearch::query()->upsert($changed, ['locale'], ['failing_since']);
+            }
 
-            return array_values(array_filter($candidates, fn (string $locale): bool => in_array($locale, $offered, true)));
+            if ($leaving !== []) {
+                EditionInSearch::query()->whereIn('locale', $leaving)->delete();
+            }
+
+            return $offered;
         });
     }
 }

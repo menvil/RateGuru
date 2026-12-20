@@ -193,6 +193,36 @@ it('goes by the editions the last reading left in search while another page work
     expect(app(SearchableEditions::class)->codes())->toBe([$this->edition]);
 });
 
+it('writes a reading\'s editions in search in one statement, however many there are', function () {
+    $languages = array_slice(translatedLocales(), 0, 3);
+    offerLocales($languages);
+    fullyTranslateInto($languages);
+    $writes = function (Closure $reading): int {
+        $written = 0;
+        DB::listen(function ($query) use (&$written): void {
+            $written += preg_match('/^\s*(insert|update|delete)\b.*editions_in_search/is', $query->sql) === 1 ? 1 : 0;
+        });
+        $reading();
+
+        return $written;
+    };
+
+    expect($writes(fn () => app(SearchableEditions::class)->codes()))->toBe(1)
+        ->and(app(SearchableEditions::class)->codes())->toBe($languages);
+
+    // All three short of translated at once: one statement marks them.
+    untranslatedCategory();
+    app(SearchableEditions::class)->forget();
+
+    expect($writes(fn () => app(SearchableEditions::class)->codes()))->toBe(1)
+        ->and(EditionInSearch::query()->whereNotNull('failing_since')->count())->toBe(3);
+
+    // Nothing changed: nothing written.
+    app(SearchableEditions::class)->forget();
+
+    expect($writes(fn () => app(SearchableEditions::class)->codes()))->toBe(0);
+});
+
 it('offers no edition while the switch is off, and reads nothing to tell', function () {
     allowLanguageEditions(false);
     $read = [];
