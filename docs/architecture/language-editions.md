@@ -125,8 +125,8 @@ absolute.
 
 ## Search
 
-An edition goes to search engines only when its language is fully translated (`App\Support\Seo\SearchableEditions`),
-as the admin's translation screens measure it:
+An edition enters search only when its language is fully translated (`App\Support\Seo\SearchableEditions`), as the
+admin's translation screens measure it:
 
 - the application's catalogs complete, as the Languages page holds them (`TranslationCatalogInspector`);
 - every text of the project's content translated (`ProjectTranslationCompleteness`), and none made from English it no
@@ -139,7 +139,17 @@ kept in the cache, by the languages offered — a language offered or withdrawn 
 a page reads the last result, and the next is worked out after that page's response (`Cache::flexible()`). A page asks
 the cache once; nothing is read while the switch is off.
 
-An edition that does not pass is still served, but its pages answer `X-Robots-Tag: noindex, follow`
+Once in, an edition leaves search only after its language has been short of fully translated for a grace period
+without a break — 7 days, `editions.search_grace_days` in `config/locales.php`
+(`App\Actions\Languages\KeepEditionsInSearchAction`). An English text changed or added takes every edition short of
+fully translated until its translations are made; without the grace, search engines would see each edition's noindex,
+alternates and its posts' canonicals come and go with every such edit. A gap closed in time is forgotten, and the
+next one starts the grace afresh. A language no longer offered leaves at once: its addresses no longer serve an
+edition. While the switch is off no edition is offered and nothing is read; switched on again, the editions pick up
+where they were. Which editions are in search, since when, and since when each has been short of translated is kept in
+the `editions_in_search` table rather than the cache, which a deploy may flush.
+
+An edition not in search is still served, but its pages answer `X-Robots-Tag: noindex, follow`
 (`Indexing::atEditionOutOfSearch()`), name the plain address as canonical, and appear in no sitemap and no hreflang.
 
 | Page | Canonical on an edition offered | hreflang |

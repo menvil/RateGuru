@@ -13,6 +13,16 @@ return [
     // language a visitor is served.
     'fallback' => env('APP_FALLBACK_LOCALE', 'en'),
 
+    // Language editions (`/de/…`, docs/architecture/language-editions.md):
+    // how many days an edition offered to search engines stays offered while
+    // its language is short of fully translated — an English text changed or
+    // added takes every edition short of it until it is translated. An edition
+    // enters search only fully translated, and leaves after this many days of
+    // being short of it without a break.
+    'editions' => [
+        'search_grace_days' => 7,
+    ],
+
     // Every language the application is installed with: a complete catalog in
     // lang/{code}/ and the metadata to show it. The flag is chosen per
     // language on purpose — a language is not a country, and `en` is neither

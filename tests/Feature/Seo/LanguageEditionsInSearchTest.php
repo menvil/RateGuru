@@ -1,5 +1,6 @@
 <?php
 
+use App\Models\EditionInSearch;
 use App\Models\Post;
 use App\Models\SiteTextReview;
 use App\Models\User;
@@ -87,6 +88,79 @@ it('takes an edition out of search while a site text checked once was left as it
     app(SearchableEditions::class)->forget();
 
     expect(app(SearchableEditions::class)->codes())->toBe([$this->edition]);
+});
+
+// Staying in search ----------------------------------------------------------------------------------------------------
+
+it('enters an edition into search once its language is fully translated, and keeps it there', function () {
+    expect(EditionInSearch::query()->pluck('locale')->all())->toBe([]);
+
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition])
+        ->and(EditionInSearch::query()->pluck('locale')->all())->toBe([$this->edition]);
+
+    // A language short of fully translated never enters, however long it waits.
+    $this->travel(30)->days();
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition]);
+});
+
+it('keeps an edition in search through a gap in its translations shorter than the grace period', function () {
+    app(SearchableEditions::class)->codes();
+    $category = untranslatedCategory();
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition])
+        ->and($this->get("/{$this->edition}/about")->headers->get(Indexing::HEADER))->toBeNull()
+        ->and(addressesNamedBy($this->get("/{$this->edition}/about")->getContent())['canonical'])->toBe([url("/{$this->edition}/about")]);
+
+    $this->travel(config('locales.editions.search_grace_days') - 1)->days();
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition]);
+
+    // Translated again in time: the gap is forgotten, and the grace starts afresh at the next one.
+    $category->update(['name_translations' => [$this->edition => 'Kategorie']]);
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition])
+        ->and(EditionInSearch::query()->sole()->failing_since)->toBeNull();
+});
+
+it('takes an edition out of search once its language has been short of fully translated for the grace period', function () {
+    app(SearchableEditions::class)->codes();
+    untranslatedCategory();
+    app(SearchableEditions::class)->forget();
+    app(SearchableEditions::class)->codes();
+
+    $this->travel(config('locales.editions.search_grace_days'))->days();
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([])
+        ->and(EditionInSearch::query()->count())->toBe(0)
+        ->and($this->get("/{$this->edition}/about")->headers->get(Indexing::HEADER))->toBe('noindex, follow');
+});
+
+it('takes the grace period from the configuration', function () {
+    config(['locales.editions.search_grace_days' => 1]);
+    app(SearchableEditions::class)->codes();
+    untranslatedCategory();
+    app(SearchableEditions::class)->forget();
+    app(SearchableEditions::class)->codes();
+
+    $this->travel(1)->days();
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([]);
+});
+
+it('takes an edition out of search at once when its language is no longer offered', function () {
+    app(SearchableEditions::class)->codes();
+    offerLocales([$this->untranslated]);
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([])
+        ->and(EditionInSearch::query()->count())->toBe(0);
 });
 
 it('offers no edition while the switch is off, and reads nothing to tell', function () {
@@ -243,16 +317,20 @@ it('lists each post once, at the address it names', function () {
         ->not->toContain(url("/posts/{$own->id}"));
 });
 
-it('takes an edition\'s files out at once when it stops being offered', function () {
+it('keeps an edition\'s files through a gap in its translations, and takes them out at once when it leaves search', function () {
     expect(sitemapListing($this->get('/sitemap.xml')->getContent()))->toContain(url("/sitemaps/pages-{$this->edition}.xml"));
 
     untranslatedCategory();
     app(SearchableEditions::class)->forget();
 
+    expect(sitemapListing($this->get('/sitemap.xml')->getContent()))->toContain(url("/sitemaps/pages-{$this->edition}.xml"));
+
+    $this->travel(config('locales.editions.search_grace_days'))->days();
+    app(SearchableEditions::class)->forget();
+
     expect(sitemapListing($this->get('/sitemap.xml')->getContent()))->not->toContain(url("/sitemaps/pages-{$this->edition}.xml"));
     $this->get("/sitemaps/pages-{$this->edition}.xml")->assertNotFound();
 });
-
 it('lists the sitemap as before while the switch is off', function () {
     $post = Post::factory()->published()->create(['language' => $this->edition]);
     allowLanguageEditions(false);

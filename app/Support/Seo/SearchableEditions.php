@@ -2,6 +2,7 @@
 
 namespace App\Support\Seo;
 
+use App\Actions\Languages\KeepEditionsInSearchAction;
 use App\Models\SiteTextReview;
 use App\Queries\Translations\OutdatedProjectTranslationsQuery;
 use App\Queries\Translations\SiteTextReviewsQuery;
@@ -13,14 +14,20 @@ use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\SiteTextReviewStatus;
 use App\Support\Translations\TranslationCatalogInspector;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 
 /**
  * The language editions offered to search engines
- * (docs/architecture/language-editions.md, "Search"): those of a language
- * fully translated. An edition that is not is still served, but asks to be
- * left out of the index (Indexing), names the plain address as its
- * canonical, and is in no sitemap and no hreflang.
+ * (docs/architecture/language-editions.md, "Search"): an edition enters
+ * search once its language is fully translated, and once in, leaves only
+ * after its language has been short of that for the grace period without a
+ * break (KeepEditionsInSearchAction) — an English text changed takes every
+ * edition short of it for as long as its translations take, and search
+ * engines would otherwise see every edition's noindex, alternates and posts'
+ * canonicals come and go with it. An edition not offered is still served,
+ * but asks to be left out of the index (Indexing), names the plain address as
+ * its canonical, and is in no sitemap and no hreflang.
  *
  * Fully translated is what the admin's translation screens measure, every
  * part of it:
@@ -43,7 +50,7 @@ use Illuminate\Support\Facades\Cache;
  */
 final class SearchableEditions
 {
-    private const string CACHE_KEY = 'seo:fully-translated-languages';
+    private const string CACHE_KEY = 'seo:editions-in-search';
 
     /** Seconds a reading stands, then seconds more it is used while the next is worked out after a response. */
     private const array FRESH_THEN_STALE = [600, 3600];
@@ -57,9 +64,9 @@ final class SearchableEditions
     ) {}
 
     /**
-     * The editions search engines are offered, in config order: every
-     * language with an edition (LanguagePrefix::hasEdition()) that is fully
-     * translated.
+     * The editions search engines are offered, in config order: of the
+     * languages with an edition (LanguagePrefix::hasEdition()), those that
+     * entered search fully translated and have not left it.
      *
      * @return list<string>
      */
@@ -75,7 +82,7 @@ final class SearchableEditions
             return [];
         }
 
-        return array_values(array_intersect($candidates, $this->fullyTranslated($candidates)));
+        return array_values(array_intersect($candidates, $this->inSearch($candidates)));
     }
 
     public function passes(string $locale): bool
@@ -111,12 +118,12 @@ final class SearchableEditions
      * @param  list<string>  $candidates
      * @return list<string>
      */
-    private function fullyTranslated(array $candidates): array
+    private function inSearch(array $candidates): array
     {
         $key = $this->cacheKey($candidates);
 
         return $this->read[$key] ??= array_values(array_intersect(
-            Cache::flexible($key, self::FRESH_THEN_STALE, fn (): array => self::workOut($candidates)),
+            Cache::flexible($key, self::FRESH_THEN_STALE, fn (): array => app(KeepEditionsInSearchAction::class)->handle($candidates, self::workOut($candidates), CarbonImmutable::now())),
             $candidates,
         ));
     }
