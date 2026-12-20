@@ -162,7 +162,10 @@ started in the browser on its own.
   the post's own components draw (`livewire.voting.partials.card-arrows` and
   `card-question`, sharing `livewire.posts.partials.vote-rail` and
   `x-voting.rating-options`). A card drawn alone, outside a list, reads its
-  own (`PostCard`).
+  viewer's vote and answers itself (`PostCard`), but only for the rating
+  questions it is handed (`:rating-groups`): without them it draws none. Its
+  buttons send their votes to a list's voting, so the page needs a
+  `livewire:voting.card-voting` too; without one they do nothing.
 - **The list carries one voting**, `livewire:voting.card-voting`, in the feed,
   a profile and the saved posts. It keeps nothing: a card calls it with its
   post and the choice (`vote`, `answer`), it casts the vote as the post's own
