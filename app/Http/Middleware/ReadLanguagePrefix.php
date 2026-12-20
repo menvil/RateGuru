@@ -74,6 +74,14 @@ final class ReadLanguagePrefix
         return $next($request);
     }
 
+    /** The edition a request is served at — its prefix, mounted — or null for a plain address. */
+    public static function editionOf(Request $request): ?string
+    {
+        $mounted = $request->attributes->get(self::MOUNTED);
+
+        return is_array($mounted) && is_string($mounted['code'] ?? null) ? $mounted['code'] : null;
+    }
+
     /** Back to plain once the response is out: whatever this process does next — a test's next request — is no edition. */
     public function terminate(Request $request, Response $response): void
     {

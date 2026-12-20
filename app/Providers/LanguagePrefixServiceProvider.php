@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Middleware\ReadLanguagePrefix;
 use App\Livewire\Hooks\SupportLanguagePrefix;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Notifications\ChannelWithPlainLinks;
@@ -38,11 +39,10 @@ final class LanguagePrefixServiceProvider extends ServiceProvider
     {
         URL::formatPathUsing(fn (string $path, ?Route $route = null): string => $this->app->make(LanguagePrefix::class)->format($path, $route));
 
-        // `/de/admin`, `/de/up`, `/de/livewire/update`, `/de/auth/google`: a machine endpoint or the admin is never at a prefix.
+        // `/de/admin`, `/de/up`, `/de/livewire/update`, `/de/auth/google/callback`: a machine endpoint or the admin is
+        // never at a prefix. Told by the request itself, not by the edition in use, which a Livewire update restores.
         Event::listen(RouteMatched::class, function (RouteMatched $event): void {
-            $prefix = $this->app->make(LanguagePrefix::class);
-
-            if ($prefix->current() !== null && ! $prefix->takes($event->route)) {
+            if (ReadLanguagePrefix::editionOf($event->request) !== null && ! $this->app->make(LanguagePrefix::class)->takes($event->route)) {
                 throw new NotFoundHttpException;
             }
         });

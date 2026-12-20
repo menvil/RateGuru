@@ -10,6 +10,7 @@ use App\Models\GameVersion;
 use App\Models\MediaAsset;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Urls\DisplayHost;
 use Illuminate\Support\Facades\Cache;
 use Livewire\Features\SupportTesting\Testable;
@@ -296,4 +297,21 @@ it('passes the Duel by when the result goes on without its challenge', function 
     playToResult($this->draft['game']->slug, 2)
         ->call('continue')
         ->assertSeeHtml('data-testid="game-end"');
+});
+
+it('shares a title won on a language edition\'s page at the plain address', function () {
+    [$edition] = twoTranslatedLocales();
+    offerLocales([$edition]);
+    allowLanguageEditions();
+    app(LanguagePrefix::class)->use($edition);
+    $route = ['slug' => $this->draft['game']->slug, 'version' => 1, 'set' => $this->first->id, 'profile' => 'oracle'];
+
+    $play = fightOnPage(playToResult($this->draft['game']->slug, 2)->call('acceptDuel')->call('fight'), 2)
+        ->assertSeeHtml('data-testid="game-duel-title-card"');
+
+    $plain = app(LanguagePrefix::class)->plain(fn (): string => route('games.duel-result', $route));
+    $prefixed = app(LanguagePrefix::class)->within($edition, fn (): string => route('games.duel-result', $route));
+
+    expect($prefixed)->toContain("/{$edition}/games/")
+        ->and($play->html())->toContain(e($plain))->not->toContain(e($prefixed))->not->toContain(e(json_encode($prefixed)));
 });
