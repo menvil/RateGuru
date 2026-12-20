@@ -128,6 +128,23 @@ final class LanguagePrefix
     }
 
     /**
+     * A route's address in an edition — the plain one for null, or for a
+     * language without an edition — on the site's own origin (`app.url`),
+     * whatever page asks: what a canonical link, an alternate or the sitemap
+     * names. Built absolute, so the edition of the page asking never comes
+     * off it with the request's base URL.
+     */
+    public function route(?string $edition, string $name, mixed $parameters = []): string
+    {
+        $url = $this->within($edition, fn (): string => route($name, $parameters));
+        $path = (string) parse_url($url, PHP_URL_PATH);
+        $query = parse_url($url, PHP_URL_QUERY);
+
+        // The home page is the origin itself, as Laravel writes it.
+        return rtrim((string) config('app.url'), '/').($path === '/' ? '' : $path).(is_string($query) ? '?'.$query : '');
+    }
+
+    /**
      * The installed language a path starts with — `/de` or `/de/…` — whether
      * it has an edition or not: ReadLanguagePrefix decides what becomes of
      * it. A code that is no installed language is just a path.

@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\Post;
 use App\Models\SiteTextReview;
+use App\Models\User;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Seo\Indexing;
 use App\Support\Seo\SearchableEditions;
 use App\Support\Translations\SiteText;
@@ -23,6 +26,29 @@ beforeEach(function () {
     allowLanguageEditions();
     fullyTranslateInto([$this->edition]);
 });
+
+/**
+ * The canonical link, the alternates and the share card's link a page names.
+ *
+ * @return array{canonical: list<string>, alternates: array<string, string>, og: ?string}
+ */
+function addressesNamedBy(string $html): array
+{
+    preg_match_all('/<link rel="canonical" href="([^"]+)">/', $html, $canonical);
+    preg_match_all('/<link rel="alternate" hreflang="([^"]+)" href="([^"]+)">/', $html, $alternates);
+    preg_match('/<meta property="og:url" content="([^"]+)">/', $html, $og);
+
+    return ['canonical' => $canonical[1], 'alternates' => array_combine($alternates[1], $alternates[2]), 'og' => $og[1] ?? null];
+}
+
+/** A profile worth a search result (Indexing::profileIsIndexable()). */
+function indexableProfile(): User
+{
+    $owner = User::factory()->create(['created_at' => now()->subDays(30), 'trust_level' => 1]);
+    Post::factory()->published()->create(['user_id' => $owner->id]);
+
+    return $owner;
+}
 
 // Which editions go to search ------------------------------------------------------------------------------------------
 
@@ -87,4 +113,87 @@ it('works out which editions are translated once, then reads it from the cache o
     $this->get("/{$this->untranslated}/about")->assertOk();
 
     expect(collect($read)->filter(fn (string $sql): bool => str_contains($sql, 'site_text_reviews') || str_contains($sql, 'project_translation_sources'))->all())->toBe([]);
+});
+
+// Canonical and alternates --------------------------------------------------------------------------------------------
+
+it('names an offered edition\'s feed, static page and profile as their own canonical, and links every offered language', function (Closure $path) {
+    $path = $path();
+    $plain = url($path);
+    $edition = app(LanguagePrefix::class)->swap($plain, $this->edition);
+    $alternates = ['en' => $plain, $this->edition => $edition, 'x-default' => $plain];
+
+    $atEdition = addressesNamedBy($this->get($edition)->assertOk()->getContent());
+    $atPlain = addressesNamedBy($this->get($plain)->assertOk()->getContent());
+
+    expect($atEdition['canonical'])->toBe([$edition])
+        ->and($atEdition['alternates'])->toBe($alternates)
+        ->and($atEdition['og'])->toBe($plain)
+        ->and($atPlain['canonical'])->toBe([$plain])
+        ->and($atPlain['alternates'])->toBe($alternates)
+        ->and($atPlain['og'])->toBe($plain);
+})->with([
+    'the feed' => fn () => '/',
+    'a later page of the feed' => fn () => '/?page=2',
+    'a static page' => fn () => '/about',
+    'a profile' => fn () => '/u/'.indexableProfile()->username,
+]);
+
+it('names the plain address from an edition not offered, and links no language', function () {
+    $named = addressesNamedBy($this->get("/{$this->untranslated}/about")->assertOk()->getContent());
+
+    expect($named['canonical'])->toBe([url('/about')])
+        ->and($named['alternates'])->toBe([])
+        ->and($named['og'])->toBe(url('/about'));
+});
+
+it('links no language from a page left out of the index', function (string $path) {
+    expect(addressesNamedBy($this->get("/{$this->edition}{$path}")->assertOk()->getContent())['alternates'])->toBe([]);
+})->with([
+    'the feed with a choice in it' => ['?sort=top'],
+    'signing in' => ['/login'],
+]);
+
+it('names a post by the edition of its language while that edition is offered, the plain address otherwise, and links no language', function () {
+    $own = Post::factory()->published()->create(['language' => $this->edition]);
+    $untranslated = Post::factory()->published()->create(['language' => $this->untranslated]);
+    $english = Post::factory()->published()->create(['language' => 'en']);
+    $unknown = Post::factory()->published()->create(['language' => null]);
+
+    foreach (["/posts/{$own->id}", "/{$this->edition}/posts/{$own->id}", "/{$this->untranslated}/posts/{$own->id}"] as $address) {
+        $named = addressesNamedBy($this->get($address)->assertOk()->getContent());
+
+        expect($named['canonical'])->toBe([url("/{$this->edition}/posts/{$own->id}")], $address)
+            ->and($named['alternates'])->toBe([])
+            ->and($named['og'])->toBe(url("/posts/{$own->id}"));
+    }
+
+    $this->get("/{$this->edition}/posts/{$own->id}")->assertSee('value="'.url("/posts/{$own->id}").'"', false);
+
+    foreach ([$untranslated, $english, $unknown] as $post) {
+        expect(addressesNamedBy($this->get("/{$this->edition}/posts/{$post->id}")->assertOk()->getContent())['canonical'])->toBe([url("/posts/{$post->id}")]);
+    }
+});
+
+it('names a game by its plain address from every edition, and links no language', function () {
+    $slug = liveGame(publishableGameDraft())->game->slug;
+
+    $named = addressesNamedBy($this->get("/{$this->edition}/games/{$slug}")->assertOk()->getContent());
+
+    expect($named['canonical'])->toBe([url("/games/{$slug}")])
+        ->and($named['alternates'])->toBe([])
+        ->and($named['og'])->toBe(url("/games/{$slug}"));
+});
+
+it('names every page as before while the switch is off', function () {
+    $post = Post::factory()->published()->create(['language' => $this->edition]);
+    allowLanguageEditions(false);
+
+    foreach (['/' => url('/'), '/about' => url('/about'), "/posts/{$post->id}" => url("/posts/{$post->id}")] as $address => $canonical) {
+        $named = addressesNamedBy($this->get($address)->assertOk()->getContent());
+
+        expect($named['canonical'])->toBe([$canonical])
+            ->and($named['alternates'])->toBe([])
+            ->and($named['og'])->toBe($canonical);
+    }
 });

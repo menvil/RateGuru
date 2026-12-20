@@ -14,7 +14,8 @@
     <meta property="og:site_name" content="{{ $ogSiteName }}">
     <meta property="og:locale" content="{{ $ogLocale }}">
     <meta property="og:description" content="{{ $ogDescription }}">
-    <meta property="og:url" content="{{ canonical_post_url($post) }}">
+    {{-- The card's link is the plain address, like a share: whoever opens it reads the site in their own language. --}}
+    <meta property="og:url" content="{{ app(\App\Support\Urls\PostUrl::class)->shareable($post) }}">
     <meta property="og:image" content="{{ $ogImage->url }}">
     @if($ogImage->secureUrl() !== null)
         <meta property="og:image:secure_url" content="{{ $ogImage->secureUrl() }}">
