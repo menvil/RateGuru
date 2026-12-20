@@ -1,7 +1,9 @@
 <?php
 
+use App\Models\Comment;
 use App\Models\Post;
 use App\Models\User;
+use App\Notifications\PostCommentedNotification;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Routing\Route;
@@ -145,6 +147,22 @@ it('serves a plain address in the visitor\'s own language, its links plain, as b
         ->and($html)->toContain('href="'.url("/u/{$post->user->username}").'"')
         ->and(array_filter(addressesOn($html), fn (string $address): bool => isAtPrefix($address, $this->edition)))->toBe([]);
 });
+
+it('names the plain address in its one canonical link and share card, and shares a post plain', function () {
+    $post = Post::factory()->published()->create();
+
+    foreach (["/{$this->edition}/about" => url('/about'), "/{$this->edition}" => url('/'), "/{$this->edition}/posts/{$post->id}" => url("/posts/{$post->id}")] as $address => $plain) {
+        $html = $this->get($address)->assertOk()->getContent();
+
+        expect(substr_count($html, 'rel="canonical"'))->toBe(1, "{$address} names one canonical address")
+            ->and($html)->toContain('<link rel="canonical" href="'.$plain.'">')
+            ->toContain('<meta property="og:url" content="'.$plain.'">');
+    }
+
+    $this->get("/{$this->edition}/posts/{$post->id}")->assertSee('value="'.url("/posts/{$post->id}").'"', false);
+});
+
+// Redirects ------------------------------------------------------------------------------------------------------------
 
 it('sends the default language\'s prefix to the plain address for good, its query kept', function () {
     $this->get('/en/about?y=1&a=2')->assertStatus(301)->assertRedirect('/about?y=1&a=2');
@@ -294,6 +312,18 @@ it('serves a Livewire update plain once the page\'s language has no edition any 
 
     expect($response->json('components.0.effects.html'))->toContain('href="'.url("/u/{$commenter->username}").'"');
 });
+
+it('writes a notification\'s links plain, whichever edition the action that sent it was taken in', function () {
+    $post = Post::factory()->published()->create();
+    $actor = User::factory()->create();
+    $comment = Comment::factory()->create(['post_id' => $post->id, 'user_id' => $actor->id]);
+
+    app(LanguagePrefix::class)->within($this->edition, fn () => $post->user->notify(new PostCommentedNotification($post, $comment, $actor)));
+
+    expect($post->user->notifications()->sole()->data['url'] ?? null)->toBe(url("/posts/{$post->id}"));
+});
+
+// Excluded addresses ---------------------------------------------------------------------------------------------------
 
 it('finds no machine endpoint, admin page, asset, robots.txt or sitemap at a prefix', function (string $method, string $path) {
     $this->call($method, "/{$this->edition}{$path}")->assertNotFound();

@@ -4,9 +4,13 @@ namespace App\Providers;
 
 use App\Livewire\Hooks\SupportLanguagePrefix;
 use App\Support\Locale\LanguagePrefix;
+use App\Support\Notifications\ChannelWithPlainLinks;
+use Illuminate\Notifications\Channels\DatabaseChannel;
+use Illuminate\Notifications\Channels\MailChannel;
 use Illuminate\Routing\Events\RouteMatched;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 use Livewire\Livewire;
@@ -15,8 +19,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * Language editions at addresses with a language in front of their path
  * (LanguagePrefix): the links Laravel generates follow the page's edition, a
- * prefixed request finds only a page that takes a prefix, and a Livewire
- * update keeps the page's edition.
+ * prefixed request finds only a page that takes a prefix, a Livewire update
+ * keeps the page's edition, and a notification is written as a plain page
+ * would write it.
  */
 final class LanguagePrefixServiceProvider extends ServiceProvider
 {
@@ -41,5 +46,10 @@ final class LanguagePrefixServiceProvider extends ServiceProvider
                 throw new NotFoundHttpException;
             }
         });
+
+        // Mail and in-app notifications reach someone else, who reads them from wherever they are: their links are
+        // the plain addresses, whichever edition the person whose action sent them was reading.
+        Notification::extend('mail', fn ($app): ChannelWithPlainLinks => new ChannelWithPlainLinks($app->make(MailChannel::class)));
+        Notification::extend('database', fn ($app): ChannelWithPlainLinks => new ChannelWithPlainLinks($app->make(DatabaseChannel::class)));
     }
 }

@@ -33,6 +33,7 @@ use App\Support\Games\Snapshot\GameVersionSnapshot;
 use App\Support\Games\Snapshot\SnapshotRound;
 use App\Support\Games\Snapshot\SnapshotStep;
 use App\Support\Locale\IsolatedTranslation;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Media\ImageOrientationClassifier;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Media\ResponsiveImage;
@@ -404,7 +405,8 @@ final readonly class GamePlayView
             'cover' => self::image($cover, '(max-width: 767px) 100vw, 720px'),
             // The game's own link, shared: its cover, never a post's picture.
             'ogImage' => $cover !== null && ! $cover->trashed() ? app(PostImagePresenter::class)->openGraphAsset($cover) : null,
-            'url' => route('games.play', ['slug' => $game->slug]),
+            // Its canonical link and its card's: the plain address, whichever language edition the page is drawn in.
+            'url' => app(LanguagePrefix::class)->plain(fn (): string => route('games.play', ['slug' => $game->slug])),
             'versionId' => $versionId,
             'roundCount' => $snapshot?->roundCount() ?? 0,
         ];
@@ -562,11 +564,12 @@ final readonly class GamePlayView
         // A share to a provider goes by the attempt, so it is counted on it;
         // the attempt's address shares the profile's page while it names nobody.
         $played = $attempt->exists && $profile !== null;
-        $shareUrl = match (true) {
+        // Shared plain, like every share, whichever language edition the page is drawn in.
+        $shareUrl = app(LanguagePrefix::class)->plain(fn (): string => match (true) {
             $own => route('games.player-result', ['slug' => $game->slug, 'attempt' => $attempt->public_id]),
             $profile !== null && $versionNumber > 0 => route('games.result', ['slug' => $game->slug, 'version' => $versionNumber, 'profile' => $profile->key]),
             default => route('games.play', ['slug' => $game->slug]),
-        };
+        });
         $shareText = $profile !== null
             ? GameShare::text($profile, $locale, $title)
             : $title;
