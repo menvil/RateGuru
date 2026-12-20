@@ -1,6 +1,8 @@
 @props([
     'src' => null,
     'srcset' => null,
+    // The srcset's AVIF copies (resolved_avatar_avif_srcset), when it has them.
+    'avifSrcset' => null,
     'name' => '',
     'size' => 'md',
     'color' => 'purple',
@@ -44,12 +46,14 @@
     @endif
 >
     @if (filled($src))
-        <img
-            src="{{ $src }}"
-            @if($srcset) srcset="{{ $srcset }}" @endif
-            alt="{{ $displayName }}"
-            class="size-full object-cover"
-        >
+        <x-media.picture :avif-srcset="$srcset ? $avifSrcset : null">
+            <img
+                src="{{ $src }}"
+                @if($srcset) srcset="{{ $srcset }}" @endif
+                alt="{{ $displayName }}"
+                class="size-full object-cover"
+            >
+        </x-media.picture>
     @else
         <span aria-hidden="true">{{ $initials }}</span>
     @endif

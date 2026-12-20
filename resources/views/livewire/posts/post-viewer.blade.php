@@ -25,6 +25,7 @@
                             :post="$post"
                             :src="$image?->src"
                             :srcset="$image?->srcset"
+                            :avif-srcset="$image?->avifSrcset"
                             :sizes="$image?->sizes"
                             :width="$image?->width"
                             :height="$image?->height"

@@ -177,14 +177,15 @@ mail cannot reach, an administrator can confirm the address from the user's
 page (`ConfirmUserEmailAction`), which the moderation log records.
 
 `PurgeUnconfirmedAccountAction` asks the account again on its locked row,
-locks the posts and then the comments it touched in ascending id order, and
+locks the posts and then the comments it touched in ascending id order — the
+posts it only answered a question on among them, in the same pass — and
 erases what it did before tombstoning it through `AnonymizeUserAccountAction`:
 
 | Data | On removal of an unconfirmed account |
 | --- | --- |
 | Its posts | delete, with their whole graph (`PostGraphDeletionService`) |
 | Its comments and replies | delete, leaves first; one others answered becomes `[comment deleted]`, its text, votes and reports gone |
-| Its votes (post / comment / rating) | delete; counts on what others wrote are counted again |
+| Its votes (post / comment / rating) | delete; counts on what others wrote are counted again, and the stored totals of the answers on every post it answered (`docs/rating/configurable-voting.md`, "Stored totals") |
 | Reports it filed, and reports about it | delete; report counts counted again |
 | Its game attempts, answers, emails, events and assignments | delete |
 | What the tracker credited it to (`account_attributions`) and the browsers it was known by (`account_browsers`) | delete; the visit it signed up on keeps the sign-up, as one never confirmed, and conversions or other accounts' attributions naming its attempts let them go — an attribution with the game it copied from the attempt (`credited_game_id`) |

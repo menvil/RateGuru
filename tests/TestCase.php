@@ -2,6 +2,7 @@
 
 namespace Tests;
 
+use App\Services\Media\AvifEncoding;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Foundation\Application;
@@ -100,6 +101,12 @@ abstract class TestCase extends BaseTestCase
         });
 
         $app->make(Kernel::class)->bootstrap();
+
+        // Whether this PHP's GD writes AVIF must not decide which variants a
+        // test makes, or the counts would differ between machines: tests
+        // make none unless one turns the copies on (withAvifCopies(),
+        // withGdAvifEncoder()).
+        $app->instance(AvifEncoding::class, new AvifEncoding(available: false));
 
         return $app;
     }

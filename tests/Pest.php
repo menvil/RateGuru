@@ -50,6 +50,7 @@ use App\Enums\MediaStatus;
 use App\Enums\MediaTool;
 use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
+use App\Enums\MediaVisibility;
 use App\Enums\PostStatus;
 use App\Enums\PushMode;
 use App\Enums\ReportStatus;
@@ -106,6 +107,7 @@ use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\PersonaProfile;
 use App\Models\Post;
+use App\Models\PostRatingTotal;
 use App\Models\ProjectSettings;
 use App\Models\ProjectTranslationSource;
 use App\Models\PushMessage;
@@ -113,6 +115,7 @@ use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\SiteTextSuggestion;
 use App\Models\StudioAction;
@@ -140,17 +143,22 @@ use App\Models\WaitingVote;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameTrafficQuery;
+use App\Services\Media\AvifEncoding;
 use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\ClassificationResult;
 use App\Services\Media\Classification\MediaContentClassifier;
 use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\GeneratedMediaVariant;
 use App\Services\Media\ImageVariantProcessor;
+use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaReferenceChecker;
+use App\Services\Media\MediaStorage;
+use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
 use App\Services\Media\MediaVariantSpecification;
 use App\Services\Media\NormalizedImage;
+use App\Services\Media\StoredMedia;
 use App\Services\Media\VideoProbeResult;
 use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsPeriod;
@@ -1362,8 +1370,9 @@ function variantSpec(
     MediaResizeMode $mode = MediaResizeMode::Contain,
     int $quality = 82,
     ?string $outputMimeType = null,
+    ?MediaVariantName $alternativeOf = null,
 ): MediaVariantSpecification {
-    return new MediaVariantSpecification($name, $maxWidth, $maxHeight, $mode, $quality, $outputMimeType);
+    return new MediaVariantSpecification($name, $maxWidth, $maxHeight, $mode, $quality, $outputMimeType, $alternativeOf);
 }
 
 /**
@@ -1383,7 +1392,11 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
     /** @var list<string> */
     public array $invoked = [];
 
-    public function __construct(private ?MediaVariantName $failOnceFor = null) {}
+    /**
+     * @param  list<MediaVariantName>  $heavierThanWebp  AVIF copies made larger than the WebP they copy; every
+     *                                                   other copy comes out smaller
+     */
+    public function __construct(private ?MediaVariantName $failOnceFor = null, private array $heavierThanWebp = []) {}
 
     public function generate(string $masterBytes, string $mimeType, MediaVariantSpecification $specification): GeneratedMediaVariant
     {
@@ -1396,7 +1409,11 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
         }
 
         $outputMimeType = $specification->outputMimeType ?? $mimeType;
-        $bytes = "{$specification->name->value}-bytes";
+        // "<name>-bytes" of a copy is longer than its WebP's, so a copy is
+        // smaller only as "avif".
+        $bytes = $outputMimeType === 'image/avif' && ! in_array($specification->name, $this->heavierThanWebp, true)
+            ? 'avif'
+            : "{$specification->name->value}-bytes";
 
         return new GeneratedMediaVariant(
             bytes: $bytes,
@@ -1405,6 +1422,7 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
                 'image/jpeg' => 'jpg',
                 'image/png' => 'png',
                 'image/webp' => 'webp',
+                'image/avif' => 'avif',
             },
             byteSize: strlen($bytes),
             width: $specification->maxWidth,
@@ -1419,13 +1437,80 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
  * Bind it before resolving MediaVariantGenerator (or running the job or
  * command): the writer takes the processor in its constructor.
  */
-function bindRecordingImageVariantProcessor(?MediaVariantName $failOnceFor = null): RecordingImageVariantProcessor
+function bindRecordingImageVariantProcessor(?MediaVariantName $failOnceFor = null, MediaVariantName ...$heavierThanWebp): RecordingImageVariantProcessor
 {
-    $processor = new RecordingImageVariantProcessor($failOnceFor);
+    $processor = new RecordingImageVariantProcessor($failOnceFor, array_values($heavierThanWebp));
 
     app()->instance(ImageVariantProcessor::class, $processor);
 
     return $processor;
+}
+
+/**
+ * Turns the AVIF copies on, which tests otherwise make none of (TestCase),
+ * whatever this PHP's GD can write: for a test whose processor encodes
+ * nothing (RecordingImageVariantProcessor), or that only reads variant rows.
+ * Bind it before resolving the registry, the generator or a command.
+ */
+function withAvifCopies(): void
+{
+    app()->instance(AvifEncoding::class, new AvifEncoding(available: true));
+}
+
+/**
+ * Turns the AVIF copies on for a test that encodes them with GD itself, and
+ * skips the test where this PHP's GD cannot write AVIF — CI's build may not.
+ */
+function withGdAvifEncoder(): void
+{
+    if (! withAvifCopiesWhereGdCan()) {
+        test()->markTestSkipped('This PHP\'s GD cannot write AVIF (no imageavif(), or gd_info() reports no AVIF Support): the AVIF copies are never made here.');
+    }
+}
+
+/**
+ * Turns the AVIF copies on where this PHP's GD can write them, and says
+ * whether it did: for a test that should hold either way — a page's layout,
+ * drawn in a <picture> or as the <img> alone.
+ */
+function withAvifCopiesWhereGdCan(): bool
+{
+    if (! (new AvifEncoding)->available()) {
+        return false;
+    }
+
+    withAvifCopies();
+
+    return true;
+}
+
+/**
+ * A Ready post asset on the faked public disk, for the media:generate-variants
+ * and media:backfill-variants tests. The master is a placeholder by default:
+ * the tests that generate post variants bind RecordingImageVariantProcessor,
+ * since they check which assets and variants a command picks, not the
+ * pixels, and that double never reads the master. Pass real image bytes for
+ * a test that runs the GD processor.
+ */
+function createReadyPostAsset(int $width = 2400, int $height = 1600, string $path = 'posts/2026/08/master.jpg', string $masterBytes = 'master-bytes'): MediaAsset
+{
+    $asset = MediaAsset::factory()->postImage()->dimensions($width, $height)->create(['path' => $path]);
+    Storage::disk($asset->disk)->put($asset->path, $masterBytes);
+
+    return $asset;
+}
+
+/** A post asset with the variants every upload had before the 960 and the AVIF copies, their files on disk. */
+function postAssetWithEarlierVariants(string $path = 'posts/2026/08/earlier.jpg'): MediaAsset
+{
+    $asset = createReadyPostAsset(path: $path);
+
+    foreach ([MediaVariantName::PostFeed640, MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920, MediaVariantName::OpenGraph] as $name) {
+        $variant = MediaVariant::factory()->named($name)->create(['media_asset_id' => $asset->id]);
+        Storage::disk($variant->disk)->put($variant->path, 'variant');
+    }
+
+    return $asset;
 }
 
 /**
@@ -15783,6 +15868,39 @@ function votableRatingQuestion(int $options = 2): array
     return [$group, RatingOption::factory()->count($options)->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
 }
 
+/**
+ * Every post's answers as the cards read them (post_rating_totals),
+ * "post id:question id:option id" => answers, in key order: what
+ * countedRatingVotes() gives while the totals are exact.
+ *
+ * @return array<string, int>
+ */
+function storedRatingTotals(): array
+{
+    $totals = PostRatingTotal::query()->get()
+        ->mapWithKeys(fn (PostRatingTotal $total): array => ["{$total->post_id}:{$total->rating_group_id}:{$total->rating_option_id}" => $total->votes])
+        ->all();
+    ksort($totals);
+
+    return $totals;
+}
+
+/**
+ * Every post's answers counted from the votes themselves, keyed and ordered
+ * as storedRatingTotals().
+ *
+ * @return array<string, int>
+ */
+function countedRatingVotes(): array
+{
+    $counted = RatingVote::query()->get()
+        ->countBy(fn (RatingVote $vote): string => "{$vote->post_id}:{$vote->rating_group_id}:{$vote->rating_option_id}")
+        ->all();
+    ksort($counted);
+
+    return $counted;
+}
+
 // =============================================================================
 // Content Studio comments for a published post
 // =============================================================================
@@ -17423,4 +17541,77 @@ function liveChallenge(array $more = []): EngagementChallenge
         'prizes' => 0,
         ...$more,
     ]);
+}
+
+/**
+ * Delegates every call to a real MediaStorage except deleteIfExists(), which
+ * throws for one specific path — shared by the media tests that simulate "this exact file's
+ * delete failed for a real storage reason" (variant vs master) without
+ * mocking the whole interface per scenario.
+ */
+final class SelectiveDeleteFailureStorage implements MediaStorage
+{
+    public function __construct(
+        private readonly MediaStorage $real,
+        private readonly string $failingPath,
+    ) {}
+
+    public function storeNormalized(NormalizedImage $image, MediaStoreRequest $request, ?string $originalFilename): StoredMedia
+    {
+        return $this->real->storeNormalized($image, $request, $originalFilename);
+    }
+
+    public function putContents(MediaLocation $location, string $contents, MediaVisibility $visibility): void
+    {
+        $this->real->putContents($location, $contents, $visibility);
+    }
+
+    public function putFile(MediaLocation $location, string $localPath, MediaVisibility $visibility): void
+    {
+        $this->real->putFile($location, $localPath, $visibility);
+    }
+
+    public function copyToFile(MediaLocation $location, string $localPath): void
+    {
+        $this->real->copyToFile($location, $localPath);
+    }
+
+    public function exists(MediaLocation $location): bool
+    {
+        return $this->real->exists($location);
+    }
+
+    public function size(MediaLocation $location): int
+    {
+        return $this->real->size($location);
+    }
+
+    public function readStream(MediaLocation $location)
+    {
+        return $this->real->readStream($location);
+    }
+
+    public function delete(MediaLocation $location): void
+    {
+        $this->real->delete($location);
+    }
+
+    public function deleteIfExists(MediaLocation $location): void
+    {
+        if ($location->path === $this->failingPath) {
+            throw new RuntimeException('Simulated storage failure.');
+        }
+
+        $this->real->deleteIfExists($location);
+    }
+
+    public function allFiles(string $disk, string $directory): array
+    {
+        return $this->real->allFiles($disk, $directory);
+    }
+
+    public function lastModified(MediaLocation $location): int
+    {
+        return $this->real->lastModified($location);
+    }
 }

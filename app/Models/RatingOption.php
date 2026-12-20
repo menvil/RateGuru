@@ -54,6 +54,16 @@ class RatingOption extends Model
         return $this->hasMany(RatingVote::class);
     }
 
+    /**
+     * The option's answers counted on each post (post_rating_totals): what the cards read in place of its votes.
+     *
+     * @return HasMany<PostRatingTotal, $this>
+     */
+    public function totals(): HasMany
+    {
+        return $this->hasMany(PostRatingTotal::class, 'rating_option_id');
+    }
+
     /** @return HasMany<PostAuthorAnswer, $this> */
     public function authorAnswers(): HasMany
     {
