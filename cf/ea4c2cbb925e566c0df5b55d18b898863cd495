@@ -1,0 +1,24 @@
+app/Support/Media/PostImagePresenter.php
+  s_4b9dc6ab6b25d3::t_765ca0f5f79e3a 62-69
+docs/architecture/media.md
+  s_4b9dc6ab6b25d3::t_74120d0c795118 894-896,903-905
+  s_4b9dc6ab6b25d3::t_9599bf725c2463 887-888,890-893,900-902
+app/Support/Media/AvatarUrlResolver.php
+  s_4b9dc6ab6b25d3::t_74120d0c795118 42-46
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "cfea4c2cbb925e566c0df5b55d18b898863cd495",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
