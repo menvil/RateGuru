@@ -283,12 +283,13 @@ it('draws a card\'s arrows and questions as they are now, for a vote on its post
         ->assertReturned(fn (string $html): bool => ! str_contains($html, 'rating-voting-type-'));
 });
 
-it('keeps nothing of any card, draws nothing of itself on a call, and lets no call wait for another', function () {
+it('keeps nothing of any card, draws nothing of itself on a call, and queues only the calls that cast', function () {
     $post = Post::factory()->published()->create();
     $voting = Livewire::actingAs(User::factory()->create())->test(CardVoting::class);
 
     expect($voting->snapshot['data'])->toBe([])
-        ->and($voting->snapshot['memo']['async'] ?? [])->toEqualCanonicalizing(['vote', 'answer', 'arrows', 'question']);
+        // A guest's first votes one after another, the second carrying the visitor cookie the first gave; a redraw beside them.
+        ->and($voting->snapshot['memo']['async'] ?? [])->toEqualCanonicalizing(['arrows', 'question']);
 
     $voting->call('vote', $post->id, VoteType::Up->value);
 

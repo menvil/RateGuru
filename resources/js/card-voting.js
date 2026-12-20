@@ -7,8 +7,9 @@
 // A card hears a vote on its post elsewhere — the open panel, or the same post's other card — by the events named
 // for the post (`post-voted.{post}`, `rating-voted.{post}.{question}`), and asks for that part as it is now.
 //
-// The list's voting answers each call in a request of its own, side by side, so replies can come back in another
-// order than they were asked: each part numbers its calls, and a reply older than one already drawn is dropped.
+// The list's voting answers a redraw in a request of its own, beside the votes, which queue one after another, so
+// replies can come back in another order than they were asked: each part numbers its calls, and a reply older than
+// one already drawn is dropped.
 // While a vote is on its way, its own event comes back from the list's voting before its reply; any other event for
 // that part — the panel's vote at the same moment — may have been saved after the reply was read, so the part is
 // asked for again once the reply is in.

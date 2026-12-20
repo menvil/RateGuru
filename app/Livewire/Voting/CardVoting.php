@@ -24,15 +24,17 @@ use Livewire\Component;
  * (CastsPostVotes, AnswersRatingQuestions), and the post's other copies — the open panel — hear them by the same
  * events.
  *
- * Its calls run side by side (Async): a vote on one card never waits for one on another, as it did not while each
- * card had its own component.
+ * Its votes and answers queue on it, one request after another, as Livewire sends a component's calls: a guest's
+ * first vote gives the browser its visitor cookie, the owner its waiting votes are kept under
+ * (docs/architecture/guest-votes.md), and the next carries it. Two first votes sent side by side would each be given
+ * an owner of its own, and one of them lost to the browser. Drawing a part anew casts nothing, and runs beside them
+ * (Async).
  */
 final class CardVoting extends Component
 {
     use AnswersRatingQuestions, CastsPostVotes, CreditsGameSiteActivity, OpensAuthModal;
 
     /** A card's vote on its post: its arrows drawn anew, as the vote left them. */
-    #[Async]
     #[Renderless]
     public function vote(int $postId, string $type): string
     {
@@ -48,7 +50,6 @@ final class CardVoting extends Component
     }
 
     /** A card's answer to one of its post's questions: the question drawn anew, with what came of the answer. */
-    #[Async]
     #[Renderless]
     public function answer(int $postId, string $groupKey, int $optionId): string
     {

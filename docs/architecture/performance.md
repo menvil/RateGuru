@@ -121,9 +121,13 @@ started in the browser on its own.
   buttons do (`CastsPostVotes`, `AnswersRatingQuestions`, around
   `VotePostAction` and `VoteRatingOptionAction`, the votes that wait for an
   account included), and answers with the card's part drawn anew. Its calls
-  draw nothing of the component and run side by side (`Renderless`, `Async`),
-  so a vote on one card never waits for one on another. A vote is one
-  request, carrying its post alone.
+  draw nothing of the component (`Renderless`). Votes and answers queue on it,
+  one request after another: a guest's first vote gives the browser the
+  visitor cookie its waiting votes are kept under, and the next must carry
+  it, or two first votes sent at once would each be given an owner of its
+  own. A second card's vote waits for the first's reply, its buttons disabled
+  meanwhile; redrawing a part casts nothing and runs beside them (`Async`).
+  A vote is one request, carrying its post alone.
 - **The card keeps the rest** (`card-voting.js`, part of the card's `x-data`):
   while a vote or an answer is on its way, its buttons are disabled; the part
   drawn anew is morphed into place, so the button pressed keeps the focus. The
@@ -141,8 +145,8 @@ started in the browser on its own.
   vote heard meanwhile — the panel's at the same moment — may have been saved
   after that answer was read, so the card asks for the part again once the
   answer is in.
-- **Replies in any order.** Each call is a request of its own, so its reply
-  can come back after a later one's: a card numbers its calls for each part
+- **Replies in any order.** A redraw is a request of its own, so its reply
+  can come back after a vote's sent later: a card numbers its calls for each part
   (its arrows, each question) and drops a reply older than one already drawn.
 
 On a feed of 12 posts with 2 questions this took a member's Livewire
