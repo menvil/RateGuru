@@ -74,15 +74,10 @@ snapshot carries it (`LanguagePrefix::MEMO`, `App\Livewire\Hooks\SupportLanguage
 so an update cannot be moved to another language's edition; a language that has lost its edition since is served
 plain.
 
-What is made for someone else names the plain address, whichever edition the page asking is drawn in
-(`LanguagePrefix::plain()`):
-
-- a page's canonical link and `og:url` (`App\Support\Seo\Canonical`, `PostUrl::canonical()`, a game's link and its
-  result's) — one canonical link on every page, as before;
-- every share: the post's share panel and providers, a game's result;
-- the sitemap and robots.txt (`SiteUrl`);
-- a mail or in-app notification (`App\Support\Notifications\ChannelWithPlainLinks` wraps the `mail` and `database`
-  channels).
+What is shared names the plain address, whichever edition the page asking is drawn in (`LanguagePrefix::plain()`):
+`og:url` (`Canonical::plainUrl()`, `PostUrl::shareable()`), the post's share panel and providers, a game's link and
+its result's. Whoever opens a share reads the site in their own language. What search engines are told is below
+(*Search*); what a mail or a push leads to, under *Mail and push*.
 
 ## Which addresses take a prefix
 
@@ -128,11 +123,75 @@ address instead. Laravel takes those letters off without looking where the segme
 no prefix and whose path begins with the edition's code (`/dev/…` at `/de/`, `/visit/…` at `/vi/`) is generated
 absolute.
 
+## Search
+
+An edition goes to search engines only when its language is fully translated (`App\Support\Seo\SearchableEditions`),
+as the admin's translation screens measure it:
+
+- the application's catalogs complete, as the Languages page holds them (`TranslationCatalogInspector`);
+- every text of the project's content translated (`ProjectTranslationCompleteness`), and none made from English it no
+  longer has — Translation Center's Needs update (`OutdatedProjectTranslationsQuery`);
+- every site text there, and none checked once and left as it was while its English moved on (`SiteTextReviewStatus`:
+  the English changed since the check, the language's text did not). A line never checked passes.
+
+Reading that takes the whole project's content and every catalog, so it is worked out at most every ten minutes and
+kept in the cache, by the languages offered — a language offered or withdrawn is read at once. For an hour after that
+a page reads the last result, and the next is worked out after that page's response (`Cache::flexible()`). A page asks
+the cache once; nothing is read while the switch is off.
+
+An edition that does not pass is still served, but its pages answer `X-Robots-Tag: noindex, follow`
+(`Indexing::atEditionOutOfSearch()`), name the plain address as canonical, and appear in no sitemap and no hreflang.
+
+| Page | Canonical on an edition offered | hreflang |
+|---|---|---|
+| the feed, a static page, a profile, a leaderboard or medal — every page whose canonical the layout writes | its own address: `/de/`, `/de/about`, `/de/u/anna` | the plain address as `en` and as `x-default`, and the page in each edition offered — on the plain page and on each offered edition's alike |
+| a post | the edition of the post's own language (`posts.language`) while that edition is offered, the plain address otherwise — on every edition it is read at | none |
+| a game, a game's result | the plain address | none |
+
+The editions name themselves because they will grow posts and comments of their own. A post has no alternates: it is
+the same text in every edition, so its one canonical — its language's edition — stands for all of them, and
+alternates would name copies of one page as translations of it. A game keeps its plain canonical: whether a version is
+wholly written in a language would have to be read from its frozen snapshot, which is more than a canonical is worth
+now. A page left out of the index — a private page, the feed with a choice in it, a profile below the bar — names no
+alternates.
+
+The sitemap lists, for each edition offered, files of its own: `pages-de` (its home page and static pages) and
+`profiles-de-1` on, a file's worth at a time as the plain ones are. A post is listed once, at its canonical address;
+a game at its plain one. Per-language files rather than alternates inside the existing ones: every address of an
+edition would need an entry of its own either way, and files of their own keep each file's size, its lock and its
+hour as they are. The editions offered are part of a file's cache key, so an edition that stops being offered leaves
+the sitemap at once.
+
+## The edition's feed
+
+An edition's feed ranks as the "own language first while fresh" feed does (`docs/architecture/language-ranking.md`),
+with the edition's language in place of the viewer's: fresh posts in German first at `/de/`, then fresh English ones,
+then the rest — whoever reads it, in whatever interface language, and whether or not ranking by language is on for the
+site, since that is what makes the feed the edition's. The plain feed keeps the ranking it had. With few posts in the
+edition's language, the edition's feed reads much like the plain one.
+
+## Mail and push
+
+A mail or an in-app notification leads into the edition of its recipient's own language
+(`App\Support\Notifications\ChannelInRecipientsEdition` wraps the `mail` and `database` channels): a member whose
+language has an edition gets `/de/…` links, whichever edition the person whose action sent it was reading. English, a
+language without an edition, a recipient with no language and the switch off give the plain addresses. The signed
+confirmation link a mail carries is plain, as its route never takes a prefix.
+
+A push opens into the edition of the language it was written in: its open is the plain signed address it always was
+(`/push/open/{delivery}`), and the page it leads on to is put in the edition at the moment it is opened, so the switch
+and the editions of then decide. A rematch push leads on into the edition of the language its game was played in.
+
+## Analytics
+
+A visit's landing path — an arrival's, a paid click's — is the path the request came in at, its edition's prefix in
+front (`ReadLanguagePrefix::pathAsItCameIn()`), so a journey shows `/de/posts/12` for a visitor of the German edition.
+The reports group by the landing's route (`landing_key`), which an edition's page shares with its plain one, so they
+count both together, as before. Where a path is matched to a page — the place a sign-up was made (`SignupPlace`), the
+admin's check of a paid link (`CaptureTrafficArrival::takesPaidClickAt()`) — an edition's address is its plain page's
+at a prefix.
+
 ## Not built yet
 
-Canonical and hreflang links per edition, a sitemap per language, an edition's own feed ranking, and mail and push
-links that lead into an edition. Until then every one of them names the plain address.
-
-Nor can analytics tell editions apart yet: a visit's landing path is recorded without its prefix
-(`CaptureTrafficArrival`), and a sign-up from an edition's page counts as made elsewhere (`SignupPlace` finds no page at
-a prefixed path).
+A game's canonical per language, a thread's comments in the edition's language first, and a report that splits a
+landing by edition. The edition's own posts and comments are still to come.
