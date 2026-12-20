@@ -5,6 +5,7 @@ namespace Database\Seeders;
 use App\Actions\Counters\RecalculateCommentCountersAction;
 use App\Actions\Counters\RecalculatePostCountersAction;
 use App\Actions\Ranking\RecalculatePostScoreAction;
+use App\Actions\Rating\RefreshPostRatingTotalsAction;
 use App\Enums\CommentStatus;
 use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
@@ -666,6 +667,10 @@ class DemoFillSeeder extends Seeder
         foreach (array_chunk($ratingVotes, 500) as $chunk) {
             DB::table('rating_votes')->upsert($chunk, ['post_id', 'user_id', 'rating_group_id'], ['rating_option_id', 'updated_at']);
         }
+
+        // The stored totals the cards read, counted from the votes just written — and without those the cleanup
+        // before removed.
+        app(RefreshPostRatingTotalsAction::class)->forPosts($posts->modelKeys());
     }
 
     // -------------------------------------------------------------------------

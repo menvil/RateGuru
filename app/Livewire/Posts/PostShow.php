@@ -2,6 +2,7 @@
 
 namespace App\Livewire\Posts;
 
+use App\Enums\PostStatus;
 use App\Livewire\Concerns\CountsPostViews;
 use App\Models\Post;
 use App\Queries\Posts\PublishedPostDetailsQuery;
@@ -13,7 +14,6 @@ use App\Support\Traffic\Capture\TrafficArrival;
 use App\Support\View\AppLayoutData;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\On;
 use Livewire\Component;
 
 /** @property-read Post $post */
@@ -46,6 +46,10 @@ final class PostShow extends Component
 
     public function mount(Post $post): void
     {
+        // Deleted by its author after it was public: gone for good as far as anyone but its author knows, which search
+        // engines are told. One that was never public stays not found (docs/architecture/seo.md, "Indexing").
+        abort_if($post->trashed(), $post->deleted_from_status === PostStatus::Published ? 410 : 404);
+
         $this->postId = $post->id;
         $this->askVote = request()->query('vote') === '1';
         $ask = request()->query('ask');
@@ -63,14 +67,6 @@ final class PostShow extends Component
     public function getPostProperty(): Post
     {
         return $this->publishedPostDetails->findOrFail($this->postId);
-    }
-
-    #[On('post-voted')]
-    public function refreshAfterVote(): void
-    {
-        // Triggers a re-render so the score summary panel reflects fresh counters.
-        // Rating vote results update in place via the nested rating-voting
-        // components, so no page re-render is needed for them.
     }
 
     public function deletePost(FeedPostDeletionService $feedPostDeletionService): void
@@ -115,6 +111,7 @@ final class PostShow extends Component
             'ogLocale' => $openGraph->locale(),
             'ogSiteName' => $openGraph->siteName(),
             'ogTitle' => $openGraph->title($post),
+            'searchDescription' => $openGraph->searchDescription($post),
             'pageTitle' => $openGraph->title($post).' · '.$openGraph->siteName(),
             'post' => $post,
             'activeRatingGroups' => $configuration->activeGroups(),

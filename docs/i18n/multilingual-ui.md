@@ -44,14 +44,15 @@ For public requests the first **enabled** locale among:
 1. Authenticated user locale preference (`users.locale`)
 2. Session locale (`locale` key)
 3. Cookie locale (`locale` cookie)
-4. Browser `Accept-Language`, in quality order; a regional tag (`ru-RU`) matches the installed language (`ru`), `no` matches `nb`, and the withdrawn codes older Android browsers still send match the languages they stood for (`iw` Hebrew, `in` Indonesian) — unless it names another script or variant of an installed language (`zh-TW`, `zh-Hant`, `sr-Latn`, `cnr-Cyrl`, `pt-PT`), which reaches nothing and leaves the browser's next language to be tried; `LanguageRules` holds these rules
-5. English, the default — only when nothing above matches
+4. At a language edition's address (`/de/…`), the edition's language — a visitor with no saved choice reads an edition entirely in it (`docs/architecture/language-editions.md`)
+5. Browser `Accept-Language`, in quality order; a regional tag (`ru-RU`) matches the installed language (`ru`), `no` matches `nb`, and the withdrawn codes older Android browsers still send match the languages they stood for (`iw` Hebrew, `in` Indonesian) — unless it names another script or variant of an installed language (`zh-TW`, `zh-Hant`, `sr-Latn`, `cnr-Cyrl`, `pt-PT`), which reaches nothing and leaves the browser's next language to be tried; `LanguageRules` holds these rules
+6. English, the default — only when nothing above matches
 
 A stored preference for a disabled locale is skipped, not deleted — the search goes on to the next source — and applies again once the locale is re-enabled. The browser's language is used for the current request only; nothing is written from it.
 
 The admin panel is always English (`SetAdminLocale`) and is not part of this order.
 
-No locale URL prefix (`/en/`, `/ru/`) is used in Phase 46. That is reserved for a future SEO/hreflang phase.
+A language edition's address (`/de/…`) is the German edition of the site, not a way to choose the interface language: entering through one saves nothing, and nobody is redirected by their language. Editions are off until Project settings switches them on; English has none, and `/en/…` leads to the plain address (`docs/architecture/language-editions.md`).
 
 ## LocaleManager
 
@@ -73,7 +74,7 @@ No locale URL prefix (`/en/`, `/ru/`) is used in Phase 46. That is reserved for 
 
 ## Language switcher
 
-`<x-locale-switcher />` is a Blade component included in the header for both guests and authenticated users. It lists the enabled locales with their flag and native name and posts to `POST /locale` (`locale.change` route), which accepts only an enabled locale and stores it in the session, in a year-long encrypted `locale` cookie (path `/`, SameSite Lax, HTTP-only) and, for a signed-in user, on the account.
+`<x-locale-switcher />` is a Blade component included in the header for both guests and authenticated users. It lists the enabled locales with their flag and native name and posts to `POST /locale` (`locale.change` route), which accepts only an enabled locale and stores it in the session, in a year-long encrypted `locale` cookie (path `/`, SameSite Lax, HTTP-only) and, for a signed-in user, on the account. Chosen on a language edition's page (`/de/x`), it then leads to the same page in the chosen language's edition (`/fr/x`, or `/x` for English); chosen at a plain address, back to it.
 
 ## User locale preference
 

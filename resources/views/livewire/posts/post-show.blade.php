@@ -1,8 +1,14 @@
 @inject('postImagePresenter', \App\Support\Media\PostImagePresenter::class)
 @section('title', $pageTitle)
+{{-- Its own canonical address and share card below, so the layout writes none. --}}
+@section('own-share-meta', '1')
 
 @push('meta')
     <link rel="canonical" href="{{ canonical_post_url($post) }}">
+    {{-- Search engines keep a post out of SafeSearch unless it is known to be safe: nudity, or not rated yet. --}}
+    @if ($post->content_rating !== \App\Enums\ContentRating::Sfw)
+        <meta name="rating" content="adult">
+    @endif
     <meta property="og:type" content="article">
     <meta property="og:title" content="{{ $ogTitle }}">
     <meta property="og:site_name" content="{{ $ogSiteName }}">
@@ -23,7 +29,7 @@
         <meta property="og:image:height" content="{{ $ogImage->height }}">
     @endif
     <meta property="og:image:alt" content="{{ $ogImage->alt }}">
-    <meta name="description" content="{{ $ogDescription }}">
+    <meta name="description" content="{{ $searchDescription }}">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{{ $ogTitle }}">
     <meta name="twitter:description" content="{{ $ogDescription }}">
@@ -50,16 +56,17 @@
     }"
     class="mx-auto w-full max-w-[820px] min-w-0 overflow-hidden"
 >
-    <main class="min-w-0" data-testid="post-show-page">
+    {{-- Inside the layout's own <main>: one a page. --}}
+    <div class="min-w-0" data-testid="post-show-page">
         <article class="rounded-rgCard border border-rg-border bg-rg-card p-5">
             <section class="flex min-w-0 items-start justify-between gap-3" data-testid="post-show-meta">
                 <div class="flex min-w-0 items-start gap-3">
                     @if($post->user?->public_username)
                         <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate class="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">
-                            <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :name="$post->user->resolved_display_name" size="lg" />
+                            <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user->resolved_display_name" size="lg" />
                         </a>
                     @else
-                        <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
+                        <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
                     @endif
 
                     <div class="min-w-0">
@@ -113,6 +120,7 @@
                     :post="$post"
                     :src="$standaloneImage?->src"
                     :srcset="$standaloneImage?->srcset"
+                    :avif-srcset="$standaloneImage?->avifSrcset"
                     :sizes="$standaloneImage?->sizes"
                     :width="$standaloneImage?->width"
                     :height="$standaloneImage?->height"
@@ -153,6 +161,7 @@
                     <div data-testid="post-show-voting" @class(['rg-post-ask' => $askVote]) @if ($askVote && $askGroups === []) x-init="$el.scrollIntoView({ block: 'center' })" @endif>
                         <livewire:posts.post-voting
                             :post-id="$post->id"
+                            :post="$post"
                             variant="pill"
                             :key="'post-show-voting-'.$post->id"
                         />
@@ -183,6 +192,7 @@
                     <div class="relative" wire:click.stop wire:keydown.stop x-on:keydown.escape="menuOpen = false">
                         <button
                             type="button"
+                            data-menu-toggle
                             x-on:click="menuOpen = ! menuOpen"
                             class="cursor-pointer rounded-rgSm p-1 text-rg-muted transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                             aria-label="{{ __('ui.a11y.post_actions') }}"
@@ -199,12 +209,7 @@
                         >
                             @if($canReportPost)
                                 <div>
-                                    <livewire:reports.report-modal
-                                        reportable-type="post"
-                                        :reportable-id="$post->id"
-                                        variant="menu"
-                                        :key="'post-show-report-'.$post->id"
-                                    />
+                                    <x-reports.report-button type="post" :id="$post->id" closes="menuOpen" />
                                 </div>
                             @endif
 
@@ -255,6 +260,7 @@
                         :post="$post"
                         :src="$fullscreenImage?->src"
                         :srcset="$fullscreenImage?->srcset"
+                        :avif-srcset="$fullscreenImage?->avifSrcset"
                         :sizes="$fullscreenImage?->sizes"
                         :width="$fullscreenImage?->width"
                         :height="$fullscreenImage?->height"
@@ -302,5 +308,5 @@
                 />
             </section>
         @endif
-    </main>
+    </div>
 </div>

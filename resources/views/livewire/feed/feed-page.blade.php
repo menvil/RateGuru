@@ -68,6 +68,9 @@
          detail column is drawn, on a desktop. See FeedPage::selectPost(). --}}
     x-on:select-post.window="if (@js($overlayMode) || window.innerWidth >= 1024) $wire.selectPost($event.detail.postId, $event.detail.focus ?? null)"
 >
+    {{-- The page's one heading, for those who move by headings: the site's feed, which its cards' titles come under. --}}
+    <h1 class="sr-only" data-testid="feed-heading">{{ $feedSettings->siteName() }}</h1>
+
     <div
         class="{{ $splitMode
             ? 'rg-feed-split-grid min-w-0 gap-5'
@@ -116,6 +119,7 @@
                                     <x-ui.avatar
                                         :src="$matchedUser->resolved_avatar_url"
                                         :srcset="$matchedUser->resolved_avatar_srcset"
+                                        :avif-srcset="$matchedUser->resolved_avatar_avif_srcset"
                                         :name="$matchedUser->resolved_display_name"
                                         color="purple"
                                     />

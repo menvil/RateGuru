@@ -22,10 +22,10 @@
             <section class="flex min-w-0 items-start gap-3" data-testid="post-drawer-meta">
                 @if($post->user?->public_username)
                     <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate class="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">
-                        <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :name="$post->user->resolved_display_name" size="lg" />
+                        <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user->resolved_display_name" size="lg" />
                     </a>
                 @else
-                    <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
+                    <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
                 @endif
 
                 <div class="min-w-0">
@@ -86,6 +86,7 @@
                         :post="$post"
                         :src="$drawerImage?->src"
                         :srcset="$drawerImage?->srcset"
+                        :avif-srcset="$drawerImage?->avifSrcset"
                         :sizes="$drawerImage?->sizes"
                         :width="$drawerImage?->width"
                         :height="$drawerImage?->height"
@@ -111,6 +112,7 @@
                     <div data-testid="post-drawer-voting" wire:click.stop>
                         <livewire:posts.post-voting
                             :post-id="$post->id"
+                            :post="$post"
                             variant="pill"
                             :key="'post-detail-vote-pill-'.$post->id"
                         />
@@ -142,6 +144,7 @@
                 <div class="relative" wire:click.stop>
                     <button
                         type="button"
+                        data-menu-toggle
                         x-on:click="menuOpen = ! menuOpen; if (menuOpen) $dispatch('dropdown-opened', menuId)"
                         class="cursor-pointer rounded-rgSm p-1 text-rg-muted transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                         aria-label="{{ __('ui.a11y.post_actions') }}"
@@ -158,12 +161,7 @@
                     >
                         @if($canReportPost)
                             <div>
-                                <livewire:reports.report-modal
-                                    reportable-type="post"
-                                    :reportable-id="$post->id"
-                                    variant="menu"
-                                    :key="'post-drawer-menu-report-'.$post->id"
-                                />
+                                <x-reports.report-button type="post" :id="$post->id" closes="menuOpen" />
                             </div>
                         @endif
 
@@ -208,6 +206,7 @@
                         :post="$post"
                         :src="$fullscreenImage?->src"
                         :srcset="$fullscreenImage?->srcset"
+                        :avif-srcset="$fullscreenImage?->avifSrcset"
                         :sizes="$fullscreenImage?->sizes"
                         :width="$fullscreenImage?->width"
                         :height="$fullscreenImage?->height"

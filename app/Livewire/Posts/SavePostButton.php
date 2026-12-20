@@ -75,7 +75,9 @@ final class SavePostButton extends Component
             $this->saved ? $unsave->handle($user, $post) : $save->handle($user, $post);
             $this->saved = ! $this->saved;
             $this->message = null;
-            $this->dispatch('saved-post-changed', postId: $this->postId, saved: $this->saved);
+            // Named for the post: only its own other buttons (the card's, the open panel's) hear it, not every
+            // save button on the page.
+            $this->dispatch('saved-post-changed.'.$this->postId, postId: $this->postId, saved: $this->saved);
         } catch (SavedPostsDisabledException) {
             $this->message = __('saved_posts.feature_disabled');
         } catch (CannotSavePostException) {
@@ -84,7 +86,7 @@ final class SavePostButton extends Component
     }
 
     /** Another button for the same post — the card and the open drawer — saved or unsaved it. */
-    #[On('saved-post-changed')]
+    #[On('saved-post-changed.{postId}')]
     public function syncSavedState(int $postId, bool $saved): void
     {
         if ($postId === $this->postId) {

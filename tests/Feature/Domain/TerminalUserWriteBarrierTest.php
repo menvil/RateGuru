@@ -5,7 +5,6 @@ use App\Actions\Auth\UpdatePasswordAction;
 use App\Actions\Auth\VerifyEmailAction;
 use App\Actions\Locale\ChangeLocaleAction;
 use App\Actions\Posts\SavePostAction;
-use App\Actions\Posts\TogglePostSaveAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Actions\Users\UpdateContentModePreferenceAction;
 use App\Actions\Users\UpdateNotificationPreferencesAction;
@@ -198,9 +197,6 @@ it('cannot recreate a PostSave through a stale request after anonymization', fun
     $post = Post::factory()->published()->create();
 
     expect(fn () => app(SavePostAction::class)->handle($stale, $post))
-        ->toThrow(CannotSavePostException::class);
-
-    expect(fn () => app(TogglePostSaveAction::class)->handle($stale, $post))
         ->toThrow(CannotSavePostException::class);
 
     expect(PostSave::query()->where('user_id', $stale->id)->count())->toBe(0);

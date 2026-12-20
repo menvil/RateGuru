@@ -47,7 +47,7 @@ it('delegates to the media variant generator for an existing ready asset', funct
 
     (new GenerateMediaVariantsJob($asset->id))->handle(app(MediaVariantGenerator::class));
 
-    expect($asset->variants()->count())->toBe(4);
+    expect($asset->variants()->count())->toBe(5);
 });
 
 it('logs a structured failure and rethrows when variant generation fails, without swallowing the exception', function () {
@@ -103,7 +103,7 @@ it('does not log an error and generates every variant, including open graph, whe
     (new GenerateMediaVariantsJob($asset->id))->handle(app(MediaVariantGenerator::class));
 
     $names = $asset->variants()->get()->map(fn (MediaVariant $v) => $v->name->value)->sort()->values()->all();
-    expect($names)->toBe(['open_graph', 'post_detail_1920', 'post_feed_1280', 'post_feed_640']);
+    expect($names)->toBe(['open_graph', 'post_detail_1920', 'post_feed_1280', 'post_feed_640', 'post_feed_960']);
 });
 
 it('defaults force to false and leaves an already-generated variant file untouched', function () {

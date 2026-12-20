@@ -7,6 +7,7 @@ use App\Enums\MediaResizeMode;
 use App\Enums\MediaVariantName;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
+use App\Services\Media\AvifEncoding;
 use App\Services\Media\MediaVariantSpecification;
 use App\Services\Media\MediaVariantSpecificationRegistry;
 use Closure;
@@ -50,7 +51,11 @@ class MediaVariantFactory extends Factory
     {
         $specification = self::specification($name);
         $mimeType = $specification->outputMimeType ?? 'image/jpeg';
-        $extension = $mimeType === 'image/webp' ? 'webp' : 'jpg';
+        $extension = match ($mimeType) {
+            'image/webp' => 'webp',
+            'image/avif' => 'avif',
+            default => 'jpg',
+        };
 
         return [
             'name' => $name,
@@ -82,11 +87,15 @@ class MediaVariantFactory extends Factory
         return [max(1, (int) round($width * $scale)), max(1, (int) round($height * $scale))];
     }
 
+    /**
+     * Every variant the registry declares, its AVIF copies too: a test may
+     * hold an AVIF row whatever this PHP's GD can write.
+     */
     private static function specification(MediaVariantName $name): MediaVariantSpecification
     {
-        $registry = app(MediaVariantSpecificationRegistry::class);
+        $registry = new MediaVariantSpecificationRegistry(new AvifEncoding(available: true));
 
-        foreach ([MediaKind::PostImage, MediaKind::Avatar] as $kind) {
+        foreach (MediaKind::cases() as $kind) {
             foreach ($registry->for($kind) as $specification) {
                 if ($specification->name === $name) {
                     return $specification;

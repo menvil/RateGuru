@@ -13,6 +13,9 @@ namespace Tests\Browser\Support;
  */
 class MobileViewports
 {
+    /** 360×740 — the narrowest phones still common (many Android phones) */
+    public const NARROWEST_MOBILE = [360, 740];
+
     /** 375×812 — small mobile baseline (iPhone SE, older iPhones) */
     public const SMALL_MOBILE = [375, 812];
 

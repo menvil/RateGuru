@@ -166,7 +166,13 @@ The reviewed boundaries are:
 - `PushStatsQuery` for Growth → Notifications, Stats: grouped counts of
   subscriptions, of the asking and install windows' steps, of each kind of
   push by how far it got, and of the installed app's opens and people.
-- `RatingVoteCountsQuery` for grouped rating counts.
+- `RatingVoteCountsQuery` for each option's answers on a post counted from
+  the votes: a `COUNT(*)` grouped by post, question and option, inserted into
+  `post_rating_totals` by `RefreshPostRatingTotalsAction` through
+  `insertUsing` in the transaction of the write that changed them, and
+  compared with the stored totals by `ratings:rebuild-totals`
+  ([configurable voting](../rating/configurable-voting.md), "Stored
+  totals"). The cards read the stored totals, never this count.
 - `RetentionQuery` for Analytics → Retention, which follows new accounts in
   weekly cohorts: per source and game, conditional sums of the confirmed
   accounts that signed up between each week's bound boundaries, of those of
@@ -228,6 +234,8 @@ The reviewed boundaries are:
   visitor_key)` over the credited rows, or the size of the union of the
   roaring bitmaps `AnalyticsCellsQuery` builds of a day's credited visits by
   device and first post (`analytics_first_post_cells`, `rb_build_agg(pid)`).
+- `VoteTypeCountsQuery` for a post's or a comment's up and down votes, counted
+  in one grouped pass after a vote sets its stored counters.
 
 Literal LIKE searches use `LikePattern` and an explicit SQL `ESCAPE` clause so
 user-supplied `%` and `_` characters are not interpreted as wildcards.

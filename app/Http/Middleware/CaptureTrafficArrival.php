@@ -42,7 +42,8 @@ use Throwable;
  * and one that turns out to be none (a redirect, an error) takes its cookie
  * back. The administration, a game's preview, share redirects and the health
  * check are never among them, nor a game page opened by a valid test link to
- * one of its versions (VersionTestLink). A post's own page carries its post
+ * one of its versions (VersionTestLink), nor a post its author deleted, whose
+ * page answers Gone: not even a paid click is recorded for it. A post's own page carries its post
  * as well, paid click or not, counted opened when the page's script runs.
  *
  * A page without rg_src that is neither costs nothing: no query, no cookie.
@@ -88,6 +89,19 @@ final class CaptureTrafficArrival
             return false;
         }
 
+        // A post its author deleted answers Gone and records nothing (notice()); an address no post has is not
+        // found before anything is recorded. So the post must be there, and not deleted. The address's post is
+        // checked as an id first: one no post can have — not a number, or past a key's range — is never handed to
+        // the database, which would refuse it outright. Leading zeros are a spelling the live route takes ("007"
+        // finds post 7), so they are allowed; the range is counted on the digits after them.
+        if ($route->getName() === 'posts.show') {
+            $post = $route->parameter('post');
+
+            if (! is_string($post) || preg_match('/^0*[1-9][0-9]{0,17}$/', $post) !== 1 || ! Post::query()->whereKey($post)->exists()) {
+                return false;
+            }
+        }
+
         return self::landsPaidClicks($route->getName());
     }
 
@@ -128,6 +142,13 @@ final class CaptureTrafficArrival
         $key = $request->query('rg_src');
         $route = $request->route()?->getName();
         $route = is_string($route) ? $route : null;
+        $post = $request->route('post');
+
+        // A post its author deleted answers Gone: no paid click lands on it,
+        // and it is no arrival — nothing is written, no token is printed.
+        if ($route === 'posts.show' && $post instanceof Post && $post->trashed()) {
+            return false;
+        }
         $onGame = in_array($route, self::GAME_ROUTES, true);
         $onSite = in_array($route, self::SITE_ROUTES, true);
         // A paid click lands on a page an ad can point at — a game, or one of
