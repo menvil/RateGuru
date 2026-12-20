@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
+use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
 use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
 
 /**
@@ -84,6 +85,20 @@ function sentAsTheServerHandsItOver(string $uri): TestResponse
     $kernel->terminate($request, $response);
 
     return TestResponse::fromBaseResponse($response);
+}
+
+/**
+ * The path a page's Livewire components are updated through, as the page's
+ * script config names it (`@livewireScriptConfig`).
+ */
+function livewireUpdatePathOn(string $html): string
+{
+    preg_match('/window\.livewireScriptConfig = (\{.*?\});<\/script>/s', $html, $config);
+    $uri = json_decode($config[1] ?? '{}', true)['uri'] ?? null;
+
+    expect($uri)->toBeString('the page names no Livewire update address');
+
+    return (string) parse_url($uri, PHP_URL_PATH);
 }
 
 // The switch ----------------------------------------------------------------------------------------------------------
@@ -528,13 +543,13 @@ it('keeps the page\'s edition and language through a Livewire update', function 
 
     $page = $this->withHeaders(noBrowserLanguage())->get("/{$this->edition}/posts/{$post->id}")->assertOk()->getContent();
     preg_match('/wire:snapshot="([^"]+)"[^>]*wire:name="comments.comments-section"/', $page, $snapshot);
-    preg_match('/data-update-uri="([^"]+)"/', $page, $update);
+    $update = livewireUpdatePathOn($page);
     $snapshot = html_entity_decode($snapshot[1]);
 
     expect(json_decode($snapshot, true)['memo'])->toMatchArray(['locale' => $this->edition, LanguagePrefix::MEMO => $this->edition]);
 
     $response = $this->withHeaders(['X-Livewire' => '1', ...noBrowserLanguage()])
-        ->postJson(parse_url($update[1], PHP_URL_PATH), [
+        ->postJson($update, [
             'components' => [['snapshot' => $snapshot, 'updates' => [], 'calls' => [['method' => '$refresh', 'params' => [], 'metadata' => []]]]],
         ])->assertOk();
 
@@ -548,13 +563,13 @@ it('refuses a Livewire update whose edition was swapped for another language\'s'
 
     $page = $this->get("/{$this->edition}/posts/{$post->id}")->assertOk()->getContent();
     preg_match('/wire:snapshot="([^"]+)"[^>]*wire:name="comments.comments-section"/', $page, $snapshot);
-    preg_match('/data-update-uri="([^"]+)"/', $page, $update);
+    $update = livewireUpdatePathOn($page);
     $forged = json_decode(html_entity_decode($snapshot[1]), true);
     $forged['memo'][LanguagePrefix::MEMO] = $this->saved;
 
     $this->withoutExceptionHandling();
 
-    expect(fn () => $this->withHeaders(['X-Livewire' => '1'])->postJson(parse_url($update[1], PHP_URL_PATH), [
+    expect(fn () => $this->withHeaders(['X-Livewire' => '1'])->postJson($update, [
         'components' => [['snapshot' => json_encode($forged), 'updates' => [], 'calls' => [['method' => '$refresh', 'params' => [], 'metadata' => []]]]],
     ]))->toThrow(CorruptComponentPayloadException::class);
 });
@@ -566,11 +581,11 @@ it('serves a Livewire update plain once the page\'s language has no edition any 
 
     $page = $this->get("/{$this->edition}/posts/{$post->id}")->assertOk()->getContent();
     preg_match('/wire:snapshot="([^"]+)"[^>]*wire:name="comments.comments-section"/', $page, $snapshot);
-    preg_match('/data-update-uri="([^"]+)"/', $page, $update);
+    $update = livewireUpdatePathOn($page);
     allowLanguageEditions(false);
 
     $response = $this->withHeaders(['X-Livewire' => '1'])
-        ->postJson(parse_url($update[1], PHP_URL_PATH), [
+        ->postJson($update, [
             'components' => [['snapshot' => html_entity_decode($snapshot[1]), 'updates' => [], 'calls' => [['method' => '$refresh', 'params' => [], 'metadata' => []]]]],
         ])->assertOk();
 
@@ -621,11 +636,13 @@ it('finds no share on its way to a provider at a prefix: what is shared is the p
 
 it('finds no Livewire endpoint at a prefix', function () {
     $page = $this->get("/{$this->edition}/about")->assertOk()->getContent();
-    preg_match('/data-update-uri="([^"]+)"/', $page, $update);
-    preg_match('/<script src="([^"]*livewire[^"]*\.js[^"]*)"/', $page, $script);
+    $update = livewireUpdatePathOn($page);
 
-    $this->withHeaders(['X-Livewire' => '1'])->postJson("/{$this->edition}".parse_url($update[1], PHP_URL_PATH), ['components' => []])->assertNotFound();
-    $this->get("/{$this->edition}".parse_url($script[1], PHP_URL_PATH))->assertNotFound();
+    $this->withHeaders(['X-Livewire' => '1'])->postJson("/{$this->edition}".$update, ['components' => []])->assertNotFound();
+    // Livewire's own script: still a route, though the site's pages bundle the script with their own.
+    $script = '/'.ltrim(app(FrontendAssets::class)->javaScriptRoute->uri(), '/');
+    $this->get($script)->assertOk();
+    $this->get("/{$this->edition}{$script}")->assertNotFound();
 });
 
 it('gives a prefix only to the pages a visitor reads and the forms on them', function () {
