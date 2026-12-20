@@ -139,7 +139,9 @@ final class VoteRatingOptionAction
                 throw CannotVoteForRatingOptionException::becauseOptionIsUnavailable();
             }
 
-            $lockedOption = $group->options()
+            // One of the question's own answers or of one of its regional scales: a vote is the option pressed,
+            // whichever scale it is in (docs/rating/configurable-voting.md, "Regional scales").
+            $lockedOption = $group->allOptions()
                 ->lockForUpdate()
                 ->find($option->id);
 
@@ -148,8 +150,10 @@ final class VoteRatingOptionAction
             }
 
             // Archived counts as inactive whatever its flag says: archiving is
-            // how an option is retired, and it takes no new votes.
-            if (! $lockedOption->is_active || $lockedOption->archived_at !== null) {
+            // how an option is retired, and it takes no new votes. Nor does
+            // an option of a scale turned off, whose buttons nobody sees: the
+            // question's lock, held, is the one turning a scale off takes.
+            if (! $lockedOption->takesVotes()) {
                 throw CannotVoteForRatingOptionException::becauseOptionIsInactive();
             }
 

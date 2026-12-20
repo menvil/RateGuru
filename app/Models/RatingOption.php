@@ -13,6 +13,9 @@ use Illuminate\Support\Carbon;
 
 /**
  * @property Carbon|null $archived_at when Archive took it away from voters; null while it is not archived
+ * @property int|null $rating_scale_id the regional scale it is an answer of; null for the question's own answers
+ * @property float|null $range_from where its stretch of the question's own answers starts (a regional one's only)
+ * @property float|null $range_to where that stretch ends
  */
 class RatingOption extends Model
 {
@@ -32,6 +35,8 @@ class RatingOption extends Model
         return [
             'is_active' => 'boolean',
             'archived_at' => 'datetime',
+            'range_from' => 'float',
+            'range_to' => 'float',
             'label_translations' => 'array',
             'description_translations' => 'array',
         ];
@@ -46,6 +51,34 @@ class RatingOption extends Model
     public function group(): BelongsTo
     {
         return $this->belongsTo(RatingGroup::class, 'rating_group_id');
+    }
+
+    /** @return BelongsTo<RatingScale, $this> */
+    public function scale(): BelongsTo
+    {
+        return $this->belongsTo(RatingScale::class, 'rating_scale_id');
+    }
+
+    /** Whether it is an answer of a regional scale rather than of the question itself. */
+    public function isRegional(): bool
+    {
+        return $this->rating_scale_id !== null;
+    }
+
+    /** Whether it takes new votes: neither switched off nor archived. */
+    public function isCurrent(): bool
+    {
+        return $this->is_active && $this->archived_at === null;
+    }
+
+    /**
+     * Whether a vote for it is taken now: current, and, for a regional one, its scale switched on — a scale
+     * turned off shows nobody its buttons.
+     */
+    public function takesVotes(): bool
+    {
+        return $this->isCurrent()
+            && ($this->rating_scale_id === null || RatingScale::query()->whereKey($this->rating_scale_id)->where('is_active', true)->exists());
     }
 
     /** @return HasMany<RatingVote, $this> */

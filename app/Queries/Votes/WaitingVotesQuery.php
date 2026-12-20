@@ -4,8 +4,11 @@ namespace App\Queries\Votes;
 
 use App\Enums\VoteType;
 use App\Models\Post;
+use App\Models\RatingGroup;
 use App\Models\WaitingVote;
 use App\Queries\Rating\RatingVoteCountsQuery;
+use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\RatingScaleLine;
 use App\Support\Votes\TasteMatch;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -17,7 +20,10 @@ use Illuminate\Database\Eloquent\Collection;
  */
 final class WaitingVotesQuery
 {
-    public function __construct(private readonly RatingVoteCountsQuery $ratingCounts) {}
+    public function __construct(
+        private readonly RatingVoteCountsQuery $ratingCounts,
+        private readonly RatingConfigurationManager $ratingConfiguration,
+    ) {}
 
     /**
      * The owner's waiting votes on these posts.
@@ -102,6 +108,16 @@ final class WaitingVotesQuery
             $answers->pluck('post_id')->unique()->values()->all(),
             $answers->pluck('rating_group_id')->unique()->values()->all(),
         );
+        // The questions in use as the page read them, their scales with them; one switched off since an answer
+        // waited, read with its own.
+        $groups = $this->ratingConfiguration->activeGroups()->keyBy('id');
+        $off = $answers->pluck('rating_group_id')->unique()->reject(fn (mixed $id): bool => $groups->has((int) $id))->values()->all();
+
+        if ($off !== []) {
+            $groups = $groups->union(RatingGroup::query()->whereKey($off)->with(['options', 'scales.options'])->get()->keyBy('id'));
+        }
+
+        $lines = [];
         $entries = [];
 
         foreach ($votes as $vote) {
@@ -120,12 +136,28 @@ final class WaitingVotesQuery
                 continue;
             }
 
-            $entries[] = [
-                'chosen' => (int) $vote->rating_option_id,
-                'counts' => collect($counts[$vote->post_id][$vote->rating_group_id] ?? [])
-                    ->mapWithKeys(fn ($row): array => [(int) $row->rating_option_id => (int) $row->aggregate])
-                    ->all(),
-            ];
+            $chosen = (int) $vote->rating_option_id;
+            $answers = collect($counts[$vote->post_id][$vote->rating_group_id] ?? [])
+                ->mapWithKeys(fn ($row): array => [(int) $row->rating_option_id => (int) $row->aggregate])
+                ->all();
+            $group = $groups->get($vote->rating_group_id);
+
+            // Where the question has regional scales, the answers are read in the scale of the one chosen, those
+            // cast in another shared by how they overlap (docs/rating/configurable-voting.md, "Regional scales").
+            if ($group instanceof RatingGroup && $group->scales->isNotEmpty()) {
+                $line = $lines[$group->id] ??= RatingScaleLine::forGroup($group);
+                $view = RatingScaleLine::viewOf($group, $chosen);
+                // An answer no longer among the buttons reads as the one it overlaps most; one with no place on the
+                // line is compared as it was counted.
+                $reads = $line->mainReading($chosen, $view);
+
+                if ($reads !== null) {
+                    $answers = array_map(fn (array $result): float => $result['exact'], $line->results($answers, $view));
+                    $chosen = $reads;
+                }
+            }
+
+            $entries[] = ['chosen' => $chosen, 'counts' => $answers];
         }
 
         return TasteMatch::of($entries);

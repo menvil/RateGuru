@@ -145,14 +145,15 @@ final class CastWaitingVoteAction
         }
 
         // The option and its question as they are now: archived counts as inactive whatever its flag says.
+        // One of its own answers or of a regional scale switched on, as a member's vote may be.
         $group = RatingGroup::query()->find($option->rating_group_id);
-        $current = $group?->options()->find($option->id);
+        $current = $group?->allOptions()->find($option->id);
 
         if ($group === null || $current === null) {
             throw CannotVoteForRatingOptionException::becauseOptionIsUnavailable();
         }
 
-        if (! $current->is_active || $current->archived_at !== null) {
+        if (! $current->takesVotes()) {
             throw CannotVoteForRatingOptionException::becauseOptionIsInactive();
         }
 

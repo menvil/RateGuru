@@ -10,7 +10,10 @@ use Illuminate\Auth\Access\AuthorizationException;
 
 final class UnarchiveRatingOptionAction
 {
-    public function __construct(private readonly RatingGroupMutationLock $mutationLock) {}
+    public function __construct(
+        private readonly RatingGroupMutationLock $mutationLock,
+        private readonly ValidateRatingOptionTransitionAction $validateTransition,
+    ) {}
 
     /**
      * Takes an option out of the archive. It comes back inactive, so the
@@ -34,6 +37,8 @@ final class UnarchiveRatingOptionAction
             if ($locked === null || $locked->archived_at === null) {
                 return false;
             }
+
+            $this->validateTransition->ensureOwnAnswersMayChange($group);
 
             return $locked->update(['archived_at' => null, 'is_active' => false]);
         });

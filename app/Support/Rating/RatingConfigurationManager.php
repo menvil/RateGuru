@@ -30,7 +30,9 @@ class RatingConfigurationManager
         if ($this->active === null || $this->readFor !== $request) {
             $this->active = RatingGroup::query()
                 ->active()
-                ->with(['options' => $this->activeOptions(...)])
+                // Every scale with every option it has had: a vote for an archived option, or one of a scale
+                // turned off, is still read by its stretch (RatingScaleLine).
+                ->with(['options' => $this->activeOptions(...), 'scales.options'])
                 ->orderBy('sort_order')
                 ->orderBy('id')
                 ->get();

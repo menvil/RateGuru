@@ -103,7 +103,9 @@ final class BackfillProjectTranslationsAction
 
         foreach ($bySection->get(ProjectContentSection::RatingOptions->value, collect()) as $entry) {
             // An option key is unique within its group only.
+            // A preset's options are the questions' own, never a regional scale's.
             $this->model($entry, $locales, fn (): Builder => RatingOption::query()
+                ->whereNull('rating_scale_id')
                 ->where('key', $entry->identity['option'])
                 ->whereHas('group', fn (Builder $group) => $group->where('key', $entry->identity['group'])));
         }

@@ -579,11 +579,18 @@ final class ProjectTranslationCatalog
     /** @return Builder<RatingOption> */
     private function ratingOptions(): Builder
     {
+        // A regional scale's options while visitors see it, the question's own ever; neither where the words read
+        // the same in every language (docs/rating/configurable-voting.md, "Regional scales").
         return RatingOption::query()
             ->active()
             ->whereNull('archived_at')
             ->whereHas('group', fn (Builder $group) => $group->where('is_active', true))
-            ->with('group');
+            ->where(fn (Builder $options) => $options
+                ->where(fn (Builder $own) => $own
+                    ->whereNull('rating_scale_id')
+                    ->whereHas('group', fn (Builder $group) => $group->where('same_in_every_language', false)))
+                ->orWhereHas('scale', fn (Builder $scale) => $scale->where('is_active', true)->where('same_in_every_language', false)))
+            ->with(['group', 'scale']);
     }
 
     /** @return Builder<PushMessage> the texts of every kind of push a person can be sent */
@@ -773,10 +780,14 @@ final class ProjectTranslationCatalog
     private function ratingOptionUnits(RatingOption $option): array
     {
         $key = "{$option->group->key}.{$option->key}";
-        $label = "{$option->group->label} → {$option->label}";
+        $scale = $option->isRegional() ? $option->scale : null;
+        $label = $scale === null ? "{$option->group->label} → {$option->label}" : "{$option->group->label} → {$scale->name} → {$option->label}";
+        $usage = $scale === null
+            ? "A vote button in the {$option->group->label} rating group on a post."
+            : "A vote button in the {$scale->name} scale of the {$option->group->label} rating group on a post, shown to visitors from the scale's countries.";
 
         return [
-            $this->unit(ProjectContentSection::RatingOptions, "rating_options:{$option->id}:label", $option->id, $option->rating_group_id, $key, $label, 'label', $option->label, $option->label_translations, "A vote button in the {$option->group->label} rating group on a post."),
+            $this->unit(ProjectContentSection::RatingOptions, "rating_options:{$option->id}:label", $option->id, $option->rating_group_id, $key, $label, 'label', $option->label, $option->label_translations, $usage),
             $this->unit(ProjectContentSection::RatingOptions, "rating_options:{$option->id}:description", $option->id, $option->rating_group_id, $key, $label, 'description', $option->description, $option->description_translations, 'Stored with the rating option: what a vote for it means.'),
         ];
     }

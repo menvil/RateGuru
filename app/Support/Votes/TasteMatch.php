@@ -19,17 +19,21 @@ final readonly class TasteMatch
     ) {}
 
     /**
-     * @param  list<array{chosen: int|string, counts: array<int|string, int>}>  $votes  each vote's choice, and the
-     *                                                                                  counts of every choice there
+     * @param  list<array{chosen: int|string, counts: array<int|string, int|float>}>  $votes  each vote's choice, and
+     *                                                                                        the counts of every choice
+     *                                                                                        there: a fraction where
+     *                                                                                        votes of another scale are
+     *                                                                                        shared
      */
     public static function of(array $votes): self
     {
         $agreed = 0;
 
         foreach ($votes as $vote) {
-            $mine = (int) ($vote['counts'][$vote['chosen']] ?? 0);
+            $mine = (float) ($vote['counts'][$vote['chosen']] ?? 0);
 
-            if ($vote['counts'] === [] || $mine >= max($vote['counts'])) {
+            // Shares of votes are kept to a few places: a tie read from them still agrees.
+            if ($vote['counts'] === [] || $mine >= max($vote['counts']) - 1e-9) {
                 $agreed++;
             }
         }

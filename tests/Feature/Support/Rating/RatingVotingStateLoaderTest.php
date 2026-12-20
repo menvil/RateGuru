@@ -37,5 +37,7 @@ it('preloads feed rating state with a fixed number of queries', function () {
 
     app(RatingVotingStateLoader::class)->forPosts($posts, $user);
 
-    expect(DB::getQueryLog())->toHaveCount(4);
+    // The questions, their options and their regional scales (none here, so no scale's options), the posts'
+    // totals and the member's own answers: as many for five posts as for one.
+    expect(DB::getQueryLog())->toHaveCount(5);
 });

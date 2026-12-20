@@ -11,7 +11,10 @@ use Illuminate\Auth\Access\AuthorizationException;
 
 final class ActivateRatingOptionRaisingMaximumAction
 {
-    public function __construct(private readonly RatingGroupMutationLock $mutationLock) {}
+    public function __construct(
+        private readonly RatingGroupMutationLock $mutationLock,
+        private readonly ValidateRatingOptionTransitionAction $validateTransition,
+    ) {}
 
     /**
      * Activates an option of a group already at its maximum, raising the
@@ -38,6 +41,8 @@ final class ActivateRatingOptionRaisingMaximumAction
             if ($locked === null || $locked->is_active || $locked->archived_at !== null) {
                 throw new InvalidRatingGroupConfigurationException('Only an inactive option that is not archived can be activated.');
             }
+
+            $this->validateTransition->ensureOwnAnswersMayChange($group);
 
             $maximum = $group->options()->active()->count() + 1;
 
