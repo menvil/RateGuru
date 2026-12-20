@@ -29,9 +29,10 @@ it('reads every older post and comment, and works out each post\'s language', fu
 });
 
 it('reads only what it has not read when run again', function () {
-    $post = Post::factory()->published()->create(['title' => 'Wunderschönes Foto aus den Bergen']);
+    // No description: the factory's random Latin paragraph would be read with the title and can tip it to another language.
+    $post = Post::factory()->published()->create(['title' => 'Wunderschönes Foto aus den Bergen', 'description' => null]);
     $this->artisan('languages:backfill')->assertSuccessful();
-    $newer = Post::factory()->published()->create(['title' => 'Bardzo ładne zdjęcie z gór']);
+    $newer = Post::factory()->published()->create(['title' => 'Bardzo ładne zdjęcie z gór', 'description' => null]);
 
     $this->artisan('languages:backfill')
         ->expectsOutputToContain('Read 1 texts')
