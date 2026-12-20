@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Rating\SwitchRatingScaleAction;
 use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
 use App\Livewire\Admin\RatingScalesEditor;
 use App\Models\Post;
@@ -171,4 +172,32 @@ it('lets the question’s own options only be renamed on its page while it has a
         ->assertHasNoErrors();
 
     expect($first->fresh())->label->toBe('One')->archived_at->toBeNull();
+});
+
+it('applies only the switch the admin moved, never one another admin moved meanwhile', function () {
+    $scale = evenRegionalScale($this->group, ['S', 'M', 'L']);
+    $other = User::factory()->admin()->create();
+
+    // Open while on; turned off by someone else; saved with the switch untouched: refused, still off.
+    $editor = Livewire::test(RatingScalesEditor::class, ['groupId' => $this->group->id])->call('editScale', $scale->id);
+    app(SwitchRatingScaleAction::class)->handle($other, $scale, false);
+    $editor->set('draftOptions.0.label', 'Small')->call('saveScale')->assertHasErrors('scale');
+
+    expect($scale->fresh()->is_active)->toBeFalse();
+
+    // Open while off; switched on by someone else; saved with the switch untouched: still on.
+    $editor = Livewire::test(RatingScalesEditor::class, ['groupId' => $this->group->id])->call('editScale', $scale->id);
+    app(SwitchRatingScaleAction::class)->handle($other, $scale, true);
+    $editor->call('saveScale')->assertHasNoErrors();
+
+    expect($scale->fresh()->is_active)->toBeTrue();
+});
+
+it('offers no Remove for a scale an author answered in, though nobody voted', function () {
+    $scale = evenRegionalScale($this->group, ['S', 'M']);
+    Post::factory()->published()->create()->authorAnswers()->create(['rating_group_id' => $this->group->id, 'rating_option_id' => $scale->currentOptions()->first()->id]);
+
+    Livewire::test(RatingScalesEditor::class, ['groupId' => $this->group->id])
+        ->call('editScale', $scale->id)
+        ->assertSee('Someone answered in it: turn it off rather than remove it.');
 });

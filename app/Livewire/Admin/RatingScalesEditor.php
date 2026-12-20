@@ -62,6 +62,10 @@ final class RatingScalesEditor extends Component
 
     public bool $draftActive = true;
 
+    /** Whether the scale was switched on when the drawer opened: only a switch the admin moved is applied. */
+    #[Locked]
+    public bool $scaleWasActive = true;
+
     /** Remove is asked once before the scale goes. */
     #[Locked]
     public bool $confirmingRemove = false;
@@ -120,6 +124,7 @@ final class RatingScalesEditor extends Component
         $this->draftCountries = $scale->countries ?? [];
         $this->draftSame = $scale->same_in_every_language;
         $this->draftActive = $scale->is_active;
+        $this->scaleWasActive = $scale->is_active;
         $this->draftOptions = $scale->currentOptions()
             ->map(fn (RatingOption $option): array => ['id' => $option->id, 'label' => $option->label, 'to' => (float) $option->range_to])
             ->values()
@@ -139,6 +144,7 @@ final class RatingScalesEditor extends Component
         $this->draftCount = 2;
         $this->draftSame = false;
         $this->draftActive = true;
+        $this->scaleWasActive = true;
         $this->resetErrorBag();
     }
 
@@ -197,10 +203,14 @@ final class RatingScalesEditor extends Component
             'options' => $this->draftOptions,
         ];
 
+        // Only a switch the admin moved is applied: one another admin moved meanwhile stays as they left it.
+        $switchedOn = $scale !== null && $this->draftActive && ! $this->scaleWasActive;
+        $switchedOff = $scale !== null && ! $this->draftActive && $this->scaleWasActive;
+
         try {
-            if ($scale !== null && ! $scale->is_active) {
+            if ($scale !== null && ! $scale->is_active && ! $this->scaleWasActive) {
                 // Turned off, it keeps its options as they were: switching it on is all the drawer may do.
-                if ($this->draftActive) {
+                if ($switchedOn) {
                     app(SwitchRatingScaleAction::class)->handle($this->actor(), $scale, true);
                     $this->toast("{$scale->name} switched on");
                 }
@@ -212,7 +222,7 @@ final class RatingScalesEditor extends Component
 
             $saved = app(SaveRatingScaleAction::class)->handle($this->actor(), $group, $scale, $data);
 
-            if ($scale !== null && ! $this->draftActive) {
+            if ($switchedOff) {
                 app(SwitchRatingScaleAction::class)->handle($this->actor(), $saved, false);
                 $this->toast("{$saved->name} saved and turned off");
             } else {
@@ -446,6 +456,8 @@ final class RatingScalesEditor extends Component
             'creating' => $scale === null,
             'off' => $scale !== null && ! $scale->is_active,
             'votes' => $votes,
+            // An author's answer counts as much as a vote: a scale with either is turned off, never removed.
+            'used' => $scale !== null && $scale->isInUse(),
             // Votes cast for each of its options now, and where those options lie: the effect of moved bounds.
             'cast' => $current->map(fn (RatingOption $option): array => ['id' => $option->id, 'from' => (float) $option->range_from, 'to' => (float) $option->range_to, 'votes' => $totals[$option->id] ?? 0])->values()->all(),
         ];

@@ -4,6 +4,7 @@ namespace App\Queries\Rating;
 
 use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Models\PostRatingTotal;
+use App\Models\RatingOption;
 use App\Models\RatingVote;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -48,8 +49,9 @@ final class RatingVoteCountsQuery implements RawSqlPersistenceBoundary
      */
     public function overEveryPost(int $groupId): array
     {
+        // By the question's options, as the totals are indexed by option, not by question.
         return PostRatingTotal::query()
-            ->where('rating_group_id', $groupId)
+            ->whereIn('rating_option_id', RatingOption::query()->select('id')->where('rating_group_id', $groupId))
             ->selectRaw('rating_option_id, SUM(votes) as votes')
             ->groupBy('rating_option_id')
             ->pluck('votes', 'rating_option_id')

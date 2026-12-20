@@ -86,7 +86,7 @@
                         @endif
                     </p>
                 </div>
-                <x-admin.ui.number-stepper label="Number of options" id="{{ $drawerId }}-count" :value="$draftCount" :min="2" :max="15" :disabled="$off" hide-label wire:model.live="draftCount" />
+                <x-admin.ui.number-stepper label="Number of options" id="{{ $drawerId }}-count" :value="$draftCount" :min="2" :max="15" :disabled="$off" hide-label wire:model.live.debounce.600ms="draftCount" />
             </div>
 
             <div class="rg-admin-scales__editor">
@@ -202,7 +202,7 @@
 
     <x-slot:footer>
         @unless ($creating)
-            @if ($drawer['votes'] > 0)
+            @if ($drawer['used'])
                 <span class="rg-admin-hint">Someone answered in it: turn it off rather than remove it.</span>
             @elseif ($confirmingRemove)
                 <x-admin.ui.button variant="danger" wire:click="removeScale">Remove {{ $scale->name }}</x-admin.ui.button>
