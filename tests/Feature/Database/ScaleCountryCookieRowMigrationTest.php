@@ -48,6 +48,7 @@ it('leaves a page that has the row already, or that the project rewrote without 
         ->and(ProjectSettings::query()->sole()->static_pages['cookies']['de']['content'])->toBe('Übersetzt.');
 })->with([
     'already there' => [fn () => config('static-pages.defaults.cookies.en.content')],
+    'there in the project\'s own words' => [fn () => str_replace('when you chose one in Sizes and units', 'as you picked it', (string) config('static-pages.defaults.cookies.en.content'))],
     'rewritten' => ['A cookies page the project wrote itself.'],
 ]);
 

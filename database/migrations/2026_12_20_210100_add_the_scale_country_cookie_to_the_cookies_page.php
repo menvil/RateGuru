@@ -20,8 +20,8 @@ return new class extends Migration
      * units (config/static-pages.php): the project's English page gets the row
      * after the content mode one, wherever that row is as shipped, and loses
      * its content's translations, which Translation Center then shows as
-     * missing. A page that already has it, or that the project rewrote
-     * without that row, is left as it is.
+     * missing. A page that already has a row for it, in its own words or
+     * not, or that the project rewrote without that row, is left as it is.
      */
     public function up(): void
     {
@@ -30,7 +30,8 @@ return new class extends Migration
         $english = is_array($pages) ? ($pages['cookies']['en']['content'] ?? null) : null;
         $line = self::LINE;
 
-        if (! is_string($english) || str_contains($english, $line) || ! str_contains($english, self::AFTER)) {
+        // A page that has a row for the cookie, in whatever words, keeps it.
+        if (! is_string($english) || str_contains($english, '| rg_scale_country |') || ! str_contains($english, self::AFTER)) {
             return;
         }
 

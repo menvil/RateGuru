@@ -16,15 +16,19 @@ final class UpdateScaleCountryPreferenceAction
 {
     use LocksActorForWrite;
 
-    /** @param  string|null  $country  a code of App\Support\Geo\Countries; null to follow the country they are in */
-    public function handle(User $user, ?string $country): void
+    /**
+     * @param  string|null  $country  a code of App\Support\Geo\Countries; null to follow the country they are in
+     * @param  bool  $unlessChosen  only for an account that has chosen nothing yet: a browser's choice brought in at
+     *                              sign-in never overwrites one the account saved meanwhile
+     */
+    public function handle(User $user, ?string $country, bool $unlessChosen = false): void
     {
         // Living accounts only: a stale request never writes to a deleted
         // account. Skipped silently — the browser's own choice already holds.
-        DB::transaction(function () use ($user, $country): void {
+        DB::transaction(function () use ($user, $country, $unlessChosen): void {
             $locked = $this->lockActor($user);
 
-            if ($locked === null || ! $locked->canAuthenticate()) {
+            if ($locked === null || ! $locked->canAuthenticate() || ($unlessChosen && $locked->scale_country !== null)) {
                 return;
             }
 

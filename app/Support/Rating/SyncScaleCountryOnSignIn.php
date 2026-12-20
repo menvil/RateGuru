@@ -37,7 +37,7 @@ final class SyncScaleCountryOnSignIn
             if (is_string($account) && ($account === ScaleCountryPreference::AUTOMATIC || ScaleCountryPreference::known($account) !== null)) {
                 $this->preference->rememberInBrowser(ScaleCountryPreference::known($account));
             } elseif ($browser === ScaleCountryPreference::AUTOMATIC || ScaleCountryPreference::known($browser) !== null) {
-                $this->preference->choose(ScaleCountryPreference::known($browser), $event->user);
+                $this->preference->choose(ScaleCountryPreference::known($browser), $event->user, unlessChosen: true);
             }
         } catch (Throwable $exception) {
             report($exception);

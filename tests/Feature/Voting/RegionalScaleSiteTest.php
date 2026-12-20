@@ -3,6 +3,7 @@
 use App\Actions\Posts\CreatePostAction;
 use App\Data\Posts\CreatePostData;
 use App\Livewire\Rating\SizesAndUnits;
+use App\Livewire\Voting\CardVoting;
 use App\Livewire\Voting\RatingVoting;
 use App\Models\Post;
 use App\Models\ProjectSettings;
@@ -51,6 +52,16 @@ it('shows a member from a scale’s country its buttons, takes an answer in it, 
         ->assertViewHas('reading', []);
 
     expect(RatingVote::query()->sole()->rating_option_id)->toBe($e->id);
+});
+
+it('takes a card’s answer in the visitor’s scale through the list’s one voting', function () {
+    $member = User::factory()->create(['scale_country' => 'DE']);
+    $this->actingAs($member);
+    $e = $this->europe->currentOptions()->firstWhere('label', 'E');
+
+    Livewire::test(CardVoting::class)->call('answer', $this->post->id, 'size', $e->id);
+
+    expect(RatingVote::query()->where('user_id', $member->id)->sole()->rating_option_id)->toBe($e->id);
 });
 
 it('reads the answers given in the question’s own options in the visitor’s scale, and their own answer given there as the buttons it overlaps', function () {
@@ -133,6 +144,17 @@ it('brings the account’s Sizes and units to the browser it signs in on, and th
 
     expect($automatic->fresh()->scale_country)->toBe(ScaleCountryPreference::AUTOMATIC)
         ->and(request()->cookie(ScaleCountryPreference::COOKIE))->toBe(ScaleCountryPreference::AUTOMATIC);
+});
+
+it('never lets a browser’s choice brought in at sign-in overwrite one the account saved meanwhile', function () {
+    $member = User::factory()->create();
+    $stale = $member->fresh();
+    $member->forceFill(['scale_country' => 'DE'])->save();
+    request()->cookies->set(ScaleCountryPreference::COOKIE, 'US');
+
+    app(SyncScaleCountryOnSignIn::class)->handle(new Login('web', $stale, false));
+
+    expect($member->fresh()->scale_country)->toBe('DE');
 });
 
 it('finds an author’s answer wider than a fifth of every option it covers by each of them, as it reads under a card', function () {

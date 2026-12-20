@@ -42,14 +42,17 @@ final class ScaleCountryPreference
         return self::known($cookie) ?? self::known($user?->scale_country);
     }
 
-    /** Keeps the choice in this browser and, for a member, on their account. */
-    public function choose(?string $country, ?User $user): void
+    /**
+     * Keeps the choice in this browser and, for a member, on their account — only one that has chosen nothing yet,
+     * with $unlessChosen, as a browser's choice brought in at sign-in is.
+     */
+    public function choose(?string $country, ?User $user, bool $unlessChosen = false): void
     {
         $country = self::known($country);
         $this->rememberInBrowser($country);
 
         if ($user !== null) {
-            $this->update->handle($user, $country);
+            $this->update->handle($user, $country, $unlessChosen);
         }
     }
 
