@@ -116,7 +116,7 @@ it('lets a translator suggest a change from a line\'s row, see it there, and wit
     $suggestion = SiteTextSuggestion::query()->sole();
 
     expect($suggestion->author_id)->toBe($translator->id)
-        ->and(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('client')['texts'][array_search('ui.nav.hot', array_column(app(SiteTextCatalog::class)->texts('bg'), 'key'), true)]['mine'][0]['id'])->toBe($suggestion->id);
+        ->and(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('lines')[array_search('ui.nav.hot', array_column(app(SiteTextCatalog::class)->texts('bg'), 'key'), true)]['mine'][0]['id'])->toBe($suggestion->id);
 
     $page->call('suggestChange', 'ui.nav.hot', 'bg', 'translation', ['Популярни :count'], null, $text->fingerprint())
         ->assertReturned(fn (array $answer): bool => $answer['suggested'] === false && $answer['field'] === true);
@@ -130,7 +130,7 @@ it('tells a translator in the row what became of their suggestion', function () 
     $this->actingAs($translator = User::factory()->translator()->create());
     waitingSuggestion(['author_id' => $translator->id, 'status' => SiteTextSuggestionStatus::Rejected, 'reason' => 'One word is enough.']);
 
-    $texts = Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('client')['texts'];
+    $texts = Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('lines');
     $hot = collect($texts)->firstWhere('key', 'ui.nav.hot');
 
     expect($hot['mine'][0]['note'])->toBe('Your suggestion · not accepted: One word is enough.')
@@ -144,13 +144,14 @@ it('draws the suggestion form in every row, a line the language lacks included',
     ]));
     $this->actingAs(User::factory()->translator()->create());
     $page = Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class);
+    // The one row every line is drawn from in the browser.
+    $row = (string) livewireFragment($page, "//*[@role='table']/template[@x-for='text in pageTexts']");
 
-    foreach (['ui.nav.hot', 'ui.nav.new'] as $key) {
-        $row = (string) livewireFragment($page, "//*[@role='table']//*[@role='row'][@data-key='{$key}']");
-
-        expect(substr_count($row, 'class="rg-admin-site-text__editor"'))->toBe(1, $key)
-            ->and(substr_count($row, 'class="rg-admin-site-text__mine"'))->toBe(1, $key);
-    }
+    // Once in the row, outside what draws a line the language has or lacks: so in both.
+    expect(substr_count($row, 'class="rg-admin-site-text__editor"'))->toBe(1)
+        ->and(substr_count($row, 'class="rg-admin-site-text__mine"'))->toBe(1)
+        ->and(livewireDom($row)->query("//*[contains(@class, 'rg-admin-site-text__editor')]/ancestor::template[contains(@x-if, 'text.missing')]")->length)->toBe(0)
+        ->and(array_column($page->viewData('lines'), 'missing', 'key'))->toBe(['ui.nav.hot' => false, 'ui.nav.new' => true]);
 });
 
 it('takes a suggestion for a line the language lacks as made on the line as it is, not as outdated', function () {
@@ -197,7 +198,7 @@ it('shows a translator their own latest suggestion of each kind in a line\'s row
     $translation = waitingSuggestion(['author_id' => $translator->id]);
     $english = waitingSuggestion(['author_id' => $translator->id, 'locale' => 'en', 'kind' => SiteTextSuggestionKind::English, 'current' => trans('ui.nav.hot', [], 'en'), 'english' => null, 'proposed' => 'Trending']);
 
-    $text = collect(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('client')['texts'])->firstWhere('key', 'ui.nav.hot');
+    $text = collect(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('lines'))->firstWhere('key', 'ui.nav.hot');
 
     expect(array_column($text['mine'], 'id'))->toBe([$translation->id, $english->id])
         ->and(array_column($text['mine'], 'kind'))->toBe(['translation', 'english']);

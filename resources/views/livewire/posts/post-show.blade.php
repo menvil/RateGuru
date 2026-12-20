@@ -160,6 +160,7 @@
                     <div data-testid="post-show-voting" @class(['rg-post-ask' => $askVote]) @if ($askVote && $askGroups === []) x-init="$el.scrollIntoView({ block: 'center' })" @endif>
                         <livewire:posts.post-voting
                             :post-id="$post->id"
+                            :post="$post"
                             variant="pill"
                             :key="'post-show-voting-'.$post->id"
                         />

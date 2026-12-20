@@ -35,13 +35,8 @@ final class RecordAnniversariesAction
             ->whereNull('anonymized_at')
             ->where('created_at', '<=', $now->subDays(364))
             ->where(function (Builder $query) use ($now): void {
-                // Today in UTC and the days either side: every zone's today is one of them.
-                foreach ([$now->subDay(), $now, $now->addDay()] as $day) {
-                    $query->orWhere(fn (Builder $date) => $date->whereMonth('created_at', $day->month)->whereDay('created_at', $day->day));
-
-                    if ($day->month === 2 && $day->day === 28 && ! $day->isLeapYear()) {
-                        $query->orWhere(fn (Builder $date) => $date->whereMonth('created_at', 2)->whereDay('created_at', 29));
-                    }
+                foreach (self::signUpDays($now) as [$month, $day]) {
+                    $query->orWhere(fn (Builder $date) => $date->whereMonth('created_at', $month)->whereDay('created_at', $day));
                 }
             })
             ->orderBy('id')
@@ -57,6 +52,38 @@ final class RecordAnniversariesAction
             });
 
         return $found;
+    }
+
+    /**
+     * The days, in UTC, a member whose anniversary is today may have signed up on: a sifting of the members
+     * before yearsToday() decides on each, which must leave none of them out.
+     *
+     * A member's own today is UTC's or a day either side, and their sign-up's own date was its UTC date or a
+     * day either side, so the sign-up's UTC day is within two days of UTC's today. Within two days as the
+     * sign-up's year counted them, which need not be this year's way: whether February had a 29th moves the
+     * days around the end of it (1 March was the day after 28 February in 2023, two days after it in 2024).
+     * So the days are taken in a common year and in a leap year both, and every one either gives is kept.
+     *
+     * @return list<array{int, int}> month and day
+     */
+    public static function signUpDays(CarbonImmutable $now): array
+    {
+        $days = [];
+
+        // Any common year and any leap year: only whether February has its 29th matters.
+        foreach ([2023, 2024] as $year) {
+            $first = CarbonImmutable::create($year, $now->month, 1, 0, 0, 0, 'UTC');
+            $today = $first->setDay(min($now->day, $first->daysInMonth));
+
+            foreach (range(-2, 2) as $offset) {
+                $day = $today->addDays($offset);
+                $days[$day->format('m-d')] = [$day->month, $day->day];
+            }
+        }
+
+        ksort($days);
+
+        return array_values($days);
     }
 
     /** The years since the member signed up when today, on their own date, is the day; null on any other. */

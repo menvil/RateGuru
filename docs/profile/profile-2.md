@@ -35,7 +35,7 @@ Avatars are stored in the `public` disk under `avatars/` directory.
 - Old avatar deleted on replacement
 - `avatar_path` takes priority over `avatar_url` for display
 
-Resolved via `UserPublicProfilePresenter::resolveAvatarUrl()`.
+Resolved via the `User::resolved_avatar_url` accessor, through the avatar asset's own disk.
 
 ---
 
@@ -85,7 +85,6 @@ Key points:
 |-------|---------|
 | `ProfilePage` (Livewire) | Profile page with tabs, stats, computed properties |
 | `EditProfileForm` (Livewire) | Edit profile fields + avatar upload |
-| `UserPublicProfilePresenter` | Safe public DTO, no private fields |
 | `ProfileStats` | Public + owner-only stats |
 | `UserPublicPostsQuery` | Published posts for profile tab |
 | `UserRatingActivityQuery` | Privacy-aware rating activity |
