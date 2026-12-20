@@ -65,6 +65,8 @@
 
         @unless ($creating)
             @include('filament.pages.rating-group.options')
+
+            <livewire:admin.rating-scales-editor :group-id="$group->id" :key="'rating-scales-'.$group->id" />
         @endunless
     </div>
 

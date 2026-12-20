@@ -134,6 +134,20 @@ Admins can:
 
 The admin UI enforces 2-10 options through group validation and prospective active-option checks.
 
+### Regional scales in the admin
+
+A question's page has a **Regional scales** card (`RatingScalesEditor`).
+
+- **The table** lists every scale with its countries, number of options, votes, translation status and whether it is on. A last row, "Everyone else", stands for the question's own options.
+- **The drawer** adds or edits a scale. It sets the name, the countries (a country already in another switched-on scale says which one), the number of options and their labels, and "Same in every language".
+  - The bounds sit on a ruler over the question's own options. Each handle moves by a tenth of an option, dragged or with the arrow keys.
+  - Each option shows the stretch it covers and how one vote for it is shared among the question's own options.
+  - When the scale has votes and keeps the same options, the drawer shows before Save how those votes would move.
+  - A scale someone answered in can be turned off but not removed.
+- **The scale map** shows every switched-on scale over the same line. Picking an option shows how one vote for it counts in every other scale.
+- **Results** show the question's votes over every post, read in any switched-on scale: exact shares, the whole numbers the site shows, and each option's share.
+- **Locked own options.** While the question has a scale, its own options can only be renamed: the page refuses to add, remove, switch or reorder them, and says why.
+
 ## Deletion and archive rules
 
 `DeleteRatingOptionAction` blocks physical deletion when votes exist. This prevents the option foreign key from cascading away historical votes.
