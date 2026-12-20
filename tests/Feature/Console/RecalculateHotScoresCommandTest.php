@@ -110,6 +110,15 @@ it('is scheduled hourly, so the score of a post nobody touches still decays', fu
         ->and($events->first()->expiresAt)->toBe(60);
 });
 
+it('runs in the scheduler\'s own process, after every other task of its minute has started', function () {
+    // A restore waits for schedule:run to end before its backup: this sweep, a writer, is inside that wait.
+    $events = array_values(app(Schedule::class)->events());
+    $sweep = collect($events)->search(fn ($event): bool => str_contains($event->command ?? '', 'posts:recalculate-hot-scores'));
+
+    expect($events[$sweep]->runInBackground)->toBeFalse()
+        ->and($sweep)->toBe(count($events) - 1);
+});
+
 it('lowers the score of an old post nobody has voted on or commented since', function () {
     $this->travelTo(CarbonImmutable::parse('2026-05-14 12:00:00'));
     $post = Post::factory()->published()->create([
