@@ -85,6 +85,7 @@
                     x-ref="openPost"
                     data-post-card-open
                     data-testid="post-card-link"
+                    {{ \App\Support\Locale\WrittenText::dir($post->title) }}
                     @if ($selected) aria-current="true" @endif
                     x-bind:aria-current="selected ? 'true' : null"
                     class="focus-visible:outline-none"
