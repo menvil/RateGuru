@@ -101,14 +101,9 @@
                 off="Hidden from voters"
                 on-hint="Turning it off keeps all votes."
                 off-hint="Activate once the options are ready."
+                :error="$activeError"
                 wire:model.live="draftActive"
             />
-            @if ($activeError !== null)
-                <p class="rg-admin-error" id="rg-admin-rating-group-active-error">
-                    <x-admin.ui.icon name="circle-alert" :size="12" />
-                    {{ $activeError }}
-                </p>
-            @endif
         @endif
     </div>
 </x-admin.ui.card>

@@ -126,6 +126,9 @@ it('refuses to switch on a group with fewer or more active options than a group 
         ->set('draftActive', true)
         ->assertSet('settingsBlocked', true)
         ->assertSeeHtml('1 option is active. An active group needs at least 2.')
+        // Said inside the Active field, and read with the switch it is about.
+        ->assertSeeHtml('aria-describedby="rg-admin-rating-group-active-hint rg-admin-rating-group-active-error"')
+        ->assertSeeHtml('aria-invalid="true"')
         ->dispatch('save-rating-group')
         ->assertHasErrors(['draftActive' => '1 option is active. An active group needs at least 2.']);
 
