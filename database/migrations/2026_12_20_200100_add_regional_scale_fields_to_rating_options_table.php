@@ -61,11 +61,9 @@ return new class extends Migration
             throw new RuntimeException('Regional scales have options: delete the scales before rolling this migration back.');
         }
 
+        // DROP CONSTRAINT names a check on PostgreSQL, MariaDB and MySQL alike; SQLite never had one.
         if (DB::getDriverName() !== 'sqlite') {
-            DB::statement(match (DB::getDriverName()) {
-                'mysql', 'mariadb' => 'ALTER TABLE rating_options DROP CHECK rating_options_scale_range_check',
-                default => 'ALTER TABLE rating_options DROP CONSTRAINT rating_options_scale_range_check',
-            });
+            DB::statement('ALTER TABLE rating_options DROP CONSTRAINT rating_options_scale_range_check');
         }
 
         Schema::table('rating_options', function (Blueprint $table) {
