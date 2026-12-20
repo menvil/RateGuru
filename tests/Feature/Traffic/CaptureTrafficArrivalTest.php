@@ -643,3 +643,21 @@ it('records the landing as before while the switch is off', function () {
 
     expect(printedArrival(clickOn("/posts/{$post->id}")))->toMatchArray(['route' => 'posts.show', 'path' => "/posts/{$post->id}"]);
 });
+
+it('classes a visit from a page of a language edition as from the page it is the edition of', function (Closure $referrer) {
+    recordTraffic(site: true);
+    [$edition] = twoTranslatedLocales();
+    offerLocales([$edition]);
+    allowLanguageEditions();
+    $from = $referrer($this);
+
+    $plain = printedArrival(clickOn('/', headers: ['Referer' => url($from)]));
+    $atEdition = printedArrival(clickOn('/', 'browserBbrowserBbrowserBbrowserBbrowserB', ['Referer' => url("/{$edition}{$from}")]), 'browserBbrowserBbrowserBbrowserBbrowserB');
+
+    expect($atEdition['channel'])->toBe($plain['channel'])
+        ->and($atEdition['origin'])->toBe($plain['origin'])
+        ->and($atEdition['origin'])->not->toBeNull();
+})->with([
+    'a profile' => fn ($test) => '/u/someone',
+    'a game\'s result' => fn ($test) => "/games/{$test->slug}/v1/anna",
+]);

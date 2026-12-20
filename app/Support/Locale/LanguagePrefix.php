@@ -158,6 +158,19 @@ final class LanguagePrefix
         return $this->locales->isSupported($match[1]) ? $match[1] : null;
     }
 
+    /**
+     * A path of this site as its plain page's, to match it to a page by: an
+     * edition's prefix taken off — `/de/posts/12` is `/posts/12` — and any
+     * other path as it is, the prefix of a language without an edition among
+     * them, as such an address serves no page of its own.
+     */
+    public function plainPath(string $path): string
+    {
+        $code = $this->candidate($path);
+
+        return $code !== null && $this->hasEdition($code) ? $this->strip($path) : $path;
+    }
+
     /** The path without its prefix: `/de/posts/12` is `/posts/12`, `/de` is `/`. */
     public function strip(string $path): string
     {

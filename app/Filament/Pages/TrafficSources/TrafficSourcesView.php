@@ -56,6 +56,7 @@ use App\Services\Traffic\Connectors\EditsBlockLists;
 use App\Services\Traffic\TrafficPresetCatalog;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Geo\Countries;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Traffic\Blocking\BlockJudge;
 use App\Support\Traffic\Blocking\BlockRule;
 use App\Support\Traffic\Links\LinkInspector;
@@ -1364,6 +1365,7 @@ final class TrafficSourcesView
                 fn (string $slug): ?string => $games->firstWhere('slug', $slug)?->title,
                 fn (int $sourceId, string $id): ?array => ($found = TrafficCampaign::query()->where('source_id', $sourceId)->where('external_id', $id)->first()) === null ? null : ['name' => $found->name, 'archived' => $found->status === TrafficCampaignStatus::Archived],
                 CaptureTrafficArrival::takesPaidClickAt(...),
+                app(LanguagePrefix::class)->plainPath(...),
             ),
             'latestClicks' => $this->latestClicks($sources),
             'stageCounts' => $counts,

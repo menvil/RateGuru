@@ -85,9 +85,7 @@ final class CaptureTrafficArrival
     public static function takesPaidClickAt(string $path): bool
     {
         // An edition's address is its plain page's at a prefix; one of a language without an edition leads elsewhere.
-        $prefix = app(LanguagePrefix::class);
-        $code = $prefix->candidate((string) parse_url($path, PHP_URL_PATH));
-        $path = $code !== null && $prefix->hasEdition($code) ? $prefix->strip($path) : $path;
+        $path = app(LanguagePrefix::class)->plainPath($path);
 
         try {
             $route = Route::getRoutes()->match(Request::create($path, 'GET'));
@@ -324,7 +322,8 @@ final class CaptureTrafficArrival
             return null;
         }
 
-        $probe = Request::create((string) parse_url($referrer, PHP_URL_PATH) ?: '/');
+        // A page of an edition is its plain page's at a prefix (`/de/games/x/v1/anna` a game's result).
+        $probe = Request::create(app(LanguagePrefix::class)->plainPath((string) parse_url($referrer, PHP_URL_PATH) ?: '/'));
 
         try {
             // Each route is asked whether it matches, fallbacks last, rather than through the collection's match(),

@@ -25,7 +25,7 @@ final class SignupPlace
 
         try {
             // A page of a language edition (`/de/games/…`) is its plain page's at a prefix.
-            $name = Route::getRoutes()->match(Request::create(app(LanguagePrefix::class)->strip((string) parse_url($path, PHP_URL_PATH))))->getName();
+            $name = Route::getRoutes()->match(Request::create(app(LanguagePrefix::class)->plainPath((string) parse_url($path, PHP_URL_PATH))))->getName();
         } catch (Throwable) {
             return AccountSignupPlace::Other;
         }
