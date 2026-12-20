@@ -9,6 +9,7 @@ use App\Support\Locale\LanguagePrefix;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Cache;
@@ -254,6 +255,55 @@ it('sends nobody anywhere by their language: an edition answers whoever asks', f
     $this->actingAs(User::factory()->create(['locale' => $this->saved]))->withHeaders(acceptLanguage($this->chosen))
         ->get("/{$this->edition}/about")->assertOk();
     $this->withCookie('locale', 'en')->get("/{$this->edition}/about")->assertOk();
+});
+
+/** Request forgery checked as outside the tests, where Laravel lets every test request through. */
+function checkRequestForgery(): void
+{
+    app()->instance(PreventRequestForgery::class, new class(app(), app('encrypter')) extends PreventRequestForgery
+    {
+        protected function runningUnitTests(): bool
+        {
+            return false;
+        }
+    });
+}
+
+it('signs a member out from a page drawn at an edition since switched off, or withdrawn, and only with the page\'s token', function (Closure $withdraw, string $address) {
+    checkRequestForgery();
+    $this->actingAs(User::factory()->create());
+    $withdraw($this);
+    $address = str_replace(['{edition}', '{withheld}'], [$this->edition, $this->withheld], $address);
+
+    // A form sent from another site has no token of the session's: refused, and nobody signed out.
+    $this->withSession(['_token' => 'the-page-token'])->post($address)->assertStatus(419);
+    $this->assertAuthenticated();
+
+    $this->withSession(['_token' => 'the-page-token'])->post($address, ['_token' => 'the-page-token'])->assertRedirect(url('/'));
+    $this->assertGuest();
+})->with([
+    'language editions switched off' => [fn ($test) => allowLanguageEditions(false), '/{edition}/logout'],
+    'its language withdrawn' => [fn ($test) => offerLocales([$test->saved]), '/{edition}/logout'],
+    'the default language\'s prefix' => [fn ($test) => null, '/en/logout'],
+    'a language never offered' => [fn ($test) => null, '/{withheld}/logout'],
+]);
+
+it('signs a member in from an edition\'s form sent after its language was withdrawn', function () {
+    $member = User::factory()->create();
+    offerLocales([$this->saved]);
+
+    $this->post("/{$this->edition}/login", ['email' => $member->email, 'password' => 'password'])->assertRedirect();
+
+    $this->assertAuthenticatedAs($member);
+});
+
+it('finds no page at a withdrawn edition\'s address for a form whose route takes no prefix, and redirects no form', function () {
+    allowLanguageEditions(false);
+
+    $this->post("/{$this->edition}/locale", ['locale' => $this->saved])->assertNotFound();
+    $this->post("/{$this->edition}/visit/signal")->assertNotFound();
+    // A page asked for, not a form sent, is still led to the plain address.
+    $this->get("/{$this->edition}/about")->assertRedirect('/about');
 });
 
 // The language switcher ------------------------------------------------------------------------------------------------
@@ -625,4 +675,10 @@ it('serves an edition with the routes cached, as production does', function () {
     $this->get("/{$this->edition}")->assertOk();
     $this->get("/{$this->edition}/about/")->assertOk();
     $this->get("/{$this->edition}/up")->assertNotFound();
+
+    // A form sent to an edition switched off since is served at its plain address, as without the cache.
+    $this->actingAs(User::factory()->create());
+    allowLanguageEditions(false);
+    $this->post("/{$this->edition}/logout")->assertRedirect(url('/'));
+    $this->assertGuest();
 });
