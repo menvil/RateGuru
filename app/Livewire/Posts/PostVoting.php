@@ -7,6 +7,7 @@ use App\Actions\Games\CreditGameSiteActivityAction;
 use App\Actions\Votes\CastWaitingVoteAction;
 use App\Actions\Votes\VotePostAction;
 use App\Enums\AuthTrigger;
+use App\Enums\PostStatus;
 use App\Enums\UserActivity;
 use App\Enums\VoteType;
 use App\Exceptions\Votes\CannotVoteException;
@@ -61,9 +62,23 @@ final class PostVoting extends Component
     #[Locked]
     public bool $preloadedWaiting = false;
 
+    /**
+     * The post as the page that draws this already loaded it — the post page,
+     * the panel — for this first render alone: it is not kept between
+     * requests, where the post is asked for again as it is now.
+     */
+    private ?Post $loadedPost = null;
+
+    public function mount(?Post $post = null): void
+    {
+        if ($post !== null && $post->getKey() === $this->postId && $post->status === PostStatus::Published) {
+            $this->loadedPost = $post;
+        }
+    }
+
     public function getPostProperty(): ?Post
     {
-        return Post::query()
+        return $this->loadedPost ?? Post::query()
             ->published()
             ->find($this->postId);
     }
@@ -146,6 +161,7 @@ final class PostVoting extends Component
         }
 
         unset($this->post);
+        $this->loadedPost = null;
 
         $this->creditGame(fn (CreditGameSiteActivityAction $credit) => $credit->postVoteChanged($user, $this->postId, app(GameVisitorResolver::class)->browserHash()));
 
@@ -211,6 +227,7 @@ final class PostVoting extends Component
     {
         if ($postId === $this->postId) {
             unset($this->post);
+            $this->loadedPost = null;
             $this->hasPreloadedState = false;
         }
     }

@@ -104,7 +104,14 @@ final class ProfilePage extends Component
 
     public function getStatsProperty(): ProfileStatsData
     {
-        return app(ProfileStats::class)->forUser($this->profileUser, auth()->user());
+        // The open tab's list already counted its posts (UserPublicPostsQuery, SavedPostsQuery: the same posts the
+        // stats count), so its total is the stat, not a second count.
+        return app(ProfileStats::class)->forUser(
+            $this->profileUser,
+            auth()->user(),
+            publicPostsCount: $this->tab === 'posts' ? $this->posts->total() : null,
+            savedPostsCount: $this->tab === 'saved' ? $this->savedPosts?->total() : null,
+        );
     }
 
     /** @return LengthAwarePaginator<int, Post> */

@@ -9,11 +9,15 @@ use App\Support\Settings\ProjectSettingsManager;
 
 final class ProfileStats
 {
-    public function forUser(User $profileUser, ?User $viewer = null): ProfileStatsData
+    /**
+     * A count the page already has — its tab's list paginated over the same
+     * posts — is taken as it is rather than asked for again.
+     */
+    public function forUser(User $profileUser, ?User $viewer = null, ?int $publicPostsCount = null, ?int $savedPostsCount = null): ProfileStatsData
     {
         $isOwner = $viewer !== null && $viewer->id === $profileUser->id;
 
-        $publicPostsCount = Post::query()
+        $publicPostsCount ??= Post::query()
             ->published()
             ->where('user_id', $profileUser->id)
             ->count();
@@ -24,7 +28,7 @@ final class ProfileStats
         $savedPostsCount = $isOwner && app(ProjectSettingsManager::class)->featureEnabled('show_saved_posts')
             // What the Saved tab lists: a saved post since hidden or deleted
             // by its author is not counted as one the owner can open.
-            ? PostSave::query()->where('user_id', $profileUser->id)->whereHas('post', fn ($post) => $post->published())->count()
+            ? $savedPostsCount ?? PostSave::query()->where('user_id', $profileUser->id)->whereHas('post', fn ($post) => $post->published())->count()
             : null;
 
         return new ProfileStatsData(
