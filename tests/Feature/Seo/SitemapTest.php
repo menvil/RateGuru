@@ -17,13 +17,6 @@ use Illuminate\Support\Facades\DB;
  * worth a result, a live game, the home and static pages — and nothing but
  * the static pages while guests cannot view the site.
  */
-function sitemapLocations(string $xml): array
-{
-    preg_match_all('#<loc>([^<]+)</loc>#', $xml, $matches);
-
-    return array_map(fn (string $loc): string => html_entity_decode($loc, ENT_XML1 | ENT_QUOTES), $matches[1]);
-}
-
 it('lists a file for each kind of page search engines may index', function () {
     allowGames();
     Game::factory()->create(['status' => GameStatus::Live]);

@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Seo;
 
 use App\Http\Controllers\Controller;
 use App\Queries\Seo\SitemapQuery;
+use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Urls\SiteUrl;
 use Carbon\CarbonImmutable;
@@ -18,6 +19,11 @@ use Symfony\Component\HttpFoundation\Response;
  * the profiles worth a result. While guests cannot view the site, only its
  * static pages are open to a crawler, so only they are listed. A file is
  * built at most once an hour.
+ *
+ * Each language edition offered to search (SearchableEditions) has files of
+ * its own for the pages that name themselves there: `pages-de`, its home
+ * page and static pages, and `profiles-de-1` on. A post is listed once, at
+ * the address it names (PostUrl::canonical()), and a game at its plain one.
  */
 final class SitemapController extends Controller
 {
@@ -28,6 +34,7 @@ final class SitemapController extends Controller
     public function __construct(
         private readonly SitemapQuery $query,
         private readonly ProjectSettingsManager $settings,
+        private readonly SearchableEditions $editions,
     ) {}
 
     public function index(): Response
@@ -52,6 +59,14 @@ final class SitemapController extends Controller
                 }
             }
 
+            foreach ($this->editions->codes() as $edition) {
+                $files[] = "pages-{$edition}";
+
+                for ($file = 1, $last = $this->guestsMayView() ? $this->query->profileFiles(CarbonImmutable::now()) : 0; $file <= $last; $file++) {
+                    $files[] = "profiles-{$edition}-{$file}";
+                }
+            }
+
             // A file kept as missing before it had rows has them now that it is listed: it is built when next asked for,
             // rather than answering 404 for the rest of its hour from the address the index gives.
             foreach ($files as $file) {
@@ -71,6 +86,10 @@ final class SitemapController extends Controller
 
     public function file(string $file): Response
     {
+        // An edition's file, of an edition not in search — editions off, a code that is no language — is found
+        // missing before anything is kept of it: neither a lock nor an hour's empty entry for each name asked.
+        abort_if(preg_match('/^(?:pages|profiles)-([a-z]{2,3})(?:-|$)/', $file, $edition) === 1 && ! $this->editions->passes($edition[1]), 404);
+
         // A file that does not exist is kept as such for the hour too (''), so asking for it again — a crawler, or
         // anyone — builds nothing, until the index lists it.
         $xml = $this->remembered($this->cacheKey($file), fn (): string => $this->build($file) ?? '');
@@ -116,10 +135,16 @@ final class SitemapController extends Controller
 
     private function build(string $file): ?string
     {
-        if ($file === 'pages') {
-            $urls = array_map(fn (string $route): array => ['loc' => SiteUrl::route($route)], self::STATIC_PAGES);
+        if (preg_match('/^pages(?:-([a-z]{2,3}))?$/', $file, $pages) === 1) {
+            $edition = $pages[1] ?? null;
 
-            return self::urlset($this->guestsMayView() ? [['loc' => SiteUrl::route('feed')], ...$urls] : $urls);
+            if ($edition !== null && ! $this->editions->passes($edition)) {
+                return null;
+            }
+
+            $urls = array_map(fn (string $route): array => ['loc' => SiteUrl::route($route, edition: $edition)], self::STATIC_PAGES);
+
+            return self::urlset($this->guestsMayView() ? [['loc' => SiteUrl::route('feed', edition: $edition)], ...$urls] : $urls);
         }
 
         if (! $this->guestsMayView()) {
@@ -132,11 +157,18 @@ final class SitemapController extends Controller
             return $games === [] ? null : self::urlset($games);
         }
 
-        if (preg_match('/^(posts|profiles)-([1-9][0-9]{0,4})$/', $file, $match) !== 1) {
+        if (preg_match('/^(posts|profiles)(?:-([a-z]{2,3}))?-([1-9][0-9]{0,4})$/', $file, $match) !== 1) {
             return null;
         }
 
-        $page = (int) $match[2];
+        $edition = $match[2] !== '' ? $match[2] : null;
+
+        // A post is listed once, at the address it names; an edition lists the profiles while it is offered.
+        if ($edition !== null && ($match[1] === 'posts' || ! $this->editions->passes($edition))) {
+            return null;
+        }
+
+        $page = (int) $match[3];
         $now = CarbonImmutable::now();
 
         // Past the last file: answered from the count, before any page of rows is read at that offset.
@@ -144,22 +176,23 @@ final class SitemapController extends Controller
             return null;
         }
 
-        $urls = $match[1] === 'posts' ? $this->query->posts($page) : $this->query->profiles($page, $now);
+        $urls = $match[1] === 'posts' ? $this->query->posts($page) : $this->query->profiles($page, $now, $edition);
 
         return $urls === [] ? null : self::urlset($urls, images: $match[1] === 'posts');
     }
 
     /**
      * Keyed by the switches that decide what is listed — guests viewing the
-     * site, games on — so turning one off takes its pages out at once rather
-     * than within the hour a file is kept.
+     * site, games on, the editions offered to search — so turning one off
+     * takes its pages out at once rather than within the hour a file is kept.
      */
     private function cacheKey(string $file): string
     {
         $guests = $this->guestsMayView() ? 'guests' : 'members';
         $games = $this->settings->featureEnabled('allow_games') ? 'games' : 'no-games';
+        $editions = $this->editions->codes();
 
-        return "seo:sitemap:{$guests}:{$games}:{$file}";
+        return "seo:sitemap:{$guests}:{$games}:".($editions === [] ? '' : 'editions-'.implode('-', $editions).':').$file;
     }
 
     private function guestsMayView(): bool

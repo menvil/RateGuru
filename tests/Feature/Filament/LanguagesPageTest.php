@@ -5,6 +5,7 @@ use App\Filament\Pages\ProjectSettingsPage;
 use App\Filament\Pages\TranslationCenterPage;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Models\Category;
+use App\Models\EditionInSearch;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Support\Settings\PresetSettingsBuilder;
@@ -1131,4 +1132,18 @@ it('holds sixty languages in one table, in config order', function () {
 
     $page->set('status', 'disabled');
     expect(languagesListed($page))->toBe(array_slice($codes, 10));
+});
+
+it('has the editions offered to search read for the languages it offers now, after its response', function () {
+    [$edition, $withheld] = twoTranslatedLocales();
+    offerEveryInstalledLocaleExcept($withheld);
+    settingsTranslatedInto(supportedLocales());
+    allowLanguageEditions();
+    $this->withoutDefer();
+
+    expect(EditionInSearch::query()->count())->toBe(0);
+
+    languagesPage()->call('askToEnable', $withheld)->call('enableLanguage', $withheld);
+
+    expect(EditionInSearch::query()->pluck('locale')->all())->toContain($edition, $withheld);
 });

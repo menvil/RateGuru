@@ -104,6 +104,18 @@ final class ReadLanguagePrefix
     }
 
     /**
+     * The path a request came in at, its edition's prefix in front —
+     * `/de/posts/12`, or `/posts/12` at a plain address: the page a visit
+     * records it landed on, so an edition's visitors are told apart.
+     */
+    public static function pathAsItCameIn(Request $request): string
+    {
+        $edition = self::editionOf($request);
+
+        return '/'.trim(($edition !== null ? $edition.'/' : '').trim($request->path(), '/'), '/');
+    }
+
+    /**
      * The request as it would be at the plain address — a copy, its query
      * string untouched — or the request itself at a plain one: what a signed
      * link made for the plain address is checked against, as an edition is

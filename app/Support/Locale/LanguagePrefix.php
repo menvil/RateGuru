@@ -128,6 +128,27 @@ final class LanguagePrefix
     }
 
     /**
+     * A route's address in an edition — the plain one for null, or for a
+     * language without an edition — on the site's own origin (`app.url`),
+     * whatever page asks: what a canonical link, an alternate or the sitemap
+     * names. Built absolute, so the edition of the page asking never comes
+     * off it with the request's base URL.
+     */
+    public function route(?string $edition, string $name, mixed $parameters = []): string
+    {
+        $generator = app('url');
+        $url = $this->within($edition, fn (): string => route($name, $parameters));
+
+        // Within the site: what follows the root it was built from — the host asked, and the folder the site is installed
+        // in, which `app.url` names too.
+        $root = $generator->formatRoot($generator->formatScheme());
+        $within = str_starts_with($url, $root) ? substr($url, strlen($root)) : (string) parse_url($url, PHP_URL_PATH);
+
+        // The home page is the origin itself, as Laravel writes it.
+        return rtrim((string) config('app.url'), '/').(in_array($within, ['', '/'], true) ? '' : $within);
+    }
+
+    /**
      * The installed language a path starts with — `/de` or `/de/…` — whether
      * it has an edition or not: ReadLanguagePrefix decides what becomes of
      * it. A code that is no installed language is just a path.
@@ -139,6 +160,19 @@ final class LanguagePrefix
         }
 
         return $this->locales->isSupported($match[1]) ? $match[1] : null;
+    }
+
+    /**
+     * A path of this site as its plain page's, to match it to a page by: an
+     * edition's prefix taken off — `/de/posts/12` is `/posts/12` — and any
+     * other path as it is, the prefix of a language without an edition among
+     * them, as such an address serves no page of its own.
+     */
+    public function plainPath(string $path): string
+    {
+        $code = $this->candidate($path);
+
+        return $code !== null && $this->hasEdition($code) ? $this->strip($path) : $path;
     }
 
     /** The path without its prefix: `/de/posts/12` is `/posts/12`, `/de` is `/`. */
@@ -162,8 +196,11 @@ final class LanguagePrefix
             return $url;
         }
 
-        $path = $this->strip($parts['path'] ?? '/');
+        // Within the site: the folder it is installed under, if any, put back once the page's prefix is.
+        [$installed, $path] = $this->withinSite($parts['path'] ?? '/');
+        $path = $this->strip($path);
         $path = $this->within($locale, fn (): string => $this->format($path, null));
+        $path = $installed === null ? $path : $installed.($path === '/' ? '' : $path);
         $origin = isset($parts['host'])
             ? ($parts['scheme'] ?? 'https').'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '')
             : '';
@@ -184,11 +221,31 @@ final class LanguagePrefix
     {
         $path = parse_url($url, PHP_URL_PATH);
 
-        if (! is_string($path) || $this->candidate($path) === null || ! $this->switchedOn()) {
+        if (! is_string($path) || $this->candidate($this->withinSite($path)[1]) === null || ! $this->switchedOn()) {
             return $url;
         }
 
         return $this->swap($url, $locale);
+    }
+
+    /**
+     * A path of the site's as its routes read it, and the folder the site is
+     * installed under — `/community/de/about` is `/de/about` under
+     * `/community` — or the path as it is, and null, for a site at the root
+     * or a path not under its folder.
+     *
+     * @return array{0: ?string, 1: string}
+     */
+    private function withinSite(string $path): array
+    {
+        $generator = app('url');
+        $installed = rtrim((string) parse_url($generator->formatRoot($generator->formatScheme()), PHP_URL_PATH), '/');
+
+        if ($installed === '' || ($path !== $installed && ! str_starts_with($path, $installed.'/'))) {
+            return [null, $path];
+        }
+
+        return [$installed, substr($path, strlen($installed)) ?: '/'];
     }
 
     /** Whether a route takes a prefix: its group says so. */

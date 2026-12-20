@@ -12,6 +12,7 @@ use App\Queries\Games\TestLinkVersionQuery;
 use App\Services\Traffic\RequestSignals;
 use App\Support\Analytics\UtmTags;
 use App\Support\Games\Play\GameVisitorResolver;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Observability\DomainLogger;
 use App\Support\Privacy\MeasurementChoice;
 use App\Support\Traffic\Capture\ArrivalToken;
@@ -83,6 +84,9 @@ final class CaptureTrafficArrival
      */
     public static function takesPaidClickAt(string $path): bool
     {
+        // An edition's address is its plain page's at a prefix; one of a language without an edition leads elsewhere.
+        $path = app(LanguagePrefix::class)->plainPath($path);
+
         try {
             $route = Route::getRoutes()->match(Request::create($path, 'GET'));
         } catch (HttpExceptionInterface) {
@@ -209,7 +213,8 @@ final class CaptureTrafficArrival
             'slug' => $onGame && is_string($request->route('slug')) ? $request->route('slug') : null,
             'result' => $landsOnResult,
             'route' => $route,
-            'path' => mb_substr('/'.ltrim($request->path(), '/'), 0, 255),
+            // As it came in, so an edition's landing (`/de/…`) is told apart; reports group by the route, which is the same.
+            'path' => mb_substr(ReadLanguagePrefix::pathAsItCameIn($request), 0, 255),
             'host' => $host,
             ...self::postOf($request, $route),
             ...($tags === [] ? [] : ['tags' => $tags]),
@@ -317,7 +322,8 @@ final class CaptureTrafficArrival
             return null;
         }
 
-        $probe = Request::create((string) parse_url($referrer, PHP_URL_PATH) ?: '/');
+        // A page of an edition is its plain page's at a prefix (`/de/games/x/v1/anna` a game's result).
+        $probe = Request::create(app(LanguagePrefix::class)->plainPath((string) parse_url($referrer, PHP_URL_PATH) ?: '/'));
 
         try {
             // Each route is asked whether it matches, fallbacks last, rather than through the collection's match(),

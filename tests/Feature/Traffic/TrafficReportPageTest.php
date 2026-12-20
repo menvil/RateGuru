@@ -1649,3 +1649,18 @@ it('says so when nobody signed up on the filters', function () {
         ->assertSee('No sign-ups on these filters')
         ->assertDontSee('data-testid="traffic-signups-paid"', false);
 });
+
+it('checks a link to a game at a language edition\'s address as a link to the game', function () {
+    [$edition] = twoTranslatedLocales();
+    offerLocales([$edition]);
+    allowLanguageEditions();
+    $game = liveGame(publishableGameDraft())->game;
+    $this->source->update(['link_key' => 'pop']);
+
+    $inspection = fn (string $path) => Livewire::withQueryParams(['tab' => 'campaigns'])->test(TrafficSourcesPage::class)->call('load')
+        ->set('checkLink', url($path).'?rg_src=pop')->viewData('inspection');
+    $warnings = fn (string $path): array => array_column($inspection($path)->warnings, 'text');
+
+    expect($warnings("/{$edition}/games/{$game->slug}"))->toBe($warnings("/games/{$game->slug}"))
+        ->and(collect($warnings("/{$edition}/games/{$game->slug}"))->filter(fn (string $text): bool => str_contains($text, 'doesn’t open a game') || str_contains($text, 'can’t land on'))->all())->toBe([]);
+});

@@ -68,11 +68,6 @@ function countingHostResolver(): object
     return $counted;
 }
 
-function queuedPush(array $subscription = [], array $delivery = []): PushDelivery
-{
-    return PushDelivery::factory()->for(PushSubscription::factory()->create($subscription), 'subscription')->create($delivery);
-}
-
 it('sends a queued push encrypted, signed for its push service, pinned and in time, and marks it sent', function () {
     pushReady();
     $push = queuedPush();
