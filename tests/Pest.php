@@ -13947,7 +13947,9 @@ function holdLivewireReplies(mixed $page, string $component, string $method): vo
                     : []
 
                 if (holding && calls.some((call) => call.method === %s)) {
-                    reply.then(() => answered++, () => answered++)
+                    // Answered only when the server answered: a request the network refused was never rendered,
+                    // and is caught here so it raises no unhandled rejection.
+                    reply.then(() => answered++, () => {})
 
                     return new Promise((resolve, reject) => held.push(() => reply.then(resolve, reject)))
                 }
