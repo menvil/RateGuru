@@ -104,7 +104,8 @@
 
     @if (count($map) > 1)
         <x-admin.ui.card title="Scale map" description="Every scale lies over the same line, from the first of the question’s own options to the last. Pick an option to see how one vote for it counts in every other scale.">
-            <div class="rg-admin-scales__map" x-data="rgAdminScaleMap(@js($map), {{ $length }})" data-testid="rating-scale-map">
+            {{-- Keyed by what it draws: Alpine reads the scales once, so a scale saved, added or turned off draws a new map. --}}
+            <div class="rg-admin-scales__map" x-data="rgAdminScaleMap(@js($map), {{ $length }})" wire:key="rating-scale-map-{{ md5(json_encode($map)) }}" data-testid="rating-scale-map">
                 <template x-for="row in rows" :key="row.id">
                     <div class="rg-admin-scales__map-row">
                         <div class="rg-admin-scales__map-name"><b x-text="row.name"></b><span x-text="row.options.length + ' options'"></span></div>

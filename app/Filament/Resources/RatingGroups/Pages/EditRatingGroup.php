@@ -397,7 +397,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
-        $this->optionsChanged();
+        $this->loaded = null;
 
         if (! app(UnarchiveRatingOptionAction::class)->handle($this->actor(), $option)) {
             // Deleted since it was found here: said as for any option gone.
@@ -412,6 +412,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
+        $this->optionsChanged();
         $this->toast("{$option->label} unarchived · inactive");
     }
 

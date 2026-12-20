@@ -106,7 +106,7 @@ it('turns a scale off and on from the drawer, and keeps one turned off as it was
         ->call('editScale', $scale->id)
         ->set('draftActive', false)
         ->call('saveScale')
-        ->assertDispatched('rg-admin-toast', message: 'Europe saved and turned off', tone: 'success', action: null)
+        ->assertDispatched('rg-admin-toast', message: 'Europe turned off', tone: 'success', action: null)
         ->assertSee('Off');
 
     expect($scale->fresh()->is_active)->toBeFalse();
@@ -243,4 +243,34 @@ it('tells its scales card when the page saves, switches, archives, unarchives or
     $page->call('deleteOption', $third->id)->assertDispatched('rating-options-changed');
 
     expect(RatingOption::query()->find($third->id))->toBeNull();
+});
+
+it('turns a scale off from the drawer whatever the draft holds', function () {
+    $scale = evenRegionalScale($this->group, ['S', 'M', 'L']);
+
+    Livewire::test(RatingScalesEditor::class, ['groupId' => $this->group->id])
+        ->call('editScale', $scale->id)
+        ->set('draftOptions.0.label', '')
+        ->set('draftActive', false)
+        ->call('saveScale')
+        ->assertHasNoErrors()
+        ->assertDispatched('rg-admin-toast', message: 'Europe turned off', tone: 'success', action: null);
+
+    expect($scale->fresh())->is_active->toBeFalse()
+        ->and($scale->fresh()->currentOptions()->first()->label)->toBe('S');
+});
+
+it('asks before removing a scale even when the call skips the question', function () {
+    $scale = evenRegionalScale($this->group, ['S', 'M']);
+
+    $editor = Livewire::test(RatingScalesEditor::class, ['groupId' => $this->group->id])
+        ->call('editScale', $scale->id)
+        ->call('removeScale')
+        ->assertSet('confirmingRemove', true);
+
+    expect(RatingScale::query()->find($scale->id))->not->toBeNull();
+
+    $editor->call('removeScale');
+
+    expect(RatingScale::query()->find($scale->id))->toBeNull();
 });
