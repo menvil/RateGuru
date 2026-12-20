@@ -52,16 +52,24 @@
     // would stand taller than its cap — and the picture fills it. A length, capped by max-width, rather than
     // a percentage: a feed column as wide as what it holds must read that width before the picture comes.
     // Unknown, the box is sized by the picture as before.
-    $box = function (mixed $width, mixed $height) use ($maxHeight): ?string {
+    // The ratio is the given size's; the widest it may be drawn is the widest copy the srcset offers (the browser
+    // picks a larger one for a wider room), never wider than that.
+    $box = function (mixed $width, mixed $height, ?string $srcset = null) use ($maxHeight): ?string {
         $width = (int) $width;
         $height = (int) $height;
 
-        return $width > 0 && $height > 0
-            ? "aspect-ratio: {$width} / {$height}; width: min({$width}px, calc({$maxHeight} * {$width} / {$height})); max-width: 100%"
-            : null;
+        if ($width <= 0 || $height <= 0) {
+            return null;
+        }
+
+        preg_match_all('/\s(\d+)w(?:,|$)/', ' '.trim((string) $srcset), $offered);
+        $widest = max($width, ...array_map(intval(...), $offered[1] ?: [0]));
+
+        return "aspect-ratio: {$width} / {$height}; width: min({$widest}px, calc({$maxHeight} * {$width} / {$height})); max-width: 100%";
     };
-    $imageBox = $box($width, $height);
-    $filledClasses = 'block size-full rounded-rgMedia object-contain';
+    $imageBox = $box($width, $height, $srcset);
+    // Its cap kept on the img as well: the box already stands no taller, and the img still says how tall it may be.
+    $filledClasses = "block size-full {$maxHeightClass} rounded-rgMedia object-contain";
 
     // A null $loading (eager) always means this is the one prioritized image
     // for its view — the feed/saved-posts/profile loops' first card
