@@ -406,6 +406,24 @@ it('removes a copy kept before once a regeneration makes it no smaller, and keep
     Storage::disk('public')->assertMissing($kept->path);
 });
 
+it('keeps a copy kept before, row and all, when its file will not go as a regeneration drops it', function () {
+    bindRecordingImageVariantProcessor();
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    app(MediaVariantWriter::class)->write($asset, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
+    $kept = app(MediaVariantWriter::class)->write($asset, 'master', feed960AvifCopy());
+
+    // The storage refuses to delete that one file.
+    app()->instance(MediaStorage::class, new SelectiveDeleteFailureStorage(app(MediaStorage::class), $kept->path));
+
+    bindRecordingImageVariantProcessor(null, MediaVariantName::PostFeed960Avif);
+    app(MediaVariantWriter::class)->write($asset, 'master', feed960AvifCopy());
+
+    // Its row stays for a withdrawal to find, the file is still there, and nothing marks it not kept.
+    expect(MediaVariant::query()->whereKey($kept->id)->exists())->toBeTrue()
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe([]);
+    Storage::disk('public')->assertExists($kept->path);
+});
+
 it('clears the mark of a copy once a regeneration keeps it', function () {
     bindRecordingImageVariantProcessor(null, MediaVariantName::PostFeed960Avif);
     $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);

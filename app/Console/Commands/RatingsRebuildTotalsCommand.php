@@ -35,7 +35,8 @@ final class RatingsRebuildTotalsCommand extends Command
         $postId = $this->option('post-id');
         $posts = Post::withTrashed()->select('id');
 
-        if (filled($postId)) {
+        // Given at all — blank included — the run is for one post: never every post because the value was empty.
+        if ($postId !== null) {
             // A post's id, as written: "123abc" is no post, never post 123, and checking nothing is no pass.
             if (preg_match('/^[1-9][0-9]{0,17}$/', (string) $postId) !== 1) {
                 $this->error('--post-id takes a post\'s id.');
@@ -54,6 +55,12 @@ final class RatingsRebuildTotalsCommand extends Command
             $checked += count($ids);
             array_push($differing, ...$reconcile->handle($ids, $repair));
         });
+
+        if ($postId !== null && $checked === 0) {
+            $this->error("No post {$postId}: nothing was checked.");
+
+            return self::FAILURE;
+        }
 
         if ($differing === []) {
             $this->info("The rating totals of {$checked} ".($checked === 1 ? 'post match its' : 'posts match their').' votes.');

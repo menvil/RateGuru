@@ -1,5 +1,6 @@
 <?php
 
+use App\Livewire\Feed\FeedPage;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
@@ -179,4 +180,45 @@ it('reads the questions afresh where an answer is written, past the request\'s c
     expect($manager->activeGroups()->firstWhere('key', 'type')->options)->toHaveCount(3)
         ->and($manager->freshActiveGroups()->firstWhere('key', 'type')->options)->toHaveCount(2)
         ->and($manager->activeGroups()->firstWhere('key', 'type')->options)->toHaveCount(2);
+});
+
+it('names each card\'s save listener for its own post, never the save of any post', function () {
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'show_saved_posts' => true]])->save();
+    app(ProjectSettingsManager::class)->flush();
+    $posts = Post::factory()->count(2)->published()->create();
+
+    $html = html_entity_decode((string) test()->actingAs(User::factory()->create())->get('/')->assertOk()->getContent());
+
+    foreach ($posts as $post) {
+        expect($html)->toContain('"saved-post-changed.'.$post->id.'"');
+    }
+
+    expect($html)->not->toContain('"saved-post-changed"');
+});
+
+it('does not draw the feed again when a post opened over it, or none, is closed', function () {
+    $post = Post::factory()->published()->create();
+
+    // Over the page (overlay mode): closing changes nothing the feed page draws.
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'post_detail_overlay_mode' => true]])->save();
+    app(ProjectSettingsManager::class)->flush();
+
+    Livewire\Livewire::test(FeedPage::class)
+        ->call('selectPost', $post->id)
+        ->dispatch('clear-selected-post')
+        ->assertSet('selectedPostId', null)
+        ->assertRenderSkipped();
+
+    // In a column of the page: closing it takes the column away, so the page is drawn.
+    $settings->forceFill(['feature_flags' => [...$settings->feature_flags, 'post_detail_overlay_mode' => false]])->save();
+    app(ProjectSettingsManager::class)->flush();
+
+    Livewire\Livewire::test(FeedPage::class)
+        ->call('selectPost', $post->id)
+        ->dispatch('clear-selected-post')
+        ->assertSet('selectedPostId', null)
+        ->assertRenderNotSkipped()
+        ->assertDontSeeHtml('data-testid="post-detail-column"');
 });

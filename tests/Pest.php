@@ -50,6 +50,7 @@ use App\Enums\MediaStatus;
 use App\Enums\MediaTool;
 use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
+use App\Enums\MediaVisibility;
 use App\Enums\PostStatus;
 use App\Enums\PushMode;
 use App\Enums\ReportStatus;
@@ -149,11 +150,15 @@ use App\Services\Media\Classification\MediaContentClassifier;
 use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\GeneratedMediaVariant;
 use App\Services\Media\ImageVariantProcessor;
+use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaReferenceChecker;
+use App\Services\Media\MediaStorage;
+use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
 use App\Services\Media\MediaVariantSpecification;
 use App\Services\Media\NormalizedImage;
+use App\Services\Media\StoredMedia;
 use App\Services\Media\VideoProbeResult;
 use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsPeriod;
@@ -233,6 +238,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
@@ -300,37 +306,6 @@ pest()->beforeEach(function (): void {
         traceBrowserTest('end');
     }
 })->in('Browser');
-
-/*
-|--------------------------------------------------------------------------
-| Expectations
-|--------------------------------------------------------------------------
-|
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
-|
-*/
-
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
-
-/*
-|--------------------------------------------------------------------------
-| Functions
-|--------------------------------------------------------------------------
-|
-| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
-| project that you don't want to repeat in every file. Here you can also expose helpers as
-| global functions to help you to reduce the number of lines of code in your test files.
-|
-*/
-
-function something()
-{
-    // ..
-}
 
 /**
  * A HostResolver test double that never touches real DNS — shared by every
@@ -9420,6 +9395,8 @@ function dateRangeDayButton(mixed $page, string $calendar, CarbonImmutable $day)
         }
 
         $earlier = $page->script("Math.min(...[...document.querySelectorAll('{$calendar} [data-day]')].map((day) => Number(day.dataset.day))) > {$stamp}");
+        // Traced: the month paging is a suspect in a calendar test that has hung the CI Browser suite now and then.
+        traceBrowserTest('date range: '.($earlier ? 'previous' : 'next').' month, looking for '.$day->toDateString());
         $page->click("{$calendar} [aria-label=\"".($earlier ? 'Previous month' : 'Next month').'"]:visible');
     }
 
@@ -10152,7 +10129,9 @@ function watchLivewireUpdates(mixed $page): void
 {
     $page->script(<<<'JS'
         (() => {
-            const uri = document.querySelector('[data-update-uri]').getAttribute('data-update-uri')
+            // Where Livewire sends its requests, as Livewire itself reads it: from its own script
+            // tag (the admin panel), or from the settings the site's layouts give its bundle.
+            const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
             const fetch = window.fetch
 
             window.livewireUri = uri
@@ -10180,6 +10159,27 @@ function livewireUpdatesSinceWatching(mixed $page): array
             sameDocument: window.notReloaded === true,
         }))()
     JS);
+}
+
+/**
+ * Runs $test with Vite put back and pointed at a dev server, which needs no
+ * manifest. Feature tests otherwise render without Vite (above); through the
+ * dev server a page names each script and stylesheet it loads as
+ * http://vite.test/<entry>, for a test to find where the page loads it.
+ */
+function throughViteDevServer(Closure $test): mixed
+{
+    $hotFile = tempnam(sys_get_temp_dir(), 'vite-hot-');
+    file_put_contents($hotFile, 'http://vite.test');
+
+    try {
+        test()->withVite();
+        Vite::useHotFile($hotFile);
+
+        return $test();
+    } finally {
+        unlink($hotFile);
+    }
 }
 
 /**
@@ -13850,7 +13850,9 @@ function gateLivewireRequests(mixed $page): void
 {
     $page->script(<<<'JS'
         (() => {
-            const uri = document.querySelector('[data-update-uri]').getAttribute('data-update-uri')
+            // Where Livewire sends its requests, as Livewire itself reads it: from its own script
+            // tag (the admin panel), or from the settings the site's layouts give its bundle.
+            const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
             const fetch = window.fetch
             const gate = window.livewireGate = { hold: false, fail: false, waiting: [] }
 
@@ -17523,4 +17525,77 @@ function liveChallenge(array $more = []): EngagementChallenge
         'prizes' => 0,
         ...$more,
     ]);
+}
+
+/**
+ * Delegates every call to a real MediaStorage except deleteIfExists(), which
+ * throws for one specific path — shared by the media tests that simulate "this exact file's
+ * delete failed for a real storage reason" (variant vs master) without
+ * mocking the whole interface per scenario.
+ */
+final class SelectiveDeleteFailureStorage implements MediaStorage
+{
+    public function __construct(
+        private readonly MediaStorage $real,
+        private readonly string $failingPath,
+    ) {}
+
+    public function storeNormalized(NormalizedImage $image, MediaStoreRequest $request, ?string $originalFilename): StoredMedia
+    {
+        return $this->real->storeNormalized($image, $request, $originalFilename);
+    }
+
+    public function putContents(MediaLocation $location, string $contents, MediaVisibility $visibility): void
+    {
+        $this->real->putContents($location, $contents, $visibility);
+    }
+
+    public function putFile(MediaLocation $location, string $localPath, MediaVisibility $visibility): void
+    {
+        $this->real->putFile($location, $localPath, $visibility);
+    }
+
+    public function copyToFile(MediaLocation $location, string $localPath): void
+    {
+        $this->real->copyToFile($location, $localPath);
+    }
+
+    public function exists(MediaLocation $location): bool
+    {
+        return $this->real->exists($location);
+    }
+
+    public function size(MediaLocation $location): int
+    {
+        return $this->real->size($location);
+    }
+
+    public function readStream(MediaLocation $location)
+    {
+        return $this->real->readStream($location);
+    }
+
+    public function delete(MediaLocation $location): void
+    {
+        $this->real->delete($location);
+    }
+
+    public function deleteIfExists(MediaLocation $location): void
+    {
+        if ($location->path === $this->failingPath) {
+            throw new RuntimeException('Simulated storage failure.');
+        }
+
+        $this->real->deleteIfExists($location);
+    }
+
+    public function allFiles(string $disk, string $directory): array
+    {
+        return $this->real->allFiles($disk, $directory);
+    }
+
+    public function lastModified(MediaLocation $location): int
+    {
+        return $this->real->lastModified($location);
+    }
 }

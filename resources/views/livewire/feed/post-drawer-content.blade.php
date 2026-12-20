@@ -112,6 +112,7 @@
                     <div data-testid="post-drawer-voting" wire:click.stop>
                         <livewire:posts.post-voting
                             :post-id="$post->id"
+                            :post="$post"
                             variant="pill"
                             :key="'post-detail-vote-pill-'.$post->id"
                         />
