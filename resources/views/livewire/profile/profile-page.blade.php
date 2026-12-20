@@ -288,4 +288,7 @@
             @endif
         </div>
     </div>
+
+    {{-- The list's one voting, which its cards hand their votes to (docs/architecture/performance.md, "One voting per list"). --}}
+    <livewire:voting.card-voting :key="'card-voting'" />
 </div>

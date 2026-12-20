@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\DB;
  * stored totals rather than counted from the votes, no post read again for
  * each card, nothing read for a feature that is off, and no query more for
  * each card.
- * A vote reaches only its own post's copies: the listeners each card's
- * components declare are named for their post.
+ * A vote reaches only its own post's copies: the listeners each card
+ * declares are named for its post.
  */
 
 beforeEach(function () {
@@ -112,15 +112,23 @@ it('reads no saved posts while saving posts is off, and reads them once while it
 it('names each card\'s vote listeners for its own post, never the vote of any post', function () {
     $posts = Post::factory()->count(2)->published()->create();
 
-    $html = html_entity_decode((string) test()->get('/')->assertOk()->getContent());
+    $html = (string) test()->get('/')->assertOk()->getContent();
+    $page = livewireDom($html);
 
+    // A card listens for its own post's votes (card-voting.js), by the post it names and each of its questions.
     foreach ($posts as $post) {
-        expect($html)->toContain('"rating-voted.'.$post->id.'.type"')
-            ->toContain('"rating-voted.'.$post->id.'.mood"')
-            ->toContain('"post-voted.'.$post->id.'"');
+        $card = "//*[@data-testid='post-card'][@data-post-id='{$post->id}']";
+
+        expect($page->query($card)->item(0)?->getAttribute('x-data'))->toContain('rgCardVoting('.$post->id.')')
+            ->and(collect($page->query($card.'//*[@data-card-question]'))->map(fn (DOMElement $question): string => $question->getAttribute('data-card-question'))->all())->toBe(['type', 'mood']);
     }
 
-    expect($html)->not->toContain('"rating-voted"')
+    expect(file_get_contents(resource_path('js/card-voting.js')))
+        ->toContain('`post-voted.${postId}`')
+        ->toContain('`rating-voted.${postId}.${key}`');
+
+    // And no component on the page listens for every vote.
+    expect(html_entity_decode($html))->not->toContain('"rating-voted"')
         ->not->toContain('"post-voted"');
 });
 

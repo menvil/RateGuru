@@ -10129,7 +10129,8 @@ function translationCenterFingerprint(Testable $page, string $unit): string
 /**
  * Counts, from here on, every Livewire update the page sends — through the
  * fetch Livewire calls, and through the browser's own record of requests, so
- * the proof does not rest on how Livewire happens to send them.
+ * the proof does not rest on how Livewire happens to send them. What each
+ * fetch carried is kept too (livewireRequestBodiesSinceWatching()).
  *
  * The browser records a request when it finishes, so the record is read by
  * when each one started: a request the page sent while it was still loading
@@ -10147,11 +10148,13 @@ function watchLivewireUpdates(mixed $page): void
 
             window.livewireUri = uri
             window.livewireFetches = 0
+            window.livewireBodies = []
             window.livewireWatchedFrom = performance.now()
             window.notReloaded = true
             window.fetch = function (input, ...rest) {
                 if (String(input?.url ?? input).startsWith(uri)) {
                     window.livewireFetches++
+                    window.livewireBodies.push(String(rest[0]?.body ?? ''))
                 }
 
                 return fetch.call(this, input, ...rest)
@@ -10170,6 +10173,17 @@ function livewireUpdatesSinceWatching(mixed $page): array
             sameDocument: window.notReloaded === true,
         }))()
     JS);
+}
+
+/**
+ * What each Livewire update the page has sent since watchLivewireUpdates() carried, as sent, in the order sent: for
+ * a test to say what a request was for.
+ *
+ * @return list<string>
+ */
+function livewireRequestBodiesSinceWatching(mixed $page): array
+{
+    return $page->script('window.livewireBodies ?? []');
 }
 
 /**
@@ -13907,6 +13921,53 @@ function gateLivewireRequests(mixed $page): void
             }
         })()
     JS);
+}
+
+/**
+ * Holds back the replies to the page's Livewire requests that call $method on the component named $component: each
+ * request is sent, and the server answers it, but the page is handed the reply only once released
+ * (`window.releaseLivewireReplies()`) — a reply that comes later than another sent after it, as two requests side
+ * by side can. `window.heldLivewireReplies()` counts the requests held as they are sent;
+ * `window.answeredLivewireReplies()` those the server has answered, so what a held reply says is settled before a
+ * test writes anything after it.
+ */
+function holdLivewireReplies(mixed $page, string $component, string $method): void
+{
+    $page->script(sprintf(<<<'JS'
+        (() => {
+            const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
+            const fetch = window.fetch
+            const held = []
+            let answered = 0
+            let holding = true
+
+            window.fetch = function (input, ...rest) {
+                const reply = fetch.call(this, input, ...rest)
+                const calls = String(input?.url ?? input).startsWith(uri)
+                    ? (JSON.parse(String(rest[0]?.body ?? '{}')).components ?? [])
+                        .filter((component) => JSON.parse(component.snapshot).memo.name === %s)
+                        .flatMap((component) => component.calls ?? [])
+                    : []
+
+                if (holding && calls.some((call) => call.method === %s)) {
+                    // Answered only when the server answered: a request the network refused was never rendered,
+                    // and is caught here so it raises no unhandled rejection.
+                    reply.then(() => answered++, () => {})
+
+                    return new Promise((resolve, reject) => held.push(() => reply.then(resolve, reject)))
+                }
+
+                return reply
+            }
+
+            window.heldLivewireReplies = () => held.length
+            window.answeredLivewireReplies = () => answered
+            window.releaseLivewireReplies = () => {
+                holding = false
+                held.splice(0).forEach((hand) => hand())
+            }
+        })()
+    JS, json_encode($component), json_encode($method)));
 }
 
 /** The id of one row's field. */

@@ -157,16 +157,13 @@ it('refreshes matching post voting instances after another rail votes', function
     $component = Livewire::test(PostVoting::class, [
         'postId' => $post->id,
         'variant' => 'rail',
-        'hasPreloadedState' => true,
-        'preloadedUpvotes' => 1,
-        'preloadedDownvotes' => 0,
+        'post' => $post,
     ])->assertSeeHtml('data-testid="post-upvote-count-'.$post->id.'"');
 
     // Another rail's vote counts the post anew.
     $post->forceFill(['upvotes_count' => 7])->save();
 
-    $component->dispatch('post-voted.'.$post->id, postId: $post->id)
-        ->assertSet('hasPreloadedState', false);
+    $component->dispatch('post-voted.'.$post->id, postId: $post->id);
 
     expect($component->html())->toMatch('/data-testid="post-upvote-count-'.$post->id.'"[^>]*>\s*7\s*</');
 });
@@ -353,8 +350,7 @@ it('draws the post as it is once a vote on it is refused, not as the page had it
 
     $voting = Livewire::actingAs($user)->test(PostVoting::class, [
         'postId' => $post->id,
-        'hasPreloadedState' => true,
-        'preloadedCanVote' => true,
+        'post' => $post,
     ]);
 
     // Taken down after the page was drawn.

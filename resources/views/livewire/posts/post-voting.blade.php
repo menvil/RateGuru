@@ -24,47 +24,7 @@
     @endphp
 
     @if($variant === 'rail')
-        <div class="flex w-8 flex-col items-center gap-1 pt-1" data-testid="post-voting-rail">
-            <button
-                type="button"
-                aria-label="{{ __('ui.a11y.vote_up') }}"
-                wire:click.stop="vote('up')"
-                wire:target="vote"
-                wire:loading.attr="disabled"
-                @disabled($votingDisabled)
-                aria-pressed="{{ $upActive ? 'true' : 'false' }}"
-                data-state="{{ $upActive ? 'active' : 'idle' }}"
-                data-testid="post-upvote-button-{{ $postId }}"
-                class="{{ $upActive ? 'text-rg-good' : 'text-rg-muted' }} {{ $upRing }} rg-tap cursor-pointer rounded-rgSm p-1 transition hover:bg-rg-card2 hover:text-rg-good focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
-            >
-                <x-ui.icon name="arrow-up" class="size-4" />
-            </button>
-
-            <span
-                class="{{ $upActive ? 'text-rg-good' : ($downActive ? 'text-rg-accent2' : 'text-rg-text2') }} text-[13px] font-bold"
-                title="{{ __('ui.voting.score') }}"
-                aria-label="{{ __('ui.a11y.score', ['score' => $score]) }}"
-                data-testid="post-upvote-count-{{ $postId }}"
-            >
-                {{ $score }}
-            </span>
-            @include('livewire.posts.partials.waiting-vote-mark')
-
-            <button
-                type="button"
-                aria-label="{{ __('ui.a11y.vote_down') }}"
-                wire:click.stop="vote('down')"
-                wire:target="vote"
-                wire:loading.attr="disabled"
-                @disabled($votingDisabled)
-                aria-pressed="{{ $downActive ? 'true' : 'false' }}"
-                data-state="{{ $downActive ? 'active' : 'idle' }}"
-                data-testid="post-downvote-button-{{ $postId }}"
-                class="{{ $downActive ? 'text-rg-accent2' : 'text-rg-muted' }} {{ $downRing }} rg-tap cursor-pointer rounded-rgSm p-1 transition hover:bg-rg-card2 hover:text-rg-accent2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
-            >
-                <x-ui.icon name="arrow-down" class="size-4" />
-            </button>
-        </div>
+        @include('livewire.posts.partials.vote-rail', ['wiring' => 'livewire'])
     @elseif($variant === 'pill')
         <div class="inline-flex items-center gap-1.5 rounded-rgPill border border-rg-border2 bg-rg-card2 px-2.5 py-1" data-testid="post-voting-pill">
             <button
