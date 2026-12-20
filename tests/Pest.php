@@ -230,6 +230,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
@@ -10043,7 +10044,9 @@ function watchLivewireUpdates(mixed $page): void
 {
     $page->script(<<<'JS'
         (() => {
-            const uri = document.querySelector('[data-update-uri]').getAttribute('data-update-uri')
+            // Where Livewire sends its requests, as Livewire itself reads it: from its own script
+            // tag (the admin panel), or from the settings the site's layouts give its bundle.
+            const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
             const fetch = window.fetch
 
             window.livewireUri = uri
@@ -10071,6 +10074,27 @@ function livewireUpdatesSinceWatching(mixed $page): array
             sameDocument: window.notReloaded === true,
         }))()
     JS);
+}
+
+/**
+ * Runs $test with Vite put back and pointed at a dev server, which needs no
+ * manifest. Feature tests otherwise render without Vite (above); through the
+ * dev server a page names each script and stylesheet it loads as
+ * http://vite.test/<entry>, for a test to find where the page loads it.
+ */
+function throughViteDevServer(Closure $test): mixed
+{
+    $hotFile = tempnam(sys_get_temp_dir(), 'vite-hot-');
+    file_put_contents($hotFile, 'http://vite.test');
+
+    try {
+        test()->withVite();
+        Vite::useHotFile($hotFile);
+
+        return $test();
+    } finally {
+        unlink($hotFile);
+    }
 }
 
 /**
@@ -13741,7 +13765,9 @@ function gateLivewireRequests(mixed $page): void
 {
     $page->script(<<<'JS'
         (() => {
-            const uri = document.querySelector('[data-update-uri]').getAttribute('data-update-uri')
+            // Where Livewire sends its requests, as Livewire itself reads it: from its own script
+            // tag (the admin panel), or from the settings the site's layouts give its bundle.
+            const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
             const fetch = window.fetch
             const gate = window.livewireGate = { hold: false, fail: false, waiting: [] }
 

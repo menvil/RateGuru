@@ -38,7 +38,23 @@
 
         <script>{!! file_get_contents(resource_path('js/theme-bootstrap.js')) !!}</script>
 
+        {{-- The site's bundle, Livewire and Alpine in it; Livewire starts once the scripts below have run. --}}
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+        @php
+            // The offers to turn notifications on and to install the site, at the foot of the page
+            // (layouts.partials.push-ask, app-install), read once for both.
+            $pushAsking = \App\Models\PushSetting::askingFor(auth()->user());
+            $appInstalling = \App\Models\PushSetting::installingFor(auth()->user());
+        @endphp
+        {{-- What only some pages run: the offers' and the Notifications page's push.js, a game's rounds
+             (page-scripts). In the head, so a page wire:navigate brings in has them before Alpine draws it. --}}
+        @if ($pushAsking !== null || $appInstalling !== null || request()->routeIs('push.settings'))
+            @vite('resources/js/push.js')
+        @endif
+        @stack('page-scripts')
+
+        @livewireStyles
     </head>
     <body class="min-h-screen bg-rg-bg font-sans text-rg-text antialiased">
         @php
@@ -641,7 +657,9 @@
             </template>
         </div>
 
-        @include('layouts.partials.push-ask')
-        @include('layouts.partials.app-install')
+        @include('layouts.partials.push-ask', ['asking' => $pushAsking])
+        @include('layouts.partials.app-install', ['installing' => $appInstalling])
+
+        @livewireScriptConfig
     </body>
 </html>

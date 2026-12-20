@@ -16,6 +16,9 @@
     // direction when it has no letter (WrittenText). The site's own titles
     // keep the page's direction.
     'titleDir' => null,
+    // What tells this dialog apart from the same one drawn again by the same
+    // Livewire component: a post's id, on each card of a feed.
+    'titleKey' => null,
     // An Alpine expression for the title's text, for a dialog whose title is known in the browser before the
     // server draws it (the page's picture viewer, opened by a card). `title` stays what is drawn without it. It
     // reads its own way when it has a letter, as WrittenText decides on the server: one without keeps the page's.
@@ -32,7 +35,19 @@
     ];
 
     $maxWidthClass = $sizes[$size] ?? $sizes['md'];
-    $titleId = 'ui-modal-title-'.str()->uuid();
+    // The same on every render, so a Livewire redraw leaves the dialog's
+    // attributes as they were: made from the Livewire component drawing it,
+    // whose id it keeps from render to render, and from what tells the dialog
+    // apart in it — unique on the page as long as a dialog repeated in one
+    // component is given its titleKey.
+    $drawingComponent = app('livewire')->current();
+    $titleId = 'ui-modal-title-'.substr(md5(implode('|', [
+        $drawingComponent ? $drawingComponent->getId() : '',
+        (string) $titleKey,
+        (string) ($title ?? ''),
+        $state,
+        (string) $attributes->get('data-testid', ''),
+    ])), 0, 16);
 @endphp
 
 <div

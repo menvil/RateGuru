@@ -3,9 +3,9 @@
     app"), at the asking window's good moments and never beside it: the
     browser's own Install where it has one — Chrome, Edge — and how to add the
     site in Safari on an iPhone, an iPad or a Mac. resources/js/push.js
-    decides when. Drawn only where installing is offered, from the cache.
+    decides when. Drawn only where installing is offered, from the cache, as
+    the layout read it ($installing, which also brings push.js into the head).
 --}}
-@php($installing = \App\Models\PushSetting::installingFor(auth()->user()))
 @if ($installing !== null)
     <div
         x-data="rgAppInstall(@js($installing))"
