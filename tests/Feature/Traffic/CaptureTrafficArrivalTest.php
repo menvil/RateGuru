@@ -2,6 +2,7 @@
 
 use App\Actions\Traffic\CopyCreditedKeysAction;
 use App\Actions\Traffic\RecordPaidClickAction;
+use App\Enums\AccountSignupPlace;
 use App\Enums\TrafficCampaignStatus;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficCostUnit;
@@ -23,6 +24,7 @@ use App\Models\TrafficVisitDetail;
 use App\Models\TrafficVisitPost;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\Traffic\Attribution\SignupPlace;
 use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\TrafficArrival;
@@ -614,4 +616,30 @@ it('counts no paid click, no visit and no view of a post its author deleted, who
     $live = clickOn('/posts/'.Post::factory()->published()->create()->id);
 
     expect((string) $live->getContent())->toContain('name="rg-arrival"')->toContain('name="rg-presence"');
+});
+
+it('records a page of a language edition as it came in, prefix and all, under the route its plain page has', function () {
+    recordTraffic(site: true);
+    [$edition] = twoTranslatedLocales();
+    offerLocales([$edition]);
+    allowLanguageEditions();
+    $post = Post::factory()->published()->create();
+
+    // The route is what the reports group by: an edition's landing is counted with its plain page's.
+    expect(printedArrival(clickOn("/{$edition}/posts/{$post->id}")))->toMatchArray(['route' => 'posts.show', 'path' => "/{$edition}/posts/{$post->id}", 'post' => $post->id])
+        ->and(printedArrival(clickOn("/{$edition}")))->toMatchArray(['route' => 'feed', 'path' => "/{$edition}"])
+        ->and(printedArrival(clickOn("/posts/{$post->id}")))->toMatchArray(['route' => 'posts.show', 'path' => "/posts/{$post->id}"])
+        // A paid click on an edition's page is taken as on its plain page; one of a language without an edition is not.
+        ->and(CaptureTrafficArrival::takesPaidClickAt("/{$edition}/games/{$this->slug}"))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt("/en/games/{$this->slug}"))->toBeFalse()
+        // A sign-up made on an edition's page is made on the page it is the edition of.
+        ->and(SignupPlace::of("/{$edition}/games/{$this->slug}"))->toBe(AccountSignupPlace::Game)
+        ->and(SignupPlace::of("/{$edition}/posts/{$post->id}"))->toBe(AccountSignupPlace::Post);
+});
+
+it('records the landing as before while the switch is off', function () {
+    recordTraffic(site: true);
+    $post = Post::factory()->published()->create();
+
+    expect(printedArrival(clickOn("/posts/{$post->id}")))->toMatchArray(['route' => 'posts.show', 'path' => "/posts/{$post->id}"]);
 });
