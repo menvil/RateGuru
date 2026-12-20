@@ -13924,7 +13924,9 @@ function gateLivewireRequests(mixed $page): void
  * Holds back the replies to the page's Livewire requests that call $method on the component named $component: each
  * request is sent, and the server answers it, but the page is handed the reply only once released
  * (`window.releaseLivewireReplies()`) — a reply that comes later than another sent after it, as two requests side
- * by side can.
+ * by side can. `window.heldLivewireReplies()` counts the requests held as they are sent;
+ * `window.answeredLivewireReplies()` those the server has answered, so what a held reply says is settled before a
+ * test writes anything after it.
  */
 function holdLivewireReplies(mixed $page, string $component, string $method): void
 {
@@ -13933,6 +13935,7 @@ function holdLivewireReplies(mixed $page, string $component, string $method): vo
             const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
             const fetch = window.fetch
             const held = []
+            let answered = 0
             let holding = true
 
             window.fetch = function (input, ...rest) {
@@ -13944,6 +13947,8 @@ function holdLivewireReplies(mixed $page, string $component, string $method): vo
                     : []
 
                 if (holding && calls.some((call) => call.method === %s)) {
+                    reply.then(() => answered++, () => answered++)
+
                     return new Promise((resolve, reject) => held.push(() => reply.then(resolve, reject)))
                 }
 
@@ -13951,6 +13956,7 @@ function holdLivewireReplies(mixed $page, string $component, string $method): vo
             }
 
             window.heldLivewireReplies = () => held.length
+            window.answeredLivewireReplies = () => answered
             window.releaseLivewireReplies = () => {
                 holding = false
                 held.splice(0).forEach((hand) => hand())

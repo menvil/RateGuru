@@ -139,10 +139,11 @@ it('draws the newest of a card\'s replies, whatever order they come back in', fu
     $page->click($card.' [data-testid="post-card-link"]')
         ->assertVisible($panel.' [data-testid="post-downvote-button-'.$post->id.'"]');
 
-    // The panel's vote makes the card ask for its arrows as they are then: down. That reply is held back.
+    // The panel's vote makes the card ask for its arrows as they are then: down. That reply is held back, once
+    // the server has drawn it, before the card's own vote.
     holdLivewireReplies($page, 'voting.card-voting', 'arrows');
     $page->click($panel.' [data-testid="post-downvote-button-'.$post->id.'"]');
-    waitForScript($page, 'window.heldLivewireReplies()', 1);
+    waitForScript($page, 'window.answeredLivewireReplies()', 1);
 
     // The card's own vote after it takes the down back, and its reply comes back first.
     $page->click($card.' [data-testid="post-upvote-button-'.$post->id.'"]');
@@ -171,10 +172,11 @@ it('ends with the card and the panel alike when both vote on a post at almost th
     $page->click($card.' [data-testid="post-card-link"]')
         ->assertVisible($panel.' [data-testid="post-downvote-button-'.$post->id.'"]');
 
-    // The card's up is saved, its reply — the arrows with the up — held back on its way.
+    // The card's up is saved, its reply — the arrows with the up — drawn by the server before the panel's vote,
+    // and held back on its way.
     holdLivewireReplies($page, 'voting.card-voting', 'vote');
     $page->click($card.' [data-testid="post-upvote-button-'.$post->id.'"]');
-    waitForScript($page, 'window.heldLivewireReplies()', 1);
+    waitForScript($page, 'window.answeredLivewireReplies()', 1);
 
     // Meanwhile the panel's down takes that up back, and the panel tells the page.
     $page->script('window.addEventListener("post-voted.'.$post->id.'", (event) => { if (event.target.closest(\'[data-testid="post-drawer"]\')) window.panelVoted = true })');
