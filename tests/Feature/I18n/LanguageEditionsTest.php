@@ -12,7 +12,6 @@ use App\Support\Locale\LanguagePrefix;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Auth\Notifications\VerifyEmail;
-use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
@@ -22,7 +21,6 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route as RouteFacade;
 use Illuminate\Support\Facades\URL;
-use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
 use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
@@ -76,23 +74,6 @@ function cacheRoutesAsProductionDoes(): void
     }
 
     $router->setCompiledRoutes($routes->compile());
-}
-
-/**
- * A request sent with its REQUEST_URI exactly as written, as the web server
- * hands it over: Symfony's Request::create() refuses some of what a client can
- * send — a backslash — before the application would ever see it.
- */
-function sentAsTheServerHandsItOver(string $uri): TestResponse
-{
-    $request = Request::create(rtrim((string) config('app.url'), '/').'/');
-    $request->server->set('REQUEST_URI', $uri);
-    $request->server->set('QUERY_STRING', (string) parse_url($uri, PHP_URL_QUERY));
-    $kernel = app(HttpKernel::class);
-    $response = $kernel->handle($request);
-    $kernel->terminate($request, $response);
-
-    return TestResponse::fromBaseResponse($response);
 }
 
 /**

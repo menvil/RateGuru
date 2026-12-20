@@ -283,6 +283,27 @@ it('names an offered edition\'s feed, static page and profile as their own canon
     'a profile' => fn () => '/u/'.indexableProfile()->username,
 ]);
 
+it('names a page and its languages under the path the site is installed at', function () {
+    // The site installed under /community, as the web server hands its requests over.
+    $installed = ['SCRIPT_NAME' => '/community/index.php', 'PHP_SELF' => '/community/index.php', 'SCRIPT_FILENAME' => public_path('index.php')];
+    $site = rtrim((string) config('app.url'), '/').'/community';
+    $alternates = ['en' => "{$site}/about", $this->edition => "{$site}/{$this->edition}/about", 'x-default' => "{$site}/about"];
+
+    $atEdition = addressesNamedBy(sentAsTheServerHandsItOver("/community/{$this->edition}/about", $installed)->assertOk()->getContent());
+    $atPlain = addressesNamedBy(sentAsTheServerHandsItOver('/community/about', $installed)->assertOk()->getContent());
+
+    expect($atEdition['canonical'])->toBe(["{$site}/{$this->edition}/about"])
+        ->and($atEdition['alternates'])->toBe($alternates)
+        ->and($atEdition['og'])->toBe("{$site}/about")
+        ->and($atPlain['canonical'])->toBe(["{$site}/about"])
+        ->and($atPlain['alternates'])->toBe($alternates);
+
+    // The language switcher takes a reader of the edition to the plain page under the same folder.
+    URL::forceRootUrl($site);
+
+    expect(app(LanguagePrefix::class)->afterChoosing("{$site}/{$this->edition}/about?x=1", 'en'))->toBe("{$site}/about?x=1");
+});
+
 it('names the plain address from an edition not offered, and links no language', function () {
     $named = addressesNamedBy($this->get("/{$this->untranslated}/about")->assertOk()->getContent());
 

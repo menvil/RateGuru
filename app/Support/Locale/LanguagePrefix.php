@@ -196,8 +196,11 @@ final class LanguagePrefix
             return $url;
         }
 
-        $path = $this->strip($parts['path'] ?? '/');
+        // Within the site: the folder it is installed under, if any, put back once the page's prefix is.
+        [$installed, $path] = $this->withinSite($parts['path'] ?? '/');
+        $path = $this->strip($path);
         $path = $this->within($locale, fn (): string => $this->format($path, null));
+        $path = $installed === null ? $path : $installed.($path === '/' ? '' : $path);
         $origin = isset($parts['host'])
             ? ($parts['scheme'] ?? 'https').'://'.$parts['host'].(isset($parts['port']) ? ':'.$parts['port'] : '')
             : '';
@@ -218,11 +221,31 @@ final class LanguagePrefix
     {
         $path = parse_url($url, PHP_URL_PATH);
 
-        if (! is_string($path) || $this->candidate($path) === null || ! $this->switchedOn()) {
+        if (! is_string($path) || $this->candidate($this->withinSite($path)[1]) === null || ! $this->switchedOn()) {
             return $url;
         }
 
         return $this->swap($url, $locale);
+    }
+
+    /**
+     * A path of the site's as its routes read it, and the folder the site is
+     * installed under — `/community/de/about` is `/de/about` under
+     * `/community` — or the path as it is, and null, for a site at the root
+     * or a path not under its folder.
+     *
+     * @return array{0: ?string, 1: string}
+     */
+    private function withinSite(string $path): array
+    {
+        $generator = app('url');
+        $installed = rtrim((string) parse_url($generator->formatRoot($generator->formatScheme()), PHP_URL_PATH), '/');
+
+        if ($installed === '' || ($path !== $installed && ! str_starts_with($path, $installed.'/'))) {
+            return [null, $path];
+        }
+
+        return [$installed, substr($path, strlen($installed)) ?: '/'];
     }
 
     /** Whether a route takes a prefix: its group says so. */

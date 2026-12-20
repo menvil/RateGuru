@@ -219,6 +219,7 @@ use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
 use Firebase\JWT\JWT;
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -16698,6 +16699,32 @@ function allowLanguageEditions(bool $allowed = true): void
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), LanguagePrefix::SWITCH => $allowed]])->save();
     app(ProjectSettingsManager::class)->flush();
+}
+
+/**
+ * A request sent with its REQUEST_URI exactly as written, as the web server
+ * hands it over — Symfony's Request::create() refuses some of what a client can
+ * send, a backslash among them, before the application would ever see it —
+ * with these server variables besides: a site installed under a folder is
+ * told by SCRIPT_NAME.
+ *
+ * @param  array<string, string>  $server
+ */
+function sentAsTheServerHandsItOver(string $uri, array $server = []): TestResponse
+{
+    $request = Request::create(rtrim((string) config('app.url'), '/').'/');
+    $request->server->set('REQUEST_URI', $uri);
+    $request->server->set('QUERY_STRING', (string) parse_url($uri, PHP_URL_QUERY));
+
+    foreach ($server as $name => $value) {
+        $request->server->set($name, $value);
+    }
+
+    $kernel = app(HttpKernel::class);
+    $response = $kernel->handle($request);
+    $kernel->terminate($request, $response);
+
+    return TestResponse::fromBaseResponse($response);
 }
 
 /**
