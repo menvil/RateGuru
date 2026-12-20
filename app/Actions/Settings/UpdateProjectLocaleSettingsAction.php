@@ -5,6 +5,7 @@ namespace App\Actions\Settings;
 use App\Exceptions\Settings\IncompleteLocaleCatalogException;
 use App\Models\ProjectSettings;
 use App\Support\Locale\LocaleManager;
+use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Translations\TranslationCatalogInspector;
 use Illuminate\Support\Facades\DB;
@@ -68,6 +69,8 @@ final class UpdateProjectLocaleSettingsAction
         });
 
         $this->manager->flush();
+        // Which editions search engines are offered is read by the languages offered: a new offering begins.
+        app(SearchableEditions::class)->offeringChanged();
 
         return $settings;
     }
@@ -114,6 +117,8 @@ final class UpdateProjectLocaleSettingsAction
         });
 
         $this->manager->flush();
+        // Which editions search engines are offered is read by the languages offered: a new offering begins.
+        app(SearchableEditions::class)->offeringChanged();
 
         return $settings;
     }

@@ -14,6 +14,7 @@
 // that names Livewire's settings.
 import '../../vendor/livewire/livewire/dist/livewire.js';
 import './share.js';
+import './card-voting.js';
 import './auth-modal.js';
 import './email-first.js';
 import './modal.js';

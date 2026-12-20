@@ -26,9 +26,9 @@
 #   --apply   Validates the entire plan before the first mutation, then
 #             converges in dependency order: service-support directory,
 #             target operations bundle, perimeter, SSH restriction, PHP-FPM
-#             pool, active-target Nginx, Supervisor, scheduler cron,
-#             public-storage ACL, mail capture, mail signing, mail gateway,
-#             base services — validating
+#             pool, active-target Nginx, Nginx brotli, Supervisor, scheduler
+#             cron, public-storage ACL, mail capture, mail signing, mail
+#             gateway, base services — validating
 #             every configuration family before its service is ever
 #             reloaded, and ending with the authoritative --verify report.
 #   --verify  Read-only. The authoritative install-bootstrap-services contract gate: exits 0
@@ -55,6 +55,17 @@
 #                                that keeps them off this host's own network
 #                                (host run only; a target-scoped run never
 #                                touches it);
+#   install-nginx-brotli         owns brotli compression for the host's Nginx:
+#                                the modules the prepare action built for the
+#                                release's nginx, their load configuration and
+#                                the http-level brotli configuration — enabled
+#                                only when they fit the nginx the host runs,
+#                                otherwise disabled for a stated reason, which
+#                                its --verify passes. Host run only: before the
+#                                sites' nginx -t its --disable-unfit takes out
+#                                a brotli the installed nginx would refuse, and
+#                                after the sites its --apply converges it; a
+#                                target-scoped run never touches it;
 #   install-public-storage-access owns the narrow www-data POSIX ACL on
 #                                shared and shared/storage;
 #   install-mail-capture         owns Mailpit/Mailtrap Local end to end
@@ -286,6 +297,9 @@ OPERATIONS_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTA
 PERIMETER_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN "${SCRIPT_DIR}/install-target-perimeter")"
 MEDIA_FETCH_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN "${SCRIPT_DIR}/install-media-fetch-isolation")"
 PUBLIC_STORAGE_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN "${SCRIPT_DIR}/install-public-storage-access")"
+# Brotli for the host's Nginx: one configuration for every site, so host scope
+# only, like yt-dlp's isolation.
+NGINX_BROTLI_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN "${SCRIPT_DIR}/install-nginx-brotli")"
 # The deployment-marker half of the Nightwatch installer, and only that half:
 # the sudo wrapper the GitHub deploy channel invokes after a deployment, its
 # sudoers grant and the primitive behind it. The AGENT stays what it always
@@ -2330,6 +2344,8 @@ report_child_contracts() {
         report_child_state "media-fetch:install-media-fetch-isolation" \
             "yt-dlp's accounts, their sudo rule and the table keeping them off this host's network" \
             "${MEDIA_FETCH_INSTALLER_BIN}" --verify
+
+        report_nginx_brotli
     fi
 
     local target_id
@@ -2422,6 +2438,42 @@ report_media_fetch_plan() {
     else
         item CONFLICT "media-fetch:plan" "install-media-fetch-isolation --check refuses (a resolver other than 127.0.0.53; an account of its names RateGuru did not create, or one with a password; the distribution's nftables.service enabled or running)" \
             "run install-media-fetch-isolation --check for the reason; where it is nftables.service, disable it as infrastructure/runbooks/bootstrap-host.md says (saving ufw's rules first); --apply never takes over an account it did not create"
+    fi
+}
+
+# report_nginx_brotli — the child's own verdict, and the state it names:
+# brotli enabled, or disabled for the reason it states. A disabled brotli is a
+# PASS — nginx serves gzip, and that is a state, not a fault; what fails is
+# brotli files that are not what the child's --apply leaves.
+report_nginx_brotli() {
+    local name="nginx-brotli:install-nginx-brotli" output state
+
+    if [[ ! -x "${NGINX_BROTLI_INSTALLER_BIN}" ]]; then
+        item CONFLICT "${name}" "not executable: ${NGINX_BROTLI_INSTALLER_BIN} (brotli for the host's Nginx)" \
+            "run from a full repository checkout"
+        return 0
+    fi
+
+    if output="$("${NGINX_BROTLI_INSTALLER_BIN}" --verify 2>&1)"; then
+        state="$(sed -n 's/^BROTLI //p' <<<"${output}" | head -n 1)"
+        item PASS "${name}" "child verify passed — brotli ${state:-state not reported}"
+        return 0
+    fi
+
+    state="$(sed -n 's/^BROTLI //p' <<<"${output}" | head -n 1)"
+
+    # "Not converged yet" and "could never be converged" are different
+    # answers: a plan the child's own --check refuses is one the apply gate
+    # refuses too.
+    if [[ "${MODE}" == check ]] && ! "${NGINX_BROTLI_INSTALLER_BIN}" --check >/dev/null 2>&1; then
+        item CONFLICT "${name}" "install-nginx-brotli --check refuses its plan — brotli ${state:-state not reported}" \
+            "run install-nginx-brotli --check for the reason; what it refuses, --apply never changes"
+    elif [[ "${MODE}" == check ]]; then
+        item MISSING "${name}" "child verify does not pass yet — brotli ${state:-state not reported}" \
+            "invoke install-nginx-brotli --apply once the Nginx sites converge (what does not fit the host's nginx it disables, never installs)"
+    else
+        item CONFLICT "${name}" "child verify failed — brotli ${state:-state not reported}" \
+            "re-run install-bootstrap-services --apply, or install-nginx-brotli --apply, after review"
     fi
 }
 
@@ -2730,7 +2782,7 @@ contract_satisfied() {
 
 run_contract_report() {
     printf 'RateGuru bootstrap services installer (%s mode)\n' "${MODE}"
-    printf 'Coordinates: target operations, perimeter, media fetch isolation, public-storage ACL, mail capture, mail signing, mail gateway; directly owns the active-target service files\n'
+    printf 'Coordinates: target operations, perimeter, media fetch isolation, Nginx brotli, public-storage ACL, mail capture, mail signing, mail gateway; directly owns the active-target service files\n'
 
     if provisioning; then
         printf 'Scope: planned production target %s only — host-wide families are out of scope entirely, base services are inspected and never started, and this run never activates the target\n' "${TARGET_SCOPE}"
@@ -3635,6 +3687,32 @@ converge_media_fetch_isolation() {
         || fail "install-media-fetch-isolation --apply failed — aborting before any later component (it restored what it replaced)"
 }
 
+# Brotli the host's nginx would refuse, out before anything tests nginx: modules
+# built for another nginx than the one installed now, or a brotli half
+# installed, would fail the sites' nginx -t below — and with it every
+# preparation that could have taken them out. The child takes out only what
+# does not fit, and installs nothing; what fits stays for the --apply after
+# the sites.
+disable_unfit_nginx_brotli() {
+    action "child:install-nginx-brotli --disable-unfit (brotli that no longer fits this nginx comes out before the sites' nginx -t)"
+    "${NGINX_BROTLI_INSTALLER_BIN}" --disable-unfit \
+        || fail "install-nginx-brotli --disable-unfit failed — aborting before the Nginx sites are touched (its output above says what it took out, and what it put back)"
+}
+
+# Brotli for the host's Nginx, once the sites have converged and nginx -t has
+# passed with them: the child tests nginx again with brotli in place, takes
+# brotli back out if nginx refuses it, and reloads only for a change.
+converge_nginx_brotli() {
+    if "${NGINX_BROTLI_INSTALLER_BIN}" --verify >/dev/null 2>&1; then
+        action "child:install-nginx-brotli already compliant (its own --verify passes) — skipped"
+        return 0
+    fi
+
+    action "child:install-nginx-brotli --apply (owns the brotli modules, their load configuration and the http brotli configuration)"
+    "${NGINX_BROTLI_INSTALLER_BIN}" --apply \
+        || fail "install-nginx-brotli --apply failed — aborting before any later component (its output above says what it put back, or what it left and why)"
+}
+
 converge_public_storage_access() {
     local target_id="$1"
 
@@ -3786,6 +3864,19 @@ apply_gate_media_fetch() {
         || fail "install-media-fetch-isolation --check refuses (run it for the reason) — nothing was changed"
 }
 
+# apply_gate_nginx_brotli — host scope, before the first mutation: the child is
+# there to run, and nothing at a brotli path is something it would refuse to
+# replace.
+apply_gate_nginx_brotli() {
+    target_scoped && return 0
+
+    [[ -x "${NGINX_BROTLI_INSTALLER_BIN}" ]] \
+        || fail "install-nginx-brotli is not executable: ${NGINX_BROTLI_INSTALLER_BIN} — run from a full repository checkout"
+
+    "${NGINX_BROTLI_INSTALLER_BIN}" --check >/dev/null 2>&1 \
+        || fail "install-nginx-brotli --check refuses (run it for the reason) — nothing was changed"
+}
+
 # --- Apply --------------------------------------------------------------------
 
 # apply_gate_prerequisites — the authoritative earlier-slice verifies, never
@@ -3933,6 +4024,7 @@ perform_apply() {
     apply_gate_mail_signing
     apply_gate_mail_gateway
     apply_gate_media_fetch
+    apply_gate_nginx_brotli
 
     # Destination safety.
     apply_gate_destinations
@@ -3974,14 +4066,26 @@ perform_apply() {
         converge_php_fpm "${target_id}"
     done
 
-    # 10. Active-target Nginx. Site files per target, then ONE validated
-    # nginx -t / reload / worker-group verification for the whole apply —
-    # never one reload per target.
+    # 10. Active-target Nginx. In the host run, brotli that no longer fits the
+    # nginx installed now comes out first, so it can never fail the test
+    # below. Then site files per target, and ONE validated nginx -t / reload /
+    # worker-group verification for the whole apply — never one reload per
+    # target.
+    if ! target_scoped; then
+        disable_unfit_nginx_brotli
+    fi
+
     NGINX_FILES_CHANGED=false
     for target_id in "${ACTIVE_TARGETS[@]}"; do
         converge_nginx_files "${target_id}"
     done
     converge_nginx_service
+
+    # 10a. Brotli for that Nginx, host scope only: one configuration for every
+    # site, on an nginx whose sites have just passed nginx -t.
+    if ! target_scoped; then
+        converge_nginx_brotli
+    fi
 
     # 11. Supervisor (base service first, then the validated program config;
     # activation deferred on PRE_DEPLOY).

@@ -19,6 +19,10 @@ final readonly class MediaVariantSpecification
         public MediaResizeMode $mode,
         public int $quality,
         public ?string $outputMimeType = null,
+        // The variant this one is a lighter copy of — an AVIF copy names the
+        // WebP it copies. Such a copy is kept only when it comes out smaller
+        // than that variant (MediaVariantWriter), and is made after it.
+        public ?MediaVariantName $alternativeOf = null,
     ) {}
 
     /**

@@ -18,11 +18,13 @@ class RatingVoteDistribution
      */
     public function forPostAndGroup(Post $post, RatingGroup $group): array
     {
+        // Each option's answers on the post as stored (post_rating_totals), never its votes counted: one read of the
+        // options with their row each beside them (docs/rating/configurable-voting.md, "Stored totals").
         $options = $group->options()
             ->ordered()
-            ->withCount(['votes as vote_count' => fn ($query) => $query
+            ->withSum(['totals as vote_count' => fn ($query) => $query
                 ->where('post_id', $post->id)
-                ->where('rating_group_id', $group->id)])
+                ->where('rating_group_id', $group->id)], 'votes')
             ->get();
 
         $counts = $options->mapWithKeys(fn (RatingOption $option): array => [

@@ -2,6 +2,9 @@
     'post' => null,
     'src' => null,
     'srcset' => null,
+    // The srcset's AVIF copies (ResponsiveImage::$avifSrcset), drawn as a
+    // <source> before the <img> when there are.
+    'avifSrcset' => null,
     'sizes' => null,
     'width' => null,
     'height' => null,
@@ -35,6 +38,38 @@
         : 'flex w-full items-center justify-center overflow-hidden rounded-rgMedia bg-rg-card2';
 
     $imageClasses = "block h-auto w-auto max-w-full {$maxHeightClass} rounded-rgMedia object-contain mx-auto";
+
+    // The same cap as a length, for the box below.
+    $maxHeight = match ($context) {
+        'fullscreen' => 'min(80vh, calc(var(--rg-modal-height, 100dvh) - 3rem - var(--rg-modal-chrome, 5.75rem)))',
+        'drawer' => '70vh',
+        default => '75vh',
+    };
+
+    // A picture has no size of its own until it loads, and with both sides auto its box is 0 × 0 until then:
+    // everything below it moves when it arrives. With its width and height known (the variant's), the box is
+    // drawn at once instead — as wide as the room, never wider than the picture itself, nor so wide that it
+    // would stand taller than its cap — and the picture fills it. A length, capped by max-width, rather than
+    // a percentage: a feed column as wide as what it holds must read that width before the picture comes.
+    // Unknown, the box is sized by the picture as before.
+    // The ratio is the given size's; the widest it may be drawn is the widest copy the srcset offers (the browser
+    // picks a larger one for a wider room), never wider than that.
+    $box = function (mixed $width, mixed $height, ?string $srcset = null) use ($maxHeight): ?string {
+        $width = (int) $width;
+        $height = (int) $height;
+
+        if ($width <= 0 || $height <= 0) {
+            return null;
+        }
+
+        preg_match_all('/\s(\d+)w(?:,|$)/', ' '.trim((string) $srcset), $offered);
+        $widest = max($width, ...array_map(intval(...), $offered[1] ?: [0]));
+
+        return "aspect-ratio: {$width} / {$height}; width: min({$widest}px, calc({$maxHeight} * {$width} / {$height})); max-width: 100%";
+    };
+    $imageBox = $box($width, $height, $srcset);
+    // Its cap kept on the img as well: the box already stands no taller, and the img still says how tall it may be.
+    $filledClasses = "block size-full {$maxHeightClass} rounded-rgMedia object-contain";
 
     // A null $loading (eager) always means this is the one prioritized image
     // for its view — the feed/saved-posts/profile loops' first card
@@ -72,7 +107,8 @@
         data-testid="post-video"
     >
         {{-- As wide as the picture, so its buttons sit on it, not beside a tall clip. --}}
-        <div class="relative inline-flex max-w-full">
+        @php($videoBox = $box($video->width, $video->height))
+        <div class="relative inline-flex max-w-full" @if($videoBox) style="{{ $videoBox }}" @endif>
         <video
             x-ref="video"
             @if($eagerVideo && $withControls) src="{{ $video->src }}" @endif
@@ -93,7 +129,7 @@
             @endif
             aria-label="{{ $altText }}"
             @if($imageTestid) data-testid="{{ $imageTestid }}" @endif
-            class="{{ $imageClasses }} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+            class="{{ $videoBox ? $filledClasses : $imageClasses }} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
         ></video>
 
         @unless($withControls)
@@ -143,10 +179,29 @@
             <button
                 type="button"
                 class="cursor-zoom-in rounded-rgMedia focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+                @if($imageBox) style="{{ $imageBox }}" @endif
                 x-on:click.stop="{{ $openFullscreen }}"
                 @if($testid) data-testid="{{ $testid }}" @endif
                 aria-label="{{ __('ui.a11y.open_image') }}"
             >
+                <x-media.picture :avif-srcset="$avifSrcset" :sizes="$sizes">
+                    <img
+                        src="{{ $imageUrl }}"
+                        @if($srcset) srcset="{{ $srcset }}" @endif
+                        @if($sizes) sizes="{{ $sizes }}" @endif
+                        @if($width) width="{{ $width }}" @endif
+                        @if($height) height="{{ $height }}" @endif
+                        alt="{{ $altText }}"
+                        decoding="async"
+                        @if($loading) loading="{{ $loading }}" @endif
+                        @if($fetchPriority) fetchpriority="{{ $fetchPriority }}" @endif
+                        @if($imageTestid) data-testid="{{ $imageTestid }}" @endif
+                        class="{{ $imageBox ? $filledClasses : $imageClasses }}"
+                    >
+                </x-media.picture>
+            </button>
+        @else
+            <x-media.picture :avif-srcset="$avifSrcset" :sizes="$sizes">
                 <img
                     src="{{ $imageUrl }}"
                     @if($srcset) srcset="{{ $srcset }}" @endif
@@ -158,23 +213,10 @@
                     @if($loading) loading="{{ $loading }}" @endif
                     @if($fetchPriority) fetchpriority="{{ $fetchPriority }}" @endif
                     @if($imageTestid) data-testid="{{ $imageTestid }}" @endif
+                    @if($imageBox) style="{{ $imageBox }}" @endif
                     class="{{ $imageClasses }}"
                 >
-            </button>
-        @else
-            <img
-                src="{{ $imageUrl }}"
-                @if($srcset) srcset="{{ $srcset }}" @endif
-                @if($sizes) sizes="{{ $sizes }}" @endif
-                @if($width) width="{{ $width }}" @endif
-                @if($height) height="{{ $height }}" @endif
-                alt="{{ $altText }}"
-                decoding="async"
-                @if($loading) loading="{{ $loading }}" @endif
-                @if($fetchPriority) fetchpriority="{{ $fetchPriority }}" @endif
-                @if($imageTestid) data-testid="{{ $imageTestid }}" @endif
-                class="{{ $imageClasses }}"
-            >
+            </x-media.picture>
         @endif
     </div>
 @endif

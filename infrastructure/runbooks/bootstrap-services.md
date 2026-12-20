@@ -43,6 +43,7 @@ installer's logic:
 | `install-target-operations` | `/home/www/rateguru/config/deployment-targets.json`, `deployment.conf`, the operational bundle under `/home/www/rateguru/bin` |
 | `install-target-perimeter` | generic deploy/rollback/cleanup wrappers, sudoers, backup cron, legacy-wrapper absence |
 | `install-media-fetch-isolation` | the account each target's yt-dlp runs as, the sudo rule, and the nftables table that keeps them off this host's network (bootstrap-host.md, "Media fetch isolation"); its `--check` is a gate before the first change |
+| `install-nginx-brotli` | brotli for the host's Nginx: the modules the prepare action built, their load configuration and link, the http-level brotli configuration and the record of what `--apply` concluded (bootstrap-host.md, "Nginx brotli"). Brotli disabled for a stated reason passes its `--verify`, and the reason shows in this report; its `--check` is a gate before the first change, and its `--disable-unfit` runs before the Nginx sites are tested |
 | `install-public-storage-access` | the narrow `user:www-data:--x` POSIX ACL on `shared` and `shared/storage` (active targets only) |
 | `install-mail-capture` (+ `verify-mail-capture --read-only`) | Mailpit/Mailtrap Local end to end: users, state, units, pinned binaries, their Nginx vhosts — a shared-host-service, never per-target |
 | `install-mail-signing` (`--check` / `--verify`) | the host-global DKIM signer end to end: the `opendkim` package, `/etc/opendkim.conf` and its KeyTable, SigningTable and TrustedHosts rendered from the reviewed signing plan, the service, its ownership marker and the signer's read access to each reviewed key (metadata only) — host scope only, never per-target, and a no-op with no reviewed signing identity; see [`mail-signing.md`](mail-signing.md) |
@@ -341,11 +342,16 @@ generalized in Phase 8.
 9. PHP-FPM pool (install → config test → enable/start → reload only if
    needed → socket verification) — healthy before Nginx runtime
    verification depends on it
-10. active-target Nginx (install site + enabled symlink → `nginx -t` →
+10. active-target Nginx (host run: first `install-nginx-brotli
+    --disable-unfit`, which takes out a brotli the installed nginx would
+    refuse, or a half-installed one, and installs nothing — so it can never
+    fail the `nginx -t` below; then install site + enabled symlink → `nginx -t` →
     reload if running/changed, enable+start on a clean host; unrelated
     sites, including the distro default, are never removed or disabled —
     a real conflict surfaces via `nginx -t` and is reported, not resolved
     by inventing cleanup policy)
+10a. `install-nginx-brotli` (verify → skip | apply; host run only, once the
+    sites above have passed `nginx -t`; a target-scoped run never asks it)
 11. Supervisor (base service enabled/started *before* the program config —
     see PRE_DEPLOY above; then install + reread validation; update/start
     the program only on a DEPLOYED target)

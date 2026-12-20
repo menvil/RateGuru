@@ -1,20 +1,26 @@
 <?php
 
+use App\Enums\PushDeliveryStatus;
 use App\Models\Comment;
+use App\Models\GameAttempt;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Notifications\EmailAddressChangedNotification;
 use App\Notifications\PostCommentedNotification;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Settings\ProjectSettingsManager;
-use Illuminate\Contracts\Http\Kernel as HttpKernel;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route as RouteFacade;
-use Illuminate\Testing\TestResponse;
+use Illuminate\Support\Facades\URL;
 use Laravel\Socialite\Facades\Socialite;
 use Livewire\Mechanisms\FrontendAssets\FrontendAssets;
 use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
@@ -68,23 +74,6 @@ function cacheRoutesAsProductionDoes(): void
     }
 
     $router->setCompiledRoutes($routes->compile());
-}
-
-/**
- * A request sent with its REQUEST_URI exactly as written, as the web server
- * hands it over: Symfony's Request::create() refuses some of what a client can
- * send — a backslash — before the application would ever see it.
- */
-function sentAsTheServerHandsItOver(string $uri): TestResponse
-{
-    $request = Request::create(rtrim((string) config('app.url'), '/').'/');
-    $request->server->set('REQUEST_URI', $uri);
-    $request->server->set('QUERY_STRING', (string) parse_url($uri, PHP_URL_QUERY));
-    $kernel = app(HttpKernel::class);
-    $response = $kernel->handle($request);
-    $kernel->terminate($request, $response);
-
-    return TestResponse::fromBaseResponse($response);
 }
 
 /**
@@ -592,14 +581,141 @@ it('serves a Livewire update plain once the page\'s language has no edition any 
     expect($response->json('components.0.effects.html'))->toContain('href="'.url("/u/{$commenter->username}").'"');
 });
 
-it('writes a notification\'s links plain, whichever edition the action that sent it was taken in', function () {
-    $post = Post::factory()->published()->create();
+it('leads a notification into the edition of its recipient\'s language, whichever edition the action that sent it was taken in', function (Closure $recipient, Closure $expected) {
+    $post = Post::factory()->published()->create(['user_id' => $recipient($this)->id]);
     $actor = User::factory()->create();
     $comment = Comment::factory()->create(['post_id' => $post->id, 'user_id' => $actor->id]);
 
-    app(LanguagePrefix::class)->within($this->edition, fn () => $post->user->notify(new PostCommentedNotification($post, $comment, $actor)));
+    // Sent from a page of another edition, as a comment posted there sends it.
+    app(LanguagePrefix::class)->within($this->saved, fn () => $post->user->notify(new PostCommentedNotification($post, $comment, $actor)));
 
-    expect($post->user->notifications()->sole()->data['url'] ?? null)->toBe(url("/posts/{$post->id}"));
+    expect($post->user->notifications()->sole()->data['url'] ?? null)->toBe($expected($this, $post));
+})->with([
+    'a recipient whose language has an edition' => [fn ($test) => User::factory()->create(['locale' => $test->edition]), fn ($test, Post $post) => url("/{$test->edition}/posts/{$post->id}")],
+    'an English recipient' => [fn ($test) => User::factory()->create(['locale' => 'en']), fn ($test, Post $post) => url("/posts/{$post->id}")],
+    'a recipient whose language is not offered' => [fn ($test) => User::factory()->create(['locale' => $test->withheld]), fn ($test, Post $post) => url("/posts/{$post->id}")],
+]);
+
+it('leads every notification to the plain addresses while the switch is off', function () {
+    allowLanguageEditions(false);
+    $recipient = User::factory()->create(['locale' => $this->edition]);
+    $post = Post::factory()->published()->create(['user_id' => $recipient->id]);
+    $actor = User::factory()->create();
+
+    $post->user->notify(new PostCommentedNotification($post, Comment::factory()->create(['post_id' => $post->id, 'user_id' => $actor->id]), $actor));
+
+    expect($recipient->notifications()->sole()->data['url'] ?? null)->toBe(url("/posts/{$post->id}"));
+});
+
+it('sends a mail whose links lead into the edition of its recipient\'s language, the signed confirmation link plain', function () {
+    config(['mail.default' => 'array']);
+    Mail::purge('array');
+    $recipient = User::factory()->unverified()->create(['locale' => $this->edition]);
+
+    $recipient->notify(new ResetPassword('a-token'));
+    $recipient->notify(new VerifyEmail);
+
+    $sent = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
+    $html = fn (int $index): string => html_entity_decode((string) $sent[$index]->getOriginalMessage()->getHtmlBody());
+
+    expect($html(0))->toContain(url("/{$this->edition}/reset-password/a-token"))
+        ->and($html(1))->toContain(url('/verify-email/'.$recipient->id.'/'))
+        ->not->toContain(url("/{$this->edition}/verify-email"));
+});
+
+it('leads a mail written in a language of its own into that language\'s edition, as its text is', function () {
+    config(['mail.default' => 'array']);
+    Mail::purge('array');
+
+    // The notice of a changed address goes to the old one, in the account's language: no recipient's to read.
+    Notification::route('mail', 'old@example.com')->notify((new EmailAddressChangedNotification('new@example.com'))->locale($this->edition));
+
+    $html = html_entity_decode((string) app('mail.manager')->mailer('array')->getSymfonyTransport()->messages()[0]->getOriginalMessage()->getHtmlBody());
+
+    expect($html)->toContain(url("/{$this->edition}/profile"))
+        ->toContain(url("/{$this->edition}/contact"));
+});
+
+it('opens a push into the edition of the language it was written in, and plain for English or while the switch is off', function () {
+    $open = fn (string $locale): string => $this->get(URL::temporarySignedRoute('push.open', now()->addDay(), ['delivery' => queuedPush([], ['status' => PushDeliveryStatus::Sent, 'url' => '/?sort=top', 'locale' => $locale])->id], absolute: false))->headers->get('Location');
+
+    expect($open($this->edition))->toBe(url("/{$this->edition}?sort=top"))
+        ->and($open('en'))->toBe(url('/?sort=top'))
+        ->and($open($this->withheld))->toBe(url('/?sort=top'));
+
+    allowLanguageEditions(false);
+
+    expect($open($this->edition))->toBe(url('/?sort=top'));
+});
+
+it('opens every kind of push for a reader of an edition at a page that serves it, a signed link still signed', function (Closure $path, Closure $expected) {
+    $version = liveGame(publishableGameDraft());
+    // The reader's own attempt, played in their browser.
+    $browser = str_repeat('r', 40);
+    $attempt = GameAttempt::factory()->create(['game_id' => $version->game_id, 'version_id' => $version->id, 'locale' => $this->edition, 'visitor_hash' => browserHashOf($browser)]);
+    $stored = $path($this, $attempt);
+    $push = queuedPush([], ['status' => PushDeliveryStatus::Sent, 'url' => $stored, 'locale' => $this->edition]);
+
+    $location = (string) $this->get(URL::temporarySignedRoute('push.open', now()->addDay(), ['delivery' => $push->id], absolute: false))->headers->get('Location');
+
+    expect($location)->toBe($expected($this, $stored));
+
+    // The page it leads to answers, and a signed one with its signature whole.
+    $onward = $this->withCookie((string) config('games.visitor_cookie.name'), $browser)->get($location);
+    expect($onward->status())->toBeIn([200, 302]);
+
+    if (str_contains($stored, 'signature=')) {
+        expect(URL::hasValidRelativeSignature(Request::create((string) parse_url($location, PHP_URL_PATH).'?'.parse_url($location, PHP_URL_QUERY))))->toBeTrue()
+            ->and($onward->headers->get('Location'))->toBe(url("/{$this->edition}/games/{$attempt->game->slug}"));
+    }
+})->with([
+    'the feed' => [fn ($test) => '/', fn ($test, string $stored) => url("/{$test->edition}")],
+    'the feed\'s best of the day' => [fn ($test) => '/?sort=top', fn ($test, string $stored) => url("/{$test->edition}?sort=top")],
+    'a game' => [fn ($test, GameAttempt $attempt) => '/games/'.$attempt->game->slug, fn ($test, string $stored) => url("/{$test->edition}{$stored}")],
+    'a rematch, signed' => [fn ($test, GameAttempt $attempt) => URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false), fn ($test, string $stored) => url($stored)],
+]);
+
+it('leads the player\'s own rematch push on into the edition of the language the game was played in, and anyone else\'s plain', function () {
+    $browser = str_repeat('r', 40);
+    $attempt = GameAttempt::factory()->create(['locale' => $this->edition, 'visitor_hash' => browserHashOf($browser)]);
+    $english = GameAttempt::factory()->create(['locale' => 'en', 'visitor_hash' => browserHashOf($browser)]);
+    $signed = fn (GameAttempt $attempt): string => URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false);
+    $player = fn () => $this->withCookie((string) config('games.visitor_cookie.name'), $browser);
+
+    $player()->get($signed($attempt))->assertRedirect(url("/{$this->edition}/games/{$attempt->game->slug}"));
+    $player()->get($signed($english))->assertRedirect(url("/games/{$english->game->slug}"));
+
+    // An attempt's id alone, or a signed link in another browser, tells nothing of the language it was played in.
+    $player()->get("/push/rematch/{$attempt->public_id}")->assertRedirect(url("/games/{$attempt->game->slug}"));
+    $this->withCookie((string) config('games.visitor_cookie.name'), str_repeat('o', 40))->get($signed($attempt))->assertRedirect(url("/games/{$attempt->game->slug}"));
+});
+it('puts the edition\'s language first in its feed, whoever reads it, and leaves the plain feed in its own order', function (bool $rankingOn) {
+    $this->travelTo(now()->startOfHour());
+    ProjectSettings::query()->findOrFail(1)->forceFill(['language_ranking' => ['enabled' => $rankingOn]])->save();
+    app(ProjectSettingsManager::class)->flush();
+    $publish = fn (?string $language, int $hoursAgo, string $title): Post => Post::factory()->published()->create(['language' => $language, 'title' => $title, 'published_at' => now()->subHours($hoursAgo), 'created_at' => now()->subHours($hoursAgo)]);
+    $publish($this->edition, 5, 'Dish of the edition');
+    $publish('en', 1, 'English dish');
+    $publish($this->saved, 2, 'Dish of the reader');
+
+    // A reader who chose another language: the interface is theirs, the feed the edition's.
+    $this->withCookie('locale', $this->saved)->get("/{$this->edition}?sort=newest")->assertOk()
+        ->assertSeeInOrder(['Dish of the edition', 'English dish', 'Dish of the reader']);
+
+    $plain = $this->withCookie('locale', $this->saved)->get('/?sort=newest')->assertOk();
+    $rankingOn
+        ? $plain->assertSeeInOrder(['Dish of the reader', 'English dish', 'Dish of the edition'])
+        : $plain->assertSeeInOrder(['English dish', 'Dish of the reader', 'Dish of the edition']);
+})->with(['ranking by language on' => true, 'ranking by language off' => false]);
+
+it('keeps the feed in today\'s order while the switch is off', function () {
+    allowLanguageEditions(false);
+    $this->travelTo(now()->startOfHour());
+    Post::factory()->published()->create(['language' => $this->edition, 'title' => 'Dish of the edition', 'published_at' => now()->subHours(5), 'created_at' => now()->subHours(5)]);
+    Post::factory()->published()->create(['language' => 'en', 'title' => 'English dish', 'published_at' => now()->subHour(), 'created_at' => now()->subHour()]);
+
+    $this->get("/{$this->edition}?sort=newest")->assertRedirect('/?sort=newest');
+    $this->get('/?sort=newest')->assertOk()->assertSeeInOrder(['English dish', 'Dish of the edition']);
 });
 
 // Excluded addresses ---------------------------------------------------------------------------------------------------

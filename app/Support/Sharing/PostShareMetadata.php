@@ -24,7 +24,7 @@ final class PostShareMetadata
             title: $title,
             shareText: $title,
             description: $this->openGraph->description($post),
-            url: $this->postUrl->canonical($post),
+            url: $this->postUrl->shareable($post),
             imageUrl: $image->url,
             siteName: $this->openGraph->siteName(),
             pictureUrl: $this->imagePresenter->shareUrl($post),

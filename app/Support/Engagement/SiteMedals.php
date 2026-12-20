@@ -44,7 +44,7 @@ final class SiteMedals
     /**
      * A medal as a member reads it, at a tier (0 for one without tiers, or the first tier's threshold for "how").
      *
-     * @return array{id: int, key: string, name: string, description: string, tier: int, tierName: string|null, art: string|null, rarity: float, hidden: bool}
+     * @return array{id: int, key: string, name: string, description: string, tier: int, tierName: string|null, art: string|null, artAvif: string|null, rarity: float, hidden: bool}
      */
     public function present(EngagementMedal $medal, int $tier = 0, int $size = 96): array
     {
@@ -65,6 +65,7 @@ final class SiteMedals
             'tier' => $tier,
             'tierName' => $tier > 0 ? __('engagement.medals.tier.'.$tier) : null,
             'art' => $this->art->url($tierRow->artAsset ?? $medal->artAsset, $size),
+            'artAvif' => $this->art->avifUrl($tierRow->artAsset ?? $medal->artAsset, $size),
             'rarity' => $this->rarity((int) $medal->id),
             'hidden' => (bool) $medal->hidden,
         ];

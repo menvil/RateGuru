@@ -50,6 +50,7 @@ use App\Enums\MediaStatus;
 use App\Enums\MediaTool;
 use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
+use App\Enums\MediaVisibility;
 use App\Enums\PostStatus;
 use App\Enums\PushMode;
 use App\Enums\ReportStatus;
@@ -106,13 +107,16 @@ use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\PersonaProfile;
 use App\Models\Post;
+use App\Models\PostRatingTotal;
 use App\Models\ProjectSettings;
 use App\Models\ProjectTranslationSource;
+use App\Models\PushDelivery;
 use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\SiteTextSuggestion;
 use App\Models\StudioAction;
@@ -140,17 +144,22 @@ use App\Models\WaitingVote;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameTrafficQuery;
+use App\Services\Media\AvifEncoding;
 use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\ClassificationResult;
 use App\Services\Media\Classification\MediaContentClassifier;
 use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\GeneratedMediaVariant;
 use App\Services\Media\ImageVariantProcessor;
+use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaReferenceChecker;
+use App\Services\Media\MediaStorage;
+use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
 use App\Services\Media\MediaVariantSpecification;
 use App\Services\Media\NormalizedImage;
+use App\Services\Media\StoredMedia;
 use App\Services\Media\VideoProbeResult;
 use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsPeriod;
@@ -183,6 +192,7 @@ use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
 use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
+use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
@@ -209,6 +219,7 @@ use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
 use Firebase\JWT\JWT;
 use Illuminate\Cache\ArrayStore;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -1362,8 +1373,9 @@ function variantSpec(
     MediaResizeMode $mode = MediaResizeMode::Contain,
     int $quality = 82,
     ?string $outputMimeType = null,
+    ?MediaVariantName $alternativeOf = null,
 ): MediaVariantSpecification {
-    return new MediaVariantSpecification($name, $maxWidth, $maxHeight, $mode, $quality, $outputMimeType);
+    return new MediaVariantSpecification($name, $maxWidth, $maxHeight, $mode, $quality, $outputMimeType, $alternativeOf);
 }
 
 /**
@@ -1383,7 +1395,11 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
     /** @var list<string> */
     public array $invoked = [];
 
-    public function __construct(private ?MediaVariantName $failOnceFor = null) {}
+    /**
+     * @param  list<MediaVariantName>  $heavierThanWebp  AVIF copies made larger than the WebP they copy; every
+     *                                                   other copy comes out smaller
+     */
+    public function __construct(private ?MediaVariantName $failOnceFor = null, private array $heavierThanWebp = []) {}
 
     public function generate(string $masterBytes, string $mimeType, MediaVariantSpecification $specification): GeneratedMediaVariant
     {
@@ -1396,7 +1412,11 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
         }
 
         $outputMimeType = $specification->outputMimeType ?? $mimeType;
-        $bytes = "{$specification->name->value}-bytes";
+        // "<name>-bytes" of a copy is longer than its WebP's, so a copy is
+        // smaller only as "avif".
+        $bytes = $outputMimeType === 'image/avif' && ! in_array($specification->name, $this->heavierThanWebp, true)
+            ? 'avif'
+            : "{$specification->name->value}-bytes";
 
         return new GeneratedMediaVariant(
             bytes: $bytes,
@@ -1405,6 +1425,7 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
                 'image/jpeg' => 'jpg',
                 'image/png' => 'png',
                 'image/webp' => 'webp',
+                'image/avif' => 'avif',
             },
             byteSize: strlen($bytes),
             width: $specification->maxWidth,
@@ -1419,13 +1440,80 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
  * Bind it before resolving MediaVariantGenerator (or running the job or
  * command): the writer takes the processor in its constructor.
  */
-function bindRecordingImageVariantProcessor(?MediaVariantName $failOnceFor = null): RecordingImageVariantProcessor
+function bindRecordingImageVariantProcessor(?MediaVariantName $failOnceFor = null, MediaVariantName ...$heavierThanWebp): RecordingImageVariantProcessor
 {
-    $processor = new RecordingImageVariantProcessor($failOnceFor);
+    $processor = new RecordingImageVariantProcessor($failOnceFor, array_values($heavierThanWebp));
 
     app()->instance(ImageVariantProcessor::class, $processor);
 
     return $processor;
+}
+
+/**
+ * Turns the AVIF copies on, which tests otherwise make none of (TestCase),
+ * whatever this PHP's GD can write: for a test whose processor encodes
+ * nothing (RecordingImageVariantProcessor), or that only reads variant rows.
+ * Bind it before resolving the registry, the generator or a command.
+ */
+function withAvifCopies(): void
+{
+    app()->instance(AvifEncoding::class, new AvifEncoding(available: true));
+}
+
+/**
+ * Turns the AVIF copies on for a test that encodes them with GD itself, and
+ * skips the test where this PHP's GD cannot write AVIF — CI's build may not.
+ */
+function withGdAvifEncoder(): void
+{
+    if (! withAvifCopiesWhereGdCan()) {
+        test()->markTestSkipped('This PHP\'s GD cannot write AVIF (no imageavif(), or gd_info() reports no AVIF Support): the AVIF copies are never made here.');
+    }
+}
+
+/**
+ * Turns the AVIF copies on where this PHP's GD can write them, and says
+ * whether it did: for a test that should hold either way — a page's layout,
+ * drawn in a <picture> or as the <img> alone.
+ */
+function withAvifCopiesWhereGdCan(): bool
+{
+    if (! (new AvifEncoding)->available()) {
+        return false;
+    }
+
+    withAvifCopies();
+
+    return true;
+}
+
+/**
+ * A Ready post asset on the faked public disk, for the media:generate-variants
+ * and media:backfill-variants tests. The master is a placeholder by default:
+ * the tests that generate post variants bind RecordingImageVariantProcessor,
+ * since they check which assets and variants a command picks, not the
+ * pixels, and that double never reads the master. Pass real image bytes for
+ * a test that runs the GD processor.
+ */
+function createReadyPostAsset(int $width = 2400, int $height = 1600, string $path = 'posts/2026/08/master.jpg', string $masterBytes = 'master-bytes'): MediaAsset
+{
+    $asset = MediaAsset::factory()->postImage()->dimensions($width, $height)->create(['path' => $path]);
+    Storage::disk($asset->disk)->put($asset->path, $masterBytes);
+
+    return $asset;
+}
+
+/** A post asset with the variants every upload had before the 960 and the AVIF copies, their files on disk. */
+function postAssetWithEarlierVariants(string $path = 'posts/2026/08/earlier.jpg'): MediaAsset
+{
+    $asset = createReadyPostAsset(path: $path);
+
+    foreach ([MediaVariantName::PostFeed640, MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920, MediaVariantName::OpenGraph] as $name) {
+        $variant = MediaVariant::factory()->named($name)->create(['media_asset_id' => $asset->id]);
+        Storage::disk($variant->disk)->put($variant->path, 'variant');
+    }
+
+    return $asset;
 }
 
 /**
@@ -10041,7 +10129,8 @@ function translationCenterFingerprint(Testable $page, string $unit): string
 /**
  * Counts, from here on, every Livewire update the page sends — through the
  * fetch Livewire calls, and through the browser's own record of requests, so
- * the proof does not rest on how Livewire happens to send them.
+ * the proof does not rest on how Livewire happens to send them. What each
+ * fetch carried is kept too (livewireRequestBodiesSinceWatching()).
  *
  * The browser records a request when it finishes, so the record is read by
  * when each one started: a request the page sent while it was still loading
@@ -10059,11 +10148,13 @@ function watchLivewireUpdates(mixed $page): void
 
             window.livewireUri = uri
             window.livewireFetches = 0
+            window.livewireBodies = []
             window.livewireWatchedFrom = performance.now()
             window.notReloaded = true
             window.fetch = function (input, ...rest) {
                 if (String(input?.url ?? input).startsWith(uri)) {
                     window.livewireFetches++
+                    window.livewireBodies.push(String(rest[0]?.body ?? ''))
                 }
 
                 return fetch.call(this, input, ...rest)
@@ -10082,6 +10173,17 @@ function livewireUpdatesSinceWatching(mixed $page): array
             sameDocument: window.notReloaded === true,
         }))()
     JS);
+}
+
+/**
+ * What each Livewire update the page has sent since watchLivewireUpdates() carried, as sent, in the order sent: for
+ * a test to say what a request was for.
+ *
+ * @return list<string>
+ */
+function livewireRequestBodiesSinceWatching(mixed $page): array
+{
+    return $page->script('window.livewireBodies ?? []');
 }
 
 /**
@@ -10981,7 +11083,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -11229,7 +11331,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -11294,6 +11396,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTALLER_BIN' => $scratch.'/bin/operations-installer',
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
+        'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
@@ -12701,11 +12804,14 @@ function bsvcWriteStubs(string $scratch): void
         STUB);
 
     // nginx / sshd / php-fpm: config tests whose verdict a toggle controls.
+    // "<name>-unfit-module" stands for a module the installed binary refuses
+    // to load: the test fails until something takes the toggle away.
     foreach (['nginx' => 'nginx', 'sshd' => 'sshd', 'php-fpm8.5' => 'php-fpm'] as $bin => $log) {
         bsvcWriteStub($scratch.'/bin/'.$bin, <<<STUB
             #!/bin/bash
             printf '{$log} %s\\n' "\$*" >> "\${STUB_LOG}/{$log}.log"
             [[ -e "\${STUB_TOGGLES}/{$log}-t-fail" ]] && exit 1
+            [[ -e "\${STUB_TOGGLES}/{$log}-unfit-module" ]] && exit 1
             exit 0
             STUB);
     }
@@ -12745,7 +12851,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -12779,7 +12885,22 @@ function bsvcWriteStubs(string $scratch): void
                     fi
                     exit 0
                     ;;
+                # The brotli installer's narrow mode: it takes out a brotli the
+                # installed nginx would refuse — here, the module toggle the
+                # nginx stub fails its test on.
+                *--disable-unfit*)
+                    [[ -e "${STUB_TOGGLES}/${me}-disable-unfit-fail" ]] && exit 1
+                    rm -f "${STUB_TOGGLES}/nginx-unfit-module"
+                    exit 0
+                    ;;
                 *)
+                    # The brotli installer names the state it verified, as the
+                    # real one does, for the coordinator to carry into its report.
+                    if [[ "${me}" == nginx-brotli-installer ]]; then
+                        [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo 'BROTLI enabled — stub'; exit 0; }
+                        echo 'BROTLI not as this bundle leaves it — --apply makes it enabled'
+                        exit 1
+                    fi
                     [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && exit 0
                     exit 1
                     ;;
@@ -13068,7 +13189,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'media-fetch-installer', 'public-storage-installer', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -13102,6 +13223,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTALLER_BIN' => $scratch.'/bin/operations-installer',
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
+        'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
@@ -13826,6 +13948,53 @@ function gateLivewireRequests(mixed $page): void
             }
         })()
     JS);
+}
+
+/**
+ * Holds back the replies to the page's Livewire requests that call $method on the component named $component: each
+ * request is sent, and the server answers it, but the page is handed the reply only once released
+ * (`window.releaseLivewireReplies()`) — a reply that comes later than another sent after it, as two requests side
+ * by side can. `window.heldLivewireReplies()` counts the requests held as they are sent;
+ * `window.answeredLivewireReplies()` those the server has answered, so what a held reply says is settled before a
+ * test writes anything after it.
+ */
+function holdLivewireReplies(mixed $page, string $component, string $method): void
+{
+    $page->script(sprintf(<<<'JS'
+        (() => {
+            const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
+            const fetch = window.fetch
+            const held = []
+            let answered = 0
+            let holding = true
+
+            window.fetch = function (input, ...rest) {
+                const reply = fetch.call(this, input, ...rest)
+                const calls = String(input?.url ?? input).startsWith(uri)
+                    ? (JSON.parse(String(rest[0]?.body ?? '{}')).components ?? [])
+                        .filter((component) => JSON.parse(component.snapshot).memo.name === %s)
+                        .flatMap((component) => component.calls ?? [])
+                    : []
+
+                if (holding && calls.some((call) => call.method === %s)) {
+                    // Answered only when the server answered: a request the network refused was never rendered,
+                    // and is caught here so it raises no unhandled rejection.
+                    reply.then(() => answered++, () => {})
+
+                    return new Promise((resolve, reject) => held.push(() => reply.then(resolve, reject)))
+                }
+
+                return reply
+            }
+
+            window.heldLivewireReplies = () => held.length
+            window.answeredLivewireReplies = () => answered
+            window.releaseLivewireReplies = () => {
+                holding = false
+                held.splice(0).forEach((hand) => hand())
+            }
+        })()
+    JS, json_encode($component), json_encode($method)));
 }
 
 /** The id of one row's field. */
@@ -15821,6 +15990,39 @@ function votableRatingQuestion(int $options = 2): array
     return [$group, RatingOption::factory()->count($options)->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
 }
 
+/**
+ * Every post's answers as the cards read them (post_rating_totals),
+ * "post id:question id:option id" => answers, in key order: what
+ * countedRatingVotes() gives while the totals are exact.
+ *
+ * @return array<string, int>
+ */
+function storedRatingTotals(): array
+{
+    $totals = PostRatingTotal::query()->get()
+        ->mapWithKeys(fn (PostRatingTotal $total): array => ["{$total->post_id}:{$total->rating_group_id}:{$total->rating_option_id}" => $total->votes])
+        ->all();
+    ksort($totals);
+
+    return $totals;
+}
+
+/**
+ * Every post's answers counted from the votes themselves, keyed and ordered
+ * as storedRatingTotals().
+ *
+ * @return array<string, int>
+ */
+function countedRatingVotes(): array
+{
+    $counted = RatingVote::query()->get()
+        ->countBy(fn (RatingVote $vote): string => "{$vote->post_id}:{$vote->rating_group_id}:{$vote->rating_option_id}")
+        ->all();
+    ksort($counted);
+
+    return $counted;
+}
+
 // =============================================================================
 // Content Studio comments for a published post
 // =============================================================================
@@ -16576,6 +16778,12 @@ function allowEngagementOnSite(bool $allowed = true): void
     app(ProjectSettingsManager::class)->flush();
 }
 
+/** A push waiting to go to a device of its own, each made from the attributes given. */
+function queuedPush(array $subscription = [], array $delivery = []): PushDelivery
+{
+    return PushDelivery::factory()->for(PushSubscription::factory()->create($subscription), 'subscription')->create($delivery);
+}
+
 /** Games switched on in Project settings, as an administrator switches them on. */
 function allowGames(bool $allowed = true): void
 {
@@ -16590,6 +16798,57 @@ function allowLanguageEditions(bool $allowed = true): void
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), LanguagePrefix::SWITCH => $allowed]])->save();
     app(ProjectSettingsManager::class)->flush();
+}
+
+/**
+ * A request sent with its REQUEST_URI exactly as written, as the web server
+ * hands it over — Symfony's Request::create() refuses some of what a client can
+ * send, a backslash among them, before the application would ever see it —
+ * with these server variables besides: a site installed under a folder is
+ * told by SCRIPT_NAME.
+ *
+ * @param  array<string, string>  $server
+ */
+function sentAsTheServerHandsItOver(string $uri, array $server = []): TestResponse
+{
+    $request = Request::create(rtrim((string) config('app.url'), '/').'/');
+    $request->server->set('REQUEST_URI', $uri);
+    $request->server->set('QUERY_STRING', (string) parse_url($uri, PHP_URL_QUERY));
+
+    foreach ($server as $name => $value) {
+        $request->server->set($name, $value);
+    }
+
+    $kernel = app(HttpKernel::class);
+    $response = $kernel->handle($request);
+    $kernel->terminate($request, $response);
+
+    return TestResponse::fromBaseResponse($response);
+}
+
+/**
+ * The addresses a sitemap file, or the sitemap's index, lists, in its order.
+ *
+ * @return list<string>
+ */
+function sitemapLocations(string $xml): array
+{
+    preg_match_all('#<loc>([^<]+)</loc>#', $xml, $matches);
+
+    return array_map(fn (string $loc): string => html_entity_decode($loc, ENT_XML1 | ENT_QUOTES), $matches[1]);
+}
+
+/**
+ * The project's content translated into these languages — every project
+ * setting and static page, all a fresh installation shows — and the reading of
+ * which editions search engines are offered worked out again (SearchableEditions).
+ *
+ * @param  list<string>  $locales
+ */
+function fullyTranslateInto(array $locales): void
+{
+    settingsTranslatedInto($locales);
+    app(SearchableEditions::class)->forget();
 }
 
 /** Guests let in to the site, or kept out, as Project settings says. */
@@ -17461,4 +17720,77 @@ function liveChallenge(array $more = []): EngagementChallenge
         'prizes' => 0,
         ...$more,
     ]);
+}
+
+/**
+ * Delegates every call to a real MediaStorage except deleteIfExists(), which
+ * throws for one specific path — shared by the media tests that simulate "this exact file's
+ * delete failed for a real storage reason" (variant vs master) without
+ * mocking the whole interface per scenario.
+ */
+final class SelectiveDeleteFailureStorage implements MediaStorage
+{
+    public function __construct(
+        private readonly MediaStorage $real,
+        private readonly string $failingPath,
+    ) {}
+
+    public function storeNormalized(NormalizedImage $image, MediaStoreRequest $request, ?string $originalFilename): StoredMedia
+    {
+        return $this->real->storeNormalized($image, $request, $originalFilename);
+    }
+
+    public function putContents(MediaLocation $location, string $contents, MediaVisibility $visibility): void
+    {
+        $this->real->putContents($location, $contents, $visibility);
+    }
+
+    public function putFile(MediaLocation $location, string $localPath, MediaVisibility $visibility): void
+    {
+        $this->real->putFile($location, $localPath, $visibility);
+    }
+
+    public function copyToFile(MediaLocation $location, string $localPath): void
+    {
+        $this->real->copyToFile($location, $localPath);
+    }
+
+    public function exists(MediaLocation $location): bool
+    {
+        return $this->real->exists($location);
+    }
+
+    public function size(MediaLocation $location): int
+    {
+        return $this->real->size($location);
+    }
+
+    public function readStream(MediaLocation $location)
+    {
+        return $this->real->readStream($location);
+    }
+
+    public function delete(MediaLocation $location): void
+    {
+        $this->real->delete($location);
+    }
+
+    public function deleteIfExists(MediaLocation $location): void
+    {
+        if ($location->path === $this->failingPath) {
+            throw new RuntimeException('Simulated storage failure.');
+        }
+
+        $this->real->deleteIfExists($location);
+    }
+
+    public function allFiles(string $disk, string $directory): array
+    {
+        return $this->real->allFiles($disk, $directory);
+    }
+
+    public function lastModified(MediaLocation $location): int
+    {
+        return $this->real->lastModified($location);
+    }
 }

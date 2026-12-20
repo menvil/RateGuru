@@ -5,6 +5,7 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Models\RatingVote;
 use App\Models\User;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Settings\ProjectSettingsManager;
@@ -12,10 +13,12 @@ use Illuminate\Support\Facades\DB;
 
 /*
  * What one page of the feed costs the database: the rating questions read
- * once however many cards ask for them, no post read again for each card,
- * nothing read for a feature that is off, and no query more for each card.
- * A vote reaches only its own post's copies: the listeners each card's
- * components declare are named for their post.
+ * once however many cards ask for them, their answers' counts read from the
+ * stored totals rather than counted from the votes, no post read again for
+ * each card, nothing read for a feature that is off, and no query more for
+ * each card.
+ * A vote reaches only its own post's copies: the listeners each card
+ * declares are named for its post.
  */
 
 beforeEach(function () {
@@ -76,6 +79,24 @@ it('asks no more of the database for twelve cards than for one', function (strin
     expect($twelve)->toBe($one);
 })->with(['guest', 'member', 'moderator']);
 
+it('reads every card\'s answer counts from the stored totals in one read, never counting the votes', function (string $who) {
+    $viewer = $who === 'member' ? User::factory()->create() : null;
+    $group = RatingGroup::query()->where('key', 'type')->firstOrFail();
+
+    foreach (Post::factory()->count(3)->published()->create() as $post) {
+        RatingVote::factory()->count(2)->for($post)->for($group, 'group')->for($group->options()->firstOrFail(), 'option')->create();
+    }
+
+    $sql = feedPageSql($viewer, 12);
+    $counting = array_filter($sql, fn (string $query): bool => preg_match('/\bfrom\W+rating_votes\b/i', $query) === 1
+        && preg_match('/\bcount\s*\(|\bgroup by\b/i', $query) === 1);
+
+    // A member's own answers are still read from the votes: theirs, never a count.
+    expect(readsOf($sql, 'post_rating_totals'))->toBe(1)
+        ->and($counting)->toBe([])
+        ->and(readsOf($sql, 'rating_votes'))->toBe($who === 'member' ? 1 : 0);
+})->with(['guest', 'member']);
+
 it('reads no saved posts while saving posts is off, and reads them once while it is on', function () {
     $member = User::factory()->create();
 
@@ -91,15 +112,23 @@ it('reads no saved posts while saving posts is off, and reads them once while it
 it('names each card\'s vote listeners for its own post, never the vote of any post', function () {
     $posts = Post::factory()->count(2)->published()->create();
 
-    $html = html_entity_decode((string) test()->get('/')->assertOk()->getContent());
+    $html = (string) test()->get('/')->assertOk()->getContent();
+    $page = livewireDom($html);
 
+    // A card listens for its own post's votes (card-voting.js), by the post it names and each of its questions.
     foreach ($posts as $post) {
-        expect($html)->toContain('"rating-voted.'.$post->id.'.type"')
-            ->toContain('"rating-voted.'.$post->id.'.mood"')
-            ->toContain('"post-voted.'.$post->id.'"');
+        $card = "//*[@data-testid='post-card'][@data-post-id='{$post->id}']";
+
+        expect($page->query($card)->item(0)?->getAttribute('x-data'))->toContain('rgCardVoting('.$post->id.')')
+            ->and(collect($page->query($card.'//*[@data-card-question]'))->map(fn (DOMElement $question): string => $question->getAttribute('data-card-question'))->all())->toBe(['type', 'mood']);
     }
 
-    expect($html)->not->toContain('"rating-voted"')
+    expect(file_get_contents(resource_path('js/card-voting.js')))
+        ->toContain('`post-voted.${postId}`')
+        ->toContain('`rating-voted.${postId}.${key}`');
+
+    // And no component on the page listens for every vote.
+    expect(html_entity_decode($html))->not->toContain('"rating-voted"')
         ->not->toContain('"post-voted"');
 });
 

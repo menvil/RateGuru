@@ -23,8 +23,10 @@ final class LinkInspector
      * @param  Closure(string): (string|null)  $game  a live game's title by its address
      * @param  Closure(int, string): (array{name: string|null, archived: bool}|null)  $campaign  by source and the network's campaign ID
      * @param  Closure(string): bool  $lands  whether a paid click on this path of the site is recorded
+     * @param  (Closure(string): string)|null  $plainPath  the page a path of the site is at: a language edition's
+     *                                                     address is its plain page's (LanguagePrefix::plainPath())
      */
-    public static function inspect(string $text, string $ownHost, Closure $source, Closure $game, Closure $campaign, Closure $lands): LinkInspection
+    public static function inspect(string $text, string $ownHost, Closure $source, Closure $game, Closure $campaign, Closure $lands, ?Closure $plainPath = null): LinkInspection
     {
         $text = trim($text);
         $url = preg_match('#^https?://#i', $text) === 1 ? $text : (str_starts_with($text, '/') ? 'https://'.$ownHost.$text : 'https://'.$text);
@@ -46,7 +48,8 @@ final class LinkInspector
         }
 
         $path = (string) ($parts['path'] ?? '');
-        $slug = preg_match('#^/games/([^/?\#]+)#', $path, $match) === 1 ? rawurldecode($match[1]) : null;
+        $page = $plainPath === null ? $path : $plainPath($path);
+        $slug = preg_match('#^/games/([^/?\#]+)#', $page, $match) === 1 ? rawurldecode($match[1]) : null;
         $gameTitle = $slug === null ? null : $game($slug);
         // Only a click the site records counts for anything.
         $counts = $ownSite && $lands($path === '' ? '/' : $path);

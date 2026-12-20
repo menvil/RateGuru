@@ -8,6 +8,7 @@ use App\Filament\Support\AdminNavigationGroup;
 use App\Filament\Support\TranslationSourceEditor;
 use App\Queries\Translations\OutdatedProjectTranslationsQuery;
 use App\Support\Locale\LocaleManager;
+use App\Support\Seo\SearchableEditions;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationCompleteness;
@@ -336,6 +337,10 @@ final class LanguagesPage extends Page
     {
         app(UpdateProjectLocaleSettingsAction::class)->change($locale, $offered);
         $this->rows = null;
+
+        // The editions offered to search are read by the languages offered: read for the new ones after the response,
+        // so no visitor's page waits for it (SearchableEditions).
+        defer(fn () => app(SearchableEditions::class)->warm());
     }
 
     private function toast(string $message, string $tone = 'success'): void

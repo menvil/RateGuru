@@ -3,6 +3,7 @@
 namespace App\Support\Seo;
 
 use App\Enums\UserStatus;
+use App\Http\Middleware\ReadLanguagePrefix;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -49,9 +50,21 @@ final class Indexing
             ! $production => 'noindex, nofollow',
             $request->routeIs(self::PRIVATE_ROUTES),
             $request->attributes->get(self::ATTRIBUTE) === true,
-            $request->routeIs('feed') && self::isFacet($request) => 'noindex, follow',
+            $request->routeIs('feed') && self::isFacet($request),
+            self::atEditionOutOfSearch($request) => 'noindex, follow',
             default => null,
         };
+    }
+
+    /**
+     * A language edition's address (`/de/…`) whose language is not fully
+     * translated (SearchableEditions): served and followed, but not offered.
+     */
+    public static function atEditionOutOfSearch(Request $request): bool
+    {
+        $edition = ReadLanguagePrefix::editionOf($request);
+
+        return $edition !== null && ! app(SearchableEditions::class)->passes($edition);
     }
 
     /** A feed address with a choice of the visitor's in it; a page number alone is the feed itself. */

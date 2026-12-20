@@ -56,6 +56,54 @@ A large difference on a busy server can therefore be the worker pool, not
 the distance. Comparing quiet hours with busy ones tells them apart, before
 deciding between a faster server and one closer to people (a CDN).
 
+## Compression
+
+Every text response — pages, stylesheets, scripts, JSON, SVG — is
+compressed by nginx. A browser that accepts brotli (`Accept-Encoding: br`,
+which every current browser sends over HTTPS) gets brotli; every other one
+gets gzip. Brotli at the same level makes text responses smaller than gzip,
+so a page and its assets arrive sooner on a slow connection.
+
+Both are switched on for the same types and from the same size (1 KB): gzip
+in each site's own configuration, brotli once for every site on the host.
+Pictures, video and fonts are compressed formats already and are left alone.
+Nothing is pre-compressed at build time; nginx compresses each response as it
+sends it.
+
+**Where brotli is built.** Ubuntu 22.04, which the server runs, ships no
+brotli module for its nginx, and the server has no compiler. The module is
+built on GitHub, by the shared action every host preparation and recovery
+uses (`.github/actions/prepare-rateguru-host`, step "Build the Nginx brotli
+modules"): in an Ubuntu 22.04 container, from sources pinned in
+`infrastructure/config/nginx-brotli.json`, for exactly the nginx version that
+Ubuntu's package runs. The build proves the package's own nginx loads the
+module and answers brotli before anything leaves the container. The same pins
+always build the same bytes, and the build is stopped if it takes too long; a
+failed or stopped build only means that preparation brings no new modules.
+
+**How it is installed.** The modules travel with the rest of the
+infrastructure bundle, and `infrastructure/scripts/install-nginx-brotli`
+installs them during Prepare Host, right after the sites' nginx
+configuration. Each build is installed under its own file names, so a reload
+really switches nginx to it. It tests nginx with brotli in place and takes
+brotli back out if nginx refuses it; it reloads nginx only for a change.
+
+**When nginx changes.** A module only loads into the nginx version it was
+built for, and brotli is only switched on while the two match. Ubuntu's
+updates for 22.04 keep its nginx at one version, so they never undo it. A
+brotli that does not fit the nginx on the server — a build for another
+version, or a half-finished install — is taken out by Prepare Host before
+anything tests nginx, and the site keeps serving gzip. An nginx from outside
+Ubuntu's archive is refused by Prepare Host as a whole, brotli or not; the
+operator puts Ubuntu's nginx back, and brotli fits again.
+
+**How to see its state.** Verify staging/production infrastructure has an
+"Nginx compression" group whose line reads `brotli enabled` or
+`brotli disabled (reason)`. From any machine,
+`curl -sI -H 'Accept-Encoding: br' https://<site>/` shows
+`Content-Encoding: br` while it is enabled. The operator detail is in
+`infrastructure/runbooks/bootstrap-host.md`, "Nginx brotli".
+
 ## A page reads its data once
 
 What a page has already read, the components it draws are handed rather than
@@ -101,6 +149,61 @@ than a component that shows nothing to everyone else.
 On a feed of 12 posts this took the page's HTML from 466 to 268 KB for a
 guest and from 705 to 372 KB for a member, and a member's Livewire components
 on it from 45 to 24.
+
+## One voting per list
+
+A post card draws its own voting — its arrows and each of its rating
+questions — rather than a Livewire component for each: on a feed of 12 posts
+with 2 questions those were 36 components, each carrying its own snapshot and
+started in the browser on its own.
+
+- **The card draws it** with Blade, from what its list already read for the
+  whole page (`PostCardViewerState`, `RatingVotingStateLoader`), in the markup
+  the post's own components draw (`livewire.voting.partials.card-arrows` and
+  `card-question`, sharing `livewire.posts.partials.vote-rail` and
+  `x-voting.rating-options`). A card drawn alone, outside a list, reads its
+  viewer's vote and answers itself (`PostCard`), but only for the rating
+  questions it is handed (`:rating-groups`): without them it draws none. Its
+  buttons send their votes to a list's voting, so the page needs a
+  `livewire:voting.card-voting` too; without one they do nothing.
+- **The list carries one voting**, `livewire:voting.card-voting`, in the feed,
+  a profile and the saved posts. It keeps nothing: a card calls it with its
+  post and the choice (`vote`, `answer`), it casts the vote as the post's own
+  buttons do (`CastsPostVotes`, `AnswersRatingQuestions`, around
+  `VotePostAction` and `VoteRatingOptionAction`, the votes that wait for an
+  account included), and answers with the card's part drawn anew. Its calls
+  draw nothing of the component (`Renderless`). Votes and answers queue on it,
+  one request after another: a guest's first vote gives the browser the
+  visitor cookie its waiting votes are kept under, and the next must carry
+  it, or two first votes sent at once would each be given an owner of its
+  own. A second card's vote waits for the first's reply, its buttons disabled
+  meanwhile; redrawing a part casts nothing and runs beside them (`Async`).
+  A vote is one request, carrying its post alone.
+- **The card keeps the rest** (`card-voting.js`, part of the card's `x-data`):
+  while a vote or an answer is on its way, its buttons are disabled; the part
+  drawn anew is morphed into place, so the button pressed keeps the focus. The
+  list's own redrawing leaves the voting alone (`wire:ignore`), as it left the
+  components alone.
+- **The copies stay one.** The voting tells the page what it did by the events
+  the post's own components send: `post-voted` (the page's scripts —
+  `push.js` counts a visit's votes by it), `post-vote-error` (the card's
+  message line), `post-voted.{post}` and `rating-voted.{post}.{question}`.
+  The open panel and the post page keep those components (`PostVoting`,
+  `RatingVoting`), which hear a card's vote by them; a card hears the panel's
+  by the same events and asks for that part as it is now (`arrows`,
+  `question`). A card's own vote's event comes back from the list's voting
+  while it still waits for that vote's answer, and it lets it pass; any other
+  vote heard meanwhile — the panel's at the same moment — may have been saved
+  after that answer was read, so the card asks for the part again once the
+  answer is in.
+- **Replies in any order.** A redraw is a request of its own, so its reply
+  can come back after a vote's sent later: a card numbers its calls for each part
+  (its arrows, each question) and drops a reply older than one already drawn.
+
+On a feed of 12 posts with 2 questions this took a member's Livewire
+components from 48 to 13 and a guest's from 45 to 10, and the page's HTML
+from 480 to 420 KB for a member and from 394 to 334 KB for a guest. The
+page's Alpine components stay as many: the card's own carries its votes.
 
 ## The upload form and the bell on demand
 
