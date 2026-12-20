@@ -66,6 +66,6 @@ final class RecentlyDeletedPostsPage extends Component
         return view('livewire.posts.recently-deleted-posts-page', [
             'posts' => $posts,
             'retentionDays' => PostRetention::days(),
-        ])->layout('layouts.app', app(AppLayoutData::class)->toArray());
+        ])->layout('layouts.app', app(AppLayoutData::class)->toArray())->title(__('ui.recently_deleted.title'));
     }
 }

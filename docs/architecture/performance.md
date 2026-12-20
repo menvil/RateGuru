@@ -67,6 +67,41 @@ reading it again:
 - **A profile's stats** take the total of the open tab's list (its posts, or
   its saved posts) for that count, instead of counting the same posts again.
 
+## One dialog per page
+
+A list of posts draws each card's own controls, not a copy of every dialog they
+open. The page carries one of each, in the layout, and a card opens it for its
+post:
+
+- **Share** — `livewire:posts.post-share-dialog`, opened by `open-share`
+  (`postId`).
+- **The full-screen picture** — `livewire:posts.post-viewer`, opened by
+  `open-post-viewer` (`postId`).
+- **Report** — `livewire:reports.report-modal` with `variant: dialog`, for
+  members, opened by `open-report` (`type`, `id`) from any report button
+  (`x-reports.report-button`): a card's, the post panel's, the post page's, a
+  comment's. A profile keeps its own form.
+
+Each dialog shows the moment it is asked for and fills in when the post is
+loaded (`PublishedPostDetailsQuery`); the viewer shows the card's title at
+once, so the room it measures below the header is right. The page numbers each
+opening and the dialog shows its post only once the server has answered that
+opening (`answered`): a request that fails — for another post, or for the same
+one opened again — leaves the placeholder, never what an earlier opening
+showed. A post that is not
+public, or any post for a guest while guests may not view the site, leaves the
+dialog empty: the dialogs are on every page, the static ones too, so they keep
+the guest-viewing rule themselves. Each takes the focus and gives it back on
+close; the menu a report is chosen from closes as its dialog opens, handing
+the focus to its own button first.
+
+A card draws its moderation menu only for those who may moderate it, rather
+than a component that shows nothing to everyone else.
+
+On a feed of 12 posts this took the page's HTML from 466 to 268 KB for a
+guest and from 705 to 372 KB for a member, and a member's Livewire components
+on it from 45 to 24.
+
 ## The upload form and the bell on demand
 
 Every member's header carries the upload form and the notification bell. The

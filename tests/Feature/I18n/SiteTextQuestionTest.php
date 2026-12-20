@@ -99,11 +99,12 @@ it('lets a translator ask from a line\'s row and read the answer there, the line
 
     app(AnswerSiteTextQuestionAction::class)->handle(User::factory()->admin()->create(), SiteTextSuggestion::query()->sole()->id, 'Yes.');
 
-    $text = collect(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('client')['texts'])->firstWhere('key', 'ui.nav.hot');
+    $text = collect(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('lines'))->firstWhere('key', 'ui.nav.hot');
 
     expect(collect($text['mine'])->firstWhere('kind', 'question'))->toMatchArray(['note' => 'Your question · answered', 'proposed' => 'Popularity?', 'answer' => 'Yes.'])
         ->and($text['lineNote'])->toBe('Means popular right now.')
-        ->and((string) livewireFragment(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class), "//*[@role='row'][@data-key='ui.nav.hot']"))->toContain('Means popular right now.');
+        // The row shows the note it is sent.
+        ->and((string) livewireFragment(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class), "//*[@role='table']/template[@x-for='text in pageTexts']"))->toContain('x-text="text.lineNote"');
 
     $page->call('context', 'ui.nav.hot', 'bg')->assertReturned(fn (array $context): bool => $context['note']['text'] === 'Means popular right now.' && $context['canEditNote'] === false);
     $page->call('saveNote', 'ui.nav.hot', 'Mine now')->assertReturned(fn (array $answer): bool => $answer['saved'] === false);

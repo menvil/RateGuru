@@ -12,12 +12,15 @@
 @endphp
 <x-app-layout :focused="true">
     @section('title', $shareTitle)
+    {{-- A shared result names its own card below, so the layout writes none. --}}
+    @section('own-share-meta', '1')
 
     @push('meta')
         <meta property="og:type" content="website">
         <meta property="og:title" content="{{ $shareTitle }}">
         <meta property="og:site_name" content="{{ $site }}">
         <meta property="og:description" content="{{ $profile['description'] }}">
+        <link rel="canonical" href="{{ $url }}">
         <meta property="og:url" content="{{ $url }}">
         <meta property="og:image" content="{{ $ogUrl }}">
         @if ($ogImage?->width !== null)

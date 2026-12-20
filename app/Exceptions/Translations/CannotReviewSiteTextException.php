@@ -20,6 +20,8 @@ final class CannotReviewSiteTextException extends DomainException
 
     public const REASON_CHANGED = 'changed';
 
+    public const REASON_CHECKED_AGAIN = 'checked_again';
+
     private function __construct(string $message, public readonly string $reason)
     {
         parent::__construct($message);
@@ -48,5 +50,10 @@ final class CannotReviewSiteTextException extends DomainException
     public static function becauseItChanged(): self
     {
         return new self('A release changed this text since the page was opened. Reload the page and check it again.', self::REASON_CHANGED);
+    }
+
+    public static function becauseItWasCheckedAgain(): self
+    {
+        return new self('Someone checked this text again since the page was opened. Reload the page to see their check.', self::REASON_CHECKED_AGAIN);
     }
 }

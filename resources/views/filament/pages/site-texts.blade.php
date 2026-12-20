@@ -2,12 +2,13 @@
     /*
      * Translation Center's second list (SiteTextsPage): one target language,
      * every line of the site's own text, English beside the language's text —
-     * the texts themselves read only, each marked checked or not. The rows come from the server once per target language; the
-     * browser filters them and opens one line's context
-     * (filament.pages.site-texts.script). The whole screen is keyed by the
-     * target language, so choosing another one draws it afresh.
+     * the texts themselves read only, each marked checked or not. Every line
+     * comes from the server once per target language, as data; the browser
+     * searches and filters all of them, draws one page of rows at a time and
+     * opens one line's context (filament.pages.site-texts.script). The whole
+     * screen is keyed by the target language, so choosing another one draws
+     * it afresh.
      */
-    $filtered = $target !== null && ($filters['query'] !== '' || $filters['area'] !== '' || $filters['mode'] !== 'all' || $filters['key'] !== null);
 @endphp
 
 <div class="rg-admin rg-admin-screen">
@@ -35,6 +36,9 @@
             x-data="rgAdminSiteTexts(@js($client))"
             x-bind:aria-busy="switching ? 'true' : 'false'"
         >
+            {{-- Every line, read once as the screen starts: plain data, its markup escaped by JSON_HEX_TAG. --}}
+            <script type="application/json" data-site-texts>{!! json_encode($lines, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_THROW_ON_ERROR) !!}</script>
+
             <section class="rg-admin-page-header rg-admin-translation-center__header" aria-labelledby="rg-admin-site-texts-title">
                 <h1 id="rg-admin-site-texts-title" class="rg-admin-sr-only">Translation Center · Site texts</h1>
 
@@ -104,12 +108,12 @@
                         />
                         <x-admin.ui.segmented
                             label="Show"
-                            :options="['unreviewed' => 'Not reviewed', 'changed' => 'Changed', 'all' => 'All']"
+                            :options="['unreviewed' => 'Not reviewed', 'changed' => 'Changed', 'reviewed' => 'Reviewed', 'all' => 'All']"
                             :value="$filters['mode']"
                             x-model="mode"
                         />
                         {{-- Always present, so a screen reader hears the new count while focus stays in the field. --}}
-                        <span class="rg-admin-toolbar__count" role="status" x-text="resultText">{{ number_format(count($rows)) }} of {{ number_format(count($rows)) }} texts</span>
+                        <span class="rg-admin-toolbar__count" role="status" x-text="resultText">{{ number_format(count($lines)) }} of {{ number_format(count($lines)) }} texts</span>
                         {{-- What an AI draft is doing, said as it happens. --}}
                         <span class="rg-admin-sr-only" role="status" aria-live="polite" x-text="announcement"></span>
                     </div>
@@ -118,26 +122,50 @@
                         The site reads these texts from the files of its current release, in every installed language, enabled or not. They are shown here to be checked; they change with the next release.
                     </x-admin.ui.inline-notice>
 
-                    {{-- Opened with filters or a link to one text: the rows wait for the browser to apply them rather than flash unfiltered. --}}
-                    <div class="rg-admin-translation-center__grid" role="table" aria-label="{{ $target['label'] }} site texts" @if ($filtered) x-cloak @endif>
+                    {{-- A form left open on a line another page holds: what is typed in it is kept, and one press shows it again. --}}
+                    <div data-strip="open-form" x-cloak x-show="openElsewhere !== null">
+                        <x-admin.ui.inline-notice tone="info" icon="pencil" strip>
+                            <span x-text="openElsewhereText"></span>
+                            <x-slot:actions>
+                                <x-admin.ui.button variant="secondary" size="sm" x-on:click="showOpenForm()">Show it</x-admin.ui.button>
+                            </x-slot:actions>
+                        </x-admin.ui.inline-notice>
+                    </div>
+
+                    {{-- One page of the lines the filters show, drawn by the browser from the data above. --}}
+                    <div class="rg-admin-translation-center__grid" role="table" aria-label="{{ $target['label'] }} site texts" x-ref="grid">
                         <div class="rg-admin-translation-row rg-admin-translation-row--head" role="row">
                             <div class="rg-admin-translation-row__cell" role="columnheader">Text</div>
                             <div class="rg-admin-translation-row__cell" role="columnheader">English · reference</div>
                             <div class="rg-admin-translation-row__cell" role="columnheader"><span><x-admin.lang :code="$target['code']">{{ $target['native'] }}</x-admin.lang> · {{ $target['code'] }}</span></div>
                         </div>
 
-                        @foreach ($rows as $row)
-                            @include('filament.pages.site-texts.row', ['row' => $row, 'target' => $target, 'suggestionsUrl' => $client['suggestionsUrl']])
-                        @endforeach
+                        <template x-for="text in pageTexts" x-bind:key="text.key">
+                            @include('filament.pages.site-texts.row', ['target' => $target, 'suggestionsUrl' => $client['suggestionsUrl']])
+                        </template>
+                    </div>
+
+                    <div x-cloak x-show="shown > 0">
+                        <x-admin.ui.pagination client="paging" action="goToPage" noun="texts" label="Site texts pages" />
                     </div>
 
                     {{-- Done only when nothing is left in either list; one empty list says where the rest is. --}}
-                    <div x-cloak x-show="shown === 0 && mode !== 'all' && query.trim() === '' && area === '' && count('unreviewed') === 0 && count('changed') === 0">
+                    <div x-cloak x-show="shown === 0 && (mode === 'unreviewed' || mode === 'changed') && query.trim() === '' && area === '' && count('unreviewed') === 0 && count('changed') === 0">
                         <x-admin.ui.empty-state icon="check" tone="success" title="Nothing left to check here">
                             Every {{ $target['label'] }} text has been checked on the English and the text it has now.
                         </x-admin.ui.empty-state>
                     </div>
-                    <div x-cloak x-show="shown === 0 && mode !== 'all' && query.trim() === '' && area === '' && (count('unreviewed') > 0 || count('changed') > 0)">
+                    <div x-cloak x-show="shown === 0 && mode === 'reviewed' && query.trim() === '' && area === '' && count('changed') === 0">
+                        <x-admin.ui.empty-state icon="check" title="Nothing checked yet">
+                            No {{ $target['label'] }} text has been checked yet. A text marked Looks right is listed here, with who checked it and when.
+                        </x-admin.ui.empty-state>
+                    </div>
+                    <div x-cloak x-show="shown === 0 && mode === 'reviewed' && query.trim() === '' && area === '' && count('changed') > 0">
+                        <x-admin.ui.empty-state icon="check" title="Nothing in this view">
+                            Every checked text has changed since it was checked: see Changed since review.
+                        </x-admin.ui.empty-state>
+                    </div>
+                    <div x-cloak x-show="shown === 0 && (mode === 'unreviewed' || mode === 'changed') && query.trim() === '' && area === '' && (count('unreviewed') > 0 || count('changed') > 0)">
                         <x-admin.ui.empty-state icon="check" title="Nothing in this view">
                             <span x-text="mode === 'unreviewed' ? 'Every line has been checked once. Some changed since: see Changed since review.' : 'No checked line has changed since. Some are still to be checked: see Not reviewed.'"></span>
                         </x-admin.ui.empty-state>

@@ -332,7 +332,8 @@ These are the current migration state, not changes to the target design:
   The scroll container is positioned, so screen-reader-only text in the cells scrolls with it instead of widening
   the page.
 - **Where a search runs:** a bounded list that is already on the page (installed languages, the units of one
-  target language in Translation Center) is searched in the browser; a large or paginated list (posts, users, comments) is searched by a server query; the sidebar's global
+  target language in Translation Center) is searched in the browser; so is a bounded list too long to draw whole
+  (a language's site texts), sent once as data and drawn a page at a time; a large or paginated list (posts, users, comments) is searched by a server query; the sidebar's global
   search keeps its own backend.
 - **Toolbar (TBL-02):** padding 14 16, gap 10, wraps. Order: search (320) · filters (button + chevron-down, “Field:
   value”) · segmented control · active filter chips (28 high, radius 8, sunken, removable) · result count on the
@@ -357,6 +358,8 @@ These are the current migration state, not changes to the target design:
   `x-admin.ui.pagination` (NAV-04), over a length-aware paginator: the range with an optional note (“newest
   first”), the first and last pages and those either side of the current one, a gap where pages are left out;
   each page is a link to the paginator's URL, or, given a Livewire method, a button that calls it with the page.
+  A list the browser holds whole takes the same footer drawn by the browser: `client` names the screen's
+  `{ page, last, total, perPage }` and `action` the Alpine method each button calls with the page.
 - **Empty states (TBL-05):** 40 circle icon, title 15/500, body 13/18 tertiary max 380. A finished queue (“The
   queue is clear”) differs from a search with no results (“No posts match these filters” + Clear filters); an
   action only when it changes the outcome.
@@ -772,6 +775,23 @@ settings (`manage-project-settings`), the boundary Languages uses.
 - **Elsewhere.** Languages shows “n to update” under a language's missing count, linking to Needs update in that
   language; Categories, Tags and Rating groups show “Translations to update” beside
   their figures while any of their texts' translations need one, linking to Needs update on the section.
+- **Site texts, a page at a time.** The second list, `/admin/translation-center/site-texts`
+  (`App\Filament\Pages\SiteTextsPage`), holds every line of the application's text for the language — some nine
+  hundred — so it never draws them all. Every line comes with the page once, as data (its key, area, text form by
+  form, check and suggestions, never its markup), and the browser draws 25 rows of it at a time — NAV-04's page
+  size — in the catalogs' order, with the NAV-04 footer under them (“26–50 of 904 texts”). The search (key,
+  English, the language's text and the text a line was checked on, every form of each), Area and Not reviewed /
+  Changed / Reviewed / All run over every line, never asking the server, and any change of them starts at the
+  first page; the URL keeps them and the page (`q`, `area`, `mode`, `page`), so a reload or a way back lands where
+  it was. A link to one line (`?key=`) opens on the page that holds it — the filters loosened if they would hide
+  it — scrolled to, marked and focused, the URL keeping its page instead. A row keeps nothing of its own: the
+  suggestion being written and the AI draft on its way are the screen's, so a row drawn again, on another page
+  or after a search, shows them as they were left, and a line whose form is open stays in the list whatever the
+  search says. With that form on another page, an info strip says so (“A suggestion for ui.nav.hot is still
+  being written, on page 12. What is in it is kept.”) with Show it, which goes back to it and focuses it. Looks
+  right and Review again move focus on to the next line to check on the page it is on now, which may be the next.
+  A row out of sight is laid out and painted only as it comes near the screen (`content-visibility: auto`), so
+  drawing a page, or clearing a search, lays out what is seen.
 
 **Translation field states (DOM-01)** — they must never look alike:
 

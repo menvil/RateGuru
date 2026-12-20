@@ -10,9 +10,16 @@
 --}}
 <div
     class="leading-none"
-    x-data="{ reportOpen: {{ $variant === 'inline' ? 'true' : 'false' }} }"
+    x-data="{ reportOpen: {{ $variant === 'inline' ? 'true' : 'false' }}, opening: 0 }"
+    @if($variant === 'dialog')
+        {{-- The page's one report dialog: shown at once, its form made fresh for what is reported. --}}
+        {{-- Each opening numbered by the page, against the one the server opened the form for: until they agree
+             — the request on its way, or failed — no form shows, so nothing is sent about an earlier one. --}}
+        x-on:open-report.window="reportOpen = true; opening++; $wire.open($event.detail.type, $event.detail.id, opening)"
+        data-testid="report-dialog"
+    @endif
 >
-    @unless($variant === 'inline')
+    @unless(in_array($variant, ['inline', 'dialog'], true))
         <button
             type="button"
             data-testid="report-button"
@@ -32,8 +39,20 @@
              trigger button and the modal wrapper (see profile-page.blade.php). --}}
         @include('livewire.reports._report-modal-content')
     @else
-        <x-ui.modal title="{{ __('ui.report.modal_title') }}" state="reportOpen" close-on-escape data-testid="report-modal">
-            @include('livewire.reports._report-modal-content')
+        {{-- The page's dialog takes the focus: the menu it was opened from has closed. --}}
+        <x-ui.modal title="{{ __('ui.report.modal_title') }}" state="reportOpen" close-on-escape :trap-focus="$variant === 'dialog'" :autofocus="$variant === 'dialog'" data-testid="report-modal">
+            @if($variant === 'dialog')
+                {{-- Until the server has answered this opening (each numbered by the page), nothing of an earlier one shows — not its thanks, its reason or its message — should the request fail, for other content or the same again. --}}
+                <div x-show="opening !== $wire.answered" class="space-y-3" data-testid="report-dialog-loading">
+                    <x-ui.skeleton shape="block" height="h-10" />
+                    <x-ui.skeleton shape="block" height="h-24" />
+                </div>
+                <div x-show="opening === $wire.answered" @if($answered === 0) style="display: none" @endif data-testid="report-dialog-form">
+                    @include('livewire.reports._report-modal-content')
+                </div>
+            @else
+                @include('livewire.reports._report-modal-content')
+            @endif
         </x-ui.modal>
     @endif
 </div>

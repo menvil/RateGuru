@@ -18,8 +18,11 @@ use App\Support\Profile\ProfileStats;
 use App\Support\Profile\ProfileStatsData;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\RatingVotingStateLoader;
+use App\Support\Seo\Indexing;
+use App\Support\Seo\PageMeta;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\View\AppLayoutData;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -34,6 +37,8 @@ use Livewire\WithPagination;
  * @property-read list<array{name: string, earned: int, total: int, medals: list<array<string, mixed>>}> $medalShowcase
  * @property-read LengthAwarePaginator<int, Post> $posts
  * @property-read LengthAwarePaginator<int, Post>|null $savedPosts
+ * @property-read ProfileStatsData $stats
+ * @property-read string $displayName
  */
 final class ProfilePage extends Component
 {
@@ -149,7 +154,8 @@ final class ProfilePage extends Component
             return null;
         }
 
-        return $this->pageThatExists(fn () => app(SavedPostsQuery::class)->forUser($this->profileUser));
+        // Its pages' links keep the tab, as the address does.
+        return $this->pageThatExists(fn () => app(SavedPostsQuery::class)->forUser($this->profileUser))->appends(['tab' => 'saved']);
     }
 
     public function getDisplayNameProperty(): string
@@ -213,12 +219,26 @@ final class ProfilePage extends Component
         };
         $ratingGroups = $ratingConfiguration->activeGroups();
 
+        // A profile below the bar — new, empty, or of an account that isn't active — stays out of search results.
+        if (! Indexing::profileIsIndexable($this->profileUser, $this->stats->publicPostsCount, CarbonImmutable::now())) {
+            Indexing::leaveOut(request());
+        }
+
         return view('livewire.profile.profile-page', [
             'ratingGroups' => $ratingGroups,
             'viewerStates' => $viewerState->forPosts($cards, auth()->user()),
             // Every card's ratings read at once, as the feed and Saved posts do.
             'ratingVotingStates' => $ratingVotingStateLoader->forPosts($cards, auth()->user(), $ratingGroups),
         ])
-            ->layout('layouts.app', app(AppLayoutData::class)->toArray());
+            ->layout('layouts.app', [
+                ...app(AppLayoutData::class)->toArray(),
+                // The member's own words, or what the page is (PageMeta).
+                'metaDescription' => PageMeta::description($this->profileUser->bio) ?? __('seo.profile.description', [
+                    'name' => $this->displayName,
+                    'username' => $this->profileUser->username,
+                    'site' => app(ProjectSettingsManager::class)->current()->siteName(),
+                ]),
+            ])
+            ->title(__('seo.profile.title', ['name' => $this->displayName, 'username' => $this->profileUser->username]));
     }
 }
