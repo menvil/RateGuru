@@ -147,6 +147,35 @@ it('records a sign-up anniversary on the member own date, once a year, and the l
         ->and(RecordAnniversariesAction::yearsToday($leap, CarbonImmutable::parse('2028-02-28 12:00:00')))->toBeNull();
 });
 
+it('finds every member whose anniversary is today in their own zone, across the end of February', function (string $signedUp, string $zone, string $now, int $years) {
+    // Each one's anniversary is today on their own clock, though their sign-up's UTC date is two days off
+    // today's, or around a February with a 29th as their sign-up's year had none.
+    $member = User::factory()->create(['created_at' => $signedUp]);
+    $member->forceFill(['timezone' => $zone])->save();
+
+    expect(RecordAnniversariesAction::yearsToday($member, CarbonImmutable::parse($now)))->toBe($years);
+
+    app(RecordAnniversariesAction::class)->handle(CarbonImmutable::parse($now));
+    app(RecordAnniversariesAction::class)->handle(CarbonImmutable::parse($now));
+
+    expect(EngagementFact::query()->where('signal', 'account.anniversary')->where('user_id', $member->id)->pluck('subject')->all())->toBe(["year:{$years}"]);
+})->with([
+    // 28 February 2023 at 19:00 in Los Angeles, 1 March in UTC; in 2024 the day after 28 February is the 29th.
+    'west of UTC, into a leap year' => ['2023-03-01 03:00:00', 'America/Los_Angeles', '2024-02-28 12:00:00', 1],
+    // 1 March 2023 at 07:00 in Tokyo, 28 February in UTC; on 1 March 2024 UTC is two days past that.
+    'east of UTC, into a leap year' => ['2023-02-28 22:00:00', 'Asia/Tokyo', '2024-03-01 10:00:00', 1],
+    // 29 February 2024 in Moscow, kept on 28 February of a common year.
+    'a leap day, in a common year' => ['2024-02-29 05:00:00', 'Europe/Moscow', '2025-02-28 12:00:00', 1],
+    // 31 December in Kiritimati (UTC+14), 30 December in UTC.
+    'the end of the year, far east' => ['2024-12-30 11:00:00', 'Pacific/Kiritimati', '2025-12-31 00:30:00', 1],
+]);
+
+it('sifts the sign-ups by days within two of today, as a common and as a leap year count them', function () {
+    $days = array_map(fn (array $day): string => sprintf('%02d-%02d', ...$day), RecordAnniversariesAction::signUpDays(CarbonImmutable::parse('2025-02-28 12:00:00')));
+
+    expect($days)->toBe(['02-26', '02-27', '02-28', '02-29', '03-01', '03-02']);
+});
+
 it('looks for kept comments every hour and anniversaries at noon UTC, never one run twice at once', function (string $command, string $expression) {
     $events = collect(app(Schedule::class)->events())->filter(fn ($event): bool => str_contains((string) $event->command, $command));
 

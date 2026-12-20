@@ -95,11 +95,15 @@ it('tells the other buttons for the same post what it did, and no others', funct
 
     Livewire::actingAs($user)->test(SavePostButton::class, ['postId' => $post->id])
         ->call('toggle')
-        ->assertDispatched('saved-post-changed', postId: $post->id, saved: true);
+        ->assertDispatched('saved-post-changed.'.$post->id, postId: $post->id, saved: true)
+        ->assertNotDispatched('saved-post-changed');
 
+    // Named for its post: a button listens for its own post's event alone.
     Livewire::actingAs($user)->test(SavePostButton::class, ['postId' => $post->id, 'preloadedSaved' => false])
-        ->dispatch('saved-post-changed', postId: $post->id + 1, saved: true)
-        ->assertSet('saved', false)
-        ->dispatch('saved-post-changed', postId: $post->id, saved: true)
+        ->dispatch('saved-post-changed.'.$post->id, postId: $post->id, saved: true)
         ->assertSet('saved', true);
+
+    expect(Livewire::actingAs($user)->test(SavePostButton::class, ['postId' => $post->id])->html())
+        ->toContain('saved-post-changed.'.$post->id)
+        ->not->toContain('"saved-post-changed"');
 });

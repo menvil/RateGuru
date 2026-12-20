@@ -13,6 +13,7 @@ use App\Models\StudioPlan;
 use App\Models\StudioPlanVote;
 use App\Models\User;
 use App\Support\Observability\DomainLogger;
+use App\Support\Studio\StudioPlanRefusal;
 use App\Support\Studio\StudioVoteValidationRules;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Collection;
@@ -105,7 +106,7 @@ final class SaveStudioVotesAction
                 return $saved;
             });
         } catch (CannotManageStudioPlanException $refusal) {
-            $this->logRejected($admin, $plan, self::refusalCode($refusal));
+            $this->logRejected($admin, $plan, StudioPlanRefusal::code($refusal));
 
             throw $refusal;
         } catch (ValidationException $invalid) {
@@ -206,17 +207,6 @@ final class SaveStudioVotesAction
         if (! $model->save()) {
             throw new RuntimeException('A write of the votes was not saved: '.$model::class.'.');
         }
-    }
-
-    private static function refusalCode(CannotManageStudioPlanException $refusal): string
-    {
-        return match (true) {
-            $refusal->isNotAllowed() => 'access_denied',
-            $refusal->isGone() => 'plan_gone',
-            $refusal->isNotDraft() => 'not_draft',
-            $refusal->isStale() => 'stale_version',
-            default => 'unavailable',
-        };
     }
 
     private function logSaved(User $admin, StudioPlan $plan, SavedStudioVotes $saved, int $removed): void

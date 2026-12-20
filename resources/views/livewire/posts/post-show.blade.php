@@ -56,7 +56,8 @@
     }"
     class="mx-auto w-full max-w-[820px] min-w-0 overflow-hidden"
 >
-    <main class="min-w-0" data-testid="post-show-page">
+    {{-- Inside the layout's own <main>: one a page. --}}
+    <div class="min-w-0" data-testid="post-show-page">
         <article class="rounded-rgCard border border-rg-border bg-rg-card p-5">
             <section class="flex min-w-0 items-start justify-between gap-3" data-testid="post-show-meta">
                 <div class="flex min-w-0 items-start gap-3">
@@ -159,6 +160,7 @@
                     <div data-testid="post-show-voting" @class(['rg-post-ask' => $askVote]) @if ($askVote && $askGroups === []) x-init="$el.scrollIntoView({ block: 'center' })" @endif>
                         <livewire:posts.post-voting
                             :post-id="$post->id"
+                            :post="$post"
                             variant="pill"
                             :key="'post-show-voting-'.$post->id"
                         />
@@ -304,5 +306,5 @@
                 />
             </section>
         @endif
-    </main>
+    </div>
 </div>
