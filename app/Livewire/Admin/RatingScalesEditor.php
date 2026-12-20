@@ -20,6 +20,7 @@ use App\Support\Rating\RatingScaleLine;
 use App\Support\Translations\ProjectContentSection;
 use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Locked;
+use Livewire\Attributes\On;
 use Livewire\Component;
 
 /**
@@ -86,6 +87,13 @@ final class RatingScalesEditor extends Component
         $group = $this->group();
         abort_if($group === null, 404);
         $this->ownSame = (bool) $group->same_in_every_language;
+    }
+
+    /** The question's own options changed on the page around it: their count and words are read again. */
+    #[On('rating-options-changed')]
+    public function optionsChanged(): void
+    {
+        $this->loaded = null;
     }
 
     // The drawer ------------------------------------------------------------------

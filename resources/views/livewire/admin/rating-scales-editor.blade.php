@@ -188,7 +188,7 @@
         </div>
 
         <p class="rg-admin-taxonomy__footer">
-            Each person counts once. A vote cast in another scale is shared between the options it overlaps, so exact counts have decimals; the site shows whole votes that still add up to the people who answered.
+            Each answer counts once, one per person on each post. A vote cast in another scale is shared between the options it overlaps, so exact counts have decimals; the site shows whole votes that still add up to the answers given.
             @if ($results['from'] !== [])
                 From: {{ collect($results['from'])->map(fn (array $source): string => $source['name'].' '.number_format($source['votes']))->implode(' · ') }}.
             @endif

@@ -24118,8 +24118,8 @@
     }
 
     .rg-admin-scales__handle:focus-visible {
-        outline: none;
-        box-shadow: var(--rg-admin-focus-ring);
+        outline: 2px solid var(--rg-admin-focus-ring);
+        outline-offset: 2px;
     }
 
     .rg-admin-scales__handle:disabled {

@@ -201,3 +201,32 @@ it('offers no Remove for a scale an author answered in, though nobody voted', fu
         ->call('editScale', $scale->id)
         ->assertSee('Someone answered in it: turn it off rather than remove it.');
 });
+
+it('puts Sort and Active back after a scale added meanwhile refuses them, so the option can still be renamed', function () {
+    $first = $this->group->options()->ordered()->first();
+    $page = Livewire::test(EditRatingGroup::class, ['record' => $this->group->id])
+        ->call('editOption', $first->id)
+        ->set('draftOptionSort', 999);
+
+    // Another administrator adds a scale while the drawer is open.
+    evenRegionalScale($this->group, ['S', 'M']);
+
+    $page->call('saveOption')
+        ->assertHasErrors('draftOptionActive')
+        ->assertSet('draftOptionSort', $first->sort_order)
+        ->set('draftOptionLabel', 'One')
+        ->call('saveOption')
+        ->assertHasNoErrors();
+
+    expect($first->fresh())->label->toBe('One')->sort_order->toBe($first->sort_order);
+});
+
+it('reads the question’s own options again when the page around it changes them', function () {
+    $editor = Livewire::test(RatingScalesEditor::class, ['groupId' => $this->group->id])
+        ->assertViewHas('length', 10);
+
+    $this->group->options()->ordered()->first()->update(['is_active' => false]);
+
+    $editor->dispatch('rating-options-changed')
+        ->assertViewHas('length', 9);
+});

@@ -280,6 +280,12 @@ final class EditRatingGroup extends Page
             $this->loaded = null;
             $this->addError('draftOptionActive', $this->scaledMessage());
 
+            // The drawer shows Sort and Active locked from here on: as they are, so a rename can still be saved.
+            if ($option !== null) {
+                $this->draftOptionSort = $option->sort_order;
+                $this->draftOptionActive = $option->is_active;
+            }
+
             return;
         }
 
@@ -303,7 +309,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
-        $this->loaded = null;
+        $this->optionsChanged();
         $this->closeOptionDrawer();
     }
 
@@ -350,7 +356,7 @@ final class EditRatingGroup extends Page
         // The saved maximum moved; the draft follows it.
         $this->saved['max'] = $maximum;
         $this->draftMax = $maximum;
-        $this->loaded = null;
+        $this->optionsChanged();
         $this->toast("Maximum raised to {$maximum} · {$option->label} activated");
     }
 
@@ -402,7 +408,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
-        $this->loaded = null;
+        $this->optionsChanged();
         $this->toast("{$option->label} archived");
     }
 
@@ -422,7 +428,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
-        $this->loaded = null;
+        $this->optionsChanged();
 
         if (! app(UnarchiveRatingOptionAction::class)->handle($this->actor(), $option)) {
             // Deleted since it was found here: said as for any option gone.
@@ -490,7 +496,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
-        $this->loaded = null;
+        $this->optionsChanged();
 
         if ($this->optionEditing === $option->id) {
             $this->closeOptionDrawer();
@@ -604,7 +610,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
-        $this->loaded = null;
+        $this->optionsChanged();
 
         if ($undo) {
             $this->toast("{$option->label} is ".($active ? 'active' : 'inactive').' again');
@@ -656,6 +662,13 @@ final class EditRatingGroup extends Page
         $group = $this->group();
 
         return "{$group->label} needs at least {$group->min_options} active options, so this one can’t be turned off right now.";
+    }
+
+    /** An option was saved, switched, archived, unarchived or deleted: the page and its scales read them again. */
+    private function optionsChanged(): void
+    {
+        $this->loaded = null;
+        $this->dispatch('rating-options-changed');
     }
 
     /** Says why an option of a question with regional scales cannot be added, removed, switched or moved. */
