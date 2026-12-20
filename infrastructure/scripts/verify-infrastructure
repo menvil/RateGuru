@@ -28,6 +28,11 @@
 #   install-target-perimeter --verify    OPERATIONS & BACKUP PERIMETER: the
 #                                        installed operations bundle, wrappers,
 #                                        sudoers and backup cron
+#   install-nginx-brotli --verify        NGINX COMPRESSION: brotli enabled, or
+#                                        disabled for the reason it states while
+#                                        nginx serves gzip — either passes; a
+#                                        brotli install that is not what
+#                                        Prepare Host leaves fails
 #   verify-mail-capture --read-only      MAIL CAPTURE (staging)
 #   verify-mail-gateway --read-only      MAIL GATEWAY
 #   mail-identity validate | dkim-key | check-key | readiness
@@ -118,6 +123,7 @@ HOST_BOOTSTRAP_VERIFIER="$(gated_default RATEGURU_VERIFYINFRA_BOOTSTRAP_HOST_BIN
 PLANNED_TARGET_VERIFIER="$(gated_default RATEGURU_VERIFYINFRA_CONFIGURE_TARGET_BIN "${SCRIPT_DIR}/configure-target")"
 HOST_INVENTORY="$(gated_default RATEGURU_VERIFYINFRA_HOST_PREFLIGHT_BIN "${SCRIPT_DIR}/bootstrap-host-preflight")"
 PERIMETER_VERIFIER="$(gated_default RATEGURU_VERIFYINFRA_TARGET_PERIMETER_BIN "${SCRIPT_DIR}/install-target-perimeter")"
+NGINX_COMPRESSION_VERIFIER="$(gated_default RATEGURU_VERIFYINFRA_NGINX_BROTLI_BIN "${SCRIPT_DIR}/install-nginx-brotli")"
 MAIL_CAPTURE_VERIFIER="$(gated_default RATEGURU_VERIFYINFRA_MAIL_CAPTURE_BIN "${SCRIPT_DIR}/verify-mail-capture")"
 MAIL_GATEWAY_VERIFIER="$(gated_default RATEGURU_VERIFYINFRA_MAIL_GATEWAY_BIN "${SCRIPT_DIR}/verify-mail-gateway")"
 HEALTH_CHECK="$(gated_default RATEGURU_VERIFYINFRA_HEALTH_CHECK_BIN "${SCRIPT_DIR}/health-check")"
@@ -357,7 +363,7 @@ resolve_target() {
 # picture as a whole one.
 require_bundle() {
     local child
-    local -a needed=("${PERIMETER_VERIFIER}" "${HOST_INVENTORY}" "${MAIL_GATEWAY_VERIFIER}" "${MAIL_IDENTITY}" "${MAIL_ROUTING}" "${MAIL_INBOUND}")
+    local -a needed=("${PERIMETER_VERIFIER}" "${NGINX_COMPRESSION_VERIFIER}" "${HOST_INVENTORY}" "${MAIL_GATEWAY_VERIFIER}" "${MAIL_IDENTITY}" "${MAIL_ROUTING}" "${MAIL_INBOUND}")
 
     case "${LIFECYCLE}" in
         active)  needed+=("${PREPARATION_VERIFIER}" "${LIVE_TARGET_VERIFIER}" "${HEALTH_CHECK}") ;;
@@ -472,6 +478,26 @@ verify_operations_perimeter() {
     child_verdict "install-target-perimeter --verify" \
         "the installed operations bundle is the reviewed one; the generic deploy, rollback, cleanup and restore wrappers, the sudoers perimeter and every active target's backup cron are exactly as rendered; no legacy wrapper remains" \
         "the installed operations and backup perimeter is not the reviewed one: run Prepare Host, which installs it. Verify changes nothing — it runs no backup and no restore"
+    show_child
+}
+
+# --- Nginx compression: host-global, every target ----------------------------------------
+#
+# Whether the host's Nginx answers brotli, and if not, why not. Brotli disabled
+# for a reason its installer states — modules built for another nginx, none
+# bundled, nginx -t refusing them — passes: nginx serves gzip, which is a
+# state, not a fault. Brotli files that are not what Prepare Host leaves fail.
+
+verify_nginx_compression() {
+    group nginx-compression "Nginx compression"
+
+    local state
+
+    run_child "${NGINX_COMPRESSION_VERIFIER}" --verify
+    state="$(sed -n 's/^BROTLI //p' <<<"${CHILD_OUTPUT}" | head -n 1)"
+    child_verdict "install-nginx-brotli --verify" \
+        "brotli ${state:-state not reported}" \
+        "the host's brotli files are not what Prepare Host leaves (brotli ${state:-state not reported}): run Prepare Host, which converges them. Verify changes nothing"
     show_child
 }
 
@@ -736,6 +762,7 @@ main() {
     esac
 
     verify_operations_perimeter
+    verify_nginx_compression
     verify_mail_capture
     verify_mail_gateway
     verify_mail_identity
