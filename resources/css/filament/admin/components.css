@@ -10998,7 +10998,17 @@
      * second list, read only. A line with a number shows its forms one under another,
      * each named by the numbers that choose it; a :placeholder is set apart, and
      * isolated so a right-to-left line keeps it whole.
+     *
+     * A page of rows holds more than a screen: the ones below the fold are laid out
+     * and painted only as they come near it, at the height they last had (or about a
+     * row's, before they have had one), so drawing a page, or clearing a search, lays
+     * out what is seen. Whatever asks where a row is gets it laid out at once.
      */
+    .rg-admin-site-text {
+        content-visibility: auto;
+        contain-intrinsic-size: auto 200px;
+    }
+
     .rg-admin-site-text__key {
         font-family: var(--rg-admin-font-mono);
         font-size: var(--rg-admin-text-caption);
@@ -11165,6 +11175,11 @@
     .rg-admin-site-text__note > svg {
         flex-shrink: 0;
         margin-top: 3px;
+    }
+
+    /* What changed in a line's English, drawn into its row as Project content draws it: no box of its own. A class of its own: the Suggestions page's change wrapper keeps its grid. */
+    .rg-admin-site-text__english-change {
+        display: contents;
     }
 
     /* Batches: how a batch reaches the site, step by step. */

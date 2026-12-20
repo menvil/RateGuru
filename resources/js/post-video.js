@@ -23,10 +23,16 @@ document.addEventListener('alpine:init', () => {
         playing: false,
         loader: null,
         player: null,
+        // Starts by itself: the feed's videos are set to, and the visitor has not asked for reduced motion.
+        // Only such a video is fetched ahead; one that waits to be asked costs nothing until it is.
+        starts: false,
 
         init() {
             const video = this.$refs.video;
             video.muted = true;
+
+            const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+            this.starts = autoplay && !reduceMotion;
 
             video.addEventListener('play', () => {
                 this.playing = true;
@@ -64,11 +70,8 @@ document.addEventListener('alpine:init', () => {
             }, { rootMargin: '600px 0px' });
             this.loader.observe(video);
 
-            const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-            const starts = autoplay && !reduceMotion;
-
             this.player = new IntersectionObserver(([entry]) => {
-                if (starts && entry.isIntersecting && entry.intersectionRatio >= 0.6) {
+                if (this.starts && entry.isIntersecting && entry.intersectionRatio >= 0.6) {
                     // A start of its own is a silent one: a video the visitor
                     // gave sound, then scrolled away from, comes back muted. One
                     // still playing with its sound keeps it.
@@ -96,9 +99,10 @@ document.addEventListener('alpine:init', () => {
 
             if (poster && !video.getAttribute('poster')) video.poster = poster;
             // Ready to play: the browser's controls start it, or it starts by
-            // itself — and then it is buffered ahead, not merely named.
-            if (autoplay) video.preload = 'auto';
-            if (controls || autoplay) this.load();
+            // itself — and then it is buffered ahead, not merely named. Set to
+            // start by itself under reduced motion, it waits like any other.
+            if (this.starts) video.preload = 'auto';
+            if (controls || this.starts) this.load();
         },
 
         // Sets the file, and the poster, the first time only: when it is played.

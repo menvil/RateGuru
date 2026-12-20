@@ -114,5 +114,5 @@ Posts with the following statuses are never shown publicly:
 - [ ] `UserRatingActivityQuery` checks `rating_activity_visibility` and viewer
 - [ ] Profile tabs: Saved tab never renders for non-owner
 - [ ] Profile tabs: Activity tab only renders if `public` or viewer is owner
-- [ ] `UserPublicProfilePresenter` exposes no private fields
+- [ ] The profile header shows only public fields: display name, username, avatar, bio, website, join date
 - [ ] No API endpoint ever exposes saved posts or private rating activity

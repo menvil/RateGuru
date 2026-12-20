@@ -95,16 +95,6 @@ it('has post show comment scroll action', function () {
         ->assertSee('scrollToComments');
 });
 
-it('refreshes the score panel on post votes but not on rating votes', function () {
-    // post-voted updates the score summary; rating results update in place via
-    // the nested rating-voting components, so the page must not listen for them.
-    $component = file_get_contents(app_path('Livewire/Posts/PostShow.php'));
-
-    expect($component)
-        ->toContain("#[On('post-voted')]")
-        ->not->toContain("#[On('rating-voted')]");
-});
-
 it('renders save button on post show page when feature is enabled', function () {
     ProjectSettings::factory()->create(['feature_flags' => ['show_saved_posts' => true]]);
 
@@ -158,3 +148,13 @@ it('does not delete another users post from the post show page delete event', fu
 
     expect(Post::query()->find($post->id))->not->toBeNull();
 });
+
+it('leaves the post page as it is when its post is voted on: the vote buttons draw their own counts', function (string $event) {
+    // A vote redrew the whole page, and every component in it, for a panel that is no longer there. Nor rating
+    // votes: their results update in place in the nested rating components.
+    $post = Post::factory()->published()->create();
+
+    // No handler at all — an #[On] or getListeners() alike — so the event never sends the page a request.
+    expect(fn () => Livewire::test(PostShow::class, ['post' => $post])->dispatch($event, postId: $post->id))
+        ->toThrow(Exception::class, "Handler for event {$event} does not exist");
+})->with(['a vote on the post' => ['post-voted'], 'an answer to its rating' => ['rating-voted']]);

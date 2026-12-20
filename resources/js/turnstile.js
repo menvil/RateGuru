@@ -1,6 +1,7 @@
-// Cloudflare Turnstile on the sign-up forms. The script is loaded, and a
-// widget drawn, only once a sign-up form is actually on screen: the modal is
-// on every guest page, and most visitors never open it.
+// Cloudflare Turnstile on the sign-up forms. This file and Cloudflare's script
+// are loaded, and a widget drawn, only once a sign-up form is actually on
+// screen: the modal is on every guest page, and most visitors never open it.
+// window.rgMountTurnstile, in app.js, brings this file in for such a form.
 const SCRIPT_URL = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';
 
 const widgets = new Map();
@@ -85,25 +86,13 @@ async function mount(element) {
 
 // Draws the widgets under an element that are visible now. A form in a closed
 // dialog or a step not reached yet is drawn when it is shown.
-window.rgMountTurnstile = function (root = document) {
+export function mountTurnstile(root = document) {
     root?.querySelectorAll('[data-rg-turnstile]').forEach((element) => {
         if (element.getClientRects().length > 0) {
             mount(element);
         }
     });
-};
-
-function mountOnPage() {
-    window.rgMountTurnstile();
 }
-
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', mountOnPage);
-} else {
-    mountOnPage();
-}
-
-document.addEventListener('livewire:navigated', mountOnPage);
 
 // Before Livewire keeps this page for the Back button: a widget restored from
 // that copy would be a dead frame, and a form still waiting for the script

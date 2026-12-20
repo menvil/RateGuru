@@ -184,6 +184,11 @@ return [
     |
     */
 
+    // On for the admin panel, which has no bundle of its own: Filament's pages
+    // get Livewire's script and styles injected. The site's layouts bring
+    // Livewire in their bundle (resources/js/app.js) and name its settings and
+    // styles themselves (@livewireScriptConfig, @livewireStyles), which leaves
+    // nothing to inject into them.
     'inject_assets' => true,
 
     /*

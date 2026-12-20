@@ -10,6 +10,23 @@ Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
 
+// Content Studio's dispatcher (docs/architecture/studio-plans.md, "Running a
+// plan"): sends the approved plans' actions that are due and sends again
+// those lost on their way. The schedule and the recovery: an approval, a run
+// done with actions waiting for it, a Retry or a Resume and switching the
+// executor on wake the same dispatcher at once (StudioDispatchWake), so a
+// plan never waits a minute between generations. Off until the project's
+// content_studio_execution_enabled flag is switched on: until then every
+// run is a no-op that sends and changes nothing. Its overlap lock lasts five
+// minutes, not the default day: a scheduler killed in the middle of a run
+// would otherwise stop every send for a day. A run takes seconds, and two
+// runs at once never send one action twice, so a lock that lapses early
+// costs nothing.
+// Declared before the day's purges and the hour's hot sweep, which run in
+// the scheduler's own process one after another: a minute's sends start
+// before them, not after.
+Schedule::command('studio:dispatch-due')->everyMinute()->withoutOverlapping(5);
+
 // Non-orphan mode only, never --force: eligibility itself (grace-expired +
 // unreferenced, re-verified under lock by MediaLifecycleService::purge())
 // is the safety gate for this default mode — see docs/architecture/media.md.
@@ -40,16 +57,6 @@ Schedule::command('media:backfill-variants')->cron(MediaBackfillVariantsCommand:
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.
 Schedule::command('import:check-ytdlp-sites')->dailyAt('04:20')->withoutOverlapping(30)->runInBackground();
-
-// The Hot feed's stored score decays with a post's age, but a vote or a
-// comment is what recalculates it: without this sweep a post nobody touches
-// keeps the score it had at its last activity, and stays on top of Hot. Each
-// post is recalculated under its own lock, the one votes and comments take.
-// Its overlap lock lasts an hour, not the default day: a scheduler killed in
-// the middle of a sweep would otherwise stop the decay for a day.
-Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(60)
-    // The posts on the first page of Hot for Engagement, read from the scores just recounted.
-    ->onSuccess(fn () => Artisan::call('engagement:record-hot-posts'));
 
 // The stored totals of posts' rating answers, which the cards read in place of
 // counting the votes (docs/rating/configurable-voting.md, "Stored totals"):
@@ -250,21 +257,20 @@ Schedule::command('users:purge-unconfirmed')->daily()->withoutOverlapping();
 Schedule::command('auth:clear-resets')->daily()->withoutOverlapping();
 Schedule::command('queue:prune-failed --hours=720')->daily()->withoutOverlapping();
 
-// Content Studio's dispatcher (docs/architecture/studio-plans.md, "Running a
-// plan"): sends the approved plans' actions that are due and sends again
-// those lost on their way. The schedule and the recovery: an approval, a run
-// done with actions waiting for it, a Retry or a Resume and switching the
-// executor on wake the same dispatcher at once (StudioDispatchWake), so a
-// plan never waits a minute between generations. Off until the project's
-// content_studio_execution_enabled flag is switched on: until then every
-// run is a no-op that sends and changes nothing. Its overlap lock lasts five
-// minutes, not the default day: a scheduler killed in the middle of a run
-// would otherwise stop every send for a day. A run takes seconds, and two
-// runs at once never send one action twice, so a lock that lapses early
-// costs nothing.
-Schedule::command('studio:dispatch-due')->everyMinute()->withoutOverlapping(5);
-
 // The sample library's uploads no import points at any more: each is deleted
 // the moment its import lets go of it, and this takes whatever a worker that
 // died, or a disk that refused, left behind (StudioSampleFileStore::prune()).
 Schedule::command('studio:prune-sample-files')->hourly()->withoutOverlapping();
+
+// The Hot feed's stored score decays with a post's age, but a vote or a
+// comment is what recalculates it: without this sweep a post nobody touches
+// keeps the score it had at its last activity, and stays on top of Hot. Each
+// post is recalculated under its own lock, the one votes and comments take.
+// Its overlap lock lasts an hour, not the default day: a scheduler killed in
+// the middle of a sweep would otherwise stop the decay for a day.
+// Declared last: it is the hour's heaviest pass, run in the scheduler's own
+// process so that a restore waiting for schedule:run waits for it too, and
+// the minute's other tasks start before it rather than behind it.
+Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(60)
+    // The posts on the first page of Hot for Engagement, read from the scores just recounted.
+    ->onSuccess(fn () => Artisan::call('engagement:record-hot-posts'));

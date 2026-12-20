@@ -22,7 +22,11 @@
 
         <script>{!! file_get_contents(resource_path('js/theme-bootstrap.js')) !!}</script>
 
+        {{-- The site's bundle, Livewire and Alpine in it: the sign-in screen steps from the email on to what it needs
+             (x-auth.email-first), though these pages have no Livewire component. --}}
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+        @livewireStyles
     </head>
     <body class="min-h-screen bg-rg-bg font-sans text-rg-text antialiased">
         <main class="flex min-h-screen items-center justify-center px-4 py-10 sm:px-6" data-screenshot="auth-page">
@@ -39,8 +43,6 @@
                 </div>
             </section>
         </main>
-        {{-- Alpine comes with Livewire, which these pages have no component to bring along: the sign-in screen
-             steps from the email on to what it needs (x-auth.email-first). --}}
-        @livewireScripts
+        @livewireScriptConfig
     </body>
 </html>
