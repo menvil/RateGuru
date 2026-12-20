@@ -9,6 +9,7 @@ use App\Models\GameVersion;
 use App\Models\MediaAsset;
 use App\Queries\Games\GameResultQuery;
 use App\Support\Games\Snapshot\SnapshotProfile;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Urls\DisplayHost;
@@ -78,7 +79,8 @@ class GameResultController extends Controller
             'site' => $settings->current()->siteName(),
             // The card names the player whose result it is, or the site.
             'byline' => $player ?? DisplayHost::of(url()->current()),
-            'url' => url()->current(),
+            // Its canonical link and its card's: the plain address, whichever language edition the page is drawn in.
+            'url' => app(LanguagePrefix::class)->plain(fn (): string => url()->current()),
         ]);
     }
 }
