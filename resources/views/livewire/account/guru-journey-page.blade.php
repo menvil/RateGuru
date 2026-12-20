@@ -191,7 +191,7 @@
 
                     {{-- Its rules, to read; and, as the member joins, to accept with their age — the shared dialog, focus kept in it and
                          given back as it closes. --}}
-                    <x-ui.modal state="open" size="md" trap-focus autofocus close-on-escape sheet-on-phones :title="$challenge['name']" title-dir="auto" data-testid="journey-challenge-dialog">
+                    <x-ui.modal state="open" size="md" trap-focus autofocus close-on-escape sheet-on-phones :title="$challenge['name']" title-dir="auto" :title-key="$challenge['key']" data-testid="journey-challenge-dialog">
                         @if ($challenge['rules'] !== null)
                             <p class="max-h-64 overflow-y-auto whitespace-pre-line break-words text-sm text-rg-text2">{{ $challenge['rules'] }}</p>
                         @endif

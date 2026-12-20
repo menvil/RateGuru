@@ -111,6 +111,7 @@
                     <div data-testid="post-drawer-voting" wire:click.stop>
                         <livewire:posts.post-voting
                             :post-id="$post->id"
+                            :post="$post"
                             variant="pill"
                             :key="'post-detail-vote-pill-'.$post->id"
                         />
@@ -142,6 +143,7 @@
                 <div class="relative" wire:click.stop>
                     <button
                         type="button"
+                        data-menu-toggle
                         x-on:click="menuOpen = ! menuOpen; if (menuOpen) $dispatch('dropdown-opened', menuId)"
                         class="cursor-pointer rounded-rgSm p-1 text-rg-muted transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                         aria-label="{{ __('ui.a11y.post_actions') }}"
@@ -158,12 +160,7 @@
                     >
                         @if($canReportPost)
                             <div>
-                                <livewire:reports.report-modal
-                                    reportable-type="post"
-                                    :reportable-id="$post->id"
-                                    variant="menu"
-                                    :key="'post-drawer-menu-report-'.$post->id"
-                                />
+                                <x-reports.report-button type="post" :id="$post->id" closes="menuOpen" />
                             </div>
                         @endif
 

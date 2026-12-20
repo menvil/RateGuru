@@ -14,11 +14,19 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Validation\Rule;
 use Livewire\Component;
 
+/**
+ * A report of a post, a comment or a member. The page's one dialog
+ * (`variant: dialog`, in the layout) is opened by any report button on the
+ * page — a card's, a comment's, the panel's — with what to report
+ * (`x-reports.report-button`), so a page carries one form, not one per post
+ * and comment. A profile still draws its own form in its own window
+ * (`variant: inline`).
+ */
 final class ReportModal extends Component
 {
-    public string $reportableType;
+    public string $reportableType = '';
 
-    public int $reportableId;
+    public int $reportableId = 0;
 
     public string $variant = 'link';
 
@@ -27,6 +35,25 @@ final class ReportModal extends Component
     public ?string $message = null;
 
     public bool $submitted = false;
+
+    /**
+     * The opening the dialog last answered, as the page numbered it: what the dialog shows only for the
+     * opening on screen, so a request that failed — for other content, or for the same again — leaves the
+     * placeholder rather than an earlier opening's reason and message.
+     */
+    public int $answered = 0;
+
+    /** The page's dialog, opened for this content: a fresh form for it. */
+    public function open(string $type, int $id, int $opening = 0): void
+    {
+        abort_unless($this->variant === 'dialog' && in_array($type, ['post', 'comment', 'user'], true), 404);
+
+        $this->reportableType = $type;
+        $this->reportableId = $id;
+        $this->answered = $opening;
+        $this->reset('reason', 'message', 'submitted');
+        $this->resetErrorBag();
+    }
 
     public function submit(ReportContentAction $reportContentAction): void
     {

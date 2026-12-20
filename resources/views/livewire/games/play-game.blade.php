@@ -10,9 +10,14 @@
 <div @class(['rg-game', 'rg-game--fit' => ($play->data['type'] ?? null) === 'game' || ($play->data['duel']['phase'] ?? null) === 'round']) wire:init="init" data-testid="game-page" data-game-state="{{ $play->state }}" data-step="{{ $play->data['stepKey'] ?? '' }}">
     {{-- Inside the root element: Livewire roots the component on the first element of this view. --}}
     @section('title', (empty($preview) ? '' : 'Preview · ').$play->pageTitle.' · '.$play->data['game']['site'])
+    {{-- The rounds and headlines of the steps (resources/js/games.js), which no other page has. --}}
+    @push('page-scripts')
+        @vite('resources/js/games.js')
+    @endpush
     @if (empty($preview))
         {{-- The game's link, shared: its title, description and cover — or the site's own picture. --}}
         @php($ogImageUrl = $game['ogImage']?->url ?? asset(config('share.open_graph.fallback_path')))
+        @section('own-share-meta', '1')
         @push('meta')
             <link rel="canonical" href="{{ $game['url'] }}">
             <meta property="og:type" content="website">

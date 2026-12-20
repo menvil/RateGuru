@@ -4,7 +4,6 @@ use App\Livewire\Feed\PostDrawer;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
-use App\Support\Settings\ProjectSettingsManager;
 use Livewire\Livewire;
 
 /*
@@ -14,12 +13,6 @@ use Livewire\Livewire;
  * and contact pages stay open.
  */
 
-function guestViewing(bool $on): void
-{
-    ProjectSettings::query()->updateOrCreate(['id' => 1], ['feature_flags' => ['allow_guest_viewing' => $on]]);
-    app(ProjectSettingsManager::class)->flush();
-}
-
 beforeEach(function () {
     ProjectSettings::factory()->create();
     $this->author = User::factory()->create(['username' => 'night_owl']);
@@ -27,7 +20,7 @@ beforeEach(function () {
 });
 
 it('sends a guest to sign in for the content once guest viewing is off', function () {
-    guestViewing(false);
+    allowGuestViewing(false);
 
     foreach ([route('feed'), route('posts.show', $this->post), route('posts.share', [$this->post, 'x']), route('profile.show', 'night_owl')] as $url) {
         $this->get($url)->assertRedirect(route('login'));
@@ -39,11 +32,11 @@ it('sends a guest to sign in for the content once guest viewing is off', functio
 });
 
 it('shows the content to a guest while guest viewing is on, and to anyone signed in either way', function () {
-    guestViewing(true);
+    allowGuestViewing(true);
     $this->get(route('feed'))->assertOk();
     $this->get(route('posts.show', $this->post))->assertOk();
 
-    guestViewing(false);
+    allowGuestViewing(false);
     $this->actingAs(User::factory()->create());
     $this->get(route('feed'))->assertOk();
     $this->get(route('posts.show', $this->post))->assertOk();
@@ -51,10 +44,10 @@ it('shows the content to a guest while guest viewing is on, and to anyone signed
 });
 
 it('answers nothing to a guest from a feed drawn before guest viewing went off', function () {
-    guestViewing(true);
+    allowGuestViewing(true);
     $snapshot = pageComponentSnapshot($this->get(route('feed'))->assertOk()->getContent(), 'feed.feed-page');
 
-    guestViewing(false);
+    allowGuestViewing(false);
 
     $this->withHeaders(['X-Livewire' => '1'])
         ->postJson(Livewire::getUpdateUri(), [
@@ -64,7 +57,7 @@ it('answers nothing to a guest from a feed drawn before guest viewing went off',
 });
 
 it('shows a guest no post through the panel the static pages draw too, once guest viewing is off', function () {
-    guestViewing(false);
+    allowGuestViewing(false);
 
     Livewire::test(PostDrawer::class, ['asOverlay' => true])
         ->call('setSelectedPost', $this->post->id)

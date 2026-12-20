@@ -67,9 +67,9 @@ it('keeps the entire graph in the database while hiding the post from every publ
         ->and(Report::query()->count())->toBe(1)
         ->and(MediaAsset::withTrashed()->findOrFail($fresh->image_asset_id)->trashed())->toBeFalse();
 
-    // Public surfaces: detail 404, feed, public profile and saved list all
-    // exclude the deleted post.
-    $this->get(route('posts.show', $post->id))->assertNotFound();
+    // Public surfaces: the detail page is Gone, and the feed, public profile
+    // and saved list all exclude the deleted post.
+    $this->get(route('posts.show', $post->id))->assertStatus(410);
 
     expect(app(FeedQuery::class)->get()->pluck('id'))
         ->not->toContain($post->id);

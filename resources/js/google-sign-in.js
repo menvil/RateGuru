@@ -4,7 +4,8 @@
  * Google's window over it, never sent to Google and back.
  *
  * The page says it is on with a <meta name="rg-google-sign-in"> naming the
- * client, Google's script, this session's nonce and where the token goes. Each place a Google
+ * client, Google's script, this session's nonce and where the token goes;
+ * only then does app.js bring this file in. Each place a Google
  * button stands is a wrapper, [data-google-sign-in], holding the site's own
  * link and what it was pressed on (the modal, a form set into a page, a
  * page). Once a wrapper is on screen, Google's script is loaded — once, and

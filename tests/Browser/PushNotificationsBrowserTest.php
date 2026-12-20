@@ -266,3 +266,16 @@ it('hands no code in from a browser tab: a link passed on goes on to the start a
 
     expect(AppHandover::query()->sole()->used_at)->toBeNull();
 });
+
+it('forgets the push and app reports a browser took on a page that never loaded push.js, when measurement is switched', function () {
+    // The cookies page offers neither notifications nor the app: push.js comes there only for a browser with
+    // notifications on or running installed, and this one is neither.
+    $page = visit(route('pages.cookies'))->assertSee('Cookie');
+    $page->script("localStorage.setItem('rg.push.seen', 'today'); localStorage.setItem('rg.app.opened', 'today')");
+
+    expect($page->script("[...document.scripts].some((script) => (script.src ?? '').includes('/push'))"))->toBeFalse();
+
+    $page->script("window.dispatchEvent(new CustomEvent('rg:measurement-changed', { detail: { measuring: false } }))");
+
+    expect($page->script("[localStorage.getItem('rg.push.seen'), localStorage.getItem('rg.app.opened')]"))->toBe([null, null]);
+});

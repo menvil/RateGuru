@@ -4,9 +4,9 @@
     duel won, the 5th vote in the feed, a visit on another day — never on a
     page's load. resources/js/push.js decides when; the browser's own
     question comes only after Notify me. Drawn only where notifications are
-    offered, from the cache: a page that doesn't ask costs nothing.
+    offered, from the cache, as the layout read it ($asking, which also
+    brings push.js into the head): a page that doesn't ask costs nothing.
 --}}
-@php($asking = \App\Models\PushSetting::askingFor(auth()->user()))
 @if ($asking !== null)
     <div
         x-data="rgPushAsk(@js([
