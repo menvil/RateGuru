@@ -82,4 +82,16 @@ final class KeepEditionsInSearchAction
             return $offered;
         });
     }
+
+    /**
+     * Takes out of search the editions of languages no longer offered, at
+     * once: one offered again enters only fully translated, as a new edition
+     * does.
+     *
+     * @param  list<string>  $offered  the languages with an edition now
+     */
+    public function withdraw(array $offered): void
+    {
+        EditionInSearch::query()->whereNotIn('locale', $offered)->delete();
+    }
 }

@@ -177,11 +177,45 @@ it('takes an edition out of search at once when its language is no longer offere
         ->and(EditionInSearch::query()->count())->toBe(0);
 });
 
+it('takes a withdrawn edition out of search at once, to enter again only through a full reading', function () {
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition]);
+
+    // Withdrawn: out at once, without a reading.
+    offerLocales([$this->untranslated]);
+
+    expect(EditionInSearch::query()->count())->toBe(0);
+
+    // Offered again, the reading made before still fresh in the cache: read afresh, and short of translated now.
+    untranslatedCategory();
+    offerLocales([$this->edition, $this->untranslated]);
+
+    expect(app(SearchableEditions::class)->codes())->toBe([])
+        ->and(EditionInSearch::query()->count())->toBe(0)
+        ->and($this->get("/{$this->edition}/about")->headers->get(Indexing::HEADER))->toBe('noindex, follow');
+});
+
+it('takes every edition out of search when the last language besides English is withdrawn', function () {
+    app(SearchableEditions::class)->codes();
+
+    offerLocales([]);
+    app(SearchableEditions::class)->warm();
+
+    expect(EditionInSearch::query()->count())->toBe(0);
+});
+
+it('keeps the editions in search while the switch is off', function () {
+    app(SearchableEditions::class)->codes();
+    allowLanguageEditions(false);
+    app(SearchableEditions::class)->warm();
+
+    expect(EditionInSearch::query()->pluck('locale')->all())->toBe([$this->edition]);
+});
+
 it('goes by the editions the last reading left in search while another page works a missing reading out, reading nothing itself', function () {
     expect(app(SearchableEditions::class)->codes())->toBe([$this->edition]);
 
     app(SearchableEditions::class)->forget();
-    $working = Cache::lock('seo:editions-in-search:'.implode(',', [$this->edition, $this->untranslated]).':working-out', 120);
+    $working = Cache::lock('seo:editions-in-search:'.Cache::get('seo:editions-in-search:offering').':'.implode(',', [$this->edition, $this->untranslated]).':working-out', 120);
     expect($working->get())->toBeTrue();
     $read = [];
     DB::listen(function ($query) use (&$read): void {

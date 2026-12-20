@@ -146,16 +146,17 @@ page that finds it older still takes it and has the next one worked out after it
 flushed by a deploy, the languages offered changed, an hour without a page — is worked out by one page under a lock
 while the others wait up to three seconds and take what it kept; one that waits longer goes by the editions the last
 reading left in search (`editions_in_search`) rather than read everything too, and with no reading ever made, by none.
-The Languages page has the next reading worked out after its response whenever it offers or withdraws a language. A
-page asks the cache once; nothing is read while the switch is off.
+Offering or withdrawing a language begins a new offering of languages: no reading of an earlier one is taken again —
+not even of the same languages, offered again — and the Languages page has the new one worked out after its response.
+A page asks the cache twice, for the offering and for its reading; nothing is read while the switch is off.
 
 Once in, an edition leaves search only after its language has been short of fully translated for a grace period
 without a break — 7 days, `editions.search_grace_days` in `config/locales.php`
 (`App\Actions\Languages\KeepEditionsInSearchAction`). An English text changed or added takes every edition short of
 fully translated until its translations are made; without the grace, search engines would see each edition's noindex,
 alternates and its posts' canonicals come and go with every such edit. A gap closed in time is forgotten, and the
-next one starts the grace afresh. A language no longer offered leaves at once: its addresses no longer serve an
-edition. While the switch is off no edition is offered and nothing is read; switched on again, the editions pick up
+next one starts the grace afresh. A language withdrawn leaves at once, with no grace — its addresses no longer serve an
+edition — and offered again it enters only fully translated, as a new edition does. While the switch is off no edition is offered and nothing is read; switched on again, the editions pick up
 where they were. Which editions are in search, since when, and since when each has been short of translated is kept in
 the `editions_in_search` table rather than the cache, which a deploy may flush.
 

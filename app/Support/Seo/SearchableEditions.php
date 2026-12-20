@@ -53,13 +53,18 @@ use Illuminate\Support\Facades\Cache;
  * changed, an hour without a page — it is worked out by one page while the
  * others wait a moment for it; one that waits longer goes by the editions the
  * last reading left in search (EditionInSearch) rather than read everything
- * too. A page asks the cache once, and nothing at all while Project settings
- * has language editions off. The Languages page has the next reading worked
- * out after it offers or withdraws a language.
+ * too. A page asks the cache twice — the offering of languages it is in, and
+ * that offering's reading — and nothing at all while Project settings has
+ * language editions off. Offering or withdrawing a language begins a new
+ * offering, which no earlier reading stands for (offeringChanged()); the
+ * Languages page has its reading worked out after its response.
  */
 final class SearchableEditions
 {
     private const string CACHE_KEY = 'seo:editions-in-search';
+
+    /** The offering of languages a reading belongs to: moved on each time one is offered or withdrawn. */
+    private const string OFFERING_KEY = 'seo:editions-in-search:offering';
 
     /** Seconds a reading stands, and seconds after it was made that it is still taken while the next is worked out. */
     private const array STANDS_THEN_KEPT_UNTIL = [600, 3600];
@@ -113,7 +118,23 @@ final class SearchableEditions
     public function warm(): void
     {
         $this->read = [];
+        app(KeepEditionsInSearchAction::class)->withdraw($this->candidates());
         $this->codes();
+    }
+
+    /**
+     * A language was offered or withdrawn (UpdateProjectLocaleSettingsAction):
+     * a new offering begins, which no reading of an earlier one stands for —
+     * not even of the same languages, offered again — and a withdrawn
+     * language's edition leaves search at once, to enter again only fully
+     * translated. Whether the switch is on or off.
+     */
+    public function offeringChanged(): void
+    {
+        Cache::add(self::OFFERING_KEY, 0);
+        Cache::increment(self::OFFERING_KEY);
+        $this->read = [];
+        app(KeepEditionsInSearchAction::class)->withdraw($this->candidates());
     }
 
     /** Worked out again on the next ask: what a test, or a change that should show at once, wants. */
@@ -130,14 +151,15 @@ final class SearchableEditions
     }
 
     /**
-     * Kept by the languages it was read for, so a language offered or
-     * withdrawn is read at once rather than when the last reading runs out.
+     * Kept by the offering it was read in and the languages it was read for,
+     * so a language offered or withdrawn — or offered again — is read at once
+     * rather than when the last reading runs out.
      *
      * @param  list<string>  $candidates
      */
     private function cacheKey(array $candidates): string
     {
-        return self::CACHE_KEY.':'.implode(',', $candidates);
+        return self::CACHE_KEY.':'.((int) Cache::get(self::OFFERING_KEY, 0)).':'.implode(',', $candidates);
     }
 
     /**
