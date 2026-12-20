@@ -24066,16 +24066,16 @@
         border-radius: 0 var(--rg-admin-radius-sm) var(--rg-admin-radius-sm) 0;
     }
 
-    button.rg-admin-scales__segment {
+    .rg-admin-scales__map .rg-admin-scales__segment {
         cursor: pointer;
     }
 
-    button.rg-admin-scales__segment:hover {
+    .rg-admin-scales__map .rg-admin-scales__segment:hover {
         background: var(--rg-admin-surface-hover);
     }
 
     .rg-admin-scales__segment--picked,
-    button.rg-admin-scales__segment--picked:hover {
+    .rg-admin-scales__map .rg-admin-scales__segment--picked:hover {
         background: var(--rg-admin-surface-inverse);
         color: var(--rg-admin-text-inverse);
     }
