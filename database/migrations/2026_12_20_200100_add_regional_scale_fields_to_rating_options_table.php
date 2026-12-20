@@ -39,6 +39,12 @@ return new class extends Migration
             $table->index('rating_scale_id');
         });
 
+        // SQLite takes a CHECK only with its table (docs/architecture/games.md, "Database checks"): there the
+        // stretch is held by SaveRatingScaleAction alone.
+        if (DB::getDriverName() === 'sqlite') {
+            return;
+        }
+
         DB::statement(
             'ALTER TABLE rating_options ADD CONSTRAINT rating_options_scale_range_check CHECK ('
             .'(rating_scale_id IS NULL AND range_from IS NULL AND range_to IS NULL)'
@@ -55,7 +61,12 @@ return new class extends Migration
             throw new RuntimeException('Regional scales have options: delete the scales before rolling this migration back.');
         }
 
-        DB::statement('ALTER TABLE rating_options DROP CONSTRAINT rating_options_scale_range_check');
+        if (DB::getDriverName() !== 'sqlite') {
+            DB::statement(match (DB::getDriverName()) {
+                'mysql', 'mariadb' => 'ALTER TABLE rating_options DROP CHECK rating_options_scale_range_check',
+                default => 'ALTER TABLE rating_options DROP CONSTRAINT rating_options_scale_range_check',
+            });
+        }
 
         Schema::table('rating_options', function (Blueprint $table) {
             $table->dropForeign(['rating_scale_id', 'rating_group_id']);
