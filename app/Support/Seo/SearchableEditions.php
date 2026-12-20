@@ -3,6 +3,7 @@
 namespace App\Support\Seo;
 
 use App\Actions\Languages\KeepEditionsInSearchAction;
+use App\Models\EditionInSearch;
 use App\Models\SiteTextReview;
 use App\Queries\Translations\OutdatedProjectTranslationsQuery;
 use App\Queries\Translations\SiteTextReviewsQuery;
@@ -15,6 +16,7 @@ use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\SiteTextReviewStatus;
 use App\Support\Translations\TranslationCatalogInspector;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Cache\LockTimeoutException;
 use Illuminate\Support\Facades\Cache;
 
 /**
@@ -43,17 +45,30 @@ use Illuminate\Support\Facades\Cache;
  *    passes: it is translated, and nothing says it is out of date.
  *
  * Reading all that takes the whole project's content and every catalog, so it
- * is worked out at most every ten minutes and kept in the cache; for the next
- * hour a page reads the last result, and it is worked out again after that
- * page's response. A page asks the cache once, and nothing at all while
- * Project settings has language editions off.
+ * is worked out at most every ten minutes and kept in the cache: for its first
+ * ten minutes a reading stands, and until it is an hour old a page that finds
+ * it older still takes it, and has the next one worked out after its response
+ * — one at a time, a refresh that dies giving up its lock after two minutes.
+ * Missing altogether — the cache flushed by a deploy, the languages offered
+ * changed, an hour without a page — it is worked out by one page while the
+ * others wait a moment for it; one that waits longer goes by the editions the
+ * last reading left in search (EditionInSearch) rather than read everything
+ * too. A page asks the cache once, and nothing at all while Project settings
+ * has language editions off. The Languages page has the next reading worked
+ * out after it offers or withdraws a language.
  */
 final class SearchableEditions
 {
     private const string CACHE_KEY = 'seo:editions-in-search';
 
-    /** Seconds a reading stands, then seconds more it is used while the next is worked out after a response. */
-    private const array FRESH_THEN_STALE = [600, 3600];
+    /** Seconds a reading stands, and seconds after it was made that it is still taken while the next is worked out. */
+    private const array STANDS_THEN_KEPT_UNTIL = [600, 3600];
+
+    /** Seconds a reading may take before the lock it holds lapses, so one that dies blocks nobody for long. */
+    private const int WORKING_OUT_SECONDS = 120;
+
+    /** Seconds a page waits for another page's reading of a missing one before going by the last. */
+    private const int WAIT_SECONDS = 3;
 
     /** @var array<string, list<string>> the languages fully translated, by the candidates they were read for */
     private array $read = [];
@@ -90,6 +105,17 @@ final class SearchableEditions
         return in_array($locale, $this->codes(), true);
     }
 
+    /**
+     * Worked out now, for the languages offered now, unless editions are off:
+     * after the Languages page changes what is offered, so the first page
+     * asking finds it read.
+     */
+    public function warm(): void
+    {
+        $this->read = [];
+        $this->codes();
+    }
+
     /** Worked out again on the next ask: what a test, or a change that should show at once, wants. */
     public function forget(): void
     {
@@ -122,10 +148,32 @@ final class SearchableEditions
     {
         $key = $this->cacheKey($candidates);
 
-        return $this->read[$key] ??= array_values(array_intersect(
-            Cache::flexible($key, self::FRESH_THEN_STALE, fn (): array => app(KeepEditionsInSearchAction::class)->handle($candidates, self::workOut($candidates), CarbonImmutable::now())),
-            $candidates,
-        ));
+        return $this->read[$key] ??= array_values(array_intersect($this->reading($key, $candidates), $candidates));
+    }
+
+    /**
+     * @param  list<string>  $candidates
+     * @return list<string>
+     */
+    private function reading(string $key, array $candidates): array
+    {
+        $read = fn (): array => Cache::flexible(
+            $key,
+            self::STANDS_THEN_KEPT_UNTIL,
+            fn (): array => app(KeepEditionsInSearchAction::class)->handle($candidates, self::workOut($candidates), CarbonImmutable::now()),
+            ['seconds' => self::WORKING_OUT_SECONDS],
+        );
+
+        if (Cache::has($key)) {
+            return $read();
+        }
+
+        try {
+            // One page works a missing reading out; one that waited takes what it kept, read again under the lock.
+            return Cache::lock("{$key}:working-out", self::WORKING_OUT_SECONDS)->block(self::WAIT_SECONDS, $read);
+        } catch (LockTimeoutException) {
+            return EditionInSearch::amongThese($candidates);
+        }
     }
 
     /**

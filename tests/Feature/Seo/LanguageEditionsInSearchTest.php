@@ -9,6 +9,7 @@ use App\Support\Seo\Indexing;
 use App\Support\Seo\SearchableEditions;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -161,6 +162,32 @@ it('takes an edition out of search at once when its language is no longer offere
 
     expect(app(SearchableEditions::class)->codes())->toBe([])
         ->and(EditionInSearch::query()->count())->toBe(0);
+});
+
+it('goes by the editions the last reading left in search while another page works a missing reading out, reading nothing itself', function () {
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition]);
+
+    app(SearchableEditions::class)->forget();
+    $working = Cache::lock('seo:editions-in-search:'.implode(',', [$this->edition, $this->untranslated]).':working-out', 120);
+    expect($working->get())->toBeTrue();
+    $read = [];
+    DB::listen(function ($query) use (&$read): void {
+        $read[] = $query->sql;
+    });
+
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition])
+        ->and(collect($read)->filter(fn (string $sql): bool => str_contains($sql, 'site_text_reviews') || str_contains($sql, 'project_translation_sources'))->all())->toBe([]);
+
+    // With no reading ever made, no edition is in search until one is.
+    EditionInSearch::query()->delete();
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([]);
+
+    $working->release();
+    app(SearchableEditions::class)->forget();
+
+    expect(app(SearchableEditions::class)->codes())->toBe([$this->edition]);
 });
 
 it('offers no edition while the switch is off, and reads nothing to tell', function () {

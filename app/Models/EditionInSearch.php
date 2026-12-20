@@ -26,6 +26,20 @@ class EditionInSearch extends Model
 
     protected $guarded = [];
 
+    /**
+     * Of these languages, those in search as the last reading left them, in
+     * the order given: what a page goes by while a reading is being worked out.
+     *
+     * @param  list<string>  $locales
+     * @return list<string>
+     */
+    public static function amongThese(array $locales): array
+    {
+        $kept = self::query()->whereIn('locale', $locales)->pluck('locale')->all();
+
+        return array_values(array_filter($locales, fn (string $locale): bool => in_array($locale, $kept, true)));
+    }
+
     protected function casts(): array
     {
         return [

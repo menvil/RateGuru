@@ -135,9 +135,14 @@ admin's translation screens measure it:
   the English changed since the check, the language's text did not). A line never checked passes.
 
 Reading that takes the whole project's content and every catalog, so it is worked out at most every ten minutes and
-kept in the cache, by the languages offered — a language offered or withdrawn is read at once. For an hour after that
-a page reads the last result, and the next is worked out after that page's response (`Cache::flexible()`). A page asks
-the cache once; nothing is read while the switch is off.
+kept in the cache, by the languages offered. A reading stands for its first ten minutes; until it is an hour old, a
+page that finds it older still takes it and has the next one worked out after its response, one at a time
+(`Cache::flexible()`; a refresh that dies gives up its lock after two minutes). A reading missing altogether — the cache
+flushed by a deploy, the languages offered changed, an hour without a page — is worked out by one page under a lock
+while the others wait up to three seconds and take what it kept; one that waits longer goes by the editions the last
+reading left in search (`editions_in_search`) rather than read everything too, and with no reading ever made, by none.
+The Languages page has the next reading worked out after its response whenever it offers or withdraws a language. A
+page asks the cache once; nothing is read while the switch is off.
 
 Once in, an edition leaves search only after its language has been short of fully translated for a grace period
 without a break — 7 days, `editions.search_grace_days` in `config/locales.php`
