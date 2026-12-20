@@ -541,6 +541,31 @@ it('opens a push into the edition of the language it was written in, and plain f
     expect($open($this->edition))->toBe(url('/?sort=top'));
 });
 
+it('opens every kind of push for a reader of an edition at a page that serves it, a signed link still signed', function (Closure $path, Closure $expected) {
+    $version = liveGame(publishableGameDraft());
+    $attempt = GameAttempt::factory()->create(['game_id' => $version->game_id, 'version_id' => $version->id, 'locale' => $this->edition]);
+    $stored = $path($this, $attempt);
+    $push = queuedPush([], ['status' => PushDeliveryStatus::Sent, 'url' => $stored, 'locale' => $this->edition]);
+
+    $location = (string) $this->get(URL::temporarySignedRoute('push.open', now()->addDay(), ['delivery' => $push->id], absolute: false))->headers->get('Location');
+
+    expect($location)->toBe($expected($this, $stored));
+
+    // The page it leads to answers, and a signed one with its signature whole.
+    $onward = $this->get($location);
+    expect($onward->status())->toBeIn([200, 302]);
+
+    if (str_contains($stored, 'signature=')) {
+        expect(URL::hasValidRelativeSignature(Request::create((string) parse_url($location, PHP_URL_PATH).'?'.parse_url($location, PHP_URL_QUERY))))->toBeTrue()
+            ->and($onward->headers->get('Location'))->toBe(url("/{$this->edition}/games/{$attempt->game->slug}"));
+    }
+})->with([
+    'the feed' => [fn ($test) => '/', fn ($test, string $stored) => url("/{$test->edition}")],
+    'the feed\'s best of the day' => [fn ($test) => '/?sort=top', fn ($test, string $stored) => url("/{$test->edition}?sort=top")],
+    'a game' => [fn ($test, GameAttempt $attempt) => '/games/'.$attempt->game->slug, fn ($test, string $stored) => url("/{$test->edition}{$stored}")],
+    'a rematch, signed' => [fn ($test, GameAttempt $attempt) => URL::temporarySignedRoute('push.rematch', now()->addDays(7), ['attempt' => $attempt->public_id], absolute: false), fn ($test, string $stored) => url($stored)],
+]);
+
 it('leads a rematch push on into the edition of the language the game was played in', function () {
     $attempt = GameAttempt::factory()->create(['locale' => $this->edition]);
     $english = GameAttempt::factory()->create(['locale' => 'en']);
