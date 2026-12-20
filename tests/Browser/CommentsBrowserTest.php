@@ -30,7 +30,7 @@ it('allows authenticated user to submit a comment', function () {
     ]);
 });
 
-it('closes a comment\'s menu and its report dialog with Escape, and the menu with a reply, leaving the post open', function () {
+it('closes a comment\'s menu with Escape or a reply, and the page\'s report dialog it opens with Escape, leaving the post open', function () {
     ProjectSettings::factory()->create([
         'feature_flags' => ['post_detail_overlay_mode' => true],
     ]);
@@ -50,7 +50,8 @@ it('closes a comment\'s menu and its report dialog with Escape, and the menu wit
     $menuButton = $comment.' button[aria-controls^="comment-actions-"]';
     $shown = fn (string $selector): string => "getComputedStyle(document.querySelector('{$selector}')).display !== 'none'";
     $menuShown = $shown($comment.' [id^="comment-actions-"]');
-    $reportShown = $shown($comment.' [data-testid="report-modal"]');
+    // The page's one report dialog, which the comment's menu opens.
+    $reportShown = $shown('[data-testid="report-dialog"] [data-testid="report-modal"]');
     $panelOpen = 'document.querySelector(\'[data-testid="post-detail-overlay"]\').classList.contains(\'translate-x-0\')';
 
     $page->click($menuButton);
@@ -59,13 +60,16 @@ it('closes a comment\'s menu and its report dialog with Escape, and the menu wit
     waitForScript($page, $menuShown, false);
     $page->assertScript($panelOpen, true);
 
+    // Reporting is the menu's last step: it closes as the dialog opens.
     $page->click($menuButton)->click($comment.' [data-testid="report-button"]');
     waitForScript($page, $reportShown);
-    $page->keys($comment.' [data-testid="report-modal"] [data-testid="modal-close"]', 'Escape');
+    $page->assertScript($menuShown, false);
+    $page->keys('[data-testid="report-dialog"] [data-testid="report-modal"] [data-testid="modal-close"]', 'Escape');
     waitForScript($page, $reportShown, false);
-    $page->assertScript($panelOpen, true)
-        ->assertScript($menuShown, true);
+    $page->assertScript($panelOpen, true);
 
+    $page->click($menuButton);
+    waitForScript($page, $menuShown);
     $page->click($comment.' button[wire\\:click^="startReply"]');
     waitForScript($page, $menuShown, false);
 });

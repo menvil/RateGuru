@@ -7,14 +7,12 @@ use App\Filament\Pages\PushNotificationsPage;
 use App\Http\Controllers\Push\OpenPushController;
 use App\Models\AppOpen;
 use App\Models\GameAttempt;
-use App\Models\ProjectSettings;
 use App\Models\PushAsk;
 use App\Models\PushDelivery;
 use App\Models\PushSubscription;
 use App\Models\User;
 use App\Queries\Push\PushStatsQuery;
 use App\Support\Analytics\AnalyticsSource;
-use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\URL;
 use Livewire\Livewire;
@@ -57,9 +55,7 @@ it('counts the installed app\'s start, and the page a notification opened, as ch
 
 it('keeps a notification\'s mark through a redirect for the page after, and reads the app only on the feed', function () {
     recordTraffic(site: true);
-    $settings = ProjectSettings::factory()->create();
-    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_guest_viewing' => false]])->save();
-    app(ProjectSettingsManager::class)->flush();
+    allowGuestViewing(false);
     session()->put(OpenPushController::SESSION_KEY, ['delivery' => 1, 'kind' => 'votes_waiting', 'at' => now()->getTimestamp()]);
 
     $this->get('/')->assertRedirect(route('login'));

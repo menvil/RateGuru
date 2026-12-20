@@ -13,6 +13,7 @@
     @if (empty($preview))
         {{-- The game's link, shared: its title, description and cover — or the site's own picture. --}}
         @php($ogImageUrl = $game['ogImage']?->url ?? asset(config('share.open_graph.fallback_path')))
+        @section('own-share-meta', '1')
         @push('meta')
             <link rel="canonical" href="{{ $game['url'] }}">
             <meta property="og:type" content="website">
