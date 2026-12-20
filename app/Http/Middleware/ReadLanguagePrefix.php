@@ -1,0 +1,121 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Support\Locale\LanguagePrefix;
+use App\Support\Locale\LocaleManager;
+use Closure;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\URL;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * Takes a language edition off the front of an address — `/de/posts/12` —
+ * before the router reads it (LanguagePrefix). Global, so it runs before
+ * routing, after the trusted proxies have settled the scheme and host.
+ *
+ * The prefix becomes part of the request's base URL, the way an application
+ * installed under a folder is served: the router, the route names and
+ * `request()->is()` see `/posts/12`, while `url()`, `fullUrl()`, the
+ * paginator and the address kept to return to after signing in keep
+ * `/de/posts/12`. Generated links start from the site's root again
+ * (URL::forceRootUrl()), and LanguagePrefix::format() puts the prefix back on
+ * the ones that lead to a page taking it.
+ *
+ * Only a language with an edition is served at its prefix. Any other
+ * installed language's prefix leads to the plain address, its query kept:
+ *
+ *  - English, the default, for good (301): its edition is the plain address;
+ *  - every prefix while Project settings has language editions off, and one
+ *    of a language the project does not offer, for now (302): either may be
+ *    switched on.
+ *
+ * No redirect ever depends on the visitor's language. A code that is no
+ * installed language is just a path, and finds no page.
+ */
+final class ReadLanguagePrefix
+{
+    /** The request attribute that holds the edition mounted and the address as it came in. */
+    private const string MOUNTED = 'language_prefix.mounted';
+
+    public function __construct(
+        private readonly LanguagePrefix $prefix,
+        private readonly LocaleManager $locales,
+    ) {}
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        // Reset for every request: a test sends many through one application.
+        $this->prefix->use(null);
+        URL::forceRootUrl(null);
+
+        $path = $request->getPathInfo();
+        $code = $this->prefix->candidate($path);
+
+        if ($code === null) {
+            return $next($request);
+        }
+
+        $status = match (true) {
+            ! $this->prefix->switchedOn() => 302,
+            $this->locales->isDefault($code) => 301,
+            ! $this->locales->isEnabled($code) => 302,
+            default => null,
+        };
+
+        if ($status !== null) {
+            $query = (string) $request->server->get('QUERY_STRING', '');
+
+            return redirect()->to($this->prefix->strip($path).($query !== '' ? '?'.$query : ''), $status);
+        }
+
+        $this->mount($request, $code);
+
+        return $next($request);
+    }
+
+    /** Back to plain once the response is out: whatever this process does next — a test's next request — is no edition. */
+    public function terminate(Request $request, Response $response): void
+    {
+        $mounted = $request->attributes->get(self::MOUNTED);
+
+        if (is_array($mounted) && is_string($mounted['code'] ?? null) && is_string($mounted['uri'] ?? null)) {
+            // The request itself too: the URL generator still holds it, and would start from its prefixed root.
+            (function (string $code): void {
+                /** @var Request $this */
+                $this->baseUrl = substr((string) $this->baseUrl, 0, -strlen('/'.$code));
+                $this->pathInfo = null;
+            })->call($request, $mounted['code']);
+            $request->server->set('REQUEST_URI', $mounted['uri']);
+            $request->attributes->remove(self::MOUNTED);
+        }
+
+        $this->prefix->use(null);
+        URL::forceRootUrl(null);
+    }
+
+    private function mount(Request $request, string $code): void
+    {
+        $root = $request->getSchemeAndHttpHost().$request->getBaseUrl();
+        $uri = $request->getRequestUri();
+        $query = (string) $request->server->get('QUERY_STRING', '');
+
+        // Symfony keeps the base URL and the path it leaves; both are read again from these.
+        $base = (function (string $code): string {
+            /** @var Request $this */
+            $base = $this->baseUrl ?? $this->prepareBaseUrl();
+            $this->baseUrl = $base.'/'.$code;
+            $this->pathInfo = null;
+
+            return $base;
+        })->call($request, $code);
+
+        // A copy of the request is read from the server's variables again, and the route cache matches one
+        // (CompiledRouteCollection): they name the plain path, so the copy finds the page this request does.
+        $request->server->set('REQUEST_URI', $base.$request->getPathInfo().($query !== '' ? '?'.$query : ''));
+
+        $request->attributes->set(self::MOUNTED, ['code' => $code, 'uri' => $uri]);
+        $this->prefix->use($code);
+        URL::forceRootUrl($root);
+    }
+}

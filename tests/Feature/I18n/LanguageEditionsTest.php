@@ -1,0 +1,374 @@
+<?php
+
+use App\Models\Post;
+use App\Models\User;
+use App\Support\Locale\LanguagePrefix;
+use App\Support\Settings\ProjectSettingsManager;
+use Illuminate\Routing\Route;
+use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
+
+/**
+ * Language editions (docs/architecture/language-editions.md): `/de/…` is the
+ * German edition of the site, its links keep the prefix, and the interface
+ * is the visitor's own language — the one they chose, or the edition's for a
+ * visitor who never chose. Nothing redirects by language, entering an edition
+ * saves nothing, and the whole of it is behind a Project settings switch that
+ * is off until an administrator turns it on.
+ *
+ * Roles, not languages: the edition, the language a visitor saved, the one
+ * they choose next and one the project withholds come from config.
+ */
+beforeEach(function () {
+    [$this->edition, $this->saved] = twoTranslatedLocales();
+    [, , $this->chosen, $this->withheld] = translatedLocales();
+    offerLocales([$this->edition, $this->saved, $this->chosen]);
+    allowLanguageEditions();
+});
+
+/**
+ * Every address a page links to, posts to or loads, as the HTML writes it.
+ *
+ * @return list<string>
+ */
+function addressesOn(string $html): array
+{
+    preg_match_all('/(?:href|action|src)="([^"]+)"/', $html, $found);
+
+    return array_values(array_unique(array_map(html_entity_decode(...), $found[1])));
+}
+
+/** Whether an address is at a language's prefix on this site: `/de`, `/de/…`. */
+function isAtPrefix(string $address, string $locale): bool
+{
+    return $address === url('/'.$locale) || str_starts_with($address, url('/'.$locale).'/') || str_starts_with($address, url('/'.$locale).'?');
+}
+
+// The switch ----------------------------------------------------------------------------------------------------------
+
+it('is off on an installation until an administrator switches it on', function () {
+    expect(app(ProjectSettingsManager::class)->defaults()['feature_flags'][LanguagePrefix::SWITCH])->toBeFalse();
+
+    allowLanguageEditions(false);
+
+    expect(app(LanguagePrefix::class)->switchedOn())->toBeFalse();
+});
+
+it('sends every prefixed address to the plain one for now while the switch is off', function () {
+    allowLanguageEditions(false);
+    $post = Post::factory()->published()->create();
+
+    $this->get("/{$this->edition}/")->assertStatus(302)->assertRedirect('/');
+    $this->get("/{$this->edition}")->assertStatus(302)->assertRedirect('/');
+    $this->get("/{$this->edition}/posts/{$post->id}?y=1")->assertStatus(302)->assertRedirect("/posts/{$post->id}?y=1");
+    $this->get('/en/about')->assertStatus(302)->assertRedirect('/about');
+});
+
+it('puts a prefix on no link while the switch is off', function () {
+    allowLanguageEditions(false);
+    $post = Post::factory()->published()->create();
+    $post->comments()->create(['user_id' => User::factory()->create()->id, 'body' => 'First!']);
+
+    foreach (['/', "/posts/{$post->id}", '/about', '/login'] as $page) {
+        $html = $this->withHeaders(acceptLanguage($this->edition))->get($page)->assertOk()->getContent();
+
+        foreach ([$this->edition, $this->saved, $this->chosen] as $locale) {
+            expect(array_filter(addressesOn($html), fn (string $address): bool => isAtPrefix($address, $locale)))->toBe([], "{$page} links to a {$locale} prefix");
+        }
+
+        expect($html)->not->toContain(LanguagePrefix::MEMO);
+    }
+
+    $this->from('/about?x=1')->post('/locale', ['locale' => $this->chosen])->assertRedirect(url('/about?x=1'));
+});
+
+// An edition's pages ---------------------------------------------------------------------------------------------------
+
+it('serves the home page and a post at an edition\'s prefix', function () {
+    $post = Post::factory()->published()->create();
+
+    $this->get("/{$this->edition}")->assertOk();
+    $this->get("/{$this->edition}/")->assertOk();
+    $this->get("/{$this->edition}/posts/{$post->id}")->assertOk();
+});
+
+it('serves an edition entirely in its language to a visitor who never chose one, whatever their browser asks for', function (array $browser) {
+    $post = Post::factory()->published()->create();
+
+    $page = $this->withHeaders($browser)->get("/{$this->edition}/posts/{$post->id}")->assertOk();
+
+    expect(app()->getLocale())->toBe($this->edition)
+        ->and($page->getContent())->toContain('<html lang="'.$this->edition.'"')
+        ->toContain(e(trans('ui.nav.open_menu', [], $this->edition)))
+        ->not->toContain(e(trans('ui.nav.open_menu', [], 'en')));
+})->with([
+    'a newcomer whose browser asks for another language' => fn () => acceptLanguage(twoTranslatedLocales()[1]),
+    'a crawler that asks for none' => fn () => noBrowserLanguage(),
+]);
+
+it('serves an edition in the language a signed-in member chose, keeps the edition, and leaves their choice as it was', function () {
+    $member = User::factory()->create(['locale' => $this->saved]);
+
+    $page = $this->actingAs($member)->withHeaders(acceptLanguage($this->edition))->get("/{$this->edition}/about")->assertOk();
+
+    expect(app()->getLocale())->toBe($this->saved)
+        ->and($page->getContent())->toContain('<html lang="'.$this->saved.'"')
+        ->toContain(e(trans('ui.nav.open_menu', [], $this->saved)))
+        ->toContain('href="'.url("/{$this->edition}/privacy").'"')
+        ->and($member->fresh()->locale)->toBe($this->saved);
+
+    $page->assertCookieMissing('locale')->assertSessionMissing('locale');
+});
+
+it('serves an edition in the language a guest chose earlier, by session or cookie, and saves nothing for it', function (string $kept) {
+    $request = $kept === 'session' ? $this->withSession(['locale' => $this->saved]) : $this->withCookie('locale', $this->saved);
+
+    $page = $request->withHeaders(noBrowserLanguage())->get("/{$this->edition}/about")->assertOk();
+
+    expect(app()->getLocale())->toBe($this->saved)
+        ->and($page->getContent())->toContain('<html lang="'.$this->saved.'"')->toContain('href="'.url("/{$this->edition}/privacy").'"');
+
+    $page->assertCookieMissing('locale');
+
+    if ($kept === 'session') {
+        $page->assertSessionHas('locale', $this->saved);
+    } else {
+        $page->assertSessionMissing('locale');
+    }
+})->with(['session', 'cookie']);
+
+it('serves a plain address in the visitor\'s own language, its links plain, as before', function () {
+    $post = Post::factory()->published()->create();
+
+    $html = $this->withHeaders(acceptLanguage($this->saved))->get("/posts/{$post->id}")->assertOk()->getContent();
+
+    expect(app()->getLocale())->toBe($this->saved)
+        ->and($html)->toContain('href="'.url("/u/{$post->user->username}").'"')
+        ->and(array_filter(addressesOn($html), fn (string $address): bool => isAtPrefix($address, $this->edition)))->toBe([]);
+});
+
+it('sends the default language\'s prefix to the plain address for good, its query kept', function () {
+    $this->get('/en/about?y=1&a=2')->assertStatus(301)->assertRedirect('/about?y=1&a=2');
+    $this->get('/en')->assertStatus(301)->assertRedirect('/');
+    $this->get('/en/')->assertStatus(301)->assertRedirect('/');
+});
+
+it('sends a language the project does not offer to the plain address for now, and finds nothing at a code that is no language', function () {
+    $this->get("/{$this->withheld}/about?x=1")->assertStatus(302)->assertRedirect('/about?x=1');
+    $this->get('/xx/about')->assertNotFound();
+});
+
+it('sends nobody anywhere by their language: an edition answers whoever asks', function () {
+    $this->actingAs(User::factory()->create(['locale' => $this->saved]))->withHeaders(acceptLanguage($this->chosen))
+        ->get("/{$this->edition}/about")->assertOk();
+    $this->withCookie('locale', 'en')->get("/{$this->edition}/about")->assertOk();
+});
+
+// The language switcher ------------------------------------------------------------------------------------------------
+
+it('moves a reader of an edition to the same page in the chosen language\'s edition, and saves the choice', function () {
+    $response = $this->from(url("/{$this->edition}/about?x=1"))->post('/locale', ['locale' => $this->chosen])
+        ->assertRedirect(url("/{$this->chosen}/about?x=1"))
+        ->assertCookie('locale', $this->chosen)
+        ->assertSessionHas('locale', $this->chosen);
+
+    $this->from(url("/{$this->edition}"))->post('/locale', ['locale' => $this->chosen])->assertRedirect(url("/{$this->chosen}"));
+
+    // English's edition is the plain address.
+    $this->from(url("/{$this->edition}/about?x=1"))->post('/locale', ['locale' => 'en'])->assertRedirect(url('/about?x=1'));
+
+    expect($response->status())->toBe(302);
+});
+
+it('saves the choice of a signed-in member on an edition\'s page, as anywhere', function () {
+    $member = User::factory()->create(['locale' => $this->saved]);
+
+    $this->actingAs($member)->from(url("/{$this->edition}/about"))->post('/locale', ['locale' => $this->chosen])
+        ->assertRedirect(url("/{$this->chosen}/about"));
+
+    expect($member->fresh()->locale)->toBe($this->chosen);
+});
+
+it('keeps a plain address plain when the language is switched', function () {
+    $this->from(url('/about?x=1'))->post('/locale', ['locale' => $this->chosen])->assertRedirect(url('/about?x=1'))->assertCookie('locale', $this->chosen);
+    $this->from(url('/'))->post('/locale', ['locale' => $this->chosen])->assertRedirect(url('/'));
+});
+
+// Links and Livewire ---------------------------------------------------------------------------------------------------
+
+it('keeps the edition on the links its page draws, and leaves machine endpoints and assets where they are', function () {
+    $post = Post::factory()->published()->create();
+
+    $html = $this->get("/{$this->edition}/posts/{$post->id}")->assertOk()->getContent();
+
+    expect($html)->toContain('href="'.url("/{$this->edition}/u/{$post->user->username}").'"')
+        ->toContain('href="'.url("/{$this->edition}/about").'"')
+        ->toContain('href="'.url("/{$this->edition}/login").'"')
+        ->toContain('action="'.url('/locale').'"')
+        ->toContain('href="'.url("/posts/{$post->id}/share/x").'"')
+        ->not->toContain(url("/{$this->edition}/build/"))
+        ->not->toContain(url("/{$this->edition}/livewire"))
+        ->not->toContain(url("/{$this->edition}/site.webmanifest"));
+});
+
+it('signs a member in from an edition\'s sign-in form and keeps them in the edition', function () {
+    $member = User::factory()->create(['locale' => $this->saved]);
+
+    $this->get("/{$this->edition}/login")->assertOk()->assertSee('action="'.url("/{$this->edition}/login").'"', false);
+    $this->post("/{$this->edition}/login", ['email' => $member->email, 'password' => 'password'])
+        ->assertRedirect(url("/{$this->edition}/dashboard"));
+
+    $this->assertAuthenticatedAs($member);
+    $this->get("/{$this->edition}/dashboard")->assertRedirect(url("/{$this->edition}"));
+
+    expect($member->fresh()->locale)->toBe($this->saved);
+});
+
+it('sends a guest at an edition\'s page for members to the edition\'s sign-in, and back to the page after it', function () {
+    $member = User::factory()->create();
+
+    $this->get("/{$this->edition}/saved")->assertRedirect(url("/{$this->edition}/login"));
+    $this->post("/{$this->edition}/login", ['email' => $member->email, 'password' => 'password'])
+        ->assertRedirect(url("/{$this->edition}/saved"));
+});
+
+it('starts a test\'s next request plain: an edition ends with its response', function () {
+    $this->get("/{$this->edition}/about")->assertOk();
+
+    expect(app(LanguagePrefix::class)->current())->toBeNull()
+        ->and(url('/about'))->toBe(rtrim((string) config('app.url'), '/').'/about')
+        ->and(route('pages.about'))->toBe(url('/about'));
+});
+
+it('keeps the page\'s edition and language through a Livewire update', function () {
+    $post = Post::factory()->published()->create();
+    $commenter = User::factory()->create();
+    $post->comments()->create(['user_id' => $commenter->id, 'body' => 'First!']);
+
+    $page = $this->withHeaders(noBrowserLanguage())->get("/{$this->edition}/posts/{$post->id}")->assertOk()->getContent();
+    preg_match('/wire:snapshot="([^"]+)"[^>]*wire:name="comments.comments-section"/', $page, $snapshot);
+    preg_match('/data-update-uri="([^"]+)"/', $page, $update);
+    $snapshot = html_entity_decode($snapshot[1]);
+
+    expect(json_decode($snapshot, true)['memo'])->toMatchArray(['locale' => $this->edition, LanguagePrefix::MEMO => $this->edition]);
+
+    $response = $this->withHeaders(['X-Livewire' => '1', ...noBrowserLanguage()])
+        ->postJson(parse_url($update[1], PHP_URL_PATH), [
+            'components' => [['snapshot' => $snapshot, 'updates' => [], 'calls' => [['method' => '$refresh', 'params' => [], 'metadata' => []]]]],
+        ])->assertOk();
+
+    expect(app()->getLocale())->toBe($this->edition)
+        ->and($response->json('components.0.effects.html'))->toContain('href="'.url("/{$this->edition}/u/{$commenter->username}").'"');
+});
+
+it('refuses a Livewire update whose edition was swapped for another language\'s', function () {
+    $post = Post::factory()->published()->create();
+    $post->comments()->create(['user_id' => User::factory()->create()->id, 'body' => 'First!']);
+
+    $page = $this->get("/{$this->edition}/posts/{$post->id}")->assertOk()->getContent();
+    preg_match('/wire:snapshot="([^"]+)"[^>]*wire:name="comments.comments-section"/', $page, $snapshot);
+    preg_match('/data-update-uri="([^"]+)"/', $page, $update);
+    $forged = json_decode(html_entity_decode($snapshot[1]), true);
+    $forged['memo'][LanguagePrefix::MEMO] = $this->saved;
+
+    $this->withoutExceptionHandling();
+
+    expect(fn () => $this->withHeaders(['X-Livewire' => '1'])->postJson(parse_url($update[1], PHP_URL_PATH), [
+        'components' => [['snapshot' => json_encode($forged), 'updates' => [], 'calls' => [['method' => '$refresh', 'params' => [], 'metadata' => []]]]],
+    ]))->toThrow(CorruptComponentPayloadException::class);
+});
+
+it('serves a Livewire update plain once the page\'s language has no edition any more', function () {
+    $post = Post::factory()->published()->create();
+    $commenter = User::factory()->create();
+    $post->comments()->create(['user_id' => $commenter->id, 'body' => 'First!']);
+
+    $page = $this->get("/{$this->edition}/posts/{$post->id}")->assertOk()->getContent();
+    preg_match('/wire:snapshot="([^"]+)"[^>]*wire:name="comments.comments-section"/', $page, $snapshot);
+    preg_match('/data-update-uri="([^"]+)"/', $page, $update);
+    allowLanguageEditions(false);
+
+    $response = $this->withHeaders(['X-Livewire' => '1'])
+        ->postJson(parse_url($update[1], PHP_URL_PATH), [
+            'components' => [['snapshot' => html_entity_decode($snapshot[1]), 'updates' => [], 'calls' => [['method' => '$refresh', 'params' => [], 'metadata' => []]]]],
+        ])->assertOk();
+
+    expect($response->json('components.0.effects.html'))->toContain('href="'.url("/u/{$commenter->username}").'"');
+});
+
+it('finds no machine endpoint, admin page, asset, robots.txt or sitemap at a prefix', function (string $method, string $path) {
+    $this->call($method, "/{$this->edition}{$path}")->assertNotFound();
+})->with([
+    'the admin' => ['GET', '/admin'],
+    'the admin\'s sign-in' => ['GET', '/admin/login'],
+    'the health check' => ['GET', '/up'],
+    'robots.txt' => ['GET', '/robots.txt'],
+    'the sitemap' => ['GET', '/sitemap.xml'],
+    'a sitemap file' => ['GET', '/sitemaps/pages.xml'],
+    'the web manifest' => ['GET', '/site.webmanifest'],
+    'a built asset' => ['GET', '/build/manifest.json'],
+    'a stored file' => ['GET', '/storage/media/x.jpg'],
+    'the API' => ['GET', '/api/v1/posts'],
+    'the language switch' => ['POST', '/locale'],
+    'a page\'s signal' => ['POST', '/visit/signal'],
+    'a push receipt' => ['POST', '/push/receipts/1/shown'],
+    'a push opened' => ['GET', '/push/open/1'],
+    'the app\'s hand-over' => ['POST', '/app/handover'],
+    'a provider\'s sign-in' => ['GET', '/auth/google'],
+    'a provider\'s callback' => ['GET', '/auth/google/callback'],
+    'Google\'s sign-in button' => ['POST', '/auth/google/one-tap'],
+    'a mail\'s confirmation link' => ['GET', '/verify-email/1/hash'],
+    'the cookie choice' => ['POST', '/cookies/measurement'],
+]);
+
+it('finds no share on its way to a provider at a prefix: what is shared is the plain address', function () {
+    $post = Post::factory()->published()->create();
+
+    $this->get("/posts/{$post->id}/share/x")->assertRedirect();
+    $this->get("/{$this->edition}/posts/{$post->id}/share/x")->assertNotFound();
+});
+
+it('finds no Livewire endpoint at a prefix', function () {
+    $page = $this->get("/{$this->edition}/about")->assertOk()->getContent();
+    preg_match('/data-update-uri="([^"]+)"/', $page, $update);
+    preg_match('/<script src="([^"]*livewire[^"]*\.js[^"]*)"/', $page, $script);
+
+    $this->withHeaders(['X-Livewire' => '1'])->postJson("/{$this->edition}".parse_url($update[1], PHP_URL_PATH), ['components' => []])->assertNotFound();
+    $this->get("/{$this->edition}".parse_url($script[1], PHP_URL_PATH))->assertNotFound();
+});
+
+it('gives a prefix only to the pages a visitor reads and the forms on them', function () {
+    $taking = collect(app('router')->getRoutes()->getRoutes())
+        ->filter(fn (Route $route): bool => app(LanguagePrefix::class)->takes($route));
+    $names = $taking->map(fn (Route $route): ?string => $route->getName())->filter()->values()->all();
+
+    expect($names)->toContain('feed', 'posts.show', 'profile.show', 'pages.about', 'pages.contact.submit', 'login', 'register', 'games.play', 'profile.edit', 'push.settings', 'logout');
+
+    $machine = '/^(filament\.|livewire\.|storage\.|locale\.|traffic\.|app\.|auth\.social\.|auth\.google\.|sitemap|robots|site-manifest|dev\.|moderation\.|profile\.connected-accounts\.|account\.timezone|verification\.verify|password\.confirm\.provider|pages\.cookies\.measurement|games\.preview)|share$|^push\.(?!settings$)/';
+
+    foreach ($names as $name) {
+        expect(preg_match($machine, $name))->toBe(0, "{$name} takes a prefix");
+    }
+
+    foreach ($taking as $route) {
+        expect($route->uri())->not->toStartWith('admin')->not->toStartWith('api/')->not->toBe('up');
+    }
+});
+
+it('serves an edition with the routes cached, as production does', function () {
+    $post = Post::factory()->published()->create();
+    $router = app('router');
+    $routes = $router->getRoutes();
+    $routes->refreshNameLookups();
+    $routes->refreshActionLookups();
+
+    foreach ($routes as $route) {
+        $route->prepareForSerialization();
+    }
+
+    $router->setCompiledRoutes($routes->compile());
+
+    $this->get("/{$this->edition}/posts/{$post->id}")->assertOk()->assertSee('href="'.url("/{$this->edition}/about").'"', false);
+    $this->get("/{$this->edition}")->assertOk();
+    $this->get("/{$this->edition}/about/")->assertOk();
+    $this->get("/{$this->edition}/up")->assertNotFound();
+});

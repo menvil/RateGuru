@@ -6,6 +6,7 @@ use App\Http\Middleware\AttachVisitorLogContext;
 use App\Http\Middleware\CaptureTrafficArrival;
 use App\Http\Middleware\EnsureAccountIsNotTombstoned;
 use App\Http\Middleware\EnsureSessionGenerationIsCurrent;
+use App\Http\Middleware\ReadLanguagePrefix;
 use App\Http\Middleware\ReceiveAppHandover;
 use App\Http\Middleware\RecordAccountReturn;
 use App\Http\Middleware\SendRobotsTag;
@@ -47,6 +48,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Every response says how long the server and its database took (SendServerTiming): outermost, so it counts all of it.
         $middleware->prepend(SendServerTiming::class);
+
+        // A language edition in front of an address (`/de/…`), taken off before the router reads the path: global,
+        // after the trusted proxies have settled the scheme and host the links it generates start from.
+        $middleware->append(ReadLanguagePrefix::class);
 
         $middleware->web(prepend: [
             AttachRequestId::class,
