@@ -55,13 +55,23 @@ final class KeepEditionsInSearchAction
     /**
      * Takes out of search the editions of languages no longer offered, at
      * once: one offered again enters only fully translated, as a new edition
-     * does.
+     * does. Worked out in an earlier offering, it takes nothing out — a newer
+     * one may offer the language again, and have entered it — and one that
+     * waits its turn too long is finished by the next reading, whose writes
+     * take every language it does not offer out (handle()).
      *
-     * @param  list<string>  $offered  the languages with an edition now
+     * @param  list<string>  $offered  the languages with an edition in the offering it was worked out in
+     * @return bool whether it was written, or had nothing to write
      */
-    public function withdraw(array $offered): void
+    public function withdraw(array $offered, int $offering): bool
     {
-        $this->inTurn(fn (): int => EditionInSearch::query()->whereNotIn('locale', $offered)->delete(), fn (): int => 0);
+        return $this->inTurn(function () use ($offered, $offering): bool {
+            if ($offering >= $this->offering->current()) {
+                EditionInSearch::query()->whereNotIn('locale', $offered)->delete();
+            }
+
+            return true;
+        }, fn (): bool => false);
     }
 
     /**

@@ -116,7 +116,7 @@ final class SearchableEditions
     public function warm(): void
     {
         $this->read = [];
-        app(KeepEditionsInSearchAction::class)->withdraw($this->candidates());
+        app(KeepEditionsInSearchAction::class)->withdraw($this->candidates(), $this->offering->current());
         $this->codes();
     }
 
@@ -131,7 +131,7 @@ final class SearchableEditions
     {
         $this->offering->begin();
         $this->read = [];
-        app(KeepEditionsInSearchAction::class)->withdraw($this->candidates());
+        app(KeepEditionsInSearchAction::class)->withdraw($this->candidates(), $this->offering->current());
     }
 
     /** Worked out again on the next ask: what a test, or a change that should show at once, wants. */

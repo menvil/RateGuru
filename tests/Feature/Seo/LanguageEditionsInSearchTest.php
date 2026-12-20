@@ -247,6 +247,19 @@ it('writes the editions in search one reading at a time', function () {
     expect(app(KeepEditionsInSearchAction::class)->handle([$this->edition], [$this->edition], CarbonImmutable::now(), app(EditionOffering::class)->current()))->toBe([$this->edition]);
 });
 
+it('lets no withdrawal of an earlier offering take out of search an edition a newer one entered', function () {
+    $third = translatedLocales()[2];
+    $earlier = app(EditionOffering::class)->current();
+    offerLocales([$this->edition, $this->untranslated, $third]);
+    fullyTranslateInto([$this->edition, $third]);
+    app(SearchableEditions::class)->codes();
+
+    // A withdrawal worked out in the earlier offering, of a language the newer one offers, comes last.
+    app(KeepEditionsInSearchAction::class)->withdraw([$this->edition], $earlier);
+
+    expect(EditionInSearch::query()->pluck('locale')->all())->toEqualCanonicalizing([$this->edition, $third]);
+});
+
 it('goes by the editions the last reading left in search while another page works a missing reading out, reading nothing itself', function () {
     expect(app(SearchableEditions::class)->codes())->toBe([$this->edition]);
 
