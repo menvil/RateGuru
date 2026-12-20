@@ -23,7 +23,7 @@ final class ResumeRematchAction
 {
     public function __construct(private readonly DuelPushFactsQuery $duels) {}
 
-    /** @return array{slug: string, signIn: bool}|null the game, and whether to sign in first; null when the attempt is gone */
+    /** @return array{slug: string, locale: ?string, signIn: bool}|null the game, the language it was played in, and whether to sign in first; null when the attempt is gone */
     public function handle(string $publicId, bool $signed, ?int $userId, ?string $browserHash, Session $session, CarbonImmutable $now): ?array
     {
         $attempt = GameAttempt::query()->where('public_id', $publicId)->with('game:id,slug')->first();
@@ -33,7 +33,7 @@ final class ResumeRematchAction
         }
 
         if (! $signed) {
-            return ['slug' => $attempt->game->slug, 'signIn' => false];
+            return ['slug' => $attempt->game->slug, 'locale' => $attempt->locale, 'signIn' => false];
         }
 
         $theirs = $attempt->user_id !== null
@@ -45,6 +45,6 @@ final class ResumeRematchAction
             GameSessionAttempts::grantResume($session, $attempt->public_id, $now);
         }
 
-        return ['slug' => $attempt->game->slug, 'signIn' => $attempt->user_id !== null && $userId === null];
+        return ['slug' => $attempt->game->slug, 'locale' => $attempt->locale, 'signIn' => $attempt->user_id !== null && $userId === null];
     }
 }

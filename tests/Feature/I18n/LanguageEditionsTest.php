@@ -1,18 +1,24 @@
 <?php
 
+use App\Enums\PushDeliveryStatus;
 use App\Models\Comment;
+use App\Models\GameAttempt;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Notifications\PostCommentedNotification;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Settings\ProjectSettingsManager;
+use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Auth\Notifications\VerifyEmail;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Route as RouteFacade;
+use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use Laravel\Socialite\Facades\Socialite;
 use Livewire\Mechanisms\HandleComponents\CorruptComponentPayloadException;
@@ -466,18 +472,67 @@ it('serves a Livewire update plain once the page\'s language has no edition any 
     expect($response->json('components.0.effects.html'))->toContain('href="'.url("/u/{$commenter->username}").'"');
 });
 
-it('writes a notification\'s links plain, whichever edition the action that sent it was taken in', function () {
-    $post = Post::factory()->published()->create();
+it('leads a notification into the edition of its recipient\'s language, whichever edition the action that sent it was taken in', function (Closure $recipient, Closure $expected) {
+    $post = Post::factory()->published()->create(['user_id' => $recipient($this)->id]);
     $actor = User::factory()->create();
     $comment = Comment::factory()->create(['post_id' => $post->id, 'user_id' => $actor->id]);
 
-    app(LanguagePrefix::class)->within($this->edition, fn () => $post->user->notify(new PostCommentedNotification($post, $comment, $actor)));
+    // Sent from a page of another edition, as a comment posted there sends it.
+    app(LanguagePrefix::class)->within($this->saved, fn () => $post->user->notify(new PostCommentedNotification($post, $comment, $actor)));
 
-    expect($post->user->notifications()->sole()->data['url'] ?? null)->toBe(url("/posts/{$post->id}"));
+    expect($post->user->notifications()->sole()->data['url'] ?? null)->toBe($expected($this, $post));
+})->with([
+    'a recipient whose language has an edition' => [fn ($test) => User::factory()->create(['locale' => $test->edition]), fn ($test, Post $post) => url("/{$test->edition}/posts/{$post->id}")],
+    'an English recipient' => [fn ($test) => User::factory()->create(['locale' => 'en']), fn ($test, Post $post) => url("/posts/{$post->id}")],
+    'a recipient whose language is not offered' => [fn ($test) => User::factory()->create(['locale' => $test->withheld]), fn ($test, Post $post) => url("/posts/{$post->id}")],
+]);
+
+it('leads every notification to the plain addresses while the switch is off', function () {
+    allowLanguageEditions(false);
+    $recipient = User::factory()->create(['locale' => $this->edition]);
+    $post = Post::factory()->published()->create(['user_id' => $recipient->id]);
+    $actor = User::factory()->create();
+
+    $post->user->notify(new PostCommentedNotification($post, Comment::factory()->create(['post_id' => $post->id, 'user_id' => $actor->id]), $actor));
+
+    expect($recipient->notifications()->sole()->data['url'] ?? null)->toBe(url("/posts/{$post->id}"));
 });
 
-// The edition's feed ---------------------------------------------------------------------------------------------------
+it('sends a mail whose links lead into the edition of its recipient\'s language, the signed confirmation link plain', function () {
+    config(['mail.default' => 'array']);
+    Mail::purge('array');
+    $recipient = User::factory()->unverified()->create(['locale' => $this->edition]);
 
+    $recipient->notify(new ResetPassword('a-token'));
+    $recipient->notify(new VerifyEmail);
+
+    $sent = app('mail.manager')->mailer('array')->getSymfonyTransport()->messages();
+    $html = fn (int $index): string => html_entity_decode((string) $sent[$index]->getOriginalMessage()->getHtmlBody());
+
+    expect($html(0))->toContain(url("/{$this->edition}/reset-password/a-token"))
+        ->and($html(1))->toContain(url('/verify-email/'.$recipient->id.'/'))
+        ->not->toContain(url("/{$this->edition}/verify-email"));
+});
+
+it('opens a push into the edition of the language it was written in, and plain for English or while the switch is off', function () {
+    $open = fn (string $locale): string => $this->get(URL::temporarySignedRoute('push.open', now()->addDay(), ['delivery' => queuedPush([], ['status' => PushDeliveryStatus::Sent, 'url' => '/?sort=top', 'locale' => $locale])->id], absolute: false))->headers->get('Location');
+
+    expect($open($this->edition))->toBe(url("/{$this->edition}?sort=top"))
+        ->and($open('en'))->toBe(url('/?sort=top'))
+        ->and($open($this->withheld))->toBe(url('/?sort=top'));
+
+    allowLanguageEditions(false);
+
+    expect($open($this->edition))->toBe(url('/?sort=top'));
+});
+
+it('leads a rematch push on into the edition of the language the game was played in', function () {
+    $attempt = GameAttempt::factory()->create(['locale' => $this->edition]);
+    $english = GameAttempt::factory()->create(['locale' => 'en']);
+
+    $this->get("/push/rematch/{$attempt->public_id}")->assertRedirect(url("/{$this->edition}/games/{$attempt->game->slug}"));
+    $this->get("/push/rematch/{$english->public_id}")->assertRedirect(url("/games/{$english->game->slug}"));
+});
 it('puts the edition\'s language first in its feed, whoever reads it, and leaves the plain feed in its own order', function (bool $rankingOn) {
     $this->travelTo(now()->startOfHour());
     ProjectSettings::query()->findOrFail(1)->forceFill(['language_ranking' => ['enabled' => $rankingOn]])->save();

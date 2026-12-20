@@ -108,6 +108,7 @@ use App\Models\PersonaProfile;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\ProjectTranslationSource;
+use App\Models\PushDelivery;
 use App\Models\PushMessage;
 use App\Models\PushSetting;
 use App\Models\PushSubscription;
@@ -16540,6 +16541,12 @@ function allowEngagementOnSite(bool $allowed = true): void
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_engagement' => $allowed]])->save();
     app(ProjectSettingsManager::class)->flush();
+}
+
+/** A push waiting to go to a device of its own, each made from the attributes given. */
+function queuedPush(array $subscription = [], array $delivery = []): PushDelivery
+{
+    return PushDelivery::factory()->for(PushSubscription::factory()->create($subscription), 'subscription')->create($delivery);
 }
 
 /** Games switched on in Project settings, as an administrator switches them on. */

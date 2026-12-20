@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Push;
 use App\Actions\Push\ResumeRematchAction;
 use App\Http\Controllers\Controller;
 use App\Support\Games\Play\GameVisitorResolver;
+use App\Support\Locale\LanguagePrefix;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,11 +33,12 @@ final class ResumeRematchController extends Controller
             $request->session()->put(OpenPushController::SESSION_KEY, [...$mark, 'at' => CarbonImmutable::now()->getTimestamp() + 600]);
         }
 
-        return match (true) {
+        // Into the edition of the language the game was played in, as the push that led here was written in it.
+        return app(LanguagePrefix::class)->within(is_string($game['locale'] ?? null) ? $game['locale'] : null, fn (): RedirectResponse => match (true) {
             $game === null => redirect('/'),
             // Back to this link once signed in, which then finds the attempt theirs.
             $game['signIn'] => redirect()->guest(route('login', absolute: false)),
             default => redirect(route('games.play', ['slug' => $game['slug']], false)),
-        };
+        });
     }
 }
