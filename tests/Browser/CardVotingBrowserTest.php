@@ -84,7 +84,7 @@ it('asks the server once for a vote on a card, naming that post alone', function
     proveNothingHappensFor($page, 0.5, 'a second request for the same vote');
 
     $updates = livewireUpdatesSinceWatching($page);
-    $components = json_decode($updates['bodies'][0], true)['components'];
+    $components = json_decode(livewireRequestBodiesSinceWatching($page)[0], true)['components'];
     $snapshot = json_decode($components[0]['snapshot'], true);
 
     expect($updates['fetches'])->toBe(1)
