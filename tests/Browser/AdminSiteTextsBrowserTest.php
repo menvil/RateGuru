@@ -806,7 +806,7 @@ it('leaves the page on screen when a line\'s check is taken back after another p
     $page->assertNoJavaScriptErrors();
 });
 
-it('hands focus to the page left on screen when a check that comes back after another page takes that page away', function () {
+it('hands focus to the page left on screen when a check that comes back after another page takes that page away, unless it was taken meanwhile', function () {
     // 25 lines still to check, 26 checked and the rest checked on an older English: Reviewed is two pages,
     // the second holding one line, and Not reviewed is one page short of that.
     $reviewer = User::factory()->admin()->create();
@@ -861,6 +861,27 @@ it('hands focus to the page left on screen when a check that comes back after an
     expect($page->script("{$data}.current"))->toBe(1)
         ->and($page->script("{$data}.shown"))->toBe(SiteTextsPage::PER_PAGE)
         ->and($page->script('[document.activeElement?.getAttribute("aria-label"), document.activeElement?.getAttribute("aria-current")]'))->toBe(['Page 1', 'page']);
+
+    // Under Reviewed again, the search taken before the rows are drawn again: focus stays there.
+    $page->click('[role="radiogroup"] [role="radio"]:nth-child(3)');
+    waitForScript($page, "new URLSearchParams(location.search).get('mode')", 'reviewed');
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const afterDrawn = data.afterDrawn
+
+            data.afterDrawn = (callback) => afterDrawn.call(data, () => {
+                document.getElementById('rg-admin-site-texts-search').focus()
+                data.afterDrawn = afterDrawn
+                callback()
+            })
+        })()
+    JS);
+    $held('reviewAgain');
+    $secondPageGoes();
+
+    expect($page->script("{$data}.current"))->toBe(1)
+        ->and($page->script('document.activeElement?.id'))->toBe('rg-admin-site-texts-search');
 
     $page->assertNoJavaScriptErrors();
 });

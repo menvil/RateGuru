@@ -327,10 +327,13 @@
             },
             // An answer that comes after the translator took the list elsewhere leaves focus where they put it,
             // unless the list it changed took that away — a page button for a page there no longer is: then the
-            // page left on screen takes it from the footer, or the search when there is no footer.
+            // page left on screen takes it from the footer, or the search when there is no footer. Focus they
+            // moved on themselves before the rows were drawn again stays where they moved it.
             keepFocus(had) {
                 this.afterDrawn(() => {
-                    if (! had || had === document.body || (had.isConnected && had.getClientRects().length > 0 && ! had.disabled)) {
+                    const now = document.activeElement
+
+                    if (! had || had === document.body || (now && now !== document.body && now !== had) || (had.isConnected && had.getClientRects().length > 0 && ! had.disabled)) {
                         return
                     }
 
