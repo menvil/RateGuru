@@ -6,7 +6,7 @@
     'name' => '',
     'size' => 'md',
     'color' => 'purple',
-    // Lazy unless the avatar is the view's one picture above the fold.
+    // Lazy unless the caller draws it above the fold, as the signed-in header and a profile's header do.
     'loading' => 'lazy',
 ])
 

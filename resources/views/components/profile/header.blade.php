@@ -9,6 +9,7 @@
                 :avif-srcset="$user->resolved_avatar_avif_srcset"
                 :name="$user->resolved_display_name"
                 size="xl"
+                loading="eager"
             />
         </div>
 

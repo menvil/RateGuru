@@ -59,12 +59,14 @@ final class PostImagePresenter
      *   panel less 91px; below it as the drawer.
      * - fullscreen: the modal, `sm:max-w-[min(96vw,1200px)]`.
      *
-     * A slot narrower than the box would shrink the picture: it is drawn
-     * `w-auto` (post-image.blade.php), at the width the slot gives it. So
-     * every slot is at least the box's width, and ResponsiveMediaBrowserTest
-     * measures each against the pages as drawn. The offsets are in px: a
-     * larger font widens the gutters and narrows the box, which only leaves
-     * the slot a little wide.
+     * The picture fills a box of its own shape (post-image.blade.php), drawn
+     * before it loads: as wide as the room, up to the widest copy the srcset
+     * offers and the width the height cap leaves it. A slot narrower than
+     * that box would have the browser fetch a copy smaller than it is drawn
+     * at, so every slot is at least the box's width, and
+     * ResponsiveMediaBrowserTest measures each against the pages as drawn.
+     * The offsets are in px: a larger font widens the gutters and narrows the
+     * box, which only leaves the slot a little wide.
      *
      * Each slot is a list of widths the picture is drawn at most at: sizes()
      * adds the widest file the srcset offers (a photo is never stretched past

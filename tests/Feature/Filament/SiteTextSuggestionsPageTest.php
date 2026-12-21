@@ -126,6 +126,21 @@ it('lets a translator suggest a change from a line\'s row, see it there, and wit
     expect($suggestion->fresh()->status)->toBe(SiteTextSuggestionStatus::Withdrawn);
 });
 
+it('counts what waits on each line for whoever decides it, and sends a translator no count of anyone\'s', function () {
+    $other = User::factory()->translator()->create();
+    suggestFor($other, 'ui.nav.hot', 'bg', 'translation', 'Актуални');
+    askAbout($other, 'ui.nav.hot', 'bg', 'Is this the feed or the menu?');
+    $waiting = fn (): array => array_filter(array_column(Livewire::withQueryParams(['locale' => 'bg'])->test(SiteTextsPage::class)->viewData('lines'), 'waiting', 'key'));
+
+    expect($waiting())->toBe(['ui.nav.hot' => 2]);
+
+    // A translator's own suggestion included: what waits is the administrator's to see, on their own page.
+    $this->actingAs($translator = User::factory()->translator()->create());
+    suggestFor($translator, 'ui.nav.new', 'bg', 'translation', 'Нови');
+
+    expect($waiting())->toBe([]);
+});
+
 it('tells a translator in the row what became of their suggestion', function () {
     $this->actingAs($translator = User::factory()->translator()->create());
     waitingSuggestion(['author_id' => $translator->id, 'status' => SiteTextSuggestionStatus::Rejected, 'reason' => 'One word is enough.']);

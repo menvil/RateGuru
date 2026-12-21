@@ -39,11 +39,11 @@ final class AvatarUrlResolver
     }
 
     /**
-     * Avatars aren't laid out responsively the way post images are — a
-     * single `sizes` string covering every call site would be a guess, and
-     * both candidate widths (128/256) are small enough that a default
-     * `100vw` selection picks at most the 256w candidate anyway. `sizes` is
-     * therefore always null here, unlike PostImagePresenter::responsive().
+     * Avatars aren't laid out responsively the way post images are: each is
+     * drawn at one fixed size, which only its call site knows. `sizes` is
+     * therefore null here, unlike PostImagePresenter::responsive(), and
+     * x-ui.avatar sets it to the size it draws — without it a browser takes
+     * the avatar for `100vw` and always fetches the 256w copy.
      */
     public function responsive(User $user): ?ResponsiveImage
     {

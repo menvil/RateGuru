@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Facades\Storage;
 
 it('renders profile header with display name and bio', function () {
     $user = User::factory()->create([
@@ -42,4 +43,14 @@ it('shows username', function () {
     $view = Blade::render('<x-profile.header :user="$user" />', ['user' => $user]);
 
     expect($view)->toContain('@test_user');
+});
+
+it('loads the avatar at once, as the header it heads is above the fold', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->withAvatar(path: 'avatars/test_user.jpg')->create();
+    $avatar = livewireDom(Blade::render('<x-profile.header :user="$user" />', ['user' => $user]))
+        ->query('//*[@data-testid="profile-avatar"]//img')->item(0);
+
+    expect($avatar?->getAttribute('loading'))->toBe('eager');
 });

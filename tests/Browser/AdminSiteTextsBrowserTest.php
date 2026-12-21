@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
+use Illuminate\Support\Str;
 
 /*
  * Translation Center's site texts in a real browser: the Admin v2 layout at
@@ -600,7 +601,9 @@ it('draws one page of rows from every line, the next one from the footer, asking
     expect(siteTextsScreen($page)['rows'])->toBe(array_slice($keys, $size, $size))
         ->and($page->script("document.querySelector('.rg-admin-pagination [aria-current=\"page\"]').textContent.trim()"))->toBe('2')
         ->and($page->script('document.activeElement?.getAttribute("aria-label")'))->toBe('Next page')
-        ->and($page->script('window.rgRequests'))->toBe(0);
+        ->and($page->script('window.rgRequests'))->toBe(0)
+        // Its rows from the top, just below the sticky top bar rather than under it.
+        ->and($page->script("Math.round(document.querySelector('[role=\"table\"]').getBoundingClientRect().top) - Math.round(document.querySelector('.rg-admin-shell-topbar').getBoundingClientRect().bottom)"))->toBe(0);
 
     $page->assertNoJavaScriptErrors();
 });
@@ -712,6 +715,211 @@ it('keeps what is typed in a line\'s form through another page and a search, say
     expect(siteTextsScreen($page)['rows'])->toEqualCanonicalizing(['ui.nav.hot', 'ui.voting.votes_count'])
         ->and($page->script("document.querySelector('{$field}').value"))->toBe('Горещо')
         ->and(SiteTextSuggestion::query()->count())->toBe(0);
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('leaves the list where the translator took it when a line\'s check comes back after a search or another page', function () {
+    $keys = siteTextKeysOf('bg');
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg'], false), 1440, 900);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+    // Looks right on a line, its answer held back until window.rgRelease() is called.
+    $markHeld = fn (string $key) => $page->script(sprintf(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            window.rgAnswered = false
+            data.server = () => ({ ...wire, markReviewed: (...args) => held.then(() => wire.markReviewed(...args)) })
+            data.markReviewed(%s).then(() => { data.server = () => wire; window.rgAnswered = true })
+        })()
+    JS, json_encode($key)));
+
+    expect(siteTextPageOf('ui.voting.votes_count', 'bg'))->toBeGreaterThan(1);
+
+    // A search typed meanwhile: focus stays in the field, not on the next line's Looks right.
+    $markHeld($keys[0]);
+    waitForScript($page, "{$data}.marking", $keys[0]);
+    $page->type('#rg-admin-site-texts-search', 'votes_count');
+    waitForScript($page, "new URLSearchParams(location.search).get('q')", 'votes_count');
+    $page->script('window.rgRelease()');
+    waitForScript($page, 'window.rgAnswered', true);
+    waitForTwoFrames($page);
+
+    expect($page->script('document.activeElement?.id'))->toBe('rg-admin-site-texts-search')
+        ->and(siteTextsScreen($page)['rows'])->toBe(['ui.voting.votes_count'])
+        ->and(SiteTextReview::query()->where('locale', 'bg')->where('key', $keys[0])->exists())->toBeTrue();
+
+    // Another page chosen meanwhile: it stays on screen, focus on what was pressed.
+    $page->click('#rg-admin-site-texts-search ~ .rg-admin-search__clear');
+    waitForScript($page, "document.querySelectorAll('[role=\"table\"] [role=\"row\"][data-key]').length", SiteTextsPage::PER_PAGE);
+    $markHeld($keys[1]);
+    waitForScript($page, "{$data}.marking", $keys[1]);
+    $page->click('.rg-admin-pagination [aria-label="Next page"]');
+    waitForScript($page, "new URLSearchParams(location.search).get('page')", '2');
+    $page->script('window.rgRelease()');
+    waitForScript($page, 'window.rgAnswered', true);
+    waitForTwoFrames($page);
+
+    expect(siteTextsScreen($page))->toMatchArray(['rows' => array_slice($keys, SiteTextsPage::PER_PAGE, SiteTextsPage::PER_PAGE), 'search' => '?locale=bg&page=2'])
+        ->and($page->script('document.activeElement?.getAttribute("aria-label")'))->toBe('Next page')
+        ->and($page->script("{$data}.texts['{$keys[1]}'].state"))->toBe('reviewed');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('leaves the page on screen when a line\'s check is taken back after another page was chosen', function () {
+    $admin = User::factory()->admin()->create();
+    $this->actingAs($admin);
+    app(MarkSiteTextReviewedAction::class)->handle($admin, 'ui.nav.hot', 'bg', app(SiteTextCatalog::class)->find('ui.nav.hot', 'bg')->fingerprint());
+    $on = siteTextPageOf('ui.nav.hot', 'bg');
+    $other = $on === 1 ? 2 : 1;
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'page' => $on], false), 1440, 900);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            data.server = () => ({ ...wire, reviewAgain: (...args) => held.then(() => wire.reviewAgain(...args)) })
+            data.reviewAgain('ui.nav.hot').then(() => window.rgAnswered = true)
+        })()
+    JS);
+
+    waitForScript($page, "{$data}.marking", 'ui.nav.hot');
+    $page->click(".rg-admin-pagination [aria-label=\"Page {$other}\"]");
+    waitForScript($page, "new URLSearchParams(location.search).get('page')", $other === 1 ? null : (string) $other);
+    $page->script('window.rgRelease()');
+    waitForScript($page, 'window.rgAnswered === true', true);
+    waitForTwoFrames($page);
+
+    // Not reviewed again, and the page chosen still on screen: nothing took focus back to the line.
+    expect($page->script("{$data}.texts['ui.nav.hot'].state"))->toBe('unreviewed')
+        ->and($page->script("{$data}.current"))->toBe($other)
+        ->and($page->script("document.querySelector('[data-key=\"ui.nav.hot\"]')"))->toBeNull()
+        ->and($page->script("document.activeElement?.closest('[data-key]') ?? null"))->toBeNull()
+        ->and(SiteTextReview::query()->where('locale', 'bg')->where('key', 'ui.nav.hot')->exists())->toBeFalse();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('hands focus to the page left on screen when a check that comes back after another page takes that page away, unless it was taken meanwhile', function () {
+    // 25 lines still to check, 26 checked and the rest checked on an older English: Reviewed is two pages,
+    // the second holding one line, and Not reviewed is one page short of that.
+    $reviewer = User::factory()->admin()->create();
+    $present = array_values(array_filter(app(SiteTextCatalog::class)->texts('bg'), fn (SiteText $text): bool => ! $text->isMissing()));
+    $now = now();
+    $rows = array_map(fn (SiteText $text, int $index): array => [
+        'locale' => 'bg', 'key' => $text->key, 'english' => $index < SiteTextsPage::PER_PAGE + 1 ? $text->english : 'An older English', 'translation' => (string) $text->translation,
+        'reviewed_by' => $reviewer->id, 'reviewed_at' => $now, 'check_id' => (string) Str::uuid(), 'created_at' => $now, 'updated_at' => $now,
+    ], array_slice($present, SiteTextsPage::PER_PAGE), array_keys(array_slice($present, SiteTextsPage::PER_PAGE)));
+    collect($rows)->chunk(200)->each(fn ($chunk) => SiteTextReview::query()->insert($chunk->values()->all()));
+
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'mode' => 'reviewed'], false), 1440, 900);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+    // A line's check or its taking back, its answer held back until window.rgRelease() is called.
+    $held = fn (string $method) => $page->script(sprintf(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            window.rgAnswered = false
+            data.server = () => ({ ...wire, [%1$s]: (...args) => held.then(() => wire[%1$s](...args)) })
+            data[%1$s](data.matches[0]).then(() => { data.server = () => wire; window.rgAnswered = true })
+        })()
+    JS, json_encode($method)));
+    // The second page chosen while the answer is held; the answer takes its one line away, and with it the page.
+    $secondPageGoes = function () use ($page, $data): void {
+        waitForScript($page, "{$data}.pages", 2);
+        waitForScript($page, "{$data}.marking !== null", true);
+        $page->click('.rg-admin-pagination [aria-label="Page 2"]');
+        waitForScript($page, "new URLSearchParams(location.search).get('page')", '2');
+        waitForScript($page, 'document.activeElement?.getAttribute("aria-label")', 'Page 2');
+        $page->script('window.rgRelease()');
+        waitForScript($page, 'window.rgAnswered', true);
+        waitForTwoFrames($page);
+    };
+
+    // Taken back under Reviewed: the page it leaves on screen is the first, and focus goes to it.
+    $held('reviewAgain');
+    $secondPageGoes();
+
+    expect($page->script("{$data}.current"))->toBe(1)
+        ->and($page->script("{$data}.shown"))->toBe(SiteTextsPage::PER_PAGE)
+        ->and($page->script('[document.activeElement?.getAttribute("aria-label"), document.activeElement?.getAttribute("aria-current")]'))->toBe(['Page 1', 'page']);
+
+    // Checked under Not reviewed, the line taken back making it two pages: the same.
+    $page->click('[role="radiogroup"] [role="radio"]:nth-child(1)');
+    waitForScript($page, "new URLSearchParams(location.search).get('mode')", 'unreviewed');
+    $held('markReviewed');
+    $secondPageGoes();
+
+    expect($page->script("{$data}.current"))->toBe(1)
+        ->and($page->script("{$data}.shown"))->toBe(SiteTextsPage::PER_PAGE)
+        ->and($page->script('[document.activeElement?.getAttribute("aria-label"), document.activeElement?.getAttribute("aria-current")]'))->toBe(['Page 1', 'page']);
+
+    // Under Reviewed again, the search taken before the rows are drawn again: focus stays there.
+    $page->click('[role="radiogroup"] [role="radio"]:nth-child(3)');
+    waitForScript($page, "new URLSearchParams(location.search).get('mode')", 'reviewed');
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const afterDrawn = data.afterDrawn
+
+            data.afterDrawn = (callback) => afterDrawn.call(data, () => {
+                document.getElementById('rg-admin-site-texts-search').focus()
+                data.afterDrawn = afterDrawn
+                callback()
+            })
+        })()
+    JS);
+    $held('reviewAgain');
+    $secondPageGoes();
+
+    expect($page->script("{$data}.current"))->toBe(1)
+        ->and($page->script('document.activeElement?.id'))->toBe('rg-admin-site-texts-search');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('opens no AI draft on a line another page was chosen over while it was on its way', function () {
+    useScriptedTranslationProvider(answeringTranslationProvider(['Актуални']));
+    $this->actingAs(User::factory()->translator()->create());
+    $on = siteTextPageOf('ui.nav.hot', 'bg');
+    $other = $on === 1 ? 2 : 1;
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'page' => $on], false), 1440, 900);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+
+    $page->script(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            data.server = () => ({ ...wire, aiDraft: (...args) => held.then(() => wire.aiDraft(...args)) })
+            data.draftWithAi('ui.nav.hot').then(() => window.rgAnswered = true)
+        })()
+    JS);
+
+    waitForScript($page, "{$data}.drafting", 'ui.nav.hot');
+    $page->click(".rg-admin-pagination [aria-label=\"Page {$other}\"]");
+    waitForScript($page, "{$data}.current", $other);
+    $page->script('window.rgRelease()');
+    waitForScript($page, 'window.rgAnswered === true', true);
+
+    // No form opened out of sight, so every row on the page shown can still open its own.
+    expect($page->script("{$data}.editing"))->toBeNull()
+        ->and($page->script("{$data}.drafting"))->toBeNull()
+        ->and($page->script("getComputedStyle(document.querySelector('[data-strip=\"open-form\"]')).display"))->toBe('none')
+        ->and($page->script("[...document.querySelectorAll('[role=\"table\"] [data-key] .rg-admin-site-text__suggest, [role=\"table\"] [data-key] .rg-admin-site-text__ai')].every((button) => ! button.disabled && button.getAttribute('aria-disabled') !== 'true')"))->toBeTrue();
+
+    waitForScript($page, "[...document.querySelectorAll('.rg-admin-toast .rg-admin-toast__text')].at(-1)?.textContent.trim()", 'That line is on another page now, so its draft was not opened. Ask again from its page.');
+
+    expect(SiteTextSuggestion::query()->count())->toBe(0);
 
     $page->assertNoJavaScriptErrors();
 });

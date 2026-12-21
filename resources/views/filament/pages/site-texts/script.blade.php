@@ -224,14 +224,20 @@
             onPage(key) {
                 return this.pageOf(key) === this.current
             },
-            // A page chosen in the footer: its rows from the top, focus left on what was pressed.
+            // A page chosen in the footer: its rows from the top, focus left on what was pressed. The top is
+            // below the sticky top bar, which the grid's scroll-margin-top keeps it clear of.
             goToPage(page) {
                 this.page = Math.min(Math.max(1, Number(page) || 1), this.pages)
                 this.$nextTick(() => {
                     const grid = this.$refs.grid
 
-                    grid && grid.getBoundingClientRect().top < 0 && grid.scrollIntoView({ block: 'start' })
+                    grid && grid.getBoundingClientRect().top < (Number.parseFloat(getComputedStyle(grid).scrollMarginTop) || 0) && grid.scrollIntoView({ block: 'start' })
                 })
+            },
+            // Where the list is — its page, search and filters — so an answer that comes after the translator
+            // took it somewhere else moves neither the list nor focus.
+            listView() {
+                return JSON.stringify([this.current, this.filters.query, this.filters.area, this.filters.mode])
             },
             // The page a line is on, shown, for focus to go on to it there.
             reveal(key) {
@@ -319,6 +325,23 @@
 
                 this.$nextTick(() => frame(() => callback()))
             },
+            // An answer that comes after the translator took the list elsewhere leaves focus where they put it,
+            // unless the list it changed took that away — a page button for a page there no longer is: then the
+            // page left on screen takes it from the footer, or the search when there is no footer. Focus they
+            // moved on themselves before the rows were drawn again stays where they moved it.
+            keepFocus(had) {
+                this.afterDrawn(() => {
+                    const now = document.activeElement
+
+                    if (! had || had === document.body || (now && now !== document.body && now !== had) || (had.isConnected && had.getClientRects().length > 0 && ! had.disabled)) {
+                        return
+                    }
+
+                    const page = this.$refs.footer?.querySelector('.rg-admin-pagination__page[aria-current="page"]')
+
+                    ;(page?.getClientRects().length ? page : document.getElementById('rg-admin-site-texts-search'))?.focus()
+                })
+            },
 
             // Drawing a row -------------------------------------------------------
 
@@ -364,6 +387,7 @@
                 }
 
                 const text = this.texts[key]
+                const view = this.listView()
 
                 this.marking = key
 
@@ -380,11 +404,20 @@
                     // and under Not reviewed or Changed the whole row with it.
                     // Never the line whose form is open: its Looks right waits for the form.
                     const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state !== 'reviewed' && this.editing?.key !== other)
+                    const moved = this.listView() !== view
+                    const had = document.activeElement
 
                     this.review(key, result.review)
 
                     if (this.context?.key === key) {
                         this.context.review = result.review
+                    }
+
+                    // Another page, search or filter chosen while the check was on its way: they stay, focus too.
+                    if (moved) {
+                        this.keepFocus(had)
+
+                        return
                     }
 
                     // On the page it is on now, the rows having moved up; the next page when it is there.
@@ -410,6 +443,7 @@
                 }
 
                 const text = this.texts[key]
+                const view = this.listView()
 
                 this.marking = key
 
@@ -423,6 +457,8 @@
                     }
 
                     const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state === 'reviewed' && this.editing?.key !== other)
+                    const moved = this.listView() !== view
+                    const had = document.activeElement
 
                     this.review(key, result.review)
 
@@ -431,6 +467,14 @@
                     }
 
                     this.toast('Sent back to be checked again: it is Not reviewed now.')
+
+                    // Another page, search or filter chosen while it was on its way: they stay, focus too.
+                    if (moved) {
+                        this.keepFocus(had)
+
+                        return
+                    }
+
                     this.reveal(this.shows(key) ? key : next)
                     this.afterDrawn(() => {
                         const button = this.shows(key)
@@ -509,9 +553,12 @@
                         return
                     }
 
-                    // Filtered out meanwhile: a form is never opened where nobody sees it.
-                    if (into === null && ! this.shows(key)) {
-                        this.toast('The filters hide that line now, so its draft was not opened. Ask again once it shows.', 'error')
+                    // Filtered out meanwhile, or on a page other than the one shown: a form is never opened where
+                    // nobody sees it, nor the page changed under the translator to show it.
+                    if (into === null && ! this.onPage(key)) {
+                        this.toast(this.shows(key)
+                            ? 'That line is on another page now, so its draft was not opened. Ask again from its page.'
+                            : 'The filters hide that line now, so its draft was not opened. Ask again once it shows.', 'error')
 
                         return
                     }

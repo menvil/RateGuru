@@ -421,7 +421,9 @@ final class SiteTextsPage extends Page
         $forms = app(PluralForms::class);
         $reviews = app(SiteTextReviewsQuery::class)->forLocale($locale);
         $suggestions = app(SiteTextSuggestionsQuery::class);
-        $waiting = $suggestions->waitingOn($locale);
+        // What waits on each line, anyone's, is for whoever decides it, beside the link to where they do.
+        $decides = SiteTextSuggestionsPage::canAccess();
+        $waiting = $decides ? $suggestions->waitingOn($locale) : [];
         $viewer = auth()->user();
         $mine = $viewer instanceof User ? $suggestions->latestOf($viewer, $locale) : [];
         $notes = app(SiteTextNotesQuery::class)->all();
@@ -465,7 +467,7 @@ final class SiteTextsPage extends Page
                 'perPage' => self::PER_PAGE,
                 // The forms a new translation of a line with a number takes, named, for a line the language lacks.
                 'formNames' => $forms->names($locale, implode('|', array_fill(0, $forms->count($locale), 'x'))),
-                'suggestionsUrl' => SiteTextSuggestionsPage::canAccess() ? SiteTextSuggestionsPage::getUrl(['language' => $locale]) : null,
+                'suggestionsUrl' => $decides ? SiteTextSuggestionsPage::getUrl(['language' => $locale]) : null,
             ],
         ];
     }

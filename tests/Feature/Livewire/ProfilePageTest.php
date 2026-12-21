@@ -54,6 +54,17 @@ it('renders user avatar on profile page', function () {
         ->toContain(Storage::disk('public')->url('avatars/chef_ivan.jpg'));
 });
 
+it('loads the profile\'s avatar at once, as the header it heads is above the fold', function () {
+    Storage::fake('public');
+
+    User::factory()->withAvatar(path: 'avatars/chef_ivan.jpg')->create(['username' => 'chef_ivan']);
+
+    $avatar = livewireDom(Livewire::test(ProfilePage::class, ['username' => 'chef_ivan']))
+        ->query('//*[@data-testid="profile-avatar"]//img')->item(0);
+
+    expect($avatar?->getAttribute('loading'))->toBe('eager');
+});
+
 it('renders avatar fallback when user has no avatar asset', function () {
     User::factory()->create([
         'username' => 'chef_ivan',

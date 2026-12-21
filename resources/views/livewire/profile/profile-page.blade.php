@@ -15,6 +15,7 @@
                         :avif-srcset="$profileUser->resolved_avatar_avif_srcset"
                         :name="$this->displayName"
                         size="xl"
+                        loading="eager"
                     />
                 </div>
 

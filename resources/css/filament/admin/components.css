@@ -10154,8 +10154,10 @@
         transition: opacity var(--rg-admin-transition-fast);
     }
 
+    /* Scrolled to the top of a new page of rows: just below the sticky top bar and never under it. */
     .rg-admin-translation-center__grid {
         container-type: inline-size;
+        scroll-margin-top: var(--rg-admin-topbar-height);
     }
 
     .rg-admin-translation-row {
