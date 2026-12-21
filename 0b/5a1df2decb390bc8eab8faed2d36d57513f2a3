@@ -1,0 +1,11 @@
+database/migrations/2026_12_20_210100_add_the_scale_country_cookie_to_the_cookies_page.php
+  ai_agent 34
+tests/Feature/Database/ScaleCountryCookieRowMigrationTest.php
+  ai_agent 45
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0b5a1df2decb390bc8eab8faed2d36d57513f2a3",
+  "prompts": {}
+}
