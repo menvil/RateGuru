@@ -4,6 +4,8 @@ namespace App\Support\Rating;
 
 use App\Models\Post;
 use App\Models\RatingGroup;
+use App\Models\RatingOption;
+use App\Models\RatingScale;
 use App\Models\RatingVote;
 use App\Models\User;
 use App\Queries\Rating\RatingVoteCountsQuery;
@@ -19,15 +21,22 @@ final class RatingVotingStateLoader
         private readonly RatingVoteCountsQuery $voteCounts,
         private readonly WaitingVoters $voters,
         private readonly WaitingVotesQuery $waitingVotes,
+        private readonly ViewerRatingScales $scales,
     ) {}
 
     /**
      * @param  Collection<int, Post>  $posts
      * @param  Collection<int, RatingGroup>|null  $groups
+     *                                                     Each question is read in the scale the viewer sees (ViewerRatingScales): its buttons, the answers shared
+     *                                                     into them, and the viewer's own answer — the option pressed, and, when that was in another scale, the
+     *                                                     buttons it reads as ("≈ C or D").
      * @return array<int, array<string, array{
      *     distribution: array<int, array{count: int, percent: float, label: string}>,
      *     selected_option_id: int|null,
-     *     waiting: bool
+     *     waiting: bool,
+     *     options: Collection<int, RatingOption>,
+     *     reading: list<string>,
+     *     scale: RatingScale|null
      * }>>
      */
     public function forPosts(Collection $posts, ?User $user, ?Collection $groups = null): array
@@ -53,6 +62,11 @@ final class RatingVotingStateLoader
                 ->keyBy(fn (RatingVote $vote): string => "{$vote->post_id}:{$vote->rating_group_id}");
         $states = [];
         $lines = [];
+        $views = [];
+
+        foreach ($groups as $group) {
+            $views[$group->id] = ['scale' => $this->scales->scaleOf($group, $user), 'options' => $this->scales->buttonsOf($group, $user)];
+        }
 
         foreach ($posts as $post) {
             foreach ($groups as $group) {
@@ -61,8 +75,9 @@ final class RatingVotingStateLoader
                     ->all();
                 $distribution = [];
                 // Votes cast in a regional scale are read in the question's own answers, shared by how they overlap.
-                $results = ($lines[$group->id] ??= RatingScaleLine::forGroup($group))
-                    ->results($groupCounts, $group->options->modelKeys());
+                $line = $lines[$group->id] ??= RatingScaleLine::forGroup($group);
+                $buttons = $views[$group->id]['options'];
+                $results = $line->results($groupCounts, $buttons->modelKeys());
 
                 foreach ($results as $optionId => $result) {
                     $distribution[$optionId] = [
@@ -72,14 +87,36 @@ final class RatingVotingStateLoader
                     ];
                 }
 
+                $chosen = $waiting["{$post->id}:{$group->id}"] ?? $selected->get("{$post->id}:{$group->id}")?->rating_option_id;
+
                 $states[$post->id][$group->key] = [
                     'distribution' => $distribution,
-                    'selected_option_id' => $waiting["{$post->id}:{$group->id}"] ?? $selected->get("{$post->id}:{$group->id}")?->rating_option_id,
+                    'selected_option_id' => $chosen,
                     'waiting' => isset($waiting["{$post->id}:{$group->id}"]),
+                    'options' => $buttons,
+                    'reading' => self::reading($line, $chosen === null ? null : (int) $chosen, $buttons),
+                    'scale' => $views[$group->id]['scale'],
                 ];
             }
         }
 
         return $states;
+    }
+
+    /**
+     * The buttons an answer given in another scale reads as, by their words: none for an answer among them.
+     *
+     * @param  Collection<int, RatingOption>  $buttons
+     * @return list<string>
+     */
+    public static function reading(RatingScaleLine $line, ?int $chosen, Collection $buttons): array
+    {
+        if ($chosen === null || $buttons->contains('id', $chosen)) {
+            return [];
+        }
+
+        $labels = $buttons->mapWithKeys(fn (RatingOption $option): array => [(int) $option->id => $option->translatedLabel()]);
+
+        return array_map(fn (int $id): string => (string) $labels[$id], $line->reading($chosen, $buttons->modelKeys()));
     }
 }

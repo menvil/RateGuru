@@ -46,6 +46,15 @@
                 </div>
             @endif
 
+            {{-- Sizes and units, while a question has a regional scale (docs/rating/configurable-voting.md, "Regional scales"). --}}
+            @if (app(\App\Support\Rating\RatingConfigurationManager::class)->activeGroups()->contains(fn ($group) => $group->currentScales()->isNotEmpty()))
+                <div class="rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6">
+                    <div class="max-w-xl">
+                        <livewire:rating.sizes-and-units />
+                    </div>
+                </div>
+            @endif
+
             <div class="rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6" data-testid="content-mode-settings">
                 <div class="max-w-xl">
                     <h2 class="text-base font-semibold text-rg-text">{{ __('ui.content_mode.title') }}</h2>

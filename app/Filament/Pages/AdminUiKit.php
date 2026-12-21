@@ -387,7 +387,7 @@ final class AdminUiKit extends Page
                 'name' => 'Active range slots',
                 'source' => 'Blade component · x-admin.ui.range-slots',
                 'kind' => 'component',
-                'purpose' => 'How many options of a rating group are active against its allowed minimum and maximum.',
+                'purpose' => 'How many options of a rating group are active against the fewest and the most a group takes.',
                 'specs' => [
                     ['Slot', 'table 12×12 r4 · editor 28 h r8, numbered'],
                     ['Active', 'ink'],
@@ -549,7 +549,7 @@ final class AdminUiKit extends Page
                 'name' => 'Number stepper',
                 'source' => 'Blade component · x-admin.ui.number-stepper',
                 'kind' => 'component',
-                'purpose' => 'Small whole numbers: sort order, minimum and maximum active options.',
+                'purpose' => 'Small whole numbers: sort order, a scale\'s number of options.',
                 'specs' => [
                     ['Size', '40 h · 132 w · radius 10'],
                     ['Buttons', '36 w · minus / plus 14 · named after the field (“Decrease sort order”)'],

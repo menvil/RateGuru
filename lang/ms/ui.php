@@ -240,6 +240,10 @@ return [
         'language_description' => 'Pilih bahasa antara muka pilihan anda.',
         'notifications' => 'Pemberitahuan',
         'notifications_description' => 'Urus pilihan pemberitahuan dalam aplikasi anda.',
+        'sizes' => 'Saiz dan unit',
+        'sizes_description' => 'Jawapan tentang saiz, jarak dan seumpamanya dipaparkan seperti yang digunakan di negara pilihan anda.',
+        'sizes_automatic' => 'Automatik (:country)',
+        'sizes_automatic_unknown' => 'Automatik',
     ],
     'actions' => [
         'save' => 'Simpan',
@@ -263,6 +267,12 @@ return [
         'up' => 'Naik',
         'down' => 'Turun',
         'option_unavailable' => 'Pilihan penilaian tidak tersedia untuk kumpulan ini.',
+        'sizes_in' => 'Saiz dan unit: :country',
+        'sizes_unknown' => 'Saiz dan unit',
+        'sizes_change' => 'Tukar',
+        'answer_reads_one' => 'Jawapan anda ≈ :option',
+        'answer_reads_two' => 'Jawapan anda ≈ :first atau :second',
+        'answer_reads_range' => 'Jawapan anda ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Tetamu tidak boleh mengundi.',
             'guest_comment' => 'Tetamu tidak boleh mengundi komen.',

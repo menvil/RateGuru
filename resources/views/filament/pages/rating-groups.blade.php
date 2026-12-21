@@ -12,7 +12,7 @@
         <div class="rg-admin-page-header__text">
             <h1 id="rg-admin-rating-groups-title" class="rg-admin-page-header__title">Rating groups</h1>
             <p class="rg-admin-page-header__description">
-                Voters pick one option in every active group. Each group must keep its number of active options inside its allowed range.
+                Voters pick one option in every active group. Each active group keeps from {{ \App\Models\RatingGroup::FEWEST_OPTIONS }} to {{ \App\Models\RatingGroup::MOST_OPTIONS }} active options.
             </p>
         </div>
         <dl class="rg-admin-stats">

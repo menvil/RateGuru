@@ -60,7 +60,7 @@ it('allows authenticated user to vote on a post type option', function () {
 it('shares a question\'s whole width equally among its answers, in one row however many there are', function (int $answers, array $screen) {
     $user = User::factory()->create();
     $post = Post::factory()->published()->create(['title' => 'Browser Answer Width Post']);
-    $group = RatingGroup::factory()->create(['key' => 'answer_width', 'max_options' => 11, 'sort_order' => 0]);
+    $group = RatingGroup::factory()->create(['key' => 'answer_width', 'sort_order' => 0]);
 
     foreach (range(0, $answers - 1) as $index) {
         RatingOption::factory()->create(['rating_group_id' => $group->id, 'label' => (string) $index, 'sort_order' => $index]);

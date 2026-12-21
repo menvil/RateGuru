@@ -10,9 +10,13 @@ use App\Models\RatingGroup;
 use App\Models\RatingVote;
 use App\Queries\Votes\WaitingVotesQuery;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\RatingScaleLine;
 use App\Support\Rating\RatingVoteDistribution;
+use App\Support\Rating\RatingVotingStateLoader;
+use App\Support\Rating\ViewerRatingScales;
 use App\Support\Votes\WaitingVoters;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
@@ -79,6 +83,7 @@ class RatingVoting extends Component
         RatingVoteDistribution $voteDistribution,
         WaitingVoters $voters,
         WaitingVotesQuery $waitingVotes,
+        ViewerRatingScales $scales,
     ): View {
         $group = $this->drawnGroup?->key === $this->groupKey
             ? $this->drawnGroup
@@ -93,9 +98,13 @@ class RatingVoting extends Component
         // no longer implies "own post".
         $isOwnPost = $this->post !== null && $user !== null
             && (int) $this->post->user_id === (int) $user->id;
+        // The question as this viewer sees it: their scale's buttons, every answer read into them
+        // (docs/rating/configurable-voting.md, "Regional scales").
+        $scale = $group === null ? null : $scales->scaleOf($group, $user);
+        $buttons = $group === null ? new Collection : $scales->buttonsOf($group, $user);
         $distribution = $group === null || $this->post === null
             ? []
-            : $voteDistribution->forPostAndGroup($this->post, $group);
+            : $voteDistribution->forPostAndGroup($this->post, $group, $buttons);
 
         $waiter = $waits && $group !== null && $this->post !== null ? $voters->current($user) : null;
 
@@ -113,6 +122,14 @@ class RatingVoting extends Component
         return view($this->viewName, [
             'distribution' => $distribution,
             'group' => $group,
+            'options' => $buttons,
+            'reading' => $group === null ? [] : RatingVotingStateLoader::reading(RatingScaleLine::forGroup($group), $selectedOptionId === null ? null : (int) $selectedOptionId, $buttons),
+            'scale' => $scale,
+            // The buttons' size follows how many there are in a regional scale the viewer sees, not the page's
+            // guess from the question's own (a public property, which would win over this under its own name).
+            'buttonVariant' => $scale !== null
+                ? ($buttons->count() <= 2 ? 'default' : 'compact')
+                : $this->variant,
             'isOwnPost' => $isOwnPost,
             'selectedOptionId' => $selectedOptionId,
             'votingDisabled' => ! $canVote,

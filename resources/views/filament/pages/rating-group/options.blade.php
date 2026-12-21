@@ -15,12 +15,18 @@
             <h2 class="rg-admin-card__title">Options</h2>
             <p class="rg-admin-card__description">{{ $active }} active · {{ $counts['inactive'] }} inactive · {{ $counts['archived'] }} archived</p>
         </div>
-        <x-admin.ui.button size="sm" icon="plus" wire:click="createOption">Create option</x-admin.ui.button>
+        <x-admin.ui.button size="sm" icon="plus" :disabled="$scaled" wire:click="createOption">Create option</x-admin.ui.button>
     </div>
 
-    @if ($atMaximum)
+    @if ($scaled)
         <x-admin.ui.inline-notice tone="info" strip>
-            {{ $active }} of {{ $group->max_options }} active options. New and unarchived options stay inactive until one is deactivated or the maximum is raised.
+            Regional scales lie over these options, in their order. While the question has one, they can be renamed but not added, removed, switched or reordered.
+        </x-admin.ui.inline-notice>
+    @endif
+
+    @if ($atMaximum && ! $scaled)
+        <x-admin.ui.inline-notice tone="info" strip>
+            {{ $active }} of {{ \App\Models\RatingGroup::MOST_OPTIONS }} active options, the most a group takes. New and unarchived options stay inactive until one is deactivated.
         </x-admin.ui.inline-notice>
     @endif
 
@@ -44,7 +50,7 @@
         </div>
     @else
         <x-admin.ui.empty-state icon="list" title="No options yet">
-            Voters pick one of a group's active options. It needs {{ $group->min_options }}–{{ $group->max_options }} of them to be active.
+            Voters pick one of a group's active options. It needs {{ \App\Models\RatingGroup::FEWEST_OPTIONS }}–{{ \App\Models\RatingGroup::MOST_OPTIONS }} of them to be active.
         </x-admin.ui.empty-state>
     @endif
 

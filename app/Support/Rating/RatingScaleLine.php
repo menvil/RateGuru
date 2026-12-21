@@ -25,6 +25,12 @@ final readonly class RatingScaleLine
     /** The least share of a vote an option gets for the vote to read as that option ("≈ D or E"). */
     public const float READING_SHARE = 0.2;
 
+    /**
+     * How far a share may fall short of READING_SHARE and still reach it: the bounds are kept to four places, so
+     * Europe's fifth of six, 6.6667–8.3333, gives the seventh of ten 0.19999 where a fifth is meant.
+     */
+    public const float SHARE_TOLERANCE = 0.001;
+
     /** Overlaps and shares this close to a bound are on it: the bounds are kept to four places. */
     private const float EPSILON = 1e-9;
 
@@ -86,9 +92,7 @@ final readonly class RatingScaleLine
     {
         $scale = $group->scales->first(fn (RatingScale $scale): bool => $scale->options->contains('id', $optionId));
 
-        return array_values($scale !== null
-            ? $scale->currentOptions()->modelKeys()
-            : $group->options->filter(fn (RatingOption $option): bool => $option->isCurrent())->sortBy([['sort_order', 'asc'], ['id', 'asc']])->modelKeys());
+        return array_values($scale !== null ? $scale->currentOptions()->modelKeys() : $group->currentOptions()->modelKeys());
     }
 
     /**
@@ -168,7 +172,7 @@ final readonly class RatingScaleLine
     public function reading(int $source, array $view): array
     {
         $shares = array_filter($this->shares($source, $view), fn (float $share): bool => $share > 0.0);
-        $read = array_keys(array_filter($shares, fn (float $share): bool => $share >= self::READING_SHARE - self::EPSILON));
+        $read = array_keys(array_filter($shares, fn (float $share): bool => $share >= self::READING_SHARE - self::SHARE_TOLERANCE));
 
         return $read !== [] ? $read : array_keys($shares);
     }

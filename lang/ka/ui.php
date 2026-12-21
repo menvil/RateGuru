@@ -240,6 +240,10 @@ return [
         'language_description' => 'აირჩიეთ ინტერფეისის სასურველი ენა.',
         'notifications' => 'შეტყობინებები',
         'notifications_description' => 'მართეთ საიტზე შეტყობინებების პარამეტრები.',
+        'sizes' => 'ზომები და ერთეულები',
+        'sizes_description' => 'პასუხები ზომებზე, მანძილებზე და მსგავსზე ნაჩვენებია ისე, როგორც არჩეულ ქვეყანაშია მიღებული.',
+        'sizes_automatic' => 'ავტომატურად (:country)',
+        'sizes_automatic_unknown' => 'ავტომატურად',
     ],
     'actions' => [
         'save' => 'შენახვა',
@@ -263,6 +267,12 @@ return [
         'up' => 'დადებითი',
         'down' => 'უარყოფითი',
         'option_unavailable' => 'შეფასების ეს ვარიანტი ამ ჯგუფისთვის ხელმისაწვდომი არ არის.',
+        'sizes_in' => 'ზომები და ერთეულები: :country',
+        'sizes_unknown' => 'ზომები და ერთეულები',
+        'sizes_change' => 'შეცვლა',
+        'answer_reads_one' => 'თქვენი პასუხი ≈ :option',
+        'answer_reads_two' => 'თქვენი პასუხი ≈ :first ან :second',
+        'answer_reads_range' => 'თქვენი პასუხი ≈ :first–:last',
         'errors' => [
             'guest_post' => 'სტუმრებს ხმის მიცემა არ შეუძლიათ.',
             'guest_comment' => 'სტუმრებს კომენტარებისთვის ხმის მიცემა არ შეუძლიათ.',

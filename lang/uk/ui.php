@@ -240,6 +240,10 @@ return [
         'language_description' => 'Виберіть бажану мову інтерфейсу.',
         'notifications' => 'Сповіщення',
         'notifications_description' => 'Керуйте налаштуваннями сповіщень у застосунку.',
+        'sizes' => 'Розміри й одиниці',
+        'sizes_description' => 'Відповіді про розміри, відстані тощо показуються так, як прийнято у вибраній країні.',
+        'sizes_automatic' => 'Автоматично (:country)',
+        'sizes_automatic_unknown' => 'Автоматично',
     ],
     'actions' => [
         'save' => 'Зберегти',
@@ -263,6 +267,12 @@ return [
         'up' => 'За',
         'down' => 'Проти',
         'option_unavailable' => 'Цей варіант оцінки недоступний для цієї групи.',
+        'sizes_in' => 'Розміри й одиниці: :country',
+        'sizes_unknown' => 'Розміри й одиниці',
+        'sizes_change' => 'Змінити',
+        'answer_reads_one' => 'Ваша відповідь ≈ :option',
+        'answer_reads_two' => 'Ваша відповідь ≈ :first або :second',
+        'answer_reads_range' => 'Ваша відповідь ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Гості не можуть голосувати.',
             'guest_comment' => 'Гості не можуть голосувати за коментарі.',

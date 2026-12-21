@@ -65,10 +65,10 @@ it('explains every state a slot can be drawn in, an active option above the maxi
     ]);
 });
 
-it('lists every group in the order post pages show them, its options by state, its votes and its range', function () {
-    $photo = ratingGroupWith(3, ['label' => 'Photo', 'sort_order' => 2, 'min_options' => 3, 'max_options' => 5], archived: 1);
-    $cuteness = ratingGroupWith(4, ['label' => 'Cuteness', 'sort_order' => 1, 'min_options' => 2, 'max_options' => 4]);
-    $tricks = ratingGroupWith(1, ['label' => 'Tricks', 'sort_order' => 3, 'min_options' => 2, 'max_options' => 4, 'is_active' => false], inactive: 1);
+it('lists every group in the order post pages show them, its options by state, its votes and the two to fifteen it takes', function () {
+    $photo = ratingGroupWith(3, ['label' => 'Photo', 'sort_order' => 2], archived: 1);
+    $cuteness = ratingGroupWith(4, ['label' => 'Cuteness', 'sort_order' => 1]);
+    $tricks = ratingGroupWith(1, ['label' => 'Tricks', 'sort_order' => 3, 'is_active' => false], inactive: 1);
     RatingVote::factory()->count(2)->create(['rating_option_id' => $cuteness->options()->first()->id]);
 
     $page = Livewire::test(ManageRatingGroups::class);
@@ -79,24 +79,24 @@ it('lists every group in the order post pages show them, its options by state, i
         ->and($rows[$photo->id])->toMatchArray(['activeOptions' => 3, 'archivedOptions' => 1, 'inactiveOptions' => 0])
         ->and($rows[$tricks->id])->toMatchArray(['activeOptions' => 1, 'inactiveOptions' => 1, 'valid' => false])
         ->and($page->viewData('stats'))->toBe(['groups' => 2, 'options' => 7, 'votes' => 2])
-        // One slot past the widest range, for every row alike.
-        ->and($page->viewData('slotCount'))->toBe(6);
+        // A slot for each of the most a group takes, for every row alike.
+        ->and($page->viewData('slotCount'))->toBe(RatingGroup::MOST_OPTIONS);
 
-    $page->assertSeeHtml('2–4 allowed · at maximum')
-        ->assertSeeHtml('2–4 allowed · needs 1 more')
+    $page->assertSeeHtml('2–15 allowed')
+        ->assertSeeHtml('2–15 allowed · needs 1 more')
         ->assertSeeHtml('1 inactive')
-        ->assertSeeHtml('aria-label="1 active, 2 to 4 allowed"');
+        ->assertSeeHtml('aria-label="1 active, 2 to 15 allowed"');
 });
 
-it('keeps every row\'s slots one width, widened for a group with more active options than any range allows', function () {
-    ratingGroupWith(2, ['min_options' => 2, 'max_options' => 4]);
-    ratingGroupWith(RatingGroup::MOST_OPTIONS + 2, ['max_options' => RatingGroup::MOST_OPTIONS]);
+it('keeps every row\'s slots one width, widened for a group with more active options than a group takes', function () {
+    ratingGroupWith(2);
+    ratingGroupWith(RatingGroup::MOST_OPTIONS + 2);
 
     expect(Livewire::test(ManageRatingGroups::class)->viewData('slotCount'))->toBe(RatingGroup::MOST_OPTIONS + 2);
 });
 
-it('activates a group whose range holds its options, with Undo', function () {
-    $group = ratingGroupWith(2, ['label' => 'Vibe', 'is_active' => false, 'min_options' => 2, 'max_options' => 4]);
+it('activates a group with the active options a group takes, with Undo', function () {
+    $group = ratingGroupWith(2, ['label' => 'Vibe', 'is_active' => false]);
 
     $page = Livewire::test(ManageRatingGroups::class)
         ->call('activate', $group->id)
@@ -111,28 +111,19 @@ it('activates a group whose range holds its options, with Undo', function () {
 });
 
 it('explains why a group cannot be activated yet, and opens its editor', function () {
-    $group = ratingGroupWith(1, ['label' => 'Tricks', 'is_active' => false, 'min_options' => 3, 'max_options' => 4]);
+    $group = ratingGroupWith(1, ['label' => 'Tricks', 'is_active' => false]);
 
     Livewire::test(ManageRatingGroups::class)
-        ->assertSeeHtml('Needs 2 more active options')
+        ->assertSeeHtml('Needs 1 more active option')
         ->call('activate', $group->id)
         ->assertSet('confirming', 'blocked')
         ->assertSeeHtml('Tricks can’t be activated yet')
-        ->assertSeeHtml('An active group must have between 3 and 4 active options. Tricks has 1.')
-        ->assertSeeHtml('Activate or create 2 more options.')
+        ->assertSeeHtml('An active group has between 2 and 15 active options. Tricks has 1.')
+        ->assertSeeHtml('Activate or create 1 more option.')
         ->assertDontSeeHtml('lower the minimum')
         ->assertSeeHtml('href="'.e(EditRatingGroup::getUrl(['record' => $group->id])).'"');
 
     expect($group->fresh()->is_active)->toBeFalse();
-});
-
-it('offers to lower the minimum when the group has enough options for one', function () {
-    $group = ratingGroupWith(2, ['label' => 'Tricks', 'is_active' => false, 'min_options' => 3, 'max_options' => 4]);
-
-    Livewire::test(ManageRatingGroups::class)
-        ->call('activate', $group->id)
-        ->assertSeeHtml('Activate or create 1 more option, or')
-        ->assertSeeHtml('lower the minimum to 2 in the group settings.');
 });
 
 it('asks before deactivating a group, then keeps its votes', function () {

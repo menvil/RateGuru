@@ -8,7 +8,7 @@
      * the top bar whether anything is unsaved and whether Save may run, from
      * the draft against `saved` (filament.pages.editor.script).
      */
-    $draft = "{ key: \$wire.draftKey, label: \$wire.draftLabel, description: \$wire.draftDescription, min: \$wire.draftMin, max: \$wire.draftMax, sort: \$wire.draftSort, active: \$wire.draftActive }";
+    $draft = "{ key: \$wire.draftKey, label: \$wire.draftLabel, description: \$wire.draftDescription, sort: \$wire.draftSort, active: \$wire.draftActive }";
     $ordinals = ['first', 'second', 'third', 'fourth', 'fifth', 'sixth', 'seventh', 'eighth', 'ninth', 'tenth'];
     $savedActive = (bool) $saved['active'];
 @endphp
@@ -43,10 +43,6 @@
                 <dt class="rg-admin-stat__label">Active options</dt>
                 <dd class="rg-admin-stat__value">{{ number_format($active) }}</dd>
             </div>
-            <div class="rg-admin-stat">
-                <dt class="rg-admin-stat__label">Allowed range</dt>
-                <dd class="rg-admin-stat__value">{{ $saved['min'] }}–{{ $saved['max'] }}</dd>
-            </div>
         </dl>
     </section>
 
@@ -65,6 +61,8 @@
 
         @unless ($creating)
             @include('filament.pages.rating-group.options')
+
+            <livewire:admin.rating-scales-editor :group-id="$group->id" :key="'rating-scales-'.$group->id" />
         @endunless
     </div>
 

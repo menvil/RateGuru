@@ -49,13 +49,14 @@ use SensitiveParameter;
  * @property string|null $visit_ip
  * @property string|null $visit_ip_hash
  * @property string|null $visit_country
+ * @property string|null $scale_country Sizes and units: the country whose regional rating scales the member sees, or "auto" for the one they are in; null while they chose nothing
  * @property string|null $visit_city
  * @property string|null $timezone
  * @property bool $show_level
  * @property int|null $shown_title_id
  * @property-read EngagementProfile|null $engagementProfile
  */
-#[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'content_mode', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password', 'terms_accepted_at'])]
+#[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'content_mode', 'scale_country', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password', 'terms_accepted_at'])]
 #[Hidden(['password', 'remember_token', 'session_generation', 'email_canonical', 'signup_ip', 'signup_ip_hash', 'visit_ip', 'visit_ip_hash'])]
 class User extends Authenticatable implements FilamentUser, HasLocalePreference, MustVerifyEmail
 {

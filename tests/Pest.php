@@ -1195,13 +1195,25 @@ function seedFeedFilterGroups(): void
 }
 
 /**
+ * The cookies page as the repository ships it, without the row of one cookie: what a project stored before the
+ * migration that adds that row ran.
+ */
+function cookiesPageWithoutRow(string $cookie): string
+{
+    return implode("\n", array_filter(
+        explode("\n", (string) config('static-pages.defaults.cookies.en.content')),
+        fn (string $line): bool => ! str_starts_with($line, "| {$cookie} |"),
+    ));
+}
+
+/**
  * A rating question with $own options of its own, labelled "1" to "$own" and
  * ordered so: the line 0–$own a regional scale's options lie over
  * (docs/rating/configurable-voting.md, "Regional scales").
  */
 function ratingQuestionWithOwnOptions(int $own = 10): RatingGroup
 {
-    $group = RatingGroup::factory()->create(['min_options' => 2, 'max_options' => 15]);
+    $group = RatingGroup::factory()->create();
 
     foreach (range(1, $own) as $n) {
         RatingOption::factory()->for($group, 'group')->create(['key' => "own_{$n}", 'label' => (string) $n, 'sort_order' => $n * 10]);

@@ -97,6 +97,7 @@ final class AnonymizeUserAccountAction
                 'locale' => null,
                 'theme_preference' => null,
                 'content_mode' => null,
+                'scale_country' => null,
                 'notify_followed_author_posts' => false,
                 'rating_activity_visibility' => ProfileActivityVisibility::Private,
                 // A preference, gone with the account (docs/legal/data-inventory.md).

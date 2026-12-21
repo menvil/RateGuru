@@ -4,6 +4,7 @@ namespace App\Queries\Rating;
 
 use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Models\PostRatingTotal;
+use App\Models\RatingOption;
 use App\Models\RatingVote;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -39,6 +40,23 @@ final class RatingVoteCountsQuery implements RawSqlPersistenceBoundary
             ->get(['post_id', 'rating_group_id', 'rating_option_id', 'votes as aggregate']);
 
         return collect($rows->all())->groupBy(['post_id', 'rating_group_id']);
+    }
+
+    /**
+     * A question's stored answers over every post, by option: what its admin page reads its results from.
+     *
+     * @return array<int, int> option id => answers
+     */
+    public function overEveryPost(int $groupId): array
+    {
+        // By the question's options, as the totals are indexed by option, not by question.
+        return PostRatingTotal::query()
+            ->whereIn('rating_option_id', RatingOption::query()->select('id')->where('rating_group_id', $groupId))
+            ->selectRaw('rating_option_id, SUM(votes) as votes')
+            ->groupBy('rating_option_id')
+            ->pluck('votes', 'rating_option_id')
+            ->mapWithKeys(fn (mixed $votes, mixed $option): array => [(int) $option => (int) $votes])
+            ->all();
     }
 
     /**

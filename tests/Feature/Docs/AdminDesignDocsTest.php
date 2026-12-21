@@ -271,7 +271,7 @@ it('records the translation cutover as done, in one change, and the content scre
         ->and($positions)->toBe(collect($positions)->sort()->values()->all());
 });
 
-it('describes Rating groups on v2: the range kept by every action, saved from the top bar, a group never deleted', function () {
+it('describes Rating groups on v2: the two to fifteen kept by every action, saved from the top bar, a group never deleted', function () {
     $contract = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(base_path(ADMIN_DESIGN_DOCS.'/design-contract.md')));
     $plan = (string) preg_replace('/\s+/', ' ', (string) file_get_contents(base_path(ADMIN_DESIGN_DOCS.'/migration-plan.md')));
 
@@ -280,8 +280,8 @@ it('describes Rating groups on v2: the range kept by every action, saved from th
         ->toContain('Rating groups are drawn entirely in Admin v2 too: the list (`ManageRatingGroups`), a new group (`CreateRatingGroup`) and one group with its options (`EditRatingGroup`)')
         ->toContain('Delete, unavailable (“Groups are kept · deactivate instead”): a group is never deleted')
         ->toContain('**Save from the top bar (NAV-02):**')
-        ->toContain('the option actions keep every group\'s active options inside its range, active or not')
-        ->toContain('“Raise maximum to n and activate”')
+        ->toContain('every active group takes from 2 to 15 active options; a group sets no range of its own')
+        ->toContain('“can’t be activated” at 15, with nothing to confirm either')
         ->toContain('In production it is `x-admin.ui.range-slots`')
         ->toContain('| STS-01 Status badge · STS-02 Counters · STS-03 Progress bar · STS-04 Active range slots · STS-05 Locale chips | all |')
         ->toContain('| Rating group Delete |')

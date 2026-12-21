@@ -63,6 +63,8 @@ use App\Support\Observability\DomainLogger;
 use App\Support\Push\LinkPushSubscriptionsOnSignIn;
 use App\Support\Push\PushServiceHosts;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\SyncScaleCountryOnSignIn;
+use App\Support\Rating\ViewerRatingScales;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\OpenAiStudioPostWriter;
 use App\Support\StudioAi\OpenAiStudioSampleReader;
@@ -129,6 +131,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->scoped(SiteMedals::class);
         // The rating questions in use, read once a request however many cards draw them.
         $this->app->scoped(RatingConfigurationManager::class);
+        // One per request: the visitor's country is looked up once, however many questions are drawn.
+        $this->app->scoped(ViewerRatingScales::class);
         $this->app->scoped(ThemeManager::class);
         // Whether Analytics reads its own rows of the visits, decided once a request.
         $this->app->scoped(AnalyticsRollupGate::class);
@@ -216,6 +220,7 @@ class AppServiceProvider extends ServiceProvider
         // (docs/architecture/engagement.md, "Guests"), dated on the days of the place recorded above.
         Event::listen([Registered::class, Login::class], ClaimGuestEngagementFactsOnSignIn::class);
         Event::listen([Registered::class, Login::class], SyncContentModeOnSignIn::class);
+        Event::listen([Registered::class, Login::class], SyncScaleCountryOnSignIn::class);
         // A browser's push subscriptions follow who is signed in on it (docs/architecture/push.md).
         Event::listen([Registered::class, Login::class, Logout::class], LinkPushSubscriptionsOnSignIn::class);
         // A moment of a play becomes its visit's mark, conversion and

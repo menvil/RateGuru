@@ -12,10 +12,13 @@
     x-init="watchQuestion({{ \Illuminate\Support\Js::from((string) $groupKey) }})"
 >
     @if($group !== null && $drawn)
+        @php($buttons = $options ?? $group->options)
         <div data-testid="rating-voting-{{ $group->key }}-{{ $postId }}">
             <x-voting.rating-options
                 :group="$group"
-                :options="$group->options"
+                :options="$buttons"
+                :reading="$reading ?? []"
+                :scale="$scale ?? null"
                 :selected-option-id="$selectedOptionId"
                 :guest="! auth()->check()"
                 :waiting="$waiting"
@@ -23,7 +26,7 @@
                 :is-own-post="$ownPost"
                 :error="$error"
                 :distribution="$distribution"
-                :variant="$group->options->count() > 2 ? 'compact' : 'default'"
+                :variant="$buttons->count() > 2 ? 'compact' : 'default'"
                 test-id-prefix="rating-option-{{ $postId }}"
                 wiring="card"
             />

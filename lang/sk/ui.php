@@ -240,6 +240,10 @@ return [
         'language_description' => 'Vyber si preferovaný jazyk rozhrania.',
         'notifications' => 'Upozornenia',
         'notifications_description' => 'Spravuj nastavenia upozornení v aplikácii.',
+        'sizes' => 'Veľkosti a jednotky',
+        'sizes_description' => 'Odpovede o veľkostiach, vzdialenostiach a podobne sa zobrazujú tak, ako sa používajú vo zvolenej krajine.',
+        'sizes_automatic' => 'Automaticky (:country)',
+        'sizes_automatic_unknown' => 'Automaticky',
     ],
     'actions' => [
         'save' => 'Uložiť',
@@ -263,6 +267,12 @@ return [
         'up' => 'Hore',
         'down' => 'Dole',
         'option_unavailable' => 'Táto možnosť hodnotenia nie je pre túto skupinu dostupná.',
+        'sizes_in' => 'Veľkosti a jednotky: :country',
+        'sizes_unknown' => 'Veľkosti a jednotky',
+        'sizes_change' => 'Zmeniť',
+        'answer_reads_one' => 'Tvoja odpoveď ≈ :option',
+        'answer_reads_two' => 'Tvoja odpoveď ≈ :first alebo :second',
+        'answer_reads_range' => 'Tvoja odpoveď ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Hostia nemôžu hlasovať.',
             'guest_comment' => 'Hostia nemôžu hlasovať za komentáre.',

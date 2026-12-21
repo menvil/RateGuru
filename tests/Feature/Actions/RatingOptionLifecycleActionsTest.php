@@ -43,7 +43,7 @@ it('does not delete an option an author chose as the answer to their post, thoug
 
 it('allows archiving a voted rating option when the minimum remains satisfied', function () {
     $admin = User::factory()->admin()->create();
-    $group = RatingGroup::factory()->create(['min_options' => 2]);
+    $group = RatingGroup::factory()->create();
     $option = RatingOption::factory()->for($group, 'group')->create(['is_active' => true]);
     RatingOption::factory()->count(2)->for($group, 'group')->create(['is_active' => true]);
 
@@ -60,7 +60,7 @@ it('allows archiving a voted rating option when the minimum remains satisfied', 
 
 it('allows deleting an unvoted rating option when the minimum remains satisfied', function () {
     $admin = User::factory()->admin()->create();
-    $group = RatingGroup::factory()->create(['min_options' => 2]);
+    $group = RatingGroup::factory()->create();
     $option = RatingOption::factory()->for($group, 'group')->create(['is_active' => true]);
     RatingOption::factory()->count(2)->for($group, 'group')->create(['is_active' => true]);
 
@@ -71,7 +71,7 @@ it('allows deleting an unvoted rating option when the minimum remains satisfied'
 
 it('does not allow archiving below the group minimum', function () {
     $admin = User::factory()->admin()->create();
-    $group = RatingGroup::factory()->create(['min_options' => 2]);
+    $group = RatingGroup::factory()->create();
     $option = RatingOption::factory()->for($group, 'group')->create(['is_active' => true]);
     RatingOption::factory()->for($group, 'group')->create(['is_active' => true]);
 
@@ -80,17 +80,17 @@ it('does not allow archiving below the group minimum', function () {
 
 it('does not allow deleting an active option below the group minimum', function () {
     $admin = User::factory()->admin()->create();
-    $group = RatingGroup::factory()->create(['min_options' => 2]);
+    $group = RatingGroup::factory()->create();
     $option = RatingOption::factory()->for($group, 'group')->create(['is_active' => true]);
     RatingOption::factory()->for($group, 'group')->create(['is_active' => true]);
 
     app(DeleteRatingOptionAction::class)->handle($admin, $option);
 })->throws(InvalidRatingGroupConfigurationException::class);
 
-it('enforces the group maximum inside the create rating option action', function () {
+it('enforces the most active options a group takes inside the create rating option action', function () {
     $admin = User::factory()->admin()->create();
-    $group = RatingGroup::factory()->create(['max_options' => 2]);
-    RatingOption::factory()->count(2)->for($group, 'group')->create(['is_active' => true]);
+    $group = RatingGroup::factory()->create();
+    RatingOption::factory()->count(RatingGroup::MOST_OPTIONS)->for($group, 'group')->create(['is_active' => true]);
 
     app(CreateRatingOptionAction::class)->handle($admin, $group, [
         'key' => 'too_many',
@@ -102,7 +102,7 @@ it('enforces the group maximum inside the create rating option action', function
 
 it('enforces the group minimum inside the update rating option action', function () {
     $admin = User::factory()->admin()->create();
-    $group = RatingGroup::factory()->create(['min_options' => 2]);
+    $group = RatingGroup::factory()->create();
     $option = RatingOption::factory()->for($group, 'group')->create(['is_active' => true]);
     RatingOption::factory()->for($group, 'group')->create(['is_active' => true]);
 

@@ -240,6 +240,10 @@ return [
         'language_description' => 'ইন্টারফেসের জন্য আপনার পছন্দের ভাষা বেছে নিন।',
         'notifications' => 'নোটিফিকেশন',
         'notifications_description' => 'অ্যাপের ভেতরের নোটিফিকেশন সেটিংস পরিচালনা করুন।',
+        'sizes' => 'মাপ ও একক',
+        'sizes_description' => 'মাপ, দূরত্ব ও এমন বিষয়ের উত্তর আপনার বেছে নেওয়া দেশে যেভাবে চলে সেভাবেই দেখানো হয়।',
+        'sizes_automatic' => 'স্বয়ংক্রিয়ভাবে (:country)',
+        'sizes_automatic_unknown' => 'স্বয়ংক্রিয়ভাবে',
     ],
     'actions' => [
         'save' => 'সংরক্ষণ করুন',
@@ -263,6 +267,12 @@ return [
         'up' => 'আপভোট',
         'down' => 'ডাউনভোট',
         'option_unavailable' => 'এই গ্রুপের জন্য এই রেটিং বিকল্পটি উপলব্ধ নয়।',
+        'sizes_in' => 'মাপ ও একক: :country',
+        'sizes_unknown' => 'মাপ ও একক',
+        'sizes_change' => 'পরিবর্তন',
+        'answer_reads_one' => 'আপনার উত্তর ≈ :option',
+        'answer_reads_two' => 'আপনার উত্তর ≈ :first বা :second',
+        'answer_reads_range' => 'আপনার উত্তর ≈ :first–:last',
         'errors' => [
             'guest_post' => 'অতিথিরা ভোট দিতে পারবেন না।',
             'guest_comment' => 'অতিথিরা মন্তব্যে ভোট দিতে পারবেন না।',
