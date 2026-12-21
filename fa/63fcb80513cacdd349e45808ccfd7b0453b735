@@ -1,0 +1,21 @@
+tests/Pest.php
+  s_b888557d4d545d::t_9be5b46bbcc911 9468-9470,9478-9479,9522
+  s_b888557d4d545d::t_18cf0b18d155c9 9499-9502,9517,9531,9533-9535,9541
+  s_b888557d4d545d::t_9f9532d9c9c04b 9543-9548
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "fa63fcb80513cacdd349e45808ccfd7b0453b735",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
