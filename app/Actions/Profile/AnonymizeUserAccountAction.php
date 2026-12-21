@@ -3,12 +3,14 @@
 namespace App\Actions\Profile;
 
 use App\Actions\Analytics\MarkAnalyticsPeriodHourAction;
+use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Actions\Languages\MarkAuthorPostsLanguageStaleAction;
 use App\Enums\ProfileActivityVisibility;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\AccountAttribution;
 use App\Models\AccountBrowser;
+use App\Models\AppOpen;
 use App\Models\Follow;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -16,6 +18,7 @@ use App\Models\GameEmailCapture;
 use App\Models\PasswordResetToken;
 use App\Models\PersonaProfile;
 use App\Models\PostSave;
+use App\Models\PushSubscription;
 use App\Models\Session;
 use App\Models\SocialAccount;
 use App\Models\User;
@@ -94,8 +97,11 @@ final class AnonymizeUserAccountAction
                 'locale' => null,
                 'theme_preference' => null,
                 'content_mode' => null,
+                'scale_country' => null,
                 'notify_followed_author_posts' => false,
                 'rating_activity_visibility' => ProfileActivityVisibility::Private,
+                // A preference, gone with the account (docs/legal/data-inventory.md).
+                'show_level' => true,
                 // A deleted former admin/moderator must not remain a
                 // privileged tombstone; Deleted also fails closed on every
                 // lifecycle capability, including panel eligibility.
@@ -116,6 +122,7 @@ final class AnonymizeUserAccountAction
                 'visit_ip_hash' => null,
                 'visit_country' => null,
                 'visit_city' => null,
+                'timezone' => null,
             ])->save();
 
             // Private/social account state. Community contribution (posts,
@@ -156,6 +163,12 @@ final class AnonymizeUserAccountAction
             AccountAttribution::query()->where('user_id', $locked->id)->update(['visitor_hash' => null]);
             // Votes still waiting for the account never counted, and name the browser they were cast in.
             WaitingVote::query()->where('user_id', $locked->id)->delete();
+            // Its devices' permissions to be sent pushes, and the pushes they were sent, go with it.
+            PushSubscription::query()->where('user_id', $locked->id)->delete();
+            // What the account gathered for Engagement — its facts, and so its XP and medals — is about the
+            // person, and goes with them.
+            app(ForgetAccountEngagementAction::class)->handle((int) $locked->id);
+            AppOpen::query()->where('owner_key', 'u:'.$locked->id)->delete();
 
             // What Content Studio kept about a Persona — its character, how it
             // speaks, what it never writes about — is internal to the account

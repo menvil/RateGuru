@@ -11,13 +11,18 @@ use App\Queries\Posts\AuthorProcessingVideosQuery;
 use App\Queries\SavedPosts\SavedPostsQuery;
 use App\Queries\UserPublicPostsQuery;
 use App\Queries\UserRatingActivityQuery;
+use App\Support\Engagement\EngagementOnSite;
+use App\Support\Engagement\SiteMedals;
 use App\Support\Feed\PostCardViewerState;
 use App\Support\Profile\ProfileStats;
 use App\Support\Profile\ProfileStatsData;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\RatingVotingStateLoader;
+use App\Support\Seo\Indexing;
+use App\Support\Seo\PageMeta;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\View\AppLayoutData;
+use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -28,8 +33,12 @@ use Livewire\WithPagination;
 
 /**
  * @property-read bool $isOwner
+ * @property-read bool $offersMedalsTab
+ * @property-read list<array{name: string, earned: int, total: int, medals: list<array<string, mixed>>}> $medalShowcase
  * @property-read LengthAwarePaginator<int, Post> $posts
  * @property-read LengthAwarePaginator<int, Post>|null $savedPosts
+ * @property-read ProfileStatsData $stats
+ * @property-read string $displayName
  */
 final class ProfilePage extends Component
 {
@@ -62,7 +71,29 @@ final class ProfilePage extends Component
             $tabs[] = 'saved';
         }
 
+        if ($this->getOffersMedalsTabProperty()) {
+            $tabs[] = 'medals';
+        }
+
         return $tabs;
+    }
+
+    /** Whether the medals tab is offered: a member's profile, while Engagement is on the site. */
+    public function getOffersMedalsTabProperty(): bool
+    {
+        return app(EngagementOnSite::class)->isForMember($this->profileUser);
+    }
+
+    /**
+     * The member's showcase, collection by collection (SiteMedals::showcase()), on the medals tab.
+     *
+     * @return list<array{name: string, earned: int, total: int, medals: list<array<string, mixed>>}>
+     */
+    public function getMedalShowcaseProperty(): array
+    {
+        $viewer = auth()->user();
+
+        return $this->tab === 'medals' ? app(SiteMedals::class)->showcase($this->profileUser, $viewer instanceof User ? $viewer : null) : [];
     }
 
     /** Whether the saved posts tab is offered: to the owner, while the feature is on. */
@@ -73,7 +104,14 @@ final class ProfilePage extends Component
 
     public function getStatsProperty(): ProfileStatsData
     {
-        return app(ProfileStats::class)->forUser($this->profileUser, auth()->user());
+        // The open tab's list already counted its posts (UserPublicPostsQuery, SavedPostsQuery: the same posts the
+        // stats count), so its total is the stat, not a second count.
+        return app(ProfileStats::class)->forUser(
+            $this->profileUser,
+            auth()->user(),
+            publicPostsCount: $this->tab === 'posts' ? $this->posts->total() : null,
+            savedPostsCount: $this->tab === 'saved' ? $this->savedPosts?->total() : null,
+        );
     }
 
     /** @return LengthAwarePaginator<int, Post> */
@@ -116,7 +154,8 @@ final class ProfilePage extends Component
             return null;
         }
 
-        return $this->pageThatExists(fn () => app(SavedPostsQuery::class)->forUser($this->profileUser));
+        // Its pages' links keep the tab, as the address does.
+        return $this->pageThatExists(fn () => app(SavedPostsQuery::class)->forUser($this->profileUser))->appends(['tab' => 'saved']);
     }
 
     public function getDisplayNameProperty(): string
@@ -180,12 +219,26 @@ final class ProfilePage extends Component
         };
         $ratingGroups = $ratingConfiguration->activeGroups();
 
+        // A profile below the bar — new, empty, or of an account that isn't active — stays out of search results.
+        if (! Indexing::profileIsIndexable($this->profileUser, $this->stats->publicPostsCount, CarbonImmutable::now())) {
+            Indexing::leaveOut(request());
+        }
+
         return view('livewire.profile.profile-page', [
             'ratingGroups' => $ratingGroups,
             'viewerStates' => $viewerState->forPosts($cards, auth()->user()),
             // Every card's ratings read at once, as the feed and Saved posts do.
             'ratingVotingStates' => $ratingVotingStateLoader->forPosts($cards, auth()->user(), $ratingGroups),
         ])
-            ->layout('layouts.app', app(AppLayoutData::class)->toArray());
+            ->layout('layouts.app', [
+                ...app(AppLayoutData::class)->toArray(),
+                // The member's own words, or what the page is (PageMeta).
+                'metaDescription' => PageMeta::description($this->profileUser->bio) ?? __('seo.profile.description', [
+                    'name' => $this->displayName,
+                    'username' => $this->profileUser->username,
+                    'site' => app(ProjectSettingsManager::class)->current()->siteName(),
+                ]),
+            ])
+            ->title(__('seo.profile.title', ['name' => $this->displayName, 'username' => $this->profileUser->username]));
     }
 }

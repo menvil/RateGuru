@@ -237,6 +237,17 @@ it('leaves an outgoing URL with no query string alone', function () {
     expect($record->url)->toBe('https://example.invalid/page');
 });
 
+it('keeps a push sent to a push service by its host alone: the path and query are the token that reaches a device', function () {
+    $fcm = new OutgoingRequest('POST', 'https://fcm.googleapis.com/fcm/send/DEVICE-TOKEN', 1, 0, 0, 201);
+    $wns = new OutgoingRequest('POST', 'https://wns2-par02p.notify.windows.com/w/?token=DEVICE-TOKEN', 1, 0, 0, 201);
+
+    nightwatchPrivacy()->redactOutgoingRequest($fcm);
+    nightwatchPrivacy()->redactOutgoingRequest($wns);
+
+    expect($fcm->url)->toBe('https://fcm.googleapis.com/[Filtered]')
+        ->and($wns->url)->toBe('https://wns2-par02p.notify.windows.com/[Filtered]');
+});
+
 // --- cache -----------------------------------------------------------------
 
 it('rejects the login throttle cache key, which is a plaintext email and IP', function () {

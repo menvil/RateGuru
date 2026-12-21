@@ -3,6 +3,7 @@
 namespace App\Actions\Users;
 
 use App\Models\User;
+use App\Support\Engagement\SiteFacts;
 use Carbon\CarbonImmutable;
 
 /**
@@ -21,7 +22,10 @@ final class TouchMemberVisitAction
     /** A member away for longer than this is on a new visit when they come back. */
     public const VISIT_GAP_MINUTES = 60;
 
-    public function __construct(private readonly RecordMemberPlaceAction $places) {}
+    public function __construct(
+        private readonly RecordMemberPlaceAction $places,
+        private readonly SiteFacts $facts,
+    ) {}
 
     public function handle(User $user, CarbonImmutable $now, ?string $ip = null): void
     {
@@ -36,6 +40,11 @@ final class TouchMemberVisitAction
             if ($started > 0) {
                 $this->remember($user, $seen, $now);
                 $this->places->visitStarted($user, $ip, $now);
+
+                // Back after days away, for Engagement: the gap since the previous visit ended.
+                if ($seen !== null) {
+                    $this->facts->cameBack($user, $seen, $now);
+                }
 
                 return;
             }

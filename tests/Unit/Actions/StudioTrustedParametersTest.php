@@ -323,9 +323,10 @@ it('lets nothing but the executor give a vote action a date', function (string $
 
     expect(array_values(array_unique($voters)))->toBe([STUDIO_EXECUTOR, ...$public]);
 })->with([
-    'a vote on a post' => ['VotePostAction', 'Actions/Votes/VotePostAction.php', ['Livewire/Posts/PostVoting.php']],
+    // Cast for the cards' voting and the post page's alike, through the trait they share.
+    'a vote on a post' => ['VotePostAction', 'Actions/Votes/VotePostAction.php', ['Livewire/Concerns/CastsPostVotes.php']],
     'a vote on a comment' => ['VoteCommentAction', 'Actions/Votes/VoteCommentAction.php', ['Services/Comments/CommentVotingService.php']],
-    'a rating answer' => ['VoteRatingOptionAction', 'Actions/Rating/VoteRatingOptionAction.php', ['Livewire/Voting/RatingVoting.php']],
+    'a rating answer' => ['VoteRatingOptionAction', 'Actions/Rating/VoteRatingOptionAction.php', ['Livewire/Concerns/AnswersRatingQuestions.php']],
 ]);
 
 it('keeps every trusted name out of the screens a request reaches', function () {

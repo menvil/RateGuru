@@ -2,7 +2,6 @@
 
 namespace App\Filament\Resources\RatingGroups\Pages;
 
-use App\Actions\Rating\ActivateRatingOptionRaisingMaximumAction;
 use App\Actions\Rating\ArchiveRatingOptionAction;
 use App\Actions\Rating\CreateRatingOptionAction;
 use App\Actions\Rating\DeleteRatingOptionAction;
@@ -28,16 +27,17 @@ use Livewire\Attributes\On;
 
 /**
  * One rating group, in Admin v2: its settings, saved from the top bar; the
- * check of its active options against the range the draft sets (STS-04);
- * its translations; and its options, each edited in a drawer and activated,
- * deactivated, archived, unarchived or deleted from its row menu.
+ * check of its active options against what a group takes, from
+ * RatingGroup::FEWEST_OPTIONS to MOST_OPTIONS (STS-04); its translations;
+ * its options, each edited in a drawer and activated, deactivated, archived,
+ * unarchived or deleted from its row menu; and its regional scales
+ * (RatingScalesEditor).
  *
  * The options are saved as they change, each through its action under the
- * group's lock, which keeps the active options inside the range as saved:
- * an option that would leave it is explained, with the way out — and for
- * one more than the maximum allows, raising the maximum and activating it in
- * one step. An option with votes is archived, never deleted, so past results
- * stay as they were.
+ * group's lock, which keeps an active group's active options within those
+ * bounds: an option that would leave them is explained, with the way out.
+ * An option with votes is archived, never deleted, so past results stay as
+ * they were.
  *
  * @phpstan-type OptionRow array{id: int, label: string, description: string, key: string, active: bool, archived: ?string, sort: int, votes: int}
  */
@@ -147,10 +147,21 @@ final class EditRatingGroup extends Page
         $this->toast("{$this->group()->label} saved");
     }
 
+    /** A regional scale was added, changed or removed: the options' lock and the votes are read again. */
+    #[On('rating-scales-changed')]
+    public function scalesChanged(): void
+    {
+        $this->loaded = null;
+    }
+
     // The option drawer ----------------------------------------------------------
 
     public function createOption(): void
     {
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
+
         $group = $this->group();
         $this->closeConfirmation();
         $this->closeOptionDrawer();
@@ -263,6 +274,21 @@ final class EditRatingGroup extends Page
             'is_active' => $this->draftOptionActive,
         ];
 
+        // While the question has a regional scale its own options are the line the scale lies over: only their
+        // words change.
+        if ($group->hasScales() && ($option === null || $data['sort_order'] !== $option->sort_order || $data['is_active'] !== $option->is_active)) {
+            $this->loaded = null;
+            $this->addError('draftOptionActive', $this->scaledMessage());
+
+            // The drawer shows Sort and Active locked from here on: as they are, so a rename can still be saved.
+            if ($option !== null) {
+                $this->draftOptionSort = $option->sort_order;
+                $this->draftOptionActive = $option->is_active;
+            }
+
+            return;
+        }
+
         try {
             if ($option === null) {
                 $created = app(CreateRatingOptionAction::class)->handle($this->actor(), $group, [...$data, 'key' => $this->draftOptionKey]);
@@ -283,7 +309,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
-        $this->loaded = null;
+        $this->optionsChanged();
         $this->closeOptionDrawer();
     }
 
@@ -303,37 +329,14 @@ final class EditRatingGroup extends Page
         $this->setOptionActive($id, false, $undo === true);
     }
 
-    /** Activates an option of a full group, raising the maximum by the one it needs. */
-    public function raiseMaximumAndActivate(mixed $id = null): void
-    {
-        $this->closeConfirmation();
-        $option = $this->findOption($id);
-
-        if ($option === null) {
-            $this->refuseMissing();
-
-            return;
-        }
-
-        try {
-            $maximum = app(ActivateRatingOptionRaisingMaximumAction::class)->handle($this->actor(), $option);
-        } catch (InvalidRatingGroupConfigurationException $exception) {
-            $this->toast($exception->getMessage(), 'error');
-
-            return;
-        }
-
-        // The saved maximum moved; the draft follows it.
-        $this->saved['max'] = $maximum;
-        $this->draftMax = $maximum;
-        $this->loaded = null;
-        $this->toast("Maximum raised to {$maximum} · {$option->label} activated");
-    }
-
     /** Asks before archiving; says so when the group cannot spare the option. */
     public function askToArchive(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -354,6 +357,10 @@ final class EditRatingGroup extends Page
     public function archiveOption(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -370,7 +377,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
-        $this->loaded = null;
+        $this->optionsChanged();
         $this->toast("{$option->label} archived");
     }
 
@@ -378,6 +385,10 @@ final class EditRatingGroup extends Page
     public function unarchiveOption(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -401,6 +412,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
+        $this->optionsChanged();
         $this->toast("{$option->label} unarchived · inactive");
     }
 
@@ -408,6 +420,10 @@ final class EditRatingGroup extends Page
     public function askToDeleteOption(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -426,6 +442,10 @@ final class EditRatingGroup extends Page
     public function deleteOption(mixed $id = null): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -446,7 +466,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
-        $this->loaded = null;
+        $this->optionsChanged();
 
         if ($this->optionEditing === $option->id) {
             $this->closeOptionDrawer();
@@ -469,8 +489,8 @@ final class EditRatingGroup extends Page
         $group = $this->group();
         $active = $this->activeCount();
 
-        // A limit's explanation another administrator has made untrue — the
-        // maximum raised, the minimum lowered — is not drawn again.
+        // A limit's explanation another administrator has made untrue — an
+        // option switched meanwhile — is not drawn again.
         if (($this->confirming === 'above-max' && $group->hasRoomForActiveOption($active))
             || ($this->confirming === 'below-min' && $group->canSpareActiveOption($active))) {
             $this->closeConfirmation();
@@ -489,6 +509,7 @@ final class EditRatingGroup extends Page
             'descriptionLimit' => self::descriptionLimit(),
             'position' => $this->position($group),
             'votes' => $group->votes()->count(),
+            'scaled' => $group->hasScales(),
             'options' => $options,
             'counts' => [
                 'inactive' => count(array_filter($options, fn (array $row): bool => ! $row['active'] && $row['archived'] === null)),
@@ -512,8 +533,8 @@ final class EditRatingGroup extends Page
 
         return match (true) {
             $option?->archived_at !== null => 'Archived options stay inactive. Unarchive it from the options table first.',
-            ($option === null || ! $option->is_active) && ! $group->hasRoomForActiveOption($active) => "{$group->label} already has {$active} of {$group->max_options} active options. This option stays inactive until another is deactivated or the maximum is raised.",
-            $option !== null && $option->is_active && ! $group->canSpareActiveOption($active) => "{$group->label} needs at least {$group->min_options} active options, so this one can’t be turned off right now.",
+            ($option === null || ! $option->is_active) && ! $group->hasRoomForActiveOption($active) => "{$group->label} already has {$active} active options, the most a group takes. This option stays inactive until another is deactivated.",
+            $option !== null && $option->is_active && ! $group->canSpareActiveOption($active) => "{$group->label} needs at least ".RatingGroup::FEWEST_OPTIONS.' active options, so this one can’t be turned off right now.',
             default => null,
         };
     }
@@ -521,6 +542,10 @@ final class EditRatingGroup extends Page
     private function setOptionActive(mixed $id, bool $active, bool $undo): void
     {
         $this->closeConfirmation();
+
+        if ($this->refuseWhileScaled()) {
+            return;
+        }
         $option = $this->findOption($id);
 
         if ($option === null) {
@@ -555,7 +580,7 @@ final class EditRatingGroup extends Page
             return;
         }
 
-        $this->loaded = null;
+        $this->optionsChanged();
 
         if ($undo) {
             $this->toast("{$option->label} is ".($active ? 'active' : 'inactive').' again');
@@ -599,14 +624,38 @@ final class EditRatingGroup extends Page
     {
         $group = $this->group();
 
-        return "{$group->label} already has {$this->activeCount()} of {$group->max_options} active options. Deactivate another first, or raise the maximum.";
+        return "{$group->label} already has {$this->activeCount()} active options, the most a group takes. Deactivate another first.";
     }
 
     private function minimumMessage(): string
     {
         $group = $this->group();
 
-        return "{$group->label} needs at least {$group->min_options} active options, so this one can’t be turned off right now.";
+        return "{$group->label} needs at least ".RatingGroup::FEWEST_OPTIONS.' active options, so this one can’t be turned off right now.';
+    }
+
+    /** An option was saved, switched, archived, unarchived or deleted: the page and its scales read them again. */
+    private function optionsChanged(): void
+    {
+        $this->loaded = null;
+        $this->dispatch('rating-options-changed');
+    }
+
+    /** Says why an option of a question with regional scales cannot be added, removed, switched or moved. */
+    private function refuseWhileScaled(): bool
+    {
+        if (! $this->group()->hasScales()) {
+            return false;
+        }
+
+        $this->toast($this->scaledMessage(), 'info');
+
+        return true;
+    }
+
+    private function scaledMessage(): string
+    {
+        return "{$this->group()->label} has regional scales lying over its options: they can be renamed, but not added, removed, switched or reordered.";
     }
 
     private function refuseMissing(): void

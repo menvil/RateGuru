@@ -7,6 +7,8 @@ use App\Exceptions\Reports\CannotResolveReportException;
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\Report;
 use App\Models\User;
+use App\Support\Engagement\SiteFacts;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -53,5 +55,8 @@ final class ResolveReportAction
         }
 
         $report->refresh();
+
+        // Upheld: the member who sent it was right.
+        app(SiteFacts::class)->reportUpheld($report, CarbonImmutable::now());
     }
 }

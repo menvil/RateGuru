@@ -27,9 +27,11 @@ use App\Services\Media\Exceptions\ImageIngestException;
 use App\Services\Media\Exceptions\VideoIngestException;
 use App\Services\Media\Exceptions\VideoTooLargeException;
 use App\Services\Media\Exceptions\VideoTooLongException;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\ViewerRatingScales;
 use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
@@ -115,17 +117,30 @@ final class UploadPostForm extends Component
 
     public string $tagSearch = '';
 
+    /**
+     * Whether the form is drawn. The header's copy, in every member's page,
+     * starts shut (`:opened="false"`): until it is first opened
+     * (upload-modal-opened) it draws only a placeholder and asks the database
+     * nothing — not its categories, not every tag with its count of posts
+     * (docs/architecture/performance.md, "The upload form and the bell on
+     * demand").
+     */
+    public bool $opened = true;
+
     public function mount(): void
     {
         abort_unless(auth()->check(), 403);
         $this->refuseWhileUploadsArePaused();
 
-        $this->loadTags();
+        if ($this->opened) {
+            $this->loadTags();
+        }
     }
 
     #[On('upload-modal-opened')]
     public function resetUploadForm(): void
     {
+        $this->opened = true;
         $this->reset(['title', 'description', 'sourceUrl', 'image', 'video', 'importedImageUrl', 'tagIds', 'tagSearch', 'submitError', 'categoryId', 'knowsCorrectAnswer', 'authorAnswers', 'linkPreview', 'previewedLink', 'previewedResolution', 'linkedPicture']);
         $this->loadTags();
         $this->activeTab = 'upload';
@@ -358,7 +373,9 @@ final class UploadPostForm extends Component
                 $author = auth()->user();
 
                 if ($author instanceof User) {
-                    app(RecordUserActivityAction::class)->quietly($author, UserActivity::Posted, (int) $post->id, app(GameVisitorResolver::class)->browserHash(), CarbonImmutable::now());
+                    $now = CarbonImmutable::now();
+                    app(RecordUserActivityAction::class)->quietly($author, UserActivity::Posted, (int) $post->id, app(GameVisitorResolver::class)->browserHash(), $now);
+                    app(SiteFacts::class)->posted($author, $post, $now);
                 }
 
                 $this->dispatch('post-uploaded', postId: $post->id);
@@ -592,12 +609,16 @@ final class UploadPostForm extends Component
      */
     private function authorAnswerChoices(Collection $ratingGroups): array
     {
+        // The author answers in the scale they see, as any visitor votes in it (docs/rating/configurable-voting.md,
+        // "Regional scales").
+        $scales = app(ViewerRatingScales::class);
+
         return [
             '',
-            ...array_map(
-                fn (int $optionId): string => (string) $optionId,
-                app(RatingConfigurationManager::class)->allActiveOptionIds($ratingGroups),
-            ),
+            ...$ratingGroups->flatMap(fn (RatingGroup $group) => $scales->buttonsOf($group, auth()->user())->modelKeys())
+                ->map(fn (mixed $optionId): string => (string) $optionId)
+                ->values()
+                ->all(),
         ];
     }
 
@@ -630,9 +651,14 @@ final class UploadPostForm extends Component
 
     public function render(ActiveCategoriesQuery $activeCategories): View
     {
+        if (! $this->opened) {
+            return view('livewire.feed.upload-post-form', ['opened' => false]);
+        }
+
         $ratingGroups = app(RatingConfigurationManager::class)->activeGroups();
 
         return view('livewire.feed.upload-post-form', [
+            'opened' => true,
             'needsConfirmation' => auth()->user()?->needsAddressConfirmation() ?? false,
             'ratingGroups' => $ratingGroups,
             'categories' => $activeCategories->get(),

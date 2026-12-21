@@ -3,7 +3,15 @@
 namespace App\Support\Translations;
 
 use App\Enums\GameStatus;
+use App\Enums\PushKind;
 use App\Models\Category;
+use App\Models\EngagementBoard;
+use App\Models\EngagementChallenge;
+use App\Models\EngagementCollection;
+use App\Models\EngagementLadderStep;
+use App\Models\EngagementMedal;
+use App\Models\EngagementQuest;
+use App\Models\EngagementTitle;
 use App\Models\Game;
 use App\Models\GameContentSet;
 use App\Models\GameFlow;
@@ -12,9 +20,11 @@ use App\Models\GameResultProfile;
 use App\Models\GameRound;
 use App\Models\GameRoundOption;
 use App\Models\ProjectSettings;
+use App\Models\PushMessage;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Tag;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use Closure;
@@ -133,6 +143,35 @@ final class ProjectTranslationCatalog
             'locked_prompt' => [160, false],
             'locked_more' => [60, false],
         ],
+        'push_messages' => [
+            'title' => [60, false],
+            'body' => [160, true],
+        ],
+        'engagement_medals' => [
+            'name' => [40, false],
+            'description' => [160, true],
+        ],
+        'engagement_levels' => [
+            'name' => [40, false],
+        ],
+        'engagement_collections' => [
+            'name' => [40, false],
+        ],
+        'engagement_quests' => [
+            'name' => [60, false],
+        ],
+        'engagement_challenges' => [
+            'name' => [80, false],
+            'description' => [300, true],
+            'prize' => [120, false],
+            'rules' => [2000, true],
+        ],
+        'engagement_boards' => [
+            'name' => [60, false],
+        ],
+        'engagement_titles' => [
+            'name' => [24, false],
+        ],
     ];
 
     /** Where a visitor meets each project setting, for whoever translates it. */
@@ -156,8 +195,10 @@ final class ProjectTranslationCatalog
      * per section: the settings row once, then one query for categories, one
      * for rating groups, one for options with their groups, one for tags, and
      * one for each kind of game content with the set or flow and the game it
-     * belongs to. A game's content is in the order its editor shows it: game by
-     * game, set by set, round by round.
+     * belongs to, one for the pushes' texts and one for the medals. A game's
+     * content is in the order its editor shows it: game by game, set by set,
+     * round by round; the pushes' in the order of their priority; the medals as
+     * they were made.
      *
      * @return list<ProjectTranslationUnit>
      */
@@ -184,6 +225,16 @@ final class ProjectTranslationCatalog
             ...$this->gameFlowSteps()->get()
                 ->sortBy(fn (GameFlowStep $step): array => [(int) $step->flow->game_id, (int) $step->flow->position, (int) $step->flow_id, (int) $step->position, (int) $step->id])
                 ->flatMap(fn (GameFlowStep $step): array => $this->gameFlowStepUnits($step))->all(),
+            ...$this->pushMessages()->get()
+                ->sortBy(fn (PushMessage $message): int => (int) array_search($message->kind, PushKind::messages(), true))
+                ->flatMap(fn (PushMessage $message): array => $this->pushMessageUnits($message))->all(),
+            ...$this->medals()->orderBy('id')->get()->flatMap(fn (EngagementMedal $medal): array => $this->medalUnits($medal))->all(),
+            ...$this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->all(),
+            ...$this->collections()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementCollection $collection): array => $this->collectionUnits($collection))->all(),
+            ...$this->quests()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementQuest $quest): array => $this->questUnits($quest))->all(),
+            ...$this->challenges()->orderBy('id')->get()->flatMap(fn (EngagementChallenge $challenge): array => $this->challengeUnits($challenge))->all(),
+            ...$this->boards()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementBoard $board): array => $this->boardUnits($board))->all(),
+            ...$this->titles()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementTitle $title): array => $this->titleUnits($title))->all(),
         ];
     }
 
@@ -343,6 +394,12 @@ final class ProjectTranslationCatalog
             $row->setAttribute($column, $this->withText($row->getAttribute($column), $locale, $text));
         }
 
+        // A push's language the project has written — saved or removed — is the project's: the deploy's backfill never
+        // lends it again (docs/architecture/push.md, "Texts").
+        if ($row instanceof PushMessage) {
+            $row->setAttribute('lent_locales', array_values(array_unique([...($row->lent_locales ?? []), "{$address['field']}:{$locale}"])));
+        }
+
         $row->save();
 
         return $unit->withTranslation($locale, $text);
@@ -395,6 +452,43 @@ final class ProjectTranslationCatalog
             return array_values(array_filter($this->settingsUnits(ProjectSettings::query()->find(1)), fn (ProjectTranslationUnit $unit): bool => $unit->section === $section));
         }
 
+        // The collections in their order, as units() lists them.
+        if ($section === ProjectContentSection::EngagementCollections) {
+            return $this->collections()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementCollection $collection): array => $this->collectionUnits($collection))->values()->all();
+        }
+
+        // The titles in their order, as units() lists them.
+        if ($section === ProjectContentSection::EngagementTitles) {
+            return $this->titles()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementTitle $title): array => $this->titleUnits($title))->values()->all();
+        }
+
+        // The leaderboards in their order, as units() lists them.
+        if ($section === ProjectContentSection::EngagementBoards) {
+            return $this->boards()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementBoard $board): array => $this->boardUnits($board))->values()->all();
+        }
+
+        // The challenges in their order, as units() lists them.
+        if ($section === ProjectContentSection::EngagementChallenges) {
+            return $this->challenges()->orderBy('id')->get()->flatMap(fn (EngagementChallenge $challenge): array => $this->challengeUnits($challenge))->values()->all();
+        }
+
+        // The quests in their order, as units() lists them.
+        if ($section === ProjectContentSection::EngagementQuests) {
+            return $this->quests()->orderBy('position')->orderBy('id')->get()->flatMap(fn (EngagementQuest $quest): array => $this->questUnits($quest))->values()->all();
+        }
+
+        // The site's levels in their order, as units() lists them.
+        if ($section === ProjectContentSection::EngagementLevels) {
+            return $this->levels()->orderBy('position')->get()->flatMap(fn (EngagementLadderStep $step): array => $this->levelUnits($step))->values()->all();
+        }
+
+        // The pushes' texts in the order of their priority, as units() lists them.
+        if ($section === ProjectContentSection::PushMessages) {
+            return $this->pushMessages()->get()
+                ->sortBy(fn (PushMessage $message): int => (int) array_search($message->kind, PushKind::messages(), true))
+                ->flatMap(fn (PushMessage $message): array => $this->pushMessageUnits($message))->values()->all();
+        }
+
         return $this->records($section)->orderBy('id')->get()->flatMap(fn (Model $row): array => $this->rowUnits($section, $row))->values()->all();
     }
 
@@ -429,6 +523,14 @@ final class ProjectTranslationCatalog
             $row instanceof GameRoundOption => $this->gameRoundOptionUnits($row),
             $row instanceof GameResultProfile => $this->gameResultProfileUnits($row),
             $row instanceof GameFlowStep => $this->gameFlowStepUnits($row),
+            $row instanceof PushMessage => $this->pushMessageUnits($row),
+            $row instanceof EngagementMedal => $this->medalUnits($row),
+            $row instanceof EngagementLadderStep => $this->levelUnits($row),
+            $row instanceof EngagementCollection => $this->collectionUnits($row),
+            $row instanceof EngagementQuest => $this->questUnits($row),
+            $row instanceof EngagementChallenge => $this->challengeUnits($row),
+            $row instanceof EngagementBoard => $this->boardUnits($row),
+            $row instanceof EngagementTitle => $this->titleUnits($row),
             default => [],
         };
     }
@@ -436,7 +538,7 @@ final class ProjectTranslationCatalog
     /**
      * The records of a model section that the catalog lists.
      *
-     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>
+     * @return Builder<Category>|Builder<RatingGroup>|Builder<RatingOption>|Builder<Tag>|Builder<Game>|Builder<GameRound>|Builder<GameRoundOption>|Builder<GameResultProfile>|Builder<GameFlowStep>|Builder<PushMessage>|Builder<EngagementMedal>|Builder<EngagementLadderStep>|Builder<EngagementCollection>|Builder<EngagementQuest>|Builder<EngagementChallenge>|Builder<EngagementBoard>|Builder<EngagementTitle>
      */
     private function records(ProjectContentSection $section): Builder
     {
@@ -450,6 +552,14 @@ final class ProjectTranslationCatalog
             ProjectContentSection::GameRoundOptions => $this->gameRoundOptions(),
             ProjectContentSection::GameResultProfiles => $this->gameResultProfiles(),
             ProjectContentSection::GameFlowSteps => $this->gameFlowSteps(),
+            ProjectContentSection::PushMessages => $this->pushMessages(),
+            ProjectContentSection::EngagementMedals => $this->medals(),
+            ProjectContentSection::EngagementLevels => $this->levels(),
+            ProjectContentSection::EngagementCollections => $this->collections(),
+            ProjectContentSection::EngagementQuests => $this->quests(),
+            ProjectContentSection::EngagementChallenges => $this->challenges(),
+            ProjectContentSection::EngagementBoards => $this->boards(),
+            ProjectContentSection::EngagementTitles => $this->titles(),
             default => throw new InvalidArgumentException("[{$section->value}] is not stored on records of its own."),
         };
     }
@@ -469,11 +579,50 @@ final class ProjectTranslationCatalog
     /** @return Builder<RatingOption> */
     private function ratingOptions(): Builder
     {
+        // A regional scale's options while visitors see it, the question's own ever; neither where the words read
+        // the same in every language (docs/rating/configurable-voting.md, "Regional scales").
         return RatingOption::query()
             ->active()
             ->whereNull('archived_at')
             ->whereHas('group', fn (Builder $group) => $group->where('is_active', true))
-            ->with('group');
+            ->where(fn (Builder $options) => $options
+                ->where(fn (Builder $own) => $own
+                    ->whereNull('rating_scale_id')
+                    ->whereHas('group', fn (Builder $group) => $group->where('same_in_every_language', false)))
+                ->orWhereHas('scale', fn (Builder $scale) => $scale->where('is_active', true)->where('same_in_every_language', false)))
+            ->with(['group', 'scale']);
+    }
+
+    /** @return Builder<PushMessage> the texts of every kind of push a person can be sent */
+    private function pushMessages(): Builder
+    {
+        return PushMessage::query()->whereIn('kind', array_map(fn (PushKind $kind): string => $kind->value, PushKind::messages()));
+    }
+
+    /**
+     * The medals members can see: switched on, or archived and still on the profiles of those who have one. A draft
+     * is seen by nobody, and is listed once it is switched on; one archived without ever being given, never.
+     *
+     * @return Builder<EngagementMedal>
+     */
+    private function medals(): Builder
+    {
+        return EngagementMedal::query()->where(fn (Builder $query) => $query
+            ->where('status', EngagementMedal::ACTIVE)
+            ->orWhere(fn (Builder $archived) => $archived->where('status', EngagementMedal::ARCHIVED)->whereHas('awards', fn (Builder $awards) => $awards->whereNull('revoked_at'))));
+    }
+
+    /**
+     * The site's levels, while members see them: Engagement on the site (EngagementOnSite). Off, nobody sees a level's
+     * name, and no language misses one.
+     *
+     * @return Builder<EngagementLadderStep>
+     */
+    private function levels(): Builder
+    {
+        return EngagementLadderStep::query()
+            ->ofTheSite()
+            ->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
     }
 
     /** @return Builder<Tag> */
@@ -631,10 +780,14 @@ final class ProjectTranslationCatalog
     private function ratingOptionUnits(RatingOption $option): array
     {
         $key = "{$option->group->key}.{$option->key}";
-        $label = "{$option->group->label} → {$option->label}";
+        $scale = $option->isRegional() ? $option->scale : null;
+        $label = $scale === null ? "{$option->group->label} → {$option->label}" : "{$option->group->label} → {$scale->name} → {$option->label}";
+        $usage = $scale === null
+            ? "A vote button in the {$option->group->label} rating group on a post."
+            : "A vote button in the {$scale->name} scale of the {$option->group->label} rating group on a post, shown to visitors from the scale's countries.";
 
         return [
-            $this->unit(ProjectContentSection::RatingOptions, "rating_options:{$option->id}:label", $option->id, $option->rating_group_id, $key, $label, 'label', $option->label, $option->label_translations, "A vote button in the {$option->group->label} rating group on a post."),
+            $this->unit(ProjectContentSection::RatingOptions, "rating_options:{$option->id}:label", $option->id, $option->rating_group_id, $key, $label, 'label', $option->label, $option->label_translations, $usage),
             $this->unit(ProjectContentSection::RatingOptions, "rating_options:{$option->id}:description", $option->id, $option->rating_group_id, $key, $label, 'description', $option->description, $option->description_translations, 'Stored with the rating option: what a vote for it means.'),
         ];
     }
@@ -644,6 +797,136 @@ final class ProjectTranslationCatalog
     {
         return [
             $this->unit(ProjectContentSection::Tags, "tags:{$tag->id}:name", $tag->id, null, (string) $tag->slug, (string) $tag->name, 'name', $tag->name, $tag->name_translations, 'The tag’s name on posts and in the feed’s tag tabs.'),
+        ];
+    }
+
+    /**
+     * The medal collections a profile groups medals by, while members see them: Engagement on the site.
+     *
+     * @return Builder<EngagementCollection>
+     */
+    private function collections(): Builder
+    {
+        return EngagementCollection::query()->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
+    }
+
+    /**
+     * The challenges members can be shown — out of draft — while they see Engagement (EngagementOnSite): a draft is
+     * shown to nobody, and no language misses its texts.
+     *
+     * @return Builder<EngagementChallenge>
+     */
+    private function challenges(): Builder
+    {
+        return EngagementChallenge::query()->where('status', '!=', EngagementChallenge::DRAFT)->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
+    }
+
+    /**
+     * The quests members are offered — switched on — while they see Engagement (EngagementOnSite). A draft or an
+     * archived quest is offered to nobody, and no language misses its name.
+     *
+     * @return Builder<EngagementQuest>
+     */
+    private function quests(): Builder
+    {
+        return EngagementQuest::query()->active()->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
+    }
+
+    /**
+     * The leaderboards members see — switched on — while they see Engagement (EngagementOnSite).
+     *
+     * @return Builder<EngagementBoard>
+     */
+    private function boards(): Builder
+    {
+        return EngagementBoard::query()->active()->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
+    }
+
+    /**
+     * The titles members can hold — switched on — while they see Engagement (EngagementOnSite).
+     *
+     * @return Builder<EngagementTitle>
+     */
+    private function titles(): Builder
+    {
+        return EngagementTitle::query()->active()->when(! app(EngagementOnSite::class)->isOn(), fn (Builder $query) => $query->whereIn('id', []));
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function titleUnits(EngagementTitle $title): array
+    {
+        return [
+            $this->unit(ProjectContentSection::EngagementTitles, "engagement_titles:{$title->id}:name", $title->id, null, $title->key, $title->name, 'name', $title->name, $title->name_translations, 'A title a member shows by their nickname — in comments, on their profile and on leaderboards. Very short: it sits beside a name. One form for everyone, whoever holds it.'),
+        ];
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function boardUnits(EngagementBoard $board): array
+    {
+        return [
+            $this->unit(ProjectContentSection::EngagementBoards, "engagement_boards:{$board->id}:name", $board->id, null, $board->key, $board->name, 'name', $board->name, $board->name_translations, 'The name of a leaderboard: over its standings, in the list of leaderboards, and in the notice that someone passed a member on it.'),
+        ];
+    }
+
+    /** @return list<ProjectTranslationUnit> its name, and the description, prize and rules it has */
+    private function challengeUnits(EngagementChallenge $challenge): array
+    {
+        $unit = fn (string $field, ?string $text, ?array $translations, string $usage): ProjectTranslationUnit => $this->unit(ProjectContentSection::EngagementChallenges, "engagement_challenges:{$challenge->id}:{$field}", $challenge->id, null, $challenge->key, $challenge->name, $field, $text, $translations, $usage);
+
+        return array_values(array_filter([
+            $unit('name', $challenge->name, $challenge->name_translations, 'The name of a challenge, on its card and its page. Short: a heading of a few words.'),
+            filled($challenge->description) ? $unit('description', $challenge->description, $challenge->description_translations, 'A line or two under a challenge’s name: what it is about.') : null,
+            filled($challenge->prize) && $challenge->prizes > 0 ? $unit('prize', $challenge->prize, $challenge->prize_translations, 'The prize the first members who do a challenge get, as they read it: a gift card and its value. Keep the amount and the currency as they are.') : null,
+            filled($challenge->rules) ? $unit('rules', $challenge->rules, $challenge->rules_translations, 'The rules members accept as they join a challenge, saying they are 18 or older: who may take part, the dates, one prize a person, how prizes are checked. Keep every condition, date and amount exactly.') : null,
+        ]));
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function questUnits(EngagementQuest $quest): array
+    {
+        return [
+            $this->unit(ProjectContentSection::EngagementQuests, "engagement_quests:{$quest->id}:name", $quest->id, null, $quest->key, $quest->name, 'name', $quest->name, $quest->name_translations, 'The name of a quest, over its tasks on a member’s journey. Short: a heading of a few words.'),
+        ];
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function collectionUnits(EngagementCollection $collection): array
+    {
+        return [
+            $this->unit(ProjectContentSection::EngagementCollections, "engagement_collections:{$collection->id}:name", $collection->id, null, $collection->key, $collection->name, 'name', $collection->name, $collection->name_translations, 'The name of a collection of medals: a heading over its medals on a member’s profile.'),
+        ];
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function levelUnits(EngagementLadderStep $step): array
+    {
+        return [
+            $this->unit(ProjectContentSection::EngagementLevels, "engagement_levels:{$step->id}:name", $step->id, null, 'level-'.$step->position, "Level {$step->position}", 'name', $step->name, $step->name_translations, "The name of site level {$step->position}: by a member’s level on their journey, and in the moment they reach it. Short: it sits beside the level’s number."),
+        ];
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function medalUnits(EngagementMedal $medal): array
+    {
+        $tiers = $medal->type === EngagementMedal::TIERS ? ' {count} is the tier’s threshold, filled in for each tier: keep it in every form. Where the words change with the number, give each form the language’s plural rules have, in their order, separated by |, each with {count} — never a number in words, as a form stands for many numbers: “Cast {count} vote|Cast {count} votes”. A language whose words do not change gives one form.' : '';
+
+        return [
+            $this->unit(ProjectContentSection::EngagementMedals, "engagement_medals:{$medal->id}:name", $medal->id, null, $medal->key, $medal->name, 'name', $medal->name, $medal->name_translations, 'The medal’s name on a member’s profile, in the notification that they earned it, and next to their nickname. Short: it sits beside a name.'),
+            $this->unit(ProjectContentSection::EngagementMedals, "engagement_medals:{$medal->id}:description", $medal->id, null, $medal->key, $medal->name, 'description', $medal->description, $medal->description_translations, 'What it takes to earn the medal, under its name on its page and in the showcase.'.$tiers, pluralForms: $medal->type === EngagementMedal::TIERS),
+        ];
+    }
+
+    /** @return list<ProjectTranslationUnit> */
+    private function pushMessageUnits(PushMessage $message): array
+    {
+        $kind = $message->kind->label();
+        $fill = $message->kind === PushKind::Overtaken
+            ? ' Words in braces are filled when it is sent: {rival} the member who passed them, {board} the leaderboard’s name, {place} their place on it now.'
+            : ' Words in braces are filled when it is sent: {game} the game’s title, {rival} the rival’s name, {score} the last fight’s score.';
+
+        return [
+            $this->unit(ProjectContentSection::PushMessages, "push_messages:{$message->id}:title", $message->id, null, $message->kind->value, $kind, 'title', $message->title, $message->title_translations, "The title of the “{$kind}” push, in bold on the lock screen and in the notification shade. Short: phones cut it.".$fill),
+            $this->unit(ProjectContentSection::PushMessages, "push_messages:{$message->id}:body", $message->id, null, $message->kind->value, $kind, 'body', $message->body, $message->body_translations, "The line under the title of the “{$kind}” push.".$fill),
         ];
     }
 
@@ -752,6 +1035,7 @@ final class ProjectTranslationCatalog
         mixed $translations,
         string $usage,
         array $location = [],
+        bool $pluralForms = false,
     ): ProjectTranslationUnit {
         [$maxLength, $multiline] = self::FIELDS[$section->value][$field];
 
@@ -769,6 +1053,7 @@ final class ProjectTranslationCatalog
             $multiline,
             $usage,
             $location,
+            $pluralForms,
         );
     }
 

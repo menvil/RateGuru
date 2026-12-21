@@ -1,4 +1,4 @@
-<x-guest-layout>
+<x-guest-layout :title="__('auth.forgot_password.title')">
     <form method="POST" action="{{ route('password.store') }}">
         @csrf
 

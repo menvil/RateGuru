@@ -34,13 +34,17 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
     /** What a language code looks like, as the site's locales name them. */
     private const LANGUAGE_CODE = '/\A[a-z]{2,3}\z/';
 
+    /** The votes a Persona casts: on posts, its answers to posts' questions, and on comments. */
+    public const VOTES = ['postVotes', 'ratingVotes', 'commentVotes'];
+
     /** What a Persona does on the site: what it posts, comments and votes on, each a row with the moment it was made. */
-    public const ACTIVITY = ['posts', 'comments', 'postVotes', 'commentVotes'];
+    public const ACTIVITY = ['posts', 'comments', ...self::VOTES];
 
     /**
      * A page of Personas, each with its profile, its avatar, and what it has
-     * done on the site: its posts and comments, the votes it cast on each,
-     * and when it last did any of it (lastActivityOf()). A Persona never
+     * done on the site: its posts and comments, the votes it cast on each and
+     * its answers to posts' questions, and when it last did any of it
+     * (lastActivityOf()). A Persona never
      * signs in, so its last visit says nothing; what it last wrote or voted
      * on does.
      *
@@ -292,7 +296,7 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
 
     /**
      * The figures the list's header shows besides the languages covered:
-     * every Persona, and the ones that posted, commented or voted since
+     * every Persona, and the ones that posted, commented, voted or answered since
      * today began, in the application's timezone.
      *
      * @return array{total: int, activeToday: int}
@@ -313,8 +317,14 @@ final class PersonasQuery implements RawSqlPersistenceBoundary, StablePagination
         ];
     }
 
+    /** How many votes a Persona of a page (paginate()) cast: on posts and comments, and its answers to posts' questions. */
+    public static function votesOf(User $persona): int
+    {
+        return array_sum(array_map(fn (string $relation): int => (int) $persona->getAttribute(Str::snake($relation).'_count'), self::VOTES));
+    }
+
     /**
-     * When a Persona of a page (paginate()) last posted, commented or voted:
+     * When a Persona of a page (paginate()) last posted, commented, voted or answered:
      * the newest of those moments, or none for one that has done nothing yet.
      */
     public static function lastActivityOf(User $persona): ?CarbonImmutable

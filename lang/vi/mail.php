@@ -33,6 +33,11 @@ return [
         'body' => 'Nội dung',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Giải thưởng của bạn từ :site đã sẵn sàng',
+        'line' => 'Làm tốt lắm: bạn đã hoàn thành :challenge. Đây là giải thưởng của bạn:',
+        'action' => 'Xem giải thưởng',
+    ],
     'email_changed' => [
         'subject' => 'Địa chỉ email của bạn trên :site đã được thay đổi',
         'line' => 'Địa chỉ email của tài khoản :site của bạn đã được đổi thành :email.',

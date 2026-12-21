@@ -3,7 +3,14 @@
 <div data-testid="upload-post-form">
     <h2 class="sr-only">{{ $uploadSettings->uploadCtaLabel() }}</h2>
 
-    @if ($needsConfirmation)
+    @if (! $opened)
+        {{-- Not opened yet on this page: the form is drawn when it is (UploadPostForm::$opened). --}}
+        <div class="space-y-4" data-testid="upload-post-form-loading">
+            <x-ui.skeleton shape="block" height="h-10" />
+            <x-ui.skeleton shape="block" height="h-40" />
+            <x-ui.skeleton shape="block" height="h-10" />
+        </div>
+    @elseif ($needsConfirmation)
         {{-- No form to fill in for nothing: an account that has not confirmed its address may not post yet. --}}
         <p role="status" data-testid="upload-confirmation-required" class="rounded-rgCard border border-rg-border bg-rg-surface px-5 py-4 text-sm text-rg-text">
             {{ __('ui.account_confirmation.required') }}
@@ -475,7 +482,7 @@
                                 class="mt-1 block w-full rounded-rgControl border border-rg-border2 bg-rg-card px-3 py-2 text-sm text-rg-text shadow-sm focus:border-rg-accent focus:outline-none focus:ring-1 focus:ring-rg-accent"
                             >
                                 <option value="">{{ __('ui.upload.answer_not_selected') }}</option>
-                                @foreach($group->options as $option)
+                                @foreach(app(\App\Support\Rating\ViewerRatingScales::class)->buttonsOf($group, auth()->user()) as $option)
                                     <option value="{{ $option->id }}">{{ $option->translatedLabel() }}</option>
                                 @endforeach
                             </select>

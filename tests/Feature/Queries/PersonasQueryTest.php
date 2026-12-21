@@ -6,6 +6,7 @@ use App\Models\CommentVote;
 use App\Models\PersonaProfile;
 use App\Models\Post;
 use App\Models\PostVote;
+use App\Models\RatingVote;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use Illuminate\Support\Carbon;
@@ -87,7 +88,7 @@ it('does not search what Content Studio keeps besides, nor anyone who is no pers
         ->and(personasPage('🦘'))->toBe([]);
 });
 
-it('counts every persona and those that posted, commented or voted today, and how many write in each language', function () {
+it('counts every persona and those that posted, commented, voted or answered today, and how many write in each language', function () {
     Carbon::setTestNow('2026-12-08 15:00:00');
     [$first, $second] = supportedLocales();
     $commented = listedPersona([], ['languages' => [$second, $first]]);
@@ -99,16 +100,19 @@ it('counts every persona and those that posted, commented or voted today, and ho
     Comment::factory()->for($commented)->create(['created_at' => now()->subHour()]);
     PostVote::factory()->create(['user_id' => $votedYesterday->id, 'created_at' => now()->subDay()]);
     CommentVote::factory()->create(['user_id' => $votedAtDawn->id, 'created_at' => now()->startOfDay()]);
+    // Only answered a post's question, this morning.
+    $answered = listedPersona([], ['languages' => [$first]]);
+    RatingVote::factory()->create(['user_id' => $answered->id, 'created_at' => now()->subHours(3)]);
     Post::factory()->for($gone)->create(['created_at' => now()->subMinute()]);
     Post::factory()->for(User::factory()->create())->create(['created_at' => now()->subMinute()]);
 
-    expect(app(PersonasQuery::class)->stats())->toBe(['total' => 4, 'activeToday' => 2])
-        ->and(app(PersonasQuery::class)->count())->toBe(4)
+    expect(app(PersonasQuery::class)->stats())->toBe(['total' => 5, 'activeToday' => 3])
+        ->and(app(PersonasQuery::class)->count())->toBe(5)
         // In the order the site lists its languages, whichever a persona writes first.
-        ->and(app(PersonasQuery::class)->languages())->toBe([$first => 2, $second => 2, 'de' => 1]);
+        ->and(app(PersonasQuery::class)->languages())->toBe([$first => 3, $second => 2, 'de' => 1]);
 });
 
-it('says what each persona has done — its posts, its comments and the votes it cast on both — and when it last did any of it', function () {
+it('says what each persona has done — its posts, its comments, the votes it cast on both and its answers to posts\' questions — and when it last did any of it', function () {
     Carbon::setTestNow('2026-12-08 15:00:00');
     $busy = listedPersona(['last_seen_at' => now()->subYear()]);
     $voter = listedPersona();
@@ -118,6 +122,8 @@ it('says what each persona has done — its posts, its comments and the votes it
     PostVote::factory()->count(2)->create(['user_id' => $busy->id, 'created_at' => now()->subDays(5)]);
     CommentVote::factory()->create(['user_id' => $busy->id, 'created_at' => now()->subHours(6)]);
     PostVote::factory()->create(['user_id' => $voter->id, 'created_at' => now()->subMinutes(10)]);
+    // Its latest: an answer to a post's question.
+    RatingVote::factory()->count(2)->create(['user_id' => $voter->id, 'created_at' => now()->subMinutes(4)]);
 
     $rows = app(PersonasQuery::class)->paginate('', null, null, 1)->keyBy('id');
 
@@ -126,8 +132,11 @@ it('says what each persona has done — its posts, its comments and the votes it
         ->comments_count->toBe(3)
         ->post_votes_count->toBe(2)
         ->comment_votes_count->toBe(1)
+        ->rating_votes_count->toBe(0)
+        ->and(PersonasQuery::votesOf($rows[$busy->id]))->toBe(3)
+        ->and(PersonasQuery::votesOf($rows[$voter->id]))->toBe(3)
         ->and(PersonasQuery::lastActivityOf($rows[$busy->id])?->toDateTimeString())->toBe('2026-12-08 09:00:00')
-        ->and(PersonasQuery::lastActivityOf($rows[$voter->id])?->toDateTimeString())->toBe('2026-12-08 14:50:00')
+        ->and(PersonasQuery::lastActivityOf($rows[$voter->id])?->toDateTimeString())->toBe('2026-12-08 14:56:00')
         ->and($rows[$idle->id])
         ->posts_count->toBe(0)
         ->comments_count->toBe(0)

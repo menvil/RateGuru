@@ -41,6 +41,8 @@ services only decide HOW to delete an already-approved target safely.
 | rating_votes.user_id | users | CASCADE | **RESTRICT** | votes survive account deletion |
 | rating_votes.rating_group_id | rating_groups | CASCADE | **RESTRICT** | config deletion must not erase history |
 | rating_votes.(option,group) | rating_options | CASCADE | **RESTRICT** | same |
+| post_rating_totals.post_id | posts | — | CASCADE | implementation-owned: the stored totals of a post's answers, derived from its rating votes. `PostGraphDeletionService` deletes them with the votes; the key cascades for a delete that knows nothing of them, as a release from before them after a rollback |
+| post_rating_totals.rating_group_id / (option,group) | rating_groups / rating_options | — | CASCADE | implementation-owned, as above: an option counted on a post has votes and is archived, never deleted, so only an option without votes takes its (stale) totals with it. Indexed by `post_rating_totals_option_index` |
 | post_author_answers.post_id | posts | CASCADE | **RESTRICT** | authored content of the post |
 | post_author_answers.rating_group_id | rating_groups | CASCADE | **RESTRICT** | config deletion must not erase answers |
 | post_author_answers.(option,group) | rating_options | CASCADE | **RESTRICT** | same |
@@ -51,6 +53,12 @@ services only decide HOW to delete an already-approved target safely.
 | reports.resolved_by | users | SET NULL | **RESTRICT** | keep attribution (actor is a tombstone, never deleted) |
 | moderation_logs.moderator_id | users | SET NULL | **RESTRICT** | keep attribution |
 | media_assets.owner_user_id | users | SET NULL | **RESTRICT** | keep attribution |
+| site_text_reviews.reviewed_by | users | — | **RESTRICT** | a site text's check keeps naming whoever made it (a tombstone once deleted) |
+| site_text_suggestions.author_id / decided_by | users | — | **RESTRICT** | a suggestion keeps naming who made and who decided it, until it is deleted 12 months after it closed — unless Undo accept may still open it again |
+| site_text_suggestions.superseded_by | site_text_suggestions | — | SET NULL | a suggestion closed when another was accepted points at it, so Undo accept opens it again |
+| site_text_batches.created_by | users | — | **RESTRICT** | a batch keeps naming who made it |
+| site_text_notes.updated_by | users | — | **RESTRICT** | a line's note keeps naming who wrote it |
+| site_text_suggestions.batch_id | site_text_batches | — | **RESTRICT** | a change is taken out of its batch by clearing its batch_id; a batch is deleted only once nothing is left in it |
 | post_tag.post_id / tag_id | posts / tags | CASCADE | CASCADE | pure pivot edge, implementation-owned |
 | rating_options.rating_group_id | rating_groups | CASCADE | CASCADE | config owned by group; history protected one level down |
 | media_variants.media_asset_id | media_assets | CASCADE | CASCADE | derived artifacts, implementation-owned |

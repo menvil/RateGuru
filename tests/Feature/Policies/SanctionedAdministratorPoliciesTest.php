@@ -1,5 +1,7 @@
 <?php
 
+use App\Filament\Pages\EngagementLevelsPage;
+use App\Filament\Pages\EngagementSignalsPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Models\RatingGroup;
@@ -27,6 +29,18 @@ function administratorOnlyAbilities(): array
             return ExperimentsPage::canAccess();
         },
         'manage traffic sources' => fn (User $user): bool => Gate::forUser($user)->allows('manage-traffic-sources'),
+        'manage push notifications' => fn (User $user): bool => Gate::forUser($user)->allows('manage-push-notifications'),
+        'manage engagement' => fn (User $user): bool => Gate::forUser($user)->allows('manage-engagement'),
+        'open Engagement → Levels and XP' => function (User $user): bool {
+            auth()->setUser($user);
+
+            return EngagementLevelsPage::canAccess();
+        },
+        'open Engagement → Signals' => function (User $user): bool {
+            auth()->setUser($user);
+
+            return EngagementSignalsPage::canAccess();
+        },
         'open Growth → Analytics' => function (User $user): bool {
             auth()->setUser($user);
 

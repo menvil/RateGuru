@@ -6,8 +6,10 @@
             <x-ui.avatar
                 :src="$user->resolved_avatar_url"
                 :srcset="$user->resolved_avatar_srcset"
+                :avif-srcset="$user->resolved_avatar_avif_srcset"
                 :name="$user->resolved_display_name"
                 size="xl"
+                loading="eager"
             />
         </div>
 
@@ -23,7 +25,7 @@
                 <a
                     href="{{ $user->profile_website_url }}"
                     target="_blank"
-                    rel="noopener noreferrer"
+                    rel="ugc nofollow noopener noreferrer"
                     dir="ltr"
                     class="mt-1 inline-flex items-center gap-1 text-xs text-rg-accent hover:underline"
                     data-testid="profile-website"

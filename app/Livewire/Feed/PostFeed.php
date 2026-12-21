@@ -9,6 +9,7 @@ use App\Queries\Feed\FeedLanguageOrder;
 use App\Queries\Feed\FeedQuery;
 use App\Support\Feed\PostCardViewerState;
 use App\Support\Languages\FreshWindow;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\RatingVotingStateLoader;
 use App\Support\Settings\ProjectSettingsManager;
@@ -47,7 +48,9 @@ class PostFeed extends Component
      * The viewer's language first, as this feed was opened with it: the language, since when a post counts as fresh
      * and, in Hot, the score a post has to reach — fixed for as long as the feed is looked through, so its pages
      * never shift under the viewer (docs/architecture/language-ranking.md). Null while the feature is off, and in
-     * the Following feed and a search, which the viewer narrowed themselves.
+     * the Following feed and a search, which the viewer narrowed themselves. A language edition's feed puts the
+     * edition's language first instead, whoever reads it and whether or not the feature is on: that is what makes
+     * it the edition's (docs/architecture/language-editions.md).
      *
      * @var array{language: string, since: string|null, hot_floor: float|null}|null
      */
@@ -70,10 +73,13 @@ class PostFeed extends Component
     public function mount(FeedQuery $feedQuery, ProjectSettingsManager $settings): void
     {
         $ranking = $settings->current()->languageRanking();
+        $edition = app(LanguagePrefix::class)->current();
 
-        if (! $ranking->enabled || $this->followingOnly || trim((string) $this->search) !== '') {
+        if ((! $ranking->enabled && $edition === null) || $this->followingOnly || trim((string) $this->search) !== '') {
             return;
         }
+
+        $language = $edition ?? app()->getLocale();
 
         $now = CarbonImmutable::now();
         $user = auth()->user();
@@ -82,7 +88,7 @@ class PostFeed extends Component
             : FreshWindow::forGuest($ranking, $now);
 
         $this->languageOrder = [
-            'language' => app()->getLocale(),
+            'language' => $language,
             // Top ranks all time: its groups are by language alone.
             'since' => $this->sort === 'top' ? null : $since->toIso8601String(),
             'hot_floor' => $this->sort === 'hot' && $ranking->hotFloorPercentile > 0
@@ -94,7 +100,7 @@ class PostFeed extends Component
 
         if ($ranking->hitEvery > 0 && $unfiltered && in_array($this->sort, ['newest', 'hot'], true)) {
             $this->hitEvery = $ranking->hitEvery;
-            $this->hitIds = $feedQuery->hitCandidates(app()->getLocale(), auth()->id(), $ranking->hitTopPercent, $now, contentMode: FeedContentMode::fromQuery($this->mode));
+            $this->hitIds = $feedQuery->hitCandidates($language, auth()->id(), $ranking->hitTopPercent, $now, contentMode: FeedContentMode::fromQuery($this->mode));
         }
     }
 
@@ -138,7 +144,19 @@ class PostFeed extends Component
                 languages: $languages,
                 contentMode: $contentMode,
                 ownPostsOf: auth()->id(),
-            ))->onEachSide(1);
+            ))->onEachSide(1)
+            // The pages' links carry the feed's filters, as its address does (FeedPage's URL names), so one opened
+            // in a new tab is the same list.
+            ->appends(array_filter([
+                'search' => $this->search,
+                'tag' => $this->tag,
+                'category' => $this->category,
+                'ratings' => $this->ratings,
+                'sort' => $this->sort === 'newest' ? null : $this->sort,
+                'feed' => $this->followingOnly ? 'following' : null,
+                // As the address names it: only a mode other than the one a page starts in.
+                'mode' => $this->mode === FeedContentMode::default()->value ? null : $this->mode,
+            ], fn (mixed $value): bool => $value !== null && $value !== '' && $value !== []));
         $posts = $paginator->getCollection();
         $user = auth()->user();
         $canModerate = Gate::allows('moderate-content');

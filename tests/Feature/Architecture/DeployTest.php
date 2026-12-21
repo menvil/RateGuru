@@ -88,11 +88,13 @@ function deployOpsRunScript(array $arguments, array $env): array
     return [$exit, $output];
 }
 
-function deployOpsFakePhpBin(string $scratch): string
+/** A php that logs each artisan call, and fails the one named by $failing, if any. */
+function deployOpsFakePhpBin(string $scratch, ?string $failing = null): string
 {
     $path = $scratch.'/bin/fake-php';
     file_put_contents($path, "#!/usr/bin/env bash\n"
         .'echo "php $*" >> '.escapeshellarg($scratch.'/artisan.log')."\n"
+        .($failing === null ? '' : 'case " $* " in *'.escapeshellarg(' '.$failing.' ')."*) exit 1 ;; esac\n")
         ."exit 0\n");
     chmod($path, 0o755);
 
@@ -195,32 +197,6 @@ function deployOpsRunQueueTransition(string $scratch, bool $originalRunning, arr
 function deployOpsStagingTemplateKeyCount(): int
 {
     return count(environmentTemplateKeys('infrastructure/templates/environment/staging.env.example'));
-}
-
-/**
- * Group *existence* alone is not enough: deploy's Laravel-prep step runs
- * `install -g www-data` as this test process, and a non-root process can
- * only chgrp to a group it is itself a member of. The www-data system group
- * exists on GitHub Actions' ubuntu-24.04 runner, but the `runner` account
- * is not a member of it, which `getent group www-data` alone can't see —
- * confirmed via a real CI failure ("Operation not permitted") that only a
- * membership check catches.
- */
-function deployOpsWwwDataAvailable(): bool
-{
-    exec('getent group www-data >/dev/null 2>&1', $output, $exit);
-    if ($exit !== 0) {
-        return false;
-    }
-
-    if (testProcessIsRoot()) {
-        return true;
-    }
-
-    exec('id -nG', $groups);
-    $memberships = preg_split('/\s+/', trim($groups[0] ?? ''));
-
-    return in_array('www-data', $memberships, true);
 }
 
 // =============================================================================
@@ -827,21 +803,21 @@ it('refuses an artifact whose unsafe member is followed by a listing longer than
 });
 
 // =============================================================================
-// Laravel-prep command sequence (guarded: this process needs to itself be a
-// member of a real www-data group, not merely have one exist on the host)
+// Laravel-prep command sequence (its groups through the install shim, so it
+// runs on a runner that belongs to neither www-data nor the runtime user's group)
 // =============================================================================
 
 it('runs the Laravel artisan command sequence with the correct --expected-host', function () {
-    if (! deployOpsWwwDataAvailable()) {
-        test()->markTestSkipped('no www-data group on this host, or this account is not a member of it — Laravel prep\'s shared/app ownership (install -g www-data, as this non-root test process) needs both');
-    }
-
     $scratch = deployOpsScratchDir();
 
     try {
         $fixture = deployOpsBuildFixture($scratch, laravel: true);
         $confPath = deployOpsDeploymentConfForFixture($scratch);
         deployOpsInstallCoreStubs($scratch);
+        // A worker already running, as on every deployment after the first: it is signalled to restart.
+        touch($scratch.'/supervisor-state/queue-running');
+        // www-data and the runtime user's group, as the test process's own: the CI runner is a member of neither.
+        deployOpsInstallGroupShimStub($scratch);
         deployOpsFakePhpBin($scratch);
         $conf = preg_replace('/^PHP_BIN=.*$/m', 'PHP_BIN='.$scratch.'/bin/fake-php', File::get($confPath));
         file_put_contents($confPath, $conf);
@@ -878,13 +854,16 @@ it('runs the Laravel artisan command sequence with the correct --expected-host',
         $artisanCalls = array_values(array_filter(explode("\n", trim(File::get($artisanLog)))));
         // This fixture's php lists no commands, so the translation backfill is
         // detected as absent and skipped, as for any release that predates it.
-        expect($artisanCalls)->toHaveCount(6, 'config:cache, sharing:verify, view:cache, migrate, list --raw, queue:restart');
+        expect($artisanCalls)->toHaveCount(9, 'config:cache, route:cache, event:cache, sharing:verify, view:cache, filament:optimize, migrate, list --raw, queue:restart');
         expect($artisanCalls[0])->toContain('artisan config:cache');
-        expect($artisanCalls[1])->toContain('artisan rateguru:sharing:verify')->toContain("--expected-host={$expectedHost}");
-        expect($artisanCalls[2])->toContain('artisan view:cache');
-        expect($artisanCalls[3])->toContain('artisan migrate --force');
-        expect($artisanCalls[4])->toContain('artisan list --raw');
-        expect($artisanCalls[5])->toContain('artisan queue:restart');
+        expect($artisanCalls[1])->toContain('artisan route:cache');
+        expect($artisanCalls[2])->toContain('artisan event:cache');
+        expect($artisanCalls[3])->toContain('artisan rateguru:sharing:verify')->toContain("--expected-host={$expectedHost}");
+        expect($artisanCalls[4])->toContain('artisan view:cache');
+        expect($artisanCalls[5])->toContain('artisan filament:optimize');
+        expect($artisanCalls[6])->toContain('artisan migrate --force');
+        expect($artisanCalls[7])->toContain('artisan list --raw');
+        expect($artisanCalls[8])->toContain('artisan queue:restart');
 
         $verifyLog = trim(File::get($verifyCliLog));
 
@@ -895,6 +874,51 @@ it('runs the Laravel artisan command sequence with the correct --expected-host',
         deployOpsCleanup($scratch);
     }
 });
+
+it('stops a release at whichever Laravel preparation step fails, not only at the last', function (string $failing, string $next) {
+    $scratch = deployOpsScratchDir();
+
+    try {
+        $fixture = deployOpsBuildFixture($scratch, laravel: true);
+        $confPath = deployOpsDeploymentConfForFixture($scratch);
+        deployOpsInstallCoreStubs($scratch);
+        deployOpsInstallGroupShimStub($scratch);
+        deployOpsFakePhpBin($scratch, $failing);
+        file_put_contents($confPath, preg_replace('/^PHP_BIN=.*$/m', 'PHP_BIN='.$scratch.'/bin/fake-php', File::get($confPath)));
+        [$registryPath, $targetsPath] = deployOpsParityRegistry($scratch, $fixture);
+        $healthCheckLog = $scratch.'/hc.log';
+        touch($healthCheckLog);
+        $verifyCliLog = $scratch.'/vc.log';
+        touch($verifyCliLog);
+        $artisanLog = $scratch.'/artisan.log';
+        @unlink($artisanLog);
+
+        [$exit, $output] = deployOpsRunHarness(
+            $scratch,
+            "parse_deploy_args --target parity-target --migrate --release v1.0.0-20260101-000000-abc1234 --artifact {$fixture['artifact']}\nresolve_target\nperform_deploy",
+            deployOpsBaseEnv($scratch, [
+                'RATEGURU_DEPLOYMENT_CONF_FILE' => $confPath,
+                'RATEGURU_TARGET_REGISTRY_FILE' => $registryPath,
+                'RATEGURU_TARGETS_CLI' => $targetsPath,
+                'RATEGURU_HEALTH_CHECK_BIN' => deployOpsHealthCheckStub($scratch, $healthCheckLog),
+                'RATEGURU_VERIFY_REQUIRED_CLIS_BIN' => deployOpsVerifyRequiredClisStub($scratch, $verifyCliLog),
+            ]),
+        );
+
+        expect($exit)->not->toBe(0, $output)
+            ->and($output)->toContain('Laravel release preparation failed')
+            ->and(File::get($artisanLog))->toContain('artisan '.$failing)->not->toContain('artisan '.$next);
+    } finally {
+        deployOpsCleanup($scratch);
+    }
+})->with([
+    'config:cache' => ['config:cache', 'route:cache'],
+    'route:cache' => ['route:cache', 'event:cache'],
+    'event:cache' => ['event:cache', 'rateguru:sharing:verify'],
+    'sharing:verify' => ['rateguru:sharing:verify', 'view:cache'],
+    'view:cache' => ['view:cache', 'filament:optimize'],
+    'filament:optimize' => ['filament:optimize', 'migrate'],
+]);
 
 // =============================================================================
 // Failure recovery

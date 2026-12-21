@@ -23,6 +23,9 @@ use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\PostVote;
 use App\Models\ProjectSettings;
+use App\Models\RatingGroup;
+use App\Models\RatingOption;
+use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\TrafficVisit;
 use App\Models\User;
@@ -353,13 +356,19 @@ it('lists a moderator\'s rating of a picture the person uploaded in their modera
         ->and($titles)->not->toContain("Picture #{$someoneElses->id} marked SFW");
 });
 
-it('counts a person\'s posts and comments, each beside the votes they cast on its kind, then the reports they filed and those on their content', function () {
+it('counts a person\'s posts and comments, each beside the votes they cast on its kind — and on posts the questions they answered — then the reports they filed and those on their content', function () {
     $this->actingAs(User::factory()->admin()->create());
     $person = User::factory()->create();
     foreach (Post::factory()->count(3)->create() as $post) {
         PostVote::query()->create(['post_id' => $post->id, 'user_id' => $person->id, 'type' => VoteType::Up]);
     }
     CommentVote::query()->create(['comment_id' => Comment::factory()->create()->id, 'user_id' => $person->id, 'type' => VoteType::Down]);
+    // Two questions answered on one post, and someone else's answer.
+    $answered = Post::factory()->create();
+    foreach (RatingGroup::factory()->count(2)->create() as $question) {
+        RatingVote::factory()->create(['post_id' => $answered->id, 'user_id' => $person->id, 'rating_group_id' => $question->id, 'rating_option_id' => RatingOption::factory()->create(['rating_group_id' => $question->id])->id]);
+    }
+    RatingVote::factory()->create(['post_id' => $answered->id]);
     PostVote::query()->create(['post_id' => Post::factory()->create()->id, 'user_id' => User::factory()->create()->id, 'type' => VoteType::Up]);
     // Two reports they filed, one ignored; one on their own post, filed by someone else.
     Report::factory()->create(['reporter_id' => $person->id]);
@@ -368,13 +377,13 @@ it('counts a person\'s posts and comments, each beside the votes they cast on it
 
     $page = Livewire::test(UserEditor::class, ['userId' => $person->id]);
 
-    expect($page->viewData('person'))->toMatchArray(['posts' => '1', 'postVotes' => '3', 'comments' => '0', 'commentVotes' => '1', 'reportsFiled' => '2', 'reportsReceived' => '1']);
-    $page->assertSeeInOrder(['Posts', 'Post votes', 'Comments', 'Comment votes', 'Reports filed', 'Reports received']);
+    expect($page->viewData('person'))->toMatchArray(['posts' => '1', 'postVotes' => '3', 'answers' => '2', 'comments' => '0', 'commentVotes' => '1', 'reportsFiled' => '2', 'reportsReceived' => '1']);
+    $page->assertSeeInOrder(['Posts', 'Post votes', 'Answers', 'Comments', 'Comment votes', 'Reports filed', 'Reports received']);
 
     // The list counts the same, each person's row on its own.
-    $list = Livewire::test(ListUsers::class)->assertSeeInOrder(['Posts', 'Post votes', 'Comments', 'Comment votes', 'Reports filed', 'Reports received']);
+    $list = Livewire::test(ListUsers::class)->assertSeeInOrder(['Posts', 'Post votes', 'Answers', 'Comments', 'Comment votes', 'Reports filed', 'Reports received']);
 
-    expect(listedRow($list, $person))->toMatchArray(['posts' => 1, 'postVotes' => 3, 'comments' => 0, 'commentVotes' => 1, 'reportsFiled' => 2, 'reports' => 1]);
+    expect(listedRow($list, $person))->toMatchArray(['posts' => 1, 'postVotes' => 3, 'answers' => 2, 'comments' => 0, 'commentVotes' => 1, 'reportsFiled' => 2, 'reports' => 1]);
 });
 
 it('shows where a person signed up and last visited from, each address while kept and the other accounts sharing it', function () {
@@ -512,7 +521,7 @@ it('offers no Persona role to narrow by, and drops one a link carries', function
 
     $page = Livewire::test(ListUsers::class);
 
-    expect(array_column($page->viewData('roles'), 'value'))->toBe(['', 'user', 'moderator', 'admin'])
+    expect(array_column($page->viewData('roles'), 'value'))->toBe(['', 'user', 'translator', 'moderator', 'admin'])
         ->and($page->viewData('roles'))->not->toContain(['value' => 'persona', 'label' => 'Persona']);
 
     Livewire::withQueryParams(['role' => 'persona'])->test(ListUsers::class)
@@ -630,7 +639,7 @@ it('neither offers nor accepts the persona role in anyone else\'s drawer', funct
 
     $page = Livewire::test(UserEditor::class, ['userId' => $person->id]);
 
-    expect($page->viewData('roles'))->toBe(['user' => 'User', 'moderator' => 'Moderator', 'admin' => 'Admin']);
+    expect($page->viewData('roles'))->toBe(['user' => 'User', 'translator' => 'Translator', 'moderator' => 'Moderator', 'admin' => 'Admin']);
 
     $page->set('role', 'persona')
         ->call('save')

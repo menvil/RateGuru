@@ -240,6 +240,10 @@ return [
         'language_description' => 'Επιλέξτε τη γλώσσα διεπαφής που προτιμάτε.',
         'notifications' => 'Ειδοποιήσεις',
         'notifications_description' => 'Διαχειριστείτε τις προτιμήσεις σας για τις ειδοποιήσεις εντός εφαρμογής.',
+        'sizes' => 'Μεγέθη και μονάδες',
+        'sizes_description' => 'Οι απαντήσεις για μεγέθη, αποστάσεις και παρόμοια εμφανίζονται όπως χρησιμοποιούνται στη χώρα που επιλέγετε.',
+        'sizes_automatic' => 'Αυτόματα (:country)',
+        'sizes_automatic_unknown' => 'Αυτόματα',
     ],
     'actions' => [
         'save' => 'Αποθήκευση',
@@ -263,6 +267,12 @@ return [
         'up' => 'Πάνω',
         'down' => 'Κάτω',
         'option_unavailable' => 'Η επιλογή αξιολόγησης δεν είναι διαθέσιμη για αυτή την ομάδα.',
+        'sizes_in' => 'Μεγέθη και μονάδες: :country',
+        'sizes_unknown' => 'Μεγέθη και μονάδες',
+        'sizes_change' => 'Αλλαγή',
+        'answer_reads_one' => 'Η απάντησή σας ≈ :option',
+        'answer_reads_two' => 'Η απάντησή σας ≈ :first ή :second',
+        'answer_reads_range' => 'Η απάντησή σας ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Οι επισκέπτες δεν μπορούν να ψηφίσουν.',
             'guest_comment' => 'Οι επισκέπτες δεν μπορούν να ψηφίσουν σχόλια.',

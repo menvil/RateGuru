@@ -19,16 +19,12 @@ final class SocialProvidersInUseQuery
             return [];
         }
 
-        $inUse = SocialAccount::query()
-            ->whereIn('provider', array_map(static fn (SocialProvider $provider): string => $provider->value, $providers))
-            ->distinct()
-            ->pluck('provider')
-            ->map(static fn (SocialProvider $provider): string => $provider->value)
-            ->all();
-
+        // One EXISTS a provider: the (provider, provider_user_id) index finds the first
+        // account and stops there, where a DISTINCT over every account signing
+        // in with them read them all — on each sign-in panel drawn.
         return array_values(array_filter(
             $providers,
-            static fn (SocialProvider $provider): bool => in_array($provider->value, $inUse, true),
+            static fn (SocialProvider $provider): bool => SocialAccount::query()->where('provider', $provider->value)->exists(),
         ));
     }
 

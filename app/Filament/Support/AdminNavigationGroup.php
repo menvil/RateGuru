@@ -21,6 +21,8 @@ final class AdminNavigationGroup
 
     public const GROWTH = 'Growth';
 
+    public const ENGAGEMENT = 'Engagement';
+
     public const LOCALIZATION = 'Localization';
 
     public const CONFIGURATION = 'Configuration';
@@ -38,6 +40,7 @@ final class AdminNavigationGroup
             self::CONTENT,
             self::CONTENT_STUDIO,
             self::GROWTH,
+            self::ENGAGEMENT,
             self::LOCALIZATION,
             self::CONFIGURATION,
             self::SYSTEM,

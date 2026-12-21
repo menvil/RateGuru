@@ -4,6 +4,10 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        @auth
+            {{-- The zone Engagement counts the member's days in; the page sends their browser's when it differs (resources/js/timezone.js). --}}
+            <meta name="rg-timezone" content="{{ auth()->user()->timezone ?? '' }}">
+        @endauth
         @include('layouts.partials.google-sign-in')
         @if ($trafficArrival = app(\App\Support\Traffic\Capture\TrafficArrival::class)->pending())
             <meta name="rg-arrival" content="{{ $trafficArrival }}">
@@ -13,8 +17,20 @@
             <meta name="rg-presence" content="1">
         @endif
 
-        {{-- A section given its text inline, and the fallback, come back escaped; they are unescaped first, so the tab reads "Tom & Jerry", not "Tom &amp; Jerry". --}}
-        <title>{{ html_entity_decode(strip_tags($__env->yieldContent('title', $projectSettings->siteName())), ENT_QUOTES | ENT_HTML5) }}</title>
+        @php
+            // A Livewire page's ->title(), or a view's section; a section comes back escaped, so it is unescaped first and the tab reads "Tom & Jerry", not "Tom &amp; Jerry". Every title ends with the site's name (PageMeta).
+            $pageTitle = \App\Support\Seo\PageMeta::title(filled($title ?? null) ? (string) $title : html_entity_decode(strip_tags($__env->yieldContent('title')), ENT_QUOTES | ENT_HTML5), $projectSettings);
+            // A page's description given by its component or a section; a page that writes its own meta (a post's, a game's) gives neither.
+            $pageDescription = \App\Support\Seo\PageMeta::description(filled($metaDescription ?? null) ? (string) $metaDescription : html_entity_decode(strip_tags($__env->yieldContent('description')), ENT_QUOTES | ENT_HTML5));
+        @endphp
+        <title>{{ $pageTitle }}</title>
+        @if ($pageDescription !== null && $pageDescription !== '')
+            <meta name="description" content="{{ $pageDescription }}">
+        @endif
+        {{-- Its address in search results and its card where it is shared: the site's, unless the page names its own (a post's, a game's). --}}
+        @sectionMissing('own-share-meta')
+            @include('layouts.partials.share-meta', ['shareTitle' => $pageTitle, 'shareDescription' => $pageDescription])
+        @endif
 
         @include('layouts.partials.favicons')
 
@@ -22,7 +38,23 @@
 
         <script>{!! file_get_contents(resource_path('js/theme-bootstrap.js')) !!}</script>
 
+        {{-- The site's bundle, Livewire and Alpine in it; Livewire starts once the scripts below have run. --}}
         @vite(['resources/css/app.css', 'resources/js/app.js'])
+
+        @php
+            // The offers to turn notifications on and to install the site, at the foot of the page
+            // (layouts.partials.push-ask, app-install), read once for both.
+            $pushAsking = \App\Models\PushSetting::askingFor(auth()->user());
+            $appInstalling = \App\Models\PushSetting::installingFor(auth()->user());
+        @endphp
+        {{-- What only some pages run: the offers' and the Notifications page's push.js, a game's rounds
+             (page-scripts). In the head, so a page wire:navigate brings in has them before Alpine draws it. --}}
+        @if ($pushAsking !== null || $appInstalling !== null || request()->routeIs('push.settings'))
+            @vite('resources/js/push.js')
+        @endif
+        @stack('page-scripts')
+
+        @livewireStyles
     </head>
     <body class="min-h-screen bg-rg-bg font-sans text-rg-text antialiased">
         @php
@@ -63,7 +95,7 @@
                 <div class="rg-app-header-layout mx-auto flex h-[60px] w-full max-w-[1440px] items-center gap-1 px-2 sm:gap-2 sm:px-4" data-header-fit-row>
                     <button
                         type="button"
-                        class="grid size-9 shrink-0 cursor-pointer place-items-center rounded-rgControl border border-rg-border2 bg-rg-card text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent lg:hidden"
+                        class="rg-tap grid size-9 shrink-0 cursor-pointer place-items-center rounded-rgControl border border-rg-border2 bg-rg-card text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent lg:hidden"
                         aria-label="{{ __('ui.nav.open_menu') }}"
                         data-testid="mobile-nav-trigger"
                         x-on:click="mobileNavOpen = true"
@@ -106,7 +138,7 @@
 
                     <button
                         type="button"
-                        class="ms-auto grid size-9 shrink-0 cursor-pointer place-items-center rounded-rgControl border border-rg-border2 bg-rg-card text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent lg:hidden"
+                        class="rg-tap ms-auto grid size-9 shrink-0 cursor-pointer place-items-center rounded-rgControl border border-rg-border2 bg-rg-card text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent lg:hidden"
                         aria-label="{{ __('ui.feed.search_label') }}"
                         aria-controls="mobile-search-row"
                         data-testid="mobile-search-trigger"
@@ -139,7 +171,8 @@
                             </x-ui.button>
                             @endif
 
-                            <livewire:notifications.notification-bell />
+                            {{-- Its list is asked for when it is opened, not on every page (NotificationBell::$listShown). --}}
+                            <livewire:notifications.notification-bell :list-shown="false" />
 
                             {{-- Below the desktop width the drawer also holds it; from there on only here. The theme is in the account menu. --}}
                             @if (app(\App\Support\Locale\LocaleManager::class)->offersChoice())
@@ -162,14 +195,16 @@
                                     aria-haspopup="true"
                                     :aria-expanded="userMenuOpen"
                                     @click="$dispatch('close-notification-menu'); userMenuOpen = ! userMenuOpen"
-                                    class="inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:ring-2 hover:ring-rg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg"
+                                    class="rg-tap inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full transition hover:ring-2 hover:ring-rg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent focus-visible:ring-offset-2 focus-visible:ring-offset-rg-bg"
                                 >
                                     <x-ui.avatar
                                         :src="auth()->user()->resolved_avatar_url"
                                         :srcset="auth()->user()->resolved_avatar_srcset"
+                                        :avif-srcset="auth()->user()->resolved_avatar_avif_srcset"
                                         :name="auth()->user()->name ?: auth()->user()->username"
                                         color="purple"
                                         size="lg"
+                                        loading="eager"
                                     />
                                 </button>
 
@@ -201,6 +236,16 @@
                                         {{ __('ui.nav.profile') }}
                                     </a>
 
+                                    @if(app(\App\Support\Engagement\EngagementOnSite::class)->isForMember(auth()->user()))
+                                    <a
+                                        href="{{ route('account.journey') }}"
+                                        data-testid="nav-guru-journey"
+                                        class="flex items-center gap-2 rounded-rgSm px-3 py-2 text-sm font-medium text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text"
+                                    >
+                                        {{ __('engagement.journey.title') }}
+                                    </a>
+                                    @endif
+
                                     @if($projectSettings->featureFlag('show_saved_posts'))
                                     <a
                                         href="{{ route('saved-posts.index') }}"
@@ -208,6 +253,16 @@
                                         class="flex items-center gap-2 rounded-rgSm px-3 py-2 text-sm font-medium text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text"
                                     >
                                         {{ __('saved_posts.saved_posts') }}
+                                    </a>
+                                    @endif
+
+                                    @if(\App\Models\PushSetting::offeredTo(auth()->user()))
+                                    <a
+                                        href="{{ route('push.settings') }}"
+                                        data-testid="nav-push-settings"
+                                        class="flex items-center gap-2 rounded-rgSm px-3 py-2 text-sm font-medium text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text"
+                                    >
+                                        {{ __('push.menu') }}
                                     </a>
                                     @endif
 
@@ -237,7 +292,8 @@
                             {{-- Fixed over the page, so no item of this row: a box around it would
                                  be one, empty, and still take a gap from the brand. --}}
                             <x-ui.modal :title="$projectSettings->uploadCtaLabel()" title-dir="auto" size="lg" data-testid="upload-modal" allow-overflow>
-                                <livewire:feed.upload-post-form />
+                                {{-- Drawn the first time it is opened, not on every page (UploadPostForm::$opened). --}}
+                                <livewire:feed.upload-post-form :opened="false" />
                             </x-ui.modal>
                             @endif
                         </div>
@@ -439,7 +495,7 @@
                         </div>
                         <button
                             type="button"
-                            class="grid size-8 shrink-0 cursor-pointer place-items-center rounded-rgSm border border-rg-border2 bg-rg-card2 text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+                            class="rg-tap grid size-8 shrink-0 cursor-pointer place-items-center rounded-rgSm border border-rg-border2 bg-rg-card2 text-rg-text2 transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                             aria-label="{{ __('ui.nav.close_menu') }}"
                             data-testid="mobile-nav-close"
                             x-on:click="mobileNavOpen = false"
@@ -550,6 +606,27 @@
             <livewire:votes.waiting-votes-bar />
         @endif
 
+        {{-- Sizes and units, opened by a question's "Change" (docs/rating/configurable-voting.md, "Regional
+             scales"): drawn empty, reading nothing, until it is opened. --}}
+        @unless ($focused)
+            <livewire:rating.sizes-and-units layout="dialog" />
+        @endunless
+
+        {{-- A new level's or a medal's moment, once, while members see Engagement (EngagementMoment); a game's own
+             page keeps its steps clear of it. --}}
+        @if (! $focused && app(\App\Support\Engagement\EngagementOnSite::class)->isForMember(auth()->user()))
+            <livewire:engagement.engagement-moment />
+        @endif
+
+        {{-- The page's one report dialog, opened by any report button on it (x-reports.report-button). --}}
+        @auth
+            <livewire:reports.report-modal variant="dialog" wire:key="page-report-dialog" />
+        @endauth
+
+        {{-- The page's one share dialog and one picture viewer, opened from any post card on it. --}}
+        <livewire:posts.post-share-dialog wire:key="page-share-dialog" />
+        <livewire:posts.post-viewer wire:key="page-post-viewer" />
+
         @if ($cookieNoticeDue)
             <x-cookie-notice />
         @endif
@@ -587,5 +664,10 @@
                 ></div>
             </template>
         </div>
+
+        @include('layouts.partials.push-ask', ['asking' => $pushAsking])
+        @include('layouts.partials.app-install', ['installing' => $appInstalling])
+
+        @livewireScriptConfig
     </body>
 </html>

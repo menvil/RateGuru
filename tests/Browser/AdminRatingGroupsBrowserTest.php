@@ -20,11 +20,11 @@ beforeEach(function () {
     ProjectSettings::factory()->create();
     actingAs(User::factory()->admin()->create());
 
-    $this->group = RatingGroup::factory()->create(['label' => 'Vibe', 'key' => 'vibe', 'min_options' => 2, 'max_options' => 4, 'is_active' => true, 'sort_order' => 1]);
+    $this->group = RatingGroup::factory()->create(['label' => 'Vibe', 'key' => 'vibe', 'is_active' => true, 'sort_order' => 1]);
     foreach (['Goofball', 'Majestic', 'Sleepy'] as $index => $label) {
         RatingOption::factory()->for($this->group, 'group')->create(['label' => $label, 'key' => strtolower($label), 'sort_order' => $index + 1, 'is_active' => true]);
     }
-    RatingGroup::factory()->create(['label' => 'Tricks', 'min_options' => 2, 'max_options' => 4, 'is_active' => false, 'sort_order' => 2]);
+    RatingGroup::factory()->create(['label' => 'Tricks', 'is_active' => false, 'sort_order' => 2]);
 });
 
 it('draws the list in Admin v2 at every width, the table scrolling inside its card and never the page', function (int $width) {
@@ -86,14 +86,12 @@ it('saves the settings from the top bar, which then has nothing unsaved', functi
         ->and($this->group->fresh()->label)->toBe('Vibe check');
 });
 
-it('keeps Save waiting while the range cannot hold the active options, and says why', function () {
-    $page = visitAdminEditor("/admin/rating-groups/{$this->group->id}/edit");
+it('keeps Save waiting while an active group would have too few active options, and says why', function () {
+    $tricks = RatingGroup::query()->where('label', 'Tricks')->sole();
+    $page = visitAdminEditor("/admin/rating-groups/{$tricks->id}/edit");
 
-    // Two steps down: a maximum of 2 under three active options.
-    $page->click('button[aria-label="Decrease maximum active options"]');
-    waitForScript($page, "document.getElementById('rg-admin-rating-group-max').value", '3');
-    $page->click('button[aria-label="Decrease maximum active options"]');
-    waitForScript($page, "document.getElementById('rg-admin-rating-group-max-error')?.textContent.trim() ?? ''", '3 options are active. Raise the maximum to 3, or deactivate or archive 1.');
+    $page->click('#rg-admin-rating-group-active');
+    waitForScript($page, "document.getElementById('rg-admin-rating-group-active-error')?.textContent.trim() ?? ''", '0 options are active. An active group needs at least 2.');
     waitForScript($page, "document.querySelector('.rg-admin-topbar__editor .rg-admin-button--primary').disabled && getComputedStyle(document.querySelector('.rg-admin-topbar__unsaved')).display !== 'none'");
 
     expect(adminEditorTopBar($page))->toBe(['unsaved' => true, 'discard' => true, 'save' => false]);
@@ -102,20 +100,20 @@ it('keeps Save waiting while the range cannot hold the active options, and says 
 it('takes a number typed straight into a stepper: a click selects it, typing replaces it, and the arrows step it', function () {
     $page = visitAdminEditor("/admin/rating-groups/{$this->group->id}/edit");
 
-    $page->click('#rg-admin-rating-group-max');
-    waitForScript($page, "(() => { const input = document.getElementById('rg-admin-rating-group-max'); return input.selectionStart === 0 && input.selectionEnd === input.value.length })()");
-    $page->keys('#rg-admin-rating-group-max', ['8']);
-    waitForScript($page, "document.getElementById('rg-admin-rating-group-max').value", '8');
-    $page->keys('#rg-admin-rating-group-max', ['ArrowUp']);
-    waitForScript($page, "document.getElementById('rg-admin-rating-group-max').value", '9');
-    $page->keys('#rg-admin-rating-group-max', ['ArrowDown', 'ArrowDown']);
-    waitForScript($page, "document.getElementById('rg-admin-rating-group-max').value", '7');
+    $page->click('#rg-admin-rating-group-sort');
+    waitForScript($page, "(() => { const input = document.getElementById('rg-admin-rating-group-sort'); return input.selectionStart === 0 && input.selectionEnd === input.value.length })()");
+    $page->keys('#rg-admin-rating-group-sort', ['8']);
+    waitForScript($page, "document.getElementById('rg-admin-rating-group-sort').value", '8');
+    $page->keys('#rg-admin-rating-group-sort', ['ArrowUp']);
+    waitForScript($page, "document.getElementById('rg-admin-rating-group-sort').value", '9');
+    $page->keys('#rg-admin-rating-group-sort', ['ArrowDown', 'ArrowDown']);
+    waitForScript($page, "document.getElementById('rg-admin-rating-group-sort').value", '7');
 
     waitForScript($page, "! document.querySelector('.rg-admin-topbar__editor .rg-admin-button--primary').disabled");
     $page->click('.rg-admin-topbar__editor .rg-admin-button--primary');
     waitForScript($page, "getComputedStyle(document.querySelector('.rg-admin-topbar__unsaved')).display === 'none'");
 
-    expect($this->group->fresh()->max_options)->toBe(7);
+    expect($this->group->fresh()->sort_order)->toBe(7);
 });
 
 it('archives an option from its row menu after asking', function () {

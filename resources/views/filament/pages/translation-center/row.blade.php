@@ -79,29 +79,18 @@
         >{{ $row['reference'] }}</div>
         <div class="rg-admin-translation-row__meta">
             <span>{{ number_format($row['referenceLength']) }} {{ \Illuminate\Support\Str::plural('character', $row['referenceLength']) }}</span>
-            <a href="{{ $row['sourceUrl'] }}" class="rg-admin-link rg-admin-link--quiet rg-admin-translation-row__source-link">
-                Edit source<span class="rg-admin-sr-only">: {{ $row['name'] }}</span>
-                <x-admin.ui.icon name="arrow-up-right" :size="12" />
-            </a>
+            @if ($row['sourceUrl'] !== null)
+                <a href="{{ $row['sourceUrl'] }}" class="rg-admin-link rg-admin-link--quiet rg-admin-translation-row__source-link">
+                    Edit source<span class="rg-admin-sr-only">: {{ $row['name'] }}</span>
+                    <x-admin.ui.icon name="arrow-up-right" :size="12" />
+                </a>
+            @endif
         </div>
         @if ($row['outdated'] && $row['change'] !== null)
             {{-- What changed in the English the stored translation was made from, until the row is saved and it is current again. --}}
             <div class="rg-admin-translation-row__previous" x-show="units[unit].outdated">
                 <span class="rg-admin-translation-row__previous-label">Changed since it was translated</span>
-                <div class="rg-admin-translation-row__changes" lang="en">
-                    @if ($row['change']->changed === 0)
-                        <p class="rg-admin-translation-row__change-more">Only spaces or line breaks changed: check the translation keeps the ones that matter.</p>
-                    @endif
-                    @foreach ($row['change']->sentences as $sentence)
-                        <p class="rg-admin-translation-row__change">@foreach ($sentence as $part)@if ($part['kind'] === 'removed')<del><span class="rg-admin-sr-only">Removed: </span>{{ $part['text'] }}</del>@elseif ($part['kind'] === 'added')<ins><span class="rg-admin-sr-only">Added: </span>{{ $part['text'] }}</ins>@else{{ $part['text'] }}@endif{{-- --}}@endforeach</p>
-                    @endforeach
-                    @if ($row['change']->unlisted() > 0)
-                        <p class="rg-admin-translation-row__change-more">and {{ $row['change']->unlisted() }} more {{ \Illuminate\Support\Str::plural('sentence', $row['change']->unlisted()) }}</p>
-                    @endif
-                </div>
-                @if ($row['change']->long && $row['change']->changed > 0)
-                    <p class="rg-admin-translation-row__change-note">A long text: read the whole translation again, since a change can alter the sentences around it.</p>
-                @endif
+                @include('filament.pages.translation-center.english-change', ['change' => $row['change']])
                 @if ($row['change']->long || $row['change']->changed === 0)
                     <details class="rg-admin-translation-row__previous-full">
                         <summary>The old English in full</summary>
@@ -166,6 +155,23 @@
             <x-admin.ui.icon name="circle-alert" :size="12" />
             <span x-text="error(unit)"></span>
         </p>
+
+        {{-- A creative name's other versions from its last suggestion: one click puts it in the field. --}}
+        <div class="rg-admin-translation-row__variants" x-cloak x-show="units[unit].variants.length > 1" role="group" aria-label="Other versions of {{ $row['name'] }}">
+            <span class="rg-admin-translation-row__variants-label">Versions</span>
+            <template x-for="version in units[unit].variants" x-bind:key="version">
+                <button
+                    type="button"
+                    class="rg-admin-translation-row__variant"
+                    lang="{{ $target['code'] }}"
+                    dir="{{ $target['direction'] }}"
+                    x-bind:aria-pressed="units[unit].value === version ? 'true' : 'false'"
+                    x-bind:disabled="held(unit)"
+                    x-on:click="pick(unit, version)"
+                    x-text="version"
+                ></button>
+            </template>
+        </div>
 
         {{-- Why background generation has no suggestion here, or one too old to show: information, never a field error. --}}
         <p id="{{ $dom }}-bulk" class="rg-admin-translation-row__bulk-issue" x-cloak x-show="units[unit].bulkIssue !== null">

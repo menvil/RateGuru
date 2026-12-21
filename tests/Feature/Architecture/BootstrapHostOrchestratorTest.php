@@ -130,6 +130,9 @@ function bhostMutationsLog(string $scratch): array
  * "<name>-apply-no-converge" (apply reports success but the authoritative
  * verify still fails) is present. "<name>-readonly-exit-130" simulates an
  * interrupted read-only child (SIGINT-derived exit status).
+ * "<name>-restart-pending" is a PostgreSQL restart waiting: a WARN in a
+ * passing read-only report, drift once --restart-postgresql is given, and
+ * gone after an --apply that was given it.
  */
 function bhostWriteChildStubs(string $scratch): void
 {
@@ -145,6 +148,7 @@ function bhostWriteChildStubs(string $scratch): void
                         echo "ERROR: ${me} simulated apply failure (EXTERNAL PREREQUISITE MISSING: fixture-category (/fixture/path))"
                         exit 1
                     fi
+                    [[ "$*" != *--restart-postgresql* ]] || rm -f "${STUB_TOGGLES}/${me}-restart-pending"
                     if [[ ! -e "${STUB_TOGGLES}/${me}-apply-no-converge" ]]; then
                         touch "${STUB_TOGGLES}/${me}-compliant"
                     fi
@@ -155,8 +159,17 @@ function bhostWriteChildStubs(string $scratch): void
                     if [[ -e "${STUB_TOGGLES}/${me}-readonly-exit-130" ]]; then
                         exit 130
                     fi
+                    if [[ -e "${STUB_TOGGLES}/${me}-restart-pending" && "$*" == *--restart-postgresql* ]]; then
+                        echo "  DRIFT    config-test:postgresql — waiting for a restart: shared_preload_libraries"
+                        echo "SUMMARY"
+                        echo "DRIFT: 1"
+                        exit 1
+                    fi
                     if [[ -e "${STUB_TOGGLES}/${me}-compliant" ]]; then
                         echo "${me} report line"
+                        if [[ -e "${STUB_TOGGLES}/${me}-restart-pending" ]]; then
+                            echo "  WARN     config-test:postgresql — PostgreSQL waits for a restart to apply: shared_preload_libraries — run Prepare with restart_postgresql"
+                        fi
                         echo "SUMMARY"
                         echo "PASS: 10"
                         echo "MISSING: 0"
@@ -517,6 +530,70 @@ it('skips already-satisfied slices and applies only the unsatisfied ones', funct
 
         expect($exit)->toBe(0, $output);
         expect(bhostMutationsLog($scratch))->toBe(['services-installer --apply']);
+    } finally {
+        bhostCleanup($scratch);
+    }
+});
+
+it('restarts PostgreSQL only with --restart-postgresql, handed to the services slice alone', function () {
+    // A compliant host whose PostgreSQL waits for a restart.
+    $scratch = bhostScratchDir();
+
+    try {
+        $env = bhostFixture($scratch, ['compliant' => ['5.2', '5.3', '5.4']]);
+        touch($scratch.'/toggles/services-installer-restart-pending');
+
+        // Without consent: nothing to apply, and the warning is shown rather
+        // than buried in a skipped slice's report.
+        [$exit, $output] = bhostRun(['--apply'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect(bhostMutationsLog($scratch))->toBe([]);
+        expect($output)->toContain('    WARN     config-test:postgresql — PostgreSQL waits for a restart to apply: shared_preload_libraries — run Prepare with restart_postgresql');
+
+        [$exit, $output] = bhostRun(['--verify'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect($output)->toContain('WARN     config-test:postgresql — PostgreSQL waits for a restart');
+
+        // With it: the services slice's own verify, given the consent, says
+        // drift, and the slice is applied with it — the other slices never
+        // see the flag.
+        file_put_contents($scratch.'/log/children.log', '');
+
+        [$exit, $output] = bhostRun(['--apply', '--restart-postgresql'], $env);
+
+        expect($exit)->toBe(0, $output);
+        expect(bhostChildrenLog($scratch))->toBe([
+            'runtime-installer --verify',
+            'hostlayout-installer --verify',
+            'services-installer --verify --restart-postgresql',
+            'services-installer --apply --restart-postgresql',
+            'services-installer --verify --restart-postgresql',
+            'preflight --check',
+        ]);
+        expect(bhostMutationsLog($scratch))->toBe(['services-installer --apply --restart-postgresql']);
+        expect($output)->not->toContain('waits for a restart');
+    } finally {
+        bhostCleanup($scratch);
+    }
+});
+
+it('takes --restart-postgresql with --apply and --verify alone', function () {
+    $scratch = bhostScratchDir();
+
+    try {
+        $env = bhostFixture($scratch);
+
+        [$exit, $output] = bhostRun(['--check', '--restart-postgresql'], $env);
+        expect($exit)->toBe(1, $output);
+        expect($output)->toContain('--restart-postgresql goes with --apply or --verify');
+
+        [$exit, $output] = bhostRun(['--apply', '--restart-postgresql', '--restart-postgresql'], $env);
+        expect($exit)->toBe(1, $output);
+        expect($output)->toContain('--restart-postgresql given more than once');
+
+        expect(bhostChildrenLog($scratch))->toBe([]);
     } finally {
         bhostCleanup($scratch);
     }

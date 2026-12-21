@@ -240,6 +240,10 @@ return [
         'language_description' => 'Choose your preferred interface language.',
         'notifications' => 'Notifications',
         'notifications_description' => 'Manage your in-app notification preferences.',
+        'sizes' => 'Sizes and units',
+        'sizes_description' => 'Answers about sizes, distances and the like are shown as they are used in the country you pick.',
+        'sizes_automatic' => 'Automatically (:country)',
+        'sizes_automatic_unknown' => 'Automatically',
     ],
     'actions' => [
         'save' => 'Save',
@@ -263,6 +267,12 @@ return [
         'up' => 'Up',
         'down' => 'Down',
         'option_unavailable' => 'Rating option is not available for this group.',
+        'sizes_in' => 'Sizes and units: :country',
+        'sizes_unknown' => 'Sizes and units',
+        'sizes_change' => 'Change',
+        'answer_reads_one' => 'Your answer ≈ :option',
+        'answer_reads_two' => 'Your answer ≈ :first or :second',
+        'answer_reads_range' => 'Your answer ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Guests cannot vote.',
             'guest_comment' => 'Guests cannot vote on comments.',

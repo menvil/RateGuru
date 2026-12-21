@@ -240,6 +240,10 @@ return [
         'language_description' => 'Izberi želeni jezik vmesnika.',
         'notifications' => 'Obvestila',
         'notifications_description' => 'Upravljaj nastavitve obvestil v aplikaciji.',
+        'sizes' => 'Velikosti in enote',
+        'sizes_description' => 'Odgovori o velikostih, razdaljah in podobnem so prikazani tako, kot se uporabljajo v izbrani državi.',
+        'sizes_automatic' => 'Samodejno (:country)',
+        'sizes_automatic_unknown' => 'Samodejno',
     ],
     'actions' => [
         'save' => 'Shrani',
@@ -263,6 +267,12 @@ return [
         'up' => 'Gor',
         'down' => 'Dol',
         'option_unavailable' => 'Možnost ocene za to skupino ni na voljo.',
+        'sizes_in' => 'Velikosti in enote: :country',
+        'sizes_unknown' => 'Velikosti in enote',
+        'sizes_change' => 'Spremeni',
+        'answer_reads_one' => 'Tvoj odgovor ≈ :option',
+        'answer_reads_two' => 'Tvoj odgovor ≈ :first ali :second',
+        'answer_reads_range' => 'Tvoj odgovor ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Gostje ne morejo glasovati.',
             'guest_comment' => 'Gostje ne morejo glasovati za komentarje.',

@@ -1,20 +1,28 @@
 <?php
 
+use App\Filament\Pages\EngagementMedalPage;
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\PushNotificationsPage;
 use App\Filament\Resources\Categories\Pages\ManageCategories;
 use App\Filament\Resources\RatingGroups\Pages\EditRatingGroup;
 use App\Filament\Resources\Tags\Pages\ManageTags;
 use App\Models\Category;
+use App\Models\EngagementCollection;
+use App\Models\EngagementLadderStep;
+use App\Models\EngagementMedal;
+use App\Models\EngagementMedalAward;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Tag;
 use App\Models\User;
 use App\Support\Settings\PresetSettingsBuilder;
+use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Translations\ProjectContentSection;
 use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\ProjectTranslationUnit;
 use App\Support\Translations\RepositoryTranslations;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
@@ -144,6 +152,98 @@ it('lists every tag', function () {
         ->toBe([ProjectContentSection::Tags, $tag->id, 'zoomies', 'zoomies', 'name'])
         ->and(unitLimits($unit))->toBe([80, false])
         ->and($unit->translations)->toBe([]);
+});
+
+it('lists the name and description of a medal members can see, a medal in tiers keeping its {count}, never a draft', function () {
+    ProjectSettings::factory()->create();
+    $voter = EngagementMedal::query()->where('key', 'voter')->sole();
+    $voter->forceFill(['status' => EngagementMedal::ACTIVE, 'name_translations' => ['ru' => 'Голосующий']])->save();
+    $draft = EngagementMedal::query()->where('key', 'game-on')->sole();
+
+    $units = catalogUnits();
+    $name = $units["engagement_medals:{$voter->id}:name"];
+
+    expect([$name->section, $name->recordId, $name->key, $name->label, $name->field])
+        ->toBe([ProjectContentSection::EngagementMedals, $voter->id, 'voter', 'The Voter', 'name'])
+        ->and(unitLimits($name))->toBe([40, false])
+        ->and($name->translations)->toBe(['ru' => 'Голосующий'])
+        ->and(unitLimits($units["engagement_medals:{$voter->id}:description"]))->toBe([160, true])
+        ->and($units["engagement_medals:{$voter->id}:description"]->usage)->toContain('{count} is the tier’s threshold')
+        ->and($units)->not->toHaveKey("engagement_medals:{$draft->id}:name");
+});
+
+it('lists the site levels while members see them, Engagement on the site', function () {
+    ProjectSettings::factory()->create();
+    $level = EngagementLadderStep::query()->where('position', 4)->sole();
+
+    expect(catalogUnits())->not->toHaveKey("engagement_levels:{$level->id}:name");
+
+    allowEngagementOnSite();
+    $unit = catalogUnits()["engagement_levels:{$level->id}:name"];
+
+    expect([$unit->section, $unit->key, $unit->label, $unit->reference])->toBe([ProjectContentSection::EngagementLevels, 'level-4', 'Level 4', 'Connoisseur'])
+        ->and(unitLimits($unit))->toBe([40, false]);
+});
+
+it('lists the medal collections while members see them', function () {
+    ProjectSettings::factory()->create();
+    $welcome = EngagementCollection::query()->where('key', 'welcome')->sole();
+
+    expect(catalogUnits())->not->toHaveKey("engagement_collections:{$welcome->id}:name");
+
+    allowEngagementOnSite();
+    $unit = catalogUnits()["engagement_collections:{$welcome->id}:name"];
+
+    expect([$unit->section, $unit->key, $unit->reference])->toBe([ProjectContentSection::EngagementCollections, 'welcome', 'Welcome'])
+        ->and(unitLimits($unit))->toBe([40, false]);
+});
+
+it('saves a medal collection translation, reads it back, and takes it away with a blank, keeping its other languages', function () {
+    ProjectSettings::factory()->create();
+    allowEngagementOnSite();
+    $welcome = EngagementCollection::query()->where('key', 'welcome')->sole();
+    $id = "engagement_collections:{$welcome->id}:name";
+    $catalog = app(ProjectTranslationCatalog::class);
+
+    DB::transaction(fn () => $catalog->write($id, 'ru', 'Добро пожаловать', function (): void {}));
+    DB::transaction(fn () => $catalog->write($id, 'de', 'Willkommen', function (): void {}));
+
+    $listed = collect($catalog->unitsIn(ProjectContentSection::EngagementCollections))->firstWhere('id', $id);
+
+    expect($welcome->fresh()->name_translations)->toBe(['ru' => 'Добро пожаловать', 'de' => 'Willkommen'])
+        ->and($catalog->find($id)?->translation('ru'))->toBe('Добро пожаловать')
+        ->and($listed?->translation('de'))->toBe('Willkommen');
+
+    DB::transaction(fn () => $catalog->write($id, 'ru', '', function (): void {}));
+
+    expect($welcome->fresh()->name_translations)->toBe(['de' => 'Willkommen'])
+        ->and($catalog->find($id)?->translation('ru'))->toBeNull();
+});
+
+it('lists an archived medal only while members have it', function () {
+    ProjectSettings::factory()->create();
+    $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
+    $medal->forceFill(['status' => EngagementMedal::ARCHIVED])->save();
+
+    expect(catalogUnits())->not->toHaveKey("engagement_medals:{$medal->id}:name");
+
+    EngagementMedalAward::query()->create(['user_id' => User::factory()->create()->id, 'medal_id' => $medal->id, 'source' => 'rule', 'awarded_at' => now()]);
+
+    expect(catalogUnits())->toHaveKey("engagement_medals:{$medal->id}:name");
+});
+
+it('saves a medal translation whatever its condition, without telling the engine anything changed', function () {
+    ProjectSettings::factory()->create();
+    $medal = EngagementMedal::query()->where('key', 'game-on')->sole();
+    $medal->forceFill(['status' => EngagementMedal::ACTIVE])->save();
+    // A condition the engine can no longer read, as a signal retired would leave one.
+    EngagementMedal::query()->whereKey($medal->id)->update(['condition' => json_encode(['rows' => [['signal' => 'gone.away', 'count' => 'count']]])]);
+    Cache::put(EngagementMedal::SIGNALS_KEY, ['game.completed']);
+
+    DB::transaction(fn () => app(ProjectTranslationCatalog::class)->write("engagement_medals:{$medal->id}:name", 'ru', 'Играем!', function (): void {}));
+
+    expect($medal->fresh()->name_translations)->toBe(['ru' => 'Играем!'])
+        ->and(Cache::get(EngagementMedal::SIGNALS_KEY))->toBe(['game.completed']);
 });
 
 it('lists the label and description of an active rating group', function () {
@@ -347,6 +447,30 @@ it('holds every translation to the limits of the English field it translates', f
         ->and($fields['rating_options']['description'][1])->toBeTrue()
         ->and($fields['rating_groups']['label'][1])->toBeFalse()
         ->and($fields['rating_options']['label'][1])->toBeFalse();
+
+    // A push's English, on Growth → Notifications' Messages: one character over each limit is refused, the limit itself saved.
+    $messages = Livewire::test(PushNotificationsPage::class);
+
+    foreach (['title', 'body'] as $field) {
+        [$limit] = $fields['push_messages'][$field];
+
+        $messages->set("drafts.new_duel.{$field}", str_repeat('m', $limit + 1))->call('saveMessage', 'new_duel')->assertHasErrors(["drafts.new_duel.{$field}" => 'max'])
+            ->set("drafts.new_duel.{$field}", str_repeat('m', $limit))->call('saveMessage', 'new_duel')->assertHasNoErrors();
+    }
+
+    expect($fields['push_messages']['body'][1])->toBeTrue()
+        ->and($fields['push_messages']['title'][1])->toBeFalse();
+
+    // A medal's English, on its own page: one character over each limit is refused, the limit itself saved.
+    $medal = Livewire::test(EngagementMedalPage::class, ['medal' => 'game-on']);
+
+    foreach ($fields['engagement_medals'] as $field => [$limit]) {
+        $medal->set("data.{$field}", str_repeat('m', $limit + 1))->dispatch('save-engagement-medal')->assertHasErrors(["data.{$field}" => 'max'])
+            ->set("data.{$field}", str_repeat('m', $limit))->dispatch('save-engagement-medal')->assertHasNoErrors();
+    }
+
+    expect($fields['engagement_medals']['description'][1])->toBeTrue()
+        ->and($fields['engagement_medals']['name'][1])->toBeFalse();
 });
 
 it('translates the same settings and page fields the repository ships', function () {
@@ -379,6 +503,8 @@ it('reads all content with one query per section, however much of it there is', 
         }
     };
     $queries = function (): int {
+        // As a request reads them: the project's settings once, for whether members see the site's levels.
+        app(ProjectSettingsManager::class)->flush();
         DB::flushQueryLog();
         DB::enableQueryLog();
         translationCatalog()->units();
@@ -394,8 +520,9 @@ it('reads all content with one query per section, however much of it there is', 
     $many = $queries();
 
     // The settings row, categories, rating groups, options and their groups, tags;
-    // games, then rounds, options, results and flow steps with what they belong to.
+    // games, then rounds, options, results and flow steps with what they belong to; the pushes' texts; the medals;
+    // the project's settings, for whether members see the site's levels, the medals' collections, the quests, the challenges, the leaderboards and the titles, and those.
     expect($few)->toBe($many)
-        ->and($many)->toBeLessThanOrEqual(20)
+        ->and($many)->toBeLessThanOrEqual(29)
         ->and(count(catalogUnits()))->toBeGreaterThan(13 * 5);
 });

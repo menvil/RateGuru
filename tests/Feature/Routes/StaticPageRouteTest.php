@@ -212,7 +212,8 @@ it('gives each static page its own footer label in every language', function () 
 
 it('links the legal pages to one another and to the contact page, every link one of the site’s own pages', function () {
     $pages = storedPages();
-    $routes = collect(['pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact'])->map(fn (string $name): string => parse_url(route($name), PHP_URL_PATH))->all();
+    // The Notifications page too: where the privacy and cookies pages send a person to turn notifications off.
+    $routes = collect(['pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact', 'push.settings'])->map(fn (string $name): string => parse_url(route($name), PHP_URL_PATH))->all();
 
     foreach (['about', 'privacy', 'terms', 'cookies', 'guidelines', 'copyright'] as $key) {
         preg_match_all('/\]\((\/[a-z-]*)\)/', $pages[$key]['en']['content'], $links);

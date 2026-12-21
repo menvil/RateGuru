@@ -37,8 +37,15 @@ final class UpdateRatingOptionAction
                     throw new RatingOptionIsArchivedException('An archived option cannot be active; unarchive it first.');
                 }
 
-                $this->validateTransition->handle($group, $lockedOption->is_active, $willBeActive);
-                $lockedOption->update($data);
+                // Its words may change whatever the question has; its place on the line only without scales.
+                $lockedOption->fill($data);
+
+                if ($lockedOption->isDirty(['key', 'is_active', 'sort_order', 'archived_at'])) {
+                    $this->validateTransition->ensureOwnAnswersMayChange($group);
+                }
+
+                $this->validateTransition->handle($group, (bool) $lockedOption->getOriginal('is_active'), $willBeActive);
+                $lockedOption->save();
 
                 return $lockedOption;
             },

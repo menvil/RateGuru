@@ -3,10 +3,15 @@
 use App\Actions\Analytics\RefreshAnalyticsDayAction;
 use App\Actions\Analytics\RefreshAnalyticsGameCellsAction;
 use App\Actions\Auth\ScreenRegistrationAction;
+use App\Actions\Engagement\RecordEngagementFactAction;
 use App\Actions\Games\ApplyGameTrafficAction;
 use App\Actions\Games\ChangeGameStatusAction;
 use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\PublishGameVersionAction;
+use App\Actions\Push\CreatePushKeysAction;
+use App\Actions\Push\PlanDailyPushesAction;
+use App\Actions\Push\SetPushModeAction;
+use App\Actions\Rating\SaveRatingScaleAction;
 use App\Actions\Settings\UpdateProjectLocaleSettingsAction;
 use App\Actions\Studio\ApplyStudioDiscussionGenerationAction;
 use App\Actions\Studio\ApproveStudioPlanAction;
@@ -17,8 +22,10 @@ use App\Actions\Studio\RequestStudioSampleImportAction;
 use App\Actions\Studio\SaveStudioDiscussionTreeAction;
 use App\Actions\Studio\SaveStudioVotesAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
+use App\Actions\Translations\AskAboutSiteTextAction;
 use App\Actions\Translations\ReadProjectTranslationGenerationAction;
 use App\Actions\Translations\StartProjectTranslationGenerationAction;
+use App\Actions\Translations\SuggestSiteTextChangeAction;
 use App\Actions\Translations\UpdateProjectTranslationAction;
 use App\Data\Studio\SavedStudioDiscussion;
 use App\Data\Studio\SavedStudioVotes;
@@ -31,6 +38,7 @@ use App\Data\Studio\StudioVotesData;
 use App\Enums\AccountSignupMethod;
 use App\Enums\AccountSignupPlace;
 use App\Enums\CommentStatus;
+use App\Enums\EngagementSignal;
 use App\Enums\GameAccountOutcome;
 use App\Enums\GameAttemptStatus;
 use App\Enums\GameAudience;
@@ -43,7 +51,9 @@ use App\Enums\MediaStatus;
 use App\Enums\MediaTool;
 use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
+use App\Enums\MediaVisibility;
 use App\Enums\PostStatus;
+use App\Enums\PushMode;
 use App\Enums\ReportStatus;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
@@ -53,8 +63,10 @@ use App\Enums\TrafficChannel;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficSpendOrigin;
 use App\Enums\VoteType;
+use App\Exceptions\Engagement\CannotManageEngagementException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Translations\CannotGenerateTranslationsException;
+use App\Exceptions\Translations\CannotSuggestSiteTextChangeException;
 use App\Filament\Support\ReportPeriodMemory;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Jobs\Studio\ExecuteStudioActionJob;
@@ -73,6 +85,10 @@ use App\Models\AnalyticsGameCell;
 use App\Models\AnalyticsRollupState;
 use App\Models\Category;
 use App\Models\Comment;
+use App\Models\EngagementChallenge;
+use App\Models\EngagementFact;
+use App\Models\EngagementLadderStep;
+use App\Models\EngagementXpRule;
 use App\Models\Game;
 use App\Models\GameAssignment;
 use App\Models\GameAttempt;
@@ -92,11 +108,19 @@ use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\PersonaProfile;
 use App\Models\Post;
+use App\Models\PostRatingTotal;
 use App\Models\ProjectSettings;
 use App\Models\ProjectTranslationSource;
+use App\Models\PushDelivery;
+use App\Models\PushMessage;
+use App\Models\PushSetting;
+use App\Models\PushSubscription;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Models\RatingScale;
+use App\Models\RatingVote;
 use App\Models\Report;
+use App\Models\SiteTextSuggestion;
 use App\Models\StudioAction;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
@@ -122,25 +146,34 @@ use App\Models\WaitingVote;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Games\GameDraftQuery;
 use App\Queries\Games\GameTrafficQuery;
+use App\Services\Media\AvifEncoding;
 use App\Services\Media\Classification\ClassificationInput;
 use App\Services\Media\Classification\ClassificationResult;
 use App\Services\Media\Classification\MediaContentClassifier;
 use App\Services\Media\Exceptions\MediaToolTimedOutException;
 use App\Services\Media\GeneratedMediaVariant;
 use App\Services\Media\ImageVariantProcessor;
+use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaReferenceChecker;
+use App\Services\Media\MediaStorage;
+use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
 use App\Services\Media\MediaVariantSpecification;
 use App\Services\Media\NormalizedImage;
+use App\Services\Media\StoredMedia;
 use App\Services\Media\VideoProbeResult;
 use App\Support\Analytics\AnalyticsFilter;
 use App\Support\Analytics\AnalyticsPeriod;
 use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\CampaignKey;
 use App\Support\Auth\GoogleIdTokenVerifier;
+use App\Support\Auth\GoogleSignInButton;
 use App\Support\Auth\RecentConfirmation;
 use App\Support\Auth\RegistrationFormStamp;
+use App\Support\Engagement\Conditions\EngagementCondition;
+use App\Support\Engagement\EngagementSubject;
+use App\Support\Engagement\StreakSettings;
 use App\Support\Games\Drafts\ContentSetReport;
 use App\Support\Games\Flow\FlowStepDraft;
 use App\Support\Games\Flow\GameFlowValidator;
@@ -156,8 +189,12 @@ use App\Support\Import\ImportFetchPolicy;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
 use App\Support\Import\ResolvedImportTarget;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
+use App\Support\Push\Base64Url;
+use App\Support\Push\P256;
+use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Studio\StudioExecutionSwitch;
@@ -175,12 +212,16 @@ use App\Support\TranslationEngine\Enums\TranslationDataClassification;
 use App\Support\TranslationEngine\Enums\TranslationErrorCode;
 use App\Support\TranslationEngine\Exceptions\TranslationProviderException;
 use App\Support\Translations\Generation\ProjectTranslationGenerationPlan;
+use App\Support\Translations\SiteText;
+use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
 use Carbon\CarbonImmutable;
 use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
 use Firebase\JWT\JWT;
+use Illuminate\Cache\ArrayStore;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -195,6 +236,7 @@ use Illuminate\Queue\Events\JobQueued;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\File;
@@ -203,6 +245,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
@@ -270,37 +313,6 @@ pest()->beforeEach(function (): void {
         traceBrowserTest('end');
     }
 })->in('Browser');
-
-/*
-|--------------------------------------------------------------------------
-| Expectations
-|--------------------------------------------------------------------------
-|
-| When you're writing tests, you often need to check that values meet certain conditions. The
-| "expect()" function gives you access to a set of "expectations" methods that you can use
-| to assert different things. Of course, you may extend the Expectation API at any time.
-|
-*/
-
-expect()->extend('toBeOne', function () {
-    return $this->toBe(1);
-});
-
-/*
-|--------------------------------------------------------------------------
-| Functions
-|--------------------------------------------------------------------------
-|
-| While Pest is very powerful out-of-the-box, you may have some testing code specific to your
-| project that you don't want to repeat in every file. Here you can also expose helpers as
-| global functions to help you to reduce the number of lines of code in your test files.
-|
-*/
-
-function something()
-{
-    // ..
-}
 
 /**
  * A HostResolver test double that never touches real DNS — shared by every
@@ -1183,6 +1195,56 @@ function seedFeedFilterGroups(): void
 }
 
 /**
+ * The cookies page as the repository ships it, without the row of one cookie: what a project stored before the
+ * migration that adds that row ran.
+ */
+function cookiesPageWithoutRow(string $cookie): string
+{
+    return implode("\n", array_filter(
+        explode("\n", (string) config('static-pages.defaults.cookies.en.content')),
+        fn (string $line): bool => ! str_starts_with($line, "| {$cookie} |"),
+    ));
+}
+
+/**
+ * A rating question with $own options of its own, labelled "1" to "$own" and
+ * ordered so: the line 0–$own a regional scale's options lie over
+ * (docs/rating/configurable-voting.md, "Regional scales").
+ */
+function ratingQuestionWithOwnOptions(int $own = 10): RatingGroup
+{
+    $group = RatingGroup::factory()->create();
+
+    foreach (range(1, $own) as $n) {
+        RatingOption::factory()->for($group, 'group')->create(['key' => "own_{$n}", 'label' => (string) $n, 'sort_order' => $n * 10]);
+    }
+
+    return $group;
+}
+
+/**
+ * A regional scale of $group saved as the admin would, its options splitting
+ * the question's own evenly.
+ *
+ * @param  list<string>  $labels
+ * @param  list<string>  $countries
+ */
+function evenRegionalScale(RatingGroup $group, array $labels, array $countries = ['DE'], string $name = 'Europe'): RatingScale
+{
+    $length = $group->lineLength();
+    $options = array_map(fn (string $label, int $index): array => [
+        'label' => $label,
+        'to' => round($length * ($index + 1) / count($labels), 4),
+    ], $labels, array_keys($labels));
+
+    return app(SaveRatingScaleAction::class)->handle(User::factory()->admin()->create(), $group, null, [
+        'name' => $name,
+        'countries' => $countries,
+        'options' => $options,
+    ]);
+}
+
+/**
  * The following image-marker helpers are shared across multiple Media test
  * files (GdImageIngestorTest, GdImageVariantProcessorTest, and everything
  * that generates fixture bytes for MediaVariantGenerator/Writer/Job/Command
@@ -1363,8 +1425,9 @@ function variantSpec(
     MediaResizeMode $mode = MediaResizeMode::Contain,
     int $quality = 82,
     ?string $outputMimeType = null,
+    ?MediaVariantName $alternativeOf = null,
 ): MediaVariantSpecification {
-    return new MediaVariantSpecification($name, $maxWidth, $maxHeight, $mode, $quality, $outputMimeType);
+    return new MediaVariantSpecification($name, $maxWidth, $maxHeight, $mode, $quality, $outputMimeType, $alternativeOf);
 }
 
 /**
@@ -1384,7 +1447,11 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
     /** @var list<string> */
     public array $invoked = [];
 
-    public function __construct(private ?MediaVariantName $failOnceFor = null) {}
+    /**
+     * @param  list<MediaVariantName>  $heavierThanWebp  AVIF copies made larger than the WebP they copy; every
+     *                                                   other copy comes out smaller
+     */
+    public function __construct(private ?MediaVariantName $failOnceFor = null, private array $heavierThanWebp = []) {}
 
     public function generate(string $masterBytes, string $mimeType, MediaVariantSpecification $specification): GeneratedMediaVariant
     {
@@ -1397,7 +1464,11 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
         }
 
         $outputMimeType = $specification->outputMimeType ?? $mimeType;
-        $bytes = "{$specification->name->value}-bytes";
+        // "<name>-bytes" of a copy is longer than its WebP's, so a copy is
+        // smaller only as "avif".
+        $bytes = $outputMimeType === 'image/avif' && ! in_array($specification->name, $this->heavierThanWebp, true)
+            ? 'avif'
+            : "{$specification->name->value}-bytes";
 
         return new GeneratedMediaVariant(
             bytes: $bytes,
@@ -1406,6 +1477,7 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
                 'image/jpeg' => 'jpg',
                 'image/png' => 'png',
                 'image/webp' => 'webp',
+                'image/avif' => 'avif',
             },
             byteSize: strlen($bytes),
             width: $specification->maxWidth,
@@ -1420,13 +1492,80 @@ final class RecordingImageVariantProcessor implements ImageVariantProcessor
  * Bind it before resolving MediaVariantGenerator (or running the job or
  * command): the writer takes the processor in its constructor.
  */
-function bindRecordingImageVariantProcessor(?MediaVariantName $failOnceFor = null): RecordingImageVariantProcessor
+function bindRecordingImageVariantProcessor(?MediaVariantName $failOnceFor = null, MediaVariantName ...$heavierThanWebp): RecordingImageVariantProcessor
 {
-    $processor = new RecordingImageVariantProcessor($failOnceFor);
+    $processor = new RecordingImageVariantProcessor($failOnceFor, array_values($heavierThanWebp));
 
     app()->instance(ImageVariantProcessor::class, $processor);
 
     return $processor;
+}
+
+/**
+ * Turns the AVIF copies on, which tests otherwise make none of (TestCase),
+ * whatever this PHP's GD can write: for a test whose processor encodes
+ * nothing (RecordingImageVariantProcessor), or that only reads variant rows.
+ * Bind it before resolving the registry, the generator or a command.
+ */
+function withAvifCopies(): void
+{
+    app()->instance(AvifEncoding::class, new AvifEncoding(available: true));
+}
+
+/**
+ * Turns the AVIF copies on for a test that encodes them with GD itself, and
+ * skips the test where this PHP's GD cannot write AVIF — CI's build may not.
+ */
+function withGdAvifEncoder(): void
+{
+    if (! withAvifCopiesWhereGdCan()) {
+        test()->markTestSkipped('This PHP\'s GD cannot write AVIF (no imageavif(), or gd_info() reports no AVIF Support): the AVIF copies are never made here.');
+    }
+}
+
+/**
+ * Turns the AVIF copies on where this PHP's GD can write them, and says
+ * whether it did: for a test that should hold either way — a page's layout,
+ * drawn in a <picture> or as the <img> alone.
+ */
+function withAvifCopiesWhereGdCan(): bool
+{
+    if (! (new AvifEncoding)->available()) {
+        return false;
+    }
+
+    withAvifCopies();
+
+    return true;
+}
+
+/**
+ * A Ready post asset on the faked public disk, for the media:generate-variants
+ * and media:backfill-variants tests. The master is a placeholder by default:
+ * the tests that generate post variants bind RecordingImageVariantProcessor,
+ * since they check which assets and variants a command picks, not the
+ * pixels, and that double never reads the master. Pass real image bytes for
+ * a test that runs the GD processor.
+ */
+function createReadyPostAsset(int $width = 2400, int $height = 1600, string $path = 'posts/2026/08/master.jpg', string $masterBytes = 'master-bytes'): MediaAsset
+{
+    $asset = MediaAsset::factory()->postImage()->dimensions($width, $height)->create(['path' => $path]);
+    Storage::disk($asset->disk)->put($asset->path, $masterBytes);
+
+    return $asset;
+}
+
+/** A post asset with the variants every upload had before the 960 and the AVIF copies, their files on disk. */
+function postAssetWithEarlierVariants(string $path = 'posts/2026/08/earlier.jpg'): MediaAsset
+{
+    $asset = createReadyPostAsset(path: $path);
+
+    foreach ([MediaVariantName::PostFeed640, MediaVariantName::PostFeed1280, MediaVariantName::PostDetail1920, MediaVariantName::OpenGraph] as $name) {
+        $variant = MediaVariant::factory()->named($name)->create(['media_asset_id' => $asset->id]);
+        Storage::disk($variant->disk)->put($variant->path, 'variant');
+    }
+
+    return $asset;
 }
 
 /**
@@ -8577,6 +8716,12 @@ function googleIdToken(string $nonce, array $claims = [], string $kid = 'test-ke
     return JWT::encode($claims, googleSigningKey($kid)['private'], 'RS256', $kid);
 }
 
+/** The nonce the session gave its pages, as the page hands it to Google's sign-in button. */
+function oneTapNonce(): string
+{
+    return app(GoogleSignInButton::class)->nonce(session()->driver());
+}
+
 /** Google's published signing keys, answered by the faked HTTP client: the test key, or those named. */
 function fakeGoogleSigningKeys(string ...$kids): void
 {
@@ -8868,6 +9013,61 @@ function openUploadForm(mixed $page): mixed
     $page->click('[data-testid="open-upload-button"]');
 
     waitForScript($page, 'window.__rgUploadFormAnswers > 0');
+
+    return $page;
+}
+
+/**
+ * A script that makes the page's next Livewire call to this method fail on its
+ * way, as a dropped connection would, and lets every other request through: a
+ * page sends others meanwhile (its traffic signals), which a blanket failure
+ * would catch instead.
+ */
+function failNextLivewireCall(string $method): string
+{
+    return <<<JS
+        (() => {
+            const send = window.fetch;
+            window.fetch = (input, init = {}) => {
+                const url = String(input?.url ?? input);
+                if (url.includes('/livewire') && String(init.body ?? '').includes('"method":"{$method}"')) {
+                    window.fetch = send;
+                    return Promise.reject(new TypeError('offline'));
+                }
+                return send(input, init);
+            };
+        })()
+    JS;
+}
+
+/**
+ * Closes a page dialog with Escape and waits until it is gone. Alpine attaches
+ * its own handler to a closing transition's promise only on the next frame: a
+ * dialog opened again before then cancels that transition and rejects the
+ * promise unhandled (`{isFromCancelledTransition: true}`, which the JavaScript
+ * error watcher reports as `[object Object]`), and on a slow runner the next
+ * step can come that soon.
+ */
+function closePageDialog(mixed $page, string $dialog): mixed
+{
+    $page->keys("{$dialog} [data-testid=\"modal-close\"]", 'Escape');
+
+    waitForScript($page, "document.querySelector('{$dialog} [data-testid=\"modal-close\"]')?.checkVisibility() !== true");
+
+    return $page;
+}
+
+/**
+ * Opens the header's notification bell and waits until its list is there: the
+ * header's bell asks for its list the first time it is opened
+ * (NotificationBell::$listShown), so nothing in it can be read the moment it
+ * is clicked.
+ */
+function openNotificationBell(mixed $page): mixed
+{
+    $page->click('[data-testid="notification-bell"] > button');
+
+    waitForScript($page, "!! document.querySelector('[data-testid=\"notifications-dropdown\"]')?.checkVisibility() && ! document.querySelector('[data-testid=\"notifications-loading\"]')");
 
     return $page;
 }
@@ -9179,6 +9379,17 @@ function resizeAndSettle(mixed $page, int $width, int $height): mixed
     $page = $page->resize($width, $height);
 
     waitForScript($page, "window.innerWidth === {$width} && window.innerHeight === {$height}");
+
+    return waitForTwoFrames($page);
+}
+
+/**
+ * Returns the page once two rendering frames have gone by, so whatever it put
+ * off to its next frame — focus moved once Alpine has drawn the rows again,
+ * say — has had its turn: for a test that a thing did not happen.
+ */
+function waitForTwoFrames(mixed $page): mixed
+{
     $page->script('new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve(true))))');
 
     return $page;
@@ -9246,22 +9457,97 @@ function visitAdminEditor(string $url, int $width = 1440, int $height = 900): mi
  * The button of a day in a date range field's calendar (x-admin.ui.date-range-field)
  * under the given selector, the calendar moved a month at a time until the
  * day is shown — as a phone's single month, or a day months away, needs.
+ *
+ * The calendar fits its months to its room a frame after it opens or changes
+ * size, so a day within the months shown may not be drawn yet, and a step
+ * button may be hidden or disabled for that frame: both are waited for, and
+ * after each step the months are, before the calendar is read again. One
+ * script reads the calendar and takes the step, so nothing changes between
+ * the two. It clicks the step itself: the browser plugin's click waits with
+ * no end on a disabled one — the month past the last a range may reach —
+ * which is how this once hung the CI Browser suite. The whole lookup has
+ * ten seconds, its steps included; a day it can't reach in them fails,
+ * saying which days the calendar shows.
  */
 function dateRangeDayButton(mixed $page, string $calendar, CarbonImmutable $day): string
 {
     $stamp = $day->startOfDay()->getTimestamp() * 1000;
     $button = "{$calendar} [data-day=\"{$stamp}\"]";
+    $days = "[...document.querySelectorAll('{$calendar} [data-day]')].map((day) => Number(day.dataset.day))";
+    // "drawn"; "paged <the first day shown before the step>"; or why the day is not there yet, which is waited out.
+    // $mayStep is a script's true or false: whether a month may still be paged.
+    $look = fn (string $mayStep): string => <<<JS
+        (() => {
+            const days = {$days}
 
-    foreach (range(1, 24) as $step) {
-        if ($page->script("document.querySelector('{$button}') !== null")) {
+            if (days.length === 0) {
+                return 'no days drawn'
+            }
+
+            if (document.querySelector('{$button}') !== null) {
+                return 'drawn'
+            }
+
+            const first = Math.min(...days)
+            const last = Math.max(...days)
+            const shown = 'it shows ' + new Date(first).toISOString().slice(0, 10) + ' to ' + new Date(last).toISOString().slice(0, 10)
+
+            if (first <= {$stamp} && {$stamp} <= last) {
+                return shown + ', the day not drawn yet'
+            }
+
+            if (! {$mayStep}) {
+                return shown + ', with every step taken it may'
+            }
+
+            const label = first > {$stamp} ? 'Previous month' : 'Next month'
+            const step = [...document.querySelectorAll('{$calendar} [aria-label="' + label + '"]')]
+                .find((button) => button.getClientRects().length > 0 && ! button.disabled)
+
+            if (step === undefined) {
+                return shown + ', with no ' + label + ' to take'
+            }
+
+            step.click()
+
+            return 'paged ' + first
+        })()
+        JS;
+
+    // One time for the whole lookup, the steps' renders within it.
+    $steps = 0;
+    $deadline = microtime(true) + 10.0;
+
+    do {
+        $state = $page->script($look($steps < 24 ? 'true' : 'false'));
+
+        if ($state === 'drawn') {
             return $button;
         }
 
-        $earlier = $page->script("Math.min(...[...document.querySelectorAll('{$calendar} [data-day]')].map((day) => Number(day.dataset.day))) > {$stamp}");
-        $page->click("{$calendar} [aria-label=\"".($earlier ? 'Previous month' : 'Next month').'"]:visible');
+        if (is_string($state) && str_starts_with($state, 'paged ')) {
+            $steps++;
+            traceBrowserTest("date range: month {$steps}, looking for {$day->toDateString()}");
+
+            // The months move in the calendar's next render: read again once they have.
+            while (microtime(true) < $deadline && $page->script("Math.min(...{$days}) === ".substr($state, 6)) === true) {
+                browserTestPause(0.025);
+            }
+
+            continue;
+        }
+
+        browserTestPause(0.025);
+    } while (microtime(true) < $deadline);
+
+    // A last look, without a step: the time may have run out just as a step brought the day.
+    $state = $page->script($look('false'));
+
+    if ($state === 'drawn') {
+        return $button;
     }
 
-    waitForScript($page, "document.querySelector('{$button}') !== null");
+    expect($state)->toBe('drawn', "The calendar under {$calendar} never showed {$day->toDateString()}".waitForScriptDiagnosis($page));
 
     return $button;
 }
@@ -9529,6 +9815,67 @@ function unsupportedLocale(): string
 }
 
 /**
+ * A project without the pushes' shipped texts, for a test that counts every
+ * piece of project content there is: the migration gives every project those
+ * ten fields, already translated into every language
+ * (docs/architecture/push.md, "Texts"), and their own tests count them.
+ */
+function withoutShippedPushTexts(): void
+{
+    PushMessage::query()->delete();
+}
+
+/**
+ * Web push with keys made and the mode set, as an administrator saves them
+ * (docs/architecture/push.md) — On by default.
+ */
+function pushReady(PushMode $mode = PushMode::On): PushSetting
+{
+    $admin = User::factory()->admin()->create();
+    $settings = app(CreatePushKeysAction::class)->handle($admin, PushSetting::current()->lock_version);
+
+    return app(SetPushModeAction::class)->handle($admin, $mode, $settings->lock_version);
+}
+
+/**
+ * A subscription as a browser's push manager hands it to the page: a push
+ * service's address, a real P-256 key and an auth secret.
+ *
+ * @return array{endpoint: string, expirationTime: null, keys: array{p256dh: string, auth: string}}
+ */
+function browserPushSubscription(string $endpoint = 'https://fcm.googleapis.com/fcm/send/site-browser'): array
+{
+    return ['endpoint' => $endpoint, 'expirationTime' => null, 'keys' => ['p256dh' => Base64Url::encode(P256::generate()['public_raw']), 'auth' => Base64Url::encode(random_bytes(16))]];
+}
+
+/** The daily push planned at this moment, in UTC (docs/architecture/push.md, "The daily push"): the pushes queued. */
+function planDailyPushesAt(string $utc): int
+{
+    test()->travelTo(CarbonImmutable::parse($utc, 'UTC'));
+
+    return app(PlanDailyPushesAction::class)->handle(CarbonImmutable::now());
+}
+
+/** A guest's device subscribed in the browser holding this visitor token, in UTC and seen on the morning the tests plan. */
+function guestPushDevice(string $browser, array $attributes = []): PushSubscription
+{
+    return PushSubscription::factory()->create(['visitor_hash' => browserHashOf($browser), 'timezone' => 'UTC', 'last_seen_at' => CarbonImmutable::parse('2026-12-12 10:00', 'UTC'), ...$attributes]);
+}
+
+/**
+ * Installing the site offered in this mode, on these kinds of device — every
+ * kind when none are named (docs/architecture/push.md, "Installing the app").
+ *
+ * @param  list<string>|null  $platforms
+ */
+function offerInstalling(PushMode $mode = PushMode::On, ?array $platforms = null): void
+{
+    // The one row is row 1, whatever the sequence says.
+    (PushSetting::query()->find(1) ?? (new PushSetting)->forceFill(['id' => 1, 'mode' => PushMode::Off, 'lock_version' => 1]))
+        ->forceFill(['install_mode' => $mode, 'install_platforms' => $platforms])->save();
+}
+
+/**
  * Two installed languages other than English, for tests that need distinct
  * roles — one offered, one withheld; a project default that is not the
  * technical fallback. Taken from config/locales.php like everything else, so
@@ -9749,6 +10096,65 @@ function removeCatalogScratchDirectory(TestCase $test): void
     }
 }
 
+/** A translator's suggestion for one line, made on the text the line has now unless a fingerprint is given. */
+function suggestFor(User $author, string $key, string $locale, string $kind, mixed $text, ?string $why = null, ?string $fingerprint = null): SiteTextSuggestion
+{
+    return app(SuggestSiteTextChangeAction::class)->handle(
+        $author, $key, $locale, $kind, $text, $why,
+        $fingerprint ?? app(SiteTextCatalog::class)->find($key, $locale)->fingerprint(),
+    );
+}
+
+/** A translator's question about one line, asked on the text the line has now. */
+function askAbout(User $translator, string $key, string $locale, mixed $question): SiteTextSuggestion
+{
+    return app(AskAboutSiteTextAction::class)->handle($translator, $key, $locale, $question, siteText($key, $locale)->fingerprint());
+}
+
+/** Why an action on the site's own text refused — the reason it gave — or null when it did not. */
+function siteTextRefusal(Closure $attempt): ?string
+{
+    try {
+        $attempt();
+    } catch (CannotSuggestSiteTextChangeException $exception) {
+        return $exception->reason;
+    }
+
+    return null;
+}
+
+/** One line of the site's own text in one language, as the catalogs read it now; it has to be there. */
+function siteText(string $key, string $locale): SiteText
+{
+    return app(SiteTextCatalog::class)->find($key, $locale) ?? throw new RuntimeException("No site text [{$key}] in [{$locale}].");
+}
+
+/**
+ * Language catalogs built for the case — lines by language and catalog, and
+ * the languages given a JSON catalog — and an inspector reading them, so what
+ * a test proves is caught, or shown, comes from exactly what it wrote and not
+ * from today's catalogs. The file that uses it removes them again with
+ * removeCatalogScratchDirectory($this) in its afterEach.
+ */
+function catalogFixture(array $locales, array $json = []): TranslationCatalogInspector
+{
+    $root = catalogScratchDirectory();
+
+    foreach ($locales as $locale => $catalogs) {
+        File::ensureDirectoryExists("{$root}/{$locale}");
+
+        foreach ($catalogs as $catalog => $lines) {
+            File::put("{$root}/{$locale}/{$catalog}.php", '<?php return '.var_export($lines, true).';');
+        }
+    }
+
+    foreach ($json as $locale) {
+        File::put("{$root}/{$locale}.json", '{}');
+    }
+
+    return new TranslationCatalogInspector($root);
+}
+
 /**
  * Points the inspector at a copy of the catalogs with one of this language's
  * files removed — a broken release on a server.
@@ -9859,7 +10265,8 @@ function translationCenterFingerprint(Testable $page, string $unit): string
 /**
  * Counts, from here on, every Livewire update the page sends — through the
  * fetch Livewire calls, and through the browser's own record of requests, so
- * the proof does not rest on how Livewire happens to send them.
+ * the proof does not rest on how Livewire happens to send them. What each
+ * fetch carried is kept too (livewireRequestBodiesSinceWatching()).
  *
  * The browser records a request when it finishes, so the record is read by
  * when each one started: a request the page sent while it was still loading
@@ -9870,16 +10277,20 @@ function watchLivewireUpdates(mixed $page): void
 {
     $page->script(<<<'JS'
         (() => {
-            const uri = document.querySelector('[data-update-uri]').getAttribute('data-update-uri')
+            // Where Livewire sends its requests, as Livewire itself reads it: from its own script
+            // tag (the admin panel), or from the settings the site's layouts give its bundle.
+            const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
             const fetch = window.fetch
 
             window.livewireUri = uri
             window.livewireFetches = 0
+            window.livewireBodies = []
             window.livewireWatchedFrom = performance.now()
             window.notReloaded = true
             window.fetch = function (input, ...rest) {
                 if (String(input?.url ?? input).startsWith(uri)) {
                     window.livewireFetches++
+                    window.livewireBodies.push(String(rest[0]?.body ?? ''))
                 }
 
                 return fetch.call(this, input, ...rest)
@@ -9898,6 +10309,38 @@ function livewireUpdatesSinceWatching(mixed $page): array
             sameDocument: window.notReloaded === true,
         }))()
     JS);
+}
+
+/**
+ * What each Livewire update the page has sent since watchLivewireUpdates() carried, as sent, in the order sent: for
+ * a test to say what a request was for.
+ *
+ * @return list<string>
+ */
+function livewireRequestBodiesSinceWatching(mixed $page): array
+{
+    return $page->script('window.livewireBodies ?? []');
+}
+
+/**
+ * Runs $test with Vite put back and pointed at a dev server, which needs no
+ * manifest. Feature tests otherwise render without Vite (above); through the
+ * dev server a page names each script and stylesheet it loads as
+ * http://vite.test/<entry>, for a test to find where the page loads it.
+ */
+function throughViteDevServer(Closure $test): mixed
+{
+    $hotFile = tempnam(sys_get_temp_dir(), 'vite-hot-');
+    file_put_contents($hotFile, 'http://vite.test');
+
+    try {
+        test()->withVite();
+        Vite::useHotFile($hotFile);
+
+        return $test();
+    } finally {
+        unlink($hotFile);
+    }
 }
 
 /**
@@ -10776,7 +11219,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -11024,7 +11467,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -11089,6 +11532,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTALLER_BIN' => $scratch.'/bin/operations-installer',
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
+        'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
@@ -12496,11 +12940,14 @@ function bsvcWriteStubs(string $scratch): void
         STUB);
 
     // nginx / sshd / php-fpm: config tests whose verdict a toggle controls.
+    // "<name>-unfit-module" stands for a module the installed binary refuses
+    // to load: the test fails until something takes the toggle away.
     foreach (['nginx' => 'nginx', 'sshd' => 'sshd', 'php-fpm8.5' => 'php-fpm'] as $bin => $log) {
         bsvcWriteStub($scratch.'/bin/'.$bin, <<<STUB
             #!/bin/bash
             printf '{$log} %s\\n' "\$*" >> "\${STUB_LOG}/{$log}.log"
             [[ -e "\${STUB_TOGGLES}/{$log}-t-fail" ]] && exit 1
+            [[ -e "\${STUB_TOGGLES}/{$log}-unfit-module" ]] && exit 1
             exit 0
             STUB);
     }
@@ -12540,7 +12987,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'media-fetch-installer', 'public-storage-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -12574,7 +13021,22 @@ function bsvcWriteStubs(string $scratch): void
                     fi
                     exit 0
                     ;;
+                # The brotli installer's narrow mode: it takes out a brotli the
+                # installed nginx would refuse — here, the module toggle the
+                # nginx stub fails its test on.
+                *--disable-unfit*)
+                    [[ -e "${STUB_TOGGLES}/${me}-disable-unfit-fail" ]] && exit 1
+                    rm -f "${STUB_TOGGLES}/nginx-unfit-module"
+                    exit 0
+                    ;;
                 *)
+                    # The brotli installer names the state it verified, as the
+                    # real one does, for the coordinator to carry into its report.
+                    if [[ "${me}" == nginx-brotli-installer ]]; then
+                        [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo 'BROTLI enabled — stub'; exit 0; }
+                        echo 'BROTLI not as this bundle leaves it — --apply makes it enabled'
+                        exit 1
+                    fi
                     [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && exit 0
                     exit 1
                     ;;
@@ -12589,12 +13051,16 @@ function bsvcWriteStubs(string $scratch): void
  * The PostgreSQL cluster install-bootstrap-services asks about RateGuru's
  * settings, as three stubs: runuser (runs the command it is given), the
  * server binary's `postgres -C` parse (fails when the postgres-config-fail
- * toggle exists) and psql. psql reports shared_buffers waiting for a restart
- * while the postgres-pending toggle exists and systemctl has not restarted
- * the cluster, work_mem not loaded while postgres-unloaded exists and no
- * reload has run, work_mem overridden by a later file while
- * postgres-overridden exists, and fails outright while postgres-unreachable
- * exists. Every call is logged to postgres.log.
+ * toggle exists; `-C shared_preload_libraries` prints the value the installed
+ * settings file gives it) and psql. psql reports a setting waiting for a
+ * restart while the postgres-pending toggle exists and systemctl has not
+ * restarted the cluster (the settings the toggle names, shared_buffers when
+ * it is empty), work_mem not loaded while postgres-unloaded exists and no
+ * reload has run (or the settings it names, until a restart: a library's
+ * placeholders), work_mem overridden by a later file while
+ * postgres-overridden exists, the settings postgres-rejected names refused,
+ * fails a LOAD while postgres-load-fail exists, and fails outright while
+ * postgres-unreachable exists. Every call is logged to postgres.log.
  */
 function writePostgresSettingsStubs(string $scratch): void
 {
@@ -12607,7 +13073,12 @@ function writePostgresSettingsStubs(string $scratch): void
         'pg-postgres' => <<<'STUB'
             #!/bin/bash
             printf 'postgres %s\n' "$*" >> "${STUB_LOG}/postgres.log"
-            [[ ! -e "${STUB_TOGGLES}/postgres-config-fail" ]]
+            [[ ! -e "${STUB_TOGGLES}/postgres-config-fail" ]] || exit 1
+            if [[ "$*" == *"-C shared_preload_libraries"* ]]; then
+                sed -n "s/^shared_preload_libraries = '\(.*\)'$/\1/p" \
+                    "${RATEGURU_BOOTSTRAPSVC_FS_ROOT}/etc/postgresql/18/main/conf.d/70-rateguru.conf" 2>/dev/null
+            fi
+            exit 0
             STUB,
         'pg-psql' => <<<'STUB'
             #!/bin/bash
@@ -12630,11 +13101,18 @@ function writePostgresSettingsStubs(string $scratch): void
                 done < "${STUB_LOG}/postgres.log"
             fi
             case "${cmd}" in
+                *"f.error IS NOT NULL"*)
+                    if [[ -s "${STUB_TOGGLES}/postgres-rejected" ]]; then cat "${STUB_TOGGLES}/postgres-rejected"; else printf '\n'; fi
+                    ;;
                 *"s.sourcefile"*)
-                    if [[ -e "${STUB_TOGGLES}/postgres-unloaded" && "${reloaded}" == false ]]; then printf 'work_mem\n'; else printf '\n'; fi
+                    if [[ -s "${STUB_TOGGLES}/postgres-unloaded" && "${restarted}" == false ]]; then cat "${STUB_TOGGLES}/postgres-unloaded"
+                    elif [[ -e "${STUB_TOGGLES}/postgres-unloaded" && ! -s "${STUB_TOGGLES}/postgres-unloaded" && "${reloaded}" == false ]]; then printf 'work_mem\n'
+                    else printf '\n'; fi
                     ;;
                 *pending_restart*)
-                    if [[ -e "${STUB_TOGGLES}/postgres-pending" && "${restarted}" == false ]]; then
+                    if [[ -s "${STUB_TOGGLES}/postgres-pending" && "${restarted}" == false ]]; then
+                        cat "${STUB_TOGGLES}/postgres-pending"
+                    elif [[ -e "${STUB_TOGGLES}/postgres-pending" && "${restarted}" == false ]]; then
                         printf 'shared_buffers\n'
                     else
                         printf '\n'
@@ -12644,6 +13122,17 @@ function writePostgresSettingsStubs(string $scratch): void
                     if [[ -e "${STUB_TOGGLES}/postgres-overridden" ]]; then printf 'work_mem\n'; else printf '\n'; fi
                     ;;
                 *pg_reload_conf*) printf 't\n' ;;
+                *pg_conf_load_time*)
+                    # When the cluster last read its files: moves with every reload and restart, unless the toggle
+                    # holds it, as a postmaster that has not got to the signal yet.
+                    reads=0
+                    if [[ ! -e "${STUB_TOGGLES}/postgres-reload-unseen" ]]; then
+                        reads=$(grep -c '^psql SELECT pg_reload_conf();$' "${STUB_LOG}/postgres.log" 2>/dev/null || true)
+                        [[ "${restarted}" == true ]] && reads=$((reads + 100))
+                    fi
+                    printf '2026-01-01 00:00:00+00 #%s\n' "${reads}"
+                    ;;
+                "LOAD '"*) [[ ! -e "${STUB_TOGGLES}/postgres-load-fail" ]] || exit 3 ;;
                 "SELECT 1;") printf '1\n' ;;
                 *) exit 1 ;;
             esac
@@ -12836,7 +13325,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'media-fetch-installer', 'public-storage-installer', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -12870,6 +13359,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTALLER_BIN' => $scratch.'/bin/operations-installer',
         'RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN' => $scratch.'/bin/perimeter-installer',
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
+        'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
@@ -13414,8 +13904,16 @@ function translationRowState(mixed $page, string $unit): array
  */
 function visitTranslationCenter(string $url, int $width, int $height): mixed
 {
-    $page = visit($url)->resize($width, $height);
+    return waitForTranslationCenter(visit($url)->resize($width, $height));
+}
 
+/**
+ * Waits until a translation screen already visited is ready: Alpine started,
+ * nothing hidden by x-cloak, the fonts in. For a test that must look at the
+ * page before that — what it shows for a moment only.
+ */
+function waitForTranslationCenter(mixed $page): mixed
+{
     // Said by what is not ready yet, so a page that never gets there fails naming it.
     waitForScript($page, <<<'JS'
         (async () => {
@@ -13560,7 +14058,9 @@ function gateLivewireRequests(mixed $page): void
 {
     $page->script(<<<'JS'
         (() => {
-            const uri = document.querySelector('[data-update-uri]').getAttribute('data-update-uri')
+            // Where Livewire sends its requests, as Livewire itself reads it: from its own script
+            // tag (the admin panel), or from the settings the site's layouts give its bundle.
+            const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
             const fetch = window.fetch
             const gate = window.livewireGate = { hold: false, fail: false, waiting: [] }
 
@@ -13584,6 +14084,53 @@ function gateLivewireRequests(mixed $page): void
             }
         })()
     JS);
+}
+
+/**
+ * Holds back the replies to the page's Livewire requests that call $method on the component named $component: each
+ * request is sent, and the server answers it, but the page is handed the reply only once released
+ * (`window.releaseLivewireReplies()`) — a reply that comes later than another sent after it, as two requests side
+ * by side can. `window.heldLivewireReplies()` counts the requests held as they are sent;
+ * `window.answeredLivewireReplies()` those the server has answered, so what a held reply says is settled before a
+ * test writes anything after it.
+ */
+function holdLivewireReplies(mixed $page, string $component, string $method): void
+{
+    $page->script(sprintf(<<<'JS'
+        (() => {
+            const uri = document.querySelector('[data-update-uri]')?.getAttribute('data-update-uri') ?? window.livewireScriptConfig.uri
+            const fetch = window.fetch
+            const held = []
+            let answered = 0
+            let holding = true
+
+            window.fetch = function (input, ...rest) {
+                const reply = fetch.call(this, input, ...rest)
+                const calls = String(input?.url ?? input).startsWith(uri)
+                    ? (JSON.parse(String(rest[0]?.body ?? '{}')).components ?? [])
+                        .filter((component) => JSON.parse(component.snapshot).memo.name === %s)
+                        .flatMap((component) => component.calls ?? [])
+                    : []
+
+                if (holding && calls.some((call) => call.method === %s)) {
+                    // Answered only when the server answered: a request the network refused was never rendered,
+                    // and is caught here so it raises no unhandled rejection.
+                    reply.then(() => answered++, () => {})
+
+                    return new Promise((resolve, reject) => held.push(() => reply.then(resolve, reject)))
+                }
+
+                return reply
+            }
+
+            window.heldLivewireReplies = () => held.length
+            window.answeredLivewireReplies = () => answered
+            window.releaseLivewireReplies = () => {
+                holding = false
+                held.splice(0).forEach((hand) => hand())
+            }
+        })()
+    JS, json_encode($component), json_encode($method)));
 }
 
 /** The id of one row's field. */
@@ -13872,6 +14419,7 @@ function publicHttpStubs(): array
                 [[ -z "$2" ]] || printf 'Retry-After: %s\r\n' "$2" >> "${headers}"
                 [[ -z "$4" ]] || printf 'Location: %s\r\n' "$4" >> "${headers}"
                 [[ -z "${5:-}" ]] || printf 'Cache-Control: %s\r\n' "$5" >> "${headers}"
+                [[ -z "${6:-}" ]] || printf 'Content-Type: %s\r\n' "$6" >> "${headers}"
                 printf '\r\n' >> "${headers}"
                 printf '%s' "$3" > "${out}"
                 printf '%s' "$1"
@@ -13917,8 +14465,15 @@ function publicHttpStubs(): array
                 fi
                 if grep -q 'fastcgi_pass' "${live}"; then
                     # Post media: files from Nginx itself, with the week's cache
-                    # only where the loaded render gives it one.
+                    # only where the loaded render gives it one, typed by a
+                    # mime.types without avif, as Ubuntu 22.04 ships it,
+                    # unless the render types AVIF files itself.
                     if [[ "${path}" == /storage/media/* ]]; then
+                        type=application/octet-stream
+                        case "${path}" in
+                            *.webp) type=image/webp ;;
+                            *.avif) ! grep -q 'default_type image/avif;' "${live}" || type=image/avif ;;
+                        esac
                         # Post media that answers once on each address, and is unreadable after.
                         if [[ -e "${STUB_TOGGLES}/media-unreadable-after-one" ]]; then
                             asked="${STUB_STATE}/media-asked-${address//[^0-9A-Za-z.]/_}"
@@ -13926,9 +14481,9 @@ function publicHttpStubs(): array
                             touch "${asked}"
                         fi
                         if [[ -e "${STUB_TOGGLES}/media-unreadable" ]]; then respond 403 "" "Forbidden"
-                        elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media"
+                        elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media" "" "" "${type}"
                         elif [[ -e "${STUB_TOGGLES}/media-refused" ]]; then respond 403 "" "Forbidden"
-                        else respond 200 "" "media" "" "public, max-age=604800"; fi
+                        else respond 200 "" "media" "" "public, max-age=604800" "${type}"; fi
                         exit 0
                     fi
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
@@ -14262,20 +14817,23 @@ function publicHttpsRender(string $state, string $render = ''): string
 
 /**
  * HOST live, as GO LIVE left it, but holding the earlier public-active RENDER:
- * a site opened before the render it would get today. The environment of an
- * active tits-guru.
+ * a site opened before the render it would get today, with a post's PICTURES
+ * deployed. The environment of an active tits-guru.
  *
+ * @param  list<string>  $pictures
  * @return array<string, string>
  */
-function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-media-locations'): array
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-media-locations', array $pictures = ['feed.webp']): array
 {
     publicHttpsTlsReady($host);
     $env = publicHttpsActiveTarget($host);
     publicHttpsDeployed($host);
-    // A post's picture, for the answer that tells one render from another.
+    // A post's pictures, for the answer that tells one render from another.
     $media = $host['fs'].'/home/www/rateguru/production/tits-guru/current/public/storage/media/posts/1';
     @mkdir($media, 0o755, true);
-    file_put_contents($media.'/feed.webp', 'webp');
+    foreach ($pictures as $picture) {
+        file_put_contents($media.'/'.$picture, pathinfo($picture, PATHINFO_EXTENSION));
+    }
     [$exit, $output] = publicHttpsRun($host, 'activate', $env, 'tits-guru', ['--confirm-public']);
     expect($exit)->toBe(0, $output);
 
@@ -15568,6 +16126,39 @@ function votableRatingQuestion(int $options = 2): array
     return [$group, RatingOption::factory()->count($options)->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
 }
 
+/**
+ * Every post's answers as the cards read them (post_rating_totals),
+ * "post id:question id:option id" => answers, in key order: what
+ * countedRatingVotes() gives while the totals are exact.
+ *
+ * @return array<string, int>
+ */
+function storedRatingTotals(): array
+{
+    $totals = PostRatingTotal::query()->get()
+        ->mapWithKeys(fn (PostRatingTotal $total): array => ["{$total->post_id}:{$total->rating_group_id}:{$total->rating_option_id}" => $total->votes])
+        ->all();
+    ksort($totals);
+
+    return $totals;
+}
+
+/**
+ * Every post's answers counted from the votes themselves, keyed and ordered
+ * as storedRatingTotals().
+ *
+ * @return array<string, int>
+ */
+function countedRatingVotes(): array
+{
+    $counted = RatingVote::query()->get()
+        ->countBy(fn (RatingVote $vote): string => "{$vote->post_id}:{$vote->rating_group_id}:{$vote->rating_option_id}")
+        ->all();
+    ksort($counted);
+
+    return $counted;
+}
+
 // =============================================================================
 // Content Studio comments for a published post
 // =============================================================================
@@ -16309,11 +16900,98 @@ function flowOf(array $types, array $settings = []): array
     }, $types, array_keys($types));
 }
 
+/** Streaks counting nothing: for a test of the facts journal itself, which writes no streak day beside its facts. */
+function streaksCountNothing(): void
+{
+    StreakSettings::fromArray([...StreakSettings::current()->toArray(), 'acts' => []])->save();
+}
+
+/** Engagement shown on the site, as an administrator switches it on in Project settings. */
+function allowEngagementOnSite(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_engagement' => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** A push waiting to go to a device of its own, each made from the attributes given. */
+function queuedPush(array $subscription = [], array $delivery = []): PushDelivery
+{
+    return PushDelivery::factory()->for(PushSubscription::factory()->create($subscription), 'subscription')->create($delivery);
+}
+
 /** Games switched on in Project settings, as an administrator switches them on. */
 function allowGames(bool $allowed = true): void
 {
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_games' => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** Language editions at `/de/…` switched on in Project settings, or off, as an administrator switches them (LanguagePrefix). */
+function allowLanguageEditions(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), LanguagePrefix::SWITCH => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/**
+ * A request sent with its REQUEST_URI exactly as written, as the web server
+ * hands it over — Symfony's Request::create() refuses some of what a client can
+ * send, a backslash among them, before the application would ever see it —
+ * with these server variables besides: a site installed under a folder is
+ * told by SCRIPT_NAME.
+ *
+ * @param  array<string, string>  $server
+ */
+function sentAsTheServerHandsItOver(string $uri, array $server = []): TestResponse
+{
+    $request = Request::create(rtrim((string) config('app.url'), '/').'/');
+    $request->server->set('REQUEST_URI', $uri);
+    $request->server->set('QUERY_STRING', (string) parse_url($uri, PHP_URL_QUERY));
+
+    foreach ($server as $name => $value) {
+        $request->server->set($name, $value);
+    }
+
+    $kernel = app(HttpKernel::class);
+    $response = $kernel->handle($request);
+    $kernel->terminate($request, $response);
+
+    return TestResponse::fromBaseResponse($response);
+}
+
+/**
+ * The addresses a sitemap file, or the sitemap's index, lists, in its order.
+ *
+ * @return list<string>
+ */
+function sitemapLocations(string $xml): array
+{
+    preg_match_all('#<loc>([^<]+)</loc>#', $xml, $matches);
+
+    return array_map(fn (string $loc): string => html_entity_decode($loc, ENT_XML1 | ENT_QUOTES), $matches[1]);
+}
+
+/**
+ * The project's content translated into these languages — every project
+ * setting and static page, all a fresh installation shows — and the reading of
+ * which editions search engines are offered worked out again (SearchableEditions).
+ *
+ * @param  list<string>  $locales
+ */
+function fullyTranslateInto(array $locales): void
+{
+    settingsTranslatedInto($locales);
+    app(SearchableEditions::class)->forget();
+}
+
+/** Guests let in to the site, or kept out, as Project settings says. */
+function allowGuestViewing(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_guest_viewing' => $allowed]])->save();
     app(ProjectSettingsManager::class)->flush();
 }
 
@@ -16430,6 +17108,14 @@ function tarOf(array $files): string
     }
 
     return $archive.str_repeat("\0", 1024);
+}
+
+/** The arrival a page printed for its script, as the tracker reads it back; null when it printed none. */
+function printedArrival(TestResponse $page, string $token = 'browserAbrowserAbrowserAbrowserAbrowserA'): ?array
+{
+    preg_match('/<meta name="rg-arrival" content="([^"]+)">/', (string) $page->getContent(), $meta);
+
+    return isset($meta[1]) ? ArrivalToken::read(html_entity_decode($meta[1]), browserHashOf($token), now()->getTimestamp()) : null;
 }
 
 /**
@@ -17050,4 +17736,197 @@ function makeWaitingVote(string $owner, Post $post, array $attributes = []): Wai
         'vote_type' => VoteType::Up,
         ...$attributes,
     ]);
+}
+
+/**
+ * The signals a person has Engagement facts of, each once, sorted: a member by their account, or a guest's browser
+ * by its owner key (`b:` and the hash).
+ *
+ * @return list<string>
+ */
+function engagementSignalsOf(User|string $owner): array
+{
+    $key = $owner instanceof User ? EngagementFact::ownerOfUser((int) $owner->id) : $owner;
+
+    return EngagementFact::query()->where('owner', $key)->pluck('signal')
+        ->map(fn (EngagementSignal $signal): string => $signal->value)->unique()->sort()->values()->all();
+}
+
+/**
+ * Whether an Engagement change was refused because whoever asked may not make
+ * it — not for another reason a change can be refused.
+ */
+function refusedEngagementChangeAsNotAllowed(callable $change): bool
+{
+    try {
+        $change();
+    } catch (CannotManageEngagementException $exception) {
+        return $exception->isNotAllowed();
+    }
+
+    return false;
+}
+
+/** A member's Engagement fact, written at once as a job or a test writes one (RecordEngagementFactAction::forMember()). */
+function engagementFact(User $user, EngagementSignal $signal, EngagementSubject $subject, string $at = '2026-12-10 10:00:00', ?int $value = null, array $filters = []): bool
+{
+    return app(RecordEngagementFactAction::class)->forMember($user, $signal, $subject, CarbonImmutable::parse($at), $value, $filters);
+}
+
+/**
+ * Makes the default cache a store that loses one kind of write without a word — `put` or `forever` — as a file or
+ * memcached store can. The store is returned: its `$loses` set to another write, or to null, changes what it loses.
+ */
+function cacheLosingWrites(?string $write): ArrayStore
+{
+    $store = new class extends ArrayStore
+    {
+        public ?string $loses = null;
+
+        public function put($key, $value, $seconds)
+        {
+            return $this->loses !== 'put' && parent::put($key, $value, $seconds);
+        }
+
+        public function forever($key, $value)
+        {
+            return $this->loses !== 'forever' && parent::put($key, $value, 0);
+        }
+    };
+    $store->loses = $write;
+    Cache::extend('losing', fn () => Cache::repository($store));
+    config(['cache.stores.losing' => ['driver' => 'losing']]);
+    Cache::setDefaultDriver('losing');
+
+    return $store;
+}
+
+/** A guest's Engagement fact, kept under their browser (RecordEngagementFactAction::forGuest()). */
+function guestFact(string $browser, EngagementSignal $signal, EngagementSubject $subject, string $at = '2026-12-10 10:00:00', array $filters = ['game' => 'eagle-eye']): bool
+{
+    return app(RecordEngagementFactAction::class)->forGuest($browser, $signal, $subject, CarbonImmutable::parse($at), null, $filters);
+}
+
+/** The site's level at a position, as stored (the `site` ladder is the only one). */
+function siteLevelStep(int $position): EngagementLadderStep
+{
+    return EngagementLadderStep::query()->where('position', $position)->sole();
+}
+
+/** The XP rule of a signal, as stored. */
+function xpRule(string $signal): EngagementXpRule
+{
+    return EngagementXpRule::query()->where('signal', $signal)->sole();
+}
+
+/** A condition of the given rows, as an editor or a medal stores it. */
+function engagementCondition(array $rows, string $match = 'all'): EngagementCondition
+{
+    return EngagementCondition::fromArray(['match' => $match, 'rows' => $rows]);
+}
+
+/** A task row of a quest's or a challenge's condition, as stored. */
+function taskRow(string $signal, int $value, array $period = ['type' => 'today'], string $count = 'count', string $op = 'gte'): array
+{
+    return ['signal' => $signal, 'count' => $count, 'op' => $op, 'value' => $value, 'period' => $period];
+}
+
+/** A member's vote on a post, as an Engagement fact. */
+function voteFor(User $member, int $post, string $at = '2026-12-10 10:00:00'): void
+{
+    engagementFact($member, EngagementSignal::VoteCast, EngagementSubject::post($post), $at);
+}
+
+/** A live challenge taking entries this December: two votes in a member's days in it, for 100 XP. */
+function liveChallenge(array $more = []): EngagementChallenge
+{
+    static $made = 0;
+    $made++;
+
+    return EngagementChallenge::query()->create([
+        'key' => "challenge-{$made}",
+        'name' => "Challenge {$made}",
+        'status' => EngagementChallenge::LIVE,
+        'opens_at' => '2026-12-01 00:00:00',
+        'closes_at' => '2026-12-31 00:00:00',
+        'days' => 7,
+        'audience' => ['who' => EngagementChallenge::EVERYONE, 'countries' => []],
+        'tasks' => ['match' => 'all', 'rows' => [taskRow('vote.cast', 2, ['type' => 'joined'])]],
+        'rewards' => [['type' => 'xp', 'xp' => 100]],
+        'prizes' => 0,
+        ...$more,
+    ]);
+}
+
+/**
+ * Delegates every call to a real MediaStorage except deleteIfExists(), which
+ * throws for one specific path — shared by the media tests that simulate "this exact file's
+ * delete failed for a real storage reason" (variant vs master) without
+ * mocking the whole interface per scenario.
+ */
+final class SelectiveDeleteFailureStorage implements MediaStorage
+{
+    public function __construct(
+        private readonly MediaStorage $real,
+        private readonly string $failingPath,
+    ) {}
+
+    public function storeNormalized(NormalizedImage $image, MediaStoreRequest $request, ?string $originalFilename): StoredMedia
+    {
+        return $this->real->storeNormalized($image, $request, $originalFilename);
+    }
+
+    public function putContents(MediaLocation $location, string $contents, MediaVisibility $visibility): void
+    {
+        $this->real->putContents($location, $contents, $visibility);
+    }
+
+    public function putFile(MediaLocation $location, string $localPath, MediaVisibility $visibility): void
+    {
+        $this->real->putFile($location, $localPath, $visibility);
+    }
+
+    public function copyToFile(MediaLocation $location, string $localPath): void
+    {
+        $this->real->copyToFile($location, $localPath);
+    }
+
+    public function exists(MediaLocation $location): bool
+    {
+        return $this->real->exists($location);
+    }
+
+    public function size(MediaLocation $location): int
+    {
+        return $this->real->size($location);
+    }
+
+    public function readStream(MediaLocation $location)
+    {
+        return $this->real->readStream($location);
+    }
+
+    public function delete(MediaLocation $location): void
+    {
+        $this->real->delete($location);
+    }
+
+    public function deleteIfExists(MediaLocation $location): void
+    {
+        if ($location->path === $this->failingPath) {
+            throw new RuntimeException('Simulated storage failure.');
+        }
+
+        $this->real->deleteIfExists($location);
+    }
+
+    public function allFiles(string $disk, string $directory): array
+    {
+        return $this->real->allFiles($disk, $directory);
+    }
+
+    public function lastModified(MediaLocation $location): int
+    {
+        return $this->real->lastModified($location);
+    }
 }

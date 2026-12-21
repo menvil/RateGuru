@@ -29,7 +29,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           extensions: mbstring, gd, exif
@@ -69,7 +69,7 @@ jobs:
           fetch-depth: 0
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           extensions: mbstring, gd, exif
@@ -141,7 +141,7 @@ jobs:
       # which ships inside vendor/filament, so the PHP dependencies have to be
       # installed before Vite can compile it.
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           extensions: mbstring, gd, exif
@@ -240,7 +240,7 @@ jobs:
           fetch-depth: 2
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_pgsql, gd, exif
@@ -406,7 +406,7 @@ jobs:
       # Before the build as well as the tests: the admin panel's Filament theme
       # builds on Filament's own theme CSS, which ships inside vendor/filament.
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_pgsql, gd, exif
@@ -541,10 +541,16 @@ jobs:
           # and a workflow command only counts at the start of a line.
           printf '\n::error::%s\n' "The Browser suite was still running after 12 minutes. What each part of it was doing follows; it is uploaded with the Laravel logs."
           {
-            echo "== The last line of each worker's trace, at $(date -u +%H:%M:%S): one ending in a test's name is in that test; an old 'end' is stuck between two"
+            echo "== The last line of each worker's trace, at $(date -u +%H:%M:%S): one ending in a test's name is in that test; an old 'end' is stuck between two; a step a test traced follows the test it is in"
             for trace in "${BROWSER_TEST_TRACE_DIR}"/*.log; do
               [ -e "${trace}" ] || continue
-              echo "worker ${trace##*/}, $(grep -c ' start ' "${trace}") tests started: $(tail -n 1 "${trace}" | cut -c1-300)"
+              last=$(tail -n 1 "${trace}" | cut -c1-300)
+              echo "worker ${trace##*/}, $(grep -c ' start ' "${trace}") tests started: ${last}"
+              # A test's own step lines name no test: the one it is in is the last started.
+              case "${last}" in
+                *' start '*|*' end'*) ;;
+                *) echo "  in: $(grep ' start ' "${trace}" | tail -n 1 | cut -c1-300)" ;;
+              esac
             done
             echo "== Processes"
             ps -eo pid,ppid,etimes,pcpu,stat,wchan:32,args --forest | grep -v -E '\[.*\]$' | cut -c1-260
@@ -649,7 +655,7 @@ jobs:
           fetch-depth: 2
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_sqlite, gd, exif
@@ -820,7 +826,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           coverage: none
@@ -875,7 +881,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_mysql, gd, exif
@@ -958,7 +964,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           extensions: mbstring, pdo_sqlite, gd, exif
@@ -1032,7 +1038,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
       - name: Setup PHP
-        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
         with:
           php-version: '8.5'
           extensions: mbstring

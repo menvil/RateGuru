@@ -33,6 +33,11 @@ return [
         'body' => 'Žinutė',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Jūsų laimėjimas iš :site paruoštas',
+        'line' => 'Puiku: įvykdėte :challenge. Štai jūsų laimėjimas:',
+        'action' => 'Peržiūrėti laimėjimą',
+    ],
     'email_changed' => [
         'subject' => 'Jūsų el. pašto adresas svetainėje :site pakeistas',
         'line' => 'Jūsų :site paskyros el. pašto adresas pakeistas į :email.',

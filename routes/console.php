@@ -1,6 +1,7 @@
 <?php
 
 use App\Console\Commands\AnalyticsWarmFiguresCommand;
+use App\Console\Commands\MediaBackfillVariantsCommand;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -8,6 +9,23 @@ use Illuminate\Support\Facades\Schedule;
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Content Studio's dispatcher (docs/architecture/studio-plans.md, "Running a
+// plan"): sends the approved plans' actions that are due and sends again
+// those lost on their way. The schedule and the recovery: an approval, a run
+// done with actions waiting for it, a Retry or a Resume and switching the
+// executor on wake the same dispatcher at once (StudioDispatchWake), so a
+// plan never waits a minute between generations. Off until the project's
+// content_studio_execution_enabled flag is switched on: until then every
+// run is a no-op that sends and changes nothing. Its overlap lock lasts five
+// minutes, not the default day: a scheduler killed in the middle of a run
+// would otherwise stop every send for a day. A run takes seconds, and two
+// runs at once never send one action twice, so a lock that lapses early
+// costs nothing.
+// Declared before the day's purges and the hour's hot sweep, which run in
+// the scheduler's own process one after another: a minute's sends start
+// before them, not after.
+Schedule::command('studio:dispatch-due')->everyMinute()->withoutOverlapping(5);
 
 // Non-orphan mode only, never --force: eligibility itself (grace-expired +
 // unreferenced, re-verified under lock by MediaLifecycleService::purge())
@@ -25,17 +43,30 @@ Schedule::command('media:sweep-videos')->hourly()->withoutOverlapping();
 // move failed (docs/architecture/media.md, "Withdrawn pictures").
 Schedule::command('media:withdraw-removed')->dailyAt('04:40')->withoutOverlapping();
 
+// The variants older pictures miss — one added to the registry since they
+// were uploaded, or their AVIF copies once the host's GD can write AVIF
+// (docs/architecture/media.md, "Backfilling new variants"): at most 50
+// pictures a run, none started after four minutes, at a lower CPU priority
+// than the site, so a shared host gains them over days without a spike.
+// Every ten minutes, staging's runs five minutes after production's on the
+// host they share. A run goes to the background, and its overlap lock lasts
+// half an hour: a scheduler killed mid-run holds the next runs back for no
+// longer than that.
+Schedule::command('media:backfill-variants')->cron(MediaBackfillVariantsCommand::cron((string) app()->environment()))->withoutOverlapping(30)->runInBackground();
+
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.
 Schedule::command('import:check-ytdlp-sites')->dailyAt('04:20')->withoutOverlapping(30)->runInBackground();
 
-// The Hot feed's stored score decays with a post's age, but a vote or a
-// comment is what recalculates it: without this sweep a post nobody touches
-// keeps the score it had at its last activity, and stays on top of Hot. Each
-// post is recalculated under its own lock, the one votes and comments take.
-// Its overlap lock lasts an hour, not the default day: a scheduler killed in
-// the middle of a sweep would otherwise stop the decay for a day.
-Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(60);
+// The stored totals of posts' rating answers, which the cards read in place of
+// counting the votes (docs/rating/configurable-voting.md, "Stored totals"):
+// every write of an answer writes them again, so this hourly comparison with
+// the votes finds nothing — except the answers a release from before them took:
+// the one still serving while a deploy filled them, or one rolled back to. Within
+// the hour those cards show their answers again. A total that differs is written
+// again under its post's lock, the one every answer takes, and logged. It reads
+// every vote once, so it goes to the background; its overlap lock lasts an hour.
+Schedule::command('ratings:rebuild-totals')->hourlyAt(10)->withoutOverlapping(60)->runInBackground();
 
 // Retention purge for author-deleted posts (docs/architecture/
 // post-lifecycle.md): eligibility is re-verified per post under lock by
@@ -66,6 +97,13 @@ Schedule::command('translations:purge-ai-calls')->daily()->withoutOverlapping();
 // adds records, never replaces one, so a change of English stays visible.
 Schedule::command('translations:baseline-sources')->daily()->withoutOverlapping();
 
+// Suggested changes to the site's own text (docs/i18n/project-translation-lifecycle.md):
+// an accepted change the running release reads is marked as on the site, soon
+// after a deploy; and what closed more than 12 months ago is deleted, with the
+// batches it leaves empty. Waiting and accepted changes are never deleted.
+Schedule::command('translations:settle-reviews')->hourly()->withoutOverlapping(60);
+Schedule::command('translations:purge-reviews')->daily()->withoutOverlapping();
+
 // What playing games recorded (docs/architecture/games.md): game events older
 // than games.retention_days.events (400) and emails left in games older than
 // games.retention_days.email_captures (365) are deleted in small batches.
@@ -76,6 +114,38 @@ Schedule::command('games:purge-expired')->daily()->withoutOverlapping();
 // guest's after the days Settings → Guest votes keeps them, an unconfirmed
 // account's after the week such an account itself is kept.
 Schedule::command('votes:purge-waiting')->daily()->withoutOverlapping();
+
+// What guests' browsers gathered for Engagement that no account took
+// (docs/architecture/engagement.md, "Guests"): kept as long as a guest's
+// waiting votes are.
+Schedule::command('engagement:purge-guest-facts')->daily()->withoutOverlapping();
+
+// What Engagement learns from the site over time rather than from one action
+// (docs/architecture/engagement.md, "What the site records"): comments kept
+// through moderation for 48 hours, from where the last run stopped, a week
+// back at most; and sign-up anniversaries at noon UTC, the one moment every
+// member's own date is the day it is for them. The posts on the first page of
+// Hot are recorded after the recount of hot scores, above. Each records a fact
+// once, however often it runs.
+Schedule::command('engagement:record-kept-comments')->hourly()->withoutOverlapping(60);
+Schedule::command('engagement:record-anniversaries')->dailyAt('12:00')->withoutOverlapping(60);
+
+// The medals members were given without a word each — for what they had already done, or while members did not see
+// Engagement — told in one notice a member (docs/architecture/engagement.md, "On the site").
+Schedule::command('engagement:tell-medal-summaries')->everyTenMinutes()->withoutOverlapping(30)->runInBackground();
+
+// Streaks (docs/architecture/engagement.md, "Streaks"): the week's freezes each Monday, and the evening reminders, in
+// each member's own time, every quarter of an hour.
+Schedule::command('engagement:streaks --freezes')->dailyAt('00:05')->withoutOverlapping(60);
+Schedule::command('engagement:streaks')->everyFifteenMinutes()->withoutOverlapping(15);
+
+// Leaderboards (docs/architecture/engagement.md, "Leaderboards"): the periods over closed every hour — a week's on
+// Monday's first hour, UTC.
+Schedule::command('engagement:boards')->hourlyAt(5)->withoutOverlapping(60);
+
+// Challenges (docs/architecture/engagement.md, "Challenges"): members out of time and challenges past their closing
+// settled every quarter of an hour.
+Schedule::command('engagement:challenges')->everyFifteenMinutes()->withoutOverlapping(15);
 
 // What the tracker recorded (docs/architecture/traffic.md, "Retention"):
 // visits after traffic.retention_days.visits (400) with their conversions,
@@ -97,6 +167,16 @@ Schedule::command('traffic:work-out-worth --when-groups-changed')->everyFiveMinu
 // traffic.md, "Postbacks"): the table is the queue, sent by this command in
 // a process of its own, never by the one queue worker.
 Schedule::command('traffic:send-postbacks')->everyMinute()->withoutOverlapping(5)->runInBackground();
+
+// The pushes waiting in the outbox, sent by a process of their own — never by
+// the one queue worker (docs/architecture/push.md, "Sending"). While web push
+// is off only an administrator's tests go.
+Schedule::command('push:send')->everyMinute()->withoutOverlapping(5)->runInBackground();
+// Each person's push for the day, queued while their evening slot is open
+// (docs/architecture/push.md, "The daily push"); push:send sends it at the hour.
+Schedule::command('push:plan')->everyTenMinutes()->withoutOverlapping(10)->runInBackground();
+// Web push's records past their keeping (docs/architecture/push.md, "Retention").
+Schedule::command('push:purge')->daily()->withoutOverlapping();
 
 // The languages of posts and comments (docs/architecture/language-ranking.md):
 // stale posts worked out again, then new texts checked by OpenAI, in a
@@ -177,21 +257,20 @@ Schedule::command('users:purge-unconfirmed')->daily()->withoutOverlapping();
 Schedule::command('auth:clear-resets')->daily()->withoutOverlapping();
 Schedule::command('queue:prune-failed --hours=720')->daily()->withoutOverlapping();
 
-// Content Studio's dispatcher (docs/architecture/studio-plans.md, "Running a
-// plan"): sends the approved plans' actions that are due and sends again
-// those lost on their way. The schedule and the recovery: an approval, a run
-// done with actions waiting for it, a Retry or a Resume and switching the
-// executor on wake the same dispatcher at once (StudioDispatchWake), so a
-// plan never waits a minute between generations. Off until the project's
-// content_studio_execution_enabled flag is switched on: until then every
-// run is a no-op that sends and changes nothing. Its overlap lock lasts five
-// minutes, not the default day: a scheduler killed in the middle of a run
-// would otherwise stop every send for a day. A run takes seconds, and two
-// runs at once never send one action twice, so a lock that lapses early
-// costs nothing.
-Schedule::command('studio:dispatch-due')->everyMinute()->withoutOverlapping(5);
-
 // The sample library's uploads no import points at any more: each is deleted
 // the moment its import lets go of it, and this takes whatever a worker that
 // died, or a disk that refused, left behind (StudioSampleFileStore::prune()).
 Schedule::command('studio:prune-sample-files')->hourly()->withoutOverlapping();
+
+// The Hot feed's stored score decays with a post's age, but a vote or a
+// comment is what recalculates it: without this sweep a post nobody touches
+// keeps the score it had at its last activity, and stays on top of Hot. Each
+// post is recalculated under its own lock, the one votes and comments take.
+// Its overlap lock lasts an hour, not the default day: a scheduler killed in
+// the middle of a sweep would otherwise stop the decay for a day.
+// Declared last: it is the hour's heaviest pass, run in the scheduler's own
+// process so that a restore waiting for schedule:run waits for it too, and
+// the minute's other tasks start before it rather than behind it.
+Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(60)
+    // The posts on the first page of Hot for Engagement, read from the scores just recounted.
+    ->onSuccess(fn () => Artisan::call('engagement:record-hot-posts'));

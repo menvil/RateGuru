@@ -13,6 +13,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
+use App\Support\Engagement\SiteFacts;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -105,6 +106,10 @@ final class VoteCommentAction
                 ->lockForUpdate()
                 ->first();
 
+            // An upvote the write leaves where there was none — a down vote turned up included — recognises the
+            // comment's author, once it commits.
+            $upvoted = $type === VoteType::Up && $existingVote?->type !== VoteType::Up;
+
             if ($existingVote !== null) {
                 if ($existingVote->type === $type) {
                     $existingVote->delete();
@@ -128,7 +133,13 @@ final class VoteCommentAction
                 ]);
             }
 
-            $this->recalculateCommentCounters->handle($lockedComment->refresh());
+            // The comment as locked above: the vote wrote only vote rows, so it is read neither again nor
+            // locked again to be counted.
+            $this->recalculateCommentCounters->forLocked($lockedComment);
+
+            if ($upvoted) {
+                app(SiteFacts::class)->upvotedComment($lockedActor, $lockedComment, CarbonImmutable::now());
+            }
         });
     }
 }

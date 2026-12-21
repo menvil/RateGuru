@@ -79,10 +79,11 @@
                     // persisted marks the untouched background suggestion the server holds; bulk, the batch a
                     // row's draft came from, kept after an edit so the server's copy can be let go later.
                     // saving counts the saves of the row on their way: its own and a Save all can overlap,
-                    // and the row stays read-only until the last of them answers.
+                    // and the row stays read-only until the last of them answers. variants are a creative name's
+                    // other versions from its last suggestion, offered beside the field until the row is saved or reset.
                     this.units[unit.id] = {
                         ...unit, value: unit.stored, error: null, saving: 0, ai: false, generating: false, generatedAt: null, attempt: 0,
-                        persisted: false, bulk: null, bulkPending: false, bulkIssue: null,
+                        persisted: false, bulk: null, bulkPending: false, bulkIssue: null, variants: [], variantsAt: null,
                     }
                     this.order.push(unit.id)
                 }
@@ -403,6 +404,8 @@
                 unit.generating = false
                 unit.persisted = false
                 unit.bulk = null
+                unit.variants = []
+                unit.variantsAt = null
                 unit.attempt++
             },
             // A draft that came from a background suggestion is let go on the server first, or a
@@ -509,6 +512,8 @@
                 unit.persisted = false
                 unit.bulk = null
                 unit.bulkIssue = null
+                unit.variants = []
+                unit.variantsAt = null
             },
             // Save & next goes on to the next item the filters show, and the last one
             // simply saves. A row that leaves the view hands focus on the same way.
@@ -565,21 +570,44 @@
                     return
                 }
 
+                // A creative name's versions, the saved one left out: the first goes in the field, the others beside it.
+                const versions = (Array.isArray(result.variants) ? result.variants : []).filter((text) => text !== unit.stored)
+                const text = versions[0] ?? result.text
+
                 // Word for word what is saved already: nothing to review, so the row stays as it is.
-                if (result.text === unit.stored) {
+                if (text === unit.stored) {
                     this.announce('')
                     this.toast('AI suggested the same text as the saved translation.', 'info')
 
                     return
                 }
 
-                unit.value = result.text
+                unit.variants = versions
+                // When they were made, kept with them: typing clears the field's, and a version picked after brings it back.
+                unit.variantsAt = result.generatedAt
+                unit.value = text
                 unit.ai = true
                 unit.generatedAt = result.generatedAt
                 unit.error = null
                 // Volatile from now on, like any interactive suggestion; a background copy is let go when this is saved or discarded.
                 unit.persisted = false
                 this.announce(`${this.label} AI suggestion ready for ${name}. Not saved.`)
+                this.$nextTick(() => this.focusField(id))
+            },
+            // Another version of a creative name, put in the field as the AI suggestion it is.
+            pick(id, text) {
+                const unit = this.units[id]
+
+                if (this.held(id) || ! unit.variants.includes(text)) {
+                    return
+                }
+
+                unit.value = text
+                unit.ai = true
+                unit.generatedAt = unit.variantsAt
+                unit.error = null
+                unit.persisted = false
+                this.announce(`${text} in the field. Not saved.`)
                 this.$nextTick(() => this.focusField(id))
             },
             announce(message) {

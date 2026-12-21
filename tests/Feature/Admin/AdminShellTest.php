@@ -2,16 +2,29 @@
 
 use App\Enums\GameStatus;
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\EngagementBoardsPage;
+use App\Filament\Pages\EngagementChallengesPage;
+use App\Filament\Pages\EngagementLevelsPage;
+use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\EngagementOverviewPage;
+use App\Filament\Pages\EngagementPrizesPage;
+use App\Filament\Pages\EngagementQuestsPage;
+use App\Filament\Pages\EngagementSignalsPage;
+use App\Filament\Pages\EngagementStreaksPage;
+use App\Filament\Pages\EngagementTitlesPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\PushNotificationsPage;
+use App\Filament\Pages\SiteTextSuggestionsPage;
 use App\Filament\Pages\StudioActionQueue;
 use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Pages\TranslationAiPage;
 use App\Filament\Pages\TranslationCenterPage;
+use App\Filament\Pages\TranslationGlossaryPage;
 use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\Comments\CommentResource;
 use App\Filament\Resources\Games\GameResource;
@@ -51,8 +64,9 @@ const ADMIN_SHELL_DESTINATIONS = [
     'Moderation' => ['Posts', 'Comments', 'Reports', 'Users', 'Personas'],
     'Content' => ['Categories', 'Tags', 'Rating groups'],
     'Content Studio' => ['Publications & plans', 'Action queue', 'Sample library'],
-    'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources'],
-    'Localization' => ['Languages', 'Translation Center', 'Translation AI'],
+    'Growth' => ['Games', 'Experiments', 'Analytics', 'Traffic sources', 'Notifications'],
+    'Engagement' => ['Overview', 'Levels and XP', 'Medals', 'Streaks', 'Quests', 'Challenges', 'Prizes', 'Leaderboards', 'Titles', 'Signals'],
+    'Localization' => ['Languages', 'Translation Center', 'Suggestions', 'Glossary', 'Translation AI'],
     'Configuration' => ['Project settings'],
     'System' => ['Media diagnostics'],
 ];
@@ -161,6 +175,7 @@ it('marks the destination of the current page', function (string $path, string $
     'languages' => ['/admin/languages', 'Languages'],
     'translation center' => ['/admin/translation-center', 'Translation Center'],
     'translation ai' => ['/admin/translation-ai', 'Translation AI'],
+    'translation glossary' => ['/admin/translation-glossary', 'Glossary'],
     'project settings' => ['/admin/project-settings', 'Project settings'],
     'media diagnostics' => ['/admin/media-diagnostics', 'Media diagnostics'],
     'personas' => ['/admin/personas', 'Personas'],
@@ -168,6 +183,18 @@ it('marks the destination of the current page', function (string $path, string $
     'action queue' => ['/admin/studio-actions', 'Action queue'],
     'sample library' => ['/admin/studio-samples', 'Sample library'],
     'analytics' => ['/admin/analytics', 'Analytics'],
+    'engagement levels and xp' => ['/admin/engagement/levels', 'Levels and XP'],
+    'engagement medals' => ['/admin/engagement/medals', 'Medals'],
+    'one engagement medal' => ['/admin/engagement/medals/voter', 'Medals'],
+    'engagement streaks' => ['/admin/engagement/streaks', 'Streaks'],
+    'engagement quests' => ['/admin/engagement/quests', 'Quests'],
+    'one engagement quest' => ['/admin/engagement/quests/daily-set', 'Quests'],
+    'engagement challenges' => ['/admin/engagement/challenges', 'Challenges'],
+    'engagement prizes' => ['/admin/engagement/prizes', 'Prizes'],
+    'engagement leaderboards' => ['/admin/engagement/boards', 'Leaderboards'],
+    'engagement titles' => ['/admin/engagement/titles', 'Titles'],
+    'engagement overview' => ['/admin/engagement', 'Overview'],
+    'engagement signals' => ['/admin/engagement/signals', 'Signals'],
 ]);
 
 it('keeps a resource marked on its create and edit pages, with a breadcrumb back to its list', function (Closure $url, string $active) {
@@ -256,6 +283,16 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
         'Personas' => PersonaResource::canAccess(),
         'Experiments' => ExperimentsPage::canAccess(),
         'Analytics' => GrowthAnalyticsPage::canAccess(),
+        'Levels and XP' => EngagementLevelsPage::canAccess(),
+        'Medals' => EngagementMedalsPage::canAccess(),
+        'Streaks' => EngagementStreaksPage::canAccess(),
+        'Quests' => EngagementQuestsPage::canAccess(),
+        'Challenges' => EngagementChallengesPage::canAccess(),
+        'Prizes' => EngagementPrizesPage::canAccess(),
+        'Leaderboards' => EngagementBoardsPage::canAccess(),
+        'Titles' => EngagementTitlesPage::canAccess(),
+        'Overview' => EngagementOverviewPage::canAccess(),
+        'Signals' => EngagementSignalsPage::canAccess(),
         'Languages' => LanguagesPage::canAccess(),
         'Project settings' => ProjectSettingsPage::canAccess(),
         'Media diagnostics' => MediaDiagnosticsPage::canAccess(),
@@ -278,6 +315,15 @@ it('shows a moderator only the destinations Filament lets a moderator open', fun
     $this->get(StudioSampleLibrary::getUrl())->assertForbidden();
     $this->get(ExperimentsPage::getUrl())->assertForbidden();
     $this->get(GrowthAnalyticsPage::getUrl())->assertForbidden();
+    $this->get(PushNotificationsPage::getUrl())->assertForbidden();
+    $this->get(EngagementLevelsPage::getUrl())->assertForbidden();
+    $this->get(EngagementMedalsPage::getUrl())->assertForbidden();
+    $this->get(EngagementStreaksPage::getUrl())->assertForbidden();
+    $this->get(EngagementQuestsPage::getUrl())->assertForbidden();
+    $this->get(EngagementBoardsPage::getUrl())->assertForbidden();
+    $this->get(EngagementTitlesPage::getUrl())->assertForbidden();
+    $this->get(EngagementOverviewPage::getUrl())->assertForbidden();
+    $this->get(EngagementSignalsPage::getUrl())->assertForbidden();
 });
 
 it('lets nobody past the panel\'s own access check', function () {
@@ -306,7 +352,7 @@ it('has an Admin v2 icon for every production destination', function () {
 
     $keys = collect(AdminShellNavigation::sections())->flatMap(fn (array $section): array => $section['items'])->pluck('key');
 
-    expect($keys)->toHaveCount(21);
+    expect($keys)->toHaveCount(34);
 
     foreach ($keys as $key) {
         expect(array_key_exists($key, AdminShellNavigation::ICONS))->toBeTrue("{$key} has no Admin v2 icon");
@@ -329,9 +375,22 @@ it('has an Admin v2 icon for every production destination', function () {
         ExperimentsPage::class => 'flask-conical',
         GrowthAnalyticsPage::class => 'chart-no-axes-column',
         TrafficSourcesPage::class => 'megaphone',
+        PushNotificationsPage::class => 'bell-ring',
+        EngagementLevelsPage::class => 'trophy',
+        EngagementMedalsPage::class => 'award',
+        EngagementStreaksPage::class => 'flame',
+        EngagementQuestsPage::class => 'list-checks',
+        EngagementChallengesPage::class => 'flag',
+        EngagementPrizesPage::class => 'badge-check',
+        EngagementBoardsPage::class => 'trophy',
+        EngagementTitlesPage::class => 'crown',
+        EngagementOverviewPage::class => 'gauge',
+        EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',
+        SiteTextSuggestionsPage::class => 'clipboard-check',
         TranslationAiPage::class => 'bot',
+        TranslationGlossaryPage::class => 'book-a',
         ProjectSettingsPage::class => 'settings-2',
         MediaDiagnosticsPage::class => 'hard-drive',
     ]);
@@ -369,12 +428,21 @@ it('runs no queries of its own to draw the shell, only the counts its destinatio
     // Posts gives its count of posts waiting for review, Comments its count
     // of reported comments still visible, Reports its open reports, Media
     // diagnostics the missing masters of the last completed audit and
-    // Experiments its comparisons running now, once per navigation drawn;
-    // every other query would be the shell's own.
-    [$counts, $others] = collect(DB::getQueryLog())->pluck('query')
+    // Experiments its comparisons running now, Suggestions the suggestions
+    // waiting for a decision, once per navigation drawn; every other query
+    // would be the shell's own.
+    // Translation notices: for an administrator without any, only whether there is one, once a top bar drawn.
+    [$notices, $queries] = collect(DB::getQueryLog())->pluck('query')
+        ->partition(fn (string $query): bool => preg_match('/from [`"]notifications[`"]/', $query) === 1);
+
+    expect($notices)->toHaveCount(1)
+        ->and($notices->first())->toContain('exists');
+
+    [$counts, $others] = $queries
         ->partition(fn (string $query): bool => preg_match('/count\(\*\).* from [`"](posts|comments|reports)[`"] where [`"]status[`"] = \?/', $query) === 1
             || preg_match('/^select [`"]missing_masters[`"] from [`"]media_audit_runs[`"] where [`"]status[`"] = \?/', $query) === 1
-            || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]game_traffic_periods[`"] inner join [`"]games[`"]/', $query) === 1);
+            || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]game_traffic_periods[`"] inner join [`"]games[`"]/', $query) === 1
+            || preg_match('/^select count\(\*\) as [`"]?aggregate[`"]? from [`"]site_text_suggestions[`"] where [`"]status[`"] = \?/', $query) === 1);
 
     expect($counts)->not->toBeEmpty();
 

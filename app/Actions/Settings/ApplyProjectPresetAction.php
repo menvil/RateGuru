@@ -12,6 +12,7 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
+use App\Models\RatingScale;
 use App\Models\Tag;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
@@ -142,6 +143,33 @@ class ApplyProjectPresetAction
     }
 
     /**
+     * The regional scales of the questions the preset gives answers of its own anew: their stretches lie over the
+     * answers being replaced, and would read their votes as the preset's. A scale nobody answered in is deleted; one
+     * someone did refuses the preset, forced or not, rather than have its answers read as something else.
+     *
+     * @param  list<mixed>  $keys  the keys of the preset's questions
+     */
+    private function releaseRegionalScales(array $keys): void
+    {
+        // Their rows locked first, as a scale's save and a vote lock them: no scale is added or answered in between
+        // this read and the answers replaced.
+        RatingGroup::query()->whereIn('key', $keys)->orderBy('id')->lockForUpdate()->get(['id']);
+
+        $scales = RatingScale::query()
+            ->whereHas('group', fn ($group) => $group->whereIn('key', $keys))
+            ->with('group')
+            ->get();
+
+        foreach ($scales as $scale) {
+            if ($scale->isInUse()) {
+                throw ProjectPresetHasContentException::becauseOfRegionalAnswers((string) $scale->group->key, $scale->name);
+            }
+
+            $scale->delete();
+        }
+    }
+
+    /**
      * @param  array<int, array<string, mixed>>|null  $groups
      * @return array{0: int, 1: int}
      */
@@ -151,8 +179,13 @@ class ApplyProjectPresetAction
             return [0, 0];
         }
 
+        $this->releaseRegionalScales(array_column($groups, 'key'));
+
         RatingGroup::query()->update(['is_active' => false]);
-        RatingOption::query()->update(['is_active' => false, 'archived_at' => now()]);
+        // The questions' own options archived and their regional scales turned off: a scale's options keep the
+        // stretches their votes are read by (docs/rating/configurable-voting.md, "Regional scales").
+        RatingOption::query()->whereNull('rating_scale_id')->update(['is_active' => false, 'archived_at' => now()]);
+        RatingScale::query()->update(['is_active' => false]);
 
         $optionCount = 0;
 
@@ -169,8 +202,6 @@ class ApplyProjectPresetAction
                     'description_translations' => $descriptionTranslations,
                     'sort_order' => $groupData['sort_order'] ?? 10,
                     'is_active' => true,
-                    'min_options' => RatingGroup::FEWEST_OPTIONS,
-                    'max_options' => RatingGroup::MOST_OPTIONS,
                 ],
             );
 

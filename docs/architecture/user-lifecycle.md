@@ -15,12 +15,13 @@ define lifecycle meaning.
 
 Privileged-panel access requires **both**: a lifecycle-eligible status
 (`UserStatus::canAccessPrivilegedPanel()`, Active only) **and** an allowed
-role (Admin or Moderator) — see `User::canAccessPanel()`.
+role (Admin, Moderator or Translator) — see `User::canAccessPanel()`.
 
 | role \ status | Active | Limited | Banned | Shadowbanned | Deleted |
 | ------------- | ------ | ------- | ------ | ------------ | ------- |
 | Admin         | panel allowed | denied | denied | denied | denied |
 | Moderator     | panel allowed | denied | denied | denied | denied |
+| Translator    | Translation Center only | denied | denied | denied | denied |
 | Persona       | denied | denied | denied | denied | denied |
 | User          | denied | denied | denied | denied | denied |
 
@@ -29,6 +30,29 @@ the role to User — but the panel gate fails closed regardless.)
 
 Staff means Admin and Moderator — `UserRole::isStaff()`, the one definition.
 Nothing treats "not a `User`" as staff.
+
+### Translator
+
+A Translator (`UserRole::Translator`) translates, and administers nothing
+else. The panel lets it in, and every page refuses it by its own gate but
+Translation Center's two lists — the project's content and the site's own
+texts — which ask `translate-content` (`TranslationPolicy`: an Admin or a
+Translator, Active only). There it works in every language, saves the
+project's content and asks the AI as an administrator does; the English it
+translates from, and Translation AI's settings, stay the administrator's.
+The panel opens on Translation Center for it, since it has no dashboard.
+
+A Translator is not staff: it moderates nothing. Like staff and a Persona it
+is one of the project's own accounts, not a member's: what counts members —
+levels, medals and their facts, the retention and journey analytics, a paid
+visit's activation — leaves it out, as it leaves them out. An administrator
+gives the role, and takes it back, in the user editor. The site texts it
+marks checked (`site_text_reviews`) and the changes it suggests to them and
+questions it asks about them (`site_text_suggestions`, which also name the
+administrator who decided or answered, and are deleted 12 months after they
+close, unless Undo accept may still open them again) keep naming the account, a tombstone once it is deleted, as moderation
+logs do; so does a line's note (`site_text_notes`) the administrator who wrote
+it last.
 
 ### Persona
 
@@ -153,14 +177,15 @@ mail cannot reach, an administrator can confirm the address from the user's
 page (`ConfirmUserEmailAction`), which the moderation log records.
 
 `PurgeUnconfirmedAccountAction` asks the account again on its locked row,
-locks the posts and then the comments it touched in ascending id order, and
+locks the posts and then the comments it touched in ascending id order — the
+posts it only answered a question on among them, in the same pass — and
 erases what it did before tombstoning it through `AnonymizeUserAccountAction`:
 
 | Data | On removal of an unconfirmed account |
 | --- | --- |
 | Its posts | delete, with their whole graph (`PostGraphDeletionService`) |
 | Its comments and replies | delete, leaves first; one others answered becomes `[comment deleted]`, its text, votes and reports gone |
-| Its votes (post / comment / rating) | delete; counts on what others wrote are counted again |
+| Its votes (post / comment / rating) | delete; counts on what others wrote are counted again, and the stored totals of the answers on every post it answered (`docs/rating/configurable-voting.md`, "Stored totals") |
 | Reports it filed, and reports about it | delete; report counts counted again |
 | Its game attempts, answers, emails, events and assignments | delete |
 | What the tracker credited it to (`account_attributions`) and the browsers it was known by (`account_browsers`) | delete; the visit it signed up on keeps the sign-up, as one never confirmed, and conversions or other accounts' attributions naming its attempts let them go — an attribution with the game it copied from the attempt (`credited_game_id`) |

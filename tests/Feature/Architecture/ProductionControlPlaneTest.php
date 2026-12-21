@@ -289,7 +289,6 @@ it('classifies every operational workflow in the repository', function () {
             // Repository plumbing, not an operational control plane.
             'ci.yml',
             'coverage.yml',
-            'label-review-bot-prs.yml',
             // The application release path, governed by its own rules below.
             'release.yml',
         ], true))

@@ -242,6 +242,10 @@ return [
         'language_description' => 'Pasirinkite pageidaujamą sąsajos kalbą.',
         'notifications' => 'Pranešimai',
         'notifications_description' => 'Tvarkykite pranešimų svetainėje nustatymus.',
+        'sizes' => 'Dydžiai ir vienetai',
+        'sizes_description' => 'Atsakymai apie dydžius, atstumus ir panašiai rodomi taip, kaip įprasta pasirinktoje šalyje.',
+        'sizes_automatic' => 'Automatiškai (:country)',
+        'sizes_automatic_unknown' => 'Automatiškai',
     ],
     'actions' => [
         'save' => 'Išsaugoti',
@@ -265,6 +269,12 @@ return [
         'up' => 'Už',
         'down' => 'Prieš',
         'option_unavailable' => 'Ši vertinimo parinktis šiai grupei negalima.',
+        'sizes_in' => 'Dydžiai ir vienetai: :country',
+        'sizes_unknown' => 'Dydžiai ir vienetai',
+        'sizes_change' => 'Keisti',
+        'answer_reads_one' => 'Jūsų atsakymas ≈ :option',
+        'answer_reads_two' => 'Jūsų atsakymas ≈ :first arba :second',
+        'answer_reads_range' => 'Jūsų atsakymas ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Svečiai negali balsuoti.',
             'guest_comment' => 'Svečiai negali balsuoti už komentarus.',

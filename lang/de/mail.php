@@ -33,6 +33,11 @@ return [
         'body' => 'Nachricht',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Dein Preis von :site ist bereit',
+        'line' => 'Gut gemacht: Du hast :challenge geschafft. Hier ist dein Preis:',
+        'action' => 'Preis ansehen',
+    ],
     'email_changed' => [
         'subject' => 'Deine E-Mail-Adresse bei :site wurde geändert',
         'line' => 'Die E-Mail-Adresse deines :site-Kontos wurde in :email geändert.',

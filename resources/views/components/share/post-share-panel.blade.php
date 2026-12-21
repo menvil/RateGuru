@@ -4,7 +4,7 @@
 ])
 
 @php
-    $shareUrl = $url ?? canonical_post_url($post);
+    $shareUrl = $url ?? app(\App\Support\Urls\PostUrl::class)->shareable($post);
 @endphp
 
 <section

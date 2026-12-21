@@ -3,6 +3,18 @@
 namespace App\Providers\Filament;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\EngagementBoardPage;
+use App\Filament\Pages\EngagementBoardsPage;
+use App\Filament\Pages\EngagementChallengePage;
+use App\Filament\Pages\EngagementChallengesPage;
+use App\Filament\Pages\EngagementLevelsPage;
+use App\Filament\Pages\EngagementMedalPage;
+use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\EngagementQuestPage;
+use App\Filament\Pages\EngagementQuestsPage;
+use App\Filament\Pages\EngagementStreaksPage;
+use App\Filament\Pages\EngagementTitlePage;
+use App\Filament\Pages\EngagementTitlesPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
@@ -109,6 +121,66 @@ class AdminPanelProvider extends PanelProvider
                 PanelsRenderHook::TOPBAR_END,
                 fn (): string => self::editorActions('Save changes', null, 'discard-project-settings', 'save-project-settings'),
                 scopes: ProjectSettingsPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', null, 'discard-engagement-levels', 'save-engagement-levels'),
+                scopes: EngagementLevelsPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::createAction(EngagementMedalsPage::canAccess(), 'Create medal', 'create-medal'),
+                scopes: EngagementMedalsPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', 'Unsaved medal changes', 'discard-engagement-medal', 'save-engagement-medal'),
+                scopes: EngagementMedalPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', null, 'discard-engagement-streaks', 'save-engagement-streaks'),
+                scopes: EngagementStreaksPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::createAction(EngagementQuestsPage::canAccess(), 'Create quest', 'create-quest'),
+                scopes: EngagementQuestsPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', 'Unsaved quest changes', 'discard-engagement-quest', 'save-engagement-quest'),
+                scopes: EngagementQuestPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::createAction(EngagementChallengesPage::canAccess(), 'Create challenge', 'create-challenge'),
+                scopes: EngagementChallengesPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', 'Unsaved challenge changes', 'discard-engagement-challenge', 'save-engagement-challenge'),
+                scopes: EngagementChallengePage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::createAction(EngagementBoardsPage::canAccess(), 'Create leaderboard', 'create-board'),
+                scopes: EngagementBoardsPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', 'Unsaved leaderboard changes', 'discard-engagement-board', 'save-engagement-board'),
+                scopes: EngagementBoardPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::createAction(EngagementTitlesPage::canAccess(), 'Create title', 'create-title'),
+                scopes: EngagementTitlesPage::class,
+            )
+            ->renderHook(
+                PanelsRenderHook::TOPBAR_END,
+                fn (): string => self::editorActions('Save', 'Unsaved title changes', 'discard-engagement-title', 'save-engagement-title'),
+                scopes: EngagementTitlePage::class,
             )
             // A Persona is made and edited in the drawer over the list.
             ->renderHook(

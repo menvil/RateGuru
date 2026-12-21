@@ -45,8 +45,6 @@ class DefaultRatingConfigurationSeeder extends Seeder
      *     key: string,
      *     label: string,
      *     description: string|null,
-     *     min_options: int,
-     *     max_options: int,
      *     is_active: bool,
      *     sort_order: int,
      *     options: list<array{
@@ -66,8 +64,6 @@ class DefaultRatingConfigurationSeeder extends Seeder
                 'key' => 'type',
                 'label' => 'Type',
                 'description' => null,
-                'min_options' => 2,
-                'max_options' => 10,
                 'is_active' => true,
                 'sort_order' => 10,
                 'options' => [
@@ -79,8 +75,6 @@ class DefaultRatingConfigurationSeeder extends Seeder
                 'key' => 'attribute',
                 'label' => 'Attribute',
                 'description' => null,
-                'min_options' => 2,
-                'max_options' => 10,
                 'is_active' => true,
                 'sort_order' => 20,
                 'options' => [

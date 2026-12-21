@@ -14,17 +14,9 @@ function contentModeCookieRowMigration(): object
     return require database_path('migrations/2026_11_30_160000_add_the_content_mode_cookie_to_the_cookies_page.php');
 }
 
-function cookiesPageWithoutTheContentModeRow(): string
-{
-    return implode("\n", array_filter(
-        explode("\n", (string) config('static-pages.defaults.cookies.en.content')),
-        fn (string $line): bool => ! str_starts_with($line, '| rg_content_mode |'),
-    ));
-}
-
 it('adds the content mode cookie after the measurement one, dropping the content\'s translations and keeping the titles', function () {
     ProjectSettings::factory()->create(['static_pages' => ['cookies' => [
-        'en' => ['title' => 'Cookies', 'content' => cookiesPageWithoutTheContentModeRow()],
+        'en' => ['title' => 'Cookies', 'content' => cookiesPageWithoutRow('rg_content_mode')],
         'de' => ['title' => 'Cookies', 'content' => 'Übersetzt.'],
     ]]]);
 
@@ -37,7 +29,7 @@ it('adds the content mode cookie after the measurement one, dropping the content
 });
 
 it('adds it into a page the project edited elsewhere, where the measurement row is still as shipped', function () {
-    $edited = cookiesPageWithoutTheContentModeRow()."\n\nA paragraph the project added.";
+    $edited = cookiesPageWithoutRow('rg_content_mode')."\n\nA paragraph the project added.";
     ProjectSettings::factory()->create(['static_pages' => ['cookies' => ['en' => ['title' => 'Cookies', 'content' => $edited]]]]);
 
     contentModeCookieRowMigration()->up();

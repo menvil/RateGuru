@@ -118,6 +118,10 @@
             </div>
         </x-admin.ui.card>
 
+        @if ($tellPlayers !== null)
+            @include('filament.pages.games.tell-players', ['tell' => $tellPlayers])
+        @endif
+
         <div class="rg-admin-table">
             <div class="rg-admin-toolbar">
                 <span class="rg-admin-label">Published versions</span>

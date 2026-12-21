@@ -23,6 +23,7 @@ final class VoteRatingOptionAction
     public function __construct(
         private readonly ActionRateLimiter $rateLimiter,
         private readonly PostListCacheManager $postListCache,
+        private readonly RefreshPostRatingTotalsAction $totals,
     ) {}
 
     /**
@@ -138,7 +139,9 @@ final class VoteRatingOptionAction
                 throw CannotVoteForRatingOptionException::becauseOptionIsUnavailable();
             }
 
-            $lockedOption = $group->options()
+            // One of the question's own answers or of one of its regional scales: a vote is the option pressed,
+            // whichever scale it is in (docs/rating/configurable-voting.md, "Regional scales").
+            $lockedOption = $group->allOptions()
                 ->lockForUpdate()
                 ->find($option->id);
 
@@ -147,8 +150,10 @@ final class VoteRatingOptionAction
             }
 
             // Archived counts as inactive whatever its flag says: archiving is
-            // how an option is retired, and it takes no new votes.
-            if (! $lockedOption->is_active || $lockedOption->archived_at !== null) {
+            // how an option is retired, and it takes no new votes. Nor does
+            // an option of a scale turned off, whose buttons nobody sees: the
+            // question's lock, held, is the one turning a scale off takes.
+            if (! $lockedOption->takesVotes()) {
                 throw CannotVoteForRatingOptionException::becauseOptionIsInactive();
             }
 
@@ -179,7 +184,15 @@ final class VoteRatingOptionAction
                 ['rating_option_id', 'updated_at'],
             );
 
-            return (int) $existingOptionId !== (int) $lockedOption->id;
+            $changed = (int) $existingOptionId !== (int) $lockedOption->id;
+
+            // The question's stored totals on the post counted again from its votes, under the post's lock: the
+            // cards read them in place of the votes (docs/rating/configurable-voting.md, "Stored totals").
+            if ($changed) {
+                $this->totals->forPostAndGroup((int) $lockedPost->id, (int) $group->id);
+            }
+
+            return $changed;
         });
     }
 }

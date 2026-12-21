@@ -65,12 +65,12 @@ it('filters and orders active rating options', function () {
         ->toBe([$first->id, $second->id]);
 });
 
-it('measures active options against a rating group\'s range', function () {
-    $group = new RatingGroup(['min_options' => 3, 'max_options' => 5]);
+it('measures active options against what every rating group takes, two to fifteen', function () {
+    $group = new RatingGroup;
 
-    expect(array_map($group->holdsActiveOptions(...), [2, 3, 5, 6]))->toBe([false, true, true, false])
-        ->and(array_map($group->hasRoomForActiveOption(...), [4, 5]))->toBe([true, false])
-        ->and(array_map($group->canSpareActiveOption(...), [3, 4]))->toBe([false, true]);
+    expect(array_map($group->holdsActiveOptions(...), [1, 2, 15, 16]))->toBe([false, true, true, false])
+        ->and(array_map($group->hasRoomForActiveOption(...), [14, 15]))->toBe([true, false])
+        ->and(array_map($group->canSpareActiveOption(...), [2, 3]))->toBe([false, true]);
 });
 
 it('casts rating configuration state', function () {
@@ -92,8 +92,6 @@ it('only mass assigns public rating group configuration fields', function () {
         'key' => 'type',
         'label' => 'Type',
         'description' => 'Description',
-        'min_options' => 2,
-        'max_options' => 10,
         'is_active' => true,
         'sort_order' => 20,
     ]);

@@ -168,7 +168,7 @@ dialog and lightbox 300 → toasts 400.
 - Colour inherits `currentColor`; navigation gray-600 (secondary), rows tertiary.
 - Navigation icons: `layout-grid` Dashboard · `image` Posts · `message-square` Comments · `flag` Reports ·
   `users` Users · `folder` Categories · `tag` Tags · `star` Rating groups · `globe` Languages · `languages`
-  Translation Center · `bot` Translation AI · `settings-2` Project settings · `hard-drive` Media diagnostics.
+  Translation Center · `book-a` Glossary · `bot` Translation AI · `settings-2` Project settings · `hard-drive` Media diagnostics.
 - No emoji in the interface. Country flags appear only next to language names.
 - Every icon-only control has a text label: `aria-label` and a tooltip. Decorative icons are `aria-hidden`.
 
@@ -190,8 +190,9 @@ This section is the target design from the prototype. Production builds it as de
   | Moderation | Posts (pending count, warning) · Comments (reported count, warning) · Reports (open count, warning) · Users · Personas |
   | Content | Categories · Tags · Rating groups |
   | Content Studio | Publications & plans · Action queue · Sample library |
-  | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources |
-  | Localization | Languages · Translation Center (missing count, neutral) · Translation AI |
+  | Growth | Games · Experiments (comparisons running, neutral) · Analytics · Traffic sources · Notifications |
+  | Engagement | Overview · Levels and XP · Medals · Streaks · Quests · Challenges · Prizes · Leaderboards · Titles · Signals |
+  | Localization | Languages · Translation Center (missing count, neutral) · Glossary · Translation AI |
   | Configuration | Project settings |
   | System | Media diagnostics (critical count, danger) |
 
@@ -217,7 +218,7 @@ until each page is migrated, so a page can show both the shell's breadcrumb and 
 Languages, Translation Center, Translation AI, Posts, Comments, Reports, Users with a person's editor, Categories,
 Tags, Rating groups, Project settings and Media diagnostics are migrated: their content is Admin v2 too. Content
 Studio's Publications & plans and Personas were built in Admin v2 from the start, and so was Growth: Games,
-Experiments, Analytics and Traffic sources.
+Experiments, Analytics, Traffic sources and Notifications.
 
 - **Components:** `App\Livewire\Admin\Sidebar` and `App\Livewire\Admin\Topbar`, registered with the panel's
   `sidebarLivewireComponent()` and `topbarLivewireComponent()`. Filament keeps everything else: routing,
@@ -331,7 +332,8 @@ These are the current migration state, not changes to the target design:
   The scroll container is positioned, so screen-reader-only text in the cells scrolls with it instead of widening
   the page.
 - **Where a search runs:** a bounded list that is already on the page (installed languages, the units of one
-  target language in Translation Center) is searched in the browser; a large or paginated list (posts, users, comments) is searched by a server query; the sidebar's global
+  target language in Translation Center) is searched in the browser; so is a bounded list too long to draw whole
+  (a language's site texts), sent once as data and drawn a page at a time; a large or paginated list (posts, users, comments) is searched by a server query; the sidebar's global
   search keeps its own backend.
 - **Toolbar (TBL-02):** padding 14 16, gap 10, wraps. Order: search (320) · filters (button + chevron-down, “Field:
   value”) · segmented control · active filter chips (28 high, radius 8, sunken, removable) · result count on the
@@ -356,6 +358,8 @@ These are the current migration state, not changes to the target design:
   `x-admin.ui.pagination` (NAV-04), over a length-aware paginator: the range with an optional note (“newest
   first”), the first and last pages and those either side of the current one, a gap where pages are left out;
   each page is a link to the paginator's URL, or, given a Livewire method, a button that calls it with the page.
+  A list the browser holds whole takes the same footer drawn by the browser: `client` names the screen's
+  `{ page, last, total, perPage }` and `action` the Alpine method each button calls with the page.
 - **Empty states (TBL-05):** 40 circle icon, title 15/500, body 13/18 tertiary max 380. A finished queue (“The
   queue is clear”) differs from a search with no results (“No posts match these filters” + Clear filters); an
   action only when it changes the outcome.
@@ -417,7 +421,10 @@ In production the locked identifier, the number stepper and the switch are Blade
   within min and max and tell the input it changed, so `wire:model` and `x-model` see a step as typing. The number
   is typed straight in: focusing it selects it, so typing replaces it, and ↑ and ↓ step it as the buttons do; a
   whole number typed is the server's to validate. Anything else — the field emptied to type another number, a sign
-  alone — is never told to `wire:model`, and a field left without a number gets back the last one it held.
+  alone — is never told to `wire:model`, and a field left without a number gets back the last one it held. In a
+  table's cell or a settings row, `hide-label` keeps its label for assistive technology alone, an `aria-describedby`
+  given joins its own hint or error, and its `unit` may be a slot whose attributes go to it, for a unit that follows
+  the number (“a day”, “No limit” at 0). `x-admin.ui.text-field` takes `hide-label` too.
 - **`x-admin.ui.switch` (FRM-06):** a real button with `role="switch"` and `aria-checked`, named by its label, the
   state in words beside it and a hint for each state; really disabled when disabled; its value exposed to
   `wire:model` and `x-model` (`x-modelable`).
@@ -768,6 +775,23 @@ settings (`manage-project-settings`), the boundary Languages uses.
 - **Elsewhere.** Languages shows “n to update” under a language's missing count, linking to Needs update in that
   language; Categories, Tags and Rating groups show “Translations to update” beside
   their figures while any of their texts' translations need one, linking to Needs update on the section.
+- **Site texts, a page at a time.** The second list, `/admin/translation-center/site-texts`
+  (`App\Filament\Pages\SiteTextsPage`), holds every line of the application's text for the language — some nine
+  hundred — so it never draws them all. Every line comes with the page once, as data (its key, area, text form by
+  form, check and suggestions, never its markup), and the browser draws 25 rows of it at a time — NAV-04's page
+  size — in the catalogs' order, with the NAV-04 footer under them (“26–50 of 904 texts”). The search (key,
+  English, the language's text and the text a line was checked on, every form of each), Area and Not reviewed /
+  Changed / Reviewed / All run over every line, never asking the server, and any change of them starts at the
+  first page; the URL keeps them and the page (`q`, `area`, `mode`, `page`), so a reload or a way back lands where
+  it was. A link to one line (`?key=`) opens on the page that holds it — the filters loosened if they would hide
+  it — scrolled to, marked and focused, the URL keeping its page instead. A row keeps nothing of its own: the
+  suggestion being written and the AI draft on its way are the screen's, so a row drawn again, on another page
+  or after a search, shows them as they were left, and a line whose form is open stays in the list whatever the
+  search says. With that form on another page, an info strip says so (“A suggestion for ui.nav.hot is still
+  being written, on page 12. What is in it is kept.”) with Show it, which goes back to it and focuses it. Looks
+  right and Review again move focus on to the next line to check on the page it is on now, which may be the next.
+  A row out of sight is laid out and painted only as it comes near the screen (`content-visibility: auto`), so
+  drawing a page, or clearing a search, lays out what is seen.
 
 **Translation field states (DOM-01)** — they must never look alike:
 
@@ -930,38 +954,37 @@ Rating groups are drawn entirely in Admin v2 too: the list (`ManageRatingGroups`
 (`CreateRatingGroup`) and one group with its options (`EditRatingGroup`). The resource keeps the routes, the
 navigation item, the policy and global search, whose results open a group's editor.
 
-- **List header band:** “Voters pick one option in every active group. Each group must keep its number of active
-  options inside its allowed range.” Stats: Active groups, Active options (over active groups) and Votes. Create
+- **List header band:** “Voters pick one option in every active group. Each active group keeps from 2 to 15 active
+  options.” Stats: Active groups, Active options (over active groups) and Votes. Create
   group in the top bar opens the new group's page.
 - **List table (TBL-01):** groups in the order post pages show them (sort order, then id), no search — the list is
   short. Label (a link to the editor) with its description; Key in mono; Options — “n active” and the inactive and
-  archived ones; Votes; Active range — the slots (STS-04, one past the widest range for every row alike) and “2–4
-  allowed”, “· at maximum”, or “· needs n more” in the due colour; Active; Sort; Edit and the row menu. A legend
+  archived ones; Votes; Active range — the slots (STS-04, fifteen for every row alike, more for a group with more
+  active options) and “2–15 allowed”, “· at maximum”, or “· needs n more” in the due colour; Active; Sort; Edit and the row menu. A legend
   of the slot states sits in the card's footer.
 - **List row menu (TBL-04):** Manage options; Deactivate (“Hide from voters, keep the votes”) or Activate (with
-  “Needs n more active options” when its range does not hold them); Translate — Translation Center on the group's
+  “Needs n more active options” when it has fewer than 2); Translate — Translation Center on the group's
   first missing label or description, unavailable for an inactive group; and Delete, unavailable (“Groups are
   kept · deactivate instead”): a group is never deleted, since its votes are the project's results.
-- **Activate and deactivate:** activating a group whose range holds its active options is immediate, with Undo;
-  one whose range does not is a blocked dialog — “Tricks can’t be activated yet”, what it has against its range,
-  what to do (activate or create n more, or lower the minimum when that is allowed) and Open Tricks. Deactivating
+- **Activate and deactivate:** activating a group with 2 to 15 active options is immediate, with Undo; one
+  without is a blocked dialog — “Tricks can’t be activated yet”, what it has against the 2 to 15, what to do
+  (activate or create n more, or deactivate or archive n) and Open Tricks. Deactivating
   is a warning confirmation (its votes stay stored) with Undo after it.
 - **Editor header band:** the saved label with its Active or Inactive badge, then the key in mono, the votes and
   “Shown second on post pages” (its place among the active groups) or “Not shown on post pages”; stats Active
-  options and Allowed range, as saved. A new group reads “New rating group”, inactive.
+  options, as saved. A new group reads “New rating group”, inactive.
 - **Save from the top bar (NAV-02):** the settings are a draft; the top bar shows “Unsaved group changes” in the due
   colour, Discard and Save group (Create group on a new one) while the draft differs from what is saved, compared in
   the browser against the server's `saved` copy through one Alpine store, since the top bar is a component of its
-  own. Save also waits while the draft's range cannot hold the group's active options and the group would be active.
+  own. Save also waits while the group would be active without 2 to 15 active options.
 - **Group card (LAY-02):** “English reference text.”; Key (FRM-04) — made from the label on create until typed,
   then “Fixed after creation”, with nothing to unlock it; Label (“English · reference”); Description (FRM-03,
-  counted to its translation limit); Minimum and Maximum active options (FRM-05, 2 to 15) and Sort order; Active
-  (FRM-06), unavailable on a new group, which has no options yet. Minimum, Maximum and Active are sent as they
-  change, so their errors — “3 options are active, fewer than this minimum.”, “3 options are active. Deactivate or
-  archive 1 first.”, “Minimum can’t be higher than the maximum.” — show before Save.
-- **Active options check:** the slots at editor size (STS-04, up to 15) for the draft's range, “3 active · 2–4
-  allowed”, and a notice: valid with room for n more (success), at the maximum (info), or outside the range
-  (warning — saving blocked while the group would be active, otherwise what to do before activating it).
+  counted to its translation limit); Sort order (FRM-05); Active (FRM-06), unavailable on a new group, which has
+  no options yet. Active is sent as it changes, so its error — “1 option is active. An active group needs at least
+  2.” — shows before Save.
+- **Active options check:** the slots at editor size (STS-04, 15), “3 active · 2–15 allowed”, and a notice: valid
+  with room for n more (success), at the most a group takes (info), or outside (warning — saving blocked while the
+  group would be active, otherwise what to do before activating it).
 - **Translations of this group:** each offered language besides English with “Label and description”, “Description
   missing” or “Label and description missing”, and Open in Translation Center on what is missing — unavailable,
   with the reason, for an inactive group.
@@ -969,22 +992,22 @@ navigation item, the policy and global search, whose results open a group's edit
   and unarchived options stay inactive; the table (Label with description · Key · Active, Inactive or Archived ·
   Sort · Votes · Archived date · Actions) on the sunken ground for archived rows; the footer note that options with
   votes are archived, not deleted.
-- **Option row menu (TBL-04):** Activate or Deactivate — with “Blocked · minimum is 2” or “Blocked · maximum is 4”
-  in its hint when the range will refuse it — and Archive (“Hide from voters, keep votes”); for an archived option
+- **Option row menu (TBL-04):** Activate or Deactivate — with “Blocked · a group needs 2” or “Blocked · a group
+  takes 15” in its hint when it will be refused — and Archive (“Hide from voters, keep votes”); for an archived option
   Unarchive (“Returns as inactive”); after a separator Delete unused option (danger, “Never voted on”, or “Has votes
   · archive instead”).
 - **Option drawer (OVL-02):** “New option in Vibe” / “Edit Goofball”; Label; Key (FRM-04, made from the label on
   create, fixed after); Description; Sort order; Active (FRM-06) — unavailable, with the reason in an info notice,
-  for an archived option, in a group at its maximum, or for an active option the minimum cannot spare; Archived at,
+  for an archived option, in a group with the most active options a group takes (15), or for an active option a
+  group with the fewest (2) cannot spare; Archived at,
   read-only. A new option is active while the group has room.
 - **Option dialogs (OVL-01):** Archive (warning, the option in a subject row, its votes stay); Delete (danger, never
   voted on, deleted with its translations); “has vote history” — only archived, offering Archive instead; “can’t be
-  deactivated / archived / deleted” at the minimum, with nothing to confirm; and “can’t be activated” at the
-  maximum, offering “Raise maximum to n and activate”, one step under the group's lock, while the group may allow
-  one more (10 at most). Activating and deactivating an option toast with Undo.
-- **The range:** the option actions keep every group's active options inside its range, active or not, as they
-  always have; saving a group's range or making it active is refused when an active group's options would fall
-  outside it. A new group is created inactive.
+  deactivated / archived / deleted” at 2 active options, with nothing to confirm; and “can’t be activated” at 15,
+  with nothing to confirm either. Activating and deactivating an option toast with Undo.
+- **The bounds:** every active group takes from 2 to 15 active options; a group sets no range of its own. The
+  option actions keep a group's active options inside them, active or not, and making a group active is refused
+  when its options fall outside them. A new group is created inactive.
 - **Access:** rating groups are an administrator's; every write goes through its action, which checks the policy
   again.
 
@@ -1778,6 +1801,268 @@ Deviations from the fifth delivery, each for the reason given:
 | Losing once the minimum spend or clicks are reached | not before 3 days after the site's first click in the rule's 30 days, and with a target price of an account (the campaign's, else the source's) once it has cost twice the target | an account takes days to confirm, and a target says what losing means for that traffic |
 | One block rule for every source | the general rule in Report → Worth blocking, and any threshold set for one network in its editor's Blocking pane, empty keeping the general one | sources differ too much for one line |
 
+### Notifications
+
+`PushNotificationsPage` (`/admin/notifications`, `bell-ring`), for active administrators
+(`manage-push-notifications`); web push is described in `docs/architecture/push.md`. Three tabs, Setup,
+Messages, Asking and Stats, kept in the address (`?tab=`). Setup's cards, top to bottom: Who
+gets notifications — FRM-08 Off, Test (administrators' devices only) and On, every option off until the keys
+exist; Keys — Create keys, then the creation time, the count of active subscriptions and the public key as a
+locked identifier, with Replace keys only while no browser is subscribed; My devices — Subscribe this browser,
+which asks the browser's permission from the click itself, and Send a test to my devices, over a table of the
+administrator's own subscriptions with Remove; Recent tests — each test's state and when it was sent, shown and
+opened. Messages: Preview in — FRM-11 over every installed language (`?preview=`) — then a card for each kind of
+push in the order of its priority, numbered, each with Send it, its English title and text with their limits, Save,
+a preview of the notification in the chosen language with example values (and a line when it would go in English),
+how many languages it is translated into with the first missing ones, and a link to Translation Center's Push
+Notifications. Asking: When to ask — a checkbox per moment, the days of quiet after Not now (1 to 90) and Save; Installing
+the app — FRM-08 Off, Test and On for who is offered the app, a checkbox per kind of device (Android, iPhone and iPad,
+computers) and Save — then the window's four texts in English, read only. A game's Versions tab carries Tell players
+about a new duel (`docs/architecture/push.md`, "Duel pushes") for those who may manage notifications: FRM-09 for whom
+it tells, the push's English preview, a warning while it can't be sent, and Tell players — or, while a campaign runs,
+which version and rival it tells about, to whom and until when. Stats: FRM-08 7, 30 or 90 days (`?days=`); Subscribed now —
+stats of devices, members', guests' and the installed app's, with a line by device and by language; a table for each offer,
+the asking window and the install offer, of its steps by moment with the share that said yes; a table of pushes by kind
+with a link to Analytics; and the installed app's people by kind of device with a line of the days opened. Every change answers with a toast; a refused one (no keys, a stale save,
+too many tests) names why.
+
+## Engagement
+
+Engagement is a section of its own, built from the Engagement prototype one working screen at a time, like Growth;
+each screen brings its navigation item, and no item comes before its screen. The architecture is
+`docs/architecture/engagement.md`; the operator guide is `docs/admin/engagement.md`.
+
+### Levels and XP
+
+`EngagementLevelsPage` (`/admin/engagement/levels`, `trophy`), drawn in Admin v2 from the start: what each fact is
+worth in XP and the site's levels, the rows `engagement_xp_rules`, `engagement_xp_groups` and the site's
+`engagement_ladder_steps` hold, in one draft over four tabs, saved together from the top bar through
+`SaveEngagementXpSettingsAction`.
+
+- **Header band:** “Levels and XP” and “XP measures taking part and only grows. It comes from games, duels and actions
+  on the site, and sets the site level.”, with Members with XP and Median level (“Level 4”, or a dash while nobody has
+  XP) as its figures — both over the members with more than 0 XP, read with the Members column in one grouped count
+  (`EngagementLevelMembersQuery`) once a request.
+- **Tabs (NAV-03):** Actions on the site, Games, Duels and Site levels — links, so a tab has an address (`?tab=games`),
+  switched in place; what is typed on one tab stays in the draft while another is open.
+- **Save from the top bar (NAV-02):** “n unsaved changes” in the due colour, Discard and Save, enabled only while the
+  draft differs from the server's `saved` copy. Save validates every tab — whole numbers in range (XP to 10,000, a
+  daily limit to 1,000, the daily cap to 100,000, the replay share to 100), names of 1 to 40 characters once trimmed,
+  each level between its neighbours, said on the threshold that moved (“Enter more than 300”, “Enter less than
+  1,500”) — and a refused value shows its error on its tab, with a warning notice above the tabs naming the tabs that
+  hold one. Only the values changed are written, so one another administrator saved meanwhile keeps theirs. Saved:
+  “XP rules saved. They apply from now on; XP already given stays.” Saving never counts XP again. Refused, a danger
+  toast: “You can no longer manage Engagement.”, or why the levels as another administrator left them do not climb.
+- **Actions on the site (TBL-01):** the rules of the `actions` group in the signals' order — Action (the signal's name
+  and what one fact is), XP and Daily limit, each a number stepper (FRM-05) labelled for assistive technology alone;
+  the limit's unit follows it, “a day” or “No limit” at 0, and a rule given once says “Once · In an account's life”.
+  The footer: a change applies from now on, a limit counts in the member's own day and 0 is none.
+- **Games:** an info notice (FBK-02) that a game turns a play into one score, 0 to 100% of the best possible, and is
+  paid on it; then two flush cards side by side, one above the other where both do not fit, of settings rows
+  (FRM-06, the stepper on the right, under the text on a phone): XP in a game — Finished the game, Full score,
+  Perfect game, Beat your own best — and Replays and the daily cap — Replaying a version already finished (% of the
+  XP) and Daily cap from games and duels (“No cap” at 0).
+- **Duels:** an info notice that every win gives the same until duels keep a rating for each player, and that duel XP
+  shares the games' cap; a flush card of settings rows, Duel won and Duel lost, every round played.
+- **Site levels (TBL-01):** Level, Name (FRM-02, English, 40 characters), From (a number stepper; level 1 says “0 XP ·
+  Every member” and is never edited), Members and Share. The footer: names are the English reference, other
+  languages in Translation Center's Levels section, and a member's level is looked at again when they next
+  get XP, a level once reached staying. Every table's grid scrolls inside its card where it is narrower; the page never does.
+- **Access:** an active administrator's (`manage-engagement`): the navigation item, the page on every request, and
+  the action, which asks again on the administrator's locked row.
+
+### Signals
+
+`EngagementSignalsPage` (`/admin/engagement/signals`, `radio`), drawn in Admin v2 from the start: everything
+Engagement can count, read from code (`App\Enums\EngagementSignal`, `EngagementSignalsReference`), nothing asked of
+the database and nothing to edit.
+
+- **Header band:** “Signals” and “Everything Engagement can count. Signals come from code: a new kind of action needs
+  a developer once, then works in every rule built from it.”, with Recorded and Not recorded yet as its figures.
+- **Notice (FBK-02, info):** that nothing records a fact yet, and that a signal says Not recorded yet until its action
+  is connected.
+- **Toolbar (TBL-02):** the search over the name, the key and the meaning (FRM-01, “Search signal name, key or
+  meaning”); Group (FRM-10, All groups and each group); the count of signals shown. Both run in the browser over the
+  rows on the page and are kept in the address (`?q=`, `?group=`) with replaceState; a group the page does not offer
+  is read as all of them.
+- **Table (TBL-01):** Signal — its name, and its key in mono, breaking after a dot or an underscore; One fact is;
+  Group; Counted as; Filters; Guests (Yes or a dash); Status (STS-01: Recorded success, Not recorded yet neutral,
+  Arrives with friend duels and Not planned · no referrals outline). In the enum's order; the grid scrolls inside its
+  card below 1440. Empty: “No signal matches these filters” with Clear filters. The footer says what Guests means.
+- **Access:** an active administrator's (`manage-engagement`): the navigation item and the page.
+
+`EngagementMedalsPage` (`/admin/engagement/medals`, `award`), drawn in Admin v2 from the start: every medal, a few
+dozen at most, so the tabs, search and filter run in the browser.
+
+- **Top bar:** Create medal (a draft, opened at once).
+- **Header band:** “Medals” and “A medal remembers what a member did. Changing a threshold later never takes back a
+  medal already given.”, with Active and Drafts as its figures.
+- **Tabs (NAV-03, toggles):** All · Active · Draft · Archived, each with its count.
+- **Toolbar (TBL-02):** the search over the name and the key (“Search medal name or key”); Collection (FRM-10, All
+  collections and each); Collections (BTN secondary sm, opens the collections drawer); the count of medals shown. All three kept in the address (`?status=`, `?q=`, `?collection=`)
+  with replaceState.
+- **Table (TBL-01):** Medal — its name, a link to its page, and its key in mono; Collection; Given (Once, 5 tiers,
+  Each week or Each month); Condition — its first row in words, a medal in tiers' thresholds under it, and “Waits for
+  a signal not recorded yet” in the warning tone where it does; Members have it, with the share of members; Status
+  (STS-01: Active success, Draft neutral, Archived outline). By collection, then as made; the grid scrolls inside
+  its card below 960. Empty: “No medal matches these filters” with Clear filters.
+
+- **Collections drawer (OVL-02, wide):** a row a collection in order — FRM-01 name, saved on leaving it, its key in
+  mono, Up, Down and Delete (icon buttons; Delete off while a medal is in it), and under them how many medals are in
+  it and each medal earned by awards from it with how many it asks for, in the warning tone where that is not the
+  number of medals in it, and each medal whose exclusion counts them;
+  then New collection with Add collection. Closing draws the list again where anything changed.
+
+`EngagementMedalPage` (`/admin/engagement/medals/{key}`), one medal, the Medals item active in the navigation and
+the breadcrumb:
+
+- **Top bar:** the unsaved state, Discard and Save (`save-engagement-medal`).
+- **Header band:** the name and its status badge, the description; Have it now (Have a tier of it, for tiers) and
+  Of members.
+- **Tabs (NAV-03, links):** General · Condition (Condition and tiers for a medal in tiers) · Artwork · Preview, kept
+  in `?tab=`.
+- **General:** two cards side by side — Medal (FRM-01 Name, 40; FRM-04 Key, locked with “Fixed: members have it”
+  once given; textarea Description, 160; Collection; its footer the translations status line, as Project settings
+  has it, with Translate → and Update →, or that a draft's texts are translated once it is switched on) and How it
+  is given (FRM-09 Once · Tiers · Again, with Each
+  week / Each month FRM-08 for Again, read-only once given; XP for earning it as a settings row, not for tiers;
+  FRM-06 Hidden until earned; Can be earned FRM-08 Always / Only in a period with the two days) — and Status
+  (FRM-08 Draft · Active · Archived, with what switching it on or archiving it does).
+- **Condition:** Given by hand only (FRM-06, not for tiers), the condition editor; for tiers, a table of Bronze to
+  Diamond — FRM-05 threshold and XP, members now — with what reaching a tier at once does in its footer.
+- **Artwork:** a slot a picture — the medal's, or Bronze to Diamond — each the picture at 88 or the placeholder (a
+  medal on a ribbon in the tier's metal), its name or “Placeholder”, Upload or Replace (BTN secondary sm over a
+  hidden file input, stored on choosing) and Remove (icon button); then Sizes on the site: 96 Showcase, 48
+  Notification, 20 Next to a nickname.
+- **Preview:** a bar a tier (or Would have it), members and their share, with what switching it on does.
+- **Access:** an active administrator's (`manage-engagement`).
+
+`EngagementQuestsPage` (`/admin/engagement/quests`, `list-checks`): the quests by kind.
+
+- **Top bar:** Create quest — a draft of the kind shown, opened.
+- **Header band:** “Quests” with Completed, 7 days and Members who played from a quest, 7 days.
+- **Tabs:** Daily · Weekly · Seasonal · Personal, each with its count.
+- **Table (TBL-01):** Quest (opens it), Tasks, Reward, When — Offered to for personal quests — Completed, 7 days,
+  Status.
+
+`EngagementQuestPage` (`/admin/engagement/quests/{key}`): one quest, one draft saved from the top bar
+(`save-engagement-quest`).
+
+- **Header band:** the name with its status badge, its kind and reward; Offered to (personal), Completed, Completed,
+  7 days.
+- **Cards:** Quest — Name, Status (Draft · Active · Archived), the translations footer; When it is offered — Kind,
+  then the weekdays as pill toggles, the season's From and To, or Offered to everyone; Offered to (the condition
+  editor) for a personal quest not for everyone; Tasks (the condition editor in its tasks mode: every row required,
+  no Exclude, the period the kind sets hidden); Reward — a row a reward: its kind, its value, remove; Add reward.
+- **Offered already:** an info notice with Duplicate; the kind, schedule, audience, tasks and reward read as text.
+
+`EngagementChallengesPage` (`/admin/engagement/challenges`, `flag`): every challenge.
+
+- **Top bar:** Create challenge — a draft, opened.
+- **Header band:** “Challenges” with Running now and Prizes waiting for a check.
+- **Table (TBL-01):** Challenge (opens it), When (its dates and the days each member has), Prize (how many and what),
+  Joined (of its seats, with a prize), Done, Prizes out, Status (Draft · Scheduled · Live · Paused · Closed ·
+  Finished).
+
+`EngagementChallengePage` (`/admin/engagement/challenges/{key}`): one challenge, one draft saved from the top bar
+(`save-engagement-challenge`).
+
+- **Header band:** the name with its stage badge, its reward and prize; Joined, Did it, Prizes waiting once members
+  were shown it.
+- **Report** once members were shown it: a detail list — shown, kept out, joined (seats taken), doing it, did it, out
+  of time, prizes waiting · given · refused, did it once the prizes ran out, the share who did it of those whose time
+  is up — the overbooking that share leaves room for, and, with a control group, the share of each group who did its
+  tasks in its days.
+- **Cards:** Challenge — Name, Description, Status (Draft · Live · Paused · Finished), the translations footer; When
+  and for whom — Opens, Closes, Days each member has, For (Every member · New members · Members away, with Away at
+  least), Countries of sign-up; Tasks (the condition editor in its tasks mode, every row counted in the member's days
+  in the challenge, the period hidden); Reward — as a quest's; Prize — A prize, What it is, Prizes, Overbooking with
+  the seats it leaves; Control group — Kept out; Rules.
+- **Shown already:** an info notice with Duplicate; who it is for, its days, tasks, reward, control group, opening and
+  prize read as text or locked, and its rules once a member joined.
+
+`EngagementBoardsPage` (`/admin/engagement/boards`, `trophy`): every leaderboard.
+
+- **Top bar:** Create leaderboard — a draft, opened.
+- **Header band:** “Leaderboards” with Active.
+- **Table (TBL-01):** Board (opens it; its game and countries under it), Ranks by, Period, Players (the running
+  period's), Awards, Status.
+
+`EngagementBoardPage` (`/admin/engagement/boards/{key}`): one board, one draft saved from the top bar
+(`save-engagement-board`).
+
+- **Header band:** the name with its status badge, what it ranks by and its period, a link to its page on the site
+  while active; Playing now, Periods closed.
+- **Cards:** Leaderboard — Name, Status, the translations footer; What it ranks — Game, Ranks by (segmented), Least
+  rounds for accuracy, Period, a season's From and To, Countries; Awards at close — a row an award: places 1 to N and
+  the medal, remove; Add award.
+- **Tables (TBL-01):** Standings — Place, Member, Score; Closed periods — Period, Winner, Score, Members.
+- **Switched on:** an info notice with Duplicate; what it ranks is read-only.
+
+`EngagementOverviewPage` (`/admin/engagement`, `gauge`): Engagement at a glance.
+
+- **Header band:** “Engagement” with Members with XP, Quests running, Leaderboards running, Showing a title, Money
+  prizes (Off).
+- **Cards side by side:** Needs attention (flush) — a row a link: its icon, what waits, a chevron; Medals earned, last
+  7 days — a bar a medal, most first.
+- **Table (TBL-01):** Quests running — Quest, Kind, Completed, 7 days.
+
+`EngagementTitlesPage` (`/admin/engagement/titles`, `crown`): every title.
+
+- **Top bar:** Create title — a draft, opened.
+- **Header band:** “Titles” with Titles and Members showing a title.
+- **Table (TBL-01):** Title (opens it; who holds a holder title under it), Unlocked by, Kind, Holders, Showing it,
+  Status.
+
+`EngagementTitlePage` (`/admin/engagement/titles/{key}`): one title, one draft saved from the top bar
+(`save-engagement-title`). Cards: Title — Name (24), Status, the translations footer; Unlocked by — A medal · A level
+· A place on a leaderboard (segmented), then the medal and its tier, the level, or the board and the place; Kind —
+Kept once unlocked · Held by one at a time. Switched on: an info notice, what unlocks it read-only.
+
+`TranslationGlossaryPage` (`/admin/translation-glossary`, `book-a`): the terms machine translations give a set form.
+
+- **Header band:** “Glossary” with Terms, For every language and Languages with their own.
+- **Add a term / Change a term (card):** Language (every language first, then each installed one), English term,
+  Required form, Note; Add term, or Save term and Cancel while changing one.
+- **Terms (TBL-01):** English term (opens it in the card), Language, Required form, Note, and Change and Remove;
+  filtered by language.
+- **Access:** an administrator who manages project settings (`manage-project-settings`).
+
+**Translation Center, creative names:** a medal's, a level's or a collection's name comes from AI translate in three
+versions; the first fills the field and the rest sit under it as Versions — pill buttons, the one in the field
+pressed — and one click puts another in the field as the AI suggestion.
+
+`EngagementStreaksPage` (`/admin/engagement/streaks`, `flame`): the streaks' rules, one draft saved from the top bar
+(`save-engagement-streaks`).
+
+- **Header band:** “Streaks” with On a streak now, Longest current and Freezes used, 7 days.
+- **Cards side by side (flush):** An active day — an FRM-06 switch row an act; Freezes — Free each week and Most a
+  member holds as FRM-05 settings rows, One more for every week in a row a switch row; Reminder — the switch and At
+  (18:00 to 21:00, the member's own time), off while the reminder is.
+- **Milestones (TBL-01):** Days, Medal (a link to its page), XP, Members have it, Status — the Loyalty medals whose
+  condition counts the streak.
+- **Access:** an active administrator's (`manage-engagement`).
+
+**Condition editor** (`EngagementConditionEditor`, a Livewire component bound to its screen's condition with
+`wire:model`, taking it as it holds one on every request, and following the screen's tiers; the screen saves it):
+
+- **Summary:** the condition in words on the sunken surface (“Earned for: …”), or “Not complete yet.” with what is
+  wrong where a row or the whole is.
+- **Match:** FRM-08 compact, All conditions / Any condition, where there are two rows or more of what must be true.
+- **Rows:** a numbered card each (“Not” for a row of what must not be true, edged in the danger tone): the signal
+  (grouped by part of the site, a signal not recorded yet marked so), how it is counted, the comparison and FRM-05
+  threshold (a share in %, “at least once” for whether there is one, “each tier’s threshold” for a medal in tiers),
+  the period, and Remove — off for the last row of what must be true. The row tiers climb is never counted as
+  whether there is one. Under them the period's days (FRM-05) or
+  dates, the least number of answers for a share, In one play for a game's signals, the details as chips with a
+  remove button and a “+ Detail” choice of the signal's own, the signal's meaning, and the row's problem in the
+  danger tone.
+- **Add:** Add condition and Exclude members who… (BTN ghost sm), off at 10 rows.
+- **Preview:** “Matches about N members now · x% of M · each member’s days read as UTC days”
+  (`EngagementConditionPreviewQuery`, held a minute), none for a medal in tiers; and how the first row's values
+  spread, a bar a step among the members who have any.
+- **Access:** an active administrator's (`manage-engagement`).
+
 ## Moderation
 
 ### Posts
@@ -1913,9 +2198,10 @@ editor — or the list on them where they are not the viewer's to edit.
   confirmed” under an address nobody confirmed; Location — the flag, city and country the
   account was made from, and under it “Last visit: …” with its day when the latest visit started somewhere else; the
   role, staff as an outline badge; the status (STS-01); trust as a two-step bar and its word (Trusted, Not trusted); posts,
-  post votes, comments, comment votes and reports filed; the reports on their posts and comments (STS-02, “Reports
-  received”); Edit and the row menu. As the card narrows the less needed columns give way — reports filed, role,
-  comment votes, trust, post votes, comments, posts, then Location — before the card scrolls sideways.
+  post votes, answers (to the questions asked on posts, one for each question answered), comments, comment votes and
+  reports filed; the reports on their posts and comments (STS-02, “Reports received”); Edit and the row menu. As the
+  card narrows the less needed columns give way — reports filed, role, comment votes, trust, post votes, comments,
+  answers, posts, then Location — before the card scrolls sideways.
 - **Row menu (TBL-04):** the person, their status and trust as its caption; Edit user, View posts (the Posts list
   on them), then Mark trusted, Restore access, Limit, Shadowban and Ban as their status allows — each unavailable
   one kept with why: “This is your account”, “Administrators can’t be sanctioned”, “Administrators only”, “Already
@@ -1928,8 +2214,9 @@ editor — or the list on them where they are not the viewer's to edit.
   in its row and in the drawer.
 - **A person's editor (OVL-02, 680):** a row's Edit or username opens it, the address saying on whom
   (`?user=12`); titled with the username, the name and when they joined under it, then stats Posts, Post votes,
-  Comments, Comment votes (the votes they cast, up and down), Reports filed (by them) and Reports received (on
-  their content) — on a phone two to a row.
+  Answers, Comments, Comment votes, Reports filed and Reports received — the votes they cast up and down, the
+  questions asked on posts they answered, the reports filed by them and those on their content — on a phone three
+  to a row: posts with their votes and answers, comments with their votes, then the reports.
 - **The draft (NAV-02):** Profile — Name, Username (“Public as @name”), Email (a new address has to be confirmed
   again); Role & trust — Role as a segmented control (FRM-08) with what it allows, Trust as radio cards (FRM-09):
   Not trusted, Trusted; Password — a new one, shown or hidden, empty to keep the current one. The drawer's footer
@@ -1971,8 +2258,8 @@ character of its own to edit.
   pagination boundary).
 - **Table (TBL-01):** the avatar or initials, the display name — which opens the editor — and the username; the codes
   of its languages, its own first (their names as a tooltip); the status (STS-01); its posts, its comments and the
-  votes it cast on posts and comments; Last active, to the minute — the newest of its posts, comments and votes — or
-  “—”; Edit and the row menu — Edit persona,
+  votes it cast — on posts and comments, and its answers to the questions asked on posts; Last active, to the
+  minute — the newest of its posts, comments, votes and answers — or “—”; Edit and the row menu — Edit persona,
   View public profile, and Moderate in Users (Limit, ban or restore access). Status is changed only there: Content
   Studio has no moderation of its own and no Deactivate.
 - **Empty states (TBL-05):** “No personas yet” with Create persona; “No personas match” with Clear filters.
@@ -2038,7 +2325,8 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 
 - Verified widths: 1440, 1280 and 1024; Translation AI, Posts, Comments, Reports, Users, Categories, Tags, Rating
   groups and Project settings also at 768 and 390; Personas and the persona editor, and Publications & plans with
-  every step of the publication editor, also at 390.
+  every step of the publication editor, also at 390; Engagement → Signals also at 768 and 390, and Levels and XP at
+  390.
 - At 1280 px and wider the sidebar is 300; below it collapses to the 68 rail.
 - Tables keep every column and scroll horizontally inside their card — except Languages, whose rows tighten and then
   stack into labelled blocks (see Localization), so it never scrolls at all.
@@ -2100,7 +2388,7 @@ checks the files of the one asset it shows. The page keeps its route, its naviga
 | Group card translations note | “English reference text. Translations are managed in Translation Center.” | “English reference text.” | as on Categories and Tags: Translation Center is already the one editor of translations |
 | Group key on create | a read-only key | made from the label until typed (FRM-04), fixed once saved | a new group needs a key, and nobody should have to type one |
 | Active options check outside the range | a danger strip | a warning notice | FBK-02 keeps danger for irreversible dialogs |
-| Option range for inactive groups | blocked only while the group is active | refused for every group | the option actions have always held every group's active options inside its range |
+| Option range for inactive groups | blocked only while the group is active | refused for every group | the option actions hold every group's active options within the 2 to 15 a group takes |
 | New option | inactive by default | active while the group has room for one more | an option is usually made to be voted for; at the maximum it is inactive and says why |
 | Archive Undo | Undo restores an archived option | no Undo: the archive is confirmed, and Unarchive is in the row menu | archiving asks first, so it is not a reversible action that toasts with Undo |
 | Translate on Rating groups | opens Translation Center on the section | on the group's first missing label or description | the record is what was asked about |

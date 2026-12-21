@@ -3,7 +3,7 @@
 use App\Actions\Comments\AddCommentAction;
 use App\Actions\Moderation\HidePostAction;
 use App\Actions\Posts\DeletePostAction;
-use App\Actions\Posts\TogglePostSaveAction;
+use App\Actions\Posts\SavePostAction;
 use App\Actions\Posts\UnsavePostAction;
 use App\Actions\Rating\VoteRatingOptionAction;
 use App\Actions\Reports\ReportContentAction;
@@ -196,22 +196,26 @@ it('rejects reporting a hidden or author-deleted post directly', function () {
 // ----------------------------------------------------------------- saves
 
 it('rejects a save through a stale instance after author deletion', function () {
+    ProjectSettings::factory()->create(['feature_flags' => ['show_saved_posts' => true]]);
+
     [$owner, $stale] = stalePublishedPost();
     $saver = User::factory()->create();
     authorDeleteFresh($owner, $stale);
 
-    expect(fn () => app(TogglePostSaveAction::class)->handle($saver, $stale))
+    expect(fn () => app(SavePostAction::class)->handle($saver, $stale))
         ->toThrow(CannotSavePostException::class);
 
     expect(PostSave::query()->where('post_id', $stale->id)->count())->toBe(0);
 });
 
 it('rejects a save through a stale instance after moderation hide', function () {
+    ProjectSettings::factory()->create(['feature_flags' => ['show_saved_posts' => true]]);
+
     [, $stale] = stalePublishedPost();
     $saver = User::factory()->create();
     moderatorHideFresh($stale);
 
-    expect(fn () => app(TogglePostSaveAction::class)->handle($saver, $stale))
+    expect(fn () => app(SavePostAction::class)->handle($saver, $stale))
         ->toThrow(CannotSavePostException::class);
 
     expect(PostSave::query()->where('post_id', $stale->id)->count())->toBe(0);

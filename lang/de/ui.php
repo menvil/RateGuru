@@ -240,6 +240,10 @@ return [
         'language_description' => 'Wähle die Sprache, in der du die Oberfläche nutzen möchtest.',
         'notifications' => 'Benachrichtigungen',
         'notifications_description' => 'Verwalte deine Einstellungen für In-App-Benachrichtigungen.',
+        'sizes' => 'Größen und Einheiten',
+        'sizes_description' => 'Antworten zu Größen, Entfernungen und Ähnlichem werden so gezeigt, wie sie im gewählten Land üblich sind.',
+        'sizes_automatic' => 'Automatisch (:country)',
+        'sizes_automatic_unknown' => 'Automatisch',
     ],
     'actions' => [
         'save' => 'Speichern',
@@ -263,6 +267,12 @@ return [
         'up' => 'Hoch',
         'down' => 'Runter',
         'option_unavailable' => 'Diese Bewertungsoption ist für diese Gruppe nicht verfügbar.',
+        'sizes_in' => 'Größen und Einheiten: :country',
+        'sizes_unknown' => 'Größen und Einheiten',
+        'sizes_change' => 'Ändern',
+        'answer_reads_one' => 'Deine Antwort ≈ :option',
+        'answer_reads_two' => 'Deine Antwort ≈ :first oder :second',
+        'answer_reads_range' => 'Deine Antwort ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Gäste können nicht abstimmen.',
             'guest_comment' => 'Gäste können nicht über Kommentare abstimmen.',

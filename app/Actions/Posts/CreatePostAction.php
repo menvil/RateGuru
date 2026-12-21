@@ -24,6 +24,7 @@ use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\StoredMediaCleaner;
 use App\Support\AbuseGuards\ActionRateLimiter;
 use App\Support\AbuseGuards\RateLimitKey;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Languages\LanguageProfile;
 use App\Support\Media\ImageUploadStorer;
 use App\Support\Media\MediaAssetCreator;
@@ -92,7 +93,8 @@ final class CreatePostAction
             );
         }
 
-        $ratingGroups = $this->ratingConfiguration->activeGroups();
+        // Read afresh, not the copy the form drew from: the answers are checked against the questions as they are now.
+        $ratingGroups = $this->ratingConfiguration->freshActiveGroups();
         $categoryId = $this->validatedCategoryId($data->categoryId);
         $authorAnswers = $this->validatedAuthorAnswers($data->authorAnswerOptionIds, $ratingGroups);
 
@@ -190,6 +192,7 @@ final class CreatePostAction
 
                 if ($publishedAt !== null) {
                     app(RecordAccountBonusAction::class)->firstPostQuietly((int) $user->id, CarbonImmutable::instance($publishedAt));
+                    app(SiteFacts::class)->postPublished($post, CarbonImmutable::instance($publishedAt));
                 }
 
                 if ($authorAnswers !== []) {
@@ -333,8 +336,11 @@ final class CreatePostAction
         $answers = [];
 
         foreach ($authorAnswerOptionIds as $optionId) {
+            // One of a question's active options, or of a regional scale of it switched on: the author answers in
+            // the scale they see (docs/rating/configurable-voting.md, "Regional scales").
             $group = $ratingGroups->first(
-                fn ($group): bool => $group->options->firstWhere('id', (int) $optionId) !== null,
+                fn ($group): bool => $group->options->firstWhere('id', (int) $optionId) !== null
+                    || $group->currentScales()->contains(fn ($scale): bool => $scale->currentOptions()->contains('id', (int) $optionId)),
             );
 
             if ($group === null || isset($answers[$group->id])) {

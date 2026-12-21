@@ -59,6 +59,10 @@ class ProjectSettingsManager
             // administrator switches it on, so a game can be prepared,
             // published and previewed before anyone reaches it.
             'allow_games' => false,
+            // Engagement on the site — a member's level by their name, their journey, a new level's moment: off on
+            // every installation until an administrator switches it on (docs/architecture/engagement.md). Engagement
+            // records and counts all the while; nobody sees it before.
+            'allow_engagement' => false,
             // The IP address a member signed up from and the one their latest visit started from, beside the
             // country, the city and the hash always kept (RecordMemberPlaceAction): off until an administrator, the
             // privacy page saying so first, switches it on.
@@ -66,6 +70,10 @@ class ProjectSettingsManager
             // A feed's videos start by themselves, muted, while most of one is on screen: off until an
             // administrator switches it on — a video starts only from its play button, and nothing is fetched before.
             'autoplay_feed_videos' => false,
+            // Language editions — the site at `/de/…` for each offered language besides English, its links keeping the
+            // prefix (LanguagePrefix): off until an administrator switches it on. Off, a prefixed address leads to the
+            // plain one and no link carries a prefix.
+            'language_editions' => false,
         ],
         // How the feed and the threads put the viewer's language first: LanguageRankingSettings::DEFAULTS, read
         // under what the row holds as the flags are, so a key added later reaches every installation.

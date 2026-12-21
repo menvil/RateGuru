@@ -82,14 +82,13 @@ it('creates a usable generic rating configuration on an empty project', function
         ->and(Category::query()->active()->count())->toBe(3);
 });
 
-it('gives every rating group a preset makes the widest range a group may have, so none starts with more active options than it allows', function () {
+it('makes every rating group of a preset with active options a group takes, from two to fifteen', function () {
     app(ApplyProjectPresetAction::class)->handle('breasts');
 
     $cupSize = RatingGroup::query()->where('key', 'cup_size')->sole();
 
-    expect(RatingGroup::query()->pluck('max_options')->unique()->all())->toBe([RatingGroup::MOST_OPTIONS])
-        ->and(RatingGroup::query()->pluck('min_options')->unique()->all())->toBe([RatingGroup::FEWEST_OPTIONS])
-        ->and($cupSize->options()->active()->count())->toBe(11)
+    expect($cupSize->options()->active()->count())->toBe(11)
+        ->and(RatingGroup::query()->active()->get()->every(fn (RatingGroup $group): bool => $group->holdsActiveOptions($group->options()->active()->count())))->toBeTrue()
         ->and($cupSize->hasRoomForActiveOption(11))->toBeTrue();
 });
 

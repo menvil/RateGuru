@@ -12,6 +12,7 @@ use App\Services\Feed\FeedPostDeletionService;
 use App\Support\Feed\ContentModePreference;
 use App\Support\Feed\FeedAddress;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Seo\PageMeta;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\View\AppLayoutData;
 use Illuminate\Contracts\View\View;
@@ -171,7 +172,17 @@ class FeedPage extends Component
     #[On('clear-selected-post')]
     public function clearSelectedPost(): void
     {
+        // Nothing of this page changes when no post was selected, or when the post opens over the page
+        // (post_detail_overlay_mode) rather than in a column of it: drawing the page again would draw the
+        // feed again, and fetch its pictures, for a panel closing elsewhere.
+        $drawsTheColumn = $this->selectedPostId !== null
+            && ! app(ProjectSettingsManager::class)->current()->featureFlag('post_detail_overlay_mode', false);
+
         $this->selectedPostId = null;
+
+        if (! $drawsTheColumn) {
+            $this->skipRender();
+        }
     }
 
     #[On('delete-post')]
@@ -363,7 +374,14 @@ class FeedPage extends Component
 
     public function render(): View
     {
+        // The home page's title and description are the project's own; a later page is numbered (PageMeta).
+        $page = (int) request()->query('page', '1');
+
         return view('livewire.feed.feed-page')
-            ->layout('layouts.app', app(AppLayoutData::class)->toArray());
+            ->layout('layouts.app', [
+                ...app(AppLayoutData::class)->toArray(),
+                'metaDescription' => PageMeta::homeDescription(app(ProjectSettingsManager::class)->current()),
+            ])
+            ->title($page > 1 ? __('seo.feed.page_title', ['page' => $page]) : '');
     }
 }

@@ -6,6 +6,7 @@ use App\Exceptions\Votes\CannotVoteException;
 use App\Models\Post;
 use App\Models\PostVote;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 it('allows user to upvote a published post', function () {
     $user = User::factory()->create();
@@ -208,3 +209,30 @@ it('does not allow voting on non-published posts', function (string $state) {
         expect($post->fresh()->upvotes_count)->toBe(0);
     }
 })->with(['hidden', 'pending', 'rejected']);
+
+it('reads the post once and counts its votes in one pass when a vote is cast, changed or taken back', function () {
+    $post = Post::factory()->published()->create();
+    $voter = User::factory()->create();
+    PostVote::factory()->count(2)->for($post)->create(['type' => VoteType::Down]);
+
+    foreach ([VoteType::Up, VoteType::Up] as $type) {
+        $post->load('user');
+
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        app(VotePostAction::class)->handle($voter, $post, $type);
+        DB::disableQueryLog();
+
+        $sql = array_column(DB::getQueryLog(), 'query');
+        $postReads = array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*\bfrom\W+posts\W/i', $query) === 1);
+        $voteCounts = array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*count\(\*\).*\bfrom\W+post_votes\W/i', $query) === 1);
+        // The relations the caller's post carries are not loaded again either.
+        $authorReads = array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*\bfrom\W+users\W.*\bin\s*\(/i', $query) === 1);
+
+        expect($postReads)->toHaveCount(1)
+            ->and($voteCounts)->toHaveCount(1)
+            ->and($authorReads)->toBe([]);
+    }
+
+    expect($post->fresh())->upvotes_count->toBe(0)->downvotes_count->toBe(2);
+});

@@ -33,6 +33,11 @@ return [
         'body' => 'Üzenet',
     ],
 
+    'challenge_prize' => [
+        'subject' => 'Elkészült a(z) :site nyereményed',
+        'line' => 'Szép munka: teljesítetted a(z) :challenge kihívást. Itt a nyereményed:',
+        'action' => 'Nyeremény megtekintése',
+    ],
     'email_changed' => [
         'subject' => 'Megváltozott az e-mail-címed itt: :site',
         'line' => 'A(z) :site fiókod e-mail-címe erre változott: :email.',

@@ -16,7 +16,7 @@
             @disabled($votingDisabled)
             aria-pressed="{{ $upActive ? 'true' : 'false' }}"
             data-state="{{ $upActive ? 'active' : 'idle' }}"
-            class="{{ $upActive ? 'text-rg-good' : 'text-rg-muted' }} cursor-pointer bg-transparent p-0.5 transition hover:text-rg-good focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
+            class="{{ $upActive ? 'text-rg-good' : 'text-rg-muted' }} rg-tap cursor-pointer bg-transparent p-0.5 transition hover:text-rg-good focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
         >
             <x-ui.icon name="arrow-up" class="size-3.5" />
         </button>
@@ -34,7 +34,7 @@
             @disabled($votingDisabled)
             aria-pressed="{{ $downActive ? 'true' : 'false' }}"
             data-state="{{ $downActive ? 'active' : 'idle' }}"
-            class="{{ $downActive ? 'text-rg-accent2' : 'text-rg-muted' }} cursor-pointer bg-transparent p-0.5 transition hover:text-rg-accent2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
+            class="{{ $downActive ? 'text-rg-accent2' : 'text-rg-muted' }} rg-tap cursor-pointer bg-transparent p-0.5 transition hover:text-rg-accent2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent disabled:cursor-not-allowed disabled:opacity-60"
         >
             <x-ui.icon name="arrow-down" class="size-3.5" />
         </button>

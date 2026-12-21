@@ -2,6 +2,7 @@
 
 use App\Actions\Traffic\CopyCreditedKeysAction;
 use App\Actions\Traffic\RecordPaidClickAction;
+use App\Enums\AccountSignupPlace;
 use App\Enums\TrafficCampaignStatus;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficCostUnit;
@@ -10,16 +11,20 @@ use App\Enums\TrafficSourceStatus;
 use App\Enums\TrafficSpendBasis;
 use App\Enums\TrafficSpendMode;
 use App\Http\Middleware\CaptureTrafficArrival;
+use App\Http\Middleware\RecordAccountReturn;
 use App\Models\AccountAttribution;
 use App\Models\GameResultProfile;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\TrafficCampaign;
+use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitDetail;
+use App\Models\TrafficVisitPost;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\Traffic\Attribution\SignupPlace;
 use App\Support\Traffic\Capture\ArrivalToken;
 use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\TrafficArrival;
@@ -27,7 +32,6 @@ use Carbon\CarbonImmutable;
 use Illuminate\Cache\Events\RetrievingKey;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
-use Illuminate\Testing\TestResponse;
 
 /**
  * A paid click is recorded when its page is asked for, before anything is
@@ -54,14 +58,6 @@ beforeEach(function () {
 afterEach(function () {
     CarbonImmutable::setTestNow();
 });
-
-/** The arrival a page printed for its script, as the tracker reads it back; null when it printed none. */
-function printedArrival(TestResponse $page, string $token = 'browserAbrowserAbrowserAbrowserAbrowserA'): ?array
-{
-    preg_match('/<meta name="rg-arrival" content="([^"]+)">/', (string) $page->getContent(), $meta);
-
-    return isset($meta[1]) ? ArrivalToken::read(html_entity_decode($meta[1]), browserHashOf($token), now()->getTimestamp()) : null;
-}
 
 /**
  * What the capture middleware itself costs a request for the page: the reads
@@ -136,9 +132,7 @@ it('gives a browser arriving through a paid link its cookie', function () {
 });
 
 it('records the click before the guest-viewing check sends the visitor to sign in', function () {
-    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
-    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'allow_guest_viewing' => false]])->save();
-    app(ProjectSettingsManager::class)->flush();
+    allowGuestViewing(false);
 
     clickOn('/games/'.$this->slug.'?rg_src=exo&cid=tag-4')->assertRedirect(route('login'));
 
@@ -518,6 +512,25 @@ it('tells Check a link the pages a paid click lands on, as it records them', fun
         ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.reset', ['token' => 'a-reset-token'], false)))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.request', [], false)))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt('/no-such-page'))->toBeFalse();
+
+    // A post its author deleted answers Gone, and its page records no click.
+    $deleted = Post::factory()->authorDeleted()->create();
+    $deleted->delete();
+
+    expect(CaptureTrafficArrival::takesPaidClickAt(route('posts.show', $deleted, false)))->toBeFalse()
+        // An address no post can have is no page to land on, and is never handed to the database, which would
+        // refuse it outright: not a number, or one past the range of a key.
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/abc'))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/9223372036854775808'))->toBeFalse()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/0'))->toBeFalse()
+        // Nor is an address of a post never written: its page is not found before anything is recorded.
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/'.(Post::withTrashed()->max('id') + 1000)))->toBeFalse();
+
+    // A spelling the live route takes is one a click lands on: leading zeros find the post as its own id does.
+    $live = Post::factory()->published()->create();
+
+    expect(CaptureTrafficArrival::takesPaidClickAt('/posts/00'.$live->id))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/000'))->toBeFalse();
 });
 
 it('records nothing for a HEAD request', function () {
@@ -565,3 +578,86 @@ it('fills whole an account credited to a click no browser has run, written witho
         ->credited_source_key->toBe($click->fresh()->source_key)
         ->credited_device->toBe(TrafficDevice::Mobile);
 });
+
+it('still looks at a signed-in member\'s return on a post its author deleted, whose page is Gone', function () {
+    // The router turns the abort into a response before the middleware sees it, so the return check runs on it.
+    $deleted = Post::factory()->authorDeleted()->create();
+    $deleted->delete();
+
+    $this->actingAs(User::factory()->create())->get('/posts/'.$deleted->id)->assertStatus(410);
+
+    expect(session()->get((new ReflectionClassConstant(RecordAccountReturn::class, 'SESSION_KEY'))->getValue()))
+        ->toBe(CarbonImmutable::now()->utc()->toDateString());
+});
+
+it('counts no paid click, no visit and no view of a post its author deleted, whose page is Gone', function () {
+    // Presence on too, so a measured page would say so.
+    recordTraffic(site: true)->forceFill(['presence_enabled' => true])->save();
+    TrafficSetting::captureFlags();
+    $deleted = Post::factory()->authorDeleted()->create();
+    $deleted->delete();
+    // The browser has a visit already, which a counted view would be added to.
+    TrafficVisit::factory()->unpaid()->create(['visitor_hash' => browserHashOf('browserAbrowserAbrowserAbrowserAbrowserA')]);
+
+    $paid = clickOn('/posts/'.$deleted->id.'?rg_src=exo&cid=gone-post')->assertStatus(410);
+    $unpaid = clickOn('/posts/'.$deleted->id)->assertStatus(410);
+
+    // No paid click lands on a page that is gone, and it is no arrival at all:
+    // no token for its script to open a visit with, nothing for it to measure.
+    expect(TrafficVisit::query()->count())->toBe(1)
+        ->and(TrafficVisitPost::query()->count())->toBe(0);
+
+    foreach ([$paid, $unpaid] as $page) {
+        expect(printedArrival($page))->toBeNull()
+            ->and((string) $page->getContent())->not->toContain('name="rg-arrival"')->not->toContain('name="rg-presence"');
+    }
+
+    // A live post's page, asked for the same way, is an arrival whose visitor is measured.
+    $live = clickOn('/posts/'.Post::factory()->published()->create()->id);
+
+    expect((string) $live->getContent())->toContain('name="rg-arrival"')->toContain('name="rg-presence"');
+});
+
+it('records a page of a language edition as it came in, prefix and all, under the route its plain page has', function () {
+    recordTraffic(site: true);
+    [$edition] = twoTranslatedLocales();
+    offerLocales([$edition]);
+    allowLanguageEditions();
+    $post = Post::factory()->published()->create();
+
+    // The route is what the reports group by: an edition's landing is counted with its plain page's.
+    expect(printedArrival(clickOn("/{$edition}/posts/{$post->id}")))->toMatchArray(['route' => 'posts.show', 'path' => "/{$edition}/posts/{$post->id}", 'post' => $post->id])
+        ->and(printedArrival(clickOn("/{$edition}")))->toMatchArray(['route' => 'feed', 'path' => "/{$edition}"])
+        ->and(printedArrival(clickOn("/posts/{$post->id}")))->toMatchArray(['route' => 'posts.show', 'path' => "/posts/{$post->id}"])
+        // A paid click on an edition's page is taken as on its plain page; one of a language without an edition is not.
+        ->and(CaptureTrafficArrival::takesPaidClickAt("/{$edition}/games/{$this->slug}"))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt("/en/games/{$this->slug}"))->toBeFalse()
+        // A sign-up made on an edition's page is made on the page it is the edition of.
+        ->and(SignupPlace::of("/{$edition}/games/{$this->slug}"))->toBe(AccountSignupPlace::Game)
+        ->and(SignupPlace::of("/{$edition}/posts/{$post->id}"))->toBe(AccountSignupPlace::Post);
+});
+
+it('records the landing as before while the switch is off', function () {
+    recordTraffic(site: true);
+    $post = Post::factory()->published()->create();
+
+    expect(printedArrival(clickOn("/posts/{$post->id}")))->toMatchArray(['route' => 'posts.show', 'path' => "/posts/{$post->id}"]);
+});
+
+it('classes a visit from a page of a language edition as from the page it is the edition of', function (Closure $referrer) {
+    recordTraffic(site: true);
+    [$edition] = twoTranslatedLocales();
+    offerLocales([$edition]);
+    allowLanguageEditions();
+    $from = $referrer($this);
+
+    $plain = printedArrival(clickOn('/', headers: ['Referer' => url($from)]));
+    $atEdition = printedArrival(clickOn('/', 'browserBbrowserBbrowserBbrowserBbrowserB', ['Referer' => url("/{$edition}{$from}")]), 'browserBbrowserBbrowserBbrowserBbrowserB');
+
+    expect($atEdition['channel'])->toBe($plain['channel'])
+        ->and($atEdition['origin'])->toBe($plain['origin'])
+        ->and($atEdition['origin'])->not->toBeNull();
+})->with([
+    'a profile' => fn ($test) => '/u/someone',
+    'a game\'s result' => fn ($test) => "/games/{$test->slug}/v1/anna",
+]);

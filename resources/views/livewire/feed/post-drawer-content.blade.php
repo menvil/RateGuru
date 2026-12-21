@@ -22,15 +22,18 @@
             <section class="flex min-w-0 items-start gap-3" data-testid="post-drawer-meta">
                 @if($post->user?->public_username)
                     <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate class="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">
-                        <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :name="$post->user->resolved_display_name" size="lg" />
+                        <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user->resolved_display_name" size="lg" />
                     </a>
                 @else
-                    <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
+                    <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
                 @endif
 
                 <div class="min-w-0">
                     @if($post->user?->public_username)
-                        <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate {{ \App\Support\Locale\WrittenText::dir($post->user->resolved_display_name) }} class="block w-fit max-w-full truncate text-sm font-semibold text-rg-text hover:underline focus-visible:outline-none">{{ $post->user->resolved_display_name }}</a>
+                        <span class="flex min-w-0 items-center gap-1.5">
+                            <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate {{ \App\Support\Locale\WrittenText::dir($post->user->resolved_display_name) }} class="block w-fit max-w-full truncate text-sm font-semibold text-rg-text hover:underline focus-visible:outline-none">{{ $post->user->resolved_display_name }}</a>
+                            <x-user.level :user="$post->user" />
+                        </span>
                     @else
                         <div {{ \App\Support\Locale\WrittenText::dir($post->user?->resolved_display_name ?? __('ui.user.unknown')) }} class="w-fit max-w-full truncate text-sm font-semibold text-rg-text">{{ $post->user?->resolved_display_name ?? __('ui.user.unknown') }}</div>
                     @endif
@@ -71,16 +74,19 @@
             <div class="mt-4">
                 @php
                     // A video plays without its poster's file too: it still shows.
-                    $drawerImageVideo = $postImagePresenter->video($post, \App\Enums\PostImageContext::Drawer);
+                    // Over a page the panel is wider than beside the feed, so it
+                    // has its own picture slot.
+                    $drawerImageVideo = $postImagePresenter->video($post, ($asOverlay ?? false) ? \App\Enums\PostImageContext::Overlay : \App\Enums\PostImageContext::Drawer);
                 @endphp
                 @if($post->public_image_url || $drawerImageVideo)
                     @php
-                        $drawerImage = $postImagePresenter->responsive($post, \App\Enums\PostImageContext::Drawer);
+                        $drawerImage = $postImagePresenter->responsive($post, ($asOverlay ?? false) ? \App\Enums\PostImageContext::Overlay : \App\Enums\PostImageContext::Drawer);
                     @endphp
                     <x-media.post-image
                         :post="$post"
                         :src="$drawerImage?->src"
                         :srcset="$drawerImage?->srcset"
+                        :avif-srcset="$drawerImage?->avifSrcset"
                         :sizes="$drawerImage?->sizes"
                         :width="$drawerImage?->width"
                         :height="$drawerImage?->height"
@@ -106,6 +112,7 @@
                     <div data-testid="post-drawer-voting" wire:click.stop>
                         <livewire:posts.post-voting
                             :post-id="$post->id"
+                            :post="$post"
                             variant="pill"
                             :key="'post-detail-vote-pill-'.$post->id"
                         />
@@ -137,6 +144,7 @@
                 <div class="relative" wire:click.stop>
                     <button
                         type="button"
+                        data-menu-toggle
                         x-on:click="menuOpen = ! menuOpen; if (menuOpen) $dispatch('dropdown-opened', menuId)"
                         class="cursor-pointer rounded-rgSm p-1 text-rg-muted transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                         aria-label="{{ __('ui.a11y.post_actions') }}"
@@ -153,12 +161,7 @@
                     >
                         @if($canReportPost)
                             <div>
-                                <livewire:reports.report-modal
-                                    reportable-type="post"
-                                    :reportable-id="$post->id"
-                                    variant="menu"
-                                    :key="'post-drawer-menu-report-'.$post->id"
-                                />
+                                <x-reports.report-button type="post" :id="$post->id" closes="menuOpen" />
                             </div>
                         @endif
 
@@ -174,6 +177,7 @@
 
                         <livewire:moderation.inline-post-moderation
                             :post-id="$post->id"
+                            :post="$post"
                             variant="menu"
                             :key="'post-drawer-menu-moderation-'.$post->id"
                         />
@@ -202,6 +206,7 @@
                         :post="$post"
                         :src="$fullscreenImage?->src"
                         :srcset="$fullscreenImage?->srcset"
+                        :avif-srcset="$fullscreenImage?->avifSrcset"
                         :sizes="$fullscreenImage?->sizes"
                         :width="$fullscreenImage?->width"
                         :height="$fullscreenImage?->height"

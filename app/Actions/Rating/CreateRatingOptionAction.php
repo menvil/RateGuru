@@ -27,6 +27,7 @@ final class CreateRatingOptionAction
         return $this->mutationLock->run($group->getKey(), function (RatingGroup $lockedGroup) use ($data): RatingOption {
             $isActive = (bool) ($data['is_active'] ?? true);
 
+            $this->validateTransition->ensureOwnAnswersMayChange($lockedGroup);
             $this->validateTransition->handle($lockedGroup, false, $isActive);
 
             return $lockedGroup->options()->create($data);

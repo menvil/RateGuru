@@ -2,6 +2,7 @@
 
 namespace App\Actions\Auth;
 
+use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Data\Auth\AccountClaim;
 use App\Data\Auth\SocialIdentity;
 use App\Exceptions\Auth\SocialAuthenticationException;
@@ -12,7 +13,9 @@ use App\Models\User;
 use App\Models\WaitingVote;
 use App\Support\Auth\SessionGeneration;
 use App\Support\Auth\SocialIdentityNormalizer;
+use App\Support\Engagement\SiteFacts;
 use App\Support\Observability\DomainLogger;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -103,6 +106,11 @@ final class ClaimAccountWithVerifiedEmailAction
                 $this->revokeUnprovenIdentities->execute($locked, (string) $this->normalizer->normalizeEmail($identity->email), $identity);
                 // The votes its creator left waiting are not the owner's, and the link below would count them as theirs.
                 WaitingVote::query()->where('user_id', $locked->id)->delete();
+                // Nor what its creator gathered for Engagement — facts, XP, medals — nor the time zone their browser named.
+                app(ForgetAccountEngagementAction::class)->handle((int) $locked->id);
+                $locked->forceFill(['timezone' => null])->save();
+                // The account is the owner's from now on, signed up as far as Engagement counts.
+                app(SiteFacts::class)->accountTakenBack($locked, CarbonImmutable::now());
             }
 
             // Every linking rule still applies to what is left: the identity is

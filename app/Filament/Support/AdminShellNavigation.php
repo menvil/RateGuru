@@ -3,16 +3,29 @@
 namespace App\Filament\Support;
 
 use App\Filament\Pages\Dashboard;
+use App\Filament\Pages\EngagementBoardsPage;
+use App\Filament\Pages\EngagementChallengesPage;
+use App\Filament\Pages\EngagementLevelsPage;
+use App\Filament\Pages\EngagementMedalsPage;
+use App\Filament\Pages\EngagementOverviewPage;
+use App\Filament\Pages\EngagementPrizesPage;
+use App\Filament\Pages\EngagementQuestsPage;
+use App\Filament\Pages\EngagementSignalsPage;
+use App\Filament\Pages\EngagementStreaksPage;
+use App\Filament\Pages\EngagementTitlesPage;
 use App\Filament\Pages\ExperimentsPage;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\LanguagesPage;
 use App\Filament\Pages\MediaDiagnosticsPage;
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Filament\Pages\PushNotificationsPage;
+use App\Filament\Pages\SiteTextSuggestionsPage;
 use App\Filament\Pages\StudioActionQueue;
 use App\Filament\Pages\StudioSampleLibrary;
 use App\Filament\Pages\TrafficSourcesPage;
 use App\Filament\Pages\TranslationAiPage;
 use App\Filament\Pages\TranslationCenterPage;
+use App\Filament\Pages\TranslationGlossaryPage;
 use App\Filament\Resources\Categories\CategoryResource;
 use App\Filament\Resources\Comments\CommentResource;
 use App\Filament\Resources\Games\GameResource;
@@ -64,9 +77,22 @@ final class AdminShellNavigation
         ExperimentsPage::class => 'flask-conical',
         GrowthAnalyticsPage::class => 'chart-no-axes-column',
         TrafficSourcesPage::class => 'megaphone',
+        PushNotificationsPage::class => 'bell-ring',
+        EngagementLevelsPage::class => 'trophy',
+        EngagementMedalsPage::class => 'award',
+        EngagementStreaksPage::class => 'flame',
+        EngagementQuestsPage::class => 'list-checks',
+        EngagementChallengesPage::class => 'flag',
+        EngagementPrizesPage::class => 'badge-check',
+        EngagementBoardsPage::class => 'trophy',
+        EngagementTitlesPage::class => 'crown',
+        EngagementOverviewPage::class => 'gauge',
+        EngagementSignalsPage::class => 'radio',
         LanguagesPage::class => 'globe',
         TranslationCenterPage::class => 'languages',
+        SiteTextSuggestionsPage::class => 'clipboard-check',
         TranslationAiPage::class => 'bot',
+        TranslationGlossaryPage::class => 'book-a',
         ProjectSettingsPage::class => 'settings-2',
         MediaDiagnosticsPage::class => 'hard-drive',
     ];

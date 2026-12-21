@@ -31,6 +31,7 @@ final readonly class ProjectTranslationUnit
      * @param  array<string, mixed>  $translations  what each language stores, as stored — not necessarily text
      * @param  string  $usage  where a visitor meets the text, for whoever translates it
      * @param  array<string, int>  $location  what the content's own editor is opened at, where a record id alone does not say: a game round's or option's `set` and `round`, a result profile's `set`, a flow step's `flow` and `step`
+     * @param  bool  $pluralForms  whether a translation may give one form for each number, separated by `|` — a tiered medal's description: each form then keeps every placeholder
      */
     public function __construct(
         public string $id,
@@ -46,6 +47,7 @@ final readonly class ProjectTranslationUnit
         public bool $multiline,
         public string $usage,
         public array $location = [],
+        public bool $pluralForms = false,
     ) {}
 
     /** The game a text belongs to: the game's own title and description, or its content's game; none for anything else. */
@@ -56,6 +58,21 @@ final readonly class ProjectTranslationUnit
             ProjectContentSection::GameRounds, ProjectContentSection::GameRoundOptions, ProjectContentSection::GameResultProfiles, ProjectContentSection::GameFlowSteps => $this->parentId,
             default => null,
         };
+    }
+
+    /**
+     * Whether it is a creative name — a medal's, a level's, a collection's, a title's — rather than a text: a translation of it
+     * is the name a native speaker would give the thing, so AI offers it in a few versions to choose from
+     * (ProjectTranslationRequestFactory::makeVariants()).
+     */
+    public function isCreativeName(): bool
+    {
+        return $this->field === 'name' && in_array($this->section, [
+            ProjectContentSection::EngagementMedals,
+            ProjectContentSection::EngagementLevels,
+            ProjectContentSection::EngagementCollections,
+            ProjectContentSection::EngagementTitles,
+        ], true);
     }
 
     /** A blank English text needs no translation, and has none counted (TranslatableField::isPresent()). */
@@ -126,7 +143,7 @@ final readonly class ProjectTranslationUnit
 
         return new self(
             $this->id, $this->section, $this->recordId, $this->parentId, $this->key, $this->label, $this->field,
-            $this->reference, $translations, $this->maxLength, $this->multiline, $this->usage, $this->location,
+            $this->reference, $translations, $this->maxLength, $this->multiline, $this->usage, $this->location, $this->pluralForms,
         );
     }
 }

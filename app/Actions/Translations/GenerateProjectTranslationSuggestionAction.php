@@ -36,7 +36,9 @@ use Illuminate\Support\Facades\Gate;
  * lands against text someone else saved or changed meanwhile, in another tab.
  *
  * A missing translation gets a suggestion that fills it; a saved one gets an
- * alternative that replaces nothing until it is saved. Every refusal happens
+ * alternative that replaces nothing until it is saved. A creative name — a
+ * medal's, a level's, a collection's — comes in a few versions, from one
+ * request, for the administrator to choose from. Every refusal happens
  * before the engine is asked, so it costs nothing.
  *
  * One unit is a batch of one: the request goes through the engine's one batch
@@ -62,7 +64,7 @@ final class GenerateProjectTranslationSuggestionAction
      */
     public function handle(User $actor, mixed $unitId, mixed $targetLocale, mixed $stored = ''): ProjectTranslationSuggestion
     {
-        if (! Gate::forUser($actor)->allows('manage-project-settings')) {
+        if (! Gate::forUser($actor)->allows('translate-content')) {
             throw CannotSuggestTranslationException::becauseUserIsNotAllowed();
         }
 
@@ -93,7 +95,8 @@ final class GenerateProjectTranslationSuggestionAction
         }
 
         try {
-            $request = $this->requests->make([$unit], $targetLocale);
+            // A creative name in a few versions at once, one request still.
+            $request = $this->requests->forSuggestion($unit, $targetLocale);
             $result = $this->translations->translate($request);
         } catch (TranslationConfigurationException $exception) {
             throw CannotSuggestTranslationException::becauseTheEngineFailed($exception->errorCode);
@@ -105,21 +108,41 @@ final class GenerateProjectTranslationSuggestionAction
 
         $this->telemetry->record($request, $result, TranslationAiConsumer::InteractiveAi, $targetLocale);
 
-        $item = $result->item($unit->id);
+        // By the first version that came back: the provider and model of its call.
+        $variants = [];
+        $failure = null;
+        $answered = null;
 
-        if ($item === null || ! $item->isSuccessful() || $item->text === null) {
-            throw CannotSuggestTranslationException::becauseTheEngineFailed($item->errorCode ?? TranslationErrorCode::InvalidProviderResponse);
+        foreach ($request->itemIds() as $id) {
+            $item = $result->item($id);
+
+            if ($item === null || ! $item->isSuccessful() || $item->text === null) {
+                $failure ??= $item->errorCode ?? TranslationErrorCode::InvalidProviderResponse;
+
+                continue;
+            }
+
+            $answered ??= $id;
+            // The same version twice is offered once.
+            $variants[$item->text] = $item->text;
         }
 
-        $call = $this->callFor($result->calls, $unit->id);
+        // Some versions are enough: only none is a failure.
+        if ($answered === null) {
+            throw CannotSuggestTranslationException::becauseTheEngineFailed($failure ?? TranslationErrorCode::InvalidProviderResponse);
+        }
+
+        $variants = array_values($variants);
+        $call = $this->callFor($result->calls, $answered);
 
         return new ProjectTranslationSuggestion(
             $unit->id,
             $targetLocale,
-            $item->text,
+            $variants[0],
             $call->provider ?? '',
             $call->model ?? '',
             now()->toImmutable(),
+            $unit->isCreativeName() ? $variants : [],
         );
     }
 

@@ -125,6 +125,8 @@
             </section>
 
             <div class="rg-admin-screen__body">
+                <x-admin.ui.tabs label="What to translate" active="project" :items="$tabs" />
+
                 <div class="rg-admin-table rg-admin-translation-center__card">
                     <div class="rg-admin-toolbar">
                         <x-admin.ui.search-field
@@ -240,7 +242,7 @@
                     @endif
 
                     <div class="rg-admin-translation-center__footer">
-                        Application interface strings are release-managed and not listed here.
+                        The site’s own texts — menus, buttons, emails — come with a release and are under Site texts.
                     </div>
                 </div>
             </div>

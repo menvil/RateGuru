@@ -13,6 +13,14 @@ use RuntimeException;
  */
 class UnsafeImportUrlException extends RuntimeException
 {
+    /** The host's name could not be looked up at all — perhaps only for now — rather than found unsafe. */
+    private bool $unresolved = false;
+
+    public function isUnresolved(): bool
+    {
+        return $this->unresolved;
+    }
+
     public static function invalidScheme(string $scheme): self
     {
         return new self("URL scheme '{$scheme}' is not allowed for import.");
@@ -48,6 +56,9 @@ class UnsafeImportUrlException extends RuntimeException
 
     public static function dnsResolutionFailed(string $url): self
     {
-        return new self('The host could not be resolved.');
+        $exception = new self('The host could not be resolved.');
+        $exception->unresolved = true;
+
+        return $exception;
     }
 }

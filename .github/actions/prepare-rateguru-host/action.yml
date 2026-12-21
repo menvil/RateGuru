@@ -160,6 +160,19 @@ inputs:
     default: ""
     description: TLS private key for the shared mail-capture vhosts
 
+  # --- PostgreSQL restart ----------------------------------------------------
+
+  restart-postgresql:
+    required: false
+    default: "false"
+    description: >-
+      "true" to let this preparation restart the PostgreSQL cluster when a
+      setting only a restart applies waits for one. Staging and production
+      share that cluster, so a restart cuts every target's database
+      connections for a few seconds: an operator chooses it, for a quiet
+      moment. "false" (the default) never restarts the cluster — the run
+      reports the pending restart as a WARN and carries on.
+
   # --- Recovery preparation --------------------------------------------------
 
   recovery-backup:
@@ -204,8 +217,20 @@ runs:
         BOOTSTRAP_USER: ${{ inputs.bootstrap-user }}
         BOOTSTRAP_KEY_PRESENT: ${{ inputs.bootstrap-ssh-key != '' }}
         BOOTSTRAP_KNOWN_HOSTS_PRESENT: ${{ inputs.bootstrap-known-hosts != '' }}
+        RESTART_POSTGRESQL: ${{ inputs.restart-postgresql }}
       run: |
         set -Eeuo pipefail
+
+        # A boolean workflow input arrives as the text true or false; anything
+        # else is a caller bug, never read as either.
+        case "${RESTART_POSTGRESQL}" in
+          true|false)
+            ;;
+          *)
+            echo "restart-postgresql must be true or false (got: ${RESTART_POSTGRESQL})" >&2
+            exit 1
+            ;;
+        esac
 
         # Rejects empty, uppercase, slash, whitespace, shell metacharacters and
         # a flag-shaped value (a leading "-") in one closed character class.
@@ -434,6 +459,54 @@ runs:
 
         echo "Target ${DEPLOYMENT_TARGET}: lifecycle=active — preparation may proceed"
 
+    # Brotli for the host's Nginx. Ubuntu 22.04 ships no brotli module and a
+    # host carries no compiler, so ngx_brotli's two dynamic modules are built
+    # here, on the runner, and travel to the host in the bundle packaged next.
+    # build-nginx-brotli, beside this file, owns the recipe: a container of the
+    # host's own release pinned by digest, every source pinned in
+    # infrastructure/config/nginx-brotli.json, and a refusal to build for an
+    # nginx package of another version than the pinned source, or one not
+    # configured --with-compat. It stays out of the bundle; its output lands
+    # in infrastructure/build/nginx-brotli, inside the tree the bundle packs,
+    # and is never committed. On the host, install-nginx-brotli enables the
+    # modules only where they fit the nginx the host runs.
+    #
+    # A failed build never stops a preparation or a recovery: this step fails
+    # and says so, the bundle carries no modules, and the host keeps serving
+    # gzip — brotli it already has stays only while it still fits its nginx.
+    #
+    # Nor can a stalled one: a composite step has no timeout of its own, so
+    # the build is bounded twice — its container run inside the script, and
+    # the whole script here: TERM at 15 minutes, a third of the job's 45, and
+    # KILL a minute later if it has not ended. Stopped, the script removes its
+    # container before it exits.
+    - name: Build the Nginx brotli modules
+      continue-on-error: true
+      shell: bash
+      run: |
+        set -Eeuo pipefail
+
+        output="${GITHUB_WORKSPACE}/infrastructure/build/nginx-brotli"
+
+        rm -rf "${output}"
+        mkdir -p "$(dirname "${output}")"
+
+        if ! timeout --kill-after=60 900 "${GITHUB_ACTION_PATH}/build-nginx-brotli" \
+          --config "${GITHUB_WORKSPACE}/infrastructure/config/nginx-brotli.json" \
+          --output "${output}"
+        then
+          rm -rf "${output}"
+
+          echo "::warning title=Nginx brotli modules not built::This preparation carries no brotli modules; the host keeps serving gzip. The build step's log says why."
+          {
+            echo "## Nginx brotli modules not built"
+            echo
+            echo "The bundle carries no brotli modules, so this preparation installs none. The host keeps serving gzip, and brotli it already has stays only while it still fits the host's nginx. The build step's log says why the build stopped."
+          } >> "${GITHUB_STEP_SUMMARY}"
+
+          exit 1
+        fi
+
     # Only infrastructure/ — every bootstrap and preparation script resolves
     # every file it needs beneath that one directory, and nothing else in this
     # repository has any business on a host being prepared. The application is
@@ -459,6 +532,12 @@ runs:
 
         echo "RATEGURU_BUNDLE_PATH=${bundle_path}" >> "${GITHUB_ENV}"
         echo "Bundle contents: $(tar -tzf "${bundle_path}" | wc -l) files from infrastructure/"
+
+        if [[ -f "${GITHUB_WORKSPACE}/infrastructure/build/nginx-brotli/manifest.json" ]]; then
+          echo "The bundle carries the Nginx brotli modules built for nginx $(jq -r '.nginx_version' "${GITHUB_WORKSPACE}/infrastructure/build/nginx-brotli/manifest.json")."
+        else
+          echo "The bundle carries no Nginx brotli modules: this preparation installs none."
+        fi
 
     # Secrets reach the filesystem through the environment and a shell
     # redirection — never as a command-line argument, never echoed, never
@@ -634,6 +713,7 @@ runs:
         BOOTSTRAP_USER: ${{ inputs.bootstrap-user }}
         DEPLOYMENT_TARGET: ${{ inputs.deployment-target }}
         RECOVERY_BACKUP: ${{ inputs.recovery-backup }}
+        RESTART_POSTGRESQL: ${{ inputs.restart-postgresql }}
       run: |
         set -Eeuo pipefail
 
@@ -647,6 +727,12 @@ runs:
           --target "${DEPLOYMENT_TARGET}"
           --material-dir "${RATEGURU_REMOTE_ROOT}/material"
         )
+
+        # The operator's consent to restart the shared PostgreSQL cluster,
+        # validated above as exactly true or false.
+        if [[ "${RESTART_POSTGRESQL}" == true ]]; then
+          remote_command+=(--restart-postgresql)
+        fi
 
         # Recovery preparation: the material directory is the seed, and the
         # server fetches everything else from this exact backup. Validated

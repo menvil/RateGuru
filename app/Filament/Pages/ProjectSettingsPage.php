@@ -102,9 +102,6 @@ final class ProjectSettingsPage extends Page
     /** The text fields a project cannot leave blank. */
     public const REQUIRED = ['site_name', 'object_singular_name', 'object_plural_name', 'upload_cta_label', 'feed_title'];
 
-    /** How many languages a translation summary names in one group before counting the rest. */
-    private const int LISTED_LANGUAGES = 3;
-
     /** Each feature flag and what it does. */
     public const FLAGS = [
         'show_comments' => 'Comment threads under posts. Turning this off hides existing comments without deleting them.',
@@ -120,6 +117,8 @@ final class ProjectSettingsPage extends Page
         'guest_actions_open_sign_up' => 'A guest who votes, rates or votes on a comment is offered sign-up instead of sign-in, if no account has used their browser before. Off, they are asked to sign in, as before.',
         'google_one_tap' => 'Google’s own button takes the place of Continue with Google, in the sign-in dialog, on the sign-in pages and on a game’s sign-up: it names the visitor’s Google account and signs them in in a small Google window over the page, never sending them to Google and back. A game’s Full Result may also offer Google’s sign-in card by itself. Google’s script loads only where the button is shown. Needs this site in the Google client’s Authorized JavaScript origins; the privacy page should name Google sign-in. Off, Continue with Google goes to Google and back, as before.',
         'allow_games' => 'Live games can be played at /games/… Off, every game page answers that it does not exist; games are still edited, published and previewed here.',
+        'language_editions' => 'Each language the site offers besides English has an edition of its own at /de/…, /ru/… — the same pages, whose links keep the prefix. Someone who chose a language reads every edition in it; someone who never chose, a search engine among them, reads an edition in its language. Entering through one changes nothing anyone chose, and nobody is sent elsewhere by their language; the language switcher moves a reader of an edition to the same page in the chosen language’s. /en/… leads to the plain address for good. Off, every /de/… address leads to the plain one and no link carries a prefix.',
+        'allow_engagement' => 'Members see Engagement: their level by their name, My Guru Journey, and the moment they reach a new level. Off, nobody sees any of it, while Engagement keeps recording what members do and counting their XP.',
         'keep_ip_addresses' => 'Keeps the IP address each member signed up from and the one their latest visit started from, for admins to see who shares an address. Update the privacy page first: it may say the site keeps no IP address. Off, only the country, the city and a one-way hash of the address are kept, which still finds the accounts that share one. Switching it off forgets the addresses kept so far.',
     ];
 
@@ -363,7 +362,7 @@ final class ProjectSettingsPage extends Page
             ['domains' => $domains, 'invalid' => $invalid] = BlockedImportDomains::parse((string) $value);
 
             if ($invalid !== []) {
-                $fail('Not a domain: '.self::listed(array_map(fn (string $entry): string => '“'.Str::limit($entry, 60).'”', $invalid)).'. Enter one a line, as example.com.');
+                $fail('Not a domain: '.ContentTranslationStatus::inWords(array_map(fn (string $entry): string => '“'.Str::limit($entry, 60).'”', $invalid)).'. Enter one a line, as example.com.');
             } elseif (count($domains) > BlockedImportDomains::MAX) {
                 $fail('Keep it to '.BlockedImportDomains::MAX.' domains or fewer.');
             }
@@ -611,7 +610,7 @@ final class ProjectSettingsPage extends Page
         $outdated = ContentTranslationStatus::outdatedAmong($outdated, array_keys($units));
 
         return [
-            'text' => self::translationSummary($status, $units, fn (string $unit): string => Str::lower(self::fieldLabel(Str::after($unit, ':'))), $outdated),
+            'text' => $status->summary($units, fn (string $unit): string => Str::lower(self::fieldLabel(Str::after($unit, ':'))), $outdated),
             'url' => $units === [] || $status->languages() === [] ? null : $status->translateUnitsUrl(ProjectContentSection::ProjectSettings, $units),
             'update' => $status->canTranslate() ? $status->updateUrl(ProjectContentSection::ProjectSettings, $outdated) : null,
         ];
@@ -652,82 +651,13 @@ final class ProjectSettingsPage extends Page
                 'missing' => $missing,
                 // The languages with a translation of the page to update, shown in the list when none is missing.
                 'outdated' => count($pageOutdated),
-                'translations' => self::translationSummary($status, $units, fn (string $unit): string => Str::afterLast($unit, ':'), $pageOutdated),
+                'translations' => $status->summary($units, fn (string $unit): string => Str::afterLast($unit, ':'), $pageOutdated),
                 'translate' => $status->languages() === [] ? null : $status->translateUnitsUrl(ProjectContentSection::StaticPages, $units),
                 'update' => $status->canTranslate() ? $status->updateUrl(ProjectContentSection::StaticPages, $pageOutdated) : null,
             ];
         }
 
         return $pages;
-    }
-
-    /**
-     * “Translations: Русский and Deutsch complete · Български missing the
-     * description · to update in Українська.” — the offered languages that
-     * have every unit current, each that misses some (naming the one it misses
-     * or counting them), and those with a translation made from English since
-     * changed. One line however many languages are offered: past
-     * LISTED_LANGUAGES, the languages missing some or to update are named
-     * three at most and the rest counted, and the complete ones only counted.
-     *
-     * @param  array<string, list<array{code: string, native: string, value: ?string}>>  $units
-     * @param  callable(string): string  $name
-     * @param  array<string, list<string>>  $outdated  the units to update in each language (ContentTranslationStatus::outdatedUnits())
-     */
-    private static function translationSummary(ContentTranslationStatus $status, array $units, callable $name, array $outdated = []): string
-    {
-        if ($status->languages() === []) {
-            return 'English is the only language visitors are offered.';
-        }
-
-        if ($units === []) {
-            return 'Nothing to translate yet.';
-        }
-
-        $complete = [];
-        $missing = [];
-        $toUpdate = [];
-
-        foreach ($status->languages() as $code => $language) {
-            $absent = array_keys(array_filter($units, fn (array $chips): bool => collect($chips)->firstWhere('code', $code)['value'] === null));
-
-            if (isset($outdated[$code])) {
-                $toUpdate[] = $language['native'];
-            }
-
-            if ($absent !== []) {
-                $missing[$language['native']] = count($absent) === 1 ? 'the '.$name($absent[0]) : (string) count($absent);
-            } elseif (! isset($outdated[$code])) {
-                $complete[] = $language['native'];
-            }
-        }
-
-        $parts = array_filter([
-            match (true) {
-                $complete === [] => null,
-                count($complete) > self::LISTED_LANGUAGES => count($complete).' languages complete',
-                default => self::listed($complete).' complete',
-            },
-            ...(count($missing) > self::LISTED_LANGUAGES
-                ? ['missing in '.self::listed(array_keys($missing))]
-                : array_map(fn (string $language, string $what): string => "{$language} missing {$what}", array_keys($missing), $missing)),
-            $toUpdate === [] ? null : 'to update in '.self::listed($toUpdate),
-        ]);
-
-        return 'Translations: '.implode(' · ', $parts).'.';
-    }
-
-    /** “A”, “A and B”, “A, B and C” — or past LISTED_LANGUAGES, “A, B, C and 17 more”. */
-    private static function listed(array $names): string
-    {
-        $named = array_slice($names, 0, self::LISTED_LANGUAGES);
-        $more = count($names) - count($named);
-
-        if ($more > 0) {
-            return implode(', ', $named)." and {$more} more";
-        }
-
-        return count($named) === 1 ? $named[0] : implode(', ', array_slice($named, 0, -1)).' and '.end($named);
     }
 
     /**

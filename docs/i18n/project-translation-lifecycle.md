@@ -17,7 +17,45 @@ Three kinds of localized text, kept apart on purpose:
 and the backfill never touches it: a release that changes `lang/de/mail.php`
 changes the next mail. In-app notifications store their message key and
 parameters, not a rendered sentence, and are rendered with the catalog of the
-running release in the reader's language.
+running release in the reader's language. Translation Center shows it read
+only, under Site texts (`SiteTextsPage`): every line each language translates,
+English beside one language, with where the code names it and what every other
+language says — to be checked there (Looks right, kept per language and line in
+`site_text_reviews` with the English and the text it was checked on, so a
+release that changes either shows the line as changed since review), and changed
+with a release. Whoever translates may suggest a change to a line — its
+translation or its English — with why (`site_text_suggestions`); an
+administrator decides on Translation Center's Suggestions page, accepting it as
+proposed or edited, or rejecting it with a reason the translator reads. An
+accepted change waits for a release; nothing the site reads changes until then.
+Accepted changes are put in a batch (`site_text_batches`) and the batch is
+downloaded as a `rateguru-translation-review/1` file — made from the database on
+every download and stored nowhere — for whoever makes the next release to apply
+to `lang/`; only `lang/` is committed, never the file. A change in a batch is
+taken out of it before it is taken back. `php artisan
+rateguru:translations:apply-reviews <file>` applies a batch to `lang/`, each
+line only while it reads what it read when the change was accepted. Once a
+release reads an accepted change, `translations:settle-reviews` (hourly) marks
+it as on the site; Revert takes one back by accepting the change back, to come
+with a release in turn. `translations:purge-reviews` (daily) deletes what
+closed more than 12 months ago, and the batches it leaves empty; a change
+waiting or accepted is never deleted, nor a translator's check of a line.
+A translator may ask about a line instead (Ask): the question waits on the
+Suggestions page beside the changes and is answered there; the answer may be
+kept as the line's note (`site_text_notes`), which every translator of the line
+reads in every language and an administrator edits in Site texts' drawer. A
+note never goes into `lang/` or a batch file.
+A translator is told what became of their suggestions and questions —
+accepted, not accepted, answered, on the site — by Translation notices, a bell
+in the admin panel's top bar (database notifications of type
+`SiteTextReviewNotice`, never shown in the site's own bell); opening the list
+reads them. An acceptance taken back takes its notice with it; one replaced by
+another change, and a change on the site reverted, are told too. A notice
+carries the administrator's reason or answer, and is deleted with the
+suggestions, 12 months on.
+A translator may start from the translation engine's draft of a line (AI
+translate, Suggest alternative): drafted form by form, as many forms as the
+language has, it is stored nowhere and becomes a suggestion only when sent.
 
 **Project content** is the database's. Visitors are served from it and from
 nothing else: a category name is its `name` and `name_translations`, what a
@@ -145,8 +183,8 @@ guidelines", "Copyright", "Contact" — and is application text:
 `lang/{locale}/ui.php` `page_titles`, translated once in the repository into
 every installed language, beside the links that lead to the pages
 (`ui.nav`). A project neither edits nor translates it: the Project Settings
-form has no title field, and Translation Center and Languages neither list nor
-count one.
+form has no title field, and Translation Center shows it read only, among the
+site texts, as it shows every line of the application's text.
 
 What a page says is the project's. Its content is Markdown — headings, lists,
 links, tables — shown with any HTML stripped (`PageMarkdown`), so a

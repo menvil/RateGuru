@@ -4,10 +4,12 @@ use App\Enums\PersonaTemperament;
 use App\Livewire\Profile\ProfilePage;
 use App\Models\PersonaProfile;
 use App\Models\Post;
+use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\Report;
 use App\Models\User;
+use App\Support\Settings\ProjectSettingsManager;
 use Database\Seeders\DefaultRatingConfigurationSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +52,17 @@ it('renders user avatar on profile page', function () {
     expect($html)
         ->toContain('data-testid="profile-avatar"')
         ->toContain(Storage::disk('public')->url('avatars/chef_ivan.jpg'));
+});
+
+it('loads the profile\'s avatar at once, as the header it heads is above the fold', function () {
+    Storage::fake('public');
+
+    User::factory()->withAvatar(path: 'avatars/chef_ivan.jpg')->create(['username' => 'chef_ivan']);
+
+    $avatar = livewireDom(Livewire::test(ProfilePage::class, ['username' => 'chef_ivan']))
+        ->query('//*[@data-testid="profile-avatar"]//img')->item(0);
+
+    expect($avatar?->getAttribute('loading'))->toBe('eager');
 });
 
 it('renders avatar fallback when user has no avatar asset', function () {
@@ -367,3 +380,29 @@ it('reads every card\'s ratings at once, however many posts the profile shows', 
 
     expect($queriesOn(2))->toBe($queriesOn(6));
 });
+
+it('counts the profile\'s posts once: the stats take the total of the tab that lists them', function (string $tab) {
+    $author = User::factory()->create(['username' => 'night_owl']);
+    Post::factory()->count(3)->published()->for($author)->create();
+    Post::factory()->published()->create()->saves()->create(['user_id' => $author->id]);
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'show_saved_posts' => true]])->save();
+    app(ProjectSettingsManager::class)->flush();
+
+    $counts = [];
+    DB::listen(function (QueryExecuted $query) use (&$counts): void {
+        $sql = str_replace(['"', '`'], '', $query->sql);
+
+        if (preg_match('/^select count\(\*\) as aggregate from (posts|post_saves)\b/', $sql, $match) === 1) {
+            $counts[$match[1]] = ($counts[$match[1]] ?? 0) + 1;
+        }
+    });
+
+    $page = Livewire::actingAs($author)->withQueryParams(['tab' => $tab])->test(ProfilePage::class, ['username' => 'night_owl']);
+
+    // Two counts — the member's posts, their saved posts — each once, whichever tab is open: the open tab's by
+    // its list, the other by the stats.
+    expect(array_sum($counts))->toBe(2)
+        ->and($page->get('stats')->publicPostsCount)->toBe(3)
+        ->and($page->get('stats')->savedPostsCount)->toBe(1);
+})->with(['posts', 'saved']);

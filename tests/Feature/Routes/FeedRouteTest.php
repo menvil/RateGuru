@@ -86,6 +86,16 @@ it('resolves header user menu avatar via the resolved avatar accessor', function
     expect($html)->toContain('avatars/header-user.jpg');
 });
 
+it('loads the signed-in header avatar at once, as every page draws it above the fold', function () {
+    Storage::fake('public');
+
+    $user = User::factory()->withAvatar(path: 'avatars/header-user.jpg')->create();
+    $avatar = livewireDom($this->actingAs($user)->get('/')->assertOk()->getContent())
+        ->query('//*[@data-testid="header-user-menu-trigger"]//img')->item(0);
+
+    expect($avatar?->getAttribute('loading'))->toBe('eager');
+});
+
 it('preloads the header avatar variants relation instead of leaving resolved_avatar_srcset stuck on the master fallback', function () {
     Storage::fake('public');
 

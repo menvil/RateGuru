@@ -18,8 +18,8 @@ use Livewire\Attributes\On;
 
 /**
  * Rating groups, drawn entirely in Admin v2: every group in the order post
- * pages show them, with its options, votes and active range (STS-04).
- * Activating a group that has the active options its range needs is
+ * pages show them, with its options, votes and active options against the
+ * 2 to 15 a group takes (STS-04). Activating a group that has them is
  * immediate, with Undo; one that has not is explained, with the way into
  * its editor. Deactivating asks first, since voters stop seeing it.
  *
@@ -27,7 +27,7 @@ use Livewire\Attributes\On;
  * their options. A group is never deleted — its votes are the project's
  * results — so Delete stays in the row menu, unavailable, with the reason.
  *
- * @phpstan-type GroupRow array{id: int, label: string, description: string, key: string, active: bool, sort: int, votes: int, activeOptions: int, inactiveOptions: int, archivedOptions: int, min: int, max: int, valid: bool, translate: ?string, url: string}
+ * @phpstan-type GroupRow array{id: int, label: string, description: string, key: string, active: bool, sort: int, votes: int, activeOptions: int, inactiveOptions: int, archivedOptions: int, valid: bool, translate: ?string, url: string}
  */
 final class ManageRatingGroups extends Page
 {
@@ -57,8 +57,8 @@ final class ManageRatingGroups extends Page
     }
 
     /**
-     * Shows a group to voters, when it has the active options its range
-     * needs; otherwise the dialog says what it lacks. From a toast's Undo it
+     * Shows a group to voters, when it has the 2 to 15 active options a
+     * group takes; otherwise the dialog says what it lacks. From a toast's Undo it
      * says so without offering another.
      */
     #[On('activate-rating-group')]
@@ -166,8 +166,8 @@ final class ManageRatingGroups extends Page
         $rows = $this->groups();
         $active = array_filter($rows, fn (array $row): bool => $row['active']);
         $status = app(ContentTranslationStatus::class);
-        // One slot past the widest range or the most active options, up to the most any range allows.
-        $slots = min(RatingGroup::MOST_OPTIONS, max([RatingGroup::FEWEST_OPTIONS, ...array_map(fn (array $row): int => max($row['max'], $row['activeOptions']), $rows)]) + 1);
+        // A slot for each of the most a group takes, for every row alike.
+        $slots = RatingGroup::MOST_OPTIONS;
 
         return [
             'rows' => $rows,
@@ -260,8 +260,6 @@ final class ManageRatingGroups extends Page
                     'activeOptions' => $active,
                     'inactiveOptions' => (int) $group->getAttribute('inactive_options_count'),
                     'archivedOptions' => (int) $group->getAttribute('archived_options_count'),
-                    'min' => $group->min_options,
-                    'max' => $group->max_options,
                     'valid' => $group->holdsActiveOptions($active),
                     // Translation Center lists the groups visitors can see: an inactive one waits until it is active again.
                     'translate' => $translate && $group->is_active ? $status->translateUrl(ProjectContentSection::RatingGroups, $group->id, $fields) : null,

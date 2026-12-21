@@ -240,6 +240,10 @@ return [
         'language_description' => 'Изберете го претпочитаниот јазик на интерфејсот.',
         'notifications' => 'Известувања',
         'notifications_description' => 'Управувајте со поставките за известувања во апликацијата.',
+        'sizes' => 'Големини и единици',
+        'sizes_description' => 'Одговорите за големини, растојанија и слично се прикажуваат како што се користат во избраната земја.',
+        'sizes_automatic' => 'Автоматски (:country)',
+        'sizes_automatic_unknown' => 'Автоматски',
     ],
     'actions' => [
         'save' => 'Зачувај',
@@ -263,6 +267,12 @@ return [
         'up' => 'За',
         'down' => 'Против',
         'option_unavailable' => 'Опцијата за оценување не е достапна за оваа група.',
+        'sizes_in' => 'Големини и единици: :country',
+        'sizes_unknown' => 'Големини и единици',
+        'sizes_change' => 'Промени',
+        'answer_reads_one' => 'Вашиот одговор ≈ :option',
+        'answer_reads_two' => 'Вашиот одговор ≈ :first или :second',
+        'answer_reads_range' => 'Вашиот одговор ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Гостите не можат да гласаат.',
             'guest_comment' => 'Гостите не можат да гласаат за коментари.',

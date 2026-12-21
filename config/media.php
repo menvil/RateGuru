@@ -47,6 +47,8 @@ return [
         // been processed.
         'originals' => 'media/originals',
         'avatars' => 'media/avatars',
+        // A medal's picture, and each tier's (docs/architecture/engagement.md, "Medals").
+        'medals' => 'media/medals',
     ],
 
     /*

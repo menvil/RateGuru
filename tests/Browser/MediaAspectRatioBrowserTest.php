@@ -19,6 +19,135 @@ afterEach(function () {
 // --parallel runner assigns whole files to separate worker processes, so a
 // bare function here wouldn't be visible to that other file's worker).
 
+/**
+ * A picture's box — what holds the picture, or the img itself where nothing
+ * does — then the same box with the picture taken away — its sources gone,
+ * its src one that never loads — as [width, height]: a box drawn from the
+ * picture's known size stays where it was, one sized by the picture
+ * collapses.
+ */
+function pictureBoxWithAndWithoutItsPicture(mixed $page, string $selector): array
+{
+    $box = "document.querySelector('{$selector}')";
+    $img = "({$box}.matches('img') ? {$box} : {$box}.querySelector('img'))";
+
+    waitForImageLoaded($page, "{$selector}:is(img), {$selector} img");
+    $loaded = $page->script("[{$box}.getBoundingClientRect().width, {$box}.getBoundingClientRect().height]");
+
+    $page->script("(() => { const img = {$img}; img.closest('picture')?.querySelectorAll('source').forEach((source) => source.remove()); img.removeAttribute('srcset'); img.src = '/never-loads-' + Math.random() + '.jpg'; })()");
+    waitForScript($page, "{$img}.complete && {$img}.naturalWidth === 0");
+
+    return [$loaded, $page->script("[{$box}.getBoundingClientRect().width, {$box}.getBoundingClientRect().height]")];
+}
+
+/**
+ * Opens the post's viewer from the post page, as its button would. Pressed
+ * from the page itself: a box that collapsed leaves a pointer nothing to
+ * press, and the test is to fail on the box's size rather than wait for it.
+ */
+function openPostViewer(mixed $page): void
+{
+    $page->script("document.querySelector('[data-testid=\"post-show-image-open\"]').click()");
+    waitForPostViewer($page);
+}
+
+/** Waits until the post's viewer is done opening: faded in, which is after it has measured the room below the header. */
+function waitForPostViewer(mixed $page): void
+{
+    waitForScript($page, <<<'JS'
+        (() => {
+            const viewer = document.querySelector('[data-testid="post-fullscreen-image"]')?.closest('[role="dialog"]')
+            const style = viewer ? getComputedStyle(viewer) : null
+
+            return style !== null && style.display !== 'none' && style.opacity === '1'
+        })()
+    JS);
+}
+
+/** A video's box as [width, height], and whether anything of the file has arrived. */
+function videoBoxBeforeItsFile(mixed $page, string $selector): array
+{
+    $video = "document.querySelector('{$selector}')";
+
+    // Nothing to size it by: no file fetched (preload="none", or not set until played), and its poster taken away.
+    $page->script("{$video}.removeAttribute('poster')");
+
+    return $page->script("[{$video}.getBoundingClientRect().width, {$video}.getBoundingClientRect().height, {$video}.readyState]");
+}
+
+it('draws a picture\'s box before the picture arrives, so nothing below it moves when it does', function (int $width, array $size) {
+    $post = Post::factory()->published()->create(['title' => 'Boxed Picture', 'image_asset_id' => ImageFixtures::writeWithVariants(...$size)->id]);
+
+    $page = visit(route('feed'))->resize($width, 900)->assertSee('Boxed Picture');
+    [$loaded, $unloaded] = pictureBoxWithAndWithoutItsPicture($page, "[data-post-id=\"{$post->id}\"] [data-testid=\"post-card-image-open\"]");
+
+    expect($unloaded[0])->toEqualWithDelta($loaded[0], 1.0)
+        ->and($unloaded[1])->toEqualWithDelta($loaded[1], 1.0)
+        ->and($loaded[0] / $loaded[1])->toEqualWithDelta($size[0] / $size[1], 0.02);
+})->with([
+    'a phone' => 390,
+    'a desktop' => 1440,
+])->with([
+    'landscape' => [ImageFixtures::LANDSCAPE_16X9],
+    'portrait' => [ImageFixtures::PORTRAIT_9X16],
+    'panorama' => [ImageFixtures::PANORAMA],
+]);
+
+it('draws a feed video\'s box before anything of it arrives, its poster neither', function () {
+    $post = Post::factory()->published()->create(['title' => 'Boxed Clip', 'image_asset_id' => ImageFixtures::writeVideo()->id]);
+
+    $page = visit(route('feed'))->resize(390, 900)->assertSee('Boxed Clip');
+    $box = videoBoxBeforeItsFile($page, "[data-post-id=\"{$post->id}\"] [data-testid=\"post-video\"] video");
+
+    // The fixture's file is 160 × 90: its own size, never stretched past it — not the browser's 300 × 150.
+    expect($box[0])->toEqualWithDelta(160, 1.0)
+        ->and($box[1])->toEqualWithDelta(90, 1.0)
+        ->and($box[2])->toBe(0);
+});
+
+it('draws the post page\'s picture box, and its viewer\'s, before the picture arrives', function (int $width, array $size) {
+    $post = Post::factory()->published()->create(['title' => 'Boxed Hero', 'image_asset_id' => ImageFixtures::writeWithVariants(...$size)->id]);
+
+    $page = visit(route('posts.show', $post))->resize($width, 900)->assertSee('Boxed Hero');
+    [$loaded, $unloaded] = pictureBoxWithAndWithoutItsPicture($page, '[data-testid="post-show-image-open"]');
+
+    expect($unloaded[0])->toEqualWithDelta($loaded[0], 1.0)
+        ->and($unloaded[1])->toEqualWithDelta($loaded[1], 1.0)
+        ->and($loaded[0] / $loaded[1])->toEqualWithDelta($size[0] / $size[1], 0.02);
+
+    openPostViewer($page);
+    [$loaded, $unloaded] = pictureBoxWithAndWithoutItsPicture($page, '[data-testid="post-fullscreen-image"]');
+
+    expect($unloaded[0])->toEqualWithDelta($loaded[0], 1.0)
+        ->and($unloaded[1])->toEqualWithDelta($loaded[1], 1.0)
+        ->and($loaded[0] / $loaded[1])->toEqualWithDelta($size[0] / $size[1], 0.02);
+})->with([
+    'a phone' => 390,
+    'a desktop' => 1440,
+])->with([
+    'landscape' => [ImageFixtures::LANDSCAPE_16X9],
+    'portrait' => [ImageFixtures::PORTRAIT_9X16],
+]);
+
+it('draws the post page\'s video box, and its viewer\'s, before anything of it arrives', function () {
+    $post = Post::factory()->published()->create(['title' => 'Boxed Hero Clip', 'image_asset_id' => ImageFixtures::writeVideo()->id]);
+
+    $page = visit(route('posts.show', $post))->resize(390, 900)->assertSee('Boxed Hero Clip');
+    $hero = videoBoxBeforeItsFile($page, '[data-testid="post-show-hero"] [data-testid="post-video"] video');
+
+    // The viewer's poster is set as it comes into sight: taken away once it has been.
+    openPostViewer($page);
+    waitForScript($page, "document.querySelector('[data-testid=\"post-fullscreen-image\"]').hasAttribute('poster')");
+    $viewer = videoBoxBeforeItsFile($page, '[data-testid="post-fullscreen-image"]');
+
+    // The fixture's file is 160 × 90, and nothing of it fetched: drawn at that size, not the browser's 300 × 150.
+    foreach ([$hero, $viewer] as $box) {
+        expect($box[0])->toEqualWithDelta(160, 1.0)
+            ->and($box[1])->toEqualWithDelta(90, 1.0)
+            ->and($box[2])->toBe(0);
+    }
+});
+
 it('does not crop a portrait image in the desktop feed and keeps it narrower than the card', function () {
     $post = Post::factory()->published()->create([
         'title' => 'Portrait Feed Post',
@@ -160,14 +289,7 @@ it('preserves contain behavior for the fullscreen image and does not stretch it'
         ->resize(1440, 1000)
         ->click('[data-testid="post-show-image-open"]');
 
-    // Done opening: faded in, which is after it has measured the room below the header.
-    waitForScript($page, <<<'JS'
-        (() => {
-            const style = getComputedStyle(document.querySelector('[data-testid="post-fullscreen-image"]').closest('[role="dialog"]'));
-
-            return style.display !== 'none' && style.opacity === '1';
-        })()
-    JS);
+    waitForPostViewer($page);
 
     $geometry = imageFitGeometry($page, '[data-testid="post-fullscreen-image"]');
     $viewportHeight = $page->script('window.innerHeight');

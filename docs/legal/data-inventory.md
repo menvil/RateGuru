@@ -18,6 +18,8 @@ one, the line says so.
 | Send postbacks (`postbacks_enabled`) | off | as Record visits |
 | Record what visitors see and do (`presence_enabled`) | off | `database/migrations/2026_11_28_100200_add_presence_to_traffic_visits_and_settings.php` |
 | Games (`feature_flags.allow_games`) | off | `app/Support/Settings/ProjectSettingsManager.php` |
+| Notifications (`push_settings.mode`) | off | `database/migrations/2026_12_10_120000_create_push_tables.php` |
+| Offer to install the app (`push_settings.install_mode`) | off | `database/migrations/2026_12_12_150000_add_installing_to_push_settings_and_create_app_tables.php` |
 | Keep IP addresses (`feature_flags.keep_ip_addresses`) | off | as Games |
 | Registration screening (`registration.screening_mode`) | `report` | `config/registration.php` |
 | Cloudflare Turnstile | on with both keys set | `config/services.php` |
@@ -30,8 +32,11 @@ one, the line says so.
 - **Account** (`users`, `app/Models/User.php`): name, display name, username,
   email (and, for Gmail, the mailbox without dots and +tags), password hash
   (bcrypt), remember token, verification dates, role, status, trust level,
-  locale (the page's language at sign-up), theme, notification and rating
-  activity choices, bio, website, avatar, last seen and previous visit. Kept
+  locale (the page's language at sign-up), theme, Sizes and units country (the
+  regional rating scales they see, or "auto"), notification and rating
+  activity choices, bio, website, avatar, last seen and previous visit, and
+  the time zone the member's browser names (sent by the page only when it
+  differs from the one kept; Engagement counts the member's days in it). Kept
   while the account is; anonymised on deletion. Public: username, display
   name, avatar, bio, website, published posts, follow counts; votes and rating
   activity are private unless the member makes them public, saved posts always
@@ -61,9 +66,9 @@ one, the line says so.
   game plays and attribution, then anonymised.
 - **Deleting an account** (`app/Actions/Profile/AnonymizeUserAccountAction.php`,
   `docs/architecture/user-lifecycle.md`): name, username and email replaced;
-  profile, preferences, verification, places and IPs emptied; password
-  replaced; follows, saves, social accounts, browsers, notifications, sessions
-  and reset tokens deleted; the avatar's files purged after 7 days. Kept and
+  profile, preferences, verification, places, time zone and IPs emptied; password
+  replaced; follows, saves, social accounts, browsers, notifications, sessions,
+  Engagement facts and reset tokens deleted; the avatar's files purged after 7 days. Kept and
   shown as "Deleted user": posts, comments, votes, reports, post media, game
   plays (with their user), attribution (browser hash emptied), activity days
   (400 days), moderation logs. The hash of each browser only this account
@@ -158,6 +163,30 @@ one, the line says so.
   events 400 days; emails left in a game 365 days, with the consent wording
   shown — nothing is ever sent to them. A member's result page shows their
   username.
+- **Engagement facts** (`engagement_facts`, `docs/architecture/engagement.md`):
+  each thing a member did, or that happened to them, that Engagement counts —
+  the kind of thing, when, the member's own day, what it was about (a post,
+  a game, a comment), a number and a few details (category, game, kind of
+  round, outcome). Recorded whatever the Engagement switch says, so XP and
+  medals can count history once they are on. A guest's game and duel facts
+  are kept under the browser hash and become the account's that signs up or
+  in from that browser. Those no account takes within the days Settings →
+  Guest votes keeps a guest's waiting votes (7 by default) are deleted
+  (`engagement:purge-guest-facts`, daily). The XP each fact gave
+  (`engagement_xp_entries`) goes with the fact, and a member's XP total and
+  level (`engagement_profiles`) with the account — and whether the member
+  shows their level by their name (`users.show_level`), a preference of theirs, and
+  their streak (`engagement_streaks`), the quests they were offered and completed
+  (`engagement_quest_offers`), the challenges they were shown or kept out of, joined — with when they accepted its
+  rules and said they are 18 or older — did or ran out of time on, the prize they were given, and who decided it,
+  when and why one was refused (`engagement_challenge_entries`) — the code given them kept encrypted, without them,
+  so it is never given twice (`engagement_challenge_codes`) — their leaderboard scores and places and who passed
+  whom (`engagement_board_scores`, `engagement_board_places`, `engagement_board_overtakes`), the titles they
+  hold and the one they show (`engagement_title_holders`, `users.shown_title_id`) — as do the medals it was
+  given (`engagement_medal_awards`, with who gave or took one back by hand and
+  why). An account's are kept
+  while the account is, and deleted when it is deleted or purged unconfirmed;
+  a guest browser's go when the browser's hash is replaced.
 - **Postbacks to ad networks** (`app/Support/Traffic/Postbacks/PostbackTemplate.php`;
   only with Send postbacks and a rule): a server-side GET to the network
   saying which of its clicks reached which step (a confirmed account among
@@ -165,6 +194,57 @@ one, the line says so.
   parameters. No IP, email or user ID. Never for a known visitor.
 - **PopAds and ExoClick APIs**: the account's key, and spend, impressions,
   campaigns and block lists. No visitor data.
+
+## Notifications and the installed app
+
+`docs/architecture/push.md`. While notifications are Off nothing is
+subscribed, no one is asked about notifications, and nothing is sent but an
+administrator's test to their own devices, though pushes already on their way
+when it is switched Off still go and a browser may still renew a subscription
+it holds. While installing is Off no one is offered the app, and while both
+are Off no hand-over code is made either. Subscriptions made before stay
+until their keeping below ends, and the installed app's daily opens are
+counted whenever measurement is on, whatever the switches.
+
+- **A browser's notifications** (`push_subscriptions`, only once the visitor
+  turned them on in the browser's own question): the push service's address
+  (encrypted, with its hash), the browser's public key and its auth secret
+  (encrypted) to encrypt each push, the member it is tied to while signed
+  in, the browser hash while measurement is on, the language, time zone, kind of device and
+  browser, whether it is the installed app, the kinds turned off and a pause,
+  the run of pushes left unopened, and when it was last seen and last sent
+  to. Kept while it works; ended when the visitor turns it off, the push
+  service says it is gone or the browser replaces it, and deleted 400 days
+  after it ended (`push:purge`) — at once with the account.
+- **Pushes** (`push_deliveries`, 400 days): the subscription, the person they
+  were for (member ID or browser hash), their day, kind, title, text, the
+  path they open, language, status, tries, the push service's answer and
+  when they were queued, sent, shown and opened. Deleted with the account.
+- **Asking** (`push_asks`, 400 days): each step of the site's window and of
+  the offer to install — shown, accepted, the browser's answer — with the
+  moment, kind of device and browser family. No member or browser.
+- **The installed app's opens** (`app_opens`, 400 days): the day, the member
+  ID or browser hash and the kind of device — one row a day for each kind. None is
+  recorded while measurement is off, a member's included. Turning it off
+  deletes the browser's opens; a member's stay with the account and are
+  deleted or re-hashed with it as the other tables are.
+- **Hand-over codes** (`app_handovers`): on an iPhone, iPad or Mac, a
+  one-time code the page asks for while Safari shows how to add the site,
+  its hash kept with the browser's visitor token, measurement and cookie
+  notice choices and language, encrypted, the token's hash and the kind of
+  device. The code itself stays in the asking browser's session — until it
+  has run out and a later page drops it, or the session ends — so its pages
+  can name it in the manifest link; being in that address, it is also in
+  the nginx access log like any URL. It lives 30
+  minutes, works once in the Home Screen app's first start, and is deleted
+  a day after it ran out — or at once when the browser's measurement switch
+  changes. It never hands over the session or a sign-in.
+- **The measurement switch's note** (cache, five minutes): which way the
+  Cookies page switch last went, under the browser hash, so a request sent
+  with the cookies from before it can't write the browser back into
+  subscriptions, app opens or hand-over codes.
+- **New duel campaigns** (`push_campaigns`): the game, version, rival and
+  audience an administrator chose, and who chose it. No visitor data.
 
 ## Security
 
@@ -200,6 +280,12 @@ one, the line says so.
 | `rg_game_visitor` | game versions, visits and attribution (above) | 1 year; the session once measurement is off | first, HttpOnly, encrypted |
 | `rg_cookie_notice` | the home page's note about cookies was closed | 1 year | first, written by the page's script |
 | `rg_measurement` | measurement turned off on the Cookies page | 1 year | first, HttpOnly, encrypted |
+| `rg_scale_country` | the country whose sizes and units the questions show, or "auto", as chosen in Sizes and units | 1 year | first, HttpOnly, encrypted |
+| localStorage `rg.push.seen` | the day the browser last told the site its notifications still work | persistent | first, only with notifications on |
+| localStorage `rg.push.first-day`, `rg.push.quiet-until`, `rg.install.quiet-until` | the first visit's day, and until when the notifications window and the offer to install stay quiet after being closed | persistent | first, only while the site asks or offers |
+| sessionStorage `rg.push.votes` | votes cast in the tab, for the moment to ask or offer | until the tab closes | first, only while the site asks or offers |
+| localStorage `rg.app.installed`, `rg.app.opened` | the site is installed as an app here, and the day the app last said it was opened | persistent | first, once the site is installed here |
+| Service worker `/sw.js` and its cache `rg-push` | shows notifications; the cache holds only a subscription renewal waiting to be told to the site, never a page | as the browser keeps them | first, registered when notifications are turned on |
 | localStorage `rateguru.theme.preference` | light, dark or system theme | persistent | first |
 | localStorage `filament:*` | the admin panel's own layout (staff) | persistent | first |
 | Cloudflare Turnstile | on the sign-up forms, when configured | Cloudflare's | third |
@@ -229,6 +315,11 @@ visits, and the Cookies page has the switch.
 - **Google, Facebook** (sign-in; Google's sign-in script while its own button
   is on), **Cloudflare** (Turnstile), **ad networks** (postbacks, APIs) as
   above.
+- **Push services** — Google (Firebase Cloud Messaging), Mozilla, Apple and
+  Microsoft, whichever the visitor's browser uses — only for a browser that
+  turned notifications on: each push goes to the address the browser gave,
+  encrypted end to end (RFC 8291), so the service sees when and to which
+  browser, never the text.
 - **Downloads only**, no visitor data sent: the IP databases (npm, jsDelivr,
   DB-IP), the network lists (GitHub, Apple), the disposable-domain list.
 - **Backblaze B2** (backups): the database, uploaded media and `.env`; 30 days

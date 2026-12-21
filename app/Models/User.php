@@ -49,9 +49,14 @@ use SensitiveParameter;
  * @property string|null $visit_ip
  * @property string|null $visit_ip_hash
  * @property string|null $visit_country
+ * @property string|null $scale_country Sizes and units: the country whose regional rating scales the member sees, or "auto" for the one they are in; null while they chose nothing
  * @property string|null $visit_city
+ * @property string|null $timezone
+ * @property bool $show_level
+ * @property int|null $shown_title_id
+ * @property-read EngagementProfile|null $engagementProfile
  */
-#[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'content_mode', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password', 'terms_accepted_at'])]
+#[Fillable(['name', 'display_name', 'username', 'email', 'locale', 'theme_preference', 'content_mode', 'scale_country', 'notify_followed_author_posts', 'avatar_asset_id', 'bio', 'profile_website_url', 'rating_activity_visibility', 'role', 'status', 'trust_level', 'password', 'terms_accepted_at'])]
 #[Hidden(['password', 'remember_token', 'session_generation', 'email_canonical', 'signup_ip', 'signup_ip_hash', 'visit_ip', 'visit_ip_hash'])]
 class User extends Authenticatable implements FilamentUser, HasLocalePreference, MustVerifyEmail
 {
@@ -115,6 +120,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
             'trust_level' => 'integer',
             'notify_followed_author_posts' => 'boolean',
             'rating_activity_visibility' => ProfileActivityVisibility::class,
+            'show_level' => 'boolean',
         ];
     }
 
@@ -332,6 +338,11 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
         return $this->role === UserRole::Persona;
     }
 
+    public function isTranslator(): bool
+    {
+        return $this->role === UserRole::Translator;
+    }
+
     /** Admin or Moderator, as UserRole::isStaff() defines it; no role is no staff. */
     public function isStaff(): bool
     {
@@ -403,6 +414,16 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
     }
 
     /**
+     * The person's answers to the questions asked on posts, one for each question they answered.
+     *
+     * @return HasMany<RatingVote, $this>
+     */
+    public function ratingVotes(): HasMany
+    {
+        return $this->hasMany(RatingVote::class);
+    }
+
+    /**
      * The reports the person filed on others' posts, comments and accounts.
      *
      * @return HasMany<Report, $this>
@@ -466,6 +487,22 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
         return $this->hasOne(PersonaProfile::class);
     }
 
+    /** The title the member chose to show by their nickname (docs/architecture/engagement.md, "Titles"). */
+    public function shownTitle(): BelongsTo
+    {
+        return $this->belongsTo(EngagementTitle::class, 'shown_title_id');
+    }
+
+    /**
+     * The member's XP and site level (docs/architecture/engagement.md, "XP and levels"): none before their first XP.
+     *
+     * @return HasOne<EngagementProfile, $this>
+     */
+    public function engagementProfile(): HasOne
+    {
+        return $this->hasOne(EngagementProfile::class);
+    }
+
     /**
      * The external sign-in identities (Google, Facebook) attached to this
      * account: at most one per provider, deleted by anonymization.
@@ -521,6 +558,15 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
         return app(AvatarUrlResolver::class)->responsive($this)?->srcset;
     }
 
+    /**
+     * The same srcset in AVIF, for the avatar's <source type="image/avif">:
+     * null unless every size of it has its AVIF copy.
+     */
+    public function getResolvedAvatarAvifSrcsetAttribute(): ?string
+    {
+        return app(AvatarUrlResolver::class)->responsive($this)?->avifSrcset;
+    }
+
     public function canAccessPanel(Panel $panel): bool
     {
         if ($panel->getId() !== 'admin') {
@@ -529,8 +575,10 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
 
         // Two independent dimensions: lifecycle eligibility (status) AND
         // role. A banned/limited/shadowbanned admin fails closed; an active
-        // regular user is lifecycle-eligible but lacks the role.
+        // regular user is lifecycle-eligible but lacks the role. A translator
+        // is let in to translate, and every page but Translation Center's
+        // refuses it by its own gate.
         return ($this->status?->canAccessPrivilegedPanel() ?? false)
-            && ($this->isAdmin() || $this->isModerator());
+            && ($this->isAdmin() || $this->isModerator() || $this->isTranslator());
     }
 }

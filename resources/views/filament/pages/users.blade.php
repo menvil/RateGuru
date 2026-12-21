@@ -83,6 +83,7 @@
                             <div class="rg-admin-table__cell rg-admin-users__col--trust" role="columnheader">Trust</div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-users__col--posts" role="columnheader">Posts</div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-users__col--post-votes" role="columnheader">Post votes</div>
+                            <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-users__col--answers" role="columnheader">Answers</div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-users__col--comments" role="columnheader">Comments</div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-users__col--comment-votes" role="columnheader">Comment votes</div>
                             <div class="rg-admin-table__cell rg-admin-table__cell--numeric rg-admin-users__col--reports-filed" role="columnheader">Reports filed</div>

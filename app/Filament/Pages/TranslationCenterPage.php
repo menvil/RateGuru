@@ -16,7 +16,9 @@ use App\Filament\Support\TranslationSourceEditor;
 use App\Models\ProjectTranslationSource;
 use App\Models\User;
 use App\Queries\Translations\ProjectTranslationSourcesQuery;
+use App\Support\Engagement\EngagementOnSite;
 use App\Support\Locale\LocaleManager;
+use App\Support\TranslationEngine\Data\TranslationItem;
 use App\Support\TranslationEngine\Exceptions\InvalidTranslationRequestException;
 use App\Support\Translations\EnglishChange;
 use App\Support\Translations\Generation\ProjectTranslationSourceFingerprint;
@@ -26,6 +28,7 @@ use App\Support\Translations\ProjectTranslationCompleteness;
 use App\Support\Translations\ProjectTranslationReport;
 use App\Support\Translations\ProjectTranslationRequestFactory;
 use App\Support\Translations\ProjectTranslationUnit;
+use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslatableField;
 use Closure;
 use Filament\Pages\Page;
@@ -73,6 +76,10 @@ use UnitEnum;
  * installed languages now; UpdateProjectTranslationAction is the final
  * safeguard for a write.
  *
+ * The application's own text — menus, buttons, emails — is Translation
+ * Center's second list (SiteTextsPage), behind a tab beside this one: it is
+ * read from the release's files, so it is shown there, not edited here.
+ *
  * @phpstan-type TargetLanguage array{code: string, label: string, native: string, flag: string, direction: 'ltr'|'rtl', enabled: bool}
  */
 final class TranslationCenterPage extends Page
@@ -111,9 +118,26 @@ final class TranslationCenterPage extends Page
     #[Url(keep: true)]
     public mixed $locale = null;
 
+    /** An administrator or a translator (TranslationPolicy); never a moderator. */
     public static function canAccess(): bool
     {
-        return Gate::allows('manage-project-settings');
+        return Gate::allows('translate-content');
+    }
+
+    /**
+     * Where a unit's English is changed, for whoever may open that editor:
+     * an administrator; a translator, who translates the English and never
+     * rewrites it, is given none.
+     */
+    private static function sourceUrl(ProjectTranslationUnit $unit): ?string
+    {
+        return TranslationSourceEditor::canOpen($unit) ? TranslationSourceEditor::url($unit) : null;
+    }
+
+    /** The navigation item stays this one on the second list, the site's own text (SiteTextsPage). */
+    public static function getNavigationItemActiveRoutePattern(): array
+    {
+        return [self::getRouteName(), SiteTextsPage::getRouteName()];
     }
 
     public function mount(): void
@@ -306,7 +330,9 @@ final class TranslationCenterPage extends Page
      * stored, and nothing on the page is re-rendered: the browser puts the
      * text in the row's field as an unsaved AI suggestion.
      *
-     * @return array{generated: true, unit: string, locale: string, text: string, provider: string, model: string, generatedAt: string}|array{generated: false, error: string}
+     * A creative name comes with its versions, `text` the first; the browser offers the others beside the field.
+     *
+     * @return array{generated: true, unit: string, locale: string, text: string, variants: list<string>, provider: string, model: string, generatedAt: string}|array{generated: false, error: string}
      */
     #[Renderless]
     public function suggest(mixed $unit = null, mixed $locale = null, mixed $stored = ''): array
@@ -328,6 +354,7 @@ final class TranslationCenterPage extends Page
             'unit' => $suggestion->unitId,
             'locale' => $suggestion->locale,
             'text' => $suggestion->text,
+            'variants' => $suggestion->variants,
             'provider' => $suggestion->provider,
             'model' => $suggestion->model,
             'generatedAt' => $suggestion->generatedAt->format(DATE_ATOM),
@@ -375,7 +402,7 @@ final class TranslationCenterPage extends Page
             'max' => number_format($found->maxLength).' characters',
             'format' => $found->multiline ? 'Multiline' : 'Single line',
             'placeholders' => $found->placeholders(),
-            'sourceUrl' => TranslationSourceEditor::url($found),
+            'sourceUrl' => self::sourceUrl($found),
             'others' => $others,
             'ai' => self::aiPreview($found, $target),
         ];
@@ -395,7 +422,7 @@ final class TranslationCenterPage extends Page
     private static function aiPreview(ProjectTranslationUnit $unit, array $target): ?array
     {
         try {
-            $request = app(ProjectTranslationRequestFactory::class)->make([$unit], $target['code']);
+            $request = app(ProjectTranslationRequestFactory::class)->forSuggestion($unit, $target['code']);
         } catch (InvalidTranslationRequestException) {
             return null;
         }
@@ -418,7 +445,9 @@ final class TranslationCenterPage extends Page
             'source' => "{$languages->label((string) $item->sourceLocale)} · {$item->sourceLocale}",
             'sourceText' => $item->sourceText,
             'contentType' => $item->contentType,
-            'context' => $item->context,
+            // A creative name's versions share the unit's context; each adds what it asks for.
+            'context' => $unit->isCreativeName() ? ProjectTranslationRequestFactory::context($unit) : $item->context,
+            'versions' => $unit->isCreativeName() ? array_map(fn (TranslationItem $each): string => trim(mb_substr((string) $each->context, mb_strlen(ProjectTranslationRequestFactory::context($unit)))), $request->items) : [],
             'max' => $item->maxLength !== null ? number_format($item->maxLength).' characters' : 'No limit',
             'format' => $item->multiline ? 'Multiline' : 'Single line',
             'placeholders' => $item->placeholders,
@@ -514,11 +543,12 @@ final class TranslationCenterPage extends Page
             'games' => $games,
             'rows' => $rows,
             'filters' => $filters,
+            'tabs' => SiteTextsPage::tabs($locale, count($rows), app(SiteTextCatalog::class)->count()),
             'client' => [
                 'locale' => $locale,
                 'label' => $targets[$locale]['label'],
                 'targets' => array_map(fn (array $target): string => $target['label'], $targets),
-                'sections' => array_map(fn (ProjectContentSection $section): string => $section->value, ProjectContentSection::cases()),
+                'sections' => array_map(fn (ProjectContentSection $section): string => $section->value, self::sections()),
                 'games' => array_values(array_filter(array_column($games, 'value'), fn (string $game): bool => $game !== '')),
                 'modes' => self::MODES,
                 'queryLimit' => self::QUERY_LIMIT,
@@ -584,7 +614,7 @@ final class TranslationCenterPage extends Page
                 'change' => $outdated && $source !== null ? EnglishChange::between((string) $source->reference, $unit->reference) : null,
                 // Which English the row shows, to tell a background suggestion made from other English.
                 'fingerprint' => ProjectTranslationSourceFingerprint::of($unit),
-                'sourceUrl' => TranslationSourceEditor::url($unit),
+                'sourceUrl' => self::sourceUrl($unit),
                 // What the browser's search looks in besides the translation: the
                 // English text, the content's name, its field, its keys and its id.
                 'search' => mb_strtolower(implode(' ', [$unit->reference, $unit->label, $unit->fieldName(), $unit->qualifiedKey(), $unit->key, $unit->id])),
@@ -695,7 +725,7 @@ final class TranslationCenterPage extends Page
     {
         $options = [['value' => '', 'label' => 'All sections', 'trigger' => 'All']];
 
-        foreach (ProjectContentSection::cases() as $section) {
+        foreach (self::sections() as $section) {
             $missing = count(array_filter($rows, fn (array $row): bool => $row['sectionValue'] === $section->value && $row['stored'] === ''));
 
             $options[] = [
@@ -707,6 +737,18 @@ final class TranslationCenterPage extends Page
         }
 
         return $options;
+    }
+
+    /**
+     * The sections offered: Engagement's only while members see Engagement, as their texts are listed then alone.
+     *
+     * @return list<ProjectContentSection>
+     */
+    private static function sections(): array
+    {
+        $on = app(EngagementOnSite::class)->isOn();
+
+        return array_values(array_filter(ProjectContentSection::cases(), fn (ProjectContentSection $section): bool => $on || ! $section->isEngagement()));
     }
 
     /**
@@ -726,7 +768,8 @@ final class TranslationCenterPage extends Page
 
         return [
             'query' => is_string($query) ? Str::limit(trim($query), self::QUERY_LIMIT, '') : '',
-            'section' => is_string($section) && ProjectContentSection::tryFrom($section) !== null ? $section : '',
+            // A section not offered now — Engagement's while it is off — is All.
+            'section' => is_string($section) && in_array(ProjectContentSection::tryFrom($section), self::sections(), true) ? $section : '',
             'game' => is_string($game) && ctype_digit($game) ? $game : '',
             'mode' => in_array($mode, self::MODES, true) ? $mode : 'all',
             'unit' => is_string($unit) ? $unit : null,

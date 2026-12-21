@@ -8,7 +8,10 @@ use App\Enums\FeedContentMode;
 use App\Models\Category;
 use App\Models\Follow;
 use App\Models\Post;
+use App\Models\RatingOption;
 use App\Support\Database\LikePattern;
+use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\RatingScaleLine;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -19,6 +22,12 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
 {
     /** A hit has gathered at least this much: 1 + three net votes up. */
     public const HIT_LEAST_GATHERED = 4.0;
+
+    /** What a post has gathered, as a hit is measured by it: 1 + its net votes up + half its comments. */
+    public static function gathered(Post $post): float
+    {
+        return 1 + max(0, (int) $post->upvotes_count - (int) $post->downvotes_count) + 0.5 * (int) $post->comments_count;
+    }
 
     /** @return Builder<Post> */
     public function base(): Builder
@@ -40,7 +49,8 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
     ): Builder {
         $query = $this->base()
             ->published()
-            ->with(['user.avatarAsset.variants', 'imageAsset.variants', 'tags', 'category']);
+            ->with(['user.avatarAsset.variants', 'imageAsset.variants', 'tags', 'category'])
+            ->withAuthorLevels();
 
         $contentMode->constrain($query, $ownPostsOf);
 
@@ -72,10 +82,13 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         }
 
         foreach ($this->normalizeRatingFilters($ratingFilters) as $groupKey => $optionKeys) {
-            $query->whereHas('authorAnswers', function (Builder $answerQuery) use ($groupKey, $optionKeys) {
-                $answerQuery
-                    ->whereHas('group', fn (Builder $groupQuery) => $groupQuery->where('key', $groupKey))
-                    ->whereHas('option', fn (Builder $optionQuery) => $optionQuery->whereIn('key', $optionKeys));
+            $readingAs = $this->answersReadingAs($groupKey, $optionKeys);
+
+            $query->whereHas('authorAnswers', function (Builder $answerQuery) use ($groupKey, $optionKeys, $readingAs) {
+                $answerQuery->whereHas('group', fn (Builder $groupQuery) => $groupQuery->where('key', $groupKey));
+                $readingAs === null
+                    ? $answerQuery->whereHas('option', fn (Builder $optionQuery) => $optionQuery->whereIn('key', $optionKeys))
+                    : $answerQuery->whereIn('rating_option_id', $readingAs);
             });
         }
 
@@ -239,7 +252,7 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
             return [];
         }
 
-        $gathered = fn (Post $post): float => 1 + max(0, (int) $post->upvotes_count - (int) $post->downvotes_count) + 0.5 * (int) $post->comments_count;
+        $gathered = self::gathered(...);
         $scores = $week->map($gathered)->sort()->values();
         $threshold = max(self::HIT_LEAST_GATHERED, $scores[(int) floor((100 - max(0, min(100, $topPercent))) / 100 * ($scores->count() - 1))]);
         $twoDays = $now->subDays(2);
@@ -301,6 +314,39 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         }
 
         return $normalized;
+    }
+
+    /**
+     * The options an author's answer may be to read as one of these options of the question: the options
+     * themselves, and those of its regional scales that read as one of them — given at least a fifth of a vote,
+     * or covering it where the vote is wider than that, as the answer reads under a card ("≈ D or E",
+     * RatingScaleLine::reading(), docs/rating/configurable-voting.md, "Regional scales"). Null for a question
+     * without scales, whose answers are matched by their option's key as they always were; the questions are the
+     * ones the page read.
+     *
+     * @param  list<string>  $optionKeys
+     * @return list<int>|null
+     */
+    private function answersReadingAs(string $groupKey, array $optionKeys): ?array
+    {
+        $group = app(RatingConfigurationManager::class)->activeGroupByKey($groupKey);
+
+        if ($group === null || $group->scales->isEmpty()) {
+            return null;
+        }
+
+        // By key, as the filter always matched: an option switched off since keeps the answers given to it.
+        $chosen = RatingOption::query()->where('rating_group_id', $group->id)->whereNull('rating_scale_id')->whereIn('key', $optionKeys)->pluck('id')->map(intval(...))->all();
+        $view = $group->currentOptions()->modelKeys();
+        $line = RatingScaleLine::forGroup($group);
+        $regional = $group->scales
+            ->flatMap(fn ($scale) => $scale->options)
+            ->filter(fn (RatingOption $option): bool => array_intersect($line->reading((int) $option->id, $view), $chosen) !== [])
+            ->map(fn (RatingOption $option): int => (int) $option->id)
+            ->values()
+            ->all();
+
+        return array_map(intval(...), [...$chosen, ...$regional]);
     }
 
     private function normalizePerPage(?int $perPage): int

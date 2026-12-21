@@ -127,8 +127,8 @@ each for voted, commented, posted and played, and the day of the account's
 life — whole UTC days since the day it signed up, worked out in PHP by
 `ActivityDay` as the row is written, never by date arithmetic in SQL). It is
 written by `RecordUserActivityAction` after what the member did is in, so a
-failure there is reported and never spoils it; Personas and staff record
-nothing, Content Studio's votes never reach it, and only a new vote counts.
+failure there is reported and never spoils it; Personas, translators and staff
+record nothing, Content Studio's votes never reach it, and only a new vote counts.
 Activity days are kept 400 days and go with an unconfirmed account when it is
 purged.
 
@@ -146,7 +146,7 @@ read only over matured accounts; a row none of whose accounts has matured reads
 A **qualifying return** is the same: a later day of the account's life with a
 vote, comment, post or game played. Having an account, staying signed in or
 receiving an email doesn't count. Retention puts confirmed new accounts of
-members (never a Persona or staff) into cohorts by the week they signed up —
+members (never a Persona, a translator or staff) into cohorts by the week they signed up —
 weeks from Monday, UTC, this one and the eight before, none before the week the
 first account was recorded — and counts who came back on day 1, 7 and 30 and on
 any of days 1–7 (`RetentionQuery`, `RetentionCohorts`). A cohort is measured on

@@ -8,8 +8,14 @@ reviews:
   review_progress: true
   # An audit's report and its verdict journal are the review's own output:
   # reviewing them again only spends the hourly review allowance.
+  # The language catalogs: every language follows English line for line, and
+  # TranslationParityTest checks each one — same files, same keys, same
+  # placeholders, nothing blank or left in English — which is what a review
+  # would compare. A feature with text adds a line to every catalog, some
+  # forty-five files, nearly half of what one review takes.
   path_filters:
     - "!docs/audits/**"
+    - "!lang/**"
   auto_review:
     enabled: true
     drafts: false

@@ -19,6 +19,8 @@ use App\Models\PasswordResetToken;
 use App\Models\Post;
 use App\Models\PostSave;
 use App\Models\PostVote;
+use App\Models\PushDelivery;
+use App\Models\PushSubscription;
 use App\Models\RatingVote;
 use App\Models\Report;
 use App\Models\Session;
@@ -44,6 +46,7 @@ function buildAnonymizationGraph(): array
         'bio' => 'Original bio',
         'profile_website_url' => 'https://original.example',
         'content_mode' => 'sfw',
+        'scale_country' => 'DE',
     ]);
     $other = User::factory()->create();
 
@@ -137,6 +140,7 @@ it('tombstones the user while preserving all community contribution', function (
         ->and($fresh->profile_website_url)->toBeNull()
         // The feed's content mode the person chose, a preference like the theme.
         ->and($fresh->content_mode)->toBeNull()
+        ->and($fresh->scale_country)->toBeNull()
         ->and($fresh->email_verified_at)->toBeNull()
         ->and($fresh->remember_token)->toBeNull()
         ->and($fresh->role)->toBe(UserRole::User)
@@ -441,4 +445,17 @@ it('forgets the browsers the tracker knew a deleted account by, and keeps its co
         ->and($other->fresh())->not->toBeNull()
         ->and($attribution->fresh()->visitor_hash)->toBeNull()
         ->and($attribution->fresh()->confirmed_at)->not->toBeNull();
+});
+
+it('deletes the account\'s permissions to be sent pushes, with the pushes they were sent', function () {
+    $user = User::factory()->create();
+    $device = PushSubscription::factory()->create(['user_id' => $user->id]);
+    PushDelivery::factory()->for($device, 'subscription')->create();
+    $someoneElse = PushSubscription::factory()->create(['user_id' => User::factory()->create()->id]);
+
+    app(AnonymizeUserAccountAction::class)->execute($user);
+
+    expect(PushSubscription::query()->whereKey($device->id)->exists())->toBeFalse()
+        ->and(PushDelivery::query()->where('subscription_id', $device->id)->exists())->toBeFalse()
+        ->and($someoneElse->refresh()->exists)->toBeTrue();
 });

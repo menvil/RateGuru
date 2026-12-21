@@ -247,6 +247,10 @@ return [
         'language_description' => 'בחירת שפת הממשק המועדפת.',
         'notifications' => 'התראות',
         'notifications_description' => 'ניהול העדפות ההתראות באתר.',
+        'sizes' => 'מידות ויחידות',
+        'sizes_description' => 'תשובות על מידות, מרחקים וכדומה מוצגות כפי שנהוג במדינה שבחרת.',
+        'sizes_automatic' => 'אוטומטית (:country)',
+        'sizes_automatic_unknown' => 'אוטומטית',
     ],
     'actions' => [
         'save' => 'שמירה',
@@ -270,6 +274,12 @@ return [
         'up' => 'בעד',
         'down' => 'נגד',
         'option_unavailable' => 'אפשרות הדירוג הזו לא זמינה בקבוצה הזו.',
+        'sizes_in' => 'מידות ויחידות: :country',
+        'sizes_unknown' => 'מידות ויחידות',
+        'sizes_change' => 'שינוי',
+        'answer_reads_one' => 'התשובה שלך ≈ :option',
+        'answer_reads_two' => 'התשובה שלך ≈ :first או :second',
+        'answer_reads_range' => 'התשובה שלך ≈ :first–:last',
         'errors' => [
             'guest_post' => 'אורחים לא יכולים להצביע.',
             'guest_comment' => 'אורחים לא יכולים להצביע על תגובות.',

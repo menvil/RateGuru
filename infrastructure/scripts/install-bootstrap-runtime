@@ -422,6 +422,11 @@ done
 unset _php_component
 
 POSTGRES_PACKAGES=(
+    # The server, with its contrib modules: PGDG's postgresql-18 carries them
+    # itself (postgresql-contrib is only a name that depends on it), so
+    # pg_stat_statements — the statement statistics the PostgreSQL settings
+    # preload and install-target-database creates — needs no package of its
+    # own.
     "postgresql-${POSTGRES_MAJOR}"
     "postgresql-client-${POSTGRES_MAJOR}"
     # Roaring bitmaps (pg_roaringbitmap, from PGDG): Analytics keeps the people

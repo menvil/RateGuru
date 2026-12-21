@@ -3,6 +3,8 @@
 namespace App\Models;
 
 use App\Enums\CommentStatus;
+use App\Support\Engagement\EngagementOnSite;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
@@ -30,6 +32,19 @@ class Comment extends Model
             'status' => CommentStatus::class,
             'moderation_removed_at' => 'datetime',
         ];
+    }
+
+    /**
+     * With the authors' levels where members see them (EngagementOnSite): a list that draws the level by a name
+     * reads every author's at once.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeWithAuthorLevels(Builder $query): void
+    {
+        if (app(EngagementOnSite::class)->isOn()) {
+            $query->with(['user.engagementProfile', 'user.shownTitle']);
+        }
     }
 
     /** @return BelongsTo<User, $this> */

@@ -20,10 +20,21 @@ final class GdImageVariantProcessor implements ImageVariantProcessor
 {
     private const int PNG_COMPRESSION = 6;
 
+    /**
+     * libavif's speed, 0 (slowest, smallest) to 10; 6 is its own default. A
+     * 1920-wide photo took about 0.9 s of CPU at 6, over several threads —
+     * 0.2-0.3 s on the clock, as long as its WebP — at 7 about 0.55 s and at
+     * 8 about 0.35 s, but each step made the file 3% larger at a lower SSIM,
+     * which the quality would have to buy back. Measured with the quality
+     * chosen in MediaVariantSpecificationRegistry.
+     */
+    private const int AVIF_SPEED = 6;
+
     private const array MIME_TO_EXTENSION = [
         'image/jpeg' => 'jpg',
         'image/png' => 'png',
         'image/webp' => 'webp',
+        'image/avif' => 'avif',
     ];
 
     public function generate(string $masterBytes, string $mimeType, MediaVariantSpecification $specification): GeneratedMediaVariant
@@ -125,7 +136,7 @@ final class GdImageVariantProcessor implements ImageVariantProcessor
     {
         $destination = $this->createCanvas($targetWidth, $targetHeight);
 
-        if ($outputMimeType === 'image/png' || $outputMimeType === 'image/webp') {
+        if ($outputMimeType === 'image/png' || $outputMimeType === 'image/webp' || $outputMimeType === 'image/avif') {
             imagealphablending($destination, false);
             imagesavealpha($destination, true);
             $transparent = imagecolorallocatealpha($destination, 0, 0, 0, 127);
@@ -186,6 +197,9 @@ final class GdImageVariantProcessor implements ImageVariantProcessor
                 'image/jpeg' => $this->encodeJpeg($image, $quality),
                 'image/png' => imagepng($image, null, self::PNG_COMPRESSION),
                 'image/webp' => imagewebp($image, null, $quality),
+                // Never asked for where GD cannot write AVIF (AvifEncoding):
+                // the registry lists no AVIF variant there.
+                'image/avif' => imageavif($image, null, $quality, self::AVIF_SPEED),
                 default => false,
             });
         } catch (Throwable $exception) {

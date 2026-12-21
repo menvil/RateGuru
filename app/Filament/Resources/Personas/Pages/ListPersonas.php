@@ -195,7 +195,7 @@ final class ListPersonas extends Page
             'status' => ModerationListFormat::personStatus($persona),
             'posts' => (int) $persona->getAttribute('posts_count'),
             'comments' => (int) $persona->getAttribute('comments_count'),
-            'votes' => (int) $persona->getAttribute('post_votes_count') + (int) $persona->getAttribute('comment_votes_count'),
+            'votes' => PersonasQuery::votesOf($persona),
             'lastActive' => PersonasQuery::lastActivityOf($persona)?->format('d M Y, H:i'),
             'editUrl' => self::getUrl(['persona' => $persona->id]),
             'profileUrl' => route('profile.show', ['username' => $persona->username]),

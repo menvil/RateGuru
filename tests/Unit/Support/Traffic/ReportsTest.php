@@ -1,7 +1,6 @@
 <?php
 
 use App\Support\Traffic\Reports\ReportFigures;
-use App\Support\Traffic\Reports\ReportTree;
 use App\Support\Traffic\Reports\TwoProportionTest;
 
 it('tells whether one version brings more accounts than another', function () {
@@ -22,17 +21,6 @@ it('has enough to compare versions once every one has its ten accounts, and not 
         // The comparison itself draws the line in the same place.
         ->and(TwoProportionTest::compare(1000, 10, 1000, 10)['verdict'])->not->toBe('too_early')
         ->and(TwoProportionTest::compare(1000, 9, 1000, 30)['verdict'])->toBe('too_early');
-});
-
-it('draws a level as its ten biggest groups and the rest in one row that adds up', function () {
-    $groups = array_map(fn (int $i) => ['key' => $i, 'figures' => new ReportFigures(visits: 20 - $i, accounts: 1, spend: '0.5')], range(0, 13));
-    $level = ReportTree::level($groups);
-
-    expect(count($level['shown']))->toBe(10)
-        ->and($level['restCount'])->toBe(4)
-        ->and($level['rest']->visits)->toBe(7 + 8 + 9 + 10)
-        ->and($level['total']->visits)->toBe(array_sum(range(7, 20)))
-        ->and($level['total']->spend)->toBe('7.00000000');
 });
 
 it('reads a row’s rates and its worth against its spend', function () {

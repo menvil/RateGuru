@@ -13,6 +13,8 @@ use Illuminate\Console\Scheduling\Schedule;
  * never replaces a record, which would hide that the English changed.
  */
 beforeEach(function () {
+    // The counts below are of the translations each test stores.
+    withoutShippedPushTexts();
     ProjectSettings::factory()->create(['site_tagline' => 'Rate anything', 'site_tagline_translations' => null]);
     [$this->target, $this->other] = twoTranslatedLocales();
 });

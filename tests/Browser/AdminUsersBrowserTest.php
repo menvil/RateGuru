@@ -42,7 +42,7 @@ it('draws the list in Admin v2 at every width, the less needed columns giving wa
         })()
     JS))->toBe([
         'headings' => ['Users'],
-        'columns' => ['Username', 'Email', 'Location', 'Role', 'Status', 'Trust', 'Posts', 'Post votes', 'Comments', 'Comment votes', 'Reports filed', 'Reports received', 'Actions'],
+        'columns' => ['Username', 'Email', 'Location', 'Role', 'Status', 'Trust', 'Posts', 'Post votes', 'Answers', 'Comments', 'Comment votes', 'Reports filed', 'Reports received', 'Actions'],
         'shown' => $shown,
         'aligned' => true,
         'scrollsWhenNarrower' => true,
@@ -50,8 +50,8 @@ it('draws the list in Admin v2 at every width, the less needed columns giving wa
     ]);
 })->with([
     // The less needed columns give way as the card narrows, until the card scrolls.
-    'a wide screen' => [1920, ['Username', 'Email', 'Location', 'Role', 'Status', 'Trust', 'Posts', 'Post votes', 'Comments', 'Comment votes', 'Reports filed', 'Reports received', 'Actions']],
-    'a laptop' => [1440, ['Username', 'Email', 'Location', 'Status', 'Posts', 'Comments', 'Reports received', 'Actions']],
+    'a wide screen' => [1920, ['Username', 'Email', 'Location', 'Role', 'Status', 'Trust', 'Posts', 'Post votes', 'Answers', 'Comments', 'Comment votes', 'Reports filed', 'Reports received', 'Actions']],
+    'a laptop' => [1440, ['Username', 'Email', 'Location', 'Status', 'Posts', 'Answers', 'Reports received', 'Actions']],
     'a small laptop' => [1280, ['Username', 'Email', 'Location', 'Status', 'Reports received', 'Actions']],
     'a tablet sideways' => [1024, ['Username', 'Email', 'Location', 'Status', 'Reports received', 'Actions']],
     'a tablet' => [768, ['Username', 'Email', 'Status', 'Reports received', 'Actions']],
@@ -109,7 +109,8 @@ it('saves a change of role from the drawer once it is confirmed over it', functi
     $page = visitAdminEditor("/admin/users?user={$this->member->id}");
 
     waitForScript($page, "!! document.getElementById('rg-admin-user-editor')", true, 10.0);
-    $page->click('.rg-admin-user__role [role="radio"]:nth-child(2)');
+    // By its name: the roles come in the editor's order, not a fixed place.
+    $page->script("[...document.querySelectorAll('.rg-admin-user__role [role=\"radio\"]')].find((radio) => radio.textContent.trim() === 'Moderator').click()");
     waitForScript($page, "! document.querySelector('#rg-admin-user-editor .rg-admin-drawer__footer .rg-admin-button--primary').disabled");
     $page->click('#rg-admin-user-editor .rg-admin-drawer__footer .rg-admin-button--primary');
 
@@ -142,3 +143,35 @@ it('limits someone from their drawer, the drawer and the row both showing it, an
 
     expect($this->member->fresh()->status)->toBe(UserStatus::Active);
 });
+
+it('fits a person\'s seven counts in the editor, five-digit figures too, in one row and three to a row on a phone', function (int $width, array $rows) {
+    $page = visitAdminEditor("/admin/users?user={$this->member->id}", $width);
+    waitForScript($page, "document.querySelectorAll('.rg-admin-editor-drawer__stats .rg-admin-stat').length === 7");
+
+    expect($page->script(<<<'JS'
+        (() => {
+            const stats = [...document.querySelectorAll('.rg-admin-editor-drawer__stats .rg-admin-stat')]
+            // As large a figure as a busy account has, in every count.
+            stats.forEach((stat) => { stat.querySelector('.rg-admin-stat__value').textContent = '12,345' })
+            const tops = [...new Set(stats.map((stat) => Math.round(stat.getBoundingClientRect().top)))].sort((a, b) => a - b)
+
+            return {
+                rows: tops.map((top) => stats.filter((stat) => Math.round(stat.getBoundingClientRect().top) === top).map((stat) => stat.querySelector('.rg-admin-stat__label').textContent.trim())),
+                // Each figure stays inside its own count, never over the next: its text measured, not its box, which
+                // stretches to the count's width however wide the figure is.
+                fits: stats.every((stat) => {
+                    const text = document.createRange()
+                    text.selectNodeContents(stat.querySelector('.rg-admin-stat__value'))
+                    const value = text.getBoundingClientRect()
+                    const box = stat.getBoundingClientRect()
+
+                    return value.left >= box.left - 0.5 && value.right <= box.right + 0.5
+                }),
+                overflow: document.documentElement.scrollWidth > window.innerWidth,
+            }
+        })()
+    JS))->toBe(['rows' => $rows, 'fits' => true, 'overflow' => false]);
+})->with([
+    'a laptop' => [1440, [['Posts', 'Post votes', 'Answers', 'Comments', 'Comment votes', 'Reports filed', 'Reports received']]],
+    'a phone' => [390, [['Posts', 'Post votes', 'Answers'], ['Comments', 'Comment votes'], ['Reports filed', 'Reports received']]],
+]);

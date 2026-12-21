@@ -240,6 +240,10 @@ return [
         'language_description' => 'Zgjidh gjuhën e preferuar të ndërfaqes.',
         'notifications' => 'Njoftimet',
         'notifications_description' => 'Menaxho preferencat e njoftimeve në aplikacion.',
+        'sizes' => 'Masat dhe njësitë',
+        'sizes_description' => 'Përgjigjet për masat, distancat dhe të ngjashme shfaqen siç përdoren në vendin që zgjedh.',
+        'sizes_automatic' => 'Automatikisht (:country)',
+        'sizes_automatic_unknown' => 'Automatikisht',
     ],
     'actions' => [
         'save' => 'Ruaj',
@@ -263,6 +267,12 @@ return [
         'up' => 'Pro',
         'down' => 'Kundër',
         'option_unavailable' => 'Opsioni i vlerësimit nuk është i disponueshëm për këtë grup.',
+        'sizes_in' => 'Masat dhe njësitë: :country',
+        'sizes_unknown' => 'Masat dhe njësitë',
+        'sizes_change' => 'Ndrysho',
+        'answer_reads_one' => 'Përgjigjja jote ≈ :option',
+        'answer_reads_two' => 'Përgjigjja jote ≈ :first ose :second',
+        'answer_reads_range' => 'Përgjigjja jote ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Vizitorët nuk mund të votojnë.',
             'guest_comment' => 'Vizitorët nuk mund të votojnë për komente.',

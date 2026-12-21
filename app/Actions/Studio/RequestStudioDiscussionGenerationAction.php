@@ -230,7 +230,7 @@ final class RequestStudioDiscussionGenerationAction
         $verified = ! $member || $adults[0] === true;
         $decided = ['aliases' => $posted?->aliases(), 'adults' => $adults];
 
-        if (! $data->mode->isTargeted() && $post !== null && $posted !== null) {
+        if (! $data->mode->isTargeted() && $post !== null) {
             $thread = $this->planner->boost(
                 $language,
                 $photo->description,

@@ -2,8 +2,10 @@
 
 use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
+use App\Jobs\GenerateMediaVariantsJob;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
+use App\Services\Media\AvifEncoding;
 use App\Services\Media\Exceptions\MediaStorageException;
 use App\Services\Media\GeneratedMediaVariant;
 use App\Services\Media\ImageVariantProcessor;
@@ -144,12 +146,127 @@ it('generates every applicable variant, including open graph, for a post image a
 
     $names = $asset->variants()->get()->map(fn (MediaVariant $v) => $v->name->value)->sort()->values()->all();
 
-    expect($names)->toBe(['open_graph', 'post_detail_1920', 'post_feed_1280', 'post_feed_640']);
+    expect($names)->toBe(['open_graph', 'post_detail_1920', 'post_feed_1280', 'post_feed_640', 'post_feed_960']);
 
     $openGraph = $asset->variants()->where('name', MediaVariantName::OpenGraph->value)->firstOrFail();
     expect($openGraph->width)->toBe(1200)
         ->and($openGraph->height)->toBe(630)
         ->and($openGraph->mime_type)->toBe('image/jpeg');
+});
+
+it('makes a 960 WebP variant between the 640 and the 1280, capped at the feed sizes\' height', function () {
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    storeMasterBytesFor($asset, jpegMarkerBytes(2400, 1600));
+    $tall = MediaAsset::factory()->postImage()->dimensions(800, 2400)->create(['path' => 'posts/2026/08/tall.jpg']);
+    storeMasterBytesFor($tall, jpegMarkerBytes(800, 2400));
+
+    app(MediaVariantGenerator::class)->generateAll($asset);
+    app(MediaVariantGenerator::class)->generateAll($tall);
+
+    $feed = $asset->variants()->where('name', MediaVariantName::PostFeed960)->firstOrFail();
+    $capped = $tall->variants()->where('name', MediaVariantName::PostFeed960)->firstOrFail();
+
+    expect([$feed->width, $feed->height, $feed->mime_type, $feed->extension])->toBe([960, 640, 'image/webp', 'webp'])
+        // 1:3, its height reaches the 1600 cap first.
+        ->and([$capped->width, $capped->height])->toBe([533, 1600]);
+    Storage::disk('public')->assertExists($feed->path);
+});
+
+it('weighs an AVIF copy of each display variant where GD writes AVIF, and keeps each one as an AVIF as large as its WebP', function () {
+    // Which copies beat their WebP is the codecs' to say, and differs between
+    // builds: this checks that each was made and weighed, and what one kept
+    // looks like. The weighing itself is told the sizes (MediaVariantWriterTest).
+    withGdAvifEncoder();
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    storeMasterBytesFor($asset, jpegMarkerBytes(2400, 1600));
+
+    app(MediaVariantGenerator::class)->generateAll($asset);
+
+    $variants = $asset->variants()->get()->keyBy(fn (MediaVariant $variant): string => $variant->name->value);
+    $notKept = MediaVariantWriter::notKept($asset->fresh());
+
+    foreach (['post_feed_640', 'post_feed_960', 'post_feed_1280', 'post_detail_1920'] as $name) {
+        $copy = $variants->get("{$name}_avif");
+
+        expect($copy !== null || in_array("{$name}_avif", $notKept, true))->toBeTrue("{$name}_avif was not weighed");
+
+        if ($copy !== null) {
+            expect([$copy->mime_type, $copy->extension])->toBe(['image/avif', 'avif'])
+                ->and([$copy->width, $copy->height])->toBe([$variants[$name]->width, $variants[$name]->height]);
+            Storage::disk('public')->assertExists($copy->path);
+        }
+    }
+
+    // The share card stays a JPEG and has no copy.
+    expect($variants['open_graph']->mime_type)->toBe('image/jpeg')
+        ->and($variants->keys()->filter(fn (string $name): bool => str_starts_with($name, 'open_graph_'))->all())->toBe([])
+        ->and(app(MediaVariantGenerator::class)->missing($asset->fresh()->load('variants')))->toBe([]);
+});
+
+it('makes no AVIF copy where GD cannot write AVIF, and counts none as missing', function () {
+    $this->app->instance(AvifEncoding::class, new AvifEncoding(available: false));
+    $processor = bindRecordingImageVariantProcessor();
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    storeMasterBytesFor($asset, 'master-bytes');
+
+    app(MediaVariantGenerator::class)->generateAll($asset);
+
+    expect($processor->invoked)->toBe(['post_feed_640', 'post_feed_960', 'post_feed_1280', 'post_detail_1920', 'open_graph'])
+        ->and(app(MediaVariantGenerator::class)->missing($asset->fresh()))->toBe([]);
+});
+
+it('makes the AVIF copies after every WebP, weighing each against the WebP it copies', function () {
+    withAvifCopies();
+    $processor = bindRecordingImageVariantProcessor();
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    storeMasterBytesFor($asset, 'master-bytes');
+
+    app(MediaVariantGenerator::class)->generateAll($asset);
+
+    expect($processor->invoked)->toBe([
+        'post_feed_640', 'post_feed_960', 'post_feed_1280', 'post_detail_1920', 'open_graph',
+        'post_feed_640_avif', 'post_feed_960_avif', 'post_feed_1280_avif', 'post_detail_1920_avif',
+    ])->and(MediaVariant::query()->count())->toBe(9);
+});
+
+it('counts a copy not kept, no smaller than its WebP, as made: weighed again only when forced', function () {
+    withAvifCopies();
+    $processor = bindRecordingImageVariantProcessor(null, MediaVariantName::PostFeed640Avif);
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    storeMasterBytesFor($asset, 'master-bytes');
+    $generator = app(MediaVariantGenerator::class);
+
+    $generator->generateAll($asset);
+
+    expect(MediaVariant::query()->where('name', MediaVariantName::PostFeed640Avif)->exists())->toBeFalse()
+        ->and(MediaVariant::query()->count())->toBe(8)
+        ->and($generator->missing($asset->fresh()))->toBe([]);
+
+    $processor->invoked = [];
+    $generator->generateAll($asset->fresh());
+    expect($processor->invoked)->toBe([]);
+
+    $generator->generateAll($asset->fresh(), MediaVariantName::PostFeed640Avif, force: true);
+    expect($processor->invoked)->toBe(['post_feed_640_avif']);
+});
+
+it('finishes an upload whose AVIF copy cannot be made: every WebP made, the job done, the copy recorded', function () {
+    withAvifCopies();
+    $processor = bindRecordingImageVariantProcessor(MediaVariantName::PostFeed640Avif);
+    $asset = MediaAsset::factory()->postImage()->dimensions(2400, 1600)->create(['path' => 'posts/2026/08/master.jpg']);
+    storeMasterBytesFor($asset, 'master-bytes');
+
+    app()->call([new GenerateMediaVariantsJob($asset->id), 'handle']);
+
+    expect(MediaVariant::query()->where('mime_type', 'image/webp')->count())->toBe(4)
+        ->and(MediaVariant::query()->where('mime_type', 'image/avif')->count())->toBe(3)
+        ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe(['post_feed_640_avif'])
+        ->and(app(MediaVariantGenerator::class)->missing($asset->fresh()->load('variants')))->toBe([]);
+
+    // Not tried again on every later run.
+    $processor->invoked = [];
+    app(MediaVariantGenerator::class)->generateAll($asset->fresh());
+    expect($processor->invoked)->toBe([]);
 });
 
 it('only generates the requested variant when a filter is given', function () {
@@ -242,7 +359,7 @@ it('is idempotent: rerunning generateAll does not create duplicate rows', functi
     $generator->generateAll($asset);
     $generator->generateAll($asset->fresh());
 
-    expect(MediaVariant::query()->count())->toBe(4);
+    expect(MediaVariant::query()->count())->toBe(5);
 });
 
 it('preserves already-succeeded variants and invokes generation only for the missing spec on retry', function () {
@@ -267,13 +384,13 @@ it('preserves already-succeeded variants and invokes generation only for the mis
     expect(fn () => $generator->generateAll($asset))
         ->toThrow(RuntimeException::class, 'Simulated open_graph generation failure.');
 
-    expect($trackingProcessor->invoked)->toBe(['post_feed_640', 'post_feed_1280', 'post_detail_1920', 'open_graph']);
+    expect($trackingProcessor->invoked)->toBe(['post_feed_640', 'post_feed_960', 'post_feed_1280', 'post_detail_1920', 'open_graph']);
 
     $afterFirstRun = MediaVariant::query()->pluck('id', 'name')->all();
     // Row iteration order isn't guaranteed across database engines without
     // an explicit ORDER BY, so the set of names is compared unordered.
     expect(collect(array_keys($afterFirstRun))->sort()->values()->all())
-        ->toBe(['post_detail_1920', 'post_feed_1280', 'post_feed_640'])
+        ->toBe(['post_detail_1920', 'post_feed_1280', 'post_feed_640', 'post_feed_960'])
         ->and(MediaVariant::query()->where('name', MediaVariantName::OpenGraph->value)->exists())->toBeFalse();
 
     $trackingProcessor->invoked = [];
@@ -288,6 +405,7 @@ it('preserves already-succeeded variants and invokes generation only for the mis
 
     $afterSecondRun = MediaVariant::query()->pluck('id', 'name')->all();
     expect($afterSecondRun['post_feed_640'])->toBe($afterFirstRun['post_feed_640'])
+        ->and($afterSecondRun['post_feed_960'])->toBe($afterFirstRun['post_feed_960'])
         ->and($afterSecondRun['post_feed_1280'])->toBe($afterFirstRun['post_feed_1280'])
         ->and($afterSecondRun['post_detail_1920'])->toBe($afterFirstRun['post_detail_1920'])
         ->and($afterSecondRun)->toHaveKey('open_graph');
@@ -337,10 +455,10 @@ it('regenerates every applicable spec when force is true, even though nothing is
     // (which would produce the exact same ids/count too, so that alone
     // wouldn't prove force did anything).
     expect(collect($processor->invoked)->sort()->values()->all())
-        ->toBe(['open_graph', 'post_detail_1920', 'post_feed_1280', 'post_feed_640']);
+        ->toBe(['open_graph', 'post_detail_1920', 'post_feed_1280', 'post_feed_640', 'post_feed_960']);
 
     $afterForce = MediaVariant::query()->pluck('id', 'name')->all();
-    expect(MediaVariant::query()->count())->toBe(4)
+    expect(MediaVariant::query()->count())->toBe(5)
         ->and($afterForce)->toBe($beforeForce);
 });
 

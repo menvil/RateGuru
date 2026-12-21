@@ -240,6 +240,10 @@ return [
         'language_description' => 'Piliin ang gusto mong wika ng interface.',
         'notifications' => 'Mga notification',
         'notifications_description' => 'Pamahalaan ang iyong mga kagustuhan sa in-app na notification.',
+        'sizes' => 'Mga sukat at yunit',
+        'sizes_description' => 'Ipinapakita ang mga sagot tungkol sa sukat, layo at mga katulad nito ayon sa gamit sa bansang pipiliin mo.',
+        'sizes_automatic' => 'Awtomatiko (:country)',
+        'sizes_automatic_unknown' => 'Awtomatiko',
     ],
     'actions' => [
         'save' => 'I-save',
@@ -263,6 +267,12 @@ return [
         'up' => 'Pataas',
         'down' => 'Pababa',
         'option_unavailable' => 'Hindi available ang opsyon sa pag-rate para sa grupong ito.',
+        'sizes_in' => 'Mga sukat at yunit: :country',
+        'sizes_unknown' => 'Mga sukat at yunit',
+        'sizes_change' => 'Baguhin',
+        'answer_reads_one' => 'Ang sagot mo ≈ :option',
+        'answer_reads_two' => 'Ang sagot mo ≈ :first o :second',
+        'answer_reads_range' => 'Ang sagot mo ≈ :first–:last',
         'errors' => [
             'guest_post' => 'Hindi maaaring bumoto ang mga bisita.',
             'guest_comment' => 'Hindi maaaring bumoto sa mga komento ang mga bisita.',

@@ -2,6 +2,7 @@
 
 namespace App\Support\Observability;
 
+use App\Support\Push\PushServiceHosts;
 use Illuminate\Routing\Route;
 use Sentry\Breadcrumb;
 use Sentry\Event;
@@ -17,7 +18,8 @@ use Sentry\Event;
  * an outgoing request: the address beyond its path. The SDK records the query string and the fragment of every request
  * the application makes, and the application fetches addresses people paste
  * — a presigned image link, a share token — whose credentials live exactly
- * there. Nor the value a unique-constraint violation names: masking the
+ * there — nor, for a push sent to a push service, its path either, which is
+ * the token that reaches a device. Nor the value a unique-constraint violation names: masking the
  * query's bindings leaves the driver's own text, which repeats it.
  * NightwatchPrivacy strips the same for Nightwatch.
  *
@@ -47,6 +49,12 @@ final class SentryPrivacy
             }
         }
 
+        $url = $breadcrumb->getMetadata()['url'] ?? null;
+
+        if (is_string($url)) {
+            $breadcrumb = $breadcrumb->withMetadata('url', PushServiceHosts::redacted($url));
+        }
+
         return $breadcrumb;
     }
 
@@ -69,7 +77,19 @@ final class SentryPrivacy
             $filtered = array_intersect_key($data, array_flip(self::REQUEST_ADDRESS_DATA));
 
             if ($filtered !== []) {
-                $span->setData(array_replace($data, array_fill_keys(array_keys($filtered), self::FILTERED)));
+                $data = array_replace($data, array_fill_keys(array_keys($filtered), self::FILTERED));
+                $span->setData($data);
+            }
+
+            if (is_string($data['url'] ?? null)) {
+                $span->setData(array_replace($data, ['url' => PushServiceHosts::redacted($data['url'])]));
+            }
+
+            $description = $span->getDescription();
+
+            // An outgoing request's span is described as its method and address: "POST https://…".
+            if (is_string($description) && preg_match('#\A(\S+ )(https://\S+)\z#', $description, $parts) === 1) {
+                $span->setDescription($parts[1].PushServiceHosts::redacted($parts[2]));
             }
         }
 

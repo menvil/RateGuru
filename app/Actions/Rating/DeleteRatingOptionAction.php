@@ -29,6 +29,8 @@ final class DeleteRatingOptionAction
                 return;
             }
 
+            $this->validateTransition->ensureOwnAnswersMayChange($group);
+
             if ($locked->isInUse()) {
                 throw new CannotDeleteVotedRatingOptionException(
                     'Rating options with votes or author answers cannot be deleted. Archive the option instead.',

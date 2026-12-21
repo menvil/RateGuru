@@ -271,6 +271,15 @@ script resolves every file it needs beneath that one directory. No
 application artifact is built or uploaded, and no application ref is ever
 involved.
 
+The one thing built before the bundle is packed is Nginx's brotli modules:
+the action's "Build the Nginx brotli modules" step compiles them in a pinned
+Ubuntu 22.04 container and writes them into `infrastructure/build/nginx-brotli`,
+so the bundle carries them to `install-nginx-brotli` on the host. The build
+is bounded — its container run at 12 minutes, the step sent TERM at 15 and
+killed a minute after that — and its container is removed however it ends. A failed or stopped build is reported
+and does not stop the preparation; the bundle then carries no modules and the
+host keeps serving gzip. See bootstrap-host.md, "Nginx brotli".
+
 ## Deployment protocol compatibility
 
 An application artifact can be newer than the privileged operational bundle
@@ -541,6 +550,34 @@ On a clean host it creates the role (`LOGIN NOSUPERUSER NOCREATEDB
 NOCREATEROLE NOREPLICATION`), creates the database owned by that role, grants
 `CONNECT`, and then proves the target's own credentials can connect. On an
 already-prepared host both objects are SKIPped.
+
+It creates the extensions every target's database carries
+(`REQUIRED_EXTENSIONS`: `roaringbitmap` and `pg_stat_statements`) that the
+database lacks, as the `postgres` superuser — `CREATE EXTENSION IF NOT
+EXISTS`, never dropped or upgraded — so a database prepared before an
+extension was added gains it on the next Prepare. Verification then reads the
+statement statistics (`pg_stat_statements`) as the application role, which
+works only once the cluster preloads the library. That takes a restart of the
+PostgreSQL cluster staging and production share — a few seconds without
+database connections for both — and **Prepare restarts it only when the
+`restart_postgresql` input is ticked** (`prepare-host --apply
+--restart-postgresql`, handed to `bootstrap-host`, whose services slice owns
+PostgreSQL's settings, for its verification as well as its apply). Without it
+the restart is reported as a WARN — `PostgreSQL waits for a restart to apply:
+shared_preload_libraries … — run Prepare with restart_postgresql` — and so is
+this statistics check, which fails only when no restart waits and the
+statistics still cannot be read. Tick it the first time at a quiet moment
+(see [bootstrap services](bootstrap-services.md#postgresql-settings)). A
+clean-host recovery prepares without it, and reports the restart as pending
+in the same way.
+
+Each Prepare installs the settings and `restore-common` of the branch it runs from — host-wide.
+While the statement statistics are on develop and not yet on main, a Prepare from main (the
+production workflow) puts main's settings back, which preload nothing, and
+main's `restore-common`, which refuses a dump carrying `pg_stat_statements`;
+and main's tooling restarts the cluster for any pending restart without
+asking. So the release should follow soon, and **no production Prepare
+should run in between**.
 
 It also refuses a pre-existing role that cannot log in, or that holds
 `SUPERUSER`, `CREATEDB`, `CREATEROLE`, `REPLICATION` or `BYPASSRLS`: "it exists"

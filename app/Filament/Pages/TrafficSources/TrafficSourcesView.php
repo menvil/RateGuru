@@ -56,6 +56,7 @@ use App\Services\Traffic\Connectors\EditsBlockLists;
 use App\Services\Traffic\TrafficPresetCatalog;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Geo\Countries;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Traffic\Blocking\BlockJudge;
 use App\Support\Traffic\Blocking\BlockRule;
 use App\Support\Traffic\Links\LinkInspector;
@@ -1364,6 +1365,7 @@ final class TrafficSourcesView
                 fn (string $slug): ?string => $games->firstWhere('slug', $slug)?->title,
                 fn (int $sourceId, string $id): ?array => ($found = TrafficCampaign::query()->where('source_id', $sourceId)->where('external_id', $id)->first()) === null ? null : ['name' => $found->name, 'archived' => $found->status === TrafficCampaignStatus::Archived],
                 CaptureTrafficArrival::takesPaidClickAt(...),
+                app(LanguagePrefix::class)->plainPath(...),
             ),
             'latestClicks' => $this->latestClicks($sources),
             'stageCounts' => $counts,
@@ -1868,7 +1870,9 @@ final class TrafficSourcesView
                 'referral' => ['Other sites', 'globe', 'A link on another site, without a source key. Grouped by the referring site.'],
                 'search' => ['Search', 'search', 'Referred by a search engine.'],
                 'direct' => ['Direct', 'arrow-right', 'No referrer and no source key: typed in, bookmarks, apps that hide the referrer.'],
-                'internal' => ['Inside '.site_name(), 'home', 'From the feed, a post page, another game or a notification on this site.'],
+                'internal' => ['Inside '.site_name(), 'home', 'From the feed, a post page or another game on this site.'],
+                'push' => ['Notifications', 'bell-ring', 'Opened from one of the site’s notifications.'],
+                'app' => ['Installed app', 'smartphone', 'Started from the site’s icon on a home screen, in the dock or among the apps.'],
             ])->map(fn (array $channel, string $key): array => ['key' => $key, 'name' => $channel[0], 'icon' => $channel[1], 'how' => $channel[2], 'visits' => ($byGroup->get('c:'.$key)['figures'] ?? new ReportFigures)->visits])->values()->all(),
         ];
     }

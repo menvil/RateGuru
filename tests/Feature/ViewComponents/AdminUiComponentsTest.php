@@ -864,6 +864,27 @@ it('says a paged list is empty, and refuses a paginator that does not know its t
         ->toThrow(ViewException::class, 'Admin pagination needs a length-aware paginator.');
 });
 
+it('pages a list the browser holds through the screen\'s own method, drawing the same footer from its figures', function () {
+    $html = (string) $this->blade('<x-admin.ui.pagination client="paging" action="goToPage" noun="texts" note="in order" label="Site texts pages" />');
+
+    // The screen's figures and method, read in the browser; nothing of a paginator, nothing for Livewire.
+    expect($html)
+        ->toMatch('/<nav\s+class="rg-admin-pagination"\s+aria-label="Site texts pages"/')
+        ->toContain('return paging')
+        ->toContain('<span class="rg-admin-pagination__range" x-text="range"></span>')
+        ->toContain('x-on:click="goToPage(link.page)"')
+        ->toContain('x-bind:aria-current="link.page === pagination.page ? \'page\' : null"')
+        ->toMatch('/aria-label="Previous page"[^>]*x-bind:disabled="pagination.page <= 1"[^>]*x-on:click="goToPage\(pagination.page - 1\)"/s')
+        ->toMatch('/aria-label="Next page"[^>]*x-bind:disabled="pagination.page >= pagination.last"[^>]*x-on:click="goToPage\(pagination.page \+ 1\)"/s')
+        ->toContain("'No texts'")
+        ->toContain("' · in order'")
+        ->not->toContain('wire:click')
+        ->not->toContain('href=');
+
+    expect(fn () => (string) $this->blade('<x-admin.ui.pagination client="paging" />'))
+        ->toThrow(ViewException::class, 'Admin pagination drawn in the browser needs the method each page calls.');
+});
+
 it('draws a row menu as a menu button over a menu fixed to the window', function () {
     $view = (string) $this->blade(<<<'BLADE'
         <x-admin.ui.row-menu id="row-4-actions" label="More actions for Dogs">
@@ -974,6 +995,23 @@ it('steps a number with buttons named after the field, within its bounds', funct
         ->toContain('x-on:input.capture="if (whole($el.value)) { kept = $el.value } else { $event.stopImmediatePropagation() }"')
         ->toContain('x-on:change.capture="if (! whole($el.value)) { $event.stopImmediatePropagation(); restore($el); if ($el.value !== committed) $el.dispatchEvent(new Event(\'change\', { bubbles: true })) } else { committed = $el.value }"')
         ->toContain('x-on:blur="justFocused = false; if (! whole($el.value)) restore($el)"');
+});
+
+it('keeps a stepper\'s label for assistive technology alone where a table or a row says it, and lets its unit follow the number', function () {
+    $view = (string) $this->blade(<<<'BLADE'
+        <x-admin.ui.number-stepper hide-label label="Voted on a post daily limit" id="limit" value="0" :min="0" :max="1000" error="Enter a whole number." aria-describedby="limit-about" wire:model="data.limit">
+            <x-slot:unit x-text="Number($wire.$get('data.limit')) === 0 ? 'No limit' : 'a day'">No limit</x-slot:unit>
+        </x-admin.ui.number-stepper>
+        BLADE);
+
+    expect($view)
+        ->toContain('<label for="limit" class="rg-admin-label rg-admin-sr-only">Voted on a post daily limit</label>')
+        // The caller's description first, then the field's own error.
+        ->toContain('aria-describedby="limit-about limit-error"')
+        ->toContain('<span class="rg-admin-stepper-field__unit" x-text="Number($wire.$get(\'data.limit\')) === 0 ? \'No limit\' : \'a day\'">No limit</span>');
+
+    expect((string) $this->blade('<x-admin.ui.text-field hide-label label="Level 2 name" id="level-2" />'))
+        ->toContain('<div class="rg-admin-field__head rg-admin-sr-only">');
 });
 
 it('draws a switch as a real button with role switch, its state in words and a hint for each state', function () {

@@ -11,13 +11,16 @@ use App\Http\Middleware\RequireSignInWhileGuestViewingIsOff;
 use App\Models\Category;
 use App\Models\Tag;
 use App\Models\TrafficSetting;
+use App\Policies\EngagementPolicy;
 use App\Policies\GamePolicy;
 use App\Policies\MediaDiagnosticsPolicy;
 use App\Policies\ModerationPolicy;
 use App\Policies\PersonaPolicy;
 use App\Policies\ProjectSettingsPolicy;
+use App\Policies\PushNotificationPolicy;
 use App\Policies\StudioPlanPolicy;
 use App\Policies\TrafficSourcePolicy;
+use App\Policies\TranslationPolicy;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\SocialProvidersInUseQuery;
 use App\Rules\ContainsNoNullCharacter;
@@ -38,6 +41,10 @@ use App\Support\Auth\RecordMemberPlaceOnSignIn;
 use App\Support\Auth\RememberSessionGenerationOnLogin;
 use App\Support\Auth\SendConfirmationMailOnSignUp;
 use App\Support\Auth\SocialProviderAvailability;
+use App\Support\Engagement\ClaimGuestEngagementFactsOnSignIn;
+use App\Support\Engagement\RecordAccountFactsOnSignUp;
+use App\Support\Engagement\SiteLevels;
+use App\Support\Engagement\SiteMedals;
 use App\Support\Feed\FeedAddress;
 use App\Support\Feed\SyncContentModeOnSignIn;
 use App\Support\Games\Play\ClaimGameAttemptsOnSignIn;
@@ -53,6 +60,11 @@ use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\Net\PublicIpClassifier;
 use App\Support\Import\PinnedImportHttpTransport;
 use App\Support\Observability\DomainLogger;
+use App\Support\Push\LinkPushSubscriptionsOnSignIn;
+use App\Support\Push\PushServiceHosts;
+use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\SyncScaleCountryOnSignIn;
+use App\Support\Rating\ViewerRatingScales;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\OpenAiStudioPostWriter;
 use App\Support\StudioAi\OpenAiStudioSampleReader;
@@ -75,6 +87,7 @@ use App\Support\VisualRegression\PestVisualScreenshotRunner;
 use App\Support\VisualRegression\VisualScreenshotRunner;
 use App\Support\Votes\CountWaitingVotesOnSignIn;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
@@ -95,6 +108,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(SendEmailVerificationNotification::class, SendConfirmationMailOnSignUp::class);
 
+        // The push services a subscription may point at, read from config/push.php wherever one is checked.
+        $this->app->bind(PushServiceHosts::class, fn (): PushServiceHosts => PushServiceHosts::fromConfig());
+
         // The package's own binding, with a list that cannot stop sign-ups.
         // Its cache stays off (config/disposable-email.php).
         $this->app->singleton('disposable_email.domains', fn () => (new DisposableDomainList)
@@ -109,6 +125,14 @@ class AppServiceProvider extends ServiceProvider
         // ThemeManager holds the settings manager, so it has to be scoped too —
         // a singleton would capture the first scope's instance for good.
         $this->app->scoped(ProjectSettingsManager::class);
+        // The site's levels read once a request, however many names by a nickname draw them.
+        $this->app->scoped(SiteLevels::class);
+        // How rare each medal is, read once a request however many medals a page draws.
+        $this->app->scoped(SiteMedals::class);
+        // The rating questions in use, read once a request however many cards draw them.
+        $this->app->scoped(RatingConfigurationManager::class);
+        // One per request: the visitor's country is looked up once, however many questions are drawn.
+        $this->app->scoped(ViewerRatingScales::class);
         $this->app->scoped(ThemeManager::class);
         // Whether Analytics reads its own rows of the visits, decided once a request.
         $this->app->scoped(AnalyticsRollupGate::class);
@@ -180,6 +204,8 @@ class AppServiceProvider extends ServiceProvider
         // Stamps every signed-in session with its account's session
         // generation; EnsureSessionGenerationIsCurrent ends older ones.
         Event::listen(Login::class, RememberSessionGenerationOnLogin::class);
+        // Where the account is, first: what the listeners below record for Engagement is dated in its zone.
+        Event::listen([Registered::class, Login::class], RecordMemberPlaceOnSignIn::class);
         Event::listen([Registered::class, Login::class], ClaimGameAttemptsOnSignIn::class);
         // The votes that waited for an account: counted once it may vote, taken over to wait for its confirmation
         // until then (docs/architecture/guest-votes.md).
@@ -188,8 +214,15 @@ class AppServiceProvider extends ServiceProvider
         // has just made its own (docs/architecture/traffic.md, "Accounts").
         Event::listen([Registered::class, Login::class], AttributeAccountOnSignIn::class);
         Event::listen(Verified::class, ConfirmAttributionOnVerified::class);
-        Event::listen([Registered::class, Login::class], RecordMemberPlaceOnSignIn::class);
+        // The account's own facts for Engagement, dated in the zone of the place recorded above.
+        Event::listen([Registered::class, Verified::class], RecordAccountFactsOnSignUp::class);
+        // What a guest's browser gathered for Engagement — games, duels — becomes the account's
+        // (docs/architecture/engagement.md, "Guests"), dated on the days of the place recorded above.
+        Event::listen([Registered::class, Login::class], ClaimGuestEngagementFactsOnSignIn::class);
         Event::listen([Registered::class, Login::class], SyncContentModeOnSignIn::class);
+        Event::listen([Registered::class, Login::class], SyncScaleCountryOnSignIn::class);
+        // A browser's push subscriptions follow who is signed in on it (docs/architecture/push.md).
+        Event::listen([Registered::class, Login::class, Logout::class], LinkPushSubscriptionsOnSignIn::class);
         // A moment of a play becomes its visit's mark, conversion and
         // postbacks, inside the game action's own transaction.
         Event::listen(GameMilestoneReached::class, RecordGameMilestoneOnVisit::class);
@@ -206,6 +239,17 @@ class AppServiceProvider extends ServiceProvider
                 : Limit::perMinute(120)->by('address:'.$request->ip());
         });
 
+        // What service workers say about pushes and where opening one leads (docs/architecture/push.md): signed, so
+        // only ever pushes that were sent; limited per address all the same, as nothing else tells the senders apart.
+        RateLimiter::for('push-receipt', fn (Request $request): Limit => Limit::perMinute(120)->by('address:'.$request->ip()));
+        // What a page's script says about this browser's subscription: subscribed, seen, turned off. A handful a day is
+        // a lot for one browser; a café's many share an address.
+        RateLimiter::for('push-subscription', fn (Request $request): Limit => Limit::perMinute(30)->by('address:'.$request->ip()));
+        // What became of an ask: a few per page at most, many pages behind one carrier's address.
+        RateLimiter::for('push-ask', fn (Request $request): Limit => Limit::perMinute(120)->by('address:'.$request->ip()));
+        // What the site's script says and asks about installing it: a few calls a visit (docs/architecture/push.md, "Installing the app").
+        RateLimiter::for('app-install', fn (Request $request): Limit => Limit::perMinute(30)->by('address:'.$request->ip()));
+
         // A component drawn on the feed, a post or a profile keeps that
         // page's guest check on every later request it makes.
         Livewire::addPersistentMiddleware([RequireSignInWhileGuestViewingIsOff::class, EnsureGamesAreEnabled::class]);
@@ -216,11 +260,15 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('moderate-content', [ModerationPolicy::class, 'moderateContent']);
         Gate::define('ban-user', [ModerationPolicy::class, 'banUser']);
         Gate::define('manage-project-settings', [ProjectSettingsPolicy::class, 'manage']);
+        Gate::define('translate-content', [TranslationPolicy::class, 'translate']);
+        Gate::define('keep-translation-notices', [TranslationPolicy::class, 'keepNotices']);
         Gate::define('view-media-diagnostics', [MediaDiagnosticsPolicy::class, 'view']);
         Gate::define('manage-personas', [PersonaPolicy::class, 'manage']);
         Gate::define('manage-studio-plans', [StudioPlanPolicy::class, 'manage']);
         Gate::define('manage-games', [GamePolicy::class, 'manage']);
+        Gate::define('manage-engagement', [EngagementPolicy::class, 'manage']);
         Gate::define('manage-traffic-sources', [TrafficSourcePolicy::class, 'manage']);
+        Gate::define('manage-push-notifications', [PushNotificationPolicy::class, 'manage']);
 
         View::composer(['layouts.app', 'layouts.guest'], function ($view): void {
             $themeManager = app(ThemeManager::class);

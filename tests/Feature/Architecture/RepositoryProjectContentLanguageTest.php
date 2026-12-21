@@ -1,6 +1,8 @@
 <?php
 
+use App\Enums\PushKind;
 use App\Support\Translations\ProjectContentSection;
+use App\Support\Translations\ProjectTranslationCatalog;
 use App\Support\Translations\RepositoryTranslation;
 use App\Support\Translations\RepositoryTranslations;
 
@@ -15,6 +17,11 @@ use App\Support\Translations\RepositoryTranslations;
  * repository and half-made in a project, and adding a language never means
  * translating presets. TranslationParityTest holds the application catalogs,
  * which only a release can translate, to every installed language instead.
+ *
+ * The pushes' standard texts are the one exception, on purpose
+ * (docs/architecture/push.md, "Texts"): a push reaches people in their own
+ * language before anyone has opened Translation Center, so they ship in
+ * every installed language — and are held to every one of them below.
  */
 function repositoryTranslations(): RepositoryTranslations
 {
@@ -65,4 +72,28 @@ it('takes a plain-string value as English alone', function () {
     config(['project_presets' => ['custom' => ['settings' => ['site_name' => 'CustomGuru']]], 'static-pages.defaults' => []]);
 
     expect(repositoryTranslations()->translated())->toBe([]);
+});
+
+it('ships the pushes\' standard texts in every installed language, each keeping the English text\'s placeholders', function () {
+    $locales = array_keys(config('locales.supported'));
+    $entries = repositoryTranslations()->pushMessages();
+
+    expect(collect($entries)->map(fn (RepositoryTranslation $entry): string => $entry->identity['kind'])->unique()->values()->all())
+        ->toBe(array_map(fn (PushKind $kind): string => $kind->value, PushKind::messages()));
+
+    foreach ($entries as $entry) {
+        $limit = ProjectTranslationCatalog::FIELDS['push_messages'][$entry->field][0];
+        preg_match_all('/\{[a-z_]+\}/', (string) $entry->reference(), $placeholders);
+
+        foreach ($locales as $locale) {
+            $text = $entry->value($locale);
+
+            expect($text)->not->toBeNull("{$entry->source} has no [{$locale}] text")
+                ->and(mb_strlen((string) $text))->toBeLessThanOrEqual($limit, "{$entry->source} [{$locale}] is longer than {$limit}");
+
+            preg_match_all('/\{[a-z_]+\}/', (string) $text, $found);
+
+            expect(collect($found[0])->sort()->values()->all())->toBe(collect($placeholders[0])->sort()->values()->all(), "{$entry->source} [{$locale}] changes the placeholders");
+        }
+    }
 });

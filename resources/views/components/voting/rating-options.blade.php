@@ -11,13 +11,37 @@
     'distribution' => [],
     'variant' => 'default',
     'testIdPrefix' => 'rating-option',
+    // The buttons an answer given in another scale reads as, by their words (RatingVotingStateLoader::reading()):
+    // the viewer's answer is none of these buttons, and is said so under them.
+    'reading' => [],
+    // The regional scale the viewer sees (ViewerRatingScales), or null for the question's own answers.
+    'scale' => null,
+    // Who an answer goes to: the question's own component (livewire:voting.rating-voting), or the post card's own
+    // state, which hands it to the list's one voting (livewire:voting.card-voting).
+    'wiring' => 'livewire',
 ])
 
 @php($voted = $selectedOptionId !== null)
 @php($isBinary = count($options) === 2)
+@php($answersOnWire = $wiring !== 'card' && ! $disabled)
+@php($answersOnCard = $wiring === 'card' && ! $disabled)
+@php($cardQuestion = \Illuminate\Support\Js::from((string) $group->key))
+
+@php($scaled = $group->relationLoaded('scales') && $group->currentScales()->isNotEmpty())
+{{-- The country named is the one whose scale is shown: a visitor whose country has none sees the question's own. --}}
+@php($sizesCountry = $scale !== null ? app(\App\Support\Rating\ViewerRatingScales::class)->country(auth()->user()) : null)
 
 <div class="flex flex-col gap-3" data-testid="{{ $testIdPrefix }}-list">
     <h3 {{ \App\Support\Locale\WrittenText::dir($group->translatedLabel()) }} class="text-base font-semibold text-rg-text">{{ $group->translatedLabel() }}</h3>
+
+    @if($scaled)
+        {{-- A question with regional scales says whose sizes it shows, and opens Sizes and units to change them. --}}
+        <p class="-mt-2 flex flex-wrap items-center gap-x-1.5 text-xs text-rg-muted" data-testid="{{ $testIdPrefix }}-sizes">
+            <span>{{ $sizesCountry === null ? __('ui.voting.sizes_unknown') : __('ui.voting.sizes_in', ['country' => \App\Support\Rating\ViewerRatingScales::countryName($sizesCountry)]) }}</span>
+            <span aria-hidden="true">&middot;</span>
+            <button type="button" class="rg-tap font-medium text-rg-accent hover:underline" x-on:click.stop="$dispatch('rg-sizes-and-units')">{{ __('ui.voting.sizes_change') }}</button>
+        </p>
+    @endif
 
     @if(! $voted)
         {{--
@@ -29,7 +53,7 @@
         --}}
         <div class="{{ $variant === 'compact' ? 'flex gap-1 sm:gap-1.5' : 'flex gap-2' }}">
             @foreach($options as $option)
-                @php($sizeClass = $variant === 'compact' ? 'h-8! min-w-0 flex-1 px-0! text-xs! sm:px-1! sm:text-sm!' : 'min-h-[40px]! min-w-0 flex-1 text-sm!')
+                @php($sizeClass = $variant === 'compact' ? 'rg-tap rg-tap-row h-8! min-w-0 flex-1 px-0! text-xs! sm:px-1! sm:text-sm!' : 'min-h-[40px]! min-w-0 flex-1 text-sm!')
                 <x-ui.button
                     variant="secondary"
                     size="sm"
@@ -38,10 +62,13 @@
                     aria-pressed="false"
                     data-state="idle"
                     data-testid="{{ $testIdPrefix }}-{{ $option->id }}"
-                    :wire:click="$disabled ? false : 'vote('.$option->id.')'"
-                    :wire:target="$disabled ? false : 'vote'"
-                    :wire:loading.attr="$disabled ? false : 'disabled'"
-                    :wire:loading.class="$disabled ? false : 'opacity-60 cursor-not-allowed'"
+                    :wire:click="$answersOnWire ? 'vote('.$option->id.')' : false"
+                    :wire:target="$answersOnWire ? 'vote' : false"
+                    :wire:loading.attr="$answersOnWire ? 'disabled' : false"
+                    :wire:loading.class="$answersOnWire ? 'opacity-60 cursor-not-allowed' : false"
+                    :x-on:click="$answersOnCard ? 'answerQuestion('.$cardQuestion.', '.$option->id.')' : false"
+                    :x-bind:disabled="$answersOnCard ? 'answerPending['.$cardQuestion.'] === true' : false"
+                    :x-bind:class="$answersOnCard ? 'answerPending['.$cardQuestion.'] === true ? \'opacity-60 cursor-not-allowed\' : \'\'' : false"
                     :title="$option->translatedLabel()"
                 >
                     <span {{ \App\Support\Locale\WrittenText::dir($option->translatedLabel()) }} class="truncate">{{ $option->translatedLabel() }}</span>
@@ -117,6 +144,18 @@
                 </div>
             @endforeach
         </div>
+    @endif
+
+    @if($voted && $reading !== [])
+        <p class="text-xs text-rg-muted" data-testid="{{ $testIdPrefix }}-reading">
+            @if(count($reading) === 1)
+                {{ __('ui.voting.answer_reads_one', ['option' => $reading[0]]) }}
+            @elseif(count($reading) === 2)
+                {{ __('ui.voting.answer_reads_two', ['first' => $reading[0], 'second' => $reading[1]]) }}
+            @else
+                {{ __('ui.voting.answer_reads_range', ['first' => $reading[0], 'last' => $reading[count($reading) - 1]]) }}
+            @endif
+        </p>
     @endif
 
     @if($voted && $waiting)

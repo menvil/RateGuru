@@ -15,6 +15,7 @@ final class UserPublicPostsQuery implements StablePaginationBoundary
             ->published()
             ->where('user_id', $user->id)
             ->with(['user.avatarAsset.variants', 'imageAsset.variants', 'tags', 'category'])
+            ->withAuthorLevels()
             ->latest('published_at')
             ->orderByDesc('id')
             ->paginate($perPage);

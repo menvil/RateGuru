@@ -11,6 +11,7 @@ use App\Queries\Posts\PublishedPostDetailsQuery;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -132,7 +133,7 @@ final class PostDrawer extends Component
         // The layout draws this panel on every page, the static ones too, which
         // the guest-viewing gate does not cover: with guest viewing off, it shows
         // a guest no post, whatever was selected into it.
-        $mayRead = auth()->check() || app(ProjectSettingsManager::class)->featureEnabled('allow_guest_viewing');
+        $mayRead = Gate::allows('read', Post::class);
 
         if ($this->postId !== null && $mayRead) {
             $post = $publishedPostDetails->find($this->postId);
@@ -140,7 +141,8 @@ final class PostDrawer extends Component
 
         return view('livewire.feed.post-drawer', [
             'post' => $post,
-            'activeRatingGroups' => $configuration->activeGroups(),
+            // An empty panel draws no questions.
+            'activeRatingGroups' => $post === null ? collect() : $configuration->activeGroups(),
             'canDeletePost' => $post ? (auth()->user()?->can('deleteFromFeed', $post) ?? false) : false,
             'canReportPost' => $post ? (auth()->user()?->can('report', $post) ?? false) : false,
             'canModeratePost' => $post ? (auth()->user()?->can('hide', $post) ?? false) : false,

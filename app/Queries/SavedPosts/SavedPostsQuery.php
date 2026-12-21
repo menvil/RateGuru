@@ -18,6 +18,7 @@ final class SavedPostsQuery implements StablePaginationBoundary
             ->where('posts.status', PostStatus::Published)
             ->whereNull('posts.deleted_at')
             ->with(['user.avatarAsset.variants', 'imageAsset.variants', 'tags', 'category'])
+            ->withAuthorLevels()
             ->select('posts.*', 'post_saves.created_at as saved_at')
             ->orderBy('post_saves.created_at', 'desc')
             ->orderByDesc('posts.id')

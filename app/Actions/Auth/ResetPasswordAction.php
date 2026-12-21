@@ -2,10 +2,13 @@
 
 namespace App\Actions\Auth;
 
+use App\Actions\Engagement\ForgetAccountEngagementAction;
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\User;
 use App\Models\WaitingVote;
 use App\Support\Auth\SessionGeneration;
+use App\Support\Engagement\SiteFacts;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Contracts\Hashing\Hasher;
@@ -87,6 +90,11 @@ final class ResetPasswordAction
                         $this->revokeUnprovenIdentities->execute($locked, Str::lower(trim((string) $locked->email)));
                         // Nor are the votes its creator left waiting: the confirmation that follows would count them.
                         WaitingVote::query()->where('user_id', $locked->id)->delete();
+                        // Nor what its creator gathered for Engagement — facts, XP, medals — nor the time zone their browser named.
+                        app(ForgetAccountEngagementAction::class)->handle((int) $locked->id);
+                        $locked->forceFill(['timezone' => null])->save();
+                        // The account is the owner's from now on, signed up as far as Engagement counts.
+                        app(SiteFacts::class)->accountTakenBack($locked, CarbonImmutable::now());
                     }
 
                     $locked->forceFill([

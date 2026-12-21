@@ -17,8 +17,8 @@
     };
 
     $toggleHint = match (true) {
-        $option['active'] && ! $group->canSpareActiveOption($active) => 'Blocked · minimum is '.$group->min_options,
-        ! $option['active'] && ! $group->hasRoomForActiveOption($active) => 'Blocked · maximum is '.$group->max_options,
+        $option['active'] && ! $group->canSpareActiveOption($active) => 'Blocked · a group needs '.\App\Models\RatingGroup::FEWEST_OPTIONS,
+        ! $option['active'] && ! $group->hasRoomForActiveOption($active) => 'Blocked · a group takes '.\App\Models\RatingGroup::MOST_OPTIONS,
         default => null,
     };
 @endphp
@@ -54,6 +54,7 @@
             Edit<span class="rg-admin-sr-only"> {{ $option['label'] }}</span>
         </x-admin.ui.button>
 
+        @unless ($scaled)
         <x-admin.ui.row-menu :id="$id.'-actions'" :label="'More actions for '.$option['label']">
             @if ($archived)
                 <x-admin.ui.menu-item icon="archive-restore" hint="Returns as inactive" wire:click="unarchiveOption({{ $option['id'] }})">Unarchive</x-admin.ui.menu-item>
@@ -74,5 +75,6 @@
                 <x-admin.ui.menu-item icon="trash-2" tone="danger" hint="Never voted on" wire:click="askToDeleteOption({{ $option['id'] }})">Delete unused option</x-admin.ui.menu-item>
             @endif
         </x-admin.ui.row-menu>
+        @endunless
     </div>
 </div>

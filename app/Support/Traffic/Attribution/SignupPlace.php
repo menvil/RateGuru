@@ -3,6 +3,7 @@
 namespace App\Support\Traffic\Attribution;
 
 use App\Enums\AccountSignupPlace;
+use App\Support\Locale\LanguagePrefix;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Throwable;
@@ -23,7 +24,8 @@ final class SignupPlace
         }
 
         try {
-            $name = Route::getRoutes()->match(Request::create((string) parse_url($path, PHP_URL_PATH)))->getName();
+            // A page of a language edition (`/de/games/…`) is its plain page's at a prefix.
+            $name = Route::getRoutes()->match(Request::create(app(LanguagePrefix::class)->plainPath((string) parse_url($path, PHP_URL_PATH))))->getName();
         } catch (Throwable) {
             return AccountSignupPlace::Other;
         }

@@ -86,6 +86,7 @@
                 :min="0"
                 :max="\App\Filament\Resources\RatingGroups\Pages\EditRatingGroup::MAX_SORT_ORDER"
                 :error="$errors->first('draftOptionSort') ?: null"
+                :disabled="$scaled"
                 wire:model="draftOptionSort"
             />
             <x-admin.ui.switch
@@ -94,12 +95,14 @@
                 :checked="$draftOptionActive"
                 on="Shown to voters"
                 off="Hidden from voters"
-                :disabled="$lock !== null"
+                :disabled="$lock !== null || $scaled"
                 wire:model="draftOptionActive"
             />
         </div>
 
-        @if ($lock !== null)
+        @if ($scaled)
+            <x-admin.ui.inline-notice tone="info">Regional scales lie over the question’s options: its place and whether voters see it stay as they are while the question has one.</x-admin.ui.inline-notice>
+        @elseif ($lock !== null)
             <x-admin.ui.inline-notice tone="info">{{ $lock }}</x-admin.ui.inline-notice>
         @endif
 
