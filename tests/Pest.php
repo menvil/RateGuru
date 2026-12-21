@@ -9457,24 +9457,46 @@ function visitAdminEditor(string $url, int $width = 1440, int $height = 900): mi
  * The button of a day in a date range field's calendar (x-admin.ui.date-range-field)
  * under the given selector, the calendar moved a month at a time until the
  * day is shown — as a phone's single month, or a day months away, needs.
+ *
+ * The calendar fits its months to its room a frame after it opens or changes
+ * size, so a day within the months shown may not be drawn yet: it is waited
+ * for, never paged past. A month is paged by a script, and only by a step
+ * button shown and enabled: the browser plugin's click waits with no end on
+ * a disabled one — the next month past the last a range may reach — which is
+ * how this hung the CI Browser suite. A day there is no paging to fails the
+ * wait below, which says what the calendar shows.
  */
 function dateRangeDayButton(mixed $page, string $calendar, CarbonImmutable $day): string
 {
     $stamp = $day->startOfDay()->getTimestamp() * 1000;
     $button = "{$calendar} [data-day=\"{$stamp}\"]";
+    $drawn = "document.querySelector('{$button}') !== null";
+    $days = "[...document.querySelectorAll('{$calendar} [data-day]')].map((day) => Number(day.dataset.day))";
 
     foreach (range(1, 24) as $step) {
-        if ($page->script("document.querySelector('{$button}') !== null")) {
+        waitForScript($page, "document.querySelectorAll('{$calendar} [data-day]').length > 0");
+
+        if ($page->script($drawn)) {
             return $button;
         }
 
-        $earlier = $page->script("Math.min(...[...document.querySelectorAll('{$calendar} [data-day]')].map((day) => Number(day.dataset.day))) > {$stamp}");
-        // Traced: the month paging is a suspect in a calendar test that has hung the CI Browser suite now and then.
+        $earlier = $page->script("Math.min(...{$days}) > {$stamp}");
+
+        if (! $earlier && ! $page->script("Math.max(...{$days}) < {$stamp}")) {
+            break;
+        }
+
+        $label = $earlier ? 'Previous month' : 'Next month';
         traceBrowserTest('date range: '.($earlier ? 'previous' : 'next').' month, looking for '.$day->toDateString());
-        $page->click("{$calendar} [aria-label=\"".($earlier ? 'Previous month' : 'Next month').'"]:visible');
+
+        $paged = $page->script("(() => { const step = [...document.querySelectorAll('{$calendar} [aria-label=\"{$label}\"]')].find((button) => button.getClientRects().length > 0 && ! button.disabled); step?.click(); return step !== undefined })()");
+
+        if ($paged !== true) {
+            break;
+        }
     }
 
-    waitForScript($page, "document.querySelector('{$button}') !== null");
+    waitForScript($page, $drawn);
 
     return $button;
 }

@@ -197,8 +197,9 @@ it('changes the period, the device and the source, with the chip and a source ro
 });
 
 it('picks a custom range in the period picker’s own calendar with two clicks, no longer than Analytics reads at a time', function () {
-    // This test has hung the CI Browser suite now and then, a step waiting on the browser with no timeout of its
-    // own; it never hangs locally. Each step is traced, so the watchdog's last trace line names the one it hung in.
+    // This test hung the CI Browser suite now and then: dateRangeDayButton() paged past a day not drawn yet, to a
+    // month the range can't reach, and clicking that disabled step waited with no end. Each step is still traced,
+    // so the watchdog's last trace line would name any step that hangs.
     $today = CarbonImmutable::now('UTC')->startOfDay();
     $page = visitAnalytics('/admin/analytics');
     $panel = '#rg-admin-analytics-period-panel';
