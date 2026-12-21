@@ -526,10 +526,11 @@ it('tells Check a link the pages a paid click lands on, as it records them', fun
         // Nor is an address of a post never written: its page is not found before anything is recorded.
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/'.(Post::withTrashed()->max('id') + 1000)))->toBeFalse();
 
-    // A spelling the live route takes is one a click lands on: leading zeros find the post as its own id does.
+    // A post is at its own id alone: with leading zeros its address is not found, as the live route answers it.
     $live = Post::factory()->published()->create();
 
-    expect(CaptureTrafficArrival::takesPaidClickAt('/posts/00'.$live->id))->toBeTrue()
+    expect(CaptureTrafficArrival::takesPaidClickAt('/posts/'.$live->id))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/00'.$live->id))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/000'))->toBeFalse();
 });
 

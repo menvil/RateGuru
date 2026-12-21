@@ -94,14 +94,13 @@ final class CaptureTrafficArrival
         }
 
         // A post its author deleted answers Gone and records nothing (notice()); an address no post has is not
-        // found before anything is recorded. So the post must be there, and not deleted. The address's post is
-        // checked as an id first: one no post can have — not a number, or past a key's range — is never handed to
-        // the database, which would refuse it outright. Leading zeros are a spelling the live route takes ("007"
-        // finds post 7), so they are allowed; the range is counted on the digits after them.
+        // found before anything is recorded. So the post must be there, and not deleted. An address no post can
+        // have — not a number, a leading zero, past a key's range — matches no route (Post::ROUTE_KEY_PATTERN),
+        // so it is never handed to the database, which would refuse it outright.
         if ($route->getName() === 'posts.show') {
             $post = $route->parameter('post');
 
-            if (! is_string($post) || preg_match('/^0*[1-9][0-9]{0,17}$/', $post) !== 1 || ! Post::query()->whereKey($post)->exists()) {
+            if (! is_string($post) || ! Post::query()->whereKey($post)->exists()) {
                 return false;
             }
         }
