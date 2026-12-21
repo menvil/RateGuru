@@ -103,3 +103,15 @@ it('finds the posts whose stored totals are not their votes counted', function (
     expect(app(RatingVoteCountsQuery::class)->differingPosts($posts))->toBe([$changed->id, $missing->id, $unbacked->id])
         ->and(app(RatingVoteCountsQuery::class)->differingPosts([]))->toBe([]);
 });
+
+it('sums a set of options\' answers from the totals over every post, an archived option\'s with them', function () {
+    $group = RatingGroup::factory()->create();
+    $kept = RatingOption::factory()->for($group, 'group')->create();
+    $archived = RatingOption::factory()->for($group, 'group')->create(['is_active' => false, 'archived_at' => now()]);
+    $other = RatingOption::factory()->for($group, 'group')->create();
+    $totals = [$kept->id => 3, $archived->id => 2, $other->id => 7];
+
+    expect(RatingVoteCountsQuery::votesOf($totals, [$kept, $archived]))->toBe(5)
+        ->and(RatingVoteCountsQuery::votesOf($totals, []))->toBe(0)
+        ->and(RatingVoteCountsQuery::votesOf([], [$kept]))->toBe(0);
+});

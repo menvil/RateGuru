@@ -60,6 +60,20 @@ final class RatingVoteCountsQuery implements RawSqlPersistenceBoundary
     }
 
     /**
+     * The answers given to these options, from a question's totals over every post (overEveryPost): pass every
+     * option of a set, archived ones too, since their votes still count.
+     *
+     * @param  array<int, int>  $totals  option id => answers
+     * @param  iterable<RatingOption>  $options
+     */
+    public static function votesOf(array $totals, iterable $options): int
+    {
+        $ids = collect($options)->map(fn (RatingOption $option): int => (int) $option->getKey())->all();
+
+        return array_sum(array_intersect_key($totals, array_flip($ids)));
+    }
+
+    /**
      * The answers of these posts counted from their votes, by question and option (COLUMNS): what
      * RefreshPostRatingTotalsAction inserts into post_rating_totals, and what they are checked against. Every
      * question's when none are named.
