@@ -12,8 +12,10 @@ use Symfony\Component\HttpFoundation\Response;
  * (301), so search engines keep one copy of it (docs/architecture/seo.md,
  * "One address per page"): through the front script (`/index.php`,
  * `/index.php/about`) and with a slash at its end (`/about/`). The query
- * stays as it was. Only a GET or HEAD is sent on: a form's POST is answered
- * where it was sent.
+ * stays exactly as it was sent — a signed link's signature reads it so — and
+ * the address sent to is the path alone, on the host the page was asked on,
+ * so no host a request names is kept by a browser for good. Only a GET or
+ * HEAD is sent on: a form's POST is answered where it was sent.
  */
 final class RedirectToCleanAddress
 {
@@ -47,10 +49,10 @@ final class RedirectToCleanAddress
         // The path the site is installed at stays; only the script's name and the slashes at the end go.
         $root ??= $base;
         $clean = $trailingSlash ? rtrim($path, '/') : $path;
-        $query = $request->getQueryString();
+        $query = (string) $request->server->get('QUERY_STRING', '');
 
         return new RedirectResponse(
-            $request->getSchemeAndHttpHost().$root.($clean === '' ? '/' : $clean).($query !== null ? '?'.$query : ''),
+            $root.($clean === '' ? '/' : $clean).($query !== '' ? '?'.$query : ''),
             Response::HTTP_MOVED_PERMANENTLY,
         );
     }

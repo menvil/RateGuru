@@ -517,7 +517,8 @@ final readonly class GamePlayView
                     ? new ResponsiveImage($pictures[$index.':'.$option->position]['src'], null, null, $pictures[$index.':'.$option->position]['width'], $pictures[$index.':'.$option->position]['height'])
                     : self::image($assets->get((int) $option->assetId), self::PAIR_SIZES),
             ], $round->options),
-            'preload' => $next === null ? [] : array_values(array_filter(array_map(fn ($option): ?string => self::image($assets->get((int) $option->assetId), self::PAIR_SIZES)?->src, $next->options))),
+            // Fetched ahead, not drawn: the next pair labels no page until it is shown (AdultContent).
+            'preload' => $next === null ? [] : array_values(array_filter(array_map(fn ($option): ?string => self::sized($assets->get((int) $option->assetId), self::PAIR_SIZES)?->src, $next->options))),
             'progress' => $progress,
             'reveal' => $reveal === null || $round === null ? null : self::reveal($round, $reveal, $locale),
         ];
@@ -737,11 +738,21 @@ final readonly class GamePlayView
      */
     public static function image(?MediaAsset $asset, string $sizes): ?ResponsiveImage
     {
+        $image = self::sized($asset, $sizes);
+
+        if ($image !== null) {
+            AdultContent::drawn(request(), $asset);
+        }
+
+        return $image;
+    }
+
+    /** The picture at the sizes it is drawn at, without labelling the page: one fetched ahead, before it is drawn. */
+    private static function sized(?MediaAsset $asset, string $sizes): ?ResponsiveImage
+    {
         if ($asset === null || $asset->trashed()) {
             return null;
         }
-
-        AdultContent::drawn(request(), $asset);
 
         $image = app(PostImagePresenter::class)->responsiveAsset($asset, PostImageContext::Feed);
 

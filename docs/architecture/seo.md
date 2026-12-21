@@ -117,8 +117,9 @@ sign-in pages drawn in the guest layout too:
   number stays, so each page of the feed or of a profile's posts is a page of
   its own; every choice of the visitor's — search, tags, sort — goes, so those
   all point at the page itself. The number is the page shown: a list asked for
-  a page past its last shows the last (`ShowsAPageThatExists`) and names that
-  one, so `/?page=99` is never a copy of it in search results. At a language edition's address (`/de/…`) it
+  a page past its last shows the last (`ShowsAPageThatExists`), names that
+  one and is left out of the index, so `/?page=99` is never a copy of it in
+  search results. At a language edition's address (`/de/…`) it
   is the edition's own while the edition is in search, and the plain address
   while it is not; a post names its own language's edition, a game its
   plain address (`docs/architecture/language-editions.md`, "Search").
@@ -162,12 +163,16 @@ or none, does not:
 - **In its head:** `<meta name="rating" content="RTA-5042-1996-1400-1577-RTA">`.
   Google reads it as `adult` and keeps the page out of SafeSearch; parental
   and network filters read the RTA label to block it.
-- **In its headers:** `Rating: RTA-5042-1996-1400-1577-RTA` (`SendContentRating`),
-  for the filters that read no page.
+- **In its headers:** `Rating: RTA-5042-1996-1400-1577-RTA`, for the filters
+  that read no page.
 
-Only what the page draws decides, as it is drawn and before the layout's head
-is: a post card (the feed, a profile, Saved posts), a post's own page, and a
-game's pictures (`GamePlayView`). So the home page in its NSFW default is
+`SendContentRating` adds both.
+
+Only what the page draws decides: a post card (the feed, a profile, Saved
+posts), a post's own page, and the game's pair on screen (`GamePlayView`; the
+next pair, fetched ahead, does not count until it is shown). Both labels are
+added once the page is drawn whole, so a picture drawn after the page's head
+counts too. So the home page in its NSFW default is
 labelled, the SFW feed and `?mode=sfw` are not, and the static pages never are.
 A label on the whole site would keep its safe pages out of SafeSearch too.
 
@@ -192,8 +197,9 @@ home page's address and is left out:
 ## One address per page
 
 A page asked for at a second address is sent to its one address for good
-(301), its query kept (`RedirectToCleanAddress`), before anything else reads
-the request:
+(301) by its path, on the host it was asked on, its query exactly as it was
+sent — a signed link's signature reads it so (`RedirectToCleanAddress`) —
+before anything else reads the request:
 
 - through the front script: `/index.php`, `/index.php/about`;
 - with a slash at its end: `/about/`, `/posts/7/`.

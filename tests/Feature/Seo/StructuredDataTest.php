@@ -12,14 +12,6 @@ use App\Models\User;
  * is a ProfilePage about its member, and one below the bar says nothing.
  */
 
-/** @return list<array<string, mixed>> */
-function structuredDataOf(string $html): array
-{
-    preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $scripts);
-
-    return array_map(fn (string $json): array => json_decode($json, true, flags: JSON_THROW_ON_ERROR), $scripts[1]);
-}
-
 it('says what a post is: who posted it, when, with what picture, and how it was received', function () {
     $author = User::factory()->create(['username' => 'mia', 'display_name' => 'Mia R']);
     $post = Post::factory()->published()->for($author)->create([
@@ -41,6 +33,14 @@ it('says what a post is: who posted it, when, with what picture, and how it was 
             ['@type' => 'InteractionCounter', 'interactionType' => 'https://schema.org/LikeAction', 'userInteractionCount' => 12],
             ['@type' => 'InteractionCounter', 'interactionType' => 'https://schema.org/CommentAction', 'userInteractionCount' => 3],
         ]);
+});
+
+it('names a deleted author as the post\'s page does: no handle, no profile', function () {
+    $post = Post::factory()->published()->for(User::factory()->tombstoned())->create();
+
+    [$data] = structuredDataOf($this->get(route('posts.show', $post))->assertOk()->getContent());
+
+    expect($data['author'])->toBe(['@type' => 'Person', 'name' => __('ui.user.deleted')]);
 });
 
 it('calls a post family friendly only when it is known to be safe', function (ContentRating $rating, bool $friendly) {

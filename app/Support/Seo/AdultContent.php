@@ -13,12 +13,12 @@ use Illuminate\Http\Request;
  * picture rated NSFW, or not rated yet, since a doubtful case is NSFW. Such a
  * page carries the RTA label — in a `rating` meta tag, which search engines
  * read to keep it out of SafeSearch and parental filters read to block it,
- * and in a `Rating` header (SendContentRating) for the filters that read no
- * page. A page that shows only safe pictures, or none — the SFW feed, the
- * static pages — carries neither.
+ * and in a `Rating` header for the filters that read no page — both added by
+ * SendContentRating once the page is drawn whole. A page that shows only safe
+ * pictures, or none — the SFW feed, the static pages — carries neither.
  *
  * Only what the page draws decides: the post card, a post's page and a
- * game's pictures mark it as they are drawn, before the layout's head is.
+ * game's pictures mark it as they are drawn, wherever on the page that is.
  */
 final class AdultContent
 {
@@ -40,5 +40,11 @@ final class AdultContent
     public static function shown(Request $request): bool
     {
         return $request->attributes->get(self::ATTRIBUTE) === true;
+    }
+
+    /** The label in a page's head. */
+    public static function metaTag(): string
+    {
+        return '<meta name="rating" content="'.self::LABEL.'">';
     }
 }

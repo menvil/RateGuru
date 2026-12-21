@@ -5,7 +5,6 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\Tag;
 use App\Models\User;
-use App\Support\Seo\AdultContent;
 use App\Support\Settings\ProjectSettingsManager;
 
 /**
@@ -64,9 +63,7 @@ it('says what the site is on its home page alone', function () {
     config()->set('feed.default_per_page', 1);
     Post::factory()->published()->count(2)->create();
     $html = $this->get('/')->getContent();
-
-    preg_match('#<script type="application/ld\+json">(.+?)</script>#s', $html, $match);
-    $data = json_decode($match[1] ?? '[]', true);
+    $data = structuredDataOf($html)[0] ?? [];
 
     expect(array_column($data, '@type'))->toBe(['WebSite', 'Organization'])
         ->and($data[0]['url'])->toBe(url('/'))
@@ -82,7 +79,7 @@ it('keeps a post to its own canonical and card, and marks it adult unless it is 
     expect(canonicalsOf($html))->toBe([canonical_post_url($post)])
         ->and(substr_count($html, 'property="og:type"'))->toBe(1)
         ->and($html)->toContain('<meta property="og:url" content="'.canonical_post_url($post).'">')
-        ->and(str_contains($html, '<meta name="rating" content="'.AdultContent::LABEL.'">'))->toBe($adult);
+        ->and(adultLabelled($html))->toBe($adult);
 })->with([
     'not rated yet' => [ContentRating::Unknown, true],
     'nudity' => [ContentRating::Nsfw, true],

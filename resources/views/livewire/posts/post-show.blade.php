@@ -6,7 +6,7 @@
 @push('meta')
     <link rel="canonical" href="{{ canonical_post_url($post) }}">
     {{-- Search engines keep a post out of SafeSearch unless it is known to be safe: nudity, or not rated yet. The
-         layout labels the page (AdultContent), as it does any page showing such a picture. --}}
+         page is labelled (AdultContent), as any page showing such a picture is. --}}
     @php \App\Support\Seo\AdultContent::drawn(request(), $post); @endphp
     <script type="application/ld+json">{!! \App\Support\Seo\PostStructuredData::json($post, $ogTitle, $ogImage->url) !!}</script>
     <meta property="og:type" content="article">

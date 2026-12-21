@@ -36,11 +36,6 @@
 
         @stack('meta')
 
-        {{-- A page that showed a picture not known to be safe for work: kept out of SafeSearch and parental filters (AdultContent). --}}
-        @if (\App\Support\Seo\AdultContent::shown(request()))
-            <meta name="rating" content="{{ \App\Support\Seo\AdultContent::LABEL }}">
-        @endif
-
         <script>{!! file_get_contents(resource_path('js/theme-bootstrap.js')) !!}</script>
 
         {{-- The site's bundle, Livewire and Alpine in it; Livewire starts once the scripts below have run. --}}

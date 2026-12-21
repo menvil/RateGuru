@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Support\Games\Play\GamePlayView;
 use App\Support\Seo\AdultContent;
+use Illuminate\Support\Facades\Route;
 
 /*
  * The adult label (docs/architecture/seo.md, "Adult content"): a page that
@@ -16,11 +17,6 @@ use App\Support\Seo\AdultContent;
  * feed, the static pages.
  */
 
-function adultLabelled(string $html): bool
-{
-    return str_contains($html, '<meta name="rating" content="'.AdultContent::LABEL.'">');
-}
-
 it('labels a feed that shows a picture not known to be safe, in its head and its headers', function (ContentRating $rating) {
     Post::factory()->published()->create(['content_rating' => $rating]);
 
@@ -28,6 +24,7 @@ it('labels a feed that shows a picture not known to be safe, in its head and its
 
     expect(adultLabelled($response->getContent()))->toBeTrue()
         ->and(substr_count($response->getContent(), 'name="rating"'))->toBe(1)
+        ->and(strpos($response->getContent(), AdultContent::metaTag()))->toBeLessThan(strpos($response->getContent(), '</head>'))
         ->and($response->headers->get(AdultContent::HEADER))->toBe(AdultContent::LABEL);
 })->with([
     'nudity' => [ContentRating::Nsfw],
@@ -73,4 +70,27 @@ it('labels the page that draws a game picture not known to be safe, and not one 
     GamePlayView::image(MediaAsset::factory()->create(['content_rating' => ContentRating::Nsfw]), '100vw');
 
     expect(AdultContent::shown(request()))->toBeTrue();
+});
+
+it('labels a page by what it drew wherever on the page, in its head, and leaves what is no page alone', function () {
+    Route::get('/drawn-late', function () {
+        $html = '<html><head><title>t</title></head><body>'.e('…').'</body></html>';
+        AdultContent::drawn(request(), Post::factory()->create(['content_rating' => ContentRating::Nsfw]));
+
+        return response($html);
+    })->middleware('web');
+    Route::get('/drawn-json', function () {
+        AdultContent::drawn(request(), Post::factory()->create(['content_rating' => ContentRating::Nsfw]));
+
+        return response()->json(['ok' => true]);
+    });
+
+    $page = $this->get('/drawn-late');
+    $json = $this->get('/drawn-json');
+
+    expect(adultLabelled($page->getContent()))->toBeTrue()
+        ->and(strpos($page->getContent(), AdultContent::metaTag()))->toBeLessThan(strpos($page->getContent(), '</head>'))
+        ->and($page->headers->get(AdultContent::HEADER))->toBe(AdultContent::LABEL)
+        ->and($json->getContent())->toBe('{"ok":true}')
+        ->and($json->headers->get(AdultContent::HEADER))->toBe(AdultContent::LABEL);
 });

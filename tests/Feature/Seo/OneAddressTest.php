@@ -23,24 +23,22 @@ function askedAs(string $uri): TestResponse
 }
 
 it('sends a page asked for with a slash at its end to its address for good, its query kept', function (string $asked, string $address) {
-    $expected = rtrim((string) config('app.url'), '/').$address;
     $response = askedAs($asked);
 
     expect($response->getStatusCode())->toBe(301)
-        ->and($response->headers->get('Location'))->toBe($expected);
+        ->and($response->headers->get('Location'))->toBe($address);
 })->with([
     'a static page' => ['/about/', '/about'],
     'several slashes' => ['/about///', '/about'],
-    'with its query' => ['/about/?ref=menu', '/about?ref=menu'],
+    'with its query, exactly as sent' => ['/about/?ref=menu&b=2&a=1', '/about?ref=menu&b=2&a=1'],
     'a post' => ['/posts/7/', '/posts/7'],
 ]);
 
 it('sends a page asked for through the front script to its address for good', function (string $asked, string $address) {
-    $expected = rtrim((string) config('app.url'), '/').$address;
     $response = askedAs($asked);
 
     expect($response->getStatusCode())->toBe(301)
-        ->and($response->headers->get('Location'))->toBe($expected);
+        ->and($response->headers->get('Location'))->toBe($address);
 })->with([
     'the home page' => ['/index.php', '/'],
     'the home page with its query' => ['/index.php?page=2', '/?page=2'],

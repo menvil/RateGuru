@@ -3,7 +3,9 @@
 namespace App\Support\Seo;
 
 use App\Models\User;
+use App\Support\Locale\LanguagePrefix;
 use App\Support\Profile\ProfileStatsData;
+use App\Support\Urls\SiteUrl;
 
 /**
  * A member's profile for search engines, as schema.org JSON-LD
@@ -17,7 +19,9 @@ final class ProfileStructuredData
 {
     public static function json(User $user, string $displayName, ProfileStatsData $stats): string
     {
-        $url = route('profile.show', $user->username);
+        // The profile's own address, as its canonical names it: at a language edition only while that edition is in search.
+        $edition = app(LanguagePrefix::class)->current();
+        $url = SiteUrl::route('profile.show', $user->username, $edition !== null && app(SearchableEditions::class)->passes($edition) ? $edition : null);
         $bio = trim((string) $user->bio);
         $avatar = $user->resolved_avatar_url;
 
