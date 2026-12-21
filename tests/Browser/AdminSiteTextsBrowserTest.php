@@ -386,7 +386,11 @@ it('opens a translator\'s notices from the top bar above the whole screen, and h
         ->and($page->script("(() => { const drawer = document.querySelector('#rg-admin-translation-notices'); const box = drawer.getBoundingClientRect(); return drawer.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)) })()"))->toBeTrue()
         ->and($page->script("document.querySelector('#rg-admin-translation-notices').textContent"))->toContain('was not accepted.')->toContain('One word is enough.');
 
-    $page->keys('#rg-admin-translation-notices', 'Escape');
+    // Focus is in the drawer, as its trap takes it a moment after it is drawn; the Escape is pressed there, where a
+    // keyboard user's is. Pressed on the drawer before then, it forced focus into it ahead of the trap, which then
+    // had nothing to hand back.
+    waitForScript($page, "document.activeElement?.closest('#rg-admin-translation-notices') !== null", true);
+    $page->keys(':focus', 'Escape');
     waitForScript($page, "document.querySelector('#rg-admin-translation-notices') === null && document.activeElement?.classList.contains('rg-admin-translation-notices__bell')", true);
 
     expect($page->script("document.querySelector('.rg-admin-translation-notices__bell').getAttribute('aria-label')"))->toBe('Translation notices');
