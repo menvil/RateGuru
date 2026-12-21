@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Support\Translations\SiteText;
 use App\Support\Translations\SiteTextCatalog;
 use App\Support\Translations\TranslationCatalogInspector;
+use Illuminate\Support\Str;
 
 /*
  * Translation Center's site texts in a real browser: the Admin v2 layout at
@@ -801,6 +802,65 @@ it('leaves the page on screen when a line\'s check is taken back after another p
         ->and($page->script("document.querySelector('[data-key=\"ui.nav.hot\"]')"))->toBeNull()
         ->and($page->script("document.activeElement?.closest('[data-key]') ?? null"))->toBeNull()
         ->and(SiteTextReview::query()->where('locale', 'bg')->where('key', 'ui.nav.hot')->exists())->toBeFalse();
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('hands focus to the page left on screen when a check that comes back after another page takes that page away', function () {
+    // 25 lines still to check, 26 checked and the rest checked on an older English: Reviewed is two pages,
+    // the second holding one line, and Not reviewed is one page short of that.
+    $reviewer = User::factory()->admin()->create();
+    $present = array_values(array_filter(app(SiteTextCatalog::class)->texts('bg'), fn (SiteText $text): bool => ! $text->isMissing()));
+    $now = now();
+    $rows = array_map(fn (SiteText $text, int $index): array => [
+        'locale' => 'bg', 'key' => $text->key, 'english' => $index < SiteTextsPage::PER_PAGE + 1 ? $text->english : 'An older English', 'translation' => (string) $text->translation,
+        'reviewed_by' => $reviewer->id, 'reviewed_at' => $now, 'check_id' => (string) Str::uuid(), 'created_at' => $now, 'updated_at' => $now,
+    ], array_slice($present, SiteTextsPage::PER_PAGE), array_keys(array_slice($present, SiteTextsPage::PER_PAGE)));
+    collect($rows)->chunk(200)->each(fn ($chunk) => SiteTextReview::query()->insert($chunk->values()->all()));
+
+    $page = visitTranslationCenter(SiteTextsPage::getUrl(['locale' => 'bg', 'mode' => 'reviewed'], false), 1440, 900);
+    $data = 'Alpine.$data(document.querySelector(\'[x-data*="rgAdminSiteTexts"]\'))';
+    // A line's check or its taking back, its answer held back until window.rgRelease() is called.
+    $held = fn (string $method) => $page->script(sprintf(<<<'JS'
+        (() => {
+            const data = Alpine.$data(document.querySelector('[x-data*="rgAdminSiteTexts"]'))
+            const wire = data.server()
+            const held = new Promise((resolve) => window.rgRelease = resolve)
+
+            window.rgAnswered = false
+            data.server = () => ({ ...wire, [%1$s]: (...args) => held.then(() => wire[%1$s](...args)) })
+            data[%1$s](data.matches[0]).then(() => { data.server = () => wire; window.rgAnswered = true })
+        })()
+    JS, json_encode($method)));
+    // The second page chosen while the answer is held; the answer takes its one line away, and with it the page.
+    $secondPageGoes = function () use ($page, $data): void {
+        waitForScript($page, "{$data}.pages", 2);
+        waitForScript($page, "{$data}.marking !== null", true);
+        $page->click('.rg-admin-pagination [aria-label="Page 2"]');
+        waitForScript($page, "new URLSearchParams(location.search).get('page')", '2');
+        waitForScript($page, 'document.activeElement?.getAttribute("aria-label")', 'Page 2');
+        $page->script('window.rgRelease()');
+        waitForScript($page, 'window.rgAnswered', true);
+        waitForTwoFrames($page);
+    };
+
+    // Taken back under Reviewed: the page it leaves on screen is the first, and focus goes to it.
+    $held('reviewAgain');
+    $secondPageGoes();
+
+    expect($page->script("{$data}.current"))->toBe(1)
+        ->and($page->script("{$data}.shown"))->toBe(SiteTextsPage::PER_PAGE)
+        ->and($page->script('[document.activeElement?.getAttribute("aria-label"), document.activeElement?.getAttribute("aria-current")]'))->toBe(['Page 1', 'page']);
+
+    // Checked under Not reviewed, the line taken back making it two pages: the same.
+    $page->click('[role="radiogroup"] [role="radio"]:nth-child(1)');
+    waitForScript($page, "new URLSearchParams(location.search).get('mode')", 'unreviewed');
+    $held('markReviewed');
+    $secondPageGoes();
+
+    expect($page->script("{$data}.current"))->toBe(1)
+        ->and($page->script("{$data}.shown"))->toBe(SiteTextsPage::PER_PAGE)
+        ->and($page->script('[document.activeElement?.getAttribute("aria-label"), document.activeElement?.getAttribute("aria-current")]'))->toBe(['Page 1', 'page']);
 
     $page->assertNoJavaScriptErrors();
 });

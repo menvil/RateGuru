@@ -145,7 +145,7 @@
                         </template>
                     </div>
 
-                    <div x-cloak x-show="shown > 0">
+                    <div x-cloak x-show="shown > 0" x-ref="footer">
                         <x-admin.ui.pagination client="paging" action="goToPage" noun="texts" label="Site texts pages" />
                     </div>
 

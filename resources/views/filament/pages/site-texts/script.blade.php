@@ -325,6 +325,20 @@
 
                 this.$nextTick(() => frame(() => callback()))
             },
+            // An answer that comes after the translator took the list elsewhere leaves focus where they put it,
+            // unless the list it changed took that away — a page button for a page there no longer is: then the
+            // page left on screen takes it from the footer, or the search when there is no footer.
+            keepFocus(had) {
+                this.afterDrawn(() => {
+                    if (! had || had === document.body || (had.isConnected && had.getClientRects().length > 0 && ! had.disabled)) {
+                        return
+                    }
+
+                    const page = this.$refs.footer?.querySelector('.rg-admin-pagination__page[aria-current="page"]')
+
+                    ;(page?.getClientRects().length ? page : document.getElementById('rg-admin-site-texts-search'))?.focus()
+                })
+            },
 
             // Drawing a row -------------------------------------------------------
 
@@ -388,6 +402,7 @@
                     // Never the line whose form is open: its Looks right waits for the form.
                     const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state !== 'reviewed' && this.editing?.key !== other)
                     const moved = this.listView() !== view
+                    const had = document.activeElement
 
                     this.review(key, result.review)
 
@@ -397,6 +412,8 @@
 
                     // Another page, search or filter chosen while the check was on its way: they stay, focus too.
                     if (moved) {
+                        this.keepFocus(had)
+
                         return
                     }
 
@@ -438,6 +455,7 @@
 
                     const next = this.order.slice(this.order.indexOf(key) + 1).find((other) => this.shows(other) && this.texts[other].state === 'reviewed' && this.editing?.key !== other)
                     const moved = this.listView() !== view
+                    const had = document.activeElement
 
                     this.review(key, result.review)
 
@@ -449,6 +467,8 @@
 
                     // Another page, search or filter chosen while it was on its way: they stay, focus too.
                     if (moved) {
+                        this.keepFocus(had)
+
                         return
                     }
 
