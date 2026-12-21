@@ -323,7 +323,7 @@ final class RatingScalesEditor extends Component
             'length' => $own->count(),
             'own' => $own->map(fn (RatingOption $option): array => ['id' => $option->id, 'label' => $option->label])->all(),
             'rows' => $scales->map(fn (RatingScale $scale): array => $this->row($scale, $totals))->all(),
-            'ownVotes' => self::votesOf($totals, $group->options),
+            'ownVotes' => RatingVoteCountsQuery::votesOf($totals, $group->options),
             'ownTranslations' => $this->translations($group->same_in_every_language, $own),
             'map' => $this->map($own, $switchedOn),
             'results' => $this->results($group, $own, $switchedOn, $line, $totals),
@@ -348,7 +348,7 @@ final class RatingScalesEditor extends Component
             'name' => $scale->name,
             'countries' => count($names) > 3 ? implode(', ', array_slice($names, 0, 3)).' +'.(count($names) - 3) : implode(', ', $names),
             'options' => $current->count(),
-            'votes' => self::votesOf($totals, $scale->options),
+            'votes' => RatingVoteCountsQuery::votesOf($totals, $scale->options),
             'even' => self::isEven($current->map(fn (RatingOption $option): float => (float) $option->range_to)->values()->all()),
             'active' => $scale->is_active,
             'translations' => $this->translations($scale->same_in_every_language, $current, $scale->is_active),
@@ -430,10 +430,10 @@ final class RatingScalesEditor extends Component
         $options = $scale === null ? $own : $scale->currentOptions();
         $read = $line->results($totals, $options->modelKeys());
         $highest = max([1.0, ...array_column($read, 'exact')]);
-        $from = [['name' => 'Own options', 'votes' => self::votesOf($totals, $group->options)]];
+        $from = [['name' => 'Own options', 'votes' => RatingVoteCountsQuery::votesOf($totals, $group->options)]];
 
         foreach ($group->scales as $each) {
-            $from[] = ['name' => $each->name.($each->is_active ? '' : ' (off)'), 'votes' => self::votesOf($totals, $each->options)];
+            $from[] = ['name' => $each->name.($each->is_active ? '' : ' (off)'), 'votes' => RatingVoteCountsQuery::votesOf($totals, $each->options)];
         }
 
         return [
@@ -471,7 +471,7 @@ final class RatingScalesEditor extends Component
         }
 
         $current = $scale?->currentOptions() ?? collect();
-        $votes = $scale === null ? 0 : self::votesOf($totals, $scale->options);
+        $votes = $scale === null ? 0 : RatingVoteCountsQuery::votesOf($totals, $scale->options);
 
         return [
             'scale' => $scale,
@@ -592,16 +592,5 @@ final class RatingScalesEditor extends Component
     private function toast(string $message, string $tone = 'success', ?array $action = null): void
     {
         $this->dispatch('rg-admin-toast', message: $message, tone: $tone, action: $action);
-    }
-
-    /**
-     * Every vote cast for these options over every post: archived ones too, since their votes still count.
-     *
-     * @param  array<int, int>  $totals
-     * @param  Collection<int, RatingOption>  $options
-     */
-    private static function votesOf(array $totals, Collection $options): int
-    {
-        return array_sum(array_intersect_key($totals, array_flip($options->modelKeys())));
     }
 }
