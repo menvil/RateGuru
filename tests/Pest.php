@@ -9459,44 +9459,79 @@ function visitAdminEditor(string $url, int $width = 1440, int $height = 900): mi
  * day is shown — as a phone's single month, or a day months away, needs.
  *
  * The calendar fits its months to its room a frame after it opens or changes
- * size, so a day within the months shown may not be drawn yet: it is waited
- * for, never paged past. A month is paged by a script, and only by a step
- * button shown and enabled: the browser plugin's click waits with no end on
- * a disabled one — the next month past the last a range may reach — which is
- * how this hung the CI Browser suite. A day there is no paging to fails the
- * wait below, which says what the calendar shows.
+ * size, so a day within the months shown may not be drawn yet, and a step
+ * button may be hidden or disabled for that frame: both are waited for, and
+ * after each step the months are, before the calendar is read again. One
+ * script reads the calendar and takes the step, so nothing changes between
+ * the two. It clicks the step itself: the browser plugin's click waits with
+ * no end on a disabled one — the month past the last a range may reach —
+ * which is how this once hung the CI Browser suite. A day it can't reach
+ * fails, saying which days the calendar shows.
  */
 function dateRangeDayButton(mixed $page, string $calendar, CarbonImmutable $day): string
 {
     $stamp = $day->startOfDay()->getTimestamp() * 1000;
     $button = "{$calendar} [data-day=\"{$stamp}\"]";
-    $drawn = "document.querySelector('{$button}') !== null";
     $days = "[...document.querySelectorAll('{$calendar} [data-day]')].map((day) => Number(day.dataset.day))";
+    // "drawn"; "paged <the first day shown before the step>"; or why the day is not there yet, which is waited out.
+    $look = <<<JS
+        (() => {
+            const days = {$days}
 
-    foreach (range(1, 24) as $step) {
-        waitForScript($page, "document.querySelectorAll('{$calendar} [data-day]').length > 0");
+            if (days.length === 0) {
+                return 'no days drawn'
+            }
 
-        if ($page->script($drawn)) {
+            if (document.querySelector('{$button}') !== null) {
+                return 'drawn'
+            }
+
+            const first = Math.min(...days)
+            const last = Math.max(...days)
+            const shown = 'it shows ' + new Date(first).toISOString().slice(0, 10) + ' to ' + new Date(last).toISOString().slice(0, 10)
+
+            if (first <= {$stamp} && {$stamp} <= last) {
+                return shown + ', the day not drawn yet'
+            }
+
+            const label = first > {$stamp} ? 'Previous month' : 'Next month'
+            const step = [...document.querySelectorAll('{$calendar} [aria-label="' + label + '"]')]
+                .find((button) => button.getClientRects().length > 0 && ! button.disabled)
+
+            if (step === undefined) {
+                return shown + ', with no ' + label + ' to take'
+            }
+
+            step.click()
+
+            return 'paged ' + first
+        })()
+        JS;
+
+    $steps = 0;
+    $deadline = microtime(true) + 10.0;
+
+    do {
+        $state = $page->script($look);
+
+        if ($state === 'drawn') {
             return $button;
         }
 
-        $earlier = $page->script("Math.min(...{$days}) > {$stamp}");
+        if (is_string($state) && str_starts_with($state, 'paged ')) {
+            $steps++;
+            traceBrowserTest("date range: month {$steps}, looking for {$day->toDateString()}");
+            // The months move in the calendar's next render: read again once they have.
+            waitForScript($page, "Math.min(...{$days}) !== ".substr($state, 6));
+            $deadline = microtime(true) + 10.0;
 
-        if (! $earlier && ! $page->script("Math.max(...{$days}) < {$stamp}")) {
-            break;
+            continue;
         }
 
-        $label = $earlier ? 'Previous month' : 'Next month';
-        traceBrowserTest('date range: '.($earlier ? 'previous' : 'next').' month, looking for '.$day->toDateString());
+        browserTestPause(0.025);
+    } while ($steps < 24 && microtime(true) < $deadline);
 
-        $paged = $page->script("(() => { const step = [...document.querySelectorAll('{$calendar} [aria-label=\"{$label}\"]')].find((button) => button.getClientRects().length > 0 && ! button.disabled); step?.click(); return step !== undefined })()");
-
-        if ($paged !== true) {
-            break;
-        }
-    }
-
-    waitForScript($page, $drawn);
+    expect($state)->toBe('drawn', "The calendar under {$calendar} never showed {$day->toDateString()}".waitForScriptDiagnosis($page));
 
     return $button;
 }
