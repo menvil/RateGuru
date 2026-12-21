@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Halaman :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Aman untuk kerja',
+        'description' => 'Postingan di :site yang aman untuk kerja.',
+    ],
     'post' => [
         'description' => ':title — lihat dan beri rating postingan ini di :site.',
     ],

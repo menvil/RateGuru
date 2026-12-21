@@ -1,0 +1,44 @@
+<?php
+
+namespace App\Support\Seo;
+
+use App\Models\User;
+use App\Support\Profile\ProfileStatsData;
+
+/**
+ * A member's profile for search engines, as schema.org JSON-LD
+ * (docs/architecture/seo.md, "What a page is"): a ProfilePage about the
+ * person, with their name, @username, picture, own words and how many posts
+ * and followers they have. Only a profile worth a search result carries it
+ * (Indexing::profileIsIndexable()). Encoded as every page's is
+ * (StructuredData).
+ */
+final class ProfileStructuredData
+{
+    public static function json(User $user, string $displayName, ProfileStatsData $stats): string
+    {
+        $url = route('profile.show', $user->username);
+        $bio = trim((string) $user->bio);
+        $avatar = $user->resolved_avatar_url;
+
+        return StructuredData::encode([
+            '@context' => 'https://schema.org',
+            '@type' => 'ProfilePage',
+            'url' => $url,
+            'dateCreated' => $user->created_at?->toIso8601String(),
+            'mainEntity' => array_filter([
+                '@type' => 'Person',
+                '@id' => $url,
+                'name' => $displayName,
+                'alternateName' => '@'.$user->username,
+                'url' => $url,
+                'image' => $avatar === null || $avatar === '' ? null : url($avatar),
+                'description' => $bio === '' ? null : $bio,
+                'interactionStatistic' => [
+                    StructuredData::counter('WriteAction', $stats->publicPostsCount),
+                    StructuredData::counter('FollowAction', $stats->followersCount),
+                ],
+            ], fn (mixed $value): bool => $value !== null && $value !== ''),
+        ]);
+    }
+}

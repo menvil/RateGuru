@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Seo;
 
 use App\Http\Controllers\Controller;
+use App\Livewire\Feed\FeedPage;
 use App\Queries\Seo\SitemapQuery;
 use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\ProjectSettingsManager;
@@ -14,8 +15,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The sitemap (docs/architecture/seo.md, "Sitemap"): an index of files, each
- * the pages of one kind search engines may index — the home page and the
- * static pages, the live games, the published posts with their pictures,
+ * the pages of one kind search engines may index — the home page, the SFW
+ * feed while it has a post, and the static pages, the live games, the published posts with their pictures,
  * the profiles worth a result. While guests cannot view the site, only its
  * static pages are open to a crawler, so only they are listed. A file is
  * built at most once an hour.
@@ -144,7 +145,18 @@ final class SitemapController extends Controller
 
             $urls = array_map(fn (string $route): array => ['loc' => SiteUrl::route($route, edition: $edition)], self::STATIC_PAGES);
 
-            return self::urlset($this->guestsMayView() ? [['loc' => SiteUrl::route('feed', edition: $edition)], ...$urls] : $urls);
+            if (! $this->guestsMayView()) {
+                return self::urlset($urls);
+            }
+
+            // The SFW feed beside the home page, while it has a post to show (FeedPage::SFW_ROUTE).
+            $feeds = [['loc' => SiteUrl::route('feed', edition: $edition)]];
+
+            if ($this->query->hasSafePosts()) {
+                $feeds[] = ['loc' => SiteUrl::route(FeedPage::SFW_ROUTE, edition: $edition)];
+            }
+
+            return self::urlset([...$feeds, ...$urls]);
         }
 
         if (! $this->guestsMayView()) {

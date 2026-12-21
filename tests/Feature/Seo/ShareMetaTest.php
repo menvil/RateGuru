@@ -5,6 +5,7 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\Tag;
 use App\Models\User;
+use App\Support\Seo\AdultContent;
 use App\Support\Settings\ProjectSettingsManager;
 
 /**
@@ -16,19 +17,35 @@ use App\Support\Settings\ProjectSettingsManager;
  * adult, and search engines reach every post and every page of the feed by
  * an ordinary link.
  */
-function canonicalsOf(string $html): array
-{
-    preg_match_all('#<link rel="canonical" href="([^"]+)">#', $html, $matches);
-
-    return array_map(fn (string $href): string => html_entity_decode($href), $matches[1]);
-}
-
 it('gives the feed its own address with only its page number, whatever the visitor chose', function () {
-    Post::factory()->published()->create();
+    config()->set('feed.default_per_page', 2);
+    Post::factory()->published()->count(3)->create();
 
     expect(canonicalsOf($this->get('/')->getContent()))->toBe([url('/')])
         ->and(canonicalsOf($this->get('/?page=2')->getContent()))->toBe([url('/').'?page=2'])
         ->and(canonicalsOf($this->get('/?search=cats&sort=top')->getContent()))->toBe([url('/')]);
+});
+
+it('names the page a list shows, not one past its last that its address asked for', function () {
+    config()->set('feed.default_per_page', 2);
+    Post::factory()->published()->count(3)->create();
+
+    // Two pages: page 99 shows the second, and says so, so it is never a copy of it in search results.
+    expect(canonicalsOf($this->get('/?page=99')->assertOk()->getContent()))->toBe([url('/').'?page=2'])
+        ->and(canonicalsOf($this->get('/?page=2')->getContent()))->toBe([url('/').'?page=2']);
+
+    // One page: any later one is the feed itself.
+    config()->set('feed.default_per_page', 12);
+
+    expect(canonicalsOf($this->get('/?page=2')->assertOk()->getContent()))->toBe([url('/')]);
+});
+
+it('names a profile\'s page of posts it shows, not one past its last', function () {
+    $owner = User::factory()->create();
+    Post::factory()->published()->for($owner)->create();
+
+    expect(canonicalsOf($this->get(route('profile.show', $owner->username).'?page=7')->assertOk()->getContent()))
+        ->toBe([route('profile.show', $owner->username)]);
 });
 
 it('gives a page without a card of its own the site\'s: its title and description over the site\'s picture', function () {
@@ -44,6 +61,8 @@ it('gives a page without a card of its own the site\'s: its title and descriptio
 });
 
 it('says what the site is on its home page alone', function () {
+    config()->set('feed.default_per_page', 1);
+    Post::factory()->published()->count(2)->create();
     $html = $this->get('/')->getContent();
 
     preg_match('#<script type="application/ld\+json">(.+?)</script>#s', $html, $match);
@@ -52,7 +71,7 @@ it('says what the site is on its home page alone', function () {
     expect(array_column($data, '@type'))->toBe(['WebSite', 'Organization'])
         ->and($data[0]['url'])->toBe(url('/'))
         ->and($data[1]['logo'])->toBe(asset('android-chrome-512x512.png'))
-        ->and($this->get('/?page=2')->getContent())->not->toContain('application/ld+json');
+        ->and($this->get('/?page=2')->getContent())->not->toContain('"WebSite"');
 });
 
 it('keeps a post to its own canonical and card, and marks it adult unless it is known to be safe', function (ContentRating $rating, bool $adult) {
@@ -63,7 +82,7 @@ it('keeps a post to its own canonical and card, and marks it adult unless it is 
     expect(canonicalsOf($html))->toBe([canonical_post_url($post)])
         ->and(substr_count($html, 'property="og:type"'))->toBe(1)
         ->and($html)->toContain('<meta property="og:url" content="'.canonical_post_url($post).'">')
-        ->and(str_contains($html, '<meta name="rating" content="adult">'))->toBe($adult);
+        ->and(str_contains($html, '<meta name="rating" content="'.AdultContent::LABEL.'">'))->toBe($adult);
 })->with([
     'not rated yet' => [ContentRating::Unknown, true],
     'nudity' => [ContentRating::Nsfw, true],

@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Sivu :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Turvallinen töissä',
+        'description' => 'Julkaisut sivustolla :site, jotka ovat turvallisia töissä.',
+    ],
     'post' => [
         'description' => ':title – katso ja arvioi tämä julkaisu palvelussa :site.',
     ],

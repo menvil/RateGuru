@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Page :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Sans contenu sensible',
+        'description' => 'Les publications de :site sans contenu sensible.',
+    ],
     'post' => [
         'description' => ':title — découvrez et notez cette publication sur :site.',
     ],

@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Side :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Trygt på jobben',
+        'description' => 'Innlegg på :site som er trygge på jobben.',
+    ],
     'post' => [
         'description' => ':title – se og vurder dette innlegget på :site.',
     ],

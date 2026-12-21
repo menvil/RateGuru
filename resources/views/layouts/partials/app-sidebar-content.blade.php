@@ -81,4 +81,6 @@
     <a href="{{ route('pages.guidelines') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.guidelines') }}</a>
     <a href="{{ route('pages.copyright') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.copyright') }}</a>
     <a href="{{ route('pages.contact') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.contact') }}</a>
+    {{-- The SFW feed by an ordinary link, which crawlers follow (FeedPage::SFW_ROUTE). --}}
+    <a href="{{ route(\App\Livewire\Feed\FeedPage::SFW_ROUTE) }}" data-testid="sidebar-sfw-feed" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('seo.sfw_feed.title') }}</a>
 </div>

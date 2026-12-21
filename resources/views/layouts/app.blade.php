@@ -36,6 +36,11 @@
 
         @stack('meta')
 
+        {{-- A page that showed a picture not known to be safe for work: kept out of SafeSearch and parental filters (AdultContent). --}}
+        @if (\App\Support\Seo\AdultContent::shown(request()))
+            <meta name="rating" content="{{ \App\Support\Seo\AdultContent::LABEL }}">
+        @endif
+
         <script>{!! file_get_contents(resource_path('js/theme-bootstrap.js')) !!}</script>
 
         {{-- The site's bundle, Livewire and Alpine in it; Livewire starts once the scripts below have run. --}}
@@ -65,7 +70,7 @@
             $focused = (bool) ($focused ?? false);
             // That the site measures visits: on the home page only, until it is
             // dismissed. The sidebar holds it on a narrower desktop.
-            $cookieNoticeDue = request()->routeIs('feed') && ! \App\Support\Privacy\MeasurementChoice::noticeSeen(request());
+            $cookieNoticeDue = request()->routeIs('feed', \App\Livewire\Feed\FeedPage::SFW_ROUTE) && ! \App\Support\Privacy\MeasurementChoice::noticeSeen(request());
         @endphp
         <div
             class="min-h-screen"
@@ -523,7 +528,7 @@
             {{-- The feed in its split view draws a selected post itself (its detail column, and
                  its own overlay on a phone); every other page with post cards — a profile, the
                  saved posts — has only this one, whatever the view mode. --}}
-            @if(! $focused && ($projectSettings->featureFlag('post_detail_overlay_mode', false) || ! request()->routeIs('feed')))
+            @if(! $focused && ($projectSettings->featureFlag('post_detail_overlay_mode', false) || ! request()->routeIs('feed', \App\Livewire\Feed\FeedPage::SFW_ROUTE)))
                 {{-- Global post detail overlay: shared across the feed, profile, and saved-posts
                      pages so clicking a post always opens the same sliding panel. The backdrop
                      has no Livewire-driven content, so plain window-event Alpine state is safe

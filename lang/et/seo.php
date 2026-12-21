@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Lehekülg :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Tööl turvaline',
+        'description' => 'Postitused saidil :site, mis on tööl turvalised.',
+    ],
     'post' => [
         'description' => ':title — vaata ja hinda seda postitust saidil :site.',
     ],

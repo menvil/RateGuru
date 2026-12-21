@@ -16963,6 +16963,18 @@ function sentAsTheServerHandsItOver(string $uri, array $server = []): TestRespon
 }
 
 /**
+ * The canonical addresses a page names, in its order: one, for every page (docs/architecture/seo.md).
+ *
+ * @return list<string>
+ */
+function canonicalsOf(string $html): array
+{
+    preg_match_all('#<link rel="canonical" href="([^"]+)">#', $html, $matches);
+
+    return array_map(fn (string $href): string => html_entity_decode($href), $matches[1]);
+}
+
+/**
  * The addresses a sitemap file, or the sitemap's index, lists, in its order.
  *
  * @return list<string>

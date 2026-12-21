@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Stran :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Varno za delo',
+        'description' => 'Objave na :site, ki so varne za delo.',
+    ],
     'post' => [
         'description' => ':title — oglej si to objavo in jo oceni na :site.',
     ],

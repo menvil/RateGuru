@@ -1,7 +1,8 @@
 # Search engines
 
 What search engines are told about the site's pages: which ones to keep out
-of their index, what to never fetch, and what each page is called.
+of their index, what to never fetch, what each page is called and what it is,
+which address is its one, and which show what is not safe for work.
 
 ## Indexing
 
@@ -22,8 +23,9 @@ layouts, Filament and any response that is no page at all.
     the game's own page is indexed instead.
 - **The feed with a choice in its address.** Search, a category, a tag, a
   sort, the content mode, rating filters or the following feed get
-  `noindex, follow`. Every combination would be the feed again under another
-  address. A page number alone is still the feed (`Indexing::FEED_FACETS`).
+  `noindex, follow`, on the home page and on the SFW feed alike. Every
+  combination would be the feed again under another address. A page number
+  alone is still the feed (`Indexing::FEED_FACETS`).
 - **Profiles that aren't worth a result.** A profile is indexed only when all
   of these hold (`Indexing::profileIsIndexable`):
   - the account is active;
@@ -114,7 +116,9 @@ sign-in pages drawn in the guest layout too:
 - **Canonical.** The page's path alone (`App\Support\Seo\Canonical`). A page
   number stays, so each page of the feed or of a profile's posts is a page of
   its own; every choice of the visitor's — search, tags, sort — goes, so those
-  all point at the page itself. At a language edition's address (`/de/…`) it
+  all point at the page itself. The number is the page shown: a list asked for
+  a page past its last shows the last (`ShowsAPageThatExists`) and names that
+  one, so `/?page=99` is never a copy of it in search results. At a language edition's address (`/de/…`) it
   is the edition's own while the edition is in search, and the plain address
   while it is not; a post names its own language's edition, a game its
   plain address (`docs/architecture/language-editions.md`, "Search").
@@ -131,9 +135,74 @@ sign-in pages drawn in the guest layout too:
   (`Organization`), from `SiteStructuredData`. It is encoded so nothing in the
   site's name can close its script.
 
-**Adult content.** A post's page carries `<meta name="rating" content="adult">`
-unless the post is known to be safe (`ContentRating::Sfw`): nudity and a post
-not rated yet both stay out of SafeSearch.
+## What a page is
+
+Besides the home page's site and organisation (above), schema.org JSON-LD says
+what two kinds of page are, encoded as every page's is so nothing in a title or
+a name can close its script (`StructuredData`):
+
+- **A post** (`PostStructuredData`) is a `SocialMediaPosting`: its canonical
+  address, its title, its picture, when it was published, its language, who
+  posted it — their name, @username and, while the account is active, their
+  profile — and its votes and comments as interaction counters. It is
+  `isFamilyFriendly` only when it is known to be safe, as only that post goes
+  without the adult label.
+- **A profile worth a search result** (`ProfileStructuredData`,
+  `Indexing::profileIsIndexable`) is a `ProfilePage` about a `Person`: their
+  name, @username, picture, own words, and how many posts and followers they
+  have. A profile below the bar says nothing.
+
+## Adult content
+
+A page that shows a picture not known to be safe for work — NSFW, or not
+rated yet, since a doubtful case is NSFW — carries the RTA label
+(`App\Support\Seo\AdultContent`), and a page that shows only safe pictures,
+or none, does not:
+
+- **In its head:** `<meta name="rating" content="RTA-5042-1996-1400-1577-RTA">`.
+  Google reads it as `adult` and keeps the page out of SafeSearch; parental
+  and network filters read the RTA label to block it.
+- **In its headers:** `Rating: RTA-5042-1996-1400-1577-RTA` (`SendContentRating`),
+  for the filters that read no page.
+
+Only what the page draws decides, as it is drawn and before the layout's head
+is: a post card (the feed, a profile, Saved posts), a post's own page, and a
+game's pictures (`GamePlayView`). So the home page in its NSFW default is
+labelled, the SFW feed and `?mode=sfw` are not, and the static pages never are.
+A label on the whole site would keep its safe pages out of SafeSearch too.
+
+## The SFW feed
+
+`/sfw` (`FeedPage::SFW_ROUTE`) is the feed of what is known to be safe at an
+address of its own, so search engines index it beside the home page and can
+show it where adult results are filtered out — `?mode=sfw` is a choice in the
+home page's address and is left out:
+
+- It shows SFW posts whatever the visitor chose, and keeps SFW as their choice
+  in the browser, as a link with `?mode=sfw` does. Choosing another mode on it
+  takes the visitor to the home page, which shows that mode.
+- It names itself as its canonical address, has a title and description of
+  its own (`seo.sfw_feed`), and links its later pages at its own address
+  without naming the mode.
+- It is listed in the sitemap's `pages` file while it has a published post to
+  show, and every page links to it by an ordinary link, at the foot of the
+  menu.
+- It carries no adult label, as it shows nothing that is not known to be safe.
+
+## One address per page
+
+A page asked for at a second address is sent to its one address for good
+(301), its query kept (`RedirectToCleanAddress`), before anything else reads
+the request:
+
+- through the front script: `/index.php`, `/index.php/about`;
+- with a slash at its end: `/about/`, `/posts/7/`.
+
+Only a GET or a HEAD is sent on; a form's POST is answered where it was sent.
+A post's address holds only an id a post can have — a number without a
+leading zero that fits in the key (`Post::ROUTE_KEY_PATTERN`) — so `/posts/abc`,
+`/posts/07` or a number past the key's range is not found before the database
+is asked, and its share address likewise.
 
 ## Links crawlers follow
 
@@ -155,7 +224,7 @@ Crawlers follow links, not clicks:
 `SitemapQuery`). Each lists the pages of one kind that search engines may
 index, by the same rules the pages keep themselves:
 
-- `pages` — the home page and the static pages;
+- `pages` — the home page, the SFW feed while it has a post, and the static pages;
 - `games` — the live games, while games are on;
 - `posts-N` — the published posts, each with its picture as an image entry
   and its publication date as `lastmod` (a vote touches a post's row, and a

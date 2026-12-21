@@ -2,13 +2,16 @@
 
 namespace App\Livewire\Concerns;
 
+use App\Support\Seo\Canonical;
 use Closure;
 use Illuminate\Pagination\LengthAwarePaginator;
 
 /**
  * For a component that uses WithPagination: a page past the last one — an old
  * link, or a list that shrank while it was open — shows the last page instead
- * of an empty list that reads as "nothing here".
+ * of an empty list that reads as "nothing here". The page's canonical address
+ * then names the page shown, so `?page=99` is never a copy of it in search
+ * results (Canonical::pageShown()).
  */
 trait ShowsAPageThatExists
 {
@@ -24,6 +27,7 @@ trait ShowsAPageThatExists
 
         if ($page->isEmpty() && $page->currentPage() > $page->lastPage()) {
             $this->setPage($page->lastPage(), $page->getPageName());
+            Canonical::pageShown(request(), $page->lastPage());
 
             $page = $query();
         }

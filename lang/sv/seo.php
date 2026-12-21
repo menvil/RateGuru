@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Sida :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Säkert på jobbet',
+        'description' => 'Inlägg på :site som är säkra på jobbet.',
+    ],
     'post' => [
         'description' => ':title – se och betygsätt det här inlägget på :site.',
     ],

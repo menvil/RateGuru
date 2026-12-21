@@ -9,6 +9,8 @@ use App\Http\Middleware\EnsureSessionGenerationIsCurrent;
 use App\Http\Middleware\ReadLanguagePrefix;
 use App\Http\Middleware\ReceiveAppHandover;
 use App\Http\Middleware\RecordAccountReturn;
+use App\Http\Middleware\RedirectToCleanAddress;
+use App\Http\Middleware\SendContentRating;
 use App\Http\Middleware\SendRobotsTag;
 use App\Http\Middleware\SendServerTiming;
 use App\Http\Middleware\SetLocale;
@@ -46,8 +48,15 @@ return Application::configure(basePath: dirname(__DIR__))
         // early, a push or manifest route and the admin are told too.
         $middleware->append(SendRobotsTag::class);
 
+        // That a page shows what is not safe for work, by header, once the page has drawn it (AdultContent).
+        $middleware->append(SendContentRating::class);
+
         // Every response says how long the server and its database took (SendServerTiming): outermost, so it counts all of it.
         $middleware->prepend(SendServerTiming::class);
+
+        // A page asked for through `/index.php` or with a slash at its end, sent to its one address for good: before
+        // the language edition is taken off, so the address it sends to is the one asked for, edition and all.
+        $middleware->append(RedirectToCleanAddress::class);
 
         // A language edition in front of an address (`/de/…`), taken off before the router reads the path: global,
         // after the trusted proxies have settled the scheme and host the links it generates start from.

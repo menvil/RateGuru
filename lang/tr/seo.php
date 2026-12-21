@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Sayfa :page',
     ],
+    'sfw_feed' => [
+        'title' => 'İş için güvenli',
+        'description' => ':site üzerindeki iş için güvenli gönderiler.',
+    ],
     'post' => [
         'description' => ':title — bu gönderiyi :site üzerinde görün ve puanlayın.',
     ],

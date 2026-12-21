@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Síða :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Öruggt í vinnunni',
+        'description' => 'Færslur á :site sem eru öruggar í vinnunni.',
+    ],
     'post' => [
         'description' => ':title — skoðaðu og gefðu þessari færslu einkunn á :site.',
     ],

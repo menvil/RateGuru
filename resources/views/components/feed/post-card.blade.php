@@ -1,5 +1,7 @@
 @inject('postCardSettings', \App\Support\Settings\ProjectSettingsManager::class)
 @inject('postImagePresenter', \App\Support\Media\PostImagePresenter::class)
+{{-- A page that shows a card whose picture is not known to be safe is labelled adult in its head (AdultContent). --}}
+@php \App\Support\Seo\AdultContent::drawn(request(), $post); @endphp
 {{-- The list's key goes on the card itself, so a redrawn list keeps each card with its post. --}}
 <x-ui.card
     {{ $attributes->only('wire:key') }}

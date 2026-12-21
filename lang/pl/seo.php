@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Strona :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Bezpieczne w pracy',
+        'description' => 'Posty na :site bezpieczne w pracy.',
+    ],
     'post' => [
         'description' => ':title — zobacz i oceń ten post w :site.',
     ],

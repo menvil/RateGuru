@@ -31,7 +31,10 @@ class ContentModeSwitcher extends Component
         // A page opened by a link with ?mode= shows that mode, and keeps it
         // as the visitor's choice, as the feed does: on any page, so the feed
         // opened next shows it too.
-        $asked = FeedContentMode::tryFromInput(request()->query('mode'));
+        // The SFW feed's own address asks for its mode as ?mode=sfw does (FeedPage::SFW_ROUTE).
+        $asked = request()->routeIs(FeedPage::SFW_ROUTE)
+            ? FeedContentMode::Sfw
+            : FeedContentMode::tryFromInput(request()->query('mode'));
         $user = auth()->user();
 
         if ($asked !== null) {

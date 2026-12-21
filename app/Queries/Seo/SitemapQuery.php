@@ -2,6 +2,7 @@
 
 namespace App\Queries\Seo;
 
+use App\Enums\ContentRating;
 use App\Enums\GameStatus;
 use App\Enums\MediaType;
 use App\Enums\PostStatus;
@@ -37,6 +38,12 @@ final class SitemapQuery
     public function postFiles(): int
     {
         return (int) ceil(self::publishedPosts()->count() / $this->perFile);
+    }
+
+    /** Whether the SFW feed has a post to show: an empty one is never offered. */
+    public function hasSafePosts(): bool
+    {
+        return self::publishedPosts()->where('content_rating', ContentRating::Sfw->value)->exists();
     }
 
     /** @return list<array{loc: string, lastmod: ?string, image: ?string}> */

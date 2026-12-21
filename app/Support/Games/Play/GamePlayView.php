@@ -37,6 +37,7 @@ use App\Support\Locale\LanguagePrefix;
 use App\Support\Media\ImageOrientationClassifier;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Media\ResponsiveImage;
+use App\Support\Seo\AdultContent;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Sharing\ShareMetadata;
 use App\Support\Translations\TranslatableField;
@@ -486,6 +487,11 @@ final readonly class GamePlayView
         $assets = MediaAsset::query()->with('variants')->whereIn('id', $assetIds)->get()->keyBy('id');
         $progress = [];
 
+        // The pair drawn now labels the page, whichever address its pictures are drawn from (AdultContent).
+        foreach ($round === null ? [] : $round->options as $option) {
+            AdultContent::drawn(request(), $assets->get((int) $option->assetId));
+        }
+
         foreach (array_keys($rounds) as $position) {
             $progress[] = match (true) {
                 isset($outcomes[$position]) => $outcomes[$position],
@@ -726,13 +732,16 @@ final readonly class GamePlayView
     /**
      * A picture an administrator chose for a game's screen — a cover, a
      * pair's option, a profile's share image — at the sizes it is drawn at:
-     * none for an asset gone or put in the bin.
+     * none for an asset gone or put in the bin. One not known to be safe
+     * labels the page that draws it adult (AdultContent).
      */
     public static function image(?MediaAsset $asset, string $sizes): ?ResponsiveImage
     {
         if ($asset === null || $asset->trashed()) {
             return null;
         }
+
+        AdultContent::drawn(request(), $asset);
 
         $image = app(PostImagePresenter::class)->responsiveAsset($asset, PostImageContext::Feed);
 

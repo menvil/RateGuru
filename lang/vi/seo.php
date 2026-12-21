@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Trang :page',
     ],
+    'sfw_feed' => [
+        'title' => 'An toàn nơi công sở',
+        'description' => 'Các bài đăng trên :site an toàn nơi công sở.',
+    ],
     'post' => [
         'description' => ':title — xem và đánh giá bài đăng này trên :site.',
     ],

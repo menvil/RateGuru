@@ -36,6 +36,12 @@ class Post extends Model
 {
     use HasFactory, SoftDeletes;
 
+    /**
+     * The ids a post's address can hold: a number without a leading zero that fits in the key's bigint (18 digits
+     * stay below its 9,223,372,036,854,775,807), so anything else is not found before the database is asked.
+     */
+    public const string ROUTE_KEY_PATTERN = '[1-9][0-9]{0,17}';
+
     protected $guarded = [];
 
     /** Unrated until a classifier or a moderator says — as the column's default, before the row is read back. */
