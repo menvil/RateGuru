@@ -8147,6 +8147,15 @@
         gap: 3px;
     }
 
+    /* A comment already under the post: its votes on the site now, before the ones prepared on it. */
+    .rg-admin-studio__node-live {
+        padding: 0 6px;
+        border-radius: 5px;
+        background: var(--rg-admin-surface-pill);
+        font-size: var(--rg-admin-text-micro);
+        white-space: nowrap;
+    }
+
     /* Votes changed on the step and not saved yet, and votes that need a look, marked beside the counts. */
     .rg-admin-studio__node-unsaved {
         height: 18px;

@@ -240,7 +240,7 @@
                 @foreach ($rows as $row)
                     @if ($row['posted'] ?? false)
                         {{-- A comment already under the post: fixed at its own moment, never edited or moved here. --}}
-                        <li @class(['rg-admin-studio__node', 'rg-admin-studio__node--reply' => $row['reply'], 'rg-admin-studio__node--posted']) wire:key="discussion-posted-{{ $row['commentId'] }}" data-posted="{{ $row['label'] }}">
+                        <li @class(['rg-admin-studio__node', 'rg-admin-studio__node--reply' => $row['reply'], 'rg-admin-studio__node--posted']) wire:key="discussion-posted-{{ $row['commentId'] }}" data-posted="{{ $row['label'] }}" x-bind:class="{ 'rg-admin-studio__node--selected': $store.rgCommentVotes?.selected === @js($row['id']) }">
                             <div class="rg-admin-studio__node-box">
                                 @include('livewire.admin.studio-plan-discussion-avatar', ['persona' => $row['persona']])
                                 <div class="rg-admin-studio__node-main">
@@ -262,14 +262,29 @@
                                         @endif
                                         <span class="rg-admin-studio__node-stats">
                                             <span class="rg-admin-studio__node-time" title="{{ $row['when'] }} · {{ $zone }}"><x-admin.ui.icon name="clock" :size="12" />{{ $row['offset'] }} · {{ $row['when'] }}</span>
+                                            {{-- Its votes on the site now, then the votes the plan prepares on it. --}}
+                                            <span class="rg-admin-studio__node-live" title="Votes on {{ $row['label'] }} on the site now" data-live="{{ $row['label'] }}">▲ {{ $row['live'][0] }} ▼ {{ $row['live'][1] }}</span>
+                                            <span class="rg-admin-studio__node-vote" title="Up votes prepared on {{ $row['label'] }}"><x-admin.ui.icon name="thumbs-up" :size="12" label="Up votes prepared" /><span x-text="$store.rgCommentVotes?.nodes?.[@js($row['id'])]?.up ?? {{ $row['up'] }}">{{ $row['up'] }}</span></span>
+                                            <span class="rg-admin-studio__node-vote" title="Down votes prepared on {{ $row['label'] }}"><x-admin.ui.icon name="thumbs-down" :size="12" label="Down votes prepared" /><span x-text="$store.rgCommentVotes?.nodes?.[@js($row['id'])]?.down ?? {{ $row['down'] }}">{{ $row['down'] }}</span></span>
+                                            <span class="rg-admin-studio__node-unsaved" x-show="$store.rgCommentVotes?.nodes?.[@js($row['id'])]?.changed" x-cloak>Not saved</span>
+                                            <span class="rg-admin-studio__node-problem" x-show="$store.rgCommentVotes?.nodes?.[@js($row['id'])]?.problem" x-bind:title="$store.rgCommentVotes?.nodes?.[@js($row['id'])]?.problem ?? ''" x-cloak><x-admin.ui.icon name="circle-alert" :size="13" label="Its votes need a look" /></span>
                                         </span>
                                     </div>
                                     <div class="rg-admin-studio__node-body">{{ $row['body'] }}</div>
-                                    @if ($editable && $row['repliable'])
-                                        <div class="rg-admin-studio__node-actions">
+                                    <div class="rg-admin-studio__node-actions">
+                                        @if ($editable && $row['repliable'])
                                             <button type="button" class="rg-admin-studio__node-action" wire:click="openReplyPosted({{ $row['commentId'] }})" @disabled($underway)><x-admin.ui.icon name="reply" :size="13" />Reply</button>
-                                        </div>
-                                    @endif
+                                        @endif
+                                        {{-- Its prepared votes, set beside the tree as a plan comment's are. --}}
+                                        <button
+                                            type="button"
+                                            class="rg-admin-studio__node-action rg-admin-studio__node-breakdown"
+                                            aria-controls="rg-admin-studio-comment-breakdown"
+                                            aria-expanded="false"
+                                            x-bind:aria-expanded="$store.rgCommentVotes?.selected === @js($row['id']) ? 'true' : 'false'"
+                                            x-on:click="$dispatch(@js(\App\Livewire\Admin\StudioPlanDiscussionVotesEditor::SELECT_EVENT), { node: @js($row['id']) })"
+                                        ><x-admin.ui.icon name="panel-right-open" :size="13" />See breakdown</button>
+                                    </div>
                                 </div>
                             </div>
                         </li>
@@ -301,6 +316,10 @@
                                     @endif
                                     <span class="rg-admin-studio__node-stats">
                                         <span class="rg-admin-studio__node-time" @isset($row['when']) title="{{ $row['when'] }} · {{ $zone }}" @endisset><x-admin.ui.icon name="clock" :size="12" />{{ $row['offset'] }}@isset($row['when']) · {{ $row['when'] }}@endisset</span>
+                                        @if (($row['live'] ?? null) !== null)
+                                            {{-- Written by the plan once it ran: its votes on the site now. --}}
+                                            <span class="rg-admin-studio__node-live" title="Votes on {{ $row['label'] }} on the site now" data-live="{{ $row['label'] }}">▲ {{ $row['live'][0] }} ▼ {{ $row['live'][1] }}</span>
+                                        @endif
                                         <span class="rg-admin-studio__node-vote" title="Up votes prepared on {{ $row['label'] }}"><x-admin.ui.icon name="thumbs-up" :size="12" label="Up votes" /><span x-text="$store.rgCommentVotes?.nodes?.[{{ $row['id'] }}]?.up ?? {{ $row['up'] }}">{{ $row['up'] }}</span></span>
                                         <span class="rg-admin-studio__node-vote" title="Down votes prepared on {{ $row['label'] }}"><x-admin.ui.icon name="thumbs-down" :size="12" label="Down votes" /><span x-text="$store.rgCommentVotes?.nodes?.[{{ $row['id'] }}]?.down ?? {{ $row['down'] }}">{{ $row['down'] }}</span></span>
                                         <span class="rg-admin-studio__node-unsaved" x-show="$store.rgCommentVotes?.nodes?.[{{ $row['id'] }}]?.changed" x-cloak>Not saved</span>

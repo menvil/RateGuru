@@ -167,6 +167,33 @@ final readonly class StudioBoostThread
     }
 
     /**
+     * The comments under the post the plan's own actions wrote once it ran,
+     * each with the comment of its discussion it was written from — so a
+     * screen draws each once, as the plan's own, never again among the
+     * comments that were already there.
+     *
+     * @return array<int, int> the discussion node's id, by the id of the comment written
+     */
+    public static function writtenBy(StudioPlan $plan): array
+    {
+        $written = [];
+
+        foreach (StudioAction::query()->where('studio_plan_id', $plan->getKey())
+            ->whereIn('type', [StudioActionType::CreateComment, StudioActionType::CreateReply])
+            ->where('result_type', (new Comment)->getMorphClass())
+            ->whereNotNull('result_id')
+            ->get(['id', 'result_id', 'payload']) as $action) {
+            $node = $action->payload['discussion_node_id'] ?? null;
+
+            if (is_int($node)) {
+                $written[(int) $action->result_id] = $node;
+            }
+        }
+
+        return $written;
+    }
+
+    /**
      * The comments already under the post a plan's own replies answer.
      *
      * @return list<int>

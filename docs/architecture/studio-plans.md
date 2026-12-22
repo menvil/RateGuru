@@ -147,7 +147,7 @@ the bounds and whether what the plan names exists; on top of them:
 | author's answers | answers among the active options of the active rating questions as `RatingConfigurationManager` has them now, one per question | `answer_missing`, `answer_inactive`, `answer_group_repeated` |
 | date | for `at_date`, a date from 1970 to 2038 — past or future alike; `now` needs none | `publish_at_missing`, `publish_at_out_of_range` |
 | discussion | none, or one the executor can publish as it is: the discussion's own rules (`StudioDiscussionValidationRules::validated()`) — at most 40 comments, two levels, every reply under a comment of this plan and no earlier than it, texts of a comment's length, moments from the post to 30 days after it — every comment within the dates a post may carry (`fitsPostDates()`), and every Persona of it a Persona, not deleted, `Active` and able to comment (`canComment()`). A discussion written for an earlier title is an editor's warning, never a refusal | `discussion_too_large`, `discussion_shape_invalid`, `discussion_text_invalid`, `discussion_timing_invalid`, `discussion_date_out_of_range`, `discussion_persona_deleted`, `discussion_persona_not_persona`, `discussion_persona_restricted` |
-| votes | none, or votes the executor can cast as they are (`StudioVoteValidationRules::readinessProblems()`, the codes of `readinessErrors()`): at most 1,000; each of its kind's own shape — up or down on the post or a comment, an option and no way for a rating question — a vote named by its id this plan's; its Persona a Persona, not deleted, `Active` and able to vote (`canVote()`); never on the post as its author, nor on a comment it writes; once per target; a comment voted on one of this plan's discussion — whose action the approval writes — and no later than the vote; no vote before the post, more than 30 days after it, or past the dates a post may carry; an option an active one of an active rating question, its own; for a boost, its post's author as the target post's (`StudioPlan::postAuthorId()`), and no vote on the post, nor answer to a question, by a Persona that already voted on it or answered that question on the site (`StudioBoostCastVotes`) | `votes_too_many`, `vote_shape_invalid`, `vote_persona_deleted`, `vote_persona_not_persona`, `vote_persona_restricted`, `vote_own_content`, `vote_repeated`, `vote_direction_invalid`, `vote_comment_missing`, `vote_timing_invalid`, `vote_date_out_of_range`, `vote_option_unavailable`, `vote_already_cast` |
+| votes | none, or votes the executor can cast as they are (`StudioVoteValidationRules::readinessProblems()`, the codes of `readinessErrors()`): at most 1,000; each of its kind's own shape — up or down on the post or a comment, an option and no way for a rating question — a vote named by its id this plan's; its Persona a Persona, not deleted, `Active` and able to vote (`canVote()`); never on the post as its author, nor on a comment it writes; once per target; a comment voted on one of this plan's discussion — whose action the approval writes — and no later than the vote, or for a boost one already under its post the post still shows, never its voter's own, and — once the start is a date — no later than the vote; no vote before the post, more than 30 days after it, or past the dates a post may carry; an option an active one of an active rating question, its own; for a boost, its post's author as the target post's (`StudioPlan::postAuthorId()`), and no vote on the post or on a comment under it, nor answer to a question, by a Persona that already voted on it or answered that question on the site (`StudioBoostCastVotes`) | `votes_too_many`, `vote_shape_invalid`, `vote_persona_deleted`, `vote_persona_not_persona`, `vote_persona_restricted`, `vote_own_content`, `vote_repeated`, `vote_direction_invalid`, `vote_comment_missing`, `vote_timing_invalid`, `vote_date_out_of_range`, `vote_option_unavailable`, `vote_already_cast` |
 
 ### Approving
 
@@ -613,7 +613,9 @@ below).
 
 Each vote is a row of `studio_plan_votes` (`StudioPlanVote`,
 `StudioPlan::votes()`): one Persona's intention to vote on one target one way.
-It holds no `post_id` or `comment_id` — in a Draft neither exists:
+It holds no `post_id` — a publication's post does not exist yet, a boost's is
+the plan's own `target_post_id` — and a `comment_id` only for a boost's vote
+on a comment already under its post:
 
 | Column | Contract |
 | --- | --- |
@@ -622,20 +624,23 @@ It holds no `post_id` or `comment_id` — in a Draft neither exists:
 | `type` | `vote_post`, `vote_comment` or `vote_rating` — the three votes of `StudioActionType` |
 | `vote_type` | `up` or `down` (`VoteType`) on the post or a comment; none for a rating question |
 | `discussion_node_id` | the prepared comment or reply a `vote_comment` is on, of the same plan — `(discussion_node_id, studio_plan_id)` references the comment's `(id, studio_plan_id)`, so not even the database lets it reach another plan's comment; cascades — the vote goes with its comment |
+| `comment_id` | for a boost, the comment or reply already under its post a `vote_comment` is on instead — a member's or a Persona's, read live, never copied; cascades — a prepared vote on a comment purged has nothing left to vote on, and a member's purge is never held back by a plan (see "Deletions" below) |
 | `rating_group_id`, `rating_option_id` | the rating question and the option a `vote_rating` chooses, as ids only — see "Deletions" below |
-| `target_key` | what it is a vote on: `post`, `comment:{discussion_node_id}` or `rating:{rating_group_id}` |
+| `target_key` | what it is a vote on: `post`, `comment:{discussion_node_id}`, `posted:{comment_id}` or `rating:{rating_group_id}` |
 | `offset_seconds` | how long after the post it is cast: 0 to 30 days |
 | `sort_order` | its place among votes of one moment, 0 to 65,535; places may be equal, the id then keeping the order |
 
 The database holds each kind to its own fields on every engine — a `CHECK`
 with the table, an `enum` for each closed set: a vote on the post names no
 comment and no option and is keyed `post`; a vote on a comment names its
-comment and no option and is keyed `comment:…`; a rating vote names its
+comment — the plan's own, keyed `comment:…`, or one already under a boost's
+post, keyed `posted:…`, never both — and no option; a rating vote names its
 question and option, goes neither up nor down, and is keyed `rating:…` — and
 the moment and the place to their bounds. SQLite takes a `CHECK` only with its
 table, so there the migration writes the table whole. Indexes serve a plan's
 votes in the order they are cast (`studio_plan_id`, `offset_seconds`,
-`sort_order`, `id`), a comment's votes and a Persona's prepared votes. Nothing
+`sort_order`, `id`), a comment's votes — the plan's own, and one already
+under the post — and a Persona's prepared votes. Nothing
 is mass assignable: rows are written only by `SaveStudioVotesAction`.
 
 ### Three kinds
@@ -643,12 +648,15 @@ is mass assignable: rows are written only by `SaveStudioVotesAction`.
 | Kind | Needs | Never |
 | --- | --- | --- |
 | `vote_post` | a Persona, `up` or `down`, a moment | the post's own author (`StudioPlan.author_user_id`) |
-| `vote_comment` | a Persona, `up` or `down`, a comment or reply of this plan's discussion, a moment no earlier than the comment's | the comment's own Persona |
+| `vote_comment` | a Persona, `up` or `down`, a comment or reply of this plan's discussion, a moment no earlier than the comment's — or, for a boost, a comment or reply already under its post that the post still shows, a moment that, once the start is a date, is no earlier than that comment's `created_at` | the comment's own Persona — its own writer, for a comment already there — and, for one already there, a Persona that voted on it on the site already (`vote_already_cast`) |
 | `vote_rating` | a Persona, an option, a moment; the question is the option's own | the post's own author; an option of another question than the one named; a second option of one question |
 
 A field of another kind is refused, never ignored. Which real comment a
-`vote_comment` is on is the result of that comment's `create_comment` or
-`create_reply` once the plan runs; nothing in a Draft names it.
+`vote_comment` of the plan's own comment is on is the result of that comment's
+`create_comment` or `create_reply` once the plan runs; nothing in a Draft
+names it. A vote on a comment already under a boost's post names it by id
+from the start (`commentId`), and a save naming both that and a comment of
+the plan's own is refused.
 
 ### One vote per target
 
@@ -680,6 +688,17 @@ moved to make it fit.
   with it, and a comment with replies takes the votes on its replies too; the
   votes on other comments, on the post and for the rating questions stay. That
   is the discussion's own save, an operation on the Draft itself.
+- **A comment already under a boost's post** — hidden by a moderator or
+  deleted by its author, it is still there, and a vote saved on it is kept as
+  it is by every save that keeps it — never moved to another — until the votes
+  are to be cast: then the preflight refuses it (`vote_comment_missing`), and
+  a new vote on it is refused at once. The Comment votes editor no longer
+  draws a comment the post does not show, so the next time it makes the
+  comments' votes again it leaves that vote out, as it does one on a comment
+  the discussion no longer has. Purged, it takes the votes prepared on
+  it with it (`ON DELETE CASCADE`, as a prepared reply to it goes). An
+  approved plan's action keeps the comment's id in its payload, and is
+  cancelled when it runs and finds the comment gone (`comment_unavailable`).
 - **A rating option or question** — the rating configuration stays its own to
   change: the ids carry no foreign key, so archiving, deactivating or deleting
   an option is never refused or changed by a prepared vote, and the vote is
@@ -1003,6 +1022,29 @@ discussion's own card, tabs and dialogs stay as they are; the votes on the
 post and its questions stay on Post · Votes. Like the other editors it is
 drawn once with the page, so its settings and the votes made of them live as
 long as the page does.
+
+A boost's comments already under its post (`p{comment}` wherever a comment of
+the plan's own is keyed by its id) are targets of their own here: each one the
+post shows and the plan did not write itself, drawn on the tree with its ▲
+and ▼ as the site counts them now beside the votes prepared on it, with See
+breakdown. Its breakdown sets its up and down votes and when they come, as a
+plan comment's does, from its own moment counted from the start, never before
+the start (`BuildStudioDiscussionVotesData::postedMoment()`); it has no
+priority and takes no share of Total up and Total down, which stay the plan's
+own comments'. Its votes are on the Timing tab at its fixed moment — the
+comment itself never moved there — and on the Voters tab by its name, E1, E2,
+…. Neither its writer nor a Persona that voted on it on the site
+(`StudioBoostCastVotes::commentVoters()`) is drawn for it, and the random
+voters grow to cover both. **Spread over the posted comments**, on the Comment
+votes card, sets them all at once: so many votes, so many in a hundred of them
+up, over so long from each comment's moment, the votes prepared on them
+replaced (`spreadOnPosted()`). They are never shared out evenly:
+`BuildStudioDiscussionVotesData::spreadOverPosted()` places them one at a time,
+each on a comment drawn in proportion to one plus its score above nothing —
+the site's up less down now, with the votes placed so far — so a comment that
+already scores higher draws more, and every vote placed up makes its comment
+likelier still; which go up is drawn as well, and no comment takes more votes
+than Personas can vote on it.
 
 What is on it:
 
@@ -1722,7 +1764,9 @@ them is ever called on a vote already there.
    wrote, the one whose `discussion_node_id` the vote names, on the post the
    plan's own `create_post` wrote. A boost's vote on its post, or answer to
    one of its questions, has no parent: it is cast on the post the boost
-   targets (`planPostId()`), and a boost's vote on a comment on that post. A
+   targets (`planPostId()`), and a boost's vote on a comment on that post —
+   and so has its vote on a comment already under that post, the comment
+   named in its payload (`comment_id`), read again under its lock. A
    result of another kind, another plan's, or a comment of another post is
    never voted on: the action fails, `unexpected_failure`.
 2. **The locks**, in the project's order: the action; the voting Persona's
@@ -2029,6 +2073,15 @@ latest ones (`StudioBoostThread::forPlan()`), so those replies are drawn,
 re-timed after the end of their branch and written again under them. The post's card counts every comment it shows, and
 is read again every few seconds while its media is analysed.
 
+Each comment already there shows its ▲ and ▼ as the site counts them now, and
+the votes the plan prepares on it, set with the Comment votes editor as a plan
+comment's are ("The Comment votes editor"). Once the boost has run, the
+comments it wrote are under the post too: each is drawn once, as the plan's
+own row (`StudioBoostThread::writtenBy()`, the result of its `create_comment`
+or `create_reply` mapped back to the comment of the discussion it was written
+from) with its votes on the site now, never again as Already posted, and a
+comment already there answering it is drawn under it.
+
 ### Times
 
 `StudioThreadTimeline` decides when each new comment comes, never the model.
@@ -2106,9 +2159,12 @@ least one comment or one vote (`boost_empty`); each reply to a comment already
 there answering one the post still shows (`discussion_reply_target_unavailable`)
 and, once the start is a date, no earlier than it (`discussion_reply_too_early`);
 and its votes held as a publication's are — the target post's author never a
-voter (`vote_own_content`) — and besides no vote on the post, nor answer to a
-question, by a Persona that already voted on it or answered that question on
-the site (`vote_already_cast`), asked of a Draft only. A vote problem is sent
+voter (`vote_own_content`) — and besides no vote on the post or on a comment
+under it, nor answer to a question, by a Persona that already voted on it or
+answered that question on the site (`vote_already_cast`), asked of a Draft
+only; a vote on a comment already there on one the post still shows
+(`vote_comment_missing`), never its writer's (`vote_own_content`), and — once
+the start is a date — no earlier than it (`vote_timing_invalid`). A vote problem is sent
 to the Discussion step when every vote it marks is on a comment, else to the
 Votes step. Two warnings never refuse it
 (`StudioPlanApprovalPreflight::warnings()`, `StudioPlanApprovalWarning`): another
@@ -2126,7 +2182,8 @@ when it runs.
 no action, nor does a vote on the post or an answer to one of its questions;
 a reply to one of the boost's own comments on that comment's action, and a
 reply to a comment already there on none — that comment is named in its
-payload (`reply_to_comment_id`). Each vote's `occurs_at` is the start plus its
+payload (`reply_to_comment_id`), and so is a vote on a comment already there
+(`comment_id`), on none either. Each vote's `occurs_at` is the start plus its
 `offset_seconds`, as a comment's is. The executor casts a vote on the post and
 an answer on the post the boost targets ("Votes", under "Running a plan"): a
 vote of the Persona's found there already is the action's when it is the
@@ -2134,7 +2191,9 @@ same, and fails it (`vote_conflict`) when it is not, nothing taken back. The exe
 post the boost targets, in the same lock order as ever (the action, the
 Persona's and the post author's `users` rows, the plan, the post, the comment
 answered); a reply's comment found deleted, hidden or a reply cancels that
-reply alone and its votes (`reply_target_unavailable`). The post found hidden,
+reply alone and its votes (`reply_target_unavailable`), and a comment already
+there a vote is on found deleted or hidden cancels that vote alone
+(`comment_unavailable`). The post found hidden,
 rejected, deleted or purged cancels the action, and then — in a transaction of
 its own, the Stop's lock order — everything of the boost still waiting, held,
 failed or sent (`CancelStudioBoostForUnavailablePostAction`, `post_unavailable`,
@@ -2149,8 +2208,9 @@ nothing.
 The Publication step's Action plan is the final timeline before approval: the
 comments already under the post (Existing, Already posted) among the plan's
 own actions, each new comment after the start ("After the start · keeps its
-past date" for a past start) and each reply after the comment it answers
-("After E1"), on approval or at its own moment.
+past date" for a past start), each reply after the comment it answers
+("After E1"), and each vote on a comment already there named by it
+("Upvote E1", "After E1"), on approval or at its own moment.
 
 ### Time zone
 
@@ -2166,11 +2226,15 @@ one after it.
 
 ### Later
 
-Votes on the comments already under the post are not prepared by a boost yet;
-nor does a Persona that already commented answer in its own branch. A boost's comments notify
+A Persona that already commented does not answer in its own branch yet. A
+boost's votes on the comments already under its post come over their spread
+one after another at even steps; only how many each comment gets is drawn
+unevenly. A boost's comments notify
 the post's author as any comment does, at the moment each runs — a past start
 arrives as a burst. Members' comments are sent to OpenAI as context, by alias
-and capped. Comments raise the post's score as any comment does.
+and capped. Comments raise the post's score as any comment does, and an up
+vote on a member's comment recognises that member as any member's up vote
+does.
 
 ## The Publication step
 

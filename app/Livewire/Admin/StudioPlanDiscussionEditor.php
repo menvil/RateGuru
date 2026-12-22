@@ -1025,7 +1025,7 @@ final class StudioPlanDiscussionEditor extends Component
                 'start' => $plan->publication_mode === StudioPlanPublicationMode::AtDate && $plan->publish_at !== null
                     ? 'the start, '.$plan->publish_at->setTimezone(AdminTimeZone::current())->format('d M Y, H:i').' '.AdminTimeZone::current()
                     : 'the start, when the plan is approved',
-                'posted' => $thread !== null ? count($thread->comments) : 0,
+                'posted' => $thread !== null ? count($thread->comments) - count(array_intersect_key(StudioBoostThread::writtenBy($plan), array_flip(array_column($thread->comments, 'id')))) : 0,
                 // Every comment the post shows: more than the tree draws only past StudioBoostThread::MOST_SHOWN.
                 'shows' => $thread !== null ? Comment::query()->where('post_id', $thread->postId)->where('status', CommentStatus::Visible)->count() : 0,
             ] : null,
@@ -1056,7 +1056,7 @@ final class StudioPlanDiscussionEditor extends Component
             'replacing' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($media) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now())
                 && app(StudioPostWriter::class)->isConfigured() && app(StudioThreadWriter::class)->isConfigured(),
             'flaggedCount' => count($flagged),
-            'rows' => $plan !== null && $thread !== null ? $this->amongPosted($plan, $thread, $displayed) : $displayed,
+            'rows' => $plan !== null && $thread !== null ? $this->amongPosted($plan, $thread, $displayed, $votes) : $displayed,
             'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null && $row['replyToCommentId'] === null)),
             'dialogData' => $this->dialog !== null ? $this->dialogData($rows, $labels, $people, $plan, $thread) : null,
             'deletingRow' => $this->deleting !== null ? $this->deletingData($rows, $ordered, $labels, $people) : null,
@@ -1485,7 +1485,7 @@ final class StudioPlanDiscussionEditor extends Component
      * @param  array<int, string>  $labels
      * @param  list<array<string, mixed>>  $rows
      * @param  Collection<int, User>  $people
-     * @param  array<int, array{up: int, down: int}>  $votes
+     * @param  array<int|string, array{up: int, down: int}>  $votes
      * @return array<string, mixed>
      */
     private function displayRow(array $entry, array $labels, array $rows, Collection $people, array $votes, ?StudioBoostThread $thread = null): array
@@ -1518,18 +1518,20 @@ final class StudioPlanDiscussionEditor extends Component
 
     /**
      * The votes the plan has saved on its comments, up and down, by comment —
-     * as they are cast once it runs. Read again on every drawing, so a save
-     * of the Comment votes editor shows here with the version it moves.
+     * as they are cast once it runs: a comment of its discussion by its id,
+     * one already under a boost's post as `p{comment}`. Read again on every
+     * drawing, so a save of the Comment votes editor shows here with the
+     * version it moves.
      *
-     * @return array<int, array{up: int, down: int}>
+     * @return array<int|string, array{up: int, down: int}>
      */
     private static function savedVotes(StudioPlan $plan): array
     {
         return StudioPlanVote::query()
             ->where('studio_plan_id', $plan->getKey())
             ->where('type', StudioActionType::VoteComment)
-            ->get(['discussion_node_id', 'vote_type'])
-            ->groupBy('discussion_node_id')
+            ->get(['discussion_node_id', 'comment_id', 'vote_type'])
+            ->groupBy(fn (StudioPlanVote $vote): int|string => $vote->comment_id !== null ? 'p'.$vote->comment_id : (int) $vote->discussion_node_id)
             ->map(fn (EloquentCollection $votes): array => [
                 'up' => $votes->where('vote_type', VoteType::Up)->count(),
                 'down' => $votes->where('vote_type', VoteType::Down)->count(),
@@ -1661,24 +1663,45 @@ final class StudioPlanDiscussionEditor extends Component
     /**
      * A boost's tree: the comments already under its post — E1, E2, … fixed
      * at their own moments, each saying whether a member or a Persona wrote
-     * it, and whether that is the post's author — and the plan's own among them, each comment on
-     * the post by when it comes, each followed by the replies under it by
-     * theirs: the comments already there answering it, and the plan's.
+     * it, and whether that is the post's author, with its up and down votes
+     * as the site counts them now and the votes the plan prepares on it — and
+     * the plan's own among them, each comment on the post by when it comes,
+     * each followed by the replies under it by theirs: the comments already
+     * there answering it, and the plan's.
+     *
+     * Once the plan ran, the comments it wrote are under the post too: each
+     * is drawn once, as the plan's own (StudioBoostThread::writtenBy()), with
+     * the votes the site counts on it now, and a comment already there
+     * answering it is drawn under it.
      *
      * @param  list<array<string, mixed>>  $displayed  the plan's own comments, as displayRow() draws them
+     * @param  array<int|string, array{up: int, down: int}>  $votes  the votes the plan prepares, by comment (savedVotes())
      * @return list<array<string, mixed>>
      */
-    private function amongPosted(StudioPlan $plan, StudioBoostThread $thread, array $displayed): array
+    private function amongPosted(StudioPlan $plan, StudioBoostThread $thread, array $displayed, array $votes = []): array
     {
         $start = self::startOf($plan);
         $zone = AdminTimeZone::current();
         $users = User::query()->whereKey(array_values(array_unique(array_column($thread->comments, 'user_id'))))->with('avatarAsset.variants')->get()->keyBy('id');
         $names = array_map(fn (string $alias): string => 'E'.substr($alias, strlen(StudioBoostThread::ALIAS)), $thread->aliases());
         $at = fn (int $seconds): CarbonImmutable => $start->addSeconds($seconds);
+        // The comments the plan wrote, by the comment of its discussion each was written from.
+        $written = StudioBoostThread::writtenBy($plan);
+        $node = fn (int $comment): ?int => $written[$comment] ?? null;
+        // Their up and down votes as the site counts them now.
+        $live = Comment::query()->whereKey(array_column($thread->comments, 'id'))->get(['id', 'upvotes_count', 'downvotes_count'])
+            ->mapWithKeys(fn (Comment $comment): array => [(int) $comment->id => [(int) $comment->upvotes_count, (int) $comment->downvotes_count]])->all();
+        $livePlan = [];
         $roots = [];
         $under = [];
 
         foreach ($thread->comments as $comment) {
+            if ($node($comment['id']) !== null) {
+                $livePlan[$node($comment['id'])] = $live[$comment['id']] ?? [0, 0];
+
+                continue;
+            }
+
             $row = [
                 'posted' => true,
                 'id' => 'p'.$comment['id'],
@@ -1695,13 +1718,17 @@ final class StudioPlanDiscussionEditor extends Component
                 'when' => $comment['created_at']->setTimezone($zone)->format('d M Y, H:i'),
                 'repliable' => $comment['repliable'],
                 'flagged' => false,
-                'up' => 0,
-                'down' => 0,
+                // The votes the site counts on it now, and those the plan prepares on it besides.
+                'live' => $live[$comment['id']] ?? [0, 0],
+                'up' => $votes['p'.$comment['id']]['up'] ?? 0,
+                'down' => $votes['p'.$comment['id']]['down'] ?? 0,
                 'rewriting' => false,
             ];
 
             if ($comment['parent_id'] !== null) {
-                $under['p'.$comment['parent_id']][] = [$comment['created_at']->getTimestamp(), $row];
+                // Under the comment it answers: one already there, or one the plan wrote.
+                $parent = $node($comment['parent_id']);
+                $under[$parent !== null ? 'n'.$parent : 'p'.$comment['parent_id']][] = [$comment['created_at']->getTimestamp(), $row];
             } else {
                 $roots[] = [$comment['created_at']->getTimestamp(), $row];
             }
@@ -1710,7 +1737,7 @@ final class StudioPlanDiscussionEditor extends Component
         $root = null;
 
         foreach ($displayed as $row) {
-            $row = [...$row, 'posted' => false, 'when' => $at((int) $row['seconds'])->setTimezone($zone)->format('d M Y, H:i')];
+            $row = [...$row, 'posted' => false, 'when' => $at((int) $row['seconds'])->setTimezone($zone)->format('d M Y, H:i'), 'live' => $livePlan[$row['id']] ?? null];
 
             if (! $row['reply']) {
                 $root = 'n'.$row['id'];

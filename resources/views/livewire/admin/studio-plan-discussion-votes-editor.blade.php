@@ -3,7 +3,8 @@
     drawn where the step lays them out — the discussion editor keeps the places
     for them, this editor their state:
     - beside the Discussion settings, the Comment voters, and the Comment votes'
-      totals and timing for every comment;
+      totals and timing for every comment — and, for a boost, Spread over the
+      comments already under its post;
     - beside the discussion tree, the breakdown of the comment opened from it:
       its votes, its priority, when they come and who casts each;
     - on the tree's Voters tab, every voter with the comments it votes on, and
@@ -123,6 +124,27 @@
                             <p class="rg-admin-error"><x-admin.ui.icon name="circle-alert" :size="12" /> {{ $message }}</p>
                         @enderror
                     </div>
+                    @if ($postedCount > 0)
+                        {{-- A boost's comments already under its post: their votes set all at once, drawn toward those that already score higher. --}}
+                        <div class="rg-admin-studio__votes-block" data-testid="studio-comment-votes-posted">
+                            <div class="rg-admin-studio__votes-block-head">
+                                <span class="rg-admin-studio__persona-name">Comments already posted</span>
+                                <span class="rg-admin-studio__muted">+{{ $postedTotals[0] }} / −{{ $postedTotals[1] }} on {{ $postedVoted }} of {{ $postedCount }}</span>
+                            </div>
+                            <div class="rg-admin-studio__comment-votes-distribute">
+                                <x-admin.ui.number-stepper label="Votes" id="rg-admin-comment-votes-posted-count" :value="$postedVotes" :min="0" wire:model="postedVotes" />
+                                <x-admin.ui.number-stepper label="Up, %" id="rg-admin-comment-votes-posted-up" :value="$postedUpPercent" :min="0" :max="100" unit="%" wire:model="postedUpPercent" />
+                            </div>
+                            <div class="rg-admin-studio__votes-chips" role="radiogroup" aria-label="Spread the posted comments' votes over">
+                                <span class="rg-admin-studio__votes-chips-label">Spread over</span>
+                                @foreach ($spreadChoices as $seconds => $label)
+                                    <button type="button" role="radio" class="rg-admin-studio__votes-chip" aria-checked="{{ $postedSpread === $seconds ? 'true' : 'false' }}" aria-pressed="{{ $postedSpread === $seconds ? 'true' : 'false' }}" wire:click="$set('postedSpread', {{ $seconds }})" @disabled(! $editable)>{{ $label }}</button>
+                                @endforeach
+                            </div>
+                            <x-admin.ui.button size="sm" icon="shuffle" wire:click="spreadOnPosted" :disabled="! $editable">Spread over the posted comments</x-admin.ui.button>
+                            <p class="rg-admin-hint">Replaces the votes prepared on the comments already under the post. They go more to the comments that already score higher, and each vote up makes its comment likelier still, so they never land evenly. Each comment’s own are set in its breakdown. None comes before the start.</p>
+                        </div>
+                    @endif
                     <div class="rg-admin-studio__votes-block">
                         <div class="rg-admin-studio__votes-block-head">
                             <span class="rg-admin-studio__persona-name">When the votes come</span>
@@ -147,7 +169,7 @@
         <div class="rg-admin-studio__breakdown-host">
             @if ($breakdown !== null)
                 {{-- Opened above the screen, where it takes the tree's place: brought into view. --}}
-                <x-admin.ui.card :title="'Comment votes · '.$breakdown['label']" class="rg-admin-studio__breakdown" flush wire:key="comment-votes-breakdown-{{ $breakdown['id'] }}" x-init="if ($el.getBoundingClientRect().top < 0) $el.scrollIntoView({ block: 'start' })">
+                <x-admin.ui.card :title="'Comment votes · '.$breakdown['label'].($breakdown['posted'] ? ' · already posted' : '')" class="rg-admin-studio__breakdown" flush wire:key="comment-votes-breakdown-{{ $breakdown['id'] }}" x-init="if ($el.getBoundingClientRect().top < 0) $el.scrollIntoView({ block: 'start' })">
                     <x-slot:aside>
                         <x-admin.ui.icon-button icon="x" label="Close the breakdown" variant="ghost" size="sm" wire:click="closeBreakdown" />
                     </x-slot:aside>
@@ -158,7 +180,7 @@
                             <div class="rg-admin-studio__persona-text">
                                 <span class="rg-admin-studio__persona-name">{{ $breakdown['persona']['name'] ?? 'Deleted user' }} <span class="rg-admin-studio__muted">{{ $breakdown['replyTo'] !== null ? '↳ '.$breakdown['replyTo'] : '' }}</span></span>
                                 <span class="rg-admin-studio__breakdown-text">{{ $breakdown['body'] }}</span>
-                                <span class="rg-admin-studio__persona-short">Appears {{ $breakdown['at'] }} after the post</span>
+                                <span class="rg-admin-studio__persona-short">{{ $breakdown['posted'] ? 'Already under the post · its votes from '.$breakdown['at'].' after '.$breakdown['from'] : 'Appears '.$breakdown['at'].' after '.$breakdown['from'] }}</span>
                             </div>
                         </div>
 
@@ -181,6 +203,7 @@
                             <p class="rg-admin-studio__votes-problem"><x-admin.ui.icon name="circle-alert" :size="12" /> {{ $breakdown['problem'] }}</p>
                         @endif
 
+                        @unless ($breakdown['posted'])
                         {{-- One radio group: one tab stop, and the arrows, Home and End choose, as every radio group here. --}}
                         <div
                             class="rg-admin-studio__votes-chips"
@@ -196,7 +219,7 @@
 
                                     // The focus follows the choice once it is drawn — unless it went elsewhere
                                     // meanwhile; a request that failed leaves it where it is, and the choice as it was.
-                                    $wire.setPriority({{ $breakdown['id'] }}, next.dataset.value).then(() => {
+                                    $wire.setPriority(@js($breakdown['id']), next.dataset.value).then(() => {
                                         if ($el.contains(document.activeElement) || document.activeElement === document.body) {
                                             $el.querySelector('[role=radio][aria-checked=true]')?.focus()
                                         }
@@ -212,16 +235,19 @@
                         >
                             <span class="rg-admin-studio__votes-chips-label">Priority</span>
                             @foreach ($priorities as $value => $label)
-                                <button type="button" role="radio" class="rg-admin-studio__votes-chip" data-value="{{ $value }}" tabindex="{{ $breakdown['priority'] === $value ? '0' : '-1' }}" aria-checked="{{ $breakdown['priority'] === $value ? 'true' : 'false' }}" aria-pressed="{{ $breakdown['priority'] === $value ? 'true' : 'false' }}" wire:click="setPriority({{ $breakdown['id'] }}, '{{ $value }}')" @disabled(! $editable)>{{ $label }}</button>
+                                <button type="button" role="radio" class="rg-admin-studio__votes-chip" data-value="{{ $value }}" tabindex="{{ $breakdown['priority'] === $value ? '0' : '-1' }}" aria-checked="{{ $breakdown['priority'] === $value ? 'true' : 'false' }}" aria-pressed="{{ $breakdown['priority'] === $value ? 'true' : 'false' }}" wire:click="setPriority(@js($breakdown['id']), '{{ $value }}')" @disabled(! $editable)>{{ $label }}</button>
                             @endforeach
                         </div>
                         <p class="rg-admin-hint">How much of Total up and Total down this comment gets when Distribute automatically shares them: High three parts, Normal two, Low one. It changes no vote until then.</p>
+                        @else
+                        <p class="rg-admin-hint">Already under the post: its votes take no share of Total up and Total down. Set them here, or for every posted comment at once with Spread over the posted comments. Its writer and the personas that already voted on it never vote on it.</p>
+                        @endunless
 
                         @foreach (['first' => 'First vote after', 'spread' => 'Spread over'] as $field => $label)
                             <div class="rg-admin-studio__votes-chips" role="group" aria-label="{{ $label }} {{ $breakdown['label'] }}">
                                 <span class="rg-admin-studio__votes-chips-label">{{ $label }}</span>
                                 @foreach ($breakdown['chips'][$field] as $chip)
-                                    <button type="button" class="rg-admin-studio__votes-chip" aria-pressed="{{ $chip['on'] ? 'true' : 'false' }}" wire:click="setTiming('{{ $field }}', {{ $chip['seconds'] }}, {{ $breakdown['id'] }})" @disabled(! $editable)>{{ $chip['label'] }}</button>
+                                    <button type="button" class="rg-admin-studio__votes-chip" aria-pressed="{{ $chip['on'] ? 'true' : 'false' }}" wire:click="setTiming('{{ $field }}', {{ $chip['seconds'] }}, @js($breakdown['id']))" @disabled(! $editable)>{{ $chip['label'] }}</button>
                                 @endforeach
                             </div>
                         @endforeach
@@ -249,7 +275,7 @@
                                             <x-admin.ui.badge :tone="$vote['persona']['status']['tone']">{{ $vote['persona']['status']['label'] }}</x-admin.ui.badge>
                                         @endif
                                     </span>
-                                    <span class="rg-admin-studio__persona-short">{{ $vote['when'] }} after the post · {{ $vote['after'] }}</span>
+                                    <span class="rg-admin-studio__persona-short">{{ $vote['when'] }} after {{ $breakdown['from'] }} · {{ $vote['after'] }}</span>
                                     @if ($vote['problem'] !== null)
                                         <span class="rg-admin-studio__votes-problem"><x-admin.ui.icon name="circle-alert" :size="12" /> {{ $vote['problem'] }}</span>
                                     @endif
@@ -349,9 +375,12 @@
                                         @include('livewire.admin.studio-plan-offset-field', [
                                             'seconds' => $row['seconds'],
                                             'label' => 'Offset of '.$row['action'].' by '.($row['who']['name'] ?? 'a deleted user').' on '.$row['parent'],
-                                            'call' => '$wire.setMoment('.$row['node'].', '.$row['persona'].', seconds)',
+                                            'call' => '$wire.setMoment('.\Illuminate\Support\Js::from($row['node']).', '.$row['persona'].', seconds)',
                                             'disabled' => ! $editable,
                                         ])
+                                    @elseif ($row['posted'])
+                                        {{-- A comment already under the post: fixed at its own moment, never moved here. --}}
+                                        <span class="rg-admin-studio__mono">+{{ \App\Livewire\Admin\StudioPlanDiscussionEditor::relative($row['seconds']) }}</span>
                                     @else
                                         @include('livewire.admin.studio-plan-offset-field', [
                                             'seconds' => $row['seconds'],

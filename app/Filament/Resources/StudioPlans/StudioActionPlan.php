@@ -481,6 +481,8 @@ final class StudioActionPlan
         $node = is_int($payload['discussion_node_id'] ?? null) ? $payload['discussion_node_id'] : null;
         $label = $node !== null ? ($labels['nodes'][$node] ?? 'a removed comment') : null;
         $posted = is_int($payload['reply_to_comment_id'] ?? null) ? ($labels['posted'][$payload['reply_to_comment_id']] ?? 'a comment on the post') : null;
+        // A vote on a comment already under a boost's post, named as the Discussion step names it.
+        $voted = is_int($payload['comment_id'] ?? null) ? ($labels['posted'][$payload['comment_id']] ?? 'a comment on the post') : null;
         $parent = $posted ?? ($node !== null && isset($labels['parents'][$node]) ? ($labels['nodes'][$labels['parents'][$node]] ?? 'its comment') : 'its comment');
         $up = ($payload['vote_type'] ?? null) === 'up';
         $text = fn (): ?string => ($body = $payload['body'] ?? ($node !== null ? $labels['bodies'][$node] ?? null : null)) !== null ? Str::limit(trim((string) $body), self::EXCERPT) : null;
@@ -490,7 +492,7 @@ final class StudioActionPlan
             StudioActionType::CreateComment => ['icon' => 'message-square', 'action' => 'Comment · '.$label, 'title' => $text(), 'strong' => false],
             StudioActionType::CreateReply => ['icon' => 'reply', 'action' => 'Reply to '.$parent.' · '.$label, 'title' => $text(), 'strong' => false],
             StudioActionType::VotePost => ['icon' => $up ? 'thumbs-up' : 'thumbs-down', 'action' => ($up ? 'Upvote' : 'Downvote').' the post', 'title' => null, 'strong' => false],
-            StudioActionType::VoteComment => ['icon' => $up ? 'thumbs-up' : 'thumbs-down', 'action' => ($up ? 'Upvote ' : 'Downvote ').$label, 'title' => null, 'strong' => false],
+            StudioActionType::VoteComment => ['icon' => $up ? 'thumbs-up' : 'thumbs-down', 'action' => ($up ? 'Upvote ' : 'Downvote ').($voted ?? $label), 'title' => null, 'strong' => false],
             StudioActionType::VoteRating => [
                 'icon' => 'star',
                 'action' => 'Answer · '.($labels['groups'][(int) ($payload['rating_group_id'] ?? 0)] ?? 'a removed question').' · '.($labels['options'][(int) ($payload['rating_option_id'] ?? 0)] ?? 'a removed option'),
@@ -529,6 +531,10 @@ final class StudioActionPlan
             return $plan->publication_mode === StudioPlanPublicationMode::AtDate && $occursAt->lessThan($now)
                 ? 'After the start · keeps its past date'
                 : 'After the start';
+        }
+
+        if ($type === StudioActionType::VoteComment && is_int($payload['comment_id'] ?? null)) {
+            return 'After '.($labels['posted'][$payload['comment_id']] ?? 'the comment it is on');
         }
 
         if ($type === StudioActionType::VoteComment) {

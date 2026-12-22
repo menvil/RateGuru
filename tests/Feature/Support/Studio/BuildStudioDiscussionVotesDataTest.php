@@ -324,3 +324,32 @@ it('only reads: nothing is written', function () {
 
     expect($writes)->toBe([])->and(StudioPlanVote::query()->exists())->toBeFalse();
 });
+
+it('spreads many votes over comments already under a post as a thread gathers them: so many up, none past what can vote, the same for the same seed', function () {
+    $spread = BuildStudioDiscussionVotesData::spreadOverPosted(['p1' => 0, 'p2' => 0, 'p3' => 0], ['p1' => 30, 'p2' => 4, 'p3' => 30], 40, 70, 7);
+
+    expect(array_sum(array_map(fn (array $counts): int => $counts['up'] + $counts['down'], $spread)))->toBe(40)
+        ->and(array_sum(array_column($spread, 'up')))->toBe(28)
+        ->and($spread['p2']['up'] + $spread['p2']['down'])->toBeLessThanOrEqual(4)
+        ->and(BuildStudioDiscussionVotesData::spreadOverPosted(['p1' => 0, 'p2' => 0, 'p3' => 0], ['p1' => 30, 'p2' => 4, 'p3' => 30], 40, 70, 7))->toBe($spread)
+        // More than every comment can take: what fits, and no more.
+        ->and(array_sum(array_map(fn (array $counts): int => $counts['up'] + $counts['down'], BuildStudioDiscussionVotesData::spreadOverPosted(['p1' => 0, 'p2' => 0], ['p1' => 2, 'p2' => 3], 10, 50, 7))))->toBe(5)
+        ->and(BuildStudioDiscussionVotesData::spreadOverPosted(['p1' => 3], ['p1' => 5], 0, 50, 7))->toBe(['p1' => ['up' => 0, 'down' => 0]]);
+});
+
+it('gives the comments already under a post that score higher more of the votes spread over them, never an even share', function () {
+    $scores = ['p1' => 25, 'p2' => 0, 'p3' => 0, 'p4' => 0];
+    $high = 0;
+    $even = 0;
+
+    foreach (range(1, 20) as $seed) {
+        $spread = BuildStudioDiscussionVotesData::spreadOverPosted($scores, array_fill_keys(array_keys($scores), 100), 40, 100, $seed);
+        $counts = array_map(fn (array $counts): int => $counts['up'] + $counts['down'], $spread);
+        $high += $counts['p1'];
+        $even += count(array_unique($counts)) === 1 ? 1 : 0;
+    }
+
+    // An even share would be ten each; the comment already scoring 25 draws most of the forty, draw after draw.
+    expect($high / 20)->toBeGreaterThan(25)
+        ->and($even)->toBe(0);
+});

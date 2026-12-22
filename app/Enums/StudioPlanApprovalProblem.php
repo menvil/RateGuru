@@ -160,11 +160,11 @@ enum StudioPlanApprovalProblem: string
             self::VoteOwnContent => 'A persona votes on its own post or its own comment. Choose another one.',
             self::VoteRepeated => 'A persona votes on the post, a comment or a rating question twice. Keep one of its votes.',
             self::VoteDirectionInvalid => 'A vote on the post or a comment goes neither up nor down. Choose its way.',
-            self::VoteCommentMissing => 'A vote is on a comment this plan does not publish. Reload the plan.',
+            self::VoteCommentMissing => 'A vote is on a comment this plan does not publish, or on one the post no longer shows. Take the vote away, or reload the plan.',
             self::VoteTimingInvalid => 'A vote comes before the post or the comment it is on, or more than 30 days after the post. Fix its time.',
             self::VoteDateOutOfRange => 'A vote would come after 2038, past the latest date a post may carry. Bring it closer to the post.',
             self::VoteOptionUnavailable => 'A rating vote chooses an option that is archived, gone or not its question’s own, or a question that is not active. Choose another option.',
-            self::VoteAlreadyCast => 'A persona votes on the post, or answers one of its rating questions, as it already did on the site. Choose another one.',
+            self::VoteAlreadyCast => 'A persona votes on the post or on a comment under it, or answers one of its rating questions, as it already did on the site. Choose another one.',
         };
     }
 }

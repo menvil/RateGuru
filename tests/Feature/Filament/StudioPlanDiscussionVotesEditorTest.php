@@ -132,8 +132,8 @@ it('counts every step of a count\'s buttons, two sent before the page redraws in
         ->call('stepVotes', $this->c1, 'up', 5)->assertSet("targets.{$this->c1}.up", 0);
 
     expect(file_get_contents(resource_path('views/livewire/admin/studio-plan-vote-count.blade.php')))
-        ->toContain("wire:click=\"stepVotes({{ \$node }}, '{{ \$way }}', 1)\"")
-        ->toContain("wire:click=\"stepVotes({{ \$node }}, '{{ \$way }}', -1)\"");
+        ->toContain("wire:click=\"stepVotes(@js(\$node), '{{ \$way }}', 1)\"")
+        ->toContain("wire:click=\"stepVotes(@js(\$node), '{{ \$way }}', -1)\"");
 });
 
 it('offers no fewer at none in a comment\'s breakdown, and a fewer again once there is one', function () {

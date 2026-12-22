@@ -4,6 +4,7 @@ use App\Actions\Comments\DeleteCommentAction;
 use App\Actions\Comments\HideCommentAction;
 use App\Actions\Moderation\HidePostAction;
 use App\Actions\Rating\VoteRatingOptionAction;
+use App\Actions\Votes\VoteCommentAction;
 use App\Actions\Votes\VotePostAction;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
@@ -29,7 +30,9 @@ use Illuminate\Support\Facades\Http;
  * written as a past date, a future one waiting for it. A comment answered
  * that is gone cancels that reply alone; the post gone cancels everything
  * still waiting. Its votes on the post and its answers to the post's rating
- * questions are cast on that post, never toggling a vote already there.
+ * questions are cast on that post, and its votes on a comment already under
+ * it on that comment — gone by then, that vote alone is cancelled — never
+ * toggling a vote already there.
  */
 beforeEach(function () {
     // The database queue, not a fake: a job dispatched after the commit is
@@ -325,3 +328,75 @@ it('cancels a boost\'s votes on its post once the post is hidden before they run
         ->and(RatingVote::query()->exists())->toBeFalse()
         ->and($plan->fresh()->status)->toBe(StudioPlanStatus::Cancelled);
 });
+
+/**
+ * A boost of the post starting then, approved now, voting the comment
+ * already under it — a member's, at a quarter past — up at twenty past, and
+ * the post up at half past.
+ *
+ * @return array{plan: StudioPlan, vote: StudioAction, post: StudioAction}
+ */
+function approvedPostedCommentVote($test, string $start): array
+{
+    $plan = studioBoostOf($test->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse($start)]);
+    saveStudioVotes($test->admin, $plan, [
+        studioVote(['type' => 'vote_comment', 'personaUserId' => $test->voter->id, 'voteType' => 'up', 'commentId' => $test->posted->id, 'offsetSeconds' => 600]),
+        studioVote(['type' => 'vote_post', 'personaUserId' => $test->voter->id, 'voteType' => 'up', 'offsetSeconds' => 1_200]),
+    ]);
+    approveStudioPlan($test->admin, $plan);
+    $actions = StudioAction::query()->where('studio_plan_id', $plan->id)->get()->keyBy(fn (StudioAction $action): string => $action->type->value);
+
+    return ['plan' => $plan, 'vote' => $actions['vote_comment'], 'post' => $actions['vote_post']];
+}
+
+it('casts a boost\'s vote on a comment already under its post on that comment, dated from its start', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    ['plan' => $plan, 'vote' => $action] = approvedPostedCommentVote($this, '2026-12-01 00:10:00');
+    $postUpdated = $this->post->fresh()->updated_at->toDateTimeString();
+    $commentUpdated = $this->posted->fresh()->updated_at->toDateTimeString();
+
+    expect($action->parent_action_id)->toBeNull();
+
+    runBoostRounds();
+
+    $vote = CommentVote::query()->where('comment_id', $this->posted->id)->where('user_id', $this->voter->id)->sole();
+
+    expect($action->fresh())->status->toBe(StudioActionStatus::Done)->result_id->toBe($vote->id)
+        ->and($vote->type)->toBe(VoteType::Up)
+        ->and($vote->created_at->toDateTimeString())->toBe('2026-12-01 00:20:00')
+        ->and($this->posted->fresh()->upvotes_count)->toBe(1)
+        ->and($this->posted->fresh()->updated_at->toDateTimeString())->toBe($commentUpdated)
+        ->and($this->post->fresh()->updated_at->toDateTimeString())->toBe($postUpdated)
+        ->and($plan->fresh()->status)->toBe(StudioPlanStatus::Completed);
+});
+
+it('cancels a boost\'s vote on a comment already there once the comment is gone before it runs, casting nothing and the boost going on', function (Closure $remove) {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    ['plan' => $plan, 'vote' => $action, 'post' => $up] = approvedPostedCommentVote($this, '2026-12-01 00:10:00');
+    $remove($this);
+
+    runBoostRounds();
+
+    expect($action->fresh())->status->toBe(StudioActionStatus::Cancelled)->failure_code->toBe('comment_unavailable')->result_id->toBeNull()
+        ->and(CommentVote::query()->exists())->toBeFalse()
+        // That vote alone: the vote on the post is cast, and the boost completes.
+        ->and($up->fresh()->status)->toBe(StudioActionStatus::Done)
+        ->and($plan->fresh()->status)->toBe(StudioPlanStatus::Completed);
+})->with([
+    'deleted by its author' => [fn ($test) => app(DeleteCommentAction::class)->handle(User::query()->findOrFail($test->posted->user_id), $test->posted)],
+    'hidden by a moderator' => [fn ($test) => app(HideCommentAction::class)->handle(User::factory()->admin()->create(), $test->posted, 'spam')],
+]);
+
+it('is done with a boost\'s vote on a comment already there its Persona cast the same way meanwhile, and fails one cast the other way', function (VoteType $meanwhile, StudioActionStatus $status) {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    ['vote' => $action] = approvedPostedCommentVote($this, '2026-12-01 00:10:00');
+    app(VoteCommentAction::class)->handle($this->voter, $this->posted->fresh(), $meanwhile);
+
+    runBoostRounds();
+
+    expect($action->fresh()->status)->toBe($status)
+        ->and(CommentVote::query()->where('user_id', $this->voter->id)->sole()->type)->toBe($meanwhile);
+})->with([
+    'the same way' => [VoteType::Up, StudioActionStatus::Done],
+    'the other way' => [VoteType::Down, StudioActionStatus::Failed],
+]);
