@@ -356,14 +356,23 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $this->change();
     }
 
-    /** Up or Down of one comment, set by hand: the totals follow. */
+    /**
+     * Up or Down of one comment, set by hand: the totals follow — for a
+     * comment of the plan's own. A comment already under the post counts
+     * apart, so the totals stay as they are: with no comment of the plan's
+     * yet, what is asked of the comments to come (ASKED_SESSION).
+     */
     public function setVotes(mixed $node, mixed $way, mixed $count): void
     {
         $node = self::targetKey($node);
 
         if ($node !== null && isset($this->targets[$node]) && in_array($way, ['up', 'down'], true) && is_numeric($count)) {
             $this->targets[$node][$way] = self::count((int) $count);
-            $this->tally();
+
+            if (is_int($node)) {
+                $this->tally();
+            }
+
             $this->growVoters();
             $this->change();
         }

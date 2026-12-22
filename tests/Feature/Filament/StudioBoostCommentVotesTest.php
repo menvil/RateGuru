@@ -8,6 +8,7 @@ use App\Enums\StudioPlanPublicationMode;
 use App\Enums\VoteType;
 use App\Filament\Resources\StudioPlans\StudioActionPlan;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
+use App\Livewire\Admin\StudioPlanDiscussionVotesEditor;
 use App\Models\Comment;
 use App\Models\StudioAction;
 use App\Models\StudioPlanVote;
@@ -301,4 +302,35 @@ it('names the comments already there with no gap once the boost ran, in the tree
         ->and(StudioActionPlan::postedLabels($this->boost->fresh()))->toBe($names)
         // What a generation is sent keeps every comment's own name.
         ->and(array_values(StudioBoostThread::shownFor($this->post, $this->boost->fresh())->aliases()))->toBe(['posted_1', 'posted_2', 'posted_3', 'posted_4', 'posted_5']);
+});
+
+it('keeps the totals asked of the comments to come when the votes on a comment already there change, and shares them out once the tree is written', function () {
+    $key = 'p'.$this->member->id;
+
+    $editor = discussionVotesEditor($this->boost)
+        ->set('totalUp', 4)->set('totalDown', 1)
+        ->call('setVotes', $key, 'up', 2)
+        ->call('stepVotes', $key, 'down', 1)
+        ->assertHasNoErrors()
+        ->assertSet("targets.{$key}.up", 2)->assertSet("targets.{$key}.down", 1)
+        // Counted apart: the totals are still what is asked of the comments to come.
+        ->assertSet('totalUp', 4)->assertSet('totalDown', 1)
+        ->assertSet('unsaved', false);
+
+    expect(session(StudioPlanDiscussionVotesEditor::ASKED_SESSION.'.'.$this->boost->id))->toMatchArray(['up' => 4, 'down' => 1])
+        ->and(StudioPlanVote::query()->where('comment_id', $this->member->id)->count())->toBe(3);
+
+    // Opened again, they are asked still; the tree written, they are shared out over it, the posted comment's votes kept.
+    $editor = discussionVotesEditor($this->boost->fresh())->assertSet('totalUp', 4)->assertSet('totalDown', 1);
+    $version = $this->boost->fresh()->lock_version;
+    $node = saveStudioDiscussion($this->admin, $this->boost->fresh(), [
+        discussionNode(['key' => 'c1', 'personaUserId' => $this->voters[0]->id, 'body' => 'Gorgeous evening light.', 'offsetSeconds' => 3_600]),
+    ])->ids['c1'];
+
+    $editor->dispatch(StudioPlanDiscussionEditor::VERSION_EVENT, planId: $this->boost->id, previous: $version, current: $version + 1, source: 'discussion')
+        ->assertSet("targets.{$node}.up", 4)->assertSet("targets.{$node}.down", 1)
+        ->dispatch(StudioPlanDiscussionVotesEditor::SAVE_EVENT)->assertHasNoErrors()->assertSet('unsaved', false);
+
+    expect(StudioPlanVote::query()->where('discussion_node_id', $node)->count())->toBe(5)
+        ->and(StudioPlanVote::query()->where('comment_id', $this->member->id)->count())->toBe(3);
 });
