@@ -215,8 +215,19 @@ version's frozen copy of it (`VersionChanges::duelSet()`).
 `game_version_posts` lists the posts a version shows (no foreign key: a post's
 own deletion rules apply). If one of them is hidden or deleted, the version
 can't be played: a started attempt says so at its next round, assignment skips
-the version and shares its traffic out among the playable ones, and Library,
-Versions and Traffic warn about it.
+the version and shares its traffic out among the playable ones, and Versions
+and Traffic warn about it. A live game with no other version in traffic stops.
+So nobody learns of it from the players:
+
+- whoever hides a post is told in the confirmation, in Posts and in Reports,
+  which live games lose it, in which pair, and whether the game stops
+  (`GamesLosingPostsQuery::ifTheyLeft()`);
+- Library marks a live game that lost a version, with the pair to replace and
+  a link to its Content;
+- `games:tell-of-stopped`, every ten minutes, mails the administrators once of
+  a live game that stopped (`games.stopped_told_at`), whatever took the post
+  away: a moderator, its author, or an account closed with its posts. Once the
+  game plays again, the next stop is told anew.
 
 Versions says when the chosen set or flow — or anything in them, a translation
 included — changed after the newest version published from them.

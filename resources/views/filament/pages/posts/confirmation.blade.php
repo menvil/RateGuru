@@ -53,6 +53,8 @@
             </span>
         </div>
 
+        @include('filament.pages.moderation.games-lost', ['games' => $confirmation['games'], 'one' => $one])
+
         @if ($action === 'finalize')
             <x-admin.ui.inline-notice tone="danger">This can’t be undone. After finalizing, no moderator or administrator can restore this post.</x-admin.ui.inline-notice>
 

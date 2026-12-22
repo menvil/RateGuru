@@ -11,9 +11,11 @@ use App\Filament\Support\ModerationListFormat;
 use App\Models\Game;
 use App\Models\GameVersion;
 use App\Queries\Games\GameMetricsQuery;
+use App\Queries\Games\GamesLosingPostsQuery;
 use App\Queries\Games\GamesQuery;
 use App\Queries\Games\GameTrafficQuery;
 use App\Support\Games\Analytics\GameFunnel;
+use App\Support\Games\GameLosingPosts;
 use Carbon\CarbonImmutable;
 use Filament\Resources\Pages\Page;
 use Filament\Support\Enums\Width;
@@ -139,15 +141,18 @@ final class ListGames extends Page
         $now = CarbonImmutable::now()->startOfSecond()->addSecond();
         $metrics = app(GameMetricsQuery::class)->library($ids, $now->subDays(self::METRICS_DAYS), $now);
 
-        return array_map(fn (Game $game): array => $this->row($game, $inTraffic[(int) $game->id] ?? [], $metrics[(int) $game->id] ?? null), $games);
+        $lost = app(GamesLosingPostsQuery::class)->lost(array_values(array_map(fn (Game $game): int => (int) $game->id, array_filter($games, fn (Game $game): bool => $game->status === GameStatus::Live))));
+
+        return array_map(fn (Game $game): array => $this->row($game, $inTraffic[(int) $game->id] ?? [], $metrics[(int) $game->id] ?? null, $lost[(int) $game->id] ?? null), $games);
     }
 
     /**
      * @param  list<int>  $inTraffic  the game's versions in traffic now
      * @param  array{started: int, completed: int, visitors: int, registered: int, goal_reached: int}|null  $metrics  the last 30 days
+     * @param  GameLosingPosts|null  $lost  what the live game has lost to posts that left the site
      * @return array<string, mixed>
      */
-    private function row(Game $game, array $inTraffic, ?array $metrics): array
+    private function row(Game $game, array $inTraffic, ?array $metrics, ?GameLosingPosts $lost): array
     {
         /** @var GameVersion|null $latest */
         $latest = $game->versions->first();
@@ -166,7 +171,13 @@ final class ListGames extends Page
             ],
             'mechanic' => $game->mechanic->label(),
             'icon' => $game->mechanic->icon(),
-            'status' => GameFormat::status($game->status),
+            // A live game nobody can be given is not live to players, whatever its status says.
+            'status' => $lost?->stops === true ? ['label' => 'Stopped', 'tone' => 'danger', 'dot' => true] : GameFormat::status($game->status),
+            'lost' => $lost === null ? null : [
+                'text' => ($lost->stops ? 'Replace ' : implode(' and ', $lost->versions).' stopped: replace ').$lost->place(),
+                'title' => 'A post it shows is no longer on the site. Choose another in Content, then publish a new version.',
+                'url' => GameResource::getUrl('content', ['record' => $game]),
+            ],
             'version' => $latest === null ? null : [
                 'label' => $latest->label(),
                 'published' => $latest->published_at->format('d M Y'),

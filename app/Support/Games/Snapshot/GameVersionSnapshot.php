@@ -201,6 +201,30 @@ final readonly class GameVersionSnapshot
     }
 
     /**
+     * The main set's rounds that show one of these posts, counted from 1 as
+     * the editor counts them; a Duel's own rounds are not among them.
+     *
+     * @param  list<int>  $postIds
+     * @return list<int>
+     */
+    public function roundsShowing(array $postIds): array
+    {
+        $rounds = [];
+
+        foreach ($this->rounds as $index => $round) {
+            foreach ($round->options as $option) {
+                if ($option->postId !== null && in_array($option->postId, $postIds, true)) {
+                    $rounds[] = $index + 1;
+
+                    break;
+                }
+            }
+        }
+
+        return $rounds;
+    }
+
+    /**
      * The uploaded pictures the version shows — cover, uploaded options,
      * profiles' share images, a Duel's sets' included — which the version
      * keeps alive. A post's picture is the post's.

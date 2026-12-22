@@ -26,6 +26,7 @@ use App\Models\Comment;
 use App\Models\Post;
 use App\Models\Report;
 use App\Models\User;
+use App\Queries\Games\GamesLosingPostsQuery;
 use App\Queries\Reports\ModerationReportsQuery;
 use App\Support\Moderation\ModerationReason;
 use Carbon\CarbonInterface;
@@ -379,6 +380,7 @@ final class ListReports extends Page
                 'note' => filled($report->resolution_note) ? (string) $report->resolution_note : ($report->status === ReportStatus::Resolved ? 'Resolved without a note.' : 'Ignored without a note.'),
             ],
             'confirmation' => $this->confirming,
+            'games' => $this->confirming === 'hide' && $entity instanceof Post ? app(GamesLosingPostsQuery::class)->ifTheyLeft([(int) $entity->id]) : [],
         ];
     }
 

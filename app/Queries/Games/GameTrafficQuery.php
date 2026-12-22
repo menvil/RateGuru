@@ -240,8 +240,21 @@ final class GameTrafficQuery
      */
     public function versionsInTraffic(array $gameIds): array
     {
+        return $this->trafficNow($gameIds)['playing'];
+    }
+
+    /**
+     * The active versions each of these games has a share for now, in any
+     * audience: those players are given, and those lost to a post that left
+     * the site. Game id to version ids, for every game asked of.
+     *
+     * @param  list<int>  $gameIds
+     * @return array{playing: array<int, list<int>>, lost: array<int, list<int>>}
+     */
+    public function trafficNow(array $gameIds): array
+    {
         if ($gameIds === []) {
-            return [];
+            return ['playing' => [], 'lost' => []];
         }
 
         $periods = GameTrafficPeriod::query()
@@ -256,17 +269,17 @@ final class GameTrafficQuery
             ->values()
             ->all();
         $unplayable = $this->unplayableVersionIds(array_values(array_unique($active)));
-        $byGame = array_fill_keys($gameIds, []);
+        $now = ['playing' => array_fill_keys($gameIds, []), 'lost' => array_fill_keys($gameIds, [])];
 
         foreach ($periods as $period) {
             foreach (array_keys($period->shares()) as $versionId) {
-                if (in_array($versionId, $active, true) && ! in_array($versionId, $unplayable, true)) {
-                    $byGame[(int) $period->game_id][] = $versionId;
+                if (in_array($versionId, $active, true)) {
+                    $now[in_array($versionId, $unplayable, true) ? 'lost' : 'playing'][(int) $period->game_id][] = $versionId;
                 }
             }
         }
 
-        return array_map(fn (array $ids): array => array_values(array_unique($ids)), $byGame);
+        return array_map(fn (array $byGame): array => array_map(fn (array $ids): array => array_values(array_unique($ids)), $byGame), $now);
     }
 
     /** Whether any audience can be given a playable version now. */
