@@ -46,6 +46,7 @@ final class MediaLifecycleService
         private readonly MediaReferenceChecker $referenceChecker,
         private readonly MediaStorage $storage,
         private readonly MediaAssetDirectory $directory,
+        private readonly MediaDisks $disks,
     ) {}
 
     /**
@@ -298,7 +299,6 @@ final class MediaLifecycleService
      */
     public function withdraw(MediaAsset $asset): bool
     {
-        $private = (string) config('media.disks.private');
         $lock = $this->purgeLock($asset->id);
 
         if (! $lock->get()) {
@@ -319,10 +319,10 @@ final class MediaLifecycleService
                 return false;
             }
 
-            $withdrawn = $fresh->disk === $private;
+            $withdrawn = $this->disks->isPrivate($fresh->disk);
             // A variant written to the public disk after the picture moved — by
             // a variant run that read the asset before — goes the same way.
-            $strays = $fresh->variants->filter(fn (MediaVariant $variant): bool => $variant->disk !== $private);
+            $strays = $fresh->variants->filter(fn (MediaVariant $variant): bool => ! $this->disks->isPrivate($variant->disk));
 
             // Already moved, nothing written since: what is left is a public copy whose deletion failed, which this tries again.
             if ($withdrawn && $strays->isEmpty()) {
@@ -334,10 +334,10 @@ final class MediaLifecycleService
             }
 
             // Each file: where it is, where it goes, and the row that names it.
-            $moves = $withdrawn ? [] : [[new MediaLocation($fresh->disk, $fresh->path), new MediaLocation($private, self::WITHDRAWN_DIRECTORY.'/'.$fresh->path), $fresh]];
+            $moves = $withdrawn ? [] : [[new MediaLocation($fresh->disk, $fresh->path), new MediaLocation($this->disks->privateBeside($fresh->disk), self::WITHDRAWN_DIRECTORY.'/'.$fresh->path), $fresh]];
 
             foreach ($strays as $variant) {
-                $moves[] = [new MediaLocation($variant->disk, $variant->path), new MediaLocation($private, self::WITHDRAWN_DIRECTORY.'/'.$variant->path), $variant];
+                $moves[] = [new MediaLocation($variant->disk, $variant->path), new MediaLocation($this->disks->privateBeside($variant->disk), self::WITHDRAWN_DIRECTORY.'/'.$variant->path), $variant];
             }
 
             $copied = [];
@@ -400,8 +400,6 @@ final class MediaLifecycleService
      */
     public function reinstate(MediaAsset $asset): bool
     {
-        $public = (string) config('media.disks.public');
-        $private = (string) config('media.disks.private');
         $prefix = self::WITHDRAWN_DIRECTORY.'/';
         $lock = $this->purgeLock($asset->id);
 
@@ -416,7 +414,7 @@ final class MediaLifecycleService
                 return false;
             }
 
-            if ($fresh->disk !== $private || ! str_starts_with((string) $fresh->path, $prefix)) {
+            if (! $this->disks->isPrivate($fresh->disk) || ! str_starts_with((string) $fresh->path, $prefix)) {
                 return $fresh->visibility === MediaVisibility::Public;
             }
 
@@ -428,8 +426,8 @@ final class MediaLifecycleService
             $moves = [];
 
             foreach ([$fresh, ...$fresh->variants] as $row) {
-                if ($row->disk === $private && str_starts_with((string) $row->path, $prefix)) {
-                    $moves[] = [new MediaLocation($row->disk, $row->path), new MediaLocation($public, substr((string) $row->path, strlen($prefix))), $row];
+                if ($this->disks->isPrivate($row->disk) && str_starts_with((string) $row->path, $prefix)) {
+                    $moves[] = [new MediaLocation($row->disk, $row->path), new MediaLocation($this->disks->publicBeside($row->disk), substr((string) $row->path, strlen($prefix))), $row];
                 }
             }
 
@@ -484,7 +482,6 @@ final class MediaLifecycleService
      */
     private function deletePublicLeftovers(MediaAsset $asset): bool
     {
-        $public = (string) config('media.disks.public');
         $prefix = self::WITHDRAWN_DIRECTORY.'/';
         $deleted = true;
 
@@ -494,7 +491,7 @@ final class MediaLifecycleService
             }
 
             try {
-                $this->storage->deleteIfExists(new MediaLocation($public, substr((string) $row->path, strlen($prefix))));
+                $this->storage->deleteIfExists(new MediaLocation($this->disks->publicBeside($row->disk), substr((string) $row->path, strlen($prefix))));
             } catch (Throwable $exception) {
                 report($exception);
                 $deleted = false;

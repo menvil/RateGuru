@@ -1,0 +1,107 @@
+{{--
+    Settings → Media's services (App\Livewire\Admin\MediaStores): where the
+    site keeps its pictures and video now, a row for each cloud service it can
+    keep them at, the drawer one is connected in and the question before one is
+    disconnected.
+--}}
+<div data-testid="media-stores">
+    <x-admin.ui.card
+        title="Where they are kept"
+        description="Services the site can keep its pictures and video at. Connecting one moves nothing: the site goes on keeping them where it does now."
+        flush
+    >
+        <div class="rg-admin-switch-row" data-testid="media-store-server">
+            <div class="rg-admin-switch-row__text">
+                <div class="rg-admin-switch-row__head"><span class="rg-admin-switch-row__label">This server</span></div>
+                <p class="rg-admin-switch-row__hint">Its own disk. Nothing to connect.</p>
+            </div>
+            @if ($chosen === \App\Enums\MediaStoreProvider::Server)
+                <x-admin.ui.badge tone="success">In use</x-admin.ui.badge>
+            @endif
+        </div>
+
+        @foreach ($services as ['service' => $row, 'store' => $store, 'chosen' => $inUse])
+            <div class="rg-admin-switch-row" wire:key="media-store-{{ $row->value }}" data-testid="media-store-{{ $row->value }}">
+                <div class="rg-admin-switch-row__text">
+                    <div class="rg-admin-switch-row__head">
+                        <span class="rg-admin-switch-row__label">{{ $row->label() }}</span>
+                    </div>
+                    <p class="rg-admin-switch-row__hint">
+                        @if ($store !== null)
+                            {{ $store->public_bucket }} and {{ $store->private_bucket }} · last tried {{ $store->checked_at->format('j M Y H:i') }}
+                        @else
+                            Two {{ $row->placeName() }}s: one open to everybody, one closed.
+                        @endif
+                    </p>
+                </div>
+                @if ($inUse)
+                    <x-admin.ui.badge tone="success">In use</x-admin.ui.badge>
+                @elseif ($store !== null)
+                    <x-admin.ui.badge tone="outline">Connected</x-admin.ui.badge>
+                @endif
+                @if ($store !== null && ! $inUse)
+                    <x-admin.ui.button size="sm" variant="ghost" wire:click="askToDisconnect('{{ $row->value }}')" aria-label="Disconnect {{ $row->label() }}">Disconnect</x-admin.ui.button>
+                @endif
+                <x-admin.ui.button size="sm" wire:click="edit('{{ $row->value }}')" aria-label="{{ $store !== null ? 'Edit' : 'Connect' }} {{ $row->label() }}">{{ $store !== null ? 'Edit' : 'Connect' }}</x-admin.ui.button>
+            </div>
+        @endforeach
+    </x-admin.ui.card>
+
+    @if ($service !== null)
+        @php
+            $error = fn (string $field): ?string => $errors->first('form.'.$field) ?: null;
+            $place = ucfirst($service->placeName());
+            $kept = $lockVersion > 0 ? 'Saved. Leave empty to keep it.' : null;
+            $each = $service->hasAKeyForEachPlace();
+        @endphp
+        <x-admin.ui.drawer
+            id="rg-admin-media-store"
+            :title="$service->label()"
+            :subtitle="'Two '.$service->placeName().'s, spoken to over S3'"
+            wire:key="media-store-drawer-{{ $service->value }}"
+            x-on:dismiss="$wire.close()"
+        >
+            <form id="rg-admin-media-store-form" class="rg-admin-settings__store" wire:submit="save" autocomplete="off">
+                <p class="rg-admin-switch-row__hint">Before anything is saved, a small file is written, read and deleted in both places. What doesn’t work isn’t kept.</p>
+
+                @if ($problem !== null)
+                    <x-admin.ui.inline-notice tone="danger" data-testid="media-store-problem">{{ $problem }}</x-admin.ui.inline-notice>
+                @endif
+
+                <x-admin.ui.text-field label="S3 endpoint" id="rg-admin-media-store-endpoint" :value="$form['endpoint']" :placeholder="$service->exampleEndpoint()" :error="$error('endpoint')" inputmode="url" spellcheck="false" wire:model="form.endpoint" />
+
+                <x-admin.ui.text-field :label="$place.' for what everybody sees'" id="rg-admin-media-store-public" :value="$form['public_bucket']" hint="Pictures and video on the site." :error="$error('public_bucket')" spellcheck="false" wire:model="form.public_bucket" />
+                @if ($each)
+                    <x-admin.ui.text-field label="Its password" type="password" id="rg-admin-media-store-public-secret" hint="{{ $kept ?? 'The one that can write, not the read-only one.' }}" :error="$error('public_secret')" autocomplete="new-password" wire:model="form.public_secret" />
+                @endif
+
+                <x-admin.ui.text-field :label="$place.' for what nobody sees'" id="rg-admin-media-store-private" :value="$form['private_bucket']" hint="Pictures a moderator hid and videos as they were uploaded. It must not be open to the public." :error="$error('private_bucket')" spellcheck="false" wire:model="form.private_bucket" />
+                @if ($each)
+                    <x-admin.ui.text-field label="Its password" type="password" id="rg-admin-media-store-private-secret" hint="{{ $kept ?? 'The one that can write, not the read-only one.' }}" :error="$error('private_secret')" autocomplete="new-password" wire:model="form.private_secret" />
+                @else
+                    <x-admin.ui.text-field label="Key" id="rg-admin-media-store-key" :value="$form['key']" hint="One that can read and write in these two places and nowhere else." :error="$error('key')" spellcheck="false" wire:model="form.key" />
+                    <x-admin.ui.text-field label="Secret" type="password" id="rg-admin-media-store-secret" :hint="$kept" :error="$error('public_secret')" autocomplete="new-password" wire:model="form.public_secret" />
+                @endif
+            </form>
+
+            <x-slot:footer>
+                <span class="rg-admin-reports__spacer"></span>
+                <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>
+                <x-admin.ui.button variant="primary" type="submit" form="rg-admin-media-store-form" wire:loading.attr="disabled" wire:target="save">Try and save</x-admin.ui.button>
+            </x-slot:footer>
+        </x-admin.ui.drawer>
+    @endif
+
+    @if ($leaving !== null)
+        <x-admin.ui.confirm-dialog id="rg-admin-media-store-leave" title="Disconnect {{ $leaving->label() }}?" tone="warning" x-on:dismiss="$wire.close()">
+            The site forgets its keys. The files there stay as they are.
+            @if ($problem !== null)
+                <x-slot:details><x-admin.ui.inline-notice tone="danger">{{ $problem }}</x-admin.ui.inline-notice></x-slot:details>
+            @endif
+            <x-slot:actions>
+                <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>
+                <x-admin.ui.button variant="primary" wire:click="disconnect">Disconnect</x-admin.ui.button>
+            </x-slot:actions>
+        </x-admin.ui.confirm-dialog>
+    @endif
+</div>

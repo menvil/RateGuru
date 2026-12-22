@@ -49,7 +49,7 @@ types so far.
 
 Neither `media_assets` nor `media_variants` stores `url`, `public_url`,
 `cdn_url`, or any absolute URL. The disk name (a Laravel filesystem disk, e.g.
-`public`, later `s3`) plus the path inside that disk is the only identity a
+`public`, or `media-public` once the site has chosen a store) plus the path inside that disk is the only identity a
 file has. This is what makes it possible to move from local storage to S3/CDN
 later without rewriting stored data: existing rows already carry everything
 needed to resolve a URL under whatever disk they name. `(disk, path)` is
@@ -288,6 +288,45 @@ never keeps the other settings from being saved.
 A page preconnects to the address, and the sitemap's kept files are kept per
 address. How this server's
 Nginx answers the host is `infrastructure/runbooks/media-host.md`.
+
+### Stores
+
+Where the files are is one choice for the whole site, `project_settings.media_store`
+(`MediaStoreProvider`), and `MediaDisks` is the one place that knows what it
+means. Nothing else compares a row's disk with a disk's name.
+
+- **Never chosen (null), the default:** the server's own disks under their own
+  names, `config('media.disks')`. Nothing else in this section applies.
+- **Chosen:** rows name `media-public` and `media-private`. Neither is a disk
+  of its own: each is whatever store the site keeps its media at now, so
+  another store is another choice and no row changes. A store holds the same
+  files under the same paths as the one before it. `server` is a store too, the
+  same folders as the server's own disks.
+
+A store has two places, since a cloud service opens or closes one as a whole:
+a public one, which the media address leads to, and a closed one for pictures
+a moderator hid and videos as they were uploaded. A file that is hidden or put
+back moves between the two of the store it is at (`publicBeside()`,
+`privateBeside()`). Moderators are shown a hidden file of a cloud store by a
+link the store signed, good for half an hour.
+
+**The services** — Cloudflare R2, Bunny Storage, Backblaze B2 — are spoken to
+over S3 (`MediaStoreDisks`). None of them keeps an access list for a file, so
+the header that sets one is never sent. A cloud store is taken at the row's
+word that a file is there when a post is opened, for its share picture: asking
+would be a request over the network on every view.
+
+An administrator connects one in Settings → Media (`SaveMediaStoreAction`).
+What is typed is held to the service's own hosts, and a small file is written,
+read and deleted in both places before anything is saved (`MediaStoreProbe`).
+The keys are encrypted with the application key and never shown again: a
+database restored without that key needs them typed again. A Bunny storage zone
+is reached by its name and its own password, so its two places have a key each.
+While the site keeps its media at a service, its keys can be replaced and
+nothing else, and it cannot be disconnected.
+
+Connecting a service moves no file and changes no page. Nothing in the
+administration chooses a store yet.
 
 `MediaPathGenerator` builds the collision-resistant object key a file is
 stored at (a fresh UUID, never the client-supplied filename) from a single

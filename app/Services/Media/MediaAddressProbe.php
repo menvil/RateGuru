@@ -21,6 +21,7 @@ final readonly class MediaAddressProbe
 
     public function __construct(
         private MediaStorage $storage,
+        private MediaDisks $disks,
     ) {}
 
     /** What is wrong with the address, for the administrator who typed it; null when it serves the media. */
@@ -63,7 +64,7 @@ final readonly class MediaAddressProbe
     private function picture(): ?MediaLocation
     {
         $newest = MediaAsset::query()
-            ->where('disk', (string) config('media.disks.public'))
+            ->whereIn('disk', $this->disks->publicNames())
             ->where('visibility', MediaVisibility::Public)
             ->where('media_type', MediaType::Image)
             ->latest('id')

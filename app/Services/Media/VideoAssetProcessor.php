@@ -48,6 +48,7 @@ final class VideoAssetProcessor
         private readonly VideoProbe $probe,
         private readonly VideoTranscoder $transcoder,
         private readonly MediaStorage $storage,
+        private readonly MediaDisks $disks,
         private readonly MediaVariantWriter $writer,
         private readonly MediaVariantSpecificationRegistry $registry,
         private readonly ImageOrientationClassifier $orientation,
@@ -184,7 +185,7 @@ final class VideoAssetProcessor
         $sha256 = hash_file('sha256', $master) ?: throw new RuntimeException('The video made could not be read.');
         $before = new MediaLocation($asset->disk, $asset->path);
         $location = new MediaLocation(
-            (string) config('media.disks.public'),
+            $this->disks->public(),
             rtrim((string) config('media.directories.post_videos'), '/').'/'
                 .($asset->created_at ?? now())->format('Y/m').'/'
                 .pathinfo($original->path, PATHINFO_FILENAME).'/'.MediaAssetDirectory::masterName($sha256),
