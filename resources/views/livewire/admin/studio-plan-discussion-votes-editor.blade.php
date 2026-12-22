@@ -135,10 +135,38 @@
                                 <x-admin.ui.number-stepper label="Votes" id="rg-admin-comment-votes-posted-count" :value="$postedVotes" :min="0" wire:model="postedVotes" />
                                 <x-admin.ui.number-stepper label="Up, %" id="rg-admin-comment-votes-posted-up" :value="$postedUpPercent" :min="0" :max="100" unit="%" wire:model="postedUpPercent" />
                             </div>
-                            <div class="rg-admin-studio__votes-chips" role="radiogroup" aria-label="Spread the posted comments' votes over">
+                            {{-- One radio group: one tab stop — the choice, or the first while none is — and the arrows, Home and End choose, as every radio group here. --}}
+                            <div
+                                class="rg-admin-studio__votes-chips"
+                                role="radiogroup"
+                                aria-label="Spread the posted comments' votes over"
+                                x-data="{
+                                    move(to) {
+                                        const radios = [...$el.querySelectorAll('[role=radio]')]
+                                        const at = Math.max(0, radios.findIndex((radio) => radio.getAttribute('aria-checked') === 'true'))
+                                        const next = radios[to === 'first' ? 0 : (to === 'last' ? radios.length - 1 : (at + to + radios.length) % radios.length)]
+
+                                        if (next.disabled || next.getAttribute('aria-checked') === 'true') return
+
+                                        // The focus follows the choice once it is drawn — unless it went elsewhere
+                                        // meanwhile; a request that failed leaves it where it is, and the choice as it was.
+                                        $wire.set('postedSpread', Number(next.dataset.value)).then(() => {
+                                            if ($el.contains(document.activeElement) || document.activeElement === document.body) {
+                                                $el.querySelector('[role=radio][aria-checked=true]')?.focus()
+                                            }
+                                        }, () => {})
+                                    },
+                                }"
+                                x-on:keydown.arrow-right.prevent="move(1)"
+                                x-on:keydown.arrow-down.prevent="move(1)"
+                                x-on:keydown.arrow-left.prevent="move(-1)"
+                                x-on:keydown.arrow-up.prevent="move(-1)"
+                                x-on:keydown.home.prevent="move('first')"
+                                x-on:keydown.end.prevent="move('last')"
+                            >
                                 <span class="rg-admin-studio__votes-chips-label">Spread over</span>
                                 @foreach ($spreadChoices as $seconds => $label)
-                                    <button type="button" role="radio" class="rg-admin-studio__votes-chip" aria-checked="{{ $postedSpread === $seconds ? 'true' : 'false' }}" aria-pressed="{{ $postedSpread === $seconds ? 'true' : 'false' }}" wire:click="$set('postedSpread', {{ $seconds }})" @disabled(! $editable)>{{ $label }}</button>
+                                    <button type="button" role="radio" class="rg-admin-studio__votes-chip" data-value="{{ $seconds }}" tabindex="{{ $seconds === (array_key_exists($postedSpread, $spreadChoices) ? $postedSpread : array_key_first($spreadChoices)) ? '0' : '-1' }}" aria-checked="{{ $postedSpread === $seconds ? 'true' : 'false' }}" aria-pressed="{{ $postedSpread === $seconds ? 'true' : 'false' }}" wire:click="$set('postedSpread', {{ $seconds }})" @disabled(! $editable)>{{ $label }}</button>
                                 @endforeach
                             </div>
                             <x-admin.ui.button size="sm" icon="shuffle" wire:click="spreadOnPosted" :disabled="! $editable">Spread over the posted comments</x-admin.ui.button>
