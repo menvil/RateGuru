@@ -338,6 +338,26 @@ own disk never needed have to be done where files are deleted:
 - **Backblaze B2 keeps earlier versions.** A deletion there hides the file and
   leaves its bytes, until whoever deletes copies for good deletes every version.
 
+### Moving between stores
+
+Two commands, neither of which changes what visitors see:
+
+1. `media:name-by-store` has every row name the site's store instead of this
+   server's disks (`MediaRowNames`). The store it names is this server, so no
+   file moves; `--back` undoes it. It is what makes every later move a choice
+   rather than a rewriting of rows.
+2. `media:copy-to <store>` copies every file the rows name that the store does
+   not have (`MediaStoreCopier`), from the store the site keeps them at now, and
+   then says what is still missing (`MediaStoreComparison`; alone with
+   `--compare`). `media:copy-to server` copies back. Nothing is deleted or
+   written over at either end. A file is held to its row's length and
+   fingerprint: a damaged one, or another under the same name, is told of and
+   left. Stopped at its time, it is run again and goes on.
+
+A store is compared by listing it, a thousand files a request, against the
+length each row gives. A video's original has no length of its own in its row
+and is only looked for.
+
 `MediaPathGenerator` builds the collision-resistant object key a file is
 stored at (a fresh UUID, never the client-supplied filename) from a single
 `now()` instant (not two separate calls, which could straddle a

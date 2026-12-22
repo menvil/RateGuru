@@ -100,6 +100,28 @@ final class MediaDisks
         };
     }
 
+    /** @return array{string, string} this server's own disks, the public one first */
+    public function serversOwn(): array
+    {
+        return [$this->serversPublic(), $this->serversPrivate()];
+    }
+
+    /**
+     * A place of a store by its name, whether or not the site keeps its media
+     * there now: to copy files to it, and to see what it has.
+     */
+    public function at(MediaStoreProvider $provider, MediaVisibility $visibility): Filesystem
+    {
+        if ($provider === MediaStoreProvider::Server) {
+            return $this->filesystem->disk($visibility === MediaVisibility::Public ? $this->serversPublic() : $this->serversPrivate());
+        }
+
+        $store = MediaStore::query()->where('provider', $provider)->first()
+            ?? throw new RuntimeException("{$provider->label()} is not connected.");
+
+        return $this->stores->open($store, $visibility);
+    }
+
     /** Whether its files are at a cloud service: each question asked of it is a request over the network. */
     public function isInTheCloud(string $disk): bool
     {

@@ -2,7 +2,6 @@
 
 use App\Actions\Media\DisconnectMediaStoreAction;
 use App\Actions\Media\SaveMediaStoreAction;
-use App\Enums\MediaKind;
 use App\Enums\MediaStoreProvider;
 use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
@@ -22,120 +21,25 @@ use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaOrphanScanner;
 use App\Services\Media\MediaStorage;
-use App\Services\Media\MediaStoreDisks;
-use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\MediaUrlResolver;
 use App\Services\Media\MediaVariantGenerator;
 use App\Services\Media\MediaVariantWriter;
-use App\Support\Media\ImageUploadStorer;
-use App\Support\Media\MediaAssetCreator;
 use App\Support\Media\MediaStoreDraft;
 use App\Support\Media\PostImagePresenter;
-use App\Support\Settings\ProjectSettingsManager;
 use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Promise\PromiseInterface;
-use GuzzleHttp\Psr7\Response;
-use Illuminate\Filesystem\FilesystemAdapter;
-use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Http\Client\Request as HttpRequest;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Psr\Http\Message\RequestInterface;
+use Tests\Fixtures\S3InMemory;
 
 /*
  * Keeping the site's media at a cloud service (docs/architecture/media.md, "Stores"): connecting one, and what the
  * site does once it keeps its media there — and that none of it is noticed while it does not.
  */
-
-const R2_ENDPOINT = 'https://0123456789abcdef0123456789abcdef.r2.cloudflarestorage.com';
-
-/** A cloud service in memory, answering what the S3 driver asks of it. */
-final class S3InMemory
-{
-    /** @var array<string, string> "bucket/path" => contents */
-    public array $files = [];
-
-    /** @var list<RequestInterface> */
-    public array $requests = [];
-
-    /** @var list<string> */
-    public array $buckets = ['rg-media', 'rg-private', 'zone-media', 'zone-private'];
-
-    /** @var array{int, string}|null the status and the code every request is refused with */
-    public ?array $refusal = null;
-
-    public bool $isDown = false;
-
-    /** How many bytes of a file a download gives before it breaks off, the whole length announced; null for all of it. */
-    public ?int $cutAt = null;
-
-    /** Asked before a file is stored; what it returns is the answer, unless null. */
-    public ?Closure $onPut = null;
-
-    /** @param  array<string, mixed>  $options */
-    public function __invoke(RequestInterface $request, array $options): PromiseInterface
-    {
-        $this->requests[] = $request;
-
-        if ($this->isDown) {
-            return Create::rejectionFor(['exception' => new RuntimeException('Could not resolve host'), 'connection_error' => true, 'response' => null]);
-        }
-
-        [$bucket, $path] = explode('/', ltrim(rawurldecode($request->getUri()->getPath()), '/'), 2) + [1 => ''];
-        $key = "{$bucket}/{$path}";
-
-        return match (true) {
-            $this->refusal !== null => $this->refused(...$this->refusal),
-            ! in_array($bucket, $this->buckets, true) => $this->refused(404, 'NoSuchBucket'),
-            $request->getMethod() === 'PUT' => ($this->onPut === null ? null : ($this->onPut)($key)) ?? $this->stored($key, (string) $request->getBody()),
-            $request->getMethod() === 'DELETE' => $this->deleted($key),
-            $path === '' => $this->listed($bucket, $request->getUri()->getQuery()),
-            ! isset($this->files[$key]) => $this->refused(404, 'NoSuchKey'),
-            default => Create::promiseFor(new Response(200, ['Content-Length' => (string) strlen($this->files[$key]), 'Last-Modified' => 'Mon, 01 Jun 2026 10:00:00 GMT'], $request->getMethod() === 'HEAD' ? '' : substr($this->files[$key], 0, $this->cutAt))),
-        };
-    }
-
-    /** @return list<string> */
-    public function in(string $bucket): array
-    {
-        return array_values(array_map(fn (string $key): string => substr($key, strlen($bucket) + 1), array_filter(array_keys($this->files), fn (string $key): bool => str_starts_with($key, "{$bucket}/"))));
-    }
-
-    private function stored(string $key, string $contents): PromiseInterface
-    {
-        $this->files[$key] = $contents;
-
-        return Create::promiseFor(new Response(200));
-    }
-
-    private function deleted(string $key): PromiseInterface
-    {
-        unset($this->files[$key]);
-
-        return Create::promiseFor(new Response(204));
-    }
-
-    private function listed(string $bucket, string $query): PromiseInterface
-    {
-        parse_str($query, $asked);
-        $found = array_filter($this->in($bucket), fn (string $path): bool => str_starts_with($path, (string) ($asked['prefix'] ?? '')));
-        $xml = implode('', array_map(fn (string $path): string => "<Contents><Key>{$path}</Key><LastModified>2026-06-01T10:00:00.000Z</LastModified><Size>1</Size></Contents>", $found));
-
-        return Create::promiseFor(new Response(200, [], "<?xml version=\"1.0\"?><ListBucketResult><IsTruncated>false</IsTruncated>{$xml}</ListBucketResult>"));
-    }
-
-    private function refused(int $status, string $code): PromiseInterface
-    {
-        return Create::rejectionFor([
-            'exception' => new RuntimeException("HTTP {$status}"),
-            'connection_error' => false,
-            'response' => new Response($status, [], "<?xml version=\"1.0\"?><Error><Code>{$code}</Code><Message>No.</Message></Error>"),
-        ]);
-    }
-}
 
 beforeEach(function () {
     Storage::fake('public');
@@ -143,45 +47,9 @@ beforeEach(function () {
     // Asked without a key, a service gives nothing.
     Http::fake(['*.r2.cloudflarestorage.com/*' => fn () => Http::response('', $this->opensToAnybody ? 200 : 403), '*.bunnycdn.com/*' => Http::response('', 401)]);
     $this->opensToAnybody = false;
-    $this->cloud = $cloud = new S3InMemory;
-    app()->instance(MediaStoreDisks::class, new class(app(FilesystemManager::class), $cloud) extends MediaStoreDisks
-    {
-        public function __construct(FilesystemManager $filesystem, private readonly S3InMemory $cloud)
-        {
-            parent::__construct($filesystem);
-        }
-
-        public function open(MediaStore $store, MediaVisibility $visibility, array $options = []): FilesystemAdapter
-        {
-            return parent::open($store, $visibility, [...$options, 'http_handler' => $this->cloud]);
-        }
-    });
+    $this->cloud = cloudServiceInMemory();
     $this->admin = User::factory()->admin()->create();
 });
-
-function r2Draft(string ...$changes): MediaStoreDraft
-{
-    return new MediaStoreDraft(...['endpoint' => R2_ENDPOINT, 'publicBucket' => 'rg-media', 'privateBucket' => 'rg-private', 'publicKey' => 'key-id', 'privateKey' => 'key-id', 'publicSecret' => 'the-secret', 'privateSecret' => 'the-secret', ...$changes]);
-}
-
-function connectR2(User $admin): MediaStore
-{
-    return app(SaveMediaStoreAction::class)->handle($admin, MediaStoreProvider::CloudflareR2, r2Draft(), 0);
-}
-
-/** The site keeps its media there from now on, as the next request finds it. */
-function keepMediaAt(?MediaStoreProvider $provider): void
-{
-    app(ProjectSettingsManager::class)->lockedRow()->forceFill(['media_store' => $provider?->value, 'media_url' => 'https://media.example.com'])->save();
-    app(ProjectSettingsManager::class)->flush();
-}
-
-function uploadedPicture(User $owner): MediaAsset
-{
-    $stored = app(ImageUploadStorer::class)->store(UploadedFile::fake()->image('cat.jpg', 900, 700), MediaStoreRequest::forPostImage($owner->id));
-
-    return app(MediaAssetCreator::class)->create($stored, MediaKind::PostImage, $owner);
-}
 
 it('keeps everything on this server’s own disks, under their own names, while no store was ever chosen', function () {
     connectR2($this->admin);
@@ -203,11 +71,11 @@ it('takes an endpoint of the service alone, and signs for the region in it', fun
     expect($provider->endpoint($typed))->toBe($endpoint);
     $endpoint === null || expect($provider->region($endpoint))->toBe($region);
 })->with([
-    'R2, as its panel gives it, a bucket after it' => [MediaStoreProvider::CloudflareR2, R2_ENDPOINT.'/rg-media', R2_ENDPOINT, 'auto'],
+    'R2, as its panel gives it, a bucket after it' => [MediaStoreProvider::CloudflareR2, S3InMemory::R2_ENDPOINT.'/rg-media', S3InMemory::R2_ENDPOINT, 'auto'],
     'R2 in the EU' => [MediaStoreProvider::CloudflareR2, 'https://0123456789abcdef0123456789abcdef.eu.r2.cloudflarestorage.com', 'https://0123456789abcdef0123456789abcdef.eu.r2.cloudflarestorage.com', 'auto'],
     'Bunny' => [MediaStoreProvider::Bunny, ' https://DE-s3.storage.bunnycdn.com/ ', 'https://de-s3.storage.bunnycdn.com', 'de'],
     'Backblaze' => [MediaStoreProvider::BackblazeB2, 'https://s3.eu-central-003.backblazeb2.com', 'https://s3.eu-central-003.backblazeb2.com', 'eu-central-003'],
-    'another service’s' => [MediaStoreProvider::Bunny, R2_ENDPOINT, null],
+    'another service’s' => [MediaStoreProvider::Bunny, S3InMemory::R2_ENDPOINT, null],
     'without TLS' => [MediaStoreProvider::BackblazeB2, 'http://s3.eu-central-003.backblazeb2.com', null],
     'this host behind a name that ends like the service’s' => [MediaStoreProvider::BackblazeB2, 'https://localhost/?s3.eu-central-003.backblazeb2.com', null],
     'a host that only begins like it' => [MediaStoreProvider::BackblazeB2, 'https://s3.eu-central-003.backblazeb2.com.example.com', null],
@@ -249,7 +117,7 @@ it('refuses a closed place anybody can open, and asks for its file there without
         ->and(MediaStore::query()->count())->toBe(0)
         ->and($this->cloud->files)->toBe([]);
     Http::assertSentCount(1);
-    Http::assertSent(fn (HttpRequest $request): bool => str_starts_with($request->url(), R2_ENDPOINT.'/rg-private/connection-check/') && ! $request->hasHeader('Authorization'));
+    Http::assertSent(fn (HttpRequest $request): bool => str_starts_with($request->url(), S3InMemory::R2_ENDPOINT.'/rg-private/connection-check/') && ! $request->hasHeader('Authorization'));
 });
 
 it('lets nobody but an administrator connect or disconnect one, and asks the service nothing for them', function () {
@@ -308,7 +176,7 @@ it('puts a new picture and its sizes at the store, gives them the media address,
         ->and($put->getHeaderLine('Authorization'))->not->toContain('x-amz-acl')
         ->and($put->getHeaderLine('Content-Type'))->toBe('image/jpeg')
         ->and($put->getHeaderLine('Cache-Control'))->toBe('public, max-age=604800')
-        ->and($put->getHeaderLine('Host'))->toBe((string) parse_url(R2_ENDPOINT, PHP_URL_HOST));
+        ->and($put->getHeaderLine('Host'))->toBe((string) parse_url(S3InMemory::R2_ENDPOINT, PHP_URL_HOST));
 });
 
 it('takes a hidden post’s picture to the closed place of the same store, shows it to moderators by a signed link, and brings it back', function () {
@@ -325,7 +193,7 @@ it('takes a hidden post’s picture to the closed place of the same store, shows
 
     $shown = $this->actingAs(User::factory()->moderator()->create())->get(route('moderation.withdrawn-media', ['path' => $asset->path]));
     $link = (string) $shown->assertRedirect()->headers->get('Location');
-    expect($link)->toStartWith(R2_ENDPOINT.'/rg-private/'.$asset->path)->toContain('X-Amz-Signature=')->toContain('X-Amz-Expires=1800')
+    expect($link)->toStartWith(S3InMemory::R2_ENDPOINT.'/rg-private/'.$asset->path)->toContain('X-Amz-Signature=')->toContain('X-Amz-Expires=1800')
         ->and($shown->headers->get('Cache-Control'))->toContain('no-store');
     $this->actingAs(User::factory()->create())->get(route('moderation.withdrawn-media', ['path' => $asset->path]))->assertForbidden();
 
@@ -491,7 +359,7 @@ it('connects a service from Settings → Media, and never shows a secret again',
         ->call('save')
         ->assertHasErrors(['form.endpoint', 'form.private_bucket', 'form.key', 'form.public_secret'])
         ->assertSee('Copy it from Cloudflare R2')
-        ->set('form.endpoint', R2_ENDPOINT.'/rg-media')
+        ->set('form.endpoint', S3InMemory::R2_ENDPOINT.'/rg-media')
         ->set('form.private_bucket', 'nobody-made-it')
         ->set('form.key', 'key-id')
         ->set('form.public_secret', 'the-secret')
