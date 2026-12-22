@@ -196,6 +196,8 @@ it('ends with the card and the panel alike when both vote on a post at almost th
 });
 
 it('keeps a card\'s voting as voted on when the list is drawn again around it', function () {
+    // An endless feed is not drawn again for a comment (EndlessFeedTest).
+    splitFeedIntoPages();
     $post = Post::factory()->published()->create(['title' => 'Before the list is drawn again']);
     $option = RatingGroup::query()->where('key', 'type')->firstOrFail()->options()->ordered()->firstOrFail();
     $card = '[data-testid="post-card"][data-post-id="'.$post->id.'"]';
@@ -226,6 +228,7 @@ it('keeps a card\'s voting as voted on when the list is drawn again around it', 
 });
 
 it('gives the cards of the feed\'s next page voting of their own', function () {
+    splitFeedIntoPages();
     $later = Post::factory()->published()->create(['title' => 'On the next page', 'published_at' => now()->subDay()]);
     Post::factory()->count(12)->published()->create(['published_at' => now()]);
     $option = RatingGroup::query()->where('key', 'attribute')->firstOrFail()->options()->ordered()->firstOrFail();

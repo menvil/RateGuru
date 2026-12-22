@@ -22,6 +22,9 @@ return [
         'no_results_description' => 'لا توجد منشورات تطابق «:search». جرّب بحثًا مختلفًا.',
         'following_empty_title' => 'لا توجد منشورات ممن تتابعهم بعد',
         'following_empty_description' => 'تابِع مستخدمين لترى منشوراتهم هنا.',
+        'show_more' => 'عرض المزيد من المنشورات',
+        'loading_more' => 'جارٍ تحميل المزيد من المنشورات…',
+        'all_seen' => 'لقد شاهدت كل المنشورات.',
         'sort' => [
             'newest' => 'الأحدث',
             'top' => 'الأفضل',

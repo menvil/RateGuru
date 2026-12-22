@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Vaicājumam „:search” neatbilst neviens ieraksts. Mēģiniet meklēt citādi.',
         'following_empty_title' => 'Vēl nav ierakstu no jūsu autoriem',
         'following_empty_description' => 'Sekojiet autoriem, lai šeit redzētu viņu ierakstus.',
+        'show_more' => 'Rādīt vairāk ierakstu',
+        'loading_more' => 'Ielādē vairāk ierakstu…',
+        'all_seen' => 'Jūs esat redzējis visus ierakstus.',
         'sort' => [
             'newest' => 'Jaunākie',
             'top' => 'Labākie',

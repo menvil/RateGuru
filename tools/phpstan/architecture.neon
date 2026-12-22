@@ -317,6 +317,12 @@ parameters:
                 behaviorTests: [tests/Feature/Queries/FeedQueryTest.php]
                 status: approved
             -
+                class: App\Queries\Feed\FeedQuery
+                method: following
+                uniqueOrder: [id]
+                behaviorTests: [tests/Feature/Livewire/EndlessFeedTest.php]
+                status: approved
+            -
                 class: App\Queries\SavedPosts\SavedPostsQuery
                 method: forUser
                 uniqueOrder: [posts.id]

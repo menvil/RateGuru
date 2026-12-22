@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Tidak ada postingan yang cocok dengan “:search”. Coba kata kunci lain.',
         'following_empty_title' => 'Belum ada postingan dari kreator yang kamu ikuti',
         'following_empty_description' => 'Ikuti kreator untuk melihat postingan mereka di sini.',
+        'show_more' => 'Tampilkan lebih banyak postingan',
+        'loading_more' => 'Memuat lebih banyak postingan…',
+        'all_seen' => 'Anda sudah melihat semua postingan.',
         'sort' => [
             'newest' => 'Terbaru',
             'top' => 'Teratas',

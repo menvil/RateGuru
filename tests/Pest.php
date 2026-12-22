@@ -16929,6 +16929,14 @@ function allowGames(bool $allowed = true): void
     app(ProjectSettingsManager::class)->flush();
 }
 
+/** The feed split into numbered pages by Project settings, rather than going on by itself (PostFeed::$endless). */
+function splitFeedIntoPages(): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'endless_feed' => false]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
 /** Language editions at `/de/…` switched on in Project settings, or off, as an administrator switches them (LanguagePrefix). */
 function allowLanguageEditions(bool $allowed = true): void
 {

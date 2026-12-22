@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Brak postów pasujących do „:search”. Spróbuj wyszukać coś innego.',
         'following_empty_title' => 'Brak postów od obserwowanych autorów',
         'following_empty_description' => 'Obserwuj autorów, aby widzieć tutaj ich posty.',
+        'show_more' => 'Pokaż więcej postów',
+        'loading_more' => 'Wczytywanie kolejnych postów…',
+        'all_seen' => 'To już wszystkie posty.',
         'sort' => [
             'newest' => 'Najnowsze',
             'top' => 'Najlepsze',

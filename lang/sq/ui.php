@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Asnjë postim nuk përputhet me „:search“. Provo një kërkim tjetër.',
         'following_empty_title' => 'Ende nuk ka postime nga autorët e tu',
         'following_empty_description' => 'Ndiq autorë për të parë postimet e tyre këtu.',
+        'show_more' => 'Shfaq më shumë postime',
+        'loading_more' => 'Po ngarkohen më shumë postime…',
+        'all_seen' => 'I ke parë të gjitha postimet.',
         'sort' => [
             'newest' => 'Më të rejat',
             'top' => 'Më të mirat',

@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Haulla ”:search” ei löytynyt julkaisuja. Kokeile toista hakua.',
         'following_empty_title' => 'Seuraamiltasi tekijöiltä ei ole vielä julkaisuja',
         'following_empty_description' => 'Seuraa tekijöitä, niin näet heidän julkaisunsa täällä.',
+        'show_more' => 'Näytä lisää julkaisuja',
+        'loading_more' => 'Ladataan lisää julkaisuja…',
+        'all_seen' => 'Olet nähnyt kaikki julkaisut.',
         'sort' => [
             'newest' => 'Uusimmat',
             'top' => 'Parhaat',

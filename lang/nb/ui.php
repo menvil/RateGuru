@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Ingen innlegg samsvarer med «:search». Prøv et annet søk.',
         'following_empty_title' => 'Ingen innlegg fra forfatterne dine ennå',
         'following_empty_description' => 'Følg forfattere for å se innleggene deres her.',
+        'show_more' => 'Vis flere innlegg',
+        'loading_more' => 'Laster inn flere innlegg…',
+        'all_seen' => 'Du har sett alle innleggene.',
         'sort' => [
             'newest' => 'Nyeste',
             'top' => 'Topp',

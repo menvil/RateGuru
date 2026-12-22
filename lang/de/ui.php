@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Keine Beiträge passen zu „:search“. Versuche es mit einer anderen Suche.',
         'following_empty_title' => 'Noch keine Beiträge von deinen Autoren',
         'following_empty_description' => 'Folge Autoren, um ihre Beiträge hier zu sehen.',
+        'show_more' => 'Weitere Beiträge anzeigen',
+        'loading_more' => 'Weitere Beiträge werden geladen…',
+        'all_seen' => 'Du hast alle Beiträge gesehen.',
         'sort' => [
             'newest' => 'Neueste',
             'top' => 'Top',

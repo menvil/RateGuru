@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Nessun post corrisponde a «:search». Prova con una ricerca diversa.',
         'following_empty_title' => 'Ancora nessun post dei tuoi autori',
         'following_empty_description' => 'Segui degli autori per vedere qui i loro post.',
+        'show_more' => 'Mostra altri post',
+        'loading_more' => 'Caricamento di altri post…',
+        'all_seen' => 'Hai visto tutti i post.',
         'sort' => [
             'newest' => 'Più recenti',
             'top' => 'Migliori',

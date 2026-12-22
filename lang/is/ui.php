@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Engar færslur passa við „:search“. Prófaðu aðra leit.',
         'following_empty_title' => 'Engar færslur frá höfundunum þínum enn',
         'following_empty_description' => 'Fylgdu höfundum til að sjá færslurnar þeirra hér.',
+        'show_more' => 'Sýna fleiri færslur',
+        'loading_more' => 'Hleð inn fleiri færslum…',
+        'all_seen' => 'Þetta eru allar færslurnar.',
         'sort' => [
             'newest' => 'Nýjast',
             'top' => 'Best',

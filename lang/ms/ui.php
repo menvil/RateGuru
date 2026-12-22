@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Tiada siaran yang sepadan dengan “:search”. Cuba carian lain.',
         'following_empty_title' => 'Belum ada siaran daripada pengarang anda',
         'following_empty_description' => 'Ikuti pengarang untuk melihat siaran mereka di sini.',
+        'show_more' => 'Tunjukkan lebih banyak siaran',
+        'loading_more' => 'Memuatkan lebih banyak siaran…',
+        'all_seen' => 'Anda telah melihat semua siaran.',
         'sort' => [
             'newest' => 'Terbaharu',
             'top' => 'Teratas',

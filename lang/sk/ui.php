@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Výrazu „:search“ nezodpovedajú žiadne príspevky. Skús hľadať niečo iné.',
         'following_empty_title' => 'Zatiaľ žiadne príspevky od tvojich autorov',
         'following_empty_description' => 'Sleduj autorov a ich príspevky uvidíš tu.',
+        'show_more' => 'Zobraziť ďalšie príspevky',
+        'loading_more' => 'Načítavajú sa ďalšie príspevky…',
+        'all_seen' => 'To sú všetky príspevky.',
         'sort' => [
             'newest' => 'Najnovšie',
             'top' => 'Najlepšie',

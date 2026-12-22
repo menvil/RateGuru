@@ -202,7 +202,7 @@ home page's address and is left out:
   its own (`seo.sfw_feed`), and links its later pages at its own address
   without naming the mode.
 - It is listed in the sitemap's `pages` file while it has a published post to
-  show, and every page links to it by an ordinary link, at the foot of the
+  show, and is left out of the index until then, and every page links to it by an ordinary link, at the foot of the
   menu.
 - It carries no adult label for a guest or a search engine, as it shows them
   nothing that is not known to be safe; only an author who sees their own post
@@ -237,7 +237,9 @@ Crawlers follow links, not clicks:
 - A post card's title is a link to the post's own page. A plain click still
   opens the post's panel, as anywhere on the card; a click with a modifier key
   opens the page itself — in a new tab if asked — and leaves the panel shut.
-- The pagination is links too (`vendor/livewire/tailwind.blade.php`): each
+- The pagination is links too, in an endless feed as well, where it is in the
+  page but out of sight (`docs/architecture/performance.md`, "The endless
+  feed"; `vendor/livewire/tailwind.blade.php`): each
   page's own full address — Livewire's paginator path has no leading slash, so
   a relative one would lead nowhere off the home page — with
   `rel="prev"`/`rel="next"` on the arrows. A click still turns the page in
