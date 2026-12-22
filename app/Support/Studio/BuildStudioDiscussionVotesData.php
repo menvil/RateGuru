@@ -63,9 +63,11 @@ use Random\Randomizer;
  * are the saved ones.
  *
  * When: a comment's votes come one after another from its own moment, the
- * first `firstSeconds` after it and the last `spreadSeconds` later:
+ * first `firstSeconds` after it and the last `spreadSeconds` later, most of
+ * them soon and fewer and fewer after, at gaps of their own (StudioVoteSpread,
+ * drawn for that comment, spreadSalt()):
  *
- *     offset(i) = comment + first + floor(i * spread / (n − 1)),  i = 0 … n − 1
+ *     offset(i) = comment + first + StudioVoteSpread::moments(n, spread, salt)[i],  i = 0 … n − 1
  *
  * — seconds after the post, as every prepared vote is kept — but a vote whose
  * Persona has a moment of its own (`moments`) comes then, and never before
@@ -149,7 +151,7 @@ final class BuildStudioDiscussionVotesData
                     .($need - $short).' can — '.$short.' short. Choose more personas, or ask for fewer.';
             }
 
-            $moments = self::moments($anchor['offset'], $target, self::timeOrder(
+            $moments = self::moments($anchor['offset'], $target, self::spreadSalt($plan, $key), self::timeOrder(
                 array_keys($assigned),
                 $savedOn->mapWithKeys(fn (StudioPlanVote $vote): array => [$vote->persona_user_id => $vote->offset_seconds])->all(),
                 $settings->keepSaved,
@@ -242,20 +244,31 @@ final class BuildStudioDiscussionVotesData
      * or else at its place in that order, spread from the first to the last.
      *
      * @param  int  $comment  the comment's own moment, in seconds after the post — or the start
+     * @param  string  $salt  what the comment's votes are drawn by in the spread (spreadSalt())
      * @param  list<int>  $order
      * @return array<int, int> by Persona
      */
-    private static function moments(int $comment, StudioDiscussionVoteTargetSettings $target, array $order): array
+    private static function moments(int $comment, StudioDiscussionVoteTargetSettings $target, string $salt, array $order): array
     {
-        $count = count($order);
+        $spread = StudioVoteSpread::moments(count($order), $target->spreadSeconds, $salt);
         $moments = [];
 
         foreach ($order as $place => $persona) {
-            $moments[$persona] = $comment
-                + ($target->moments[$persona] ?? $target->firstSeconds + ($count > 1 ? intdiv($place * $target->spreadSeconds, $count - 1) : 0));
+            $moments[$persona] = $comment + ($target->moments[$persona] ?? $target->firstSeconds + $spread[$place]);
         }
 
         return $moments;
+    }
+
+    /**
+     * What a comment's votes are drawn by in the spread (StudioVoteSpread):
+     * the plan and the comment, as the editor keys it — its node, or
+     * `p{comment}` — so each comment's votes come at gaps of their own, and
+     * the editor reads them back as they were laid out.
+     */
+    public static function spreadSalt(StudioPlan $plan, int|string $key): string
+    {
+        return 'comment:'.$plan->getKey().':'.$key;
     }
 
     /**

@@ -18,6 +18,8 @@ use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanVote;
 use App\Models\User;
+use App\Support\Studio\BuildStudioDiscussionVotesData;
+use App\Support\Studio\StudioVoteSpread;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -238,15 +240,17 @@ it('saves once for a request however many settings it carries, and nothing for t
 
 it('dates each vote from its comment, for every comment or for the one changed in its breakdown', function () {
     $editor = discussionVotesEditor($this->plan)->call('setVotes', $this->c2, 'up', 3)->call('setTiming', 'first', 1800)->call('setTiming', 'spread', 3600);
+    // C2 at +15 min: its votes from its first moment to its last, the one between where the spread lays it.
+    $between = StudioVoteSpread::moments(3, 3600, BuildStudioDiscussionVotesData::spreadSalt($this->plan, $this->c2))[1];
 
-    expect(array_column(savedCommentVotes($this->plan), 3))->toBe([2700, 4500, 6300]);
+    expect(array_column(savedCommentVotes($this->plan), 3))->toBe([2700, 2700 + $between, 6300]);
 
     $editor->call('setVotes', $this->c1, 'up', 1)->call('setTiming', 'first', 3600, $this->c2)
         ->assertSet("targets.{$this->c2}.first", 3600)->assertSet("targets.{$this->c1}.first", 1800)->assertSet("targets.{$this->r1}.first", 1800)
         ->call('setTiming', 'first', 3600, 999_999)->call('setTiming', 'first', 17, $this->c2)->assertSet("targets.{$this->c2}.first", 3600);
 
     expect(collect(savedCommentVotes($this->plan))->map(fn (array $vote): array => [$vote[2], $vote[3]])->all())
-        ->toBe([[$this->c1, 2100], [$this->c2, 4500], [$this->c2, 6300], [$this->c2, 8100]]);
+        ->toBe([[$this->c1, 2100], [$this->c2, 4500], [$this->c2, 4500 + $between], [$this->c2, 8100]]);
 });
 
 it('lists the personas who write the post\'s language first to choose as comment voters, anyone else still to be chosen', function () {
@@ -748,7 +752,9 @@ it('sets a vote\'s own moment on the Timing tab — never before its comment, no
     // A new timing spreads them all again.
     $again->call('setTiming', 'spread', 3600, $this->c1)->assertSet("targets.{$this->c1}.moments", []);
 
-    expect(collect(savedCommentVotes($this->plan))->where(2, $this->c1)->pluck(3)->all())->toBe([600, 2400, 4200]);
+    $between = StudioVoteSpread::moments(3, 3600, BuildStudioDiscussionVotesData::spreadSalt($this->plan, $this->c1))[1];
+
+    expect(collect(savedCommentVotes($this->plan))->where(2, $this->c1)->pluck(3)->all())->toBe([600, 600 + $between, 4200]);
 });
 
 it('follows a comment moved on the Timing tab with its saved votes, no conflict, and saves a change after it from the comment\'s new moment', function () {

@@ -920,9 +920,11 @@ votes on the post and its rating questions and only reads:
   post first, then the answers in the questions' order, each 1, 2 or 3
   minutes after the one before (`visitSteps()`, the same for the same
   Persona, so a layout saved is read back as one). The voters come one after
-  another, the first after First vote after and the last after the spread:
-  `visit(i) = first + floor(i × spread / (n − 1))`, `i = 0 … n − 1`; one
-  voter comes at the first moment; while the saved votes are preferred, the
+  another, the first after First vote after and the last after the spread,
+  most of them soon and fewer and fewer after, at gaps of their own:
+  `visit(i) = first + StudioVoteSpread::moments(n, spread, post:{plan})[i]`,
+  `i = 0 … n − 1` (see "When a run of votes comes" below); one voter comes at
+  the first moment; while the saved votes are preferred, the
   voters who had votes come in the order they came. A vote whose Persona has a
   moment of its own on the target (`postMoments`, a question's `moments`)
   comes then; equal moments keep the order drawn (`sort_order`).
@@ -1182,10 +1184,23 @@ reads; it shares its draw with the post votes' builder
   casting only what the cohort can't. While the saved votes are preferred, a
   Persona keeps its saved vote on a comment as far as the counts allow, and
   its place among the comment's votes in time; a new draw prefers nothing.
-- **When:** a comment's votes come one after another from its own moment:
-  `offset(i) = comment + first + floor(i × spread / (n − 1))`, seconds after
-  the post as every prepared vote is kept, so no vote comes before its
-  comment.
+- **When:** a comment's votes come one after another from its own moment,
+  most of them soon and fewer and fewer after, at gaps of their own:
+  `offset(i) = comment + first + StudioVoteSpread::moments(n, spread, comment:{plan}:{key})[i]`,
+  seconds after the post as every prepared vote is kept, so no vote comes
+  before its comment. **Spread over the posted comments** lays each comment's
+  votes out so too: uneven counts, and uneven moments within each.
+
+  **When a run of votes comes** (`StudioVoteSpread`): never at even steps.
+  The moments are drawn as from a stream of votes whose rate falls away over
+  the spread — the last at e^−3 the rate of the first, so about four in five
+  come in its first half — then laid over it so the first comes at its start
+  and the last at its end: First vote after and the spread are kept, and are
+  read back from the votes as saved. The draw is fixed by what the votes are
+  of — the comment, as the editor keys it, or the plan's post — and how many
+  they are, never by the spread: built again from the votes it made, the same
+  run comes at the same moments, so a vote away from its place is still told
+  as one at a moment of its own, and a longer spread only stretches the run.
 - **Ids:** a vote of a Persona on a comment that it had saved keeps that
   vote's id.
 - **Refused, whole:** too few voters for a comment, a comment the discussion
@@ -2244,9 +2259,7 @@ one after it.
 
 ### Later
 
-A boost's votes on the comments already under its post come over their spread
-one after another at even steps; only how many each comment gets is drawn
-unevenly. A boost's comments notify
+A boost's comments notify
 the post's author as any comment does, at the moment each runs — a past start
 arrives as a burst. Members' comments are sent to OpenAI as context, by alias
 and capped. Comments raise the post's score as any comment does, and an up

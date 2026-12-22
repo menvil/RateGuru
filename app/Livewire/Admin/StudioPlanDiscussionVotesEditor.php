@@ -23,6 +23,7 @@ use App\Support\Studio\BuildStudioDiscussionVotesData;
 use App\Support\Studio\StudioBoostCastVotes;
 use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioPlanRefusal;
+use App\Support\Studio\StudioVoteSpread;
 use App\Support\Studio\StudioVoteValidationRules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -892,6 +893,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
             uksort($offsets, fn (int $a, int $b): int => [$offsets[$a], $a] <=> [$offsets[$b], $b]);
             $first = $offsets !== [] ? min($offsets) : self::TIMING[0];
             $spread = count($offsets) > 1 ? max($offsets) - min($offsets) : self::TIMING[1];
+            $laid = StudioVoteSpread::moments(count($offsets), $spread, BuildStudioDiscussionVotesData::spreadSalt($plan, $key));
 
             $this->targets[$key] = [
                 'up' => $up,
@@ -902,7 +904,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
                 // A vote away from its place in the spread came at a moment of its own.
                 'moments' => array_filter(
                     $offsets,
-                    fn (int $after, int $persona): bool => $after !== $first + (count($offsets) > 1 ? intdiv((int) array_search($persona, array_keys($offsets), true) * $spread, count($offsets) - 1) : 0),
+                    fn (int $after, int $persona): bool => $after !== $first + $laid[(int) array_search($persona, array_keys($offsets), true)],
                     ARRAY_FILTER_USE_BOTH,
                 ),
             ];

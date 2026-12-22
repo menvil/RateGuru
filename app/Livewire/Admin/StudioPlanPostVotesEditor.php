@@ -22,6 +22,7 @@ use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Studio\BuildStudioPostVotesData;
 use App\Support\Studio\StudioBoostCastVotes;
 use App\Support\Studio\StudioPlanRefusal;
+use App\Support\Studio\StudioVoteSpread;
 use App\Support\Studio\StudioVoteValidationRules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -910,7 +911,7 @@ final class StudioPlanPostVotesEditor extends Component
         $this->down = count($post) - $this->up;
         $this->postOn = $post !== [];
         $questions = $this->questions($saved);
-        [$this->firstAfter, $this->spreadOver, $moments] = self::timingOf($saved, [null, ...array_column($questions, 'id')]);
+        [$this->firstAfter, $this->spreadOver, $moments] = self::timingOf($saved, [null, ...array_column($questions, 'id')], BuildStudioPostVotesData::spreadSalt($plan));
         $this->postMoments = $moments[0];
         $this->ratings = [];
 
@@ -1521,9 +1522,10 @@ final class StudioPlanPostVotesEditor extends Component
      *
      * @param  list<array<string, mixed>>  $saved
      * @param  list<int|null>  $targets  the post (null), then the questions, in the order a visit takes them
+     * @param  string  $salt  what the plan's voters are drawn by in the spread (BuildStudioPostVotesData::spreadSalt())
      * @return array{0: int, 1: int, 2: list<array<int, int>>} the moments by target, as `$targets` lists them
      */
-    private static function timingOf(array $saved, array $targets): array
+    private static function timingOf(array $saved, array $targets, string $salt): array
     {
         $byTarget = array_map(fn (?int $group): array => self::offsetsOn($saved, $group), $targets);
         $visits = [];
@@ -1543,9 +1545,10 @@ final class StudioPlanPostVotesEditor extends Component
         usort($order, fn (int $a, int $b): int => [$came[$a], $a] <=> [$came[$b], $b]);
         $first = min($came);
         $spread = count($came) > 1 ? max($came) - $first : self::TIMING[1];
+        $laid = StudioVoteSpread::moments(count($order), $spread, $salt);
 
         foreach ($order as $place => $persona) {
-            $visit = $first + (count($order) > 1 ? intdiv($place * $spread, count($order) - 1) : 0);
+            $visit = $first + $laid[$place];
 
             foreach (BuildStudioPostVotesData::visitSteps($persona, count($visits[$persona])) as $step => $after) {
                 if ($visits[$persona][$step] !== $visit + $after) {

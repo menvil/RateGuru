@@ -60,9 +60,11 @@ use Illuminate\Validation\ValidationException;
  * first, then the answers in the questions' order, each a little after the
  * one before (visitSteps(): 1 to 3 min, the same for the same Persona). The
  * voters come one after another in a drawn order, the first `firstSeconds`
- * after the post and the last `spreadSeconds` later:
+ * after the post and the last `spreadSeconds` later, most of them soon and
+ * fewer and fewer after, at gaps of their own (StudioVoteSpread, drawn for
+ * the plan's post):
  *
- *     visit(i) = first + floor(i * spread / (n - 1)),  i = 0 … n − 1
+ *     visit(i) = first + StudioVoteSpread::moments(n, spread, post:{plan})[i],  i = 0 … n − 1
  *
  * While the saved votes are preferred, the voters who had votes come in the
  * order they came. A vote whose Persona has a moment of its own on the target
@@ -106,7 +108,7 @@ final class BuildStudioPostVotesData
             }
         }
 
-        foreach (self::moments($blocks, $settings) as $index => $offsets) {
+        foreach (self::moments($blocks, $settings, self::spreadSalt($plan)) as $index => $offsets) {
             $blocks[$index]['offsets'] = $offsets;
         }
 
@@ -282,6 +284,16 @@ final class BuildStudioPostVotesData
     }
 
     /**
+     * What a plan's voters on its post are drawn by in the spread
+     * (StudioVoteSpread): the plan, so the editor reads its own votes back
+     * as they were laid out.
+     */
+    public static function spreadSalt(StudioPlan $plan): string
+    {
+        return 'post:'.$plan->getKey();
+    }
+
+    /**
      * When each vote comes, by target and Persona: each voter at its visit —
      * its place in the spread — casting its votes in the targets' order, one
      * visit step apart; a vote with a moment of its own then instead.
@@ -289,7 +301,7 @@ final class BuildStudioPostVotesData
      * @param  list<array<string, mixed>>  $blocks
      * @return array<int, array<int, int>> by target, each by Persona in the order the voters come
      */
-    private static function moments(array $blocks, StudioPostVotesSettings $settings): array
+    private static function moments(array $blocks, StudioPostVotesSettings $settings, string $salt): array
     {
         $visits = [];
         $came = [];
@@ -310,11 +322,11 @@ final class BuildStudioPostVotesData
         }
 
         $order = self::timeOrder(array_keys($visits), $came, $settings->keepSaved, $settings->seed, 'visits');
-        $count = count($order);
+        $spread = StudioVoteSpread::moments(count($order), $settings->spreadSeconds, $salt);
         $offsets = array_fill_keys(array_keys($blocks), []);
 
         foreach ($order as $place => $persona) {
-            $visit = $settings->firstSeconds + ($count > 1 ? intdiv($place * $settings->spreadSeconds, $count - 1) : 0);
+            $visit = $settings->firstSeconds + $spread[$place];
 
             foreach (self::visitSteps($persona, count($visits[$persona])) as $step => $after) {
                 $index = $visits[$persona][$step];
