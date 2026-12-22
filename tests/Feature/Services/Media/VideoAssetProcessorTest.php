@@ -15,6 +15,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Services\Media\Classification\QueueMediaClassification;
 use App\Services\Media\Exceptions\MediaToolInterruptedException;
+use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
 use App\Services\Media\VideoAssetProcessor;
@@ -210,6 +211,26 @@ it('reads the original from where the first attempt recorded it, after a partial
 
     // Reading the vanished master would have thrown; it read the original.
     expect($asset->refresh()->status)->toBe(MediaStatus::Failed);
+});
+
+it('names no fingerprint while a retry writes over the master of the run before it', function () {
+    $this->dir = requireRealFfmpeg();
+    makeWithRealFfmpeg(['-f', 'lavfi', '-i', 'testsrc=duration=1:size=320x240:rate=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $this->dir.'/small.mp4']);
+    $asset = processingVideoAsset((string) file_get_contents($this->dir.'/small.mp4'), 'mp4');
+    app(VideoAssetProcessor::class)->process($asset);
+    $first = $asset->refresh()->checksum_sha256;
+    // The run before stored its master and died on what came after it.
+    $asset->update(['status' => MediaStatus::Processing]);
+    $real = app(MediaStorage::class);
+    $storage = Mockery::mock(MediaStorage::class);
+    $storage->shouldReceive('copyToFile')->andReturnUsing($real->copyToFile(...));
+    $storage->shouldReceive('putFile')->once()->andThrow(new RuntimeException('the disk is full'));
+    app()->instance(MediaStorage::class, $storage);
+    app()->forgetInstance(VideoAssetProcessor::class);
+
+    expect(fn () => app(VideoAssetProcessor::class)->process($asset))->toThrow(RuntimeException::class, 'the disk is full')
+        ->and($first)->toBe(hash('sha256', (string) Storage::disk('public')->get($asset->path)))
+        ->and($asset->refresh()->checksum_sha256)->toBeNull();
 });
 
 it('leaves an asset alone unless it is a video still waiting to be processed', function () {

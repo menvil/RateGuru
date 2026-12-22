@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\MediaStatus;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
+use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaStorage;
 use Illuminate\Console\Command;
@@ -69,8 +70,8 @@ final class MediaRecordChecksumsCommand extends Command
         $until = microtime(true) + max(0, (int) $this->option('seconds'));
 
         // A video still being made has its original's fingerprint already, and is about to be another file.
-        $finished = $this->record($storage, MediaAsset::withTrashed()->where('status', MediaStatus::Ready), $until)
-            && $this->record($storage, MediaVariant::query(), $until);
+        $finished = $this->record($storage, MediaAsset::withTrashed()->where('status', MediaStatus::Ready)->select('id as asset_id'), $until)
+            && $this->record($storage, MediaVariant::query()->select('media_asset_id as asset_id'), $until);
 
         if ($this->firstFailure !== null) {
             // Once a run, with its count below: a disk that is gone would report every file on it.
@@ -92,14 +93,16 @@ final class MediaRecordChecksumsCommand extends Command
      */
     private function record(MediaStorage $storage, Builder $files, float $until): bool
     {
-        return $files->whereNull('checksum_sha256')->select(['id', 'disk', 'path'])->chunkById(self::PAGE, function (Collection $page) use ($storage, $until): bool {
+        return $files->whereNull('checksum_sha256')->addSelect(['id', 'disk', 'path'])->chunkById(self::PAGE, function (Collection $page) use ($storage, $until): bool {
             foreach ($page as $file) {
                 if (microtime(true) >= $until) {
                     return false;
                 }
 
                 try {
-                    $this->recordOne($storage, $file);
+                    // Under the lock its files are written, moved and deleted under, so that the file read is the one
+                    // the row is left with. One held now is read by the next run.
+                    MediaLifecycleService::assetFilesLock((int) $file->getAttribute('asset_id'))->get(fn () => $this->recordOne($storage, $file));
                     $this->failedInARow = 0;
                 } catch (Throwable $exception) {
                     // Tried again by the next run: one unreadable file keeps no other from its fingerprint.

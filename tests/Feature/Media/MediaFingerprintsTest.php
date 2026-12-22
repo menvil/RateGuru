@@ -7,6 +7,7 @@ use App\Enums\MediaVariantName;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\User;
+use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\MediaVariantWriter;
@@ -127,6 +128,21 @@ it('keeps the fingerprint a file stored over the one being read brought with it'
     $this->artisan('media:record-checksums', ['--niceness' => 0])->expectsOutputToContain('Recorded 0 fingerprints')->assertSuccessful();
 
     expect($asset->refresh()->checksum_sha256)->toBe(hash('sha256', 'the new file'));
+});
+
+it('leaves the files of a picture being written or moved to the next run', function () {
+    $asset = createReadyPostAsset(path: 'media/post-images/old.jpg', masterBytes: 'an old picture');
+    $variant = MediaVariant::factory()->create(['media_asset_id' => $asset->id, 'disk' => 'public', 'path' => 'media/post-images/old/640.webp']);
+    Storage::disk('public')->put($variant->path, 'a smaller one');
+    $held = MediaLifecycleService::assetFilesLock($asset->id);
+    $held->get();
+
+    $this->artisan('media:record-checksums', ['--niceness' => 0])->expectsOutputToContain('Recorded 0 fingerprints; 0 files are not there, 0 could not be read.')->assertSuccessful();
+    $held->release();
+    $this->artisan('media:record-checksums', ['--niceness' => 0])->expectsOutputToContain('Recorded 2 fingerprints')->assertSuccessful();
+
+    expect($variant->refresh()->checksum_sha256)->toBe(hash('sha256', 'a smaller one'))
+        ->and($held->get())->toBeTrue();
 });
 
 it('goes on past a file it cannot read or reads only a part of, telling of the first', function () {

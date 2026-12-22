@@ -185,6 +185,11 @@ final class VideoAssetProcessor
                 .pathinfo($original->path, PATHINFO_FILENAME).'.mp4',
         );
 
+        if ($asset->disk === $location->disk && $asset->path === $location->path) {
+            // A retry writes over the master of the run before it: unknown until the new one is there.
+            $asset->forceFill(['checksum_sha256' => null])->save();
+        }
+
         $this->storage->putFile($location, $master, MediaVisibility::Public);
 
         $asset->forceFill([
