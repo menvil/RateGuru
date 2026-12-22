@@ -1,5 +1,19 @@
 @inject('postCardSettings', \App\Support\Settings\ProjectSettingsManager::class)
 @inject('postImagePresenter', \App\Support\Media\PostImagePresenter::class)
+{{-- Its votes upright at its side, or in its bottom row beside comments and sharing, the post across the card's
+     whole width, as under a post on its page — as Project settings say (feed_votes_under_post). --}}
+@php
+    $votesUnder = $postCardSettings->featureEnabled('feed_votes_under_post');
+    $cardVotes = $post->exists ? [
+        'postId' => $post->id,
+        'available' => true,
+        'upvotes' => (int) $post->upvotes_count,
+        'downvotes' => (int) $post->downvotes_count,
+        'currentVote' => $viewerState['vote'] ?? null,
+        'canVote' => $viewerState['canVote'] ?? false,
+        'waiting' => $viewerState['waiting'] ?? false,
+    ] : null;
+@endphp
 {{-- The list's key goes on the card itself, so a redrawn list keeps each card with its post. --}}
 <x-ui.card
     {{ $attributes->only('wire:key') }}
@@ -26,23 +40,17 @@
     wire:click="$dispatch('select-post', { postId: {{ $post->exists ? $post->id : 'null' }} })"
     x-on:click="$refs.openPost?.focus({ preventScroll: true })"
     {{-- The ring the card showed while it took the focus, now while its title's link has it. --}}
-    class="grid cursor-pointer grid-cols-[32px_minmax(0,1fr)] gap-3 overflow-hidden transition-colors hover:border-rg-border2 hover:bg-rg-cardHover has-[[data-post-card-open]:focus-visible]:ring-2 has-[[data-post-card-open]:focus-visible]:ring-rg-accent has-[[data-post-card-open]:focus-visible]:ring-offset-2 has-[[data-post-card-open]:focus-visible]:ring-offset-rg-bg"
+    class="grid cursor-pointer {{ $votesUnder ? 'grid-cols-1' : 'grid-cols-[32px_minmax(0,1fr)]' }} gap-3 overflow-hidden transition-colors hover:border-rg-border2 hover:bg-rg-cardHover has-[[data-post-card-open]:focus-visible]:ring-2 has-[[data-post-card-open]:focus-visible]:ring-rg-accent has-[[data-post-card-open]:focus-visible]:ring-offset-2 has-[[data-post-card-open]:focus-visible]:ring-offset-rg-bg"
 >
-    @if($post->exists)
-        @include('livewire.voting.partials.card-arrows', [
-            'postId' => $post->id,
-            'available' => true,
-            'upvotes' => (int) $post->upvotes_count,
-            'downvotes' => (int) $post->downvotes_count,
-            'currentVote' => $viewerState['vote'] ?? null,
-            'canVote' => $viewerState['canVote'] ?? false,
-            'waiting' => $viewerState['waiting'] ?? false,
-        ])
-    @else
-        <div data-testid="post-card-voting" class="w-8 pt-1.5" wire:click.stop wire:keydown.stop>
-            <x-ui.vote-rail :score="$post->score" active="none" />
-        </div>
-    @endif
+    @unless($votesUnder)
+        @if($cardVotes !== null)
+            @include('livewire.voting.partials.card-arrows', $cardVotes)
+        @else
+            <div data-testid="post-card-voting" class="w-8 pt-1.5" wire:click.stop wire:keydown.stop>
+                <x-ui.vote-rail :score="$post->score" active="none" />
+            </div>
+        @endif
+    @endunless
 
     <div class="min-w-0">
         <div class="flex min-w-0 items-start gap-2">
@@ -168,6 +176,15 @@
 
         <footer class="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-rg-border pt-2.5" wire:click.stop wire:keydown.stop>
             <div class="flex flex-wrap items-center gap-4">
+                @if($votesUnder)
+                    @if($cardVotes !== null)
+                        @include('livewire.voting.partials.card-arrows', $cardVotes)
+                    @else
+                        <div data-testid="post-card-voting" class="shrink-0">
+                            <x-ui.vote-rail :score="$post->score" active="none" orientation="horizontal" />
+                        </div>
+                    @endif
+                @endif
                 @if($postCardSettings->featureEnabled('show_comments'))
                 <x-ui.action-button
                     icon="comment"

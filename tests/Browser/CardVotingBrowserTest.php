@@ -249,3 +249,25 @@ it('gives the cards of the feed\'s next page voting of their own', function () {
 
     $page->assertNoJavaScriptErrors();
 });
+
+it('votes from a card\'s bottom row when Project settings put a card\'s votes under the post, the post across the card', function () {
+    putFeedVotesUnderPost();
+    $post = Post::factory()->published()->create(['title' => 'Voted on under the post']);
+    $card = '[data-testid="post-card"][data-post-id="'.$post->id.'"]';
+    $up = $card.' footer [data-testid="post-upvote-button-'.$post->id.'"]';
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertVisible($up);
+
+    // The post starts at the card's own edge: no column of votes beside it.
+    expect($page->script("Math.abs(document.querySelector('{$card} [data-testid=\"post-card-link\"]').getBoundingClientRect().left - document.querySelector('{$card} footer').getBoundingClientRect().left) < 1"))->toBeTrue();
+
+    $page->click($up);
+    waitForScript($page, "document.querySelector('{$up}').getAttribute('aria-pressed')", 'true');
+
+    // Drawn anew in the same row, as a pill.
+    $page->assertSeeIn($card.' footer [data-testid="post-upvote-count-'.$post->id.'"]', '1')
+        ->assertPresent($card.' footer [data-testid="post-voting-pill"]')
+        ->assertNoJavaScriptErrors();
+
+    expect(PostVote::query()->sole()->type)->toBe(VoteType::Up);
+});

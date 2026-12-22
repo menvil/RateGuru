@@ -168,6 +168,35 @@ it('post card dispatches select post event with post id', function () {
         ->toContain('grid-cols-[32px_minmax(0,1fr)]');
 });
 
+it('puts a card\'s votes in its bottom row, the post across the card\'s whole width, when Project settings say so', function () {
+    $post = Post::factory()->published()->create(['upvotes_count' => 3, 'downvotes_count' => 1]);
+    putFeedVotesUnderPost();
+
+    $html = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
+    $footer = substr($html, strpos($html, '<footer'));
+
+    expect($html)->toContain('grid-cols-1')
+        ->not->toContain('grid-cols-[32px_minmax(0,1fr)]')
+        ->and(substr_count($html, 'data-testid="post-card-voting"'))->toBe(1)
+        // In one row, as under a post on its page, ahead of comments and sharing; still the card's own, for the list's
+        // one voting to draw anew.
+        ->and($footer)->toContain('data-testid="post-card-voting" data-card-arrows')
+        ->toContain('data-testid="post-voting-pill"')
+        ->not->toContain('data-testid="post-voting-rail"')
+        ->toContain('x-on:click.stop="castVote(\'up\')"')
+        ->and(strpos($footer, 'data-testid="post-card-voting"'))->toBeLessThan(strpos($footer, 'data-comments-count'))
+        ->and($footer)->toContain('data-testid="post-upvote-count-'.$post->id.'"');
+});
+
+it('keeps an unsaved preview\'s votes in its bottom row too, when Project settings put them there', function () {
+    putFeedVotesUnderPost();
+
+    $html = Blade::render('<x-feed.post-card :post="$post" />', ['post' => Post::factory()->published()->make()]);
+
+    expect($html)->toContain('grid-cols-1')
+        ->and(substr($html, strpos($html, '<footer')))->toContain('data-testid="post-card-voting"');
+});
+
 it('post card uses a null select post id for unsaved previews', function () {
     $post = Post::factory()->published()->make();
 

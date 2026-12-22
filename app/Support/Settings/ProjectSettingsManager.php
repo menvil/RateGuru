@@ -72,6 +72,9 @@ class ProjectSettingsManager
             'autoplay_feed_videos' => false,
             // The feed goes on by itself as someone nears its end (PostFeed::more()), rather than by numbered pages.
             'endless_feed' => true,
+            // A post card's votes in its bottom row beside comments and sharing, the post across the card's whole width,
+            // as under a post on its page, rather than upright at its side: off until an administrator switches it on.
+            'feed_votes_under_post' => false,
             // Language editions — the site at `/de/…` for each offered language besides English, its links keeping the
             // prefix (LanguagePrefix): off until an administrator switches it on. Off, a prefixed address leads to the
             // plain one and no link carries a prefix.
