@@ -7,6 +7,7 @@ use App\Enums\StudioActionType;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
+use App\Enums\StudioPlanApprovalWarning;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
 use App\Enums\StudioSampleKind;
@@ -20,6 +21,7 @@ use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioSample;
 use App\Models\User;
+use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\StudioAi\StudioRandom;
 use App\Support\StudioAi\StudioThreadBriefs;
@@ -435,4 +437,46 @@ it('takes the names of a member\'s post\'s people out of its title and descripti
 
     expect($post['title'])->toBe('poster at sunset')
         ->and($post['description'])->toBe('Thanks person_1 for the tip, mail poster');
+});
+
+it('has a Persona that wrote a comment already on the post answer a reply in its own branch, taken in as a reply to that comment, warned of as nothing', function () {
+    Http::fake(['api.openai.com/*' => studioThreadResponder()]);
+    $own = postedComment($this->post, '2026-12-01 00:30:00', $this->dora, body: 'Golden hour, right?');
+    $answer = postedComment($this->post, '2026-12-01 00:35:00', $this->boris, $own, 'Looks like it.');
+    // Enough Personas new to the post for the whole thread besides.
+    studioPersonaWithProfile();
+    studioPersonaWithProfile();
+    $found = null;
+
+    // Seeded, the draw is the same each time: the first seed whose thread gives Dora her branch.
+    foreach (range(1, 12) as $seed) {
+        app()->instance(StudioRandom::class, StudioRandom::seeded($seed));
+        $boost = studioBoostOf($this->post, ['created_by_user_id' => $this->admin->id, 'publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 00:10:00')]);
+        $generation = requestStudioDiscussion($this->admin, $boost, ['commentCount' => 3]);
+
+        if (in_array($this->dora->id, $generation->persona_user_ids, true)) {
+            $found = [$boost, $generation];
+
+            break;
+        }
+    }
+
+    expect($found)->not->toBeNull();
+    [$boost, $generation] = $found;
+    $slot = collect($generation->parameters['slots'])->firstWhere('persona_user_id', $this->dora->id);
+
+    // Anna and Boris wrote replies, not comments on the post: no branch of their own.
+    expect($generation->persona_user_ids)->not->toContain($this->anna->id)->not->toContain($this->boris->id)
+        ->and($slot['reply_to'])->toBe('posted_3');
+
+    runStudioDiscussionJob($generation);
+    applyStudioDiscussion($this->admin, $boost, $generation->fresh());
+
+    $doras = StudioDiscussionNode::query()->where('studio_plan_id', $boost->id)->where('persona_user_id', $this->dora->id)->get();
+
+    expect($doras)->toHaveCount(1)
+        ->and($doras->sole())->reply_to_comment_id->toBe($own->id)->parent_id->toBeNull()
+        // After the reply she answers, as everything in her branch before it.
+        ->and(CarbonImmutable::parse('2026-12-01 00:10:00')->addSeconds($doras->sole()->offset_seconds)->greaterThan(CarbonImmutable::instance($answer->created_at)))->toBeTrue()
+        ->and(app(StudioPlanApprovalPreflight::class)->warnings($boost->fresh()))->not->toContain(StudioPlanApprovalWarning::PersonaAlreadyCommented);
 });

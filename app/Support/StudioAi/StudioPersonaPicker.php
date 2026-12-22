@@ -79,6 +79,22 @@ final class StudioPersonaPicker
     }
 
     /**
+     * This Persona, while it is an active one — a boost's reply in the branch
+     * of the comment on the post it wrote itself; none for one deleted,
+     * limited or banned since, or no Persona at all.
+     */
+    public function active(int $userId): ?StudioDiscussionPersona
+    {
+        foreach ($this->anyone ??= $this->read(null) as $persona) {
+            if ($persona->userId === $userId) {
+                return $persona;
+            }
+        }
+
+        return null;
+    }
+
+    /**
      * The active Personas that write a language — or any, when none is
      * given — in the order of their ids, so the draw is the generation's
      * alone and a seeded one repeats.

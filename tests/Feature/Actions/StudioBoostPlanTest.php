@@ -372,3 +372,36 @@ it('times a boost started on approval from the approval itself', function () {
         ->occurs_at->toDateTimeString()->toBe('2026-12-02 10:15:00')
         ->run_after->toDateTimeString()->toBe('2026-12-02 10:15:00');
 });
+
+it('warns of no Persona answering in the branch of the comment on the post it wrote itself, but of one that comments there again or is to in another plan', function () {
+    $own = postedComment($this->post, '2026-12-01 00:30:00', $this->persona);
+    $boost = studioBoostOf($this->post);
+    saveStudioDiscussion($this->admin, $boost, [
+        discussionNode(['key' => 'a', 'replyToCommentId' => $own->id, 'personaUserId' => $this->persona->id, 'body' => 'Thank you!', 'offsetSeconds' => 3600]),
+    ]);
+    $preflight = app(StudioPlanApprovalPreflight::class);
+
+    expect($preflight->warnings($boost->fresh()))->toBe([]);
+
+    // Its reply under somebody else's comment is a comment there again.
+    saveStudioDiscussion($this->admin, $boost->fresh(), [
+        discussionNode(['key' => 'a', 'replyToCommentId' => $this->first->id, 'personaUserId' => $this->persona->id, 'body' => 'So calm, agreed.', 'offsetSeconds' => 3600]),
+    ]);
+
+    expect($preflight->warnings($boost->fresh()))->toBe([StudioPlanApprovalWarning::PersonaAlreadyCommented]);
+
+    // In its own branch again, while another plan of the post still has it write there.
+    saveStudioDiscussion($this->admin, $boost->fresh(), [
+        discussionNode(['key' => 'a', 'replyToCommentId' => $own->id, 'personaUserId' => $this->persona->id, 'body' => 'Thank you!', 'offsetSeconds' => 3600]),
+    ]);
+    $other = StudioPlan::factory()->boosting($this->post)->create(['status' => StudioPlanStatus::Approved]);
+    StudioAction::factory()->create([
+        'studio_plan_id' => $other->id,
+        'type' => StudioActionType::CreateComment,
+        'actor_user_id' => $this->persona->id,
+        'status' => StudioActionStatus::Pending,
+        'payload' => ['discussion_node_id' => 1, 'body' => 'Later.'],
+    ]);
+
+    expect($preflight->warnings($boost->fresh()))->toBe([StudioPlanApprovalWarning::PostHasOpenPlan, StudioPlanApprovalWarning::PersonaAlreadyCommented]);
+});

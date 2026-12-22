@@ -39,7 +39,9 @@ use Carbon\CarbonImmutable;
  * A comment on the post (no parent) may be answered; a reply may not — the
  * site has two levels, and a reply to a reply is written under its comment.
  * Besides, everyone who ever commented on the post, whatever became of the
- * comment, so a boost gives none of its Personas another comment there.
+ * comment, so a boost gives none of its Personas another comment there — but
+ * a reply in the branch of a comment on the post it wrote itself, answering
+ * a reply to it, as its writer would (personasAnsweringInOwnBranch()).
  */
 final readonly class StudioBoostThread
 {
@@ -302,18 +304,68 @@ final readonly class StudioBoostThread
      */
     public function personasTakingPart(?int $exceptPlanId = null): array
     {
-        $scheduled = StudioAction::query()
+        $ids = array_values(array_unique([...$this->personasWhoCommented(), ...$this->personasScheduled($exceptPlanId)]));
+        sort($ids);
+
+        return $ids;
+    }
+
+    /**
+     * The Personas an approved or running plan of the post — a boost of it,
+     * or the publication that made it — still has a comment or reply of
+     * waiting, held, sent or running.
+     *
+     * @return list<int> ascending
+     */
+    public function personasScheduled(?int $exceptPlanId = null): array
+    {
+        return StudioAction::query()
             ->whereIn('studio_plan_id', self::openPlansOf($this->postId, $this->postMediaId, [StudioPlanStatus::Approved, StudioPlanStatus::Running], $exceptPlanId))
             ->whereIn('type', [StudioActionType::CreateComment, StudioActionType::CreateReply])
             ->whereIn('status', [StudioActionStatus::Pending, StudioActionStatus::Held, StudioActionStatus::Dispatched, StudioActionStatus::Running])
             ->distinct()
+            ->orderBy('actor_user_id')
             ->pluck('actor_user_id')
             ->map(fn (mixed $id): int => (int) $id)
             ->all();
-        $ids = array_values(array_unique([...$this->personasWhoCommented(), ...$scheduled]));
+    }
+
+    /**
+     * The Personas that may answer in their own branch: each that wrote a
+     * comment on the post (no parent) the thread holds, and has nothing of
+     * another plan still to write there — never the post's author. Given a
+     * reply under that comment, it answers a reply to it, as its writer
+     * would; it is still never given a comment on the post again.
+     *
+     * @param  list<int>  $leftOut  Personas never given a word: the post's author, and any other the caller rules out
+     * @return list<int> ascending
+     */
+    public function personasAnsweringInOwnBranch(?int $exceptPlanId = null, array $leftOut = []): array
+    {
+        $roots = array_values(array_unique(array_map(
+            fn (array $comment): int => $comment['user_id'],
+            array_filter($this->comments, fn (array $comment): bool => $comment['repliable']),
+        )));
+        $ids = array_values(array_diff(
+            array_intersect($this->personasWhoCommented(), $roots),
+            $this->personasScheduled($exceptPlanId),
+            [$this->postAuthorId, ...$leftOut],
+        ));
         sort($ids);
 
         return $ids;
+    }
+
+    /**
+     * Whether a comment of a plan by this Persona answers, in its own branch,
+     * the comment on the post it wrote itself: what a Persona that already
+     * commented may still write there.
+     */
+    public function answersOwnBranch(int $personaUserId, ?int $answeredCommentId): bool
+    {
+        $answered = $answeredCommentId !== null ? $this->comment($answeredCommentId) : null;
+
+        return $answered !== null && $answered['repliable'] && $answered['user_id'] === $personaUserId && $personaUserId !== $this->postAuthorId;
     }
 
     /**

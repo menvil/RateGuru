@@ -2132,7 +2132,15 @@ left out of the site's memory the request carries, so no text goes twice. A
 new comment may answer one of those on the post — never one posted too late
 for a reply to fit — and no Persona that already commented on the post, or is
 still to in another approved or running plan of it, nor its author, is given
-a comment. Every moment the request carries — the comments already there and
+a comment — but one: a Persona that wrote a comment on the post, with nothing
+of another plan still to write there, may answer in its own branch
+(`StudioBoostThread::personasAnsweringInOwnBranch()`). Once that comment has a
+reply of somebody else's — already there, or earlier in the thread — a reply
+drawn under it goes to its writer half the time
+(`StudioThreadPlanner::OWN_BRANCH_SHARE`), once in the thread: a reply to that
+same comment, the site having two levels, and after the replies before it in
+the branch, as every reply is. It never writes a comment on the post again.
+Every moment the request carries — the comments already there and
 the plan's own, written again — is counted from the post. The names given are
 kept with the generation (`parameters.anchors`, ids and names only), and those
 very comments are read again by their ids, however many came since, so the
@@ -2178,7 +2186,9 @@ Post step's Votes tab (`Post · Votes`). Two warnings never refuse it
 (`StudioPlanApprovalPreflight::warnings()`, `StudioPlanApprovalWarning`): another
 plan still writes on the post (`post_has_open_plan`), and a Persona of it
 already commented there, or is still to in another plan
-(`persona_already_commented`).
+(`persona_already_commented`) — not for a reply by a Persona in the branch of
+the comment on the post it wrote itself (`StudioBoostThread::answersOwnBranch()`),
+unless another plan still has it write there.
 
 Approval locks no row of the boost's discussion: a post's purge deletes its
 comments — the replies prepared to them going with them — before it lets go
@@ -2234,8 +2244,7 @@ one after it.
 
 ### Later
 
-A Persona that already commented does not answer in its own branch yet. A
-boost's votes on the comments already under its post come over their spread
+A boost's votes on the comments already under its post come over their spread
 one after another at even steps; only how many each comment gets is drawn
 unevenly. A boost's comments notify
 the post's author as any comment does, at the moment each runs — a past start
