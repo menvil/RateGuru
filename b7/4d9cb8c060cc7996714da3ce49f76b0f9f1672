@@ -1,0 +1,27 @@
+tests/Feature/Services/Media/VideoAssetProcessorTest.php
+  s_b888557d4d545d::t_30accd5b10a7b5 232
+  s_b888557d4d545d::t_95dfb6ae99e60e 18,216-231,233
+app/Console/Commands/MediaRecordChecksumsCommand.php
+  s_b888557d4d545d::t_00b618fa91247b 8
+  s_b888557d4d545d::t_4a44a4c88c642a 73-74,96,103-105
+tests/Feature/Media/MediaFingerprintsTest.php
+  s_b888557d4d545d::t_00b618fa91247b 10,133-145
+app/Services/Media/VideoAssetProcessor.php
+  s_b888557d4d545d::t_4a44a4c88c642a 188-192
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b74d9cb8c060cc7996714da3ce49f76b0f9f1672",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
