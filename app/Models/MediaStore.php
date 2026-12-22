@@ -7,6 +7,7 @@ use App\Enums\MediaVisibility;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Crypt;
 
 /**
  * A cloud service the site can keep its media at, connected by an
@@ -58,10 +59,13 @@ class MediaStore extends Model
     public function readableCredentials(): ?array
     {
         try {
-            return $this->credentials;
+            // What the encrypted cast does first, said here so the failure is the one this asks about.
+            Crypt::decryptString((string) $this->getAttributes()['credentials']);
         } catch (DecryptException) {
             return null;
         }
+
+        return $this->credentials;
     }
 
     /** @return array{key: string, secret: string} */

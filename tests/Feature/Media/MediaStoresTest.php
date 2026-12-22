@@ -15,6 +15,7 @@ use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Services\Media\Exceptions\MediaStorageException;
 use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaEraser;
 use App\Services\Media\MediaLifecycleService;
@@ -24,6 +25,7 @@ use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaStoreDisks;
 use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\MediaUrlResolver;
+use App\Services\Media\MediaVariantGenerator;
 use App\Services\Media\MediaVariantWriter;
 use App\Support\Media\ImageUploadStorer;
 use App\Support\Media\MediaAssetCreator;
@@ -65,6 +67,12 @@ final class S3InMemory
 
     public bool $isDown = false;
 
+    /** How many bytes of a file a download gives before it breaks off, the whole length announced; null for all of it. */
+    public ?int $cutAt = null;
+
+    /** Asked before a file is stored; what it returns is the answer, unless null. */
+    public ?Closure $onPut = null;
+
     /** @param  array<string, mixed>  $options */
     public function __invoke(RequestInterface $request, array $options): PromiseInterface
     {
@@ -80,11 +88,11 @@ final class S3InMemory
         return match (true) {
             $this->refusal !== null => $this->refused(...$this->refusal),
             ! in_array($bucket, $this->buckets, true) => $this->refused(404, 'NoSuchBucket'),
-            $request->getMethod() === 'PUT' => $this->stored($key, (string) $request->getBody()),
+            $request->getMethod() === 'PUT' => ($this->onPut === null ? null : ($this->onPut)($key)) ?? $this->stored($key, (string) $request->getBody()),
             $request->getMethod() === 'DELETE' => $this->deleted($key),
             $path === '' => $this->listed($bucket, $request->getUri()->getQuery()),
             ! isset($this->files[$key]) => $this->refused(404, 'NoSuchKey'),
-            default => Create::promiseFor(new Response(200, ['Content-Length' => (string) strlen($this->files[$key]), 'Last-Modified' => 'Mon, 01 Jun 2026 10:00:00 GMT'], $request->getMethod() === 'HEAD' ? '' : $this->files[$key])),
+            default => Create::promiseFor(new Response(200, ['Content-Length' => (string) strlen($this->files[$key]), 'Last-Modified' => 'Mon, 01 Jun 2026 10:00:00 GMT'], $request->getMethod() === 'HEAD' ? '' : substr($this->files[$key], 0, $this->cutAt))),
         };
     }
 
@@ -303,6 +311,60 @@ it('takes a hidden post’s picture to the closed place of the same store, shows
     expect(app(MediaLifecycleService::class)->reinstate($asset))->toBeTrue()
         ->and([$asset->refresh()->disk, $asset->path])->toBe(['media-public', $path])
         ->and($this->cloud->in('rg-private'))->toBe([]);
+});
+
+it('leaves a picture where it is when its download breaks off, and makes nothing of a part of it', function () {
+    connectR2($this->admin);
+    keepMediaAt(MediaStoreProvider::CloudflareR2);
+    $asset = uploadedPicture($this->admin);
+    $before = $this->cloud->files;
+    Post::factory()->create(['image_asset_id' => $asset->id, 'status' => PostStatus::Hidden]);
+    $this->cloud->cutAt = 300;
+
+    expect(fn () => app(MediaLifecycleService::class)->withdraw($asset))->toThrow(MediaStorageException::class)
+        ->and(fn () => app(MediaVariantGenerator::class)->generateAll($asset))->toThrow(MediaStorageException::class)
+        ->and($this->cloud->files)->toBe($before)
+        ->and($asset->fresh()->disk)->toBe('media-public');
+});
+
+it('takes back nothing another move has finished once its own took longer than its lock', function () {
+    connectR2($this->admin);
+    keepMediaAt(MediaStoreProvider::CloudflareR2);
+    $asset = uploadedPicture($this->admin);
+    $variant = app(MediaVariantWriter::class)->write($asset, $this->cloud->files["rg-media/{$asset->path}"], variantSpec());
+    Post::factory()->create(['image_asset_id' => $asset->id, 'status' => PostStatus::Hidden]);
+    $media = app(MediaLifecycleService::class);
+    // The first move stalls on the size, which the master has gone before; the second does it all; then the first goes on.
+    $this->cloud->onPut = function (string $key) use ($media, $asset, $variant): ?PromiseInterface {
+        if (! str_ends_with($key, basename($variant->path))) {
+            return null;
+        }
+
+        $this->cloud->onPut = null;
+        $this->travel(1)->hours();
+        expect($media->withdraw($asset->fresh()))->toBeTrue();
+
+        return Create::rejectionFor(['exception' => new RuntimeException('timed out'), 'connection_error' => true, 'response' => null]);
+    };
+
+    expect(fn () => $media->withdraw($asset))->toThrow(RuntimeException::class, 'took longer than its lock')
+        ->and($this->cloud->in('rg-media'))->toBe([])
+        ->and($this->cloud->in('rg-private'))->toEqualCanonicalizing([$asset->refresh()->path, $variant->refresh()->path])
+        ->and([$asset->disk, $variant->disk])->toBe(['media-private', 'media-private']);
+});
+
+it('knows a file of this server by either of its names, and never deletes the one it has just written', function () {
+    $asset = uploadedPicture($this->admin);
+    $bytes = (string) Storage::disk('public')->get($asset->path);
+    $variant = app(MediaVariantWriter::class)->write($asset, $bytes, variantSpec());
+    // The site names its disks by the store from now on, and the picture's size is made again.
+    keepMediaAt(MediaStoreProvider::Server);
+    $asset->update(['disk' => 'media-public']);
+
+    $again = app(MediaVariantWriter::class)->write($asset, $bytes, variantSpec());
+
+    expect([$again->disk, $again->path])->toBe(['media-public', $variant->path])
+        ->and(Storage::disk('public')->exists($again->path))->toBeTrue();
 });
 
 it('takes a store at its word that a picture is there when a post is shared, and still asks this server’s disk', function () {

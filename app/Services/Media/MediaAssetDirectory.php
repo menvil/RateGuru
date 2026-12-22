@@ -38,7 +38,7 @@ final readonly class MediaAssetDirectory
         // A video's master stored before masters were in the directory is beside it, under the directory's name.
         $files = [...$this->storage->allFiles($disk, $directory), "{$directory}.mp4"];
         // Named by another asset: not this one's to delete, however it came to be here.
-        $names = $this->disks->isPublic($disk) ? $this->disks->publicNames() : $this->disks->privateNames();
+        $names = $this->disks->namesOf($disk);
         $others = [
             ...MediaVariant::query()->whereIn('disk', $names)->whereIn('path', $files)->where('media_asset_id', '!=', $asset->id)->pluck('path'),
             ...MediaAsset::withTrashed()->whereIn('disk', $names)->whereIn('path', $files)->whereKeyNot($asset->id)->pluck('path'),

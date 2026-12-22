@@ -36,7 +36,7 @@ class MediaStoreDisks
             'request_checksum_calculation' => 'when_required',
             'response_checksum_validation' => 'when_required',
             'retries' => 2,
-            'http' => ['connect_timeout' => 5, 'timeout' => 120],
+            'http' => ['connect_timeout' => 5, 'timeout' => 60],
             'stream_reads' => true,
             // As the public files of this server are given: a week, for a browser and a CDN alike.
             'options' => $visibility === MediaVisibility::Public ? ['CacheControl' => 'public, max-age=604800'] : [],

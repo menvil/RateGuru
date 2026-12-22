@@ -90,6 +90,16 @@ final class MediaDisks
         return in_array($disk, [self::PUBLIC, self::PRIVATE], true) ? self::PRIVATE : $this->serversPrivate();
     }
 
+    /** @return list<string> every name rows may give a disk of the same kind, the disk's own among them */
+    public function namesOf(string $disk): array
+    {
+        return match (true) {
+            $this->isPublic($disk) => $this->publicNames(),
+            $this->isPrivate($disk) => $this->privateNames(),
+            default => [$disk],
+        };
+    }
+
     /** Whether its files are at a cloud service: each question asked of it is a request over the network. */
     public function isInTheCloud(string $disk): bool
     {
@@ -97,15 +107,21 @@ final class MediaDisks
             && ! in_array($this->chosen(), [null, MediaStoreProvider::Server], true);
     }
 
+    /**
+     * Whether the two are one file. While the site keeps its media on this
+     * server, `media-public` is the public disk under another name: deleting
+     * a file at its old name would delete the one at its new.
+     */
+    public function isOneFile(MediaLocation $one, MediaLocation $other): bool
+    {
+        return $one->path === $other->path && $this->configured($one->disk) === $this->configured($other->disk);
+    }
+
     /** The disk itself. */
     public function filesystem(string $disk): Filesystem
     {
         if (! $this->isInTheCloud($disk)) {
-            return $this->filesystem->disk(match ($disk) {
-                self::PUBLIC => $this->serversPublic(),
-                self::PRIVATE => $this->serversPrivate(),
-                default => $disk,
-            });
+            return $this->filesystem->disk($this->configured($disk));
         }
 
         $store = $this->store();
@@ -145,6 +161,16 @@ final class MediaDisks
         }
 
         return $this->store;
+    }
+
+    /** The disk config/filesystems.php knows it by; at a cloud store it has no other name. */
+    private function configured(string $disk): string
+    {
+        return $this->isInTheCloud($disk) ? $disk : match ($disk) {
+            self::PUBLIC => $this->serversPublic(),
+            self::PRIVATE => $this->serversPrivate(),
+            default => $disk,
+        };
     }
 
     private function chosen(): ?MediaStoreProvider

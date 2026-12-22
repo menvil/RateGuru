@@ -107,7 +107,8 @@ final class FilesystemMediaStorage implements MediaStorage
         $target = @fopen($localPath, 'wb');
 
         try {
-            if ($target === false || stream_copy_to_stream($source, $target) === false) {
+            // A download that breaks off ends the stream like its end does: a part of the file would pass for all of it.
+            if ($target === false || stream_copy_to_stream($source, $target) !== $this->size($location)) {
                 throw MediaStorageException::couldNotReadStream($location->disk, $location->path);
             }
         } finally {

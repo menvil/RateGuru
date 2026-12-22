@@ -8,6 +8,7 @@ use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Support\ContentLifecycle\RetentionDays;
+use Illuminate\Cache\DatabaseLock;
 use Illuminate\Contracts\Cache\Lock;
 use Illuminate\Contracts\Cache\LockProvider;
 use Illuminate\Support\Collection;
@@ -41,6 +42,9 @@ final class MediaLifecycleService
 {
     /** Where on the private disk a picture taken off the public one goes (withdraw()). */
     public const string WITHDRAWN_DIRECTORY = 'media/withdrawn';
+
+    /** How long an asset's files are held while the site keeps them at a cloud service: longer than any move of one takes. */
+    private const int CLOUD_LOCK_SECONDS = 900;
 
     public function __construct(
         private readonly MediaReferenceChecker $referenceChecker,
@@ -350,19 +354,14 @@ final class MediaLifecycleService
                     }
                 }
 
+                self::stillHeld($lock);
                 DB::transaction(function () use ($moves): void {
                     foreach ($moves as [, $to, $row]) {
                         $row->forceFill(['disk' => $to->disk, 'path' => $to->path, ...($row instanceof MediaAsset ? ['visibility' => MediaVisibility::Private] : [])])->save();
                     }
                 });
             } catch (Throwable $exception) {
-                foreach ($copied as $location) {
-                    try {
-                        $this->storage->deleteIfExists($location);
-                    } catch (Throwable) {
-                        // The copy stays behind, unnamed: media:audit finds it as an orphan (MediaOrphanScanner scans the withdrawn directory).
-                    }
-                }
+                $this->takeBack($copied);
 
                 throw $exception;
             }
@@ -441,19 +440,14 @@ final class MediaLifecycleService
                     }
                 }
 
+                self::stillHeld($lock);
                 DB::transaction(function () use ($moves): void {
                     foreach ($moves as [, $to, $row]) {
                         $row->forceFill(['disk' => $to->disk, 'path' => $to->path, ...($row instanceof MediaAsset ? ['visibility' => MediaVisibility::Public] : [])])->save();
                     }
                 });
             } catch (Throwable $exception) {
-                foreach ($copied as $location) {
-                    try {
-                        $this->storage->deleteIfExists($location);
-                    } catch (Throwable) {
-                        // The copy stays behind, unnamed: media:audit finds it as an orphan.
-                    }
-                }
+                $this->takeBack($copied);
 
                 throw $exception;
             }
@@ -506,6 +500,40 @@ final class MediaLifecycleService
         }
 
         return $deleted;
+    }
+
+    /**
+     * A move that took longer than its lock lives may not be the only one any
+     * more: another may have moved the rows since they were read.
+     */
+    private static function stillHeld(Lock $lock): void
+    {
+        if ($lock instanceof DatabaseLock && ! $lock->isOwnedByCurrentProcess()) {
+            throw new RuntimeException('Moving a picture took longer than its lock is held; it is tried again.');
+        }
+    }
+
+    /**
+     * Deletes the copies of a move that came to nothing — but one a row names
+     * by now is another move's, which finished meanwhile.
+     *
+     * @param  list<MediaLocation>  $copied
+     */
+    private function takeBack(array $copied): void
+    {
+        foreach ($copied as $location) {
+            try {
+                $names = $this->disks->namesOf($location->disk);
+                $named = MediaAsset::withTrashed()->whereIn('disk', $names)->where('path', $location->path)->exists()
+                    || MediaVariant::query()->whereIn('disk', $names)->where('path', $location->path)->exists();
+
+                if (! $named) {
+                    $this->storage->deleteIfExists($location);
+                }
+            } catch (Throwable) {
+                // The copy stays behind, unnamed: media:audit finds it as an orphan (MediaOrphanScanner).
+            }
+        }
     }
 
     /** A file copied from one disk to another, through a local file: the storage writes from a path. */
@@ -561,6 +589,10 @@ final class MediaLifecycleService
             throw new RuntimeException('The "database" cache store does not support locks.');
         }
 
-        return $store->lock("media-purge:{$assetId}", (int) config('media.lifecycle.purge_lock.ttl_seconds'));
+        $seconds = (int) config('media.lifecycle.purge_lock.ttl_seconds');
+        $disks = app(MediaDisks::class);
+
+        // A video and its renditions go to a cloud service and back over the network, one at a time.
+        return $store->lock("media-purge:{$assetId}", $disks->isInTheCloud($disks->public()) ? max($seconds, self::CLOUD_LOCK_SECONDS) : $seconds);
     }
 }

@@ -326,7 +326,15 @@ While the site keeps its media at a service, its keys can be replaced and
 nothing else, and it cannot be disconnected.
 
 Connecting a service moves no file and changes no page. Nothing in the
-administration chooses a store yet.
+administration chooses a store yet. Before it may, two things that this server's
+own disk never needed have to be done where files are deleted:
+
+- **A CDN keeps what it was asked for.** A file deleted from a bucket goes on
+  answering at the media address from Cloudflare's or Bunny's cache, for up to
+  the week its `Cache-Control` gives. Hiding and erasing have to purge its
+  addresses.
+- **Backblaze B2 keeps earlier versions.** A deletion there hides the file and
+  leaves its bytes, until whoever deletes copies for good deletes every version.
 
 `MediaPathGenerator` builds the collision-resistant object key a file is
 stored at (a fresh UUID, never the client-supplied filename) from a single
