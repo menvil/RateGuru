@@ -178,12 +178,16 @@
                             {{-- Its list is asked for when it is opened, not on every page (NotificationBell::$listShown). --}}
                             <livewire:notifications.notification-bell :list-shown="false" />
 
-                            {{-- Below the desktop width the drawer also holds it; from there on only here. The theme is in the account menu. --}}
+                            {{-- Below the desktop width the drawer also holds both; from there on only here, where a guest has them too. --}}
                             @if (app(\App\Support\Locale\LocaleManager::class)->offersChoice())
                                 <div class="hidden lg:block" data-header-fit="3" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
                                     <x-locale-switcher />
                                 </div>
                             @endif
+
+                            <div class="hidden lg:block" data-testid="desktop-header-theme" data-header-fit="2" data-header-fit-display="block" data-header-fit-always="(min-width: 1024px)">
+                                <livewire:theme.theme-switcher />
+                            </div>
 
                             <div
                                 x-data="{ userMenuOpen: false }"
@@ -225,13 +229,6 @@
                                     class="absolute inset-e-0 z-50 mt-2 w-52 ltr:origin-top-right rtl:origin-top-left rounded-rgCard border border-rg-border bg-rg-card p-1 text-sm text-rg-text shadow-rgPopover ring-1 ring-rg-borderSoft"
                                     style="display: none;"
                                 >
-                                    <div class="hidden items-center justify-between gap-2 px-3 py-2 lg:flex">
-                                        <p class="text-xs font-medium text-rg-muted">{{ __('ui.theme') }}</p>
-                                        <livewire:theme.theme-switcher layout="compact" />
-                                    </div>
-
-                                    <div class="my-1 hidden border-t border-rg-border lg:block"></div>
-
                                     <a
                                         href="{{ $profileHref }}"
                                         data-testid="header-profile-link"
