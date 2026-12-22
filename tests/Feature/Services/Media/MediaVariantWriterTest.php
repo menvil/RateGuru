@@ -115,7 +115,9 @@ it('preserves the existing working file when the database upsert fails on regene
     // The file was already overwritten before the failing upsert — it must
     // not be deleted, since that would leave nothing at all.
     Storage::disk('public')->assertExists($expectedPath);
-    expect(MediaVariant::query()->count())->toBe(1);
+    expect(MediaVariant::query()->count())->toBe(1)
+        // The old file's fingerprint would never be read again; none is.
+        ->and(MediaVariant::query()->sole()->checksum_sha256)->toBeNull();
 });
 
 it('moves a variant regenerated in another format and deletes its previous file', function () {

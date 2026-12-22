@@ -58,6 +58,24 @@ unique across `media_assets`, matching the fact that it *is* the identity.
 Resolving a URL is `MediaUrlResolver`'s job (see below) — models, Blade, and
 API resources never call `Storage::` themselves.
 
+## Fingerprints
+
+Two SHA-256 fingerprints are recorded as a file is stored:
+
+- `checksum_sha256`, on an asset and on each of its variants: the stored file.
+  It says that two rows hold the same picture, and that a copy kept elsewhere
+  is the file it copies. A file stored over another brings its own; a file
+  moved between disks keeps it.
+- `source_sha256`, on an asset: the file as it was uploaded. A picture is
+  decoded and encoded again on its way in and a video is transcoded, so the
+  same file uploaded twice is known by this one, not by what was stored. A
+  video still being processed is its original, and has both the same.
+
+Files stored before the fingerprints were have theirs read by
+`media:record-checksums`, daily: it reads each such file once, and a run finds
+nothing to do once all have theirs. What such a file was uploaded as is not
+known any more, so its `source_sha256` stays empty.
+
 ## Post and User reference assets, not files
 
 `posts.image_asset_id` and `users.avatar_asset_id` are nullable foreign keys

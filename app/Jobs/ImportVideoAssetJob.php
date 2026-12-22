@@ -195,6 +195,8 @@ final class ImportVideoAssetJob implements RunsOnMediaQueue, ShouldQueue
             'mime_type' => $stored->media->mimeType,
             'extension' => $stored->media->extension,
             'byte_size' => $stored->media->byteSize,
+            'checksum_sha256' => $stored->media->checksumSha256,
+            'source_sha256' => $stored->media->sourceSha256,
             'width' => $valid ? $width : null,
             'height' => $valid ? $height : null,
             'aspect_ratio' => $valid ? round($width / $height, 6) : null,

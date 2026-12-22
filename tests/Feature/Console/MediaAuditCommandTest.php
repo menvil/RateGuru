@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\Storage;
 
 beforeEach(function () {
     Storage::fake('public');
+    // Scanned as well, for originals and withdrawn pictures: never the developer's own.
+    Storage::fake('local');
 });
 
 afterEach(function () {

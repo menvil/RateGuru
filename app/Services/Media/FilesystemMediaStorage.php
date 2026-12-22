@@ -53,6 +53,8 @@ final class FilesystemMediaStorage implements MediaStorage
             byteSize: strlen($image->bytes),
             width: $image->width,
             height: $image->height,
+            checksumSha256: hash('sha256', $image->bytes),
+            sourceSha256: $image->sourceSha256,
         );
     }
 

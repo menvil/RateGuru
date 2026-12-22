@@ -49,6 +49,8 @@ final class MediaAssetCreator
             'mime_type' => $stored->mimeType,
             'extension' => $stored->extension,
             'byte_size' => $stored->byteSize,
+            'checksum_sha256' => $stored->checksumSha256,
+            'source_sha256' => $stored->sourceSha256,
             'width' => $stored->width,
             'height' => $stored->height,
             'aspect_ratio' => $hasValidDimensions
@@ -91,6 +93,8 @@ final class MediaAssetCreator
             'mime_type' => $video->media->mimeType,
             'extension' => $video->media->extension,
             'byte_size' => $video->media->byteSize,
+            'checksum_sha256' => $video->media->checksumSha256,
+            'source_sha256' => $video->media->sourceSha256,
             'width' => $hasValidDimensions ? $width : null,
             'height' => $hasValidDimensions ? $height : null,
             'aspect_ratio' => $hasValidDimensions ? round($width / $height, 6) : null,
