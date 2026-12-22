@@ -2282,6 +2282,47 @@ past date" for a past start), each reply after the comment it answers
 ("After E1"), and each vote on a comment already there named by it
 ("Upvote E1", "After E1"), on approval or at its own moment.
 
+### Beside a release without these votes
+
+A boost's votes on its post, on its questions and on the comments already
+under it are new to the schema and to the executor: the `comment_id` of
+`studio_plan_votes`, and vote actions that depend on no action. A release
+from before them — the one a deploy replaces, or the one a rollback goes back
+to — runs the same `ExecuteStudioActionJob`, so its worker never fails to know
+the job, leaving the action `dispatched` for recovery ("The dispatcher"): it
+runs it, and its executor, which knows a vote only under an action of the
+plan's own that is done, fails it `unexpected_failure` with nothing cast. Two
+moments let it meet one:
+
+- **A deploy.** `deploy` runs the migrations before it switches `current`, so
+  until the switch the release it replaces serves the site and its worker runs
+  on the new schema — and writes none of these votes: its editors have no
+  place for them, and its approval refuses a vote on a boost's post or for a
+  question. From the switch until that worker takes `queue:restart` — sent
+  after the health check, and taken once its job in hand is done — a boost
+  approved on the new release with a vote due at once (a past start, or a vote
+  set at the start) may be run by the old worker. The window is the health
+  check and one job long, and only while the executor is switched on.
+- **A rollback.** `rollback` moves `current` back and restarts the worker, and
+  never migrates: the column, the votes prepared in it and the approved
+  actions stay. Every such vote that comes due while the older release runs is
+  failed the same way. Its Comment votes editor, saving a boost Draft's comment
+  votes, writes only those on the plan's own comments, and the save replaces
+  the plan's comment votes whole (`SaveStudioVotesAction`): the votes prepared
+  on the comments already under the post are deleted. Nothing of them is cast —
+  its approval refuses a Draft that still has any. A schema rolled back by hand
+  (`migrate:rollback`) deletes those prepared votes before it drops the column;
+  the approved actions keep their comments' ids in their payloads.
+
+Nothing tells one release's worker from another's, so neither moment is closed
+in the code; both are recovered by hand. A vote failed so is retried in the
+Action queue (Retry) once a release with these votes runs again — every check
+of the run asks again, a vote the Persona cast meanwhile the same or in
+conflict — and the votes an older editor deleted are prepared again. Switched
+off before a rollback ("The switch"), the executor instead leaves every action
+where it is, nothing sent or begun, until it is switched on again on the newer
+release.
+
 ### Time zone
 
 Every date on Content Studio's screens is shown and typed in the
