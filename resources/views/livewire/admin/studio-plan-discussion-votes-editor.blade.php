@@ -268,7 +268,7 @@
                         </div>
                         <p class="rg-admin-hint">How much of Total up and Total down this comment gets when Distribute automatically shares them: High three parts, Normal two, Low one. It changes no vote until then.</p>
                         @else
-                        <p class="rg-admin-hint">Already under the post: its votes take no share of Total up and Total down. Set them here, or for every posted comment at once with Spread over the posted comments. Its writer and the personas that already voted on it never vote on it.</p>
+                        <p class="rg-admin-hint">Already under the post: its votes take no share of Total up and Total down. Set them here, or for every posted comment at once with Spread over the posted comments. Neither its writer nor a persona that already voted on it, or is scheduled to by another plan, votes on it.</p>
                         @endunless
 
                         @foreach (['first' => 'First vote after', 'spread' => 'Spread over'] as $field => $label)

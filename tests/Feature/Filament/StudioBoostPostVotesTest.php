@@ -5,6 +5,7 @@ use App\Actions\Votes\VotePostAction;
 use App\Enums\StudioActionType;
 use App\Enums\VoteType;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
+use App\Livewire\Admin\StudioPlanPostVotesEditor;
 use App\Livewire\Voting\RatingVoting;
 use App\Models\PostRatingTotal;
 use App\Models\RatingVote;
@@ -134,7 +135,7 @@ it('leaves the post\'s author, and every Persona already at the post on the site
 it('lists a Persona already at the post as one that can\'t be chosen, and never takes it', function () {
     $editor = postVotesEditor($this->boost)->set('voterMode', 'manual')->call('clearVoters')
         ->set('voterSearch', 'Voted Vera')
-        ->assertSee('Already voted on this post or answered its questions')
+        ->assertSee('Already voted on this post or answered its questions, or scheduled to by another plan')
         ->call('toggleVoter', $this->voted->id)
         ->call('toggleVoter', $this->answered->id)
         ->call('toggleVoter', $this->author->id)
@@ -178,6 +179,24 @@ it('leaves a Persona another approved boost of the post is still to vote on it w
 
     expect(StudioPlanVote::query()->where('studio_plan_id', $this->boost->id)->pluck('persona_user_id')->sort()->values()->all())
         ->toBe([$this->fresh[1]->id, $this->fresh[2]->id]);
+
+    Carbon::setTestNow();
+});
+
+it('says of a Persona another approved boost of the post is still to vote on it with that it is scheduled to, never only that it voted', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    $scheduled = $this->fresh[0];
+    approvedBoostOf($this->admin, $this->post, [['type' => 'vote_post', 'personaUserId' => $scheduled->id, 'voteType' => 'up', 'offsetSeconds' => 600]]);
+    // Chosen by hand before that boost was approved: kept on the list, given no vote.
+    session()->put(StudioPlanPostVotesEditor::VOTERS_SESSION.'.'.$this->boost->id, ['mode' => 'manual', 'ids' => [$scheduled->id], 'count' => 1]);
+
+    postVotesEditor($this->boost)
+        ->assertSet('voterMode', 'manual')
+        ->assertSet('voterIds', [$scheduled->id])
+        ->assertSee('Voted or scheduled')
+        ->assertSee('A deleted or restricted persona, the post’s author, or one that already voted on the post or answered its questions on the site, or is scheduled to by another plan, gets no new votes.')
+        ->set('voterSearch', $scheduled->name)
+        ->assertSee('Already voted on this post or answered its questions, or scheduled to by another plan');
 
     Carbon::setTestNow();
 });

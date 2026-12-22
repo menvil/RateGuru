@@ -75,7 +75,7 @@
     <div class="rg-admin-studio__votes-layout">
         {{-- Post voters (the prototype's VoterSelect, `which="post"`). --}}
         <div class="rg-admin-studio__votes-side">
-            <x-admin.ui.card title="Post voters" :description="$boost ? 'Personas who vote on the post and answer its questions. Each votes once; one that already voted on it or answered its questions on the site is left out.' : 'Personas who vote on the post and answer its questions. Each votes once.'">
+            <x-admin.ui.card title="Post voters" :description="$boost ? 'Personas who vote on the post and answer its questions. Each votes once; one that already voted on it or answered its questions on the site, or is scheduled to by another plan, is left out.' : 'Personas who vote on the post and answer its questions. Each votes once.'">
                 <div class="rg-admin-studio__discussion-fields">
                     <div class="rg-admin-studio__votes-author">
                         @include('livewire.admin.studio-plan-discussion-avatar', ['persona' => $author])
@@ -130,7 +130,7 @@
                                         @elseif (in_array($persona['id'], $authors, true))
                                             <x-admin.ui.badge tone="neutral">Author</x-admin.ui.badge>
                                         @elseif (in_array($persona['id'], $voted, true))
-                                            <x-admin.ui.badge tone="neutral">Voted already</x-admin.ui.badge>
+                                            <x-admin.ui.badge tone="neutral">Voted or scheduled</x-admin.ui.badge>
                                         @endif
                                         <button type="button" class="rg-admin-studio__chip-remove" aria-label="Remove {{ $persona['name'] }}" wire:click="toggleVoter({{ $persona['id'] }})" @disabled(! $editable)>
                                             <x-admin.ui.icon name="x" :size="11" />
@@ -140,7 +140,7 @@
                             </div>
                         @endif
                         @if (collect($chosen)->contains(fn (array $persona): bool => ($persona['problem'] ?? null) !== null || in_array($persona['id'], $authors, true) || in_array($persona['id'], $voted, true)))
-                            <p class="rg-admin-hint rg-admin-studio__votes-warning-text">{{ $boost ? 'A deleted or restricted persona, the post’s author, or one that already voted on the post or answered its questions on the site, gets no new votes.' : 'A deleted or restricted persona, or the post’s author, gets no new votes.' }} A restricted one keeps a vote it has until you replace it.</p>
+                            <p class="rg-admin-hint rg-admin-studio__votes-warning-text">{{ $boost ? 'A deleted or restricted persona, the post’s author, or one that already voted on the post or answered its questions on the site, or is scheduled to by another plan, gets no new votes.' : 'A deleted or restricted persona, or the post’s author, gets no new votes.' }} A restricted one keeps a vote it has until you replace it.</p>
                         @endif
                         <div class="rg-admin-studio__persona-list" role="group" aria-label="Personas to choose">
                             @forelse ($listed as $persona)
@@ -162,7 +162,7 @@
                                     @include('livewire.admin.studio-plan-discussion-avatar', ['persona' => $persona])
                                     <span class="rg-admin-studio__persona-text">
                                         <span class="rg-admin-studio__persona-name">{{ $persona['name'] }} <span class="rg-admin-studio__muted">{{ $persona['username'] ?? '' }}</span></span>
-                                        <span class="rg-admin-studio__persona-short">{{ match (true) { $persona['author'] => 'Author of this post · can’t vote on it', $persona['voted'] => 'Already voted on this post or answered its questions', default => $persona['short'] } }}</span>
+                                        <span class="rg-admin-studio__persona-short">{{ match (true) { $persona['author'] => 'Author of this post · can’t vote on it', $persona['voted'] => 'Already voted on this post or answered its questions, or scheduled to by another plan', default => $persona['short'] } }}</span>
                                     </span>
                                 </button>
                             @empty

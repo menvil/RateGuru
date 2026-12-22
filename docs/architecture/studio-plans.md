@@ -2083,11 +2083,12 @@ already at the post on the site — a vote on it, or an answer to any of its
 questions (`StudioBoostCastVotes`). A voter comes once and casts all its votes
 in that visit, so one that came already does not come again. Both are left out
 of the random draw and of the number that can vote, listed in Choose as
-unavailable ("Already voted on this post or answered its questions"), never
-taken by a click or Select all, and a vote saved for one goes to another the
-next time the votes are made. A Persona that votes on the site after its vote
-was saved keeps it until then, marked on the Timing tab, and the preflight
-refuses it (`vote_already_cast`) on the very target it is on. Two boosts of
+unavailable ("Already voted on this post or answered its questions, or
+scheduled to by another plan" — and "Voted or scheduled" on one chosen
+before), never taken by a click or Select all, and a vote saved for one goes
+to another the next time the votes are made. A Persona that votes on the site
+after its vote was saved keeps it until then, marked on the Timing tab, and the
+preflight refuses it (`vote_already_cast`) on the very target it is on. Two boosts of
 one post may be open at once: a Persona another approved or running plan of
 the post — a boost of it, or the publication that made it — still has a vote
 on the post or an answer waiting, held, sent or running is left out the same
