@@ -1,0 +1,9 @@
+resources/views/filament/pages/moderation/games-lost.blade.php
+  ai_agent 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "4988b9334117c926ba4ae4e128fada69815c0637",
+  "prompts": {}
+}

@@ -1,0 +1,33 @@
+app/Support/Studio/StudioBoostThread.php
+  s_7f3b20ddfe5511::t_482dad0920fdf7 35-36
+  s_7f3b20ddfe5511::t_dd930a3908f523 80
+  s_7f3b20ddfe5511::t_ebcd8d2435c287 165-170,174
+  s_7f3b20ddfe5511::t_5d262410bf9f8c 16
+  s_7f3b20ddfe5511::t_1d8cc8229d7b1f 32-34
+  s_7f3b20ddfe5511::t_b62af071e3bbe1 216-230
+tests/Pest.php
+  s_7f3b20ddfe5511::t_c465aae06e2791 201
+  s_7f3b20ddfe5511::t_cad53bf1b12175 16256-16273
+app/Livewire/Admin/StudioPlanDiscussionVotesEditor.php
+  s_7f3b20ddfe5511::t_956f59955aeb78 11
+  s_7f3b20ddfe5511::t_4ba21a0dd10952 1338-1340
+  s_7f3b20ddfe5511::t_cc38bc941d6259 1376-1401
+  s_7f3b20ddfe5511::t_efdc40fdff5230 1336-1337,1351-1352
+  s_7f3b20ddfe5511::t_b27e108a5a9529 2092-2093
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "95263ad1d9394e963db53cf1c6bf9b7a50ffc195",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

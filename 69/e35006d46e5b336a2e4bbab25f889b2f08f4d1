@@ -1,0 +1,19 @@
+app/Livewire/Admin/StudioPlanDiscussionVotesEditor.php
+  s_7f3b20ddfe5511::t_b41db8f2b1b5dc 359-364,371-375
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "69e35006d46e5b336a2e4bbab25f889b2f08f4d1",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

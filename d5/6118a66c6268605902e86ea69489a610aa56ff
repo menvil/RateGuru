@@ -1,0 +1,28 @@
+docs/architecture/studio-plans.md
+  s_7f3b20ddfe5511::t_10b71b909e9951 2110-2117
+app/Livewire/Admin/StudioPlanDiscussionEditor.php
+  s_7f3b20ddfe5511::t_541d3c2f388e8a 1567-1574
+  s_7f3b20ddfe5511::t_df3b22b4dac97b 1656-1673
+  s_7f3b20ddfe5511::t_d60935548aed7f 1589-1593
+  s_7f3b20ddfe5511::t_00eb3823367b3a 657-659
+app/Support/Studio/StudioBoostThread.php
+  s_7f3b20ddfe5511::t_cde693d6ba7ef2 372-394
+resources/views/livewire/admin/studio-plan-discussion-editor.blade.php
+  s_7f3b20ddfe5511::t_9e6e36461595f9 386-389
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "d56118a66c6268605902e86ea69489a610aa56ff",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

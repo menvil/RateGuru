@@ -1,0 +1,19 @@
+tests/Feature/Livewire/CommentThreadRepliesTest.php
+  s_7f3b20ddfe5511::t_49f3c02afeb7ad 1-103,105-171,174,176,179-222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3fec960f06199d012324c10acc4cb6ea0d89de1a",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
