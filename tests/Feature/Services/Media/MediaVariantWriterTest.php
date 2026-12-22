@@ -7,6 +7,7 @@ use App\Models\MediaVariant;
 use App\Services\Media\GdImageVariantProcessor;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaStorage;
+use App\Services\Media\ImageVariantProcessor;
 use App\Services\Media\MediaVariantPathGenerator;
 use App\Services\Media\MediaVariantSpecification;
 use App\Services\Media\MediaVariantWriter;
@@ -34,7 +35,7 @@ it('writes the variant file and row for a first-time generation', function () {
 
     expect($variant->media_asset_id)->toBe($asset->id)
         ->and($variant->name)->toBe(MediaVariantName::PostFeed640)
-        ->and($variant->path)->toBe('posts/2026/08/master/post_feed_640.jpg')
+        ->and($variant->path)->toMatch('#^posts/2026/08/master/post_feed_640-[0-9a-f]{12}\.jpg$#')
         ->and($variant->width)->toBe(640)
         ->and($variant->height)->toBe(427);
 
@@ -81,11 +82,10 @@ it('deletes the just-written file when the database upsert fails on a first-time
     expect($exception?->getMessage())->toBe('Simulated first-time DB failure.')
         ->and(MediaVariant::query()->count())->toBe(0);
 
-    $expectedPath = 'posts/2026/08/master/post_feed_640.jpg';
-    Storage::disk('public')->assertMissing($expectedPath);
+    expect(Storage::disk('public')->allFiles('posts/2026/08/master'))->toBe([]);
 });
 
-it('preserves the existing working file when the database upsert fails on regeneration', function () {
+it('keeps the file made again the same when the database upsert fails', function () {
     $asset = MediaAsset::factory()->postImage()->dimensions(960, 640)->create([
         'path' => 'posts/2026/08/master.jpg',
     ]);
@@ -93,8 +93,7 @@ it('preserves the existing working file when the database upsert fails on regene
     $spec = variantSpec();
     $writer = app(MediaVariantWriter::class);
 
-    $writer->write($asset, $bytes, $spec);
-    $expectedPath = 'posts/2026/08/master/post_feed_640.jpg';
+    $expectedPath = $writer->write($asset, $bytes, $spec)->path;
     Storage::disk('public')->assertExists($expectedPath);
 
     $exception = null;
@@ -112,12 +111,24 @@ it('preserves the existing working file when the database upsert fails on regene
     }
 
     expect($exception?->getMessage())->toBe('Simulated regeneration DB failure.');
-    // The file was already overwritten before the failing upsert — it must
-    // not be deleted, since that would leave nothing at all.
+    // Written to where it was before the failing upsert, and the row still
+    // names it: deleting it would leave nothing at all.
     Storage::disk('public')->assertExists($expectedPath);
     expect(MediaVariant::query()->count())->toBe(1)
-        // The old file's fingerprint would never be read again; none is.
+        // Unknown until all of it is there again.
         ->and(MediaVariant::query()->sole()->checksum_sha256)->toBeNull();
+});
+
+it('gives a variant made different another address, and deletes its previous file', function () {
+    $asset = MediaAsset::factory()->postImage()->dimensions(960, 640)->create(['path' => 'posts/2026/08/master.jpg']);
+    $writer = app(MediaVariantWriter::class);
+
+    $first = $writer->write($asset, jpegMarkerBytes(960, 640), variantSpec())->path;
+    $again = $writer->write($asset, solidCornerBlockJpeg(960, 640, 0, 0, 400, 400), variantSpec());
+
+    expect($again->path)->not->toBe($first)
+        ->and(MediaVariant::query()->sole()->path)->toBe($again->path)
+        ->and(Storage::disk('public')->allFiles('posts/2026/08/master'))->toBe([$again->path]);
 });
 
 it('moves a variant regenerated in another format and deletes its previous file', function () {
@@ -130,11 +141,10 @@ it('moves a variant regenerated in another format and deletes its previous file'
     $writer->write($asset, $bytes, variantSpec());
     $moved = $writer->write($asset, $bytes, variantSpec(outputMimeType: 'image/webp'));
 
-    expect($moved->path)->toBe('posts/2026/08/master/post_feed_640.webp')
+    expect($moved->path)->toMatch('#^posts/2026/08/master/post_feed_640-[0-9a-f]{12}\.webp$#')
         ->and($moved->mime_type)->toBe('image/webp')
         ->and(MediaVariant::query()->count())->toBe(1);
-    Storage::disk('public')->assertExists('posts/2026/08/master/post_feed_640.webp');
-    Storage::disk('public')->assertMissing('posts/2026/08/master/post_feed_640.jpg');
+    expect(Storage::disk('public')->allFiles('posts/2026/08/master'))->toBe([$moved->path]);
 });
 
 it('keeps the previous file and deletes the new one when moving a variant fails in the database', function () {
@@ -143,7 +153,7 @@ it('keeps the previous file and deletes the new one when moving a variant fails 
     ]);
     $bytes = jpegMarkerBytes(960, 640);
     $writer = app(MediaVariantWriter::class);
-    $writer->write($asset, $bytes, variantSpec());
+    $kept = $writer->write($asset, $bytes, variantSpec())->path;
     $exception = null;
 
     MediaVariant::saving(function (): void {
@@ -160,9 +170,8 @@ it('keeps the previous file and deletes the new one when moving a variant fails 
 
     // The row still names the previous file, so that one must survive.
     expect($exception?->getMessage())->toBe('Simulated move DB failure.')
-        ->and(MediaVariant::query()->sole()->path)->toBe('posts/2026/08/master/post_feed_640.jpg');
-    Storage::disk('public')->assertExists('posts/2026/08/master/post_feed_640.jpg');
-    Storage::disk('public')->assertMissing('posts/2026/08/master/post_feed_640.webp');
+        ->and(MediaVariant::query()->sole()->path)->toBe($kept)
+        ->and(Storage::disk('public')->allFiles('posts/2026/08/master'))->toBe([$kept]);
 });
 
 it('reports a cleanup failure but still propagates the original database exception', function () {
@@ -227,7 +236,6 @@ it('serializes the whole write lifecycle behind a lock keyed by asset and varian
     ]);
     $bytes = jpegMarkerBytes(960, 640);
     $spec = variantSpec();
-    $expectedPath = 'posts/2026/08/master/post_feed_640.jpg';
 
     // Must be the same store write() itself locks against (Cache::lock(),
     // the default store, is a different backend entirely in this app's
@@ -260,16 +268,15 @@ it('serializes the whole write lifecycle behind a lock keyed by asset and varian
 
         // The lock covers the file write too, not just the DB upsert — a
         // writer that couldn't acquire it must not have touched disk at all.
-        Storage::disk('public')->assertMissing($expectedPath);
-        expect(MediaVariant::query()->count())->toBe(0);
+        expect(Storage::disk('public')->allFiles('posts/2026/08/master'))->toBe([])
+            ->and(MediaVariant::query()->count())->toBe(0);
     } finally {
         $externalLock->release();
     }
 
     $variant = app(MediaVariantWriter::class)->write($asset, $bytes, $spec);
 
-    expect($variant->path)->toBe($expectedPath);
-    Storage::disk('public')->assertExists($expectedPath);
+    Storage::disk('public')->assertExists($variant->path);
 });
 
 it('does not delete the file when another row already claims its exact disk and path', function () {
@@ -278,7 +285,7 @@ it('does not delete the file when another row already claims its exact disk and 
     ]);
     $bytes = jpegMarkerBytes(960, 640);
     $spec = variantSpec();
-    $expectedPath = 'posts/2026/08/master/post_feed_640.jpg';
+    $expectedPath = app(MediaVariantPathGenerator::class)->generate($asset, $spec->name, 'jpg', hash('sha256', app(ImageVariantProcessor::class)->generate($bytes, $asset->mime_type, $spec)->bytes));
 
     // Simulates the outcome a concurrent writer's successful commit would
     // leave behind, without needing an actual second process: some other
@@ -337,7 +344,7 @@ it('stores a file a tool produced as a variant, at the derived path, with its le
         @unlink($file);
     }
 
-    expect($variant->path)->toBe('media/post-videos/2026/11/clip/video_720.mp4')
+    expect($variant->path)->toBe('media/post-videos/2026/11/clip/video_720-'.substr(hash('sha256', 'rendition-bytes'), 0, 12).'.mp4')
         ->and([$variant->width, $variant->height, $variant->duration_ms, $variant->mime_type])->toBe([1280, 720, 14_960, 'video/mp4'])
         ->and(Storage::disk('public')->get($variant->path))->toBe('rendition-bytes');
 });
@@ -356,7 +363,8 @@ it('writes an AVIF variant GD encodes beside the master, as an .avif of the size
 
     $avif = app(MediaVariantWriter::class)->write($asset, jpegMarkerBytes(2400, 1600), variantSpec(MediaVariantName::PostFeed960Avif, 960, 1600, quality: 52, outputMimeType: 'image/avif'));
 
-    expect([$avif->mime_type, $avif->extension, $avif->path])->toBe(['image/avif', 'avif', 'posts/2026/08/master/post_feed_960_avif.avif'])
+    expect([$avif->mime_type, $avif->extension])->toBe(['image/avif', 'avif'])
+        ->and($avif->path)->toMatch('#^posts/2026/08/master/post_feed_960_avif-[0-9a-f]{12}\.avif$#')
         ->and([$avif->width, $avif->height])->toBe([960, 640])
         ->and($avif->byte_size)->toBe(strlen(Storage::disk('public')->get($avif->path)));
 });
@@ -370,7 +378,8 @@ it('keeps an AVIF copy that comes out smaller than the WebP it copies, beside it
     $avif = $writer->write($asset, 'master', feed960AvifCopy());
 
     expect($avif)->not->toBeNull()
-        ->and([$avif->mime_type, $avif->path])->toBe(['image/avif', 'posts/2026/08/master/post_feed_960_avif.avif'])
+        ->and($avif->mime_type)->toBe('image/avif')
+        ->and($avif->path)->toMatch('#^posts/2026/08/master/post_feed_960_avif-[0-9a-f]{12}\.avif$#')
         ->and($avif->byte_size)->toBeLessThan($webp->byte_size)
         ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe([]);
     Storage::disk('public')->assertExists($avif->path);
@@ -386,7 +395,7 @@ it('keeps no AVIF copy that comes out no smaller than its WebP, and marks it wei
     expect($writer->write($asset, 'master', feed960AvifCopy()))->toBeNull()
         ->and($asset->variants()->get()->map(fn (MediaVariant $variant): string => $variant->name->value)->all())->toBe(['post_feed_960'])
         ->and(MediaVariantWriter::notKept($asset->fresh()))->toBe(['post_feed_960_avif']);
-    Storage::disk('public')->assertMissing('posts/2026/08/master/post_feed_960_avif.avif');
+    expect(Storage::disk('public')->allFiles('posts/2026/08/master'))->toBe([$asset->variants()->sole()->path]);
 });
 
 it('removes a copy kept before once a regeneration makes it no smaller, and keeps the other keys of the metadata', function () {
@@ -461,9 +470,10 @@ it('writes a variant where the asset is now, not where the copy the caller loade
 
     $variant = app(MediaVariantWriter::class)->write($loaded, 'master', variantSpec(MediaVariantName::PostFeed960, 960, 1600, outputMimeType: 'image/webp'));
 
-    expect([$variant->disk, $variant->path])->toBe(['local', 'media/withdrawn/posts/2026/08/master/post_feed_960.webp']);
-    Storage::disk('local')->assertExists('media/withdrawn/posts/2026/08/master/post_feed_960.webp');
-    Storage::disk('public')->assertMissing('posts/2026/08/master/post_feed_960.webp');
+    expect($variant->disk)->toBe('local')
+        ->and($variant->path)->toMatch('#^media/withdrawn/posts/2026/08/master/post_feed_960-[0-9a-f]{12}\.webp$#')
+        ->and(Storage::disk('public')->allFiles('posts/2026/08/master'))->toBe([]);
+    Storage::disk('local')->assertExists($variant->path);
 });
 
 it('keeps an upload\'s WebP when its AVIF copy cannot be made, recording the copy as not kept', function () {
@@ -517,7 +527,7 @@ it('lets no withdrawal run between reading where the asset is and writing its va
     expect($media->withdraw($asset))->toBeTrue()
         ->and($asset->fresh()->disk)->toBe('local')
         ->and($variant->fresh()->disk)->toBe('local');
-    Storage::disk('public')->assertMissing('posts/2026/08/master/post_feed_960.webp');
+    expect(Storage::disk('public')->allFiles('posts/2026/08/master'))->toBe([]);
 });
 
 /**
