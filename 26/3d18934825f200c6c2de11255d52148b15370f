@@ -1,0 +1,146 @@
+lang/et/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/el/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/pl/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/sq/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+app/Filament/Resources/Games/GameFormat.php
+  s_b888557d4d545d::t_bb785f3a1330f5 16-29,31
+lang/it/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+docs/architecture/games.md
+  s_b888557d4d545d::t_907f817835a4b5 219-222,225-230,232-235
+lang/nb/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/vi/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/sk/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/ur/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 205
+lang/zh/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/cs/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/ka/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/lv/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 204
+lang/uk/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/is/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+resources/views/livewire/moderation/inline-post-moderation.blade.php
+  s_b888557d4d545d::t_d02879d2a13d22 10-13,107-108
+lang/pt/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+app/Livewire/Moderation/InlinePostModeration.php
+  s_b888557d4d545d::t_d02879d2a13d22 10-11,18,36-39,84-107,109-110
+lang/sr/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+app/Support/Games/Snapshot/SnapshotRound.php
+  s_b888557d4d545d::t_059821368fbb65 28-42
+lang/en/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/th/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/hu/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+app/Console/Commands/GamesTellOfStoppedCommand.php
+  s_b888557d4d545d::t_bb785f3a1330f5 14,16,19-22,32,37,40-41,45-50,52-55,64-65,72-73
+app/Support/Games/GameLosingPosts.php
+  s_b888557d4d545d::t_059821368fbb65 5-6,9-10,15-17,23,27,30-49,52-56
+lang/ro/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/bn/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/de/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/fr/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/fi/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+app/Filament/Resources/Games/Pages/ListGames.php
+  s_b888557d4d545d::t_bb785f3a1330f5 174,176-180,182
+app/Queries/Games/GamesLosingPostsQuery.php
+  s_b888557d4d545d::t_059821368fbb65 5,12,50-57,61-63,70-78,83-87,94,98-102,104,106-123,125-136,140,143,145
+  s_b888557d4d545d::t_3556d9f07bb422 124
+lang/bg/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/lt/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 203
+routes/console.php
+  s_b888557d4d545d::t_bb785f3a1330f5 115
+lang/hi/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/ru/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 205
+lang/cnr/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+app/Support/Games/LostGameVersion.php
+  s_b888557d4d545d::t_059821368fbb65 1-46
+lang/ja/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/bs/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/es/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/id/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/he/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 204
+lang/hr/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+app/Notifications/GameStoppedNotification.php
+  s_b888557d4d545d::t_bb785f3a1330f5 14-18,41,44-48
+lang/ms/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/sv/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+app/Support/Games/Snapshot/GameVersionSnapshot.php
+  s_b888557d4d545d::t_059821368fbb65 215-218,220-234,239
+lang/fil/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+app/Queries/Games/GameTrafficQuery.php
+  s_b888557d4d545d::t_bb785f3a1330f5 13
+  s_b888557d4d545d::t_059821368fbb65 245,260,264-265,270-310
+resources/views/livewire/moderation/partials/stops-games.blade.php
+  s_b888557d4d545d::t_d02879d2a13d22 1-7
+lang/tr/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/sl/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/mk/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+app/Filament/Resources/Games/Concerns/InteractsWithGameEditor.php
+  s_b888557d4d545d::t_bb785f3a1330f5 154
+resources/views/filament/pages/moderation/games-lost.blade.php
+  s_b888557d4d545d::t_bb785f3a1330f5 9-11,13,16
+tests/Feature/Games/GamesLosingPostsTest.php
+  s_b888557d4d545d::t_907f817835a4b5 16,124-128
+  s_b888557d4d545d::t_7750d45944898e 14-15,19,24-26,32,44-62,69-98,101,104-108,110,112-123,129-133,143-144,147-149,152,154-156,168-169,178,182-202,211,213-216,244-245,247-268,270
+lang/ar/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 209
+lang/da/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+lang/nl/ui.php
+  s_b888557d4d545d::t_d02879d2a13d22 201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "263d18934825f200c6c2de11255d52148b15370f",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
