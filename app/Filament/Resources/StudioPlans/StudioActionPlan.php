@@ -302,7 +302,7 @@ final class StudioActionPlan
             // Who wrote it, and whether a member or a Persona.
             'by' => $this->executor($comment['user_id'], ['users' => $users->all()] + $labels)
                 .($users->get($comment['user_id'])?->role === UserRole::Persona ? ' · Persona' : ' · Member'),
-        ], $thread->comments);
+        ], array_values(array_filter($thread->comments, fn (array $comment): bool => isset($labels['posted'][$comment['id']]))));
     }
 
     /** When an entry of a final timeline happens. */
@@ -453,7 +453,8 @@ final class StudioActionPlan
 
     /**
      * The names the Discussion step gives the comments already under a
-     * boost's post — E1, E2, … in the order they came — by id.
+     * boost's post — E1, E2, … in the order they came, none for a comment
+     * the plan wrote itself (StudioBoostThread::postedLabels()) — by id.
      *
      * @return array<int, string>
      */
@@ -461,10 +462,7 @@ final class StudioActionPlan
     {
         $post = $plan->isBoost() && $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
 
-        return $post === null ? [] : array_map(
-            fn (string $alias): string => 'E'.substr($alias, strlen(StudioBoostThread::ALIAS)),
-            StudioBoostThread::shownFor($post, $plan)->aliases(),
-        );
+        return $post === null ? [] : StudioBoostThread::shownFor($post, $plan)->postedLabels(StudioBoostThread::writtenBy($plan));
     }
 
     /**

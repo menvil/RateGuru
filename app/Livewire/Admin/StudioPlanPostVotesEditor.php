@@ -1340,7 +1340,7 @@ final class StudioPlanPostVotesEditor extends Component
     {
         if ($this->castVoters === null) {
             $plan = $this->boost && $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
-            $this->castVoters = $plan !== null ? StudioBoostCastVotes::voters($plan) : [];
+            $this->castVoters = $plan !== null ? StudioBoostCastVotes::voters($plan, withScheduled: true) : [];
         }
 
         return $this->castVoters;

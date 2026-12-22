@@ -16268,6 +16268,21 @@ function studioBoostOf(Post $post, array $attributes = [], bool $analysed = true
     return $plan->fresh();
 }
 
+/**
+ * A boost of this post approved with these votes, as an editor hands them
+ * in, waiting to be cast — starting ten minutes after the post was
+ * published, as the boosts the tests prepare beside it do.
+ *
+ * @param  list<array<string, mixed>>  $votes
+ */
+function approvedBoostOf(User $admin, Post $post, array $votes): StudioPlan
+{
+    $boost = studioBoostOf($post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse($post->published_at)->addMinutes(10)]);
+    saveStudioVotes($admin, $boost, array_map(studioVote(...), $votes));
+
+    return approveStudioPlan($admin, $boost);
+}
+
 // =============================================================================
 // Content Studio execution
 // =============================================================================

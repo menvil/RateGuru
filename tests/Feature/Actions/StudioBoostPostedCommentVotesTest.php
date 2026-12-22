@@ -3,6 +3,9 @@
 use App\Actions\Comments\DeleteCommentAction;
 use App\Actions\Comments\HideCommentAction;
 use App\Actions\Votes\VoteCommentAction;
+use App\Data\Studio\StudioDiscussionVotesSettings;
+use App\Data\Studio\StudioDiscussionVoteTargetSettings;
+use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanApprovalRejection;
@@ -14,6 +17,7 @@ use App\Models\StudioAction;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanVote;
 use App\Models\User;
+use App\Support\Studio\BuildStudioDiscussionVotesData;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\Studio\StudioPlanSchedule;
 use App\Support\Studio\StudioVoteValidationRules;
@@ -28,8 +32,10 @@ use Illuminate\Validation\ValidationException;
  * Persona and comment, never by the comment's own writer, never before the
  * comment once the start is a date, nor by a Persona that voted on it on the
  * site already; kept through the comment being hidden or deleted until the
- * votes are to be cast; and approved into vote actions that depend on none
- * of the plan's, the comment named in their payload.
+ * votes are to be cast; never by a Persona another approved or running
+ * boost of the post is still to vote on that same target with; and approved
+ * into vote actions that depend on none of the plan's, the comment named in
+ * their payload.
  */
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -222,4 +228,49 @@ it('finds a boost with votes on comments already there alone ready, and approves
         // Timed from the start, as the boost's comments are.
         ->and($actions[0]->occurs_at->toDateTimeString())->toBe('2026-12-01 00:25:00')
         ->and($actions[1]->occurs_at->toDateTimeString())->toBe('2026-12-01 00:40:00');
+});
+
+it('refuses a vote by a Persona another approved boost of the post is still to cast on that same target — and only on that one', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    $rival = approvedBoostOf($this->admin, $this->post, [
+        postedVote($this->member, $this->voter),
+        ['type' => 'vote_post', 'personaUserId' => $this->voter->id, 'voteType' => 'up', 'offsetSeconds' => 600],
+    ]);
+    saveStudioVotes($this->admin, $this->boost, [
+        studioVote(postedVote($this->reply, $this->voter)),
+        studioVote(postedVote($this->member, $this->other)),
+    ]);
+
+    // The same Persona on another comment, and another Persona on the same one, stand in the way of nothing.
+    expect($this->preflight->problems($this->boost->fresh()))->toBe([]);
+
+    saveStudioVotes($this->admin, $this->boost, [
+        studioVote(postedVote($this->member, $this->voter)),
+        studioVote(['type' => 'vote_post', 'personaUserId' => $this->voter->id, 'voteType' => 'down', 'offsetSeconds' => 600]),
+    ]);
+
+    expect($this->preflight->problems($this->boost->fresh()))->toBe([StudioPlanApprovalProblem::VoteAlreadyScheduled])
+        ->and(array_values(app(StudioVoteValidationRules::class)->readinessErrors($this->boost->fresh())))->toEqualCanonicalizing([
+            'Another approved or running plan of this post already has this persona vote on the post. Choose another one.',
+            'Another approved or running plan of this post already has this persona vote on this comment. Choose another one.',
+        ])
+        ->and(fn () => approveStudioPlan($this->admin, $this->boost))
+        ->toThrow(fn (CannotApproveStudioPlanException $refusal) => expect($refusal->rejection)->toBe(StudioPlanApprovalRejection::InvalidVotes));
+
+    // Once the other boost's votes are no longer to be cast, nothing stands in the way.
+    StudioAction::query()->where('studio_plan_id', $rival->id)->update(['status' => StudioActionStatus::Cancelled]);
+
+    expect($this->preflight->problems($this->boost->fresh()))->toBe([]);
+});
+
+it('leaves a Persona another approved boost of the post is still to vote on a comment with out of the voters drawn for that comment', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    approvedBoostOf($this->admin, $this->post, [postedVote($this->member, $this->voter)]);
+    $build = fn (int $up) => app(BuildStudioDiscussionVotesData::class)->handle($this->boost->fresh(), new StudioDiscussionVotesSettings(
+        voterCount: 3,
+        posted: [$this->member->id => new StudioDiscussionVoteTargetSettings(0, $up, commentId: $this->member->id)],
+    ));
+
+    expect(array_map(fn ($vote): int => $vote->personaUserId, $build(2)->votes->votes))->toEqualCanonicalizing([$this->writer->id, $this->other->id])
+        ->and(fn () => $build(3))->toThrow(ValidationException::class);
 });

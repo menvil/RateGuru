@@ -66,7 +66,9 @@ use Illuminate\Validation\ValidationException;
  * still one to vote for, every comment already under the post still one the
  * post shows, and — for a boost's Draft — no Persona voting on its post, on
  * one of its comments, or answering one of its questions, that already did
- * so on the site (StudioBoostCastVotes, `vote_already_cast`) — on top of
+ * so on the site (StudioBoostCastVotes, `vote_already_cast`), nor one that
+ * another approved or running plan of the post already has vote on that
+ * same target (`vote_already_scheduled`) — on top of
  * everything a Draft is held to. The same
  * pass says each problem as a stable code too (readinessProblems()), which is
  * what an approval refuses the plan for, and by the vote it stands in the way
@@ -418,6 +420,9 @@ final class StudioVoteValidationRules
         $authorId = $plan->postAuthorId();
         // Asked of a Draft about to be cast only: once it runs, the votes on the site are its own.
         $cast = $ready && $plan->isDraft() ? StudioBoostCastVotes::of($plan) : ['post' => [], 'ratings' => [], 'comments' => []];
+        // And the votes another approved or running plan of the post is still to cast there, by the same Personas.
+        $scheduled = $ready && $plan->isDraft() ? StudioBoostCastVotes::scheduled($plan) : ['post' => [], 'ratings' => [], 'comments' => []];
+        $elsewhere = 'Another approved or running plan of this post already has this persona ';
         $problems = [];
         $targets = [];
         $resolved = [];
@@ -458,6 +463,14 @@ final class StudioVoteValidationRules
                 $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyCast, 'This persona already voted on the post on the site. Choose another one.');
             }
 
+            if ($type === StudioActionType::VotePost && in_array($vote->personaUserId, $scheduled['post'], true)) {
+                $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyScheduled, $elsewhere.'vote on the post. Choose another one.');
+            }
+
+            if ($type === StudioActionType::VoteComment && $vote->commentId !== null && in_array($vote->personaUserId, $scheduled['comments'][$vote->commentId] ?? [], true)) {
+                $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyScheduled, $elsewhere.'vote on this comment. Choose another one.');
+            }
+
             if ($type === StudioActionType::VoteComment && $vote->commentId !== null) {
                 foreach (self::postedProblems($vote, $plan, $posted->get($vote->commentId), $saved->get($vote->id ?? 0), $start, $cast['comments'], $ready) as [$name, $problem, $message]) {
                     $fail($field($name), $problem, $message);
@@ -487,6 +500,10 @@ final class StudioVoteValidationRules
 
                 if ($groupId !== null && in_array($vote->personaUserId, $cast['ratings'][$groupId] ?? [], true)) {
                     $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyCast, 'This persona already answered this rating question on the site. Choose another one.');
+                }
+
+                if ($groupId !== null && in_array($vote->personaUserId, $scheduled['ratings'][$groupId] ?? [], true)) {
+                    $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyScheduled, $elsewhere.'answer this rating question. Choose another one.');
                 }
             }
 

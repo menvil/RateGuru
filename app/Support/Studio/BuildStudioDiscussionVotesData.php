@@ -43,12 +43,15 @@ use Random\Randomizer;
  * (`posted`), a member's or a Persona's: each one the post still shows and
  * the plan did not write itself, its votes from its own moment — counted from
  * the start, no earlier than the start itself — never by its own writer, nor
- * by a Persona that voted on it on the site already (StudioBoostCastVotes).
+ * by a Persona that voted on it on the site already, nor by one another
+ * approved or running plan of the post is still to vote on it with
+ * (StudioBoostCastVotes::scheduled()).
  *
  * What they cast: each votes on a comment once, up or down, so a comment's
  * votes need as many of its voters; one Persona votes on as many comments as
  * it is given. Too few voters for a comment, a comment the discussion no
- * longer has, a vote past thirty days or the dates a post may carry, or more
+ * longer has — or votes asked for on one the post no longer shows; asked for
+ * none, it is passed over — a vote past thirty days or the dates a post may carry, or more
  * votes than a plan may prepare with the post's own: the whole request is
  * refused, keyed by the comment to change, and nothing is cut to fit.
  *
@@ -111,6 +114,12 @@ final class BuildStudioDiscussionVotesData
         foreach ($anchors as [$target, $anchor]) {
             $key = $target->isPosted() ? 'p'.$target->commentId : (string) $target->nodeId;
             $field = "targets.{$key}";
+
+            // A comment already under the post that it no longer shows asks for nothing while it is given no votes: the
+            // editor lists every one the post showed when it was opened, and one hidden since is no reason to refuse the rest.
+            if ($anchor === null && $target->isPosted() && $target->up === 0 && $target->down === 0) {
+                continue;
+            }
 
             if ($anchor === null) {
                 $errors[$field] = $target->isPosted()
@@ -366,7 +375,7 @@ final class BuildStudioDiscussionVotesData
             ? Comment::query()->whereKey($ids)->where('post_id', $plan->target_post_id)->where('status', CommentStatus::Visible)
                 ->whereKeyNot(array_keys(StudioBoostThread::writtenBy($plan)))->get(['id', 'user_id', 'created_at'])->keyBy('id')
             : new Collection;
-        $voted = StudioBoostCastVotes::commentVoters($plan);
+        $voted = StudioBoostCastVotes::commentVoters($plan, withScheduled: true);
 
         return array_map(function (StudioDiscussionVoteTargetSettings $target) use ($plan, $comments, $voted): array {
             $comment = $target->commentId !== null ? $comments->get($target->commentId) : null;

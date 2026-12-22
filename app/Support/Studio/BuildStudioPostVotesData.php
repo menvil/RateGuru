@@ -31,7 +31,8 @@ use Illuminate\Validation\ValidationException;
  * one picked and not saved yet (`authorToBe`), nor, for a boost, the author
  * of the post it targets (StudioPlan::postAuthorId()) — nor, for a boost, a
  * Persona already at that post on the site, with a vote on it or an answer
- * to any of its questions (StudioBoostCastVotes::voters()): drawn or chosen,
+ * to any of its questions, or one another approved or running plan of that
+ * post is still to bring there (StudioBoostCastVotes::voters()): drawn or chosen,
  * it takes no vote, and a vote saved for it goes to another. A new
  * vote only for an active Persona, able to vote. A Persona chosen earlier and
  * Limited, Shadowbanned or Banned since keeps the vote it has, as a Draft
@@ -87,7 +88,7 @@ final class BuildStudioPostVotesData
     public function handle(StudioPlan $plan, StudioPostVotesSettings $settings): BuiltStudioPostVotes
     {
         $authorId = $plan->postAuthorId();
-        $leftOut = StudioBoostCastVotes::voters($plan);
+        $leftOut = StudioBoostCastVotes::voters($plan, withScheduled: true);
         $saved = StudioPlanVote::query()
             ->where('studio_plan_id', $plan->getKey())
             ->whereIn('type', [StudioActionType::VotePost, StudioActionType::VoteRating])

@@ -63,6 +63,7 @@ enum StudioPlanApprovalProblem: string
     case VoteDateOutOfRange = 'vote_date_out_of_range';
     case VoteOptionUnavailable = 'vote_option_unavailable';
     case VoteAlreadyCast = 'vote_already_cast';
+    case VoteAlreadyScheduled = 'vote_already_scheduled';
 
     public function rejection(): StudioPlanApprovalRejection
     {
@@ -83,7 +84,7 @@ enum StudioPlanApprovalProblem: string
             self::VotesTooMany, self::VoteShapeInvalid, self::VotePersonaDeleted, self::VotePersonaNotPersona,
             self::VotePersonaRestricted, self::VoteOwnContent, self::VoteRepeated, self::VoteDirectionInvalid,
             self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange,
-            self::VoteOptionUnavailable, self::VoteAlreadyCast => StudioPlanApprovalRejection::InvalidVotes,
+            self::VoteOptionUnavailable, self::VoteAlreadyCast, self::VoteAlreadyScheduled => StudioPlanApprovalRejection::InvalidVotes,
         };
     }
 
@@ -108,7 +109,7 @@ enum StudioPlanApprovalProblem: string
             self::DiscussionReplyTargetUnavailable, self::DiscussionReplyTooEarly => 'discussion',
             self::VotesTooMany, self::VoteShapeInvalid, self::VotePersonaDeleted, self::VotePersonaNotPersona,
             self::VotePersonaRestricted, self::VoteOwnContent, self::VoteRepeated, self::VoteDirectionInvalid,
-            self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange, self::VoteOptionUnavailable, self::VoteAlreadyCast => 'votes',
+            self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange, self::VoteOptionUnavailable, self::VoteAlreadyCast, self::VoteAlreadyScheduled => 'votes',
         };
     }
 
@@ -165,6 +166,7 @@ enum StudioPlanApprovalProblem: string
             self::VoteDateOutOfRange => 'A vote would come after 2038, past the latest date a post may carry. Bring it closer to the post.',
             self::VoteOptionUnavailable => 'A rating vote chooses an option that is archived, gone or not its question’s own, or a question that is not active. Choose another option.',
             self::VoteAlreadyCast => 'A persona votes on the post or on a comment under it, or answers one of its rating questions, as it already did on the site. Choose another one.',
+            self::VoteAlreadyScheduled => 'A persona votes on the post or on a comment under it, or answers one of its rating questions, as another approved or running plan of this post already has it do. Choose another one.',
         };
     }
 }

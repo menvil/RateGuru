@@ -1008,7 +1008,10 @@ final class StudioPlanDiscussionEditor extends Component
         $tree = $plan !== null && $rows !== [] ? StudioPlanDiscussionGeneration::lastTreeTakenIn($plan->id) : null;
         $flagged = $plan !== null && $rows !== [] ? array_flip(app(StudioFlaggedCommentsQuery::class)->for($plan)) : [];
         $thread = $plan !== null ? $this->postedThread($plan) : null;
-        $displayed = array_map(fn (array $entry): array => [...$this->displayRow($entry, $labels, $rows, $people, $votes, $thread), 'flagged' => isset($flagged[$entry['row']['id']])], $ordered);
+        // The comments the plan wrote once it ran, drawn as its own; the others named E1, E2, … with no gap left by them.
+        $written = $plan !== null && $thread !== null ? StudioBoostThread::writtenBy($plan) : [];
+        $postedNames = $thread?->postedLabels($written) ?? [];
+        $displayed = array_map(fn (array $entry): array => [...$this->displayRow($entry, $labels, $rows, $people, $votes, $thread, $postedNames), 'flagged' => isset($flagged[$entry['row']['id']])], $ordered);
 
         return view('livewire.admin.studio-plan-discussion-editor', [
             'editable' => $this->writable(),
@@ -1025,9 +1028,10 @@ final class StudioPlanDiscussionEditor extends Component
                 'start' => $plan->publication_mode === StudioPlanPublicationMode::AtDate && $plan->publish_at !== null
                     ? 'the start, '.$plan->publish_at->setTimezone(AdminTimeZone::current())->format('d M Y, H:i').' '.AdminTimeZone::current()
                     : 'the start, when the plan is approved',
-                'posted' => $thread !== null ? count($thread->comments) - count(array_intersect_key(StudioBoostThread::writtenBy($plan), array_flip(array_column($thread->comments, 'id')))) : 0,
-                // Every comment the post shows: more than the tree draws only past StudioBoostThread::MOST_SHOWN.
-                'shows' => $thread !== null ? Comment::query()->where('post_id', $thread->postId)->where('status', CommentStatus::Visible)->count() : 0,
+                'posted' => count($postedNames),
+                // Every comment the post shows but those the plan wrote, counted as `posted` is: more than the tree draws
+                // only past StudioBoostThread::MOST_SHOWN.
+                'shows' => $thread !== null ? Comment::query()->where('post_id', $thread->postId)->where('status', CommentStatus::Visible)->whereKeyNot(array_keys($written))->count() : 0,
             ] : null,
             'analysed' => $context !== null && $context->complete,
             // The photo's analysis on its way: read again until it is there.
@@ -1056,9 +1060,9 @@ final class StudioPlanDiscussionEditor extends Component
             'replacing' => $plan?->imageAnalysis !== null && $plan->imageAnalysis->isFor($media) && $plan->imageAnalysis->isUnderway(CarbonImmutable::now())
                 && app(StudioPostWriter::class)->isConfigured() && app(StudioThreadWriter::class)->isConfigured(),
             'flaggedCount' => count($flagged),
-            'rows' => $plan !== null && $thread !== null ? $this->amongPosted($plan, $thread, $displayed, $votes) : $displayed,
+            'rows' => $plan !== null && $thread !== null ? $this->amongPosted($plan, $thread, $displayed, $votes, $written, $postedNames) : $displayed,
             'rootTotal' => count(array_filter($rows, fn (array $row): bool => $row['parentId'] === null && $row['replyToCommentId'] === null)),
-            'dialogData' => $this->dialog !== null ? $this->dialogData($rows, $labels, $people, $plan, $thread) : null,
+            'dialogData' => $this->dialog !== null ? $this->dialogData($rows, $labels, $people, $plan, $thread, $postedNames) : null,
             'deletingRow' => $this->deleting !== null ? $this->deletingData($rows, $ordered, $labels, $people) : null,
         ]);
     }
@@ -1486,9 +1490,10 @@ final class StudioPlanDiscussionEditor extends Component
      * @param  list<array<string, mixed>>  $rows
      * @param  Collection<int, User>  $people
      * @param  array<int|string, array{up: int, down: int}>  $votes
+     * @param  array<int, string>  $postedNames  the comments already under the post, as the tree names them (StudioBoostThread::postedLabels())
      * @return array<string, mixed>
      */
-    private function displayRow(array $entry, array $labels, array $rows, Collection $people, array $votes, ?StudioBoostThread $thread = null): array
+    private function displayRow(array $entry, array $labels, array $rows, Collection $people, array $votes, ?StudioBoostThread $thread = null, array $postedNames = []): array
     {
         $row = $entry['row'];
         $parent = $row['parentId'] !== null ? collect($rows)->firstWhere('id', $row['parentId']) : null;
@@ -1500,7 +1505,7 @@ final class StudioPlanDiscussionEditor extends Component
             'reply' => $parent !== null || $row['replyToCommentId'] !== null,
             'replyTo' => match (true) {
                 $parent !== null => ($labels[$parent['id']] ?? '').' · '.self::nameOf($people, $parent['personaUserId']),
-                $posted !== null => 'E'.substr($posted['alias'], strlen(StudioBoostThread::ALIAS)).' · a comment already under the post',
+                $posted !== null => ($postedNames[$posted['id']] ?? '').' · a comment already under the post',
                 $row['replyToCommentId'] !== null => 'a comment the post no longer shows',
                 default => null,
             },
@@ -1543,9 +1548,10 @@ final class StudioPlanDiscussionEditor extends Component
      * @param  list<array<string, mixed>>  $rows
      * @param  array<int, string>  $labels
      * @param  Collection<int, User>  $people
+     * @param  array<int, string>  $postedNames  the comments already under the post, as the tree names them (StudioBoostThread::postedLabels())
      * @return array<string, mixed>
      */
-    private function dialogData(array $rows, array $labels, Collection $people, ?StudioPlan $plan = null, ?StudioBoostThread $thread = null): array
+    private function dialogData(array $rows, array $labels, Collection $people, ?StudioPlan $plan = null, ?StudioBoostThread $thread = null, array $postedNames = []): array
     {
         $dialog = (array) $this->dialog;
         $byId = collect($rows)->keyBy('id');
@@ -1566,7 +1572,7 @@ final class StudioPlanDiscussionEditor extends Component
             && ($entry['row']['replyToCommentId'] ?? null) === null && $entry['row']['id'] !== $dialog['id']));
 
         if ($posted !== null && $start !== null) {
-            $name = 'E'.substr($posted['alias'], strlen(StudioBoostThread::ALIAS));
+            $name = $postedNames[$posted['id']] ?? '';
 
             return [
                 'title' => $dialog['mode'] === 'edit' ? 'Edit '.($labels[$dialog['id']] ?? 'comment') : 'Reply to '.$name,
@@ -1676,18 +1682,20 @@ final class StudioPlanDiscussionEditor extends Component
      *
      * @param  list<array<string, mixed>>  $displayed  the plan's own comments, as displayRow() draws them
      * @param  array<int|string, array{up: int, down: int}>  $votes  the votes the plan prepares, by comment (savedVotes())
+     * @param  array<int, int>  $written  the comments the plan wrote, by the comment of its discussion each was written from (StudioBoostThread::writtenBy())
+     * @param  array<int, string>  $names  the others, as the tree names them (StudioBoostThread::postedLabels())
      * @return list<array<string, mixed>>
      */
-    private function amongPosted(StudioPlan $plan, StudioBoostThread $thread, array $displayed, array $votes = []): array
+    private function amongPosted(StudioPlan $plan, StudioBoostThread $thread, array $displayed, array $votes, array $written, array $names): array
     {
         $start = self::startOf($plan);
         $zone = AdminTimeZone::current();
         $users = User::query()->whereKey(array_values(array_unique(array_column($thread->comments, 'user_id'))))->with('avatarAsset.variants')->get()->keyBy('id');
-        $names = array_map(fn (string $alias): string => 'E'.substr($alias, strlen(StudioBoostThread::ALIAS)), $thread->aliases());
         $at = fn (int $seconds): CarbonImmutable => $start->addSeconds($seconds);
-        // The comments the plan wrote, by the comment of its discussion each was written from.
-        $written = StudioBoostThread::writtenBy($plan);
         $node = fn (int $comment): ?int => $written[$comment] ?? null;
+        // A comment the plan wrote is named as its own: a reply already there under it says so.
+        $own = array_column($displayed, 'label', 'id');
+        $nameOf = fn (int $comment): string => $names[$comment] ?? ($node($comment) !== null ? ($own[$node($comment)] ?? '') : '');
         // Their up and down votes as the site counts them now.
         $live = Comment::query()->whereKey(array_column($thread->comments, 'id'))->get(['id', 'upvotes_count', 'downvotes_count'])
             ->mapWithKeys(fn (Comment $comment): array => [(int) $comment->id => [(int) $comment->upvotes_count, (int) $comment->downvotes_count]])->all();
@@ -1708,7 +1716,7 @@ final class StudioPlanDiscussionEditor extends Component
                 'commentId' => $comment['id'],
                 'label' => $names[$comment['id']] ?? '',
                 'reply' => $comment['parent_id'] !== null,
-                'replyTo' => $comment['parent_id'] !== null ? ($names[$comment['parent_id']] ?? '') : null,
+                'replyTo' => $comment['parent_id'] !== null ? $nameOf($comment['parent_id']) : null,
                 'persona' => StudioPlanFormat::author($users->get($comment['user_id'])),
                 // Who wrote it: a member — anybody who is not a Persona, the post's author among them — or a Persona.
                 'writer' => $users->get($comment['user_id'])?->role === UserRole::Persona ? 'persona' : 'member',

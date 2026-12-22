@@ -147,7 +147,7 @@ the bounds and whether what the plan names exists; on top of them:
 | author's answers | answers among the active options of the active rating questions as `RatingConfigurationManager` has them now, one per question | `answer_missing`, `answer_inactive`, `answer_group_repeated` |
 | date | for `at_date`, a date from 1970 to 2038 — past or future alike; `now` needs none | `publish_at_missing`, `publish_at_out_of_range` |
 | discussion | none, or one the executor can publish as it is: the discussion's own rules (`StudioDiscussionValidationRules::validated()`) — at most 40 comments, two levels, every reply under a comment of this plan and no earlier than it, texts of a comment's length, moments from the post to 30 days after it — every comment within the dates a post may carry (`fitsPostDates()`), and every Persona of it a Persona, not deleted, `Active` and able to comment (`canComment()`). A discussion written for an earlier title is an editor's warning, never a refusal | `discussion_too_large`, `discussion_shape_invalid`, `discussion_text_invalid`, `discussion_timing_invalid`, `discussion_date_out_of_range`, `discussion_persona_deleted`, `discussion_persona_not_persona`, `discussion_persona_restricted` |
-| votes | none, or votes the executor can cast as they are (`StudioVoteValidationRules::readinessProblems()`, the codes of `readinessErrors()`): at most 1,000; each of its kind's own shape — up or down on the post or a comment, an option and no way for a rating question — a vote named by its id this plan's; its Persona a Persona, not deleted, `Active` and able to vote (`canVote()`); never on the post as its author, nor on a comment it writes; once per target; a comment voted on one of this plan's discussion — whose action the approval writes — and no later than the vote, or for a boost one already under its post the post still shows, never its voter's own, and — once the start is a date — no later than the vote; no vote before the post, more than 30 days after it, or past the dates a post may carry; an option an active one of an active rating question, its own; for a boost, its post's author as the target post's (`StudioPlan::postAuthorId()`), and no vote on the post or on a comment under it, nor answer to a question, by a Persona that already voted on it or answered that question on the site (`StudioBoostCastVotes`) | `votes_too_many`, `vote_shape_invalid`, `vote_persona_deleted`, `vote_persona_not_persona`, `vote_persona_restricted`, `vote_own_content`, `vote_repeated`, `vote_direction_invalid`, `vote_comment_missing`, `vote_timing_invalid`, `vote_date_out_of_range`, `vote_option_unavailable`, `vote_already_cast` |
+| votes | none, or votes the executor can cast as they are (`StudioVoteValidationRules::readinessProblems()`, the codes of `readinessErrors()`): at most 1,000; each of its kind's own shape — up or down on the post or a comment, an option and no way for a rating question — a vote named by its id this plan's; its Persona a Persona, not deleted, `Active` and able to vote (`canVote()`); never on the post as its author, nor on a comment it writes; once per target; a comment voted on one of this plan's discussion — whose action the approval writes — and no later than the vote, or for a boost one already under its post the post still shows, never its voter's own, and — once the start is a date — no later than the vote; no vote before the post, more than 30 days after it, or past the dates a post may carry; an option an active one of an active rating question, its own; for a boost, its post's author as the target post's (`StudioPlan::postAuthorId()`), and no vote on the post or on a comment under it, nor answer to a question, by a Persona that already voted on it or answered that question on the site (`StudioBoostCastVotes`), nor by one another approved or running plan of the post still has waiting, held, sent or running on that same target (`StudioBoostCastVotes::scheduled()`) | `votes_too_many`, `vote_shape_invalid`, `vote_persona_deleted`, `vote_persona_not_persona`, `vote_persona_restricted`, `vote_own_content`, `vote_repeated`, `vote_direction_invalid`, `vote_comment_missing`, `vote_timing_invalid`, `vote_date_out_of_range`, `vote_option_unavailable`, `vote_already_cast`, `vote_already_scheduled` |
 
 ### Approving
 
@@ -648,7 +648,7 @@ is mass assignable: rows are written only by `SaveStudioVotesAction`.
 | Kind | Needs | Never |
 | --- | --- | --- |
 | `vote_post` | a Persona, `up` or `down`, a moment | the post's own author (`StudioPlan.author_user_id`) |
-| `vote_comment` | a Persona, `up` or `down`, a comment or reply of this plan's discussion, a moment no earlier than the comment's — or, for a boost, a comment or reply already under its post that the post still shows, a moment that, once the start is a date, is no earlier than that comment's `created_at` | the comment's own Persona — its own writer, for a comment already there — and, for one already there, a Persona that voted on it on the site already (`vote_already_cast`) |
+| `vote_comment` | a Persona, `up` or `down`, a comment or reply of this plan's discussion, a moment no earlier than the comment's — or, for a boost, a comment or reply already under its post that the post still shows, a moment that, once the start is a date, is no earlier than that comment's `created_at` | the comment's own Persona — its own writer, for a comment already there — and, for one already there, a Persona that voted on it on the site already (`vote_already_cast`), or that another approved or running plan of the post is still to vote on it with (`vote_already_scheduled`) |
 | `vote_rating` | a Persona, an option, a moment; the question is the option's own | the post's own author; an option of another question than the one named; a second option of one question |
 
 A field of another kind is refused, never ignored. Which real comment a
@@ -1036,9 +1036,19 @@ the start (`BuildStudioDiscussionVotesData::postedMoment()`); it has no
 priority and takes no share of Total up and Total down, which stay the plan's
 own comments'. Its votes are on the Timing tab at its fixed moment — the
 comment itself never moved there — and on the Voters tab by its name, E1, E2,
-…. Neither its writer nor a Persona that voted on it on the site
-(`StudioBoostCastVotes::commentVoters()`) is drawn for it, and the random
-voters grow to cover both. **Spread over the posted comments**, on the Comment
+…, numbered over the comments drawn as already posted only — one the plan
+wrote itself once it ran is drawn as its own, and leaves no gap
+(`StudioBoostThread::postedLabels()`); the tree and the Action plan name them
+so too, while a request keeps sending each by its own `posted_{n}`. Neither its
+writer, nor a Persona that voted on it on the site, nor one another approved
+or running plan of the post is still to vote on it with
+(`StudioBoostCastVotes::commentVoters()`, `withScheduled`) is drawn for it, and
+the random voters grow to cover all of them. A comment the post stops showing
+while the editor is open — hidden or deleted — is taken out of the settings
+on the next request, so it never holds up a save of the others: given no
+votes it goes unsaid, given some they go with it, said in a warning, and the
+change is saved; any refusal of a comment no longer drawn is said in the
+Generate strip's status all the same. **Spread over the posted comments**, on the Comment
 votes card, sets them all at once: so many votes, so many in a hundred of them
 up, over so long from each comment's moment, the votes prepared on them
 replaced (`spreadOnPosted()`). They are never shared out evenly:
@@ -1047,7 +1057,8 @@ each on a comment drawn in proportion to one plus its score above nothing —
 the site's up less down now, with the votes placed so far — so a comment that
 already scores higher draws more, and every vote placed up makes its comment
 likelier still; which go up is drawn as well, and no comment takes more votes
-than Personas can vote on it.
+than Personas can vote on it — of the Personas chosen by hand, while the
+voters are chosen so, or else of every active one.
 
 What is on it:
 
@@ -2068,7 +2079,12 @@ unavailable ("Already voted on this post or answered its questions"), never
 taken by a click or Select all, and a vote saved for one goes to another the
 next time the votes are made. A Persona that votes on the site after its vote
 was saved keeps it until then, marked on the Timing tab, and the preflight
-refuses it (`vote_already_cast`) on the very target it is on.
+refuses it (`vote_already_cast`) on the very target it is on. Two boosts of
+one post may be open at once: a Persona another approved or running plan of
+the post — a boost of it, or the publication that made it — still has a vote
+on the post or an answer waiting, held, sent or running is left out the same
+way (`StudioBoostCastVotes::scheduled()`), and a vote of it on that same
+target that slips in is refused by the preflight (`vote_already_scheduled`).
 
 The Discussion step draws the comments already under the post
 (`StudioBoostThread::shownFor()`: visible, oldest first) among the plan's own: E1, E2, …
@@ -2082,7 +2098,9 @@ only the latest `content_studio.boost.context_comments` a request carries: a
 member's comment that came early — before a Studio thread spread over the
 hours after it — is not left off the screen because the latest sixty were
 Personas'. Only a runaway thread past `StudioBoostThread::MOST_SHOWN` (500) is
-cut, the latest drawn, and the step says how many the post shows. A comment on the post among
+cut, the latest drawn, and the step says how many the post shows — both counts
+without the comments the plan wrote itself once it ran, which the tree draws
+as its own, so a boost that ran is never said to be cut. A comment on the post among
 them has Reply, opening the comment dialog on it (`reply-posted`): its moment
 is after the start, a few minutes after that comment by default, and saving it
 earlier than that comment is refused by the field. A reply to a reply is
@@ -2192,7 +2210,9 @@ and, once the start is a date, no earlier than it (`discussion_reply_too_early`)
 and its votes held as a publication's are — the target post's author never a
 voter (`vote_own_content`) — and besides no vote on the post or on a comment
 under it, nor answer to a question, by a Persona that already voted on it or
-answered that question on the site (`vote_already_cast`), asked of a Draft
+answered that question on the site (`vote_already_cast`), nor by one another
+approved or running plan of the post still has to cast on that same target
+(`vote_already_scheduled`), both asked of a Draft
 only; a vote on a comment already there on one the post still shows
 (`vote_comment_missing`), never its writer's (`vote_own_content`), and — once
 the start is a date — no earlier than it (`vote_timing_invalid`). A vote problem is sent

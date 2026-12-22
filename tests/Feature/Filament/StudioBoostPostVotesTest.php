@@ -10,6 +10,7 @@ use App\Models\PostRatingTotal;
 use App\Models\RatingVote;
 use App\Models\StudioPlanVote;
 use App\Models\User;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 
@@ -164,4 +165,19 @@ it('counts a boost\'s votes from its start', function () {
         ->assertSee('after the start and the rest are spread over')
         ->set('tab', 'timing')
         ->assertSee('Counted from the plan’s start, which is never before the post was published.');
+});
+
+it('leaves a Persona another approved boost of the post is still to vote on it with out of a random draw', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    approvedBoostOf($this->admin, $this->post, [['type' => 'vote_post', 'personaUserId' => $this->fresh[0]->id, 'voteType' => 'up', 'offsetSeconds' => 600]]);
+
+    postVotesEditor($this->boost)
+        ->assertSee('of 2 personas who can vote')
+        ->set('postOn', true)->set('up', 2)
+        ->assertHasNoErrors();
+
+    expect(StudioPlanVote::query()->where('studio_plan_id', $this->boost->id)->pluck('persona_user_id')->sort()->values()->all())
+        ->toBe([$this->fresh[1]->id, $this->fresh[2]->id]);
+
+    Carbon::setTestNow();
 });

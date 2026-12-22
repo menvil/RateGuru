@@ -405,6 +405,31 @@ final readonly class StudioBoostThread
     }
 
     /**
+     * The names the screens give the comments already under the post — E1,
+     * E2, … in the order they came — by id: only the comments drawn as
+     * already posted, so the ones the plan wrote itself once it ran
+     * (writtenBy()), drawn as its own, leave no gap in the numbers. The
+     * Discussion step's tree, the Comment votes editor and the Action plan
+     * all name them so. The names a request carries (aliases()) are not
+     * these, and stay as they were.
+     *
+     * @param  array<int, int>  $written  the comments the plan wrote, by id (writtenBy())
+     * @return array<int, string>
+     */
+    public function postedLabels(array $written = []): array
+    {
+        $labels = [];
+
+        foreach ($this->comments as $comment) {
+            if (! isset($written[$comment['id']])) {
+                $labels[$comment['id']] = 'E'.(count($labels) + 1);
+            }
+        }
+
+        return $labels;
+    }
+
+    /**
      * The comment a name stands for.
      *
      * @return array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, text: string, created_at: CarbonImmutable, language: string|null, repliable: bool}|null

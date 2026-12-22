@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Comments\HideCommentAction;
 use App\Actions\Votes\VoteCommentAction;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
@@ -11,6 +12,7 @@ use App\Models\Comment;
 use App\Models\StudioAction;
 use App\Models\StudioPlanVote;
 use App\Models\User;
+use App\Support\Studio\StudioBoostThread;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -23,8 +25,11 @@ use Livewire\Livewire;
  * votes on it as on a comment of the plan's own — in its breakdown, on the
  * Timing and Voters tabs — never by its writer nor by a Persona that voted on
  * it on the site, and Spread over the posted comments sets them all at once,
- * more of them on the comments that already score higher. Once the boost
- * ran, a comment it wrote is drawn once, as its own.
+ * more of them on the comments that already score higher, never more on one
+ * than the voters chosen can cast. A comment hidden while the editor is open
+ * stops no other comment's votes from being saved. Once the boost ran, a
+ * comment it wrote is drawn once, as its own, leaving no gap in the names of
+ * the others, nor a thread said to be cut.
  */
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -175,4 +180,80 @@ it('draws a comment the boost wrote once it ran once, as its own, with its votes
 
     // Nor is it a comment already there to prepare votes on.
     expect(discussionVotesEditor($this->boost->fresh())->get('targets'))->not->toHaveKey('p'.$written->id);
+});
+
+it('keeps saving the votes on the other comments once a comment already there is hidden while the editor is open', function () {
+    $editor = discussionVotesEditor($this->boost)->assertSet('targets.p'.$this->reply->id.'.up', 0);
+    app(HideCommentAction::class)->handle(User::factory()->admin()->create(), $this->reply->fresh(), 'spam');
+
+    $editor->call('setVotes', 'p'.$this->member->id, 'up', 2)
+        ->assertHasNoErrors()
+        ->assertSet('targets', fn (array $targets): bool => ! isset($targets['p'.$this->reply->id]))
+        ->assertSet('unsaved', false)
+        ->assertSet('status', fn (string $status): bool => str_contains($status, '+2 / −0 on comments already posted'));
+
+    expect(StudioPlanVote::query()->where('studio_plan_id', $this->boost->id)->pluck('comment_id')->all())->toBe([$this->member->id, $this->member->id]);
+});
+
+it('takes the votes prepared on a comment hidden while the editor is open away with it, says so, and saves the rest', function () {
+    $editor = discussionVotesEditor($this->boost)->call('setVotes', 'p'.$this->reply->id, 'up', 2)->assertHasNoErrors();
+    expect(StudioPlanVote::query()->where('comment_id', $this->reply->id)->count())->toBe(2);
+    app(HideCommentAction::class)->handle(User::factory()->admin()->create(), $this->reply->fresh(), 'spam');
+
+    $editor->call('setVotes', 'p'.$this->member->id, 'down', 1)
+        ->assertHasNoErrors()
+        ->assertDispatched('rg-admin-toast', message: 'A comment already under the post is no longer shown there: its 2 prepared votes are taken away.', tone: 'warning')
+        ->assertSet('unsaved', false);
+
+    expect(StudioPlanVote::query()->where('studio_plan_id', $this->boost->id)->pluck('comment_id')->all())->toBe([$this->member->id]);
+});
+
+it('spreads votes over the comments already there no further than the voters chosen by hand can cast', function () {
+    $quiet = postedComment($this->post, '2026-12-01 00:40:00', User::factory()->create(), body: 'Nice.');
+    $chosen = [$this->voters[0]->id, $this->voters[1]->id];
+
+    $editor = discussionVotesEditor($this->boost)
+        ->set('voterMode', 'manual')->call('clearVoters')
+        ->call('toggleVoter', $chosen[0])->call('toggleVoter', $chosen[1])
+        ->set('postedVotes', 20)->set('postedUpPercent', 100)
+        ->call('spreadOnPosted')
+        ->assertHasNoErrors()
+        // Two voters on each of the three comments: six votes fit, never twenty.
+        ->assertDispatched('rg-admin-toast', message: 'Only 6 of the 20 votes fit: no comment takes more votes than personas can vote on it.', tone: 'warning');
+    $targets = $editor->get('targets');
+
+    expect(array_map(fn (Comment $comment): int => $targets['p'.$comment->id]['up'], [$this->member, $this->reply, $quiet]))->toBe([2, 2, 2])
+        ->and($editor->get('summary'))->each->toHaveKey('problem', null)
+        ->and(StudioPlanVote::query()->where('studio_plan_id', $this->boost->id)->pluck('persona_user_id')->unique()->sort()->values()->all())->toBe($chosen);
+});
+
+it('names the comments already there with no gap once the boost ran, in the tree, the votes editor and the Action plan, nor says the thread is cut', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    $node = saveStudioDiscussion($this->admin, $this->boost, [
+        discussionNode(['key' => 'c1', 'personaUserId' => $this->voters[0]->id, 'body' => 'Gorgeous evening light.', 'offsetSeconds' => 3_600]),
+    ])->ids['c1'];
+    approveStudioPlan($this->admin, $this->boost);
+    $written = postedComment($this->post, '2026-12-01 01:10:00', $this->voters[0], body: 'Gorgeous evening light.');
+    $answer = postedComment($this->post, '2026-12-01 02:00:00', User::factory()->create(), $written, 'Thanks!');
+    $later = postedComment($this->post, '2026-12-01 03:00:00', User::factory()->create(), body: 'Wow.');
+    StudioAction::query()->where('studio_plan_id', $this->boost->id)->where('type', StudioActionType::CreateComment)->sole()
+        ->forceFill(['status' => StudioActionStatus::Done, 'result_type' => $written->getMorphClass(), 'result_id' => $written->id])->save();
+    $names = [$this->member->id => 'E1', $this->reply->id => 'E2', $answer->id => 'E3', $later->id => 'E4'];
+
+    $editor = Livewire::test(StudioPlanDiscussionEditor::class, ['planId' => $this->boost->id]);
+    $rows = collect($editor->viewData('rows'));
+    $own = $rows->firstWhere('id', $node)['label'];
+
+    expect($rows->where('posted', true)->pluck('label', 'commentId')->all())->toBe($names)
+        // The member's answer to the comment the boost wrote is under that comment, named as the plan's own.
+        ->and($rows->firstWhere('commentId', $answer->id)['replyTo'])->toBe($own)
+        ->and($editor->viewData('boost'))->toMatchArray(['posted' => 4, 'shows' => 4]);
+    $editor->assertDontSeeHtml('data-testid="studio-discussion-posted-cut"');
+
+    $anchors = array_filter(discussionVotesEditor($this->boost->fresh())->viewData('timing'), fn (array $row): bool => $row['posted'] && $row['kind'] !== 'vote');
+
+    expect(array_values(array_map(fn (array $row): string => $row['action'], $anchors)))->toBe(['Existing comment E1', 'Existing reply E2', 'Existing reply E3', 'Existing comment E4'])
+        ->and(StudioActionPlan::postedLabels($this->boost->fresh()))->toBe($names)
+        // What a generation is sent keeps every comment's own name.
+        ->and(array_values(StudioBoostThread::shownFor($this->post, $this->boost->fresh())->aliases()))->toBe(['posted_1', 'posted_2', 'posted_3', 'posted_4', 'posted_5']);
 });
