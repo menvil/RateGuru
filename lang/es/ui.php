@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Ninguna publicación coincide con «:search». Prueba con otra búsqueda.',
         'following_empty_title' => 'Aún no hay publicaciones de tus autores',
         'following_empty_description' => 'Sigue a autores para ver sus publicaciones aquí.',
+        'show_more' => 'Mostrar más publicaciones',
+        'loading_more' => 'Cargando más publicaciones…',
+        'all_seen' => 'Has visto todas las publicaciones.',
         'sort' => [
             'newest' => 'Más recientes',
             'top' => 'Top',

@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Nicio postare nu corespunde căutării „:search”. Încearcă altă căutare.',
         'following_empty_title' => 'Încă nicio postare de la autorii tăi',
         'following_empty_description' => 'Urmărește autori pentru a le vedea postările aici.',
+        'show_more' => 'Arată mai multe postări',
+        'loading_more' => 'Se încarcă mai multe postări…',
+        'all_seen' => 'Ai văzut toate postările.',
         'sort' => [
             'newest' => 'Cele mai noi',
             'top' => 'Cele mai bune',

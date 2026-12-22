@@ -252,6 +252,47 @@ components from 48 to 13 and a guest's from 45 to 10, and the page's HTML
 from 480 to 420 KB for a member and from 394 to 334 KB for a guest. The
 page's Alpine components stay as many: the card's own carries its votes.
 
+## The endless feed
+
+The feed goes on by itself as the visitor nears its end, unless Project
+settings split it into numbered pages (`endless_feed`, on by default): the
+home page, the SFW feed, a language edition's, Following, a search and a
+filtered feed alike. A profile and Saved posts keep their pages.
+
+- **The first page is the page it always was**: a page of posts
+  (`FEED_DEFAULT_PER_PAGE`, 12) and the numbered links to the others. The
+  links stay in it out of sight, for crawlers to follow to every post, and are
+  the way on without the script. A link to a later page opens that page, by
+  pages: only the feed's beginning goes on by itself.
+- **What comes next is only added.** `PostFeed::more()` answers with the next
+  posts' cards, and the page puts them after the last (`rgEndlessFeed`,
+  `resources/js/endless-feed.js`), about two phone screens before the visitor
+  reaches it. Nothing on the page is drawn again, so an open menu, a vote on
+  its way and the place on the page stay. It is asked for nothing it does not
+  show: no count, and one query for each thing the cards are drawn from.
+- **Each post once.** The component keeps the posts it has shown, and what
+  comes next is the first of the feed not among them
+  (`FeedQuery::following()`), not a page counted from its beginning: a post
+  deleted, voted up or down meanwhile shifts nothing. One published after the
+  feed was opened belongs above its beginning, and waits for it to be opened
+  again. Strong posts in other languages keep their places
+  (`docs/architecture/language-ranking.md`).
+- **A change to a post is made on its card.** A post deleted or hidden is
+  taken off the page, and a new count of comments put on its card, by the
+  events that tell of them; a hidden one put back comes with the feed's next
+  posts. The feed is drawn again, from its beginning, for a post just uploaded,
+  which is there, and when its last post is gone.
+- **When asking fails**, a button stays at the end to ask again, and only a
+  press of it the server refuses too is told of: whoever scrolls past a deploy sees no
+  error over the feed. Leaving the
+  feed for another page and coming back finds it as long as it was.
+
+The size of the feed hardly matters: measured on a copy with production's
+PHP settings, a page took 57 ms with 114 posts, 56 ms with 1,000 and 68 ms
+with 10,000. What grows is the page itself, by about 100 elements a card: a
+computer still adds a dozen cards in about a tenth of a second with 60 on the
+page, and in about a quarter with 250.
+
 ## The upload form and the bell on demand
 
 Every member's header carries the upload form and the notification bell. The

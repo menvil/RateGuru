@@ -162,7 +162,9 @@ it('dispatches post moderated event with post id and action on hide', function (
         ->assertDispatched('post-moderated', postId: $post->id, action: 'hidden');
 });
 
-it('refreshes feed when post-moderated event is dispatched', function () {
+it('refreshes a feed split into pages when post-moderated event is dispatched', function () {
+    // The endless feed's page takes the card out itself (EndlessFeedTest).
+    splitFeedIntoPages();
     $moderator = User::factory()->moderator()->create();
     $visible = Post::factory()->published()->create(['title' => 'Visible post']);
 

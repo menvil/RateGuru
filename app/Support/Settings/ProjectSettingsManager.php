@@ -70,6 +70,8 @@ class ProjectSettingsManager
             // A feed's videos start by themselves, muted, while most of one is on screen: off until an
             // administrator switches it on — a video starts only from its play button, and nothing is fetched before.
             'autoplay_feed_videos' => false,
+            // The feed goes on by itself as someone nears its end (PostFeed::more()), rather than by numbered pages.
+            'endless_feed' => true,
             // Language editions — the site at `/de/…` for each offered language besides English, its links keeping the
             // prefix (LanguagePrefix): off until an administrator switches it on. Off, a prefixed address leads to the
             // plain one and no link carries a prefix.

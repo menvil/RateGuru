@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Egy bejegyzés sem felel meg ennek: „:search”. Próbálkozz másik kereséssel.',
         'following_empty_title' => 'Még nincsenek bejegyzések a követett szerzőidtől',
         'following_empty_description' => 'Kövess szerzőket, hogy itt lásd a bejegyzéseiket.',
+        'show_more' => 'További bejegyzések megjelenítése',
+        'loading_more' => 'További bejegyzések betöltése…',
+        'all_seen' => 'Az összes bejegyzést láttad.',
         'sort' => [
             'newest' => 'Legújabb',
             'top' => 'Legjobb',

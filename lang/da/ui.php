@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Ingen opslag matcher „:search“. Prøv en anden søgning.',
         'following_empty_title' => 'Ingen opslag fra dine forfattere endnu',
         'following_empty_description' => 'Følg forfattere for at se deres opslag her.',
+        'show_more' => 'Vis flere opslag',
+        'loading_more' => 'Indlæser flere opslag…',
+        'all_seen' => 'Du har set alle opslag.',
         'sort' => [
             'newest' => 'Nyeste',
             'top' => 'Top',

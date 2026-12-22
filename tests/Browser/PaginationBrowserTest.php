@@ -7,6 +7,8 @@ use App\Queries\Feed\FeedQuery;
  * Lists drawn a page at a time: the next page starts where a page starts.
  */
 
+beforeEach(fn () => splitFeedIntoPages());
+
 it('takes the reader to the top of the next page, not to the foot of it', function () {
     // One more than a page, as the feed itself sizes a page here.
     Post::factory()->count(app(FeedQuery::class)->paginate()->perPage() + 1)->published()->create();

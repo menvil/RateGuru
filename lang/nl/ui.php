@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Geen berichten gevonden voor “:search”. Probeer een andere zoekopdracht.',
         'following_empty_title' => 'Nog geen berichten van je auteurs',
         'following_empty_description' => 'Volg auteurs om hun berichten hier te zien.',
+        'show_more' => 'Meer berichten tonen',
+        'loading_more' => 'Meer berichten laden…',
+        'all_seen' => 'Je hebt alle berichten gezien.',
         'sort' => [
             'newest' => 'Nieuwste',
             'top' => 'Top',

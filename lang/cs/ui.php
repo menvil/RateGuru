@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Hledání „:search“ neodpovídá žádný příspěvek. Zkus hledat něco jiného.',
         'following_empty_title' => 'Od tvých autorů zatím nejsou žádné příspěvky',
         'following_empty_description' => 'Sleduj autory a jejich příspěvky uvidíš tady.',
+        'show_more' => 'Zobrazit další příspěvky',
+        'loading_more' => 'Načítají se další příspěvky…',
+        'all_seen' => 'To jsou všechny příspěvky.',
         'sort' => [
             'newest' => 'Nejnovější',
             'top' => 'Nejlepší',

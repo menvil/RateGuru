@@ -19,6 +19,9 @@ return [
         'no_results_description' => '没有与“:search”匹配的帖子，请尝试其他关键词。',
         'following_empty_title' => '您关注的作者暂无帖子',
         'following_empty_description' => '关注作者后，他们的帖子将显示在这里。',
+        'show_more' => '显示更多帖子',
+        'loading_more' => '正在加载更多帖子…',
+        'all_seen' => '你已看完所有帖子。',
         'sort' => [
             'newest' => '最新',
             'top' => '最佳',

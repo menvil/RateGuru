@@ -146,6 +146,7 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         )->get();
     }
 
+    /** @return LengthAwarePaginator<int, Post> */
     public function paginate(
         ?string $search = null,
         ?string $tag = null,
@@ -183,6 +184,7 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
      * so the pages after it still start where the ones before them ended. The total counts both.
      *
      * @param  list<int>  $hitIds  best first (hitCandidates), fixed for as long as the feed is looked through
+     * @return LengthAwarePaginator<int, Post>
      */
     public function paginateWithHits(string $sort, FeedLanguageOrder $languages, array $hitIds, int $every, ?int $perPage = null, FeedContentMode $contentMode = FeedContentMode::All, ?int $ownPostsOf = null): LengthAwarePaginator
     {
@@ -231,6 +233,43 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
         }
 
         return new LengthAwarePaginator(new Collection($items), $total, $perPage, $page, ['path' => Paginator::resolveCurrentPath(), 'pageName' => 'page']);
+    }
+
+    /**
+     * The next posts of a feed looked through without pages (docs/architecture/performance.md, "The endless feed"):
+     * the first of it that were not shown yet, so nothing a page of twelve is counted by — a post published or
+     * deleted meanwhile, a score that moved — shows one twice or leaves one out. A post published after the feed was
+     * opened belongs above its beginning, and waits for the feed to be opened again.
+     *
+     * The hits still to come keep their places, every so many posts from the feed's first; those left when the feed
+     * runs out end it.
+     *
+     * @param  Builder<Post>  $feed  as query() builds it
+     * @param  list<int>  $shown  the posts shown so far
+     * @param  list<int>  $hits  the hits still to come, best first
+     * @return array{posts: Collection<int, Post>, more: bool}
+     */
+    public function following(Builder $feed, array $shown, CarbonImmutable $openedAt, array $hits = [], int $every = 0, ?int $perPage = null): array
+    {
+        $perPage = $this->normalizePerPage($perPage);
+        $upTo = $openedAt->utc()->format('Y-m-d H:i:s');
+
+        // One more than is shown, to know whether the feed goes on.
+        $posts = (clone $feed)->where('posts.published_at', '<=', $upTo)->whereNotIn('posts.id', [...$shown, ...$hits])->limit($perPage + 1)->get()->all();
+        // A batch has room for one or two: those still in the feed are told by their ids, and only the ones placed read.
+        $waiting = $hits === [] ? [] : array_values(array_intersect($hits, (clone $feed)->toBase()->reorder()->whereIn('posts.id', $hits)->pluck('posts.id')->map(intval(...))->all()));
+        $next = [];
+
+        while (count($next) < $perPage && ($posts !== [] || $waiting !== [])) {
+            $forAHit = $waiting !== [] && ($posts === [] || ($every > 0 && (count($shown) + count($next) + 1) % $every === 0));
+            $next[] = $forAHit ? array_shift($waiting) : array_shift($posts);
+        }
+
+        $placed = array_filter($next, is_int(...));
+        $strong = $placed === [] ? new Collection : (clone $feed)->whereIn('posts.id', $placed)->get()->keyBy('id');
+        $cards = array_filter(array_map(fn (Post|int $post): ?Post => $post instanceof Post ? $post : $strong->get($post), $next));
+
+        return ['posts' => (new Post)->newCollection(array_values($cards)), 'more' => $posts !== [] || $waiting !== []];
     }
 
     /**
@@ -347,6 +386,12 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
             ->all();
 
         return array_map(intval(...), [...$chosen, ...$regional]);
+    }
+
+    /** How many posts a page of the feed holds, and an endless feed takes at a time. */
+    public function perPage(): int
+    {
+        return $this->normalizePerPage(null);
     }
 
     private function normalizePerPage(?int $perPage): int
