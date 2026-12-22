@@ -23,6 +23,8 @@ enum ModerationActionType: string
     case RestoreComment = 'restore_comment';
     case FinalizePostRemoval = 'finalize_post_removal';
     case FinalizeCommentRemoval = 'finalize_comment_removal';
+    // A post erased for good, with its files and every copy of them.
+    case ErasePost = 'erase_post';
     // A moderator's SFW or NSFW for a picture, over the classifiers'.
     case RateContent = 'rate_content';
 }

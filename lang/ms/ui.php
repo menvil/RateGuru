@@ -347,6 +347,7 @@ return [
         'success_published' => 'Siaran anda telah diterbitkan.',
         'error_generic' => 'Berlaku ralat semasa mencipta siaran anda.',
         'error_invalid_image' => 'Imej ini tidak dapat diproses. Sila cuba fail lain.',
+        'error_erased' => 'Fail ini telah dialih keluar daripada laman oleh pentadbir dan tidak boleh disiarkan semula.',
         'media_drop_hint_video' => 'Video atau GIF: sehingga :seconds saat dan :megabytes MB',
         'selected_video_label' => 'Video dipilih',
         'success_video_processing' => 'Video anda sedang diproses. Kami akan memaklumkan anda apabila siaran anda sedia.',

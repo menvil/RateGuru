@@ -3,8 +3,9 @@
      * The moderation confirmations (OVL-01), at the friction each asks for:
      * Reject is light — the reason is optional; Hide is firm — the reason is
      * required, for one post or for every published one selected; Finalize
-     * removal is irreversible — the red callout, what it does, a required
-     * internal reason and an acknowledgement. The reason chips are the
+     * removal and Erase everywhere are irreversible — the red callout, what
+     * they do, a required internal reason and an acknowledgement — and Erase
+     * lists all that goes with the post. The reason chips are the
      * reasons visitors report with. Each says where it is recorded.
      */
     use App\Filament\Resources\Posts\Pages\ListPosts;
@@ -17,9 +18,11 @@
     [$tone, $icon, $title, $confirm] = match ($action) {
         'reject' => ['default', 'circle-x', 'Reject this post?', 'Reject post'],
         'hide' => ['warning', 'eye-off', $one ? 'Hide this post?' : 'Hide '.count($posts).' posts?', $one ? 'Hide post' : 'Hide '.count($posts).' posts'],
+        'erase' => ['danger', 'trash-2', 'Erase everywhere?', 'Erase for good'],
         default => ['danger', 'triangle-alert', 'Finalize removal?', 'Finalize removal'],
     };
     $required = $action !== 'reject';
+    $irreversible = in_array($action, ['finalize', 'erase'], true);
     // The confirm button waits for what the server will ask for anyway, as it is typed.
     $waiting = match ($action) {
         'reject' => 'false',
@@ -40,6 +43,8 @@
         <p>It won’t be published. The reason, if you give one, is kept with the decision.</p>
     @elseif ($action === 'hide')
         <p>{{ $one ? 'The post is' : 'The posts are' }} removed from feeds, search and {{ $one ? 'its page' : 'their pages' }}. Restore stays available until the removal is finalized.</p>
+    @elseif ($action === 'erase')
+        <p>For a complaint, someone’s private photo, or what the law forbids to keep. The post and its files are deleted now, not in 30 days.</p>
     @else
         <p>Finalizing is the last moderation step for this post. It is meant for content that must never come back.</p>
     @endif
@@ -70,13 +75,21 @@
             </div>
         @endif
 
+        @if ($action === 'erase')
+            @include('filament.pages.posts.erases', ['erases' => $confirmation['erases']])
+        @endif
+
         @include('filament.pages.moderation.reason', [
-            'label' => $action === 'finalize' ? 'Internal reason' : 'Moderation reason',
+            'label' => $irreversible ? 'Internal reason' : 'Moderation reason',
             'required' => $required,
             'limit' => ListPosts::REASON_LIMIT,
-            'presets' => $action === 'finalize' ? [] : $reasons,
-            'hint' => $action === 'finalize' ? 'Visible to administrators only. Not shared with the author.' : 'Stored in the moderation log.',
-            'acknowledge' => $action === 'finalize' ? 'I understand this post can no longer be restored.' : null,
+            'presets' => $irreversible ? [] : $reasons,
+            'hint' => $irreversible ? 'Visible to administrators only. Not shared with the author.' : 'Stored in the moderation log.',
+            'acknowledge' => match ($action) {
+                'finalize' => 'I understand this post can no longer be restored.',
+                'erase' => 'I understand that nobody can bring any of this back.',
+                default => null,
+            },
         ])
     </x-slot:details>
 
@@ -85,7 +98,7 @@
     <x-slot:actions>
         <x-admin.ui.button x-on:click="dismiss()" :autofocus="! $required">Cancel</x-admin.ui.button>
         <x-admin.ui.button
-            :variant="$action === 'finalize' ? 'danger' : 'primary'"
+            :variant="$irreversible ? 'danger' : 'primary'"
             wire:click="confirm"
             wire:loading.attr="disabled"
             x-bind:disabled="{{ $waiting }}"

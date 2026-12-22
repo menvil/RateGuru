@@ -5,13 +5,11 @@ namespace App\Console\Commands;
 use App\Enums\MediaStatus;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
+use App\Services\Media\MediaFingerprints;
 use App\Services\Media\MediaLifecycleService;
-use App\Services\Media\MediaLocation;
-use App\Services\Media\MediaStorage;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -57,7 +55,7 @@ final class MediaRecordChecksumsCommand extends Command
         return $environment === 'staging' ? '06:20' : '06:40';
     }
 
-    public function handle(MediaStorage $storage): int
+    public function handle(MediaFingerprints $fingerprints): int
     {
         // One instance serves every call of a process.
         [$this->recorded, $this->missing, $this->failed, $this->failedInARow, $this->firstFailure] = [0, 0, 0, 0, null];
@@ -70,8 +68,8 @@ final class MediaRecordChecksumsCommand extends Command
         $until = microtime(true) + max(0, (int) $this->option('seconds'));
 
         // A video still being made has its original's fingerprint already, and is about to be another file.
-        $finished = $this->record($storage, MediaAsset::withTrashed()->where('status', MediaStatus::Ready)->select('id as asset_id'), $until)
-            && $this->record($storage, MediaVariant::query()->select('media_asset_id as asset_id'), $until);
+        $finished = $this->record($fingerprints, MediaAsset::withTrashed()->where('status', MediaStatus::Ready)->select('id as asset_id'), $until)
+            && $this->record($fingerprints, MediaVariant::query()->select('media_asset_id as asset_id'), $until);
 
         if ($this->firstFailure !== null) {
             // Once a run, with its count below: a disk that is gone would report every file on it.
@@ -91,9 +89,9 @@ final class MediaRecordChecksumsCommand extends Command
      * @param  Builder<MediaAsset>|Builder<MediaVariant>  $files
      * @return bool whether it got to the last of them
      */
-    private function record(MediaStorage $storage, Builder $files, float $until): bool
+    private function record(MediaFingerprints $fingerprints, Builder $files, float $until): bool
     {
-        return $files->whereNull('checksum_sha256')->addSelect(['id', 'disk', 'path'])->chunkById(self::PAGE, function (Collection $page) use ($storage, $until): bool {
+        return $files->whereNull('checksum_sha256')->addSelect(['id', 'disk', 'path', 'checksum_sha256'])->chunkById(self::PAGE, function (Collection $page) use ($fingerprints, $until): bool {
             foreach ($page as $file) {
                 if (microtime(true) >= $until) {
                     return false;
@@ -102,7 +100,13 @@ final class MediaRecordChecksumsCommand extends Command
                 try {
                     // Under the lock its files are written, moved and deleted under, so that the file read is the one
                     // the row is left with. One held now is read by the next run.
-                    MediaLifecycleService::assetFilesLock((int) $file->getAttribute('asset_id'))->get(fn () => $this->recordOne($storage, $file));
+                    $lock = MediaLifecycleService::assetFilesLock((int) $file->getAttribute('asset_id'));
+
+                    match ($lock->get(fn (): ?bool => $fingerprints->record($file))) {
+                        true => $this->recorded++,
+                        false => null,
+                        null => $this->missing++,
+                    };
                     $this->failedInARow = 0;
                 } catch (Throwable $exception) {
                     // Tried again by the next run: one unreadable file keeps no other from its fingerprint.
@@ -117,39 +121,5 @@ final class MediaRecordChecksumsCommand extends Command
 
             return true;
         });
-    }
-
-    private function recordOne(MediaStorage $storage, MediaAsset|MediaVariant $file): void
-    {
-        $location = new MediaLocation($file->disk, $file->path);
-
-        if (! $storage->exists($location)) {
-            $this->missing++;
-
-            return;
-        }
-
-        $stream = $storage->readStream($location);
-
-        try {
-            $hash = hash_init('sha256');
-            $read = hash_update_stream($hash, $stream);
-            $checksum = hash_final($hash);
-        } finally {
-            fclose($stream);
-        }
-
-        // A read that breaks off ends the stream like its end does: the fingerprint of a part would stand for good.
-        if ($read !== ($size = $storage->size($location))) {
-            throw new RuntimeException("Read {$read} of {$size} bytes of [{$location->disk}:{$location->path}].");
-        }
-
-        // Only while the row still names the file that was read and has no fingerprint: one stored over it meanwhile
-        // brought its own. Straight to the table, so a fingerprint is no change to the asset itself.
-        $this->recorded += $file->newQueryWithoutScopes()->toBase()
-            ->where('id', $file->id)
-            ->where('path', $file->path)
-            ->whereNull('checksum_sha256')
-            ->update(['checksum_sha256' => $checksum]);
     }
 }

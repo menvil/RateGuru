@@ -347,6 +347,7 @@ return [
         'success_published' => 'Sinu postitus on avaldatud.',
         'error_generic' => 'Postituse loomisel tekkis viga.',
         'error_invalid_image' => 'Seda pilti ei õnnestunud töödelda. Proovi mõnda teist faili.',
+        'error_erased' => 'Administraatorid eemaldasid selle faili saidilt ja seda ei saa uuesti postitada.',
         'media_drop_hint_video' => 'Video või GIF: kuni :seconds sekundit ja :megabytes MB',
         'selected_video_label' => 'Valitud video',
         'success_video_processing' => 'Sinu videot töödeldakse. Anname teada, kui postitus on valmis.',

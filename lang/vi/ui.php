@@ -347,6 +347,7 @@ return [
         'success_published' => 'Bài đăng của bạn đã được đăng.',
         'error_generic' => 'Đã xảy ra lỗi khi tạo bài đăng của bạn.',
         'error_invalid_image' => 'Không thể xử lý hình ảnh này. Vui lòng thử tệp khác.',
+        'error_erased' => 'Quản trị viên đã gỡ tệp này khỏi trang và không thể đăng lại.',
         'media_drop_hint_video' => 'Video hoặc GIF: tối đa :seconds giây và :megabytes MB',
         'selected_video_label' => 'Video đã chọn',
         'success_video_processing' => 'Video của bạn đang được xử lý. Chúng tôi sẽ báo khi bài đăng sẵn sàng.',

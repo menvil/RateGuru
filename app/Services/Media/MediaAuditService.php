@@ -66,7 +66,10 @@ final class MediaAuditService
                     $isReferenced = $referencedIds->has($asset->id);
 
                     if ($asset->trashed()) {
-                        if ($isReferenced) {
+                        // An erased picture's row stays for the game or plan that still names it: meant, not found.
+                        if ($isReferenced && MediaEraser::isErased($asset)) {
+                            $softDeletedWithinGrace++;
+                        } elseif ($isReferenced) {
                             // Released while something still shows it —
                             // never purged, whatever its grace, and not the
                             // normal state the within-grace count describes.

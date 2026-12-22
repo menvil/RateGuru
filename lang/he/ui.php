@@ -354,6 +354,7 @@ return [
         'success_published' => 'הפוסט שלך פורסם.',
         'error_generic' => 'משהו השתבש ביצירת הפוסט.',
         'error_invalid_image' => 'לא הצלחנו לעבד את התמונה הזו. נסו קובץ אחר.',
+        'error_erased' => 'הקובץ הזה הוסר מהאתר על ידי המנהלים ואי אפשר לפרסם אותו שוב.',
         'media_drop_hint_video' => 'וידאו או GIF: עד :seconds שניות ו־:megabytes MB',
         'selected_video_label' => 'הווידאו שנבחר',
         'success_video_processing' => 'הווידאו שלך בעיבוד. נודיע לך כשהפוסט יהיה מוכן.',

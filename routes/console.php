@@ -35,6 +35,9 @@ Schedule::command('studio:dispatch-due')->everyMinute()->withoutOverlapping(5);
 // operation and is never scheduled.
 Schedule::command('media:purge')->daily()->withoutOverlapping();
 
+// The files of erased pictures and videos that would not go when they were erased.
+Schedule::command('media:finish-erasures')->hourlyAt(15)->withoutOverlapping(30);
+
 // What video processing leaves behind: originals past their retention, the
 // files of failed uploads, and uploads whose job was lost.
 Schedule::command('media:sweep-videos')->hourly()->withoutOverlapping();
