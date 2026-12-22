@@ -132,10 +132,12 @@ use Throwable;
  * tree saves it. A title changed afterwards offers Write the thread again,
  * never writing it by itself.
  *
- * Comments for a published post (a boost) have no post of their own: the
- * editor shows them the Votes step — the post votes editor, on the post they
- * comment on — then Discussion and Publication, that post over every step,
- * and their date as the start.
+ * Comments for a published post (a boost) have no post of their own to
+ * write: their Post step shows the post they comment on as it is now, on its
+ * Post tab, read only, and the post votes editor on that post on its Votes
+ * tab — the same two tabs, Back and Continue as a publication's Post step —
+ * then Discussion and Publication, that post's card over every step, and
+ * their date as the start.
  *
  * Dates are shown and typed in the administrator's time zone
  * (AdminTimeZone) — the browser says it once the page is drawn — and stored
@@ -151,12 +153,12 @@ trait EditsStudioPlan
     ];
 
     /**
-     * A boost's steps, in order: it has no post of its own to write, so the
-     * post's votes and the answers to its questions are a step of their own,
-     * before its comments.
+     * A boost's steps, in order: it has no post of its own to write, so its
+     * Post step holds the post it targets, as it is now, and the votes and
+     * answers it prepares there, before its comments.
      */
     public const BOOST_STEPS = [
-        'votes' => ['Votes', 'The post’s votes & answers'],
+        'post' => ['Post', 'The post as it is & its votes'],
         'discussion' => ['Discussion', 'Comments & their votes'],
         'publication' => ['Publication', 'Start & timeline'],
     ];
@@ -209,9 +211,10 @@ trait EditsStudioPlan
     public string $step = 'post';
 
     /**
-     * The Post step's tab on screen: its media and texts, or its votes
-     * (StudioPlanPostVotesEditor). Changed only through showPostTab() and the
-     * steps' Back and Continue, never set from the browser.
+     * The Post step's tab on screen: its media and texts — a boost's post as
+     * it is now — or its votes (StudioPlanPostVotesEditor). Changed only
+     * through showPostTab() and the steps' Back and Continue, never set from
+     * the browser.
      */
     #[Locked]
     public string $postTab = 'texts';
@@ -416,8 +419,7 @@ trait EditsStudioPlan
     {
         [$step, $tab] = match ($this->boost && in_array($part, ['image', 'texts'], true) ? null : $part) {
             'image', 'texts' => ['post', 'texts'],
-            // A boost's post votes are a step of their own.
-            'votes' => $this->boost ? ['votes', null] : ['post', 'votes'],
+            'votes' => ['post', 'votes'],
             'discussion' => ['discussion', null],
             'publication' => ['publication', null],
             default => [null, null],
@@ -463,7 +465,7 @@ trait EditsStudioPlan
         };
     }
 
-    /** Back: from the Post step's votes to its texts, and from the Discussion step to the post's votes — a boost's Votes step. */
+    /** Back: from the Post step's votes to its first tab, and from the Discussion step to the post's votes — a boost's as a publication's. */
     public function previousStep(): void
     {
         if ($this->step === 'post' && $this->postTab === 'votes') {
@@ -472,7 +474,7 @@ trait EditsStudioPlan
             return;
         }
 
-        if ($this->step === 'discussion' && ! $this->boost) {
+        if ($this->step === 'discussion') {
             $this->postTab = 'votes';
         }
 
@@ -481,9 +483,9 @@ trait EditsStudioPlan
 
     /**
      * The editor's steps for this plan: every one for a publication; for a
-     * boost, which has no post of its own to write, Votes — the votes on the
-     * post it targets and the answers to its questions — then Discussion and
-     * Publication.
+     * boost, which has no post of its own to write, Post — the post it
+     * targets as it is now, and the votes on it and the answers to its
+     * questions — then Discussion and Publication.
      *
      * @return array<string, array{0: string, 1: string}>
      */
@@ -2035,7 +2037,7 @@ trait EditsStudioPlan
             'steps' => collect($this->steps())->map(fn (array $step, string $key): array => ['key' => $key, 'label' => $step[0], 'caption' => $step[1]])->values()->all(),
             'stepNumber' => array_search($this->step, array_keys($this->steps()), true) + 1,
             'stepCount' => count($this->steps()),
-            'stepLabel' => ($this->step === 'post' ? 'Post · '.($this->postTab === 'votes' ? 'Votes' : 'Media & texts') : $this->steps()[$this->step][0] ?? ''),
+            'stepLabel' => ($this->step === 'post' ? 'Post · '.($this->postTab === 'votes' ? 'Votes' : ($this->boost ? 'Post' : 'Media & texts')) : $this->steps()[$this->step][0] ?? ''),
             'shownPhoto' => $photo,
             // The card is about the plan the photo is kept on, and drawn afresh for each photo.
             'analysisPlanId' => $this->planId,
@@ -2210,7 +2212,7 @@ trait EditsStudioPlan
 
         $preflight = app(StudioPlanApprovalPreflight::class);
         $problems = $plan->isDraft() ? $preflight->problems($plan) : [];
-        // A boost's post votes are a step of their own, its comments' votes on its Discussion step: read only when a vote has a problem.
+        // A boost's post votes are on its Post step's Votes tab, its comments' on its Discussion step: read only when a vote has a problem.
         $votesPart = $plan->isBoost() && array_filter($problems, fn (StudioPlanApprovalProblem $problem): bool => $problem->field() === 'votes') !== []
             ? $this->boostVotesPart($plan)
             : ['part' => 'votes', 'where' => 'Post · Votes'];
@@ -2237,9 +2239,9 @@ trait EditsStudioPlan
 
     /**
      * Where a boost's vote problems are fixed: on its Discussion step when
-     * every vote they mark is on a comment, else on its Votes step — the
-     * votes on the post and the answers to its questions, and a problem
-     * marked on no vote, too many votes in all.
+     * every vote they mark is on a comment, else on its Post step's Votes
+     * tab — the votes on the post and the answers to its questions, and a
+     * problem marked on no vote, too many votes in all.
      *
      * @return array{part: string, where: string}
      */
@@ -2248,7 +2250,7 @@ trait EditsStudioPlan
         $marked = array_keys(app(StudioVoteValidationRules::class)->readinessByVote($plan));
         $onComments = $marked !== [] && ! StudioPlanVote::query()->whereKey($marked)->where('type', '!=', StudioActionType::VoteComment)->exists();
 
-        return $onComments ? ['part' => 'discussion', 'where' => 'Discussion'] : ['part' => 'votes', 'where' => 'Votes'];
+        return $onComments ? ['part' => 'discussion', 'where' => 'Discussion'] : ['part' => 'votes', 'where' => 'Post · Votes'];
     }
 
     /** The step that holds a field, by its key in the error bag — a boost's language is over every step it has. */

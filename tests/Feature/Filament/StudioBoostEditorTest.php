@@ -78,7 +78,7 @@ it('offers it on no other post, and to nobody who may not manage plans', functio
     expect(StudioPlan::query()->exists())->toBeFalse();
 });
 
-it('opens a boost on its Discussion step, after its Votes and before its Publication, under the post it is for', function () {
+it('opens a boost on its Discussion step, after its Post and before its Publication, under the post it is for', function () {
     $boost = studioBoostOf($this->post);
 
     $page = Livewire::test(EditStudioPlan::class, ['record' => $boost->id])
@@ -88,15 +88,17 @@ it('opens a boost on its Discussion step, after its Votes and before its Publica
         ->assertSee('A member’s post')
         ->assertSee('Language of the comments');
 
-    expect(array_column($page->viewData('steps'), 'key'))->toBe(['votes', 'discussion', 'publication']);
+    expect(array_column($page->viewData('steps'), 'key'))->toBe(['post', 'discussion', 'publication']);
 
-    $page->call('goToStep', 'post')->assertSet('step', 'discussion')
+    $page->call('goToStep', 'votes')->assertSet('step', 'discussion')
         ->call('nextStep')->assertSet('step', 'publication')
         ->assertSee('Start when approved')
         ->assertSee('Final comments card')
         ->call('previousStep')->assertSet('step', 'discussion')
-        ->call('previousStep')->assertSet('step', 'votes')
-        ->call('previousStep')->assertSet('step', 'votes')
+        ->call('previousStep')->assertSet('step', 'post')->assertSet('postTab', 'votes')
+        ->call('previousStep')->assertSet('step', 'post')->assertSet('postTab', 'texts')
+        ->call('previousStep')->assertSet('step', 'post')->assertSet('postTab', 'texts')
+        ->call('nextStep')->assertSet('postTab', 'votes')
         ->call('nextStep')->assertSet('step', 'discussion');
 });
 

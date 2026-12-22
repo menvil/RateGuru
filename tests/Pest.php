@@ -224,6 +224,7 @@ use Firebase\JWT\JWT;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Events\QueryExecuted;
@@ -16166,7 +16167,9 @@ function saveStudioVotes(User $admin, StudioPlan $plan, array $votes): SavedStud
 }
 
 /**
- * An active rating question with active options of its own, two unless said.
+ * An active rating question with active options of its own, two unless said,
+ * listed in the order they are shown: the factory's random sort order would
+ * put them any way round on a page that lists them.
  *
  * @return array{0: RatingGroup, 1: list<RatingOption>}
  */
@@ -16174,7 +16177,7 @@ function votableRatingQuestion(int $options = 2): array
 {
     $group = RatingGroup::factory()->create();
 
-    return [$group, RatingOption::factory()->count($options)->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
+    return [$group, RatingOption::factory()->count($options)->sequence(fn (Sequence $sequence): array => ['sort_order' => $sequence->index])->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
 }
 
 /**

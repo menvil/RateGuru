@@ -800,10 +800,11 @@ Continue goes from the texts to the votes and on to Discussion; Back goes the
 other way, and Discussion's Back comes back to the votes. The footer says where
 the editor is (`Step 1 of 3 · Post · Votes`).
 
-A boost has the same editor as a step of its own, **Votes**, before its
-Discussion (`EditsStudioPlan::BOOST_STEPS`; "Comments for a published post"):
-its Back goes nowhere, and leaving it with a change not saved asks first, as
-leaving the Votes tab does.
+A boost has a Post step too (`EditsStudioPlan::BOOST_STEPS`; "Comments for a
+published post"), with the same two tabs: **Post**, the post it targets as it
+is now, read only, in place of Media & texts, and **Votes**, the same editor on
+that post. Back, Continue and leaving the Votes tab with a change not saved go
+as they do on a publication's (`Step 1 of 3 · Post · Post`, then `· Votes`).
 
 The Votes tab is `StudioPlanPostVotesEditor`, drawn once with the page and
 hidden on the other steps and tab, like the Discussion step, so its settings
@@ -2016,21 +2017,28 @@ logs `studio_plan.created` with `kind` and `target_post_id`.
 
 ### The editor
 
-A boost shows the Votes, Discussion and Publication steps
-(`EditsStudioPlan::steps()`, `BOOST_STEPS`), opening on Discussion, under a
-card of its post: its picture, title, author, when it was published, whether
-a member or Content Studio published it (`StudioPlan::targetsMemberPost()`:
-its media is no running or completed publication's photo), how many comments
-it shows, its votes (▲ up, ▼ down: the post's own counters) and, for each
-active rating question, how many answered each of its own options — as the
-post's page reads them (`RatingVoteDistribution`: the stored totals,
-`post_rating_totals`, an answer given in a regional scale read into the
-question's own options, never the scale of wherever the administrator is) — how far the analysis of its media has got — with
-Run analysis again — and the language of the comments, saved with the draft.
-The Publication step calls its date the start, and the final card is the
-comments' own, with the post votes and answers prepared.
+A boost shows the Post, Discussion and Publication steps
+(`EditsStudioPlan::steps()`, `BOOST_STEPS`), opening on Discussion — what
+Generate comments opened it for — under a slim card of its post: its
+picture, title, author, when it was published, whether a member or Content
+Studio published it (`StudioPlan::targetsMemberPost()`: its media is no
+running or completed publication's photo), how many comments it shows, how
+far the analysis of its media has got — with Run analysis again — and the
+language of the comments, saved with the draft. Discussion's Back goes to the
+Post step's Votes tab, as a publication's does. The Publication step calls its
+date the start, and the final card is the comments' own, with the post votes
+and answers prepared.
 
-The Votes step is the Post votes editor ("The Post votes editor") on the post
+The Post step's **Post** tab shows the post as it is now, read only
+(`filament.pages.studio-plan.target-post`): its photo or video, title, author,
+when it was published, its votes (▲ up, ▼ down: the post's own counters) and,
+for each active rating question, how many answered each of its own options —
+as the post's page reads them (`RatingVoteDistribution`: the stored totals,
+`post_rating_totals`, an answer given in a regional scale read into the
+question's own options, never the scale of wherever the administrator is).
+Those figures are on that tab alone, never on the card over it as well.
+
+Its **Votes** tab is the Post votes editor ("The Post votes editor") on the post
 the boost targets: up and down votes and answers to every active rating
 question, by Personas drawn in the language's tiers or chosen by hand, each
 voting once, timed from the start as the comments are (the first vote after,
@@ -2166,7 +2174,7 @@ only; a vote on a comment already there on one the post still shows
 (`vote_comment_missing`), never its writer's (`vote_own_content`), and — once
 the start is a date — no earlier than it (`vote_timing_invalid`). A vote problem is sent
 to the Discussion step when every vote it marks is on a comment, else to the
-Votes step. Two warnings never refuse it
+Post step's Votes tab (`Post · Votes`). Two warnings never refuse it
 (`StudioPlanApprovalPreflight::warnings()`, `StudioPlanApprovalWarning`): another
 plan still writes on the post (`post_has_open_plan`), and a Persona of it
 already commented there, or is still to in another plan

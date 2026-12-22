@@ -60,10 +60,10 @@ use Livewire\Component;
  * votes are no votes on the site.
  *
  * A boost (docs/architecture/studio-plans.md, "Comments for a published
- * post") has it as a step of its own, Votes, before its Discussion: the votes
- * are on the post it targets and its rating questions, timed from the plan's
- * start as its comments are — never before the post was published, which the
- * start never is. That post's author never votes on it, and neither does a
+ * post") has it on its Post step's Votes tab too, beside the post as it is
+ * now and before its Discussion: the votes are on the post it targets and
+ * its rating questions, timed from the plan's start as its comments are —
+ * never before the post was published, which the start never is. That post's author never votes on it, and neither does a
  * Persona already at it on the site — a vote on it or an answer to one of its
  * questions (StudioBoostCastVotes): it is left out of the draw and of the
  * Personas to choose, marked as having voted.

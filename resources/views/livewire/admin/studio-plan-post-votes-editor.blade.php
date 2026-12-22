@@ -7,10 +7,10 @@
     the card, the strip says what is saved, or what keeps a change from being
     saved. Every text is drawn escaped.
 
-    A boost has it as its Votes step: the votes are on the post it targets,
-    counted from the plan's start, and a Persona already at that post on the
-    site — a vote on it or an answer to one of its questions — is marked and
-    can't be chosen.
+    A boost has it on its Post step's Votes tab too: the votes are on the
+    post it targets, counted from the plan's start, and a Persona already at
+    that post on the site — a vote on it or an answer to one of its
+    questions — is marked and can't be chosen.
 
     The root follows the page — but a boost's, whose author is its target
     post's: the author picked there, saved or not

@@ -8,6 +8,7 @@ use App\Actions\Studio\RequestStudioImageAnalysisAction;
 use App\Actions\Studio\UpdateStudioPlanAction;
 use App\Data\Studio\StudioPlanData;
 use App\Enums\CommentStatus;
+use App\Enums\PostImageContext;
 use App\Enums\StudioImageAnalysisStatus;
 use App\Enums\StudioPlanApprovalRejection;
 use App\Exceptions\Studio\CannotApproveStudioPlanException;
@@ -535,16 +536,17 @@ final class EditStudioPlan extends Page
     }
 
     /**
-     * The post a boost writes comments for, as the editor shows it over its
-     * steps: what it is, whose, when it was published, how many comments it
-     * shows, its up and down votes and the answers to its rating questions,
-     * and how far the analysis of its media has got.
+     * The post a boost writes comments for: what it is, whose, when it was
+     * published, how many comments it shows and how far the analysis of its
+     * media has got, for its card over every step; and its media, its up and
+     * down votes and the answers to its rating questions, for the Post
+     * step's Post tab, which shows it as it is now.
      *
      * @return array<string, mixed>
      */
     private function targetViewData(StudioPlan $plan): array
     {
-        $post = $plan->target_post_id !== null ? Post::withTrashed()->with(['user', 'imageAsset'])->find($plan->target_post_id) : null;
+        $post = $plan->target_post_id !== null ? Post::withTrashed()->with(['user', 'imageAsset.variants'])->find($plan->target_post_id) : null;
 
         if ($post === null) {
             return ['gone' => true];
@@ -554,6 +556,8 @@ final class EditStudioPlan extends Page
         $media = $plan->analysedImageAssetId();
         $now = CarbonImmutable::now();
         $published = $post->published_at ?? $post->created_at;
+        $presenter = app(PostImagePresenter::class)->forModeration();
+        $video = $presenter->assetVideo($post->imageAsset, PostImageContext::Standalone);
 
         return [
             'gone' => false,
@@ -561,7 +565,10 @@ final class EditStudioPlan extends Page
             'title' => (string) $post->title,
             'url' => $post->canReceiveComments() ? route('posts.show', $post) : null,
             'available' => $post->canReceiveComments(),
-            'thumbnail' => app(PostImagePresenter::class)->forModeration()->thumbnailUrl($post),
+            'thumbnail' => $presenter->thumbnailUrl($post),
+            // The Post tab's media, at the size an editor shows it: a photo, or a video with its poster.
+            'preview' => $presenter->assetPreviewUrl($post->imageAsset),
+            'video' => $video !== null ? ['src' => $video->src, 'poster' => $video->poster] : null,
             'author' => $post->user !== null ? StudioPlanFormat::author($post->user) : null,
             'member' => $plan->targetsMemberPost(),
             'published' => $published !== null ? CarbonImmutable::instance($published)->setTimezone($this->zone())->format('d M Y, H:i') : null,
