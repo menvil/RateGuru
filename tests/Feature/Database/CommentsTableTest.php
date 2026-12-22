@@ -58,3 +58,21 @@ it('makes a comment the old default left unreadable a visible one', function () 
     expect((string) $default)->toContain('published')
         ->and(Comment::query()->findOrFail($id)->status)->toBe(CommentStatus::Visible);
 });
+
+it('reads a thread\'s visible replies in order from one index, and drops it on the way down', function () {
+    $migration = require database_path('migrations/2026_12_22_120000_add_reply_order_index_to_comments_table.php');
+    $columns = fn (): array => collect(Schema::getIndexes('comments'))->pluck('columns')->all();
+    $ledByParent = fn (): bool => collect($columns())->contains(fn (array $index): bool => $index[0] === 'parent_id');
+
+    expect(Schema::hasIndex('comments', 'comments_parent_status_created_index'))->toBeTrue()
+        ->and($columns())->toContain(['parent_id', 'status', 'created_at', 'id']);
+
+    $migration->down();
+    // The foreign key on the parent keeps an index of its own on every engine.
+    expect(Schema::hasIndex('comments', 'comments_parent_status_created_index'))->toBeFalse()
+        ->and($ledByParent())->toBeTrue();
+
+    $migration->up();
+    expect(Schema::hasIndex('comments', 'comments_parent_status_created_index'))->toBeTrue()
+        ->and($ledByParent())->toBeTrue();
+});
