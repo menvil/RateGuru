@@ -24,8 +24,9 @@ use Livewire\Livewire;
  * one has: posts with pictures, comments and votes, two rating questions —
  * one with a regional scale — and a member with a level, a medal and
  * notifications (docs/architecture/performance.md, "Each thing a page reads,
- * once"). A number that goes up is a query a change added to every view of
- * the page: worth a look before it is written here.
+ * once"). The numbers are exact: one that changes is a query a change added
+ * to every view of the page, or took off it — worth a look before it is
+ * written here.
  */
 
 /** @return array{User, Post} the member who views, and a post with comments */
@@ -65,7 +66,7 @@ function seedRealisticSite(bool $engagement): array
     return [$member, $posts->first()];
 }
 
-it('runs no more queries than it did when it was last measured', function (string $page, string $who, bool $engagement, int $queries) {
+it('runs exactly the queries it ran when it was last measured', function (string $page, string $who, bool $engagement, int $queries) {
     [$member, $post] = seedRealisticSite($engagement);
 
     $url = ['home' => route('feed'), 'profile' => route('profile.show', 'author'), 'post' => route('posts.show', $post)][$page];
@@ -111,7 +112,7 @@ function seedPostWithQuestions(int $questions): array
     return [$member, $post];
 }
 
-it('asks no more of the database for a post with three questions than with one', function (string $where, string $who, int $queries) {
+it('runs exactly as many queries for a post with three questions as with one', function (string $where, string $who, int $queries) {
     $counts = [];
 
     foreach ([1, 2, 3] as $questions) {

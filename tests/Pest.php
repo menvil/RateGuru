@@ -18029,6 +18029,17 @@ final class SelectiveDeleteFailureStorage implements MediaStorage
 }
 
 /**
+ * How many of these queries read the table — as a select's own table or a subquery's — whatever quotes the engine
+ * puts around its name: PostgreSQL's and SQLite's double quotes, MariaDB's backticks.
+ *
+ * @param  list<string>  $sql
+ */
+function readsOf(array $sql, string $table): int
+{
+    return count(array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*\bfrom\s*[`"]?'.preg_quote($table, '/').'[`"]?(?:[\s,)]|$)/is', $query) === 1));
+}
+
+/**
  * The SQL a page's second drawing runs, in order: measured warm, as most pages are drawn — the menus' and the
  * settings' caches filled by the first, and the settings read, since a picture's address comes from them.
  *

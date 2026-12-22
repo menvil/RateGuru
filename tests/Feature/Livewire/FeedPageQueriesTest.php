@@ -35,12 +35,6 @@ function feedPageSql(?User $viewer, int $cards): array
     return warmPageSql('/', $viewer);
 }
 
-/** @param  list<string>  $sql */
-function readsOf(array $sql, string $table): int
-{
-    return count(array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*\bfrom\W+'.$table.'\b/i', $query) === 1));
-}
-
 it('reads the rating questions once a page, however many cards and copies draw them', function (string $who) {
     $viewer = match ($who) {
         'guest' => null,

@@ -62,7 +62,7 @@ it('reads the post as it is now on a later request of the page, and finds none t
     // A Livewire request of the page keeps nothing of the route's post: it reads the post again.
     $page->set('deleteError', null)->assertSee('After');
 
-    // Hidden since the route read it, it is not drawn from that read.
+    // A route copy that isn't published is not drawn from: the page reads the post, and finds none.
     $hidden = Post::factory()->published()->create();
     $routeRead = Post::query()->withTrashed()->findOrFail($hidden->id);
     $hidden->forceFill(['status' => PostStatus::Hidden])->save();
@@ -199,14 +199,21 @@ it('reads the questions\' answers only where they are drawn anew: the page\'s fi
         $request();
         DB::disableQueryLog();
 
-        return count(array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $query): bool => str_contains($query, 'from "post_rating_totals"')));
+        return readsOf(array_column(DB::getQueryLog(), 'query'), 'post_rating_totals');
     };
 
     $page = Livewire::test(PostShow::class, ['post' => $post]);
     $panel = Livewire::test(PostDrawer::class, ['asOverlay' => true]);
 
-    // Handed to the questions' components, never written into the page as an attribute of theirs.
-    test()->get(route('posts.show', $post))->assertOk()->assertDontSee(' states=', false);
+    // Handed to the questions' components for their first render, never carried in the page: not in a component's
+    // snapshot, which a later request would read them back from, nor anywhere in its markup.
+    $html = (string) test()->get(route('posts.show', $post))->assertOk()->getContent();
+    $snapshot = pageComponentSnapshot($html, 'voting.rating-voting');
+
+    expect(json_decode($snapshot, true)['data'])->not->toHaveKeys(['drawnStates', 'states'])
+        ->and($snapshot)->not->toContain('selected_option_id')
+        ->and($html)->not->toContain('drawnStates')
+        ->and($html)->not->toContain('selected_option_id');
 
     // A later request of the page, and the panel's same post selected again, leave the questions as drawn.
     expect($answerReads(fn () => $page->set('deleteError', null)))->toBe(0)
