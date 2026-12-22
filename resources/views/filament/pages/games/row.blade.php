@@ -2,7 +2,8 @@
     /*
      * One game (TBL-01): its icon and public title — a link to its editor —
      * with its internal name, mechanic and address; its newest version and
-     * where that version's traffic stands; its status (STS-01); its plays,
+     * where that version's traffic stands; its status (STS-01), and what a live
+     * one has to replace once a post it shows left the site; its plays,
      * completion and sign-ups of the last 30 days; when it was last saved;
      * and the row menu (TBL-04) into its editor's tabs. Its status is
      * changed in the editor.
@@ -31,7 +32,12 @@
     </div>
 
     <div class="rg-admin-table__cell" role="cell">
-        <x-admin.ui.badge :tone="$row['status']['tone']" :dot="$row['status']['dot']">{{ $row['status']['label'] }}</x-admin.ui.badge>
+        <div class="rg-admin-badge-note">
+            <x-admin.ui.badge :tone="$row['status']['tone']" :dot="$row['status']['dot']">{{ $row['status']['label'] }}</x-admin.ui.badge>
+            @if ($row['lost'] !== null)
+                <a href="{{ $row['lost']['url'] }}" class="rg-admin-games__status rg-admin-games__status--issue" title="{{ $row['lost']['title'] }}" data-testid="game-lost">{{ $row['lost']['text'] }}</a>
+            @endif
+        </div>
     </div>
 
     @foreach (['plays', 'completion', 'signups'] as $figure)

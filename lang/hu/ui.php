@@ -198,6 +198,7 @@ return [
         'restore' => 'Visszaállítás',
         'hide_confirm_title' => 'Elrejted ezt a bejegyzést?',
         'hide_confirm_description' => 'Ezzel a bejegyzés eltűnik a nyilvános hírfolyamokból.',
+        'hide_stops_games' => 'Ez a bejegyzés egy most is játszott játékban szerepel: :games. Amíg el van rejtve, a játék nem játszható.',
         'confirm_hide' => 'Elrejtés megerősítése',
         'reason' => 'Indok',
         'reason_placeholder' => 'Nem kötelező moderátori megjegyzés...',

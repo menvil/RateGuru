@@ -7,12 +7,15 @@ use App\Actions\Moderation\RestorePostAction;
 use App\Enums\PostStatus;
 use App\Exceptions\Moderation\CannotModeratePostException;
 use App\Models\Post;
+use App\Queries\Games\GamesLosingPostsQuery;
+use App\Support\Games\GameLosingPosts;
 use App\Support\Moderation\ModerationReason;
 use Closure;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Livewire\Attributes\Computed;
+use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 final class InlinePostModeration extends Component
@@ -29,6 +32,10 @@ final class InlinePostModeration extends Component
     public ?string $success = null;
 
     public string $variant = 'panel';
+
+    /** The live games hiding the post would stop, by title, while that is being said. */
+    #[Locked]
+    public ?string $stopsGames = null;
 
     private ?Post $cachedPost = null;
 
@@ -74,8 +81,34 @@ final class InlinePostModeration extends Component
         return $this->canModerate() && $this->post()->canBeRestoredByModeration();
     }
 
-    public function hide(HidePostAction $hidePostAction): void
+    /**
+     * Hides the post — but the first time one would stop a live game says so
+     * instead, and waits to be asked again (hideAnyway()). Looked up here
+     * rather than as the control is drawn: a moderator's feed draws it on
+     * every card.
+     */
+    public function hide(HidePostAction $hidePostAction, GamesLosingPostsQuery $games): void
     {
+        // What the last try said is no answer to this one.
+        [$this->stopsGames, $this->error, $this->success] = [null, null, null];
+
+        if ($this->canHide()) {
+            $stopped = array_filter($games->ifTheyLeft([$this->postId]), fn (GameLosingPosts $game): bool => $game->whom() !== null);
+
+            if ($stopped !== []) {
+                $this->stopsGames = implode(', ', array_map(fn (GameLosingPosts $game): string => $game->title, $stopped));
+
+                return;
+            }
+        }
+
+        $this->hideAnyway($hidePostAction);
+    }
+
+    public function hideAnyway(HidePostAction $hidePostAction): void
+    {
+        $this->stopsGames = null;
+
         $this->runModerationAction(function () use ($hidePostAction): void {
             $hidePostAction->handle(
                 moderator: auth()->user(),

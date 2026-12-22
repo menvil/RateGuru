@@ -198,6 +198,7 @@ return [
         'restore' => 'Pulihkan',
         'hide_confirm_title' => 'Sembunyikan siaran ini?',
         'hide_confirm_description' => 'Tindakan ini akan mengalih keluar siaran daripada suapan awam.',
+        'hide_stops_games' => 'Siaran ini ada dalam permainan yang sedang dimainkan: :games. Selagi disembunyikan, permainan itu tidak boleh dimainkan.',
         'confirm_hide' => 'Sahkan sembunyi',
         'reason' => 'Sebab',
         'reason_placeholder' => 'Nota penyederhanaan pilihan...',

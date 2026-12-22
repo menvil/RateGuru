@@ -198,6 +198,7 @@ return [
         'restore' => 'Restore',
         'hide_confirm_title' => 'Hide this post?',
         'hide_confirm_description' => 'This will remove the post from public feeds.',
+        'hide_stops_games' => 'This post is in a game people are playing: :games. They can’t play it while the post is hidden.',
         'confirm_hide' => 'Confirm hide',
         'reason' => 'Reason',
         'reason_placeholder' => 'Optional moderation note...',

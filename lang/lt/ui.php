@@ -200,6 +200,7 @@ return [
         'restore' => 'Atkurti',
         'hide_confirm_title' => 'Paslėpti šį įrašą?',
         'hide_confirm_description' => 'Įrašas bus pašalintas iš viešų srautų.',
+        'hide_stops_games' => 'Šis įrašas yra žaidime, kurį žmonės žaidžia: :games. Kol jis paslėptas, žaidimo žaisti nebus galima.',
         'confirm_hide' => 'Patvirtinti slėpimą',
         'reason' => 'Priežastis',
         'reason_placeholder' => 'Moderavimo pastaba (neprivaloma)...',

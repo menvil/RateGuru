@@ -198,6 +198,7 @@ return [
         'restore' => 'Herstellen',
         'hide_confirm_title' => 'Dit bericht verbergen?',
         'hide_confirm_description' => 'Hiermee wordt het bericht uit de openbare feeds verwijderd.',
+        'hide_stops_games' => 'Dit bericht zit in een spel dat nu gespeeld wordt: :games. Zolang het verborgen is, kan niemand het spelen.',
         'confirm_hide' => 'Verbergen bevestigen',
         'reason' => 'Reden',
         'reason_placeholder' => 'Optionele moderatienotitie...',

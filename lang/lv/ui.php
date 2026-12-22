@@ -201,6 +201,7 @@ return [
         'restore' => 'Atjaunot',
         'hide_confirm_title' => 'Paslēpt šo ierakstu?',
         'hide_confirm_description' => 'Ieraksts tiks noņemts no publiskajām plūsmām.',
+        'hide_stops_games' => 'Šis ieraksts ir spēlē, ko cilvēki spēlē: :games. Kamēr tas ir paslēpts, spēli nevarēs spēlēt.',
         'confirm_hide' => 'Apstiprināt paslēpšanu',
         'reason' => 'Iemesls',
         'reason_placeholder' => 'Moderēšanas piezīme (nav obligāta)...',

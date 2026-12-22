@@ -198,6 +198,7 @@ return [
         'restore' => 'Restaurer',
         'hide_confirm_title' => 'Masquer cette publication ?',
         'hide_confirm_description' => 'La publication sera retirée des fils publics.',
+        'hide_stops_games' => 'Cette publication figure dans un jeu en cours : :games. Tant qu’elle est masquée, personne ne peut y jouer.',
         'confirm_hide' => 'Confirmer le masquage',
         'reason' => 'Motif',
         'reason_placeholder' => 'Note de modération facultative…',

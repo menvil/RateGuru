@@ -201,6 +201,7 @@ return [
         'restore' => 'שחזור',
         'hide_confirm_title' => 'להסתיר את הפוסט?',
         'hide_confirm_description' => 'הפוסט יוסר מהפידים הציבוריים.',
+        'hide_stops_games' => 'הפוסט הזה מופיע במשחק שאנשים משחקים בו: :games. כל עוד הוא מוסתר, אי אפשר לשחק במשחק.',
         'confirm_hide' => 'אישור ההסתרה',
         'reason' => 'סיבה',
         'reason_placeholder' => 'הערת ניהול (לא חובה)...',

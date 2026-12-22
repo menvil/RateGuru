@@ -146,6 +146,26 @@ it('is where it was left when the visitor comes back to it, and goes on from the
     $page->assertNoJavaScriptErrors();
 });
 
+it('says nothing of what was on its way when the visitor left the page', function () {
+    endlessFeedOf(20);
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    // The feed taken off the page as its next posts are asked for, and again just before it looks where its end is.
+    $page->script(<<<'JS'
+        window.feedLeft = false;
+        const feed = document.querySelector('[data-testid="endless-feed"]');
+        const data = Alpine.$data(feed);
+        const asked = data.more();
+        data.watchAnew();
+        Alpine.destroyTree(feed);
+        feed.remove();
+        Promise.resolve(asked).finally(() => setTimeout(() => window.feedLeft = true, 200));
+    JS);
+    waitForScript($page, 'window.feedLeft === true');
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('asks again by its button after a failure, and takes whoever pressed it to the first of the posts it brought', function () {
     endlessFeedOf(16);
     $feed = "Alpine.\$data(document.querySelector('[data-testid=\"endless-feed\"]'))";
@@ -174,6 +194,23 @@ it('asks again by its button after a failure, and takes whoever pressed it to th
 
     scrollFeedTo($page, 16);
     expect($page->script(FEED_IDS_ONCE))->toBeTrue();
+});
+
+it('answers a press made while it was asking by itself', function () {
+    endlessFeedOf(16);
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    waitForScript($page, "Alpine.\$data(document.querySelector('[data-testid=\"endless-feed\"]')).loading === false && ".FEED_CARDS.' < 16');
+
+    // It asks by itself, the press comes before the answer, and the answer is a failure.
+    $page->script(<<<'JS'
+        const feed = Alpine.$data(document.querySelector('[data-testid="endless-feed"]'));
+        window.fetch = () => new Promise((answer) => window.answerFeed = () => answer(new Response('Be right back', { status: 503 })));
+        feed.more();
+        feed.more(true);
+    JS);
+    waitForScript($page, 'typeof window.answerFeed === "function" && (window.answerFeed(), true)');
+    waitForScript($page, "document.getElementById('livewire-error') !== null");
 });
 
 it('goes back to its beginning for a post just uploaded, and goes on again from there', function () {

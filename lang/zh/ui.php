@@ -198,6 +198,7 @@ return [
         'restore' => '恢复',
         'hide_confirm_title' => '要隐藏此帖子吗？',
         'hide_confirm_description' => '这会将帖子从公开信息流中移除。',
+        'hide_stops_games' => '这篇帖子用在一个正在进行的游戏里：:games。帖子隐藏期间，该游戏无法游玩。',
         'confirm_hide' => '确认隐藏',
         'reason' => '原因',
         'reason_placeholder' => '审核备注（可选）...',
