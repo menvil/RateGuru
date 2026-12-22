@@ -1,0 +1,9 @@
+tests/Feature/Filament/ErasePostUiTest.php
+  ai_agent 87
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "fdcc1e6bd63a76d79717ab184e548340a71b8f8e",
+  "prompts": {}
+}
