@@ -39,7 +39,10 @@ class Page:
             f"Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: {base64.b64encode(os.urandom(16)).decode()}\r\n\r\n"
         ).encode())
         while b'\r\n\r\n' not in self.buffer:
-            self.buffer += self.socket.recv(4096)
+            more = self.socket.recv(4096)
+            if not more:
+                raise ConnectionError('closed before it answered')
+            self.buffer += more
         self.buffer = self.buffer.split(b'\r\n\r\n', 1)[1]
         self.first = self.hear()
 

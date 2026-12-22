@@ -246,6 +246,7 @@ SITES_LEFT_OUT=()      # those it cannot yet, each with why
 load_sites() {
     local target_id connections target root env_file app_key hostnames
     local lines=""
+    local -A owner_of=()
 
     jq -e --argjson most "${MAX_CONNECTIONS}" '.schema_version == 1
             and (.port | type == "number" and . == floor and . >= 1024 and . <= 32767)
@@ -274,6 +275,11 @@ load_sites() {
             continue
         fi
 
+        # The keys would be the same as well, and each site would hear the other.
+        [[ -z "${owner_of[${app_key}]:-}" ]] \
+            || fail "${owner_of[${app_key}]} and ${target_id} have the same APP_KEY — every site needs one of its own (php artisan key:generate --show)"
+        owner_of[${app_key}]="${target_id}"
+
         SITES+=("${target_id}")
         lines+="${connections}"$'\t'"${hostnames}"$'\t'"${app_key}"$'\n'
     done < <(jq -r '.connections | to_entries[] | [.key, .value] | @tsv' "${SOURCE_CONFIG}")
@@ -293,6 +299,10 @@ installed_as() {
     [[ -f "${path}" && ! -L "${path}" ]] \
         && cmp -s -- "$1" "${path}" \
         && [[ "$(stat -c '%a' "${path}")" == "$3" ]]
+}
+
+service_is_installed() {
+    [[ -e "$(physical "${UNIT_FILE}")" || -e "$(physical "${SITES_FILE}")" ]] || service_is_active
 }
 
 service_is_enabled() {
@@ -340,8 +350,12 @@ report() {
     done
 
     if (( ${#SITES[@]} == 0 )); then
-        item WARN service "no site to answer yet"
-        state_line "off — no site to answer yet"
+        if service_is_installed; then
+            item "${drift}" service "installed, with no site to answer — --apply takes it out"
+        else
+            item WARN service "no site to answer yet"
+        fi
+        state_line "off — no site to answer"
         return 0
     fi
 
@@ -458,6 +472,9 @@ put_back() {
     printf 'The service does not answer (%s): what was here before goes back.\n' "${NO_ANSWER:-not running}" >&2
     "${JOURNALCTL_BIN}" --unit "${UNIT_NAME}" --no-pager --lines=25 --output=cat 2>/dev/null | cut -c1-400 >&2 || true
 
+    # Whatever became of the new one, it does not go on running.
+    "${SYSTEMCTL_BIN}" stop "${UNIT_NAME}" >/dev/null 2>&1 || true
+
     if [[ -n "${INSTALLED_BUILD}" ]]; then
         use_build "${INSTALLED_BUILD}"
     else
@@ -469,13 +486,22 @@ put_back() {
         if [[ -e "${WORK_DIR}/before-${logical##*/}" ]]; then
             cp -p -- "${WORK_DIR}/before-${logical##*/}" "${path}"
         else
-            [[ "${logical}" != "${UNIT_FILE}" ]] || "${SYSTEMCTL_BIN}" disable --now "${UNIT_NAME}" >/dev/null 2>&1 || true
             rm -f -- "${path}"
         fi
     done
 
     "${SYSTEMCTL_BIN}" daemon-reload || true
     [[ "${WAS_ACTIVE}" != true ]] || "${SYSTEMCTL_BIN}" restart "${UNIT_NAME}" || true
+}
+
+# take_out — the service off, with the secrets of the sites it answered. The
+# code stays: it holds none, and a site that comes back needs it again.
+take_out() {
+    action "no site to answer any more: taking ${UNIT_NAME} out"
+    "${SYSTEMCTL_BIN}" disable --now "${UNIT_NAME}" \
+        || fail "${UNIT_NAME} could not be stopped — it still answers the sites it had"
+    rm -f -- "$(physical "${UNIT_FILE}")" "$(physical "${SITES_FILE}")"
+    "${SYSTEMCTL_BIN}" daemon-reload
 }
 
 # prune_builds — this build and the one it replaced stay.
@@ -491,8 +517,14 @@ prune_builds() {
 WAS_ACTIVE=false
 
 run_apply() {
-    if [[ -z "$(build_in_use)" ]] || (( ${#SITES[@]} == 0 )); then
-        report WARN
+    if (( ${#SITES[@]} == 0 )); then
+        ! service_is_installed || take_out
+        report FAIL
+        return 0
+    fi
+
+    if [[ -z "$(build_in_use)" ]]; then
+        report FAIL
         return 0
     fi
 

@@ -24,6 +24,8 @@ WorkingDirectory=/opt/rateguru-live-updates/current
 ExecStart=/usr/bin/php8.5 -d pcre.jit=0 artisan reverb:start
 Restart=always
 RestartSec=1
+# What it ends with when it is told to stop.
+SuccessExitStatus=143
 # Every connection is an open file. The sites' limits together stay below a
 # thousand, which is all one process can watch.
 LimitNOFILE=2048

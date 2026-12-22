@@ -32,13 +32,15 @@ function liveUpdatesHost(): array
     $write('systemctl', <<<'BASH'
         state="${STUB_ROOT}/service"
         case "$*" in
+            "stop "*) echo stop >> "${state}.log"; rm -f "${state}.running" ;;
             "is-enabled "*) [[ -e "${state}.enabled" ]] ;;
             "is-active "*) [[ -e "${state}.running" ]] ;;
             "enable "*) echo enable >> "${state}.log"; touch "${state}.enabled" ;;
             "disable "*) echo disable >> "${state}.log"; rm -f "${state}.enabled" "${state}.running" ;;
             restart*)
                 echo restart >> "${state}.log"
-                [[ ! -e "${STUB_ROOT}/broken-build" || "$(readlink "${STUB_ROOT}/root/opt/rateguru-live-updates/current")" == builds/aaaaaaaaaaaa ]] || { rm -f "${state}.running"; exit 0; }
+                # A broken build runs on and answers nobody.
+                [[ ! -e "${STUB_ROOT}/broken-build" || "$(readlink "${STUB_ROOT}/root/opt/rateguru-live-updates/current")" == builds/aaaaaaaaaaaa ]] || { echo broken > "${state}.running"; exit 0; }
                 cp "${STUB_ROOT}/root/etc/rateguru-live-updates/sites.json" "${state}.running" ;;
         esac
         BASH);
@@ -211,10 +213,40 @@ it('answers the sites that have an environment file, and leaves the others out u
 
     foreach (['apply', 'verify'] as $mode) {
         [$exit, $output] = liveUpdatesRun($empty, $mode);
-        expect($exit)->toBe(0, $output)->and($output)->toContain('LIVE-UPDATES off — no site to answer yet');
+        expect($exit)->toBe(0, $output)->and($output)->toContain('LIVE-UPDATES off — no site to answer');
     }
     expect(liveUpdatesServiceLog($empty))->toBe([]);
     File::deleteDirectory($empty['scratch']);
+});
+
+it('takes the service out, with its secrets, once no site is left to answer', function () {
+    liveUpdatesBundle($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    File::delete([$this->host['root'].'/home/www/rateguru/staging/shared/.env', $this->host['root'].'/home/www/rateguru/production/tits-guru/shared/.env']);
+
+    // The verification asks for the run that does it: Prepare Host skips what verifies.
+    [$exit, $output] = liveUpdatesRun($this->host, 'verify');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('installed, with no site to answer');
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)
+        ->and(is_file($this->host['scratch'].'/service.running'))->toBeFalse()
+        ->and(is_file($this->host['root'].'/etc/rateguru-live-updates/sites.json'))->toBeFalse()
+        ->and(is_file($this->host['root'].'/etc/systemd/system/rateguru-live-updates.service'))->toBeFalse();
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'verify');
+    expect($exit)->toBe(0, $output);
+});
+
+it('refuses two sites with one APP_KEY, which would hear each other, and names no key', function () {
+    liveUpdatesBundle($this->host);
+    file_put_contents($this->host['root'].'/home/www/rateguru/production/tits-guru/shared/.env', "APP_KEY=base64:c3RhZ2luZw==\n");
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1, $output)
+        ->and($output)->toContain('staging-main and tits-guru have the same APP_KEY')
+        ->not->toContain('c3RhZ2luZw')
+        ->and(liveUpdatesServiceLog($this->host))->toBe([]);
 });
 
 it('never fails a run for want of a build: the host keeps the one it has, or none', function (?string $bundled, string $why) {
@@ -259,6 +291,11 @@ it('puts back what was running when the new build does not come up', function ()
         ->and(file_get_contents($this->host['root'].'/etc/rateguru-live-updates/sites.json'))->toBe($sites)
         ->and(is_file($this->host['scratch'].'/service.running'))->toBeTrue();
 
+    // One that was stopped goes back stopped: the rejected build does not run on in its place.
+    unlink($this->host['scratch'].'/service.running');
+    [$exit] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1)->and(is_file($this->host['scratch'].'/service.running'))->toBeFalse();
+
     // On a host that never had it, nothing of it is left running or starting with the host.
     $new = liveUpdatesHost();
     liveUpdatesBundle($new);
@@ -267,7 +304,8 @@ it('puts back what was running when the new build does not come up', function ()
     expect($exit)->toBe(1, $output)
         ->and(is_link($new['root'].'/opt/rateguru-live-updates/current'))->toBeFalse()
         ->and(is_file($new['root'].'/etc/systemd/system/rateguru-live-updates.service'))->toBeFalse()
-        ->and(is_file($new['root'].'/etc/rateguru-live-updates/sites.json'))->toBeFalse();
+        ->and(is_file($new['root'].'/etc/rateguru-live-updates/sites.json'))->toBeFalse()
+        ->and(is_file($new['scratch'].'/service.running'))->toBeFalse();
     File::deleteDirectory($new['scratch']);
 });
 

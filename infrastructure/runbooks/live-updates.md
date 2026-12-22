@@ -48,7 +48,7 @@ The step ends with one line:
 | The line | What it means |
 |---|---|
 | `on — build …, sites …` | it runs, and answered each site's own keys |
-| `off — no site to answer yet` | no site of the configuration has an environment file on this host |
+| `off — no site to answer` | no site of the configuration is active and has an environment file on this host. A service that had one is taken out |
 | `off — not installed: …` | the host has no build, and the bundle brought none: the runner could not reach the package registry. Run the preparation again |
 | `off — not as --apply leaves it` | the lines above it say what differs. Prepare Host repairs it |
 
@@ -61,7 +61,8 @@ pages ask the site until the next Prepare Host.
 ## The keys
 
 Nobody creates or copies them. A site's key and secret are derived from its
-`APP_KEY`, by the installer and by the site itself. After an `APP_KEY` changes,
+`APP_KEY`, by the installer and by the site itself, so two sites with the same
+`APP_KEY` are refused. After an `APP_KEY` changes,
 run Prepare Host: until then the service refuses the site, and **Verify staging
 infrastructure** or **Verify production infrastructure** says so.
 
