@@ -243,6 +243,12 @@ it('leaves the post as the boost found it while it prepares nothing but a propos
 it('decides a member\'s post\'s slots and the real comments it shows on the administrator\'s answer: nothing horny unless it was checked', function (?bool $checked, bool $horny) {
     // The plain replies of the library stay beside the horny ones, so a neutral slot still carries examples.
     keptStudioSamples(array_map(fn (int $i): array => ['text' => "Want you {$i}", 'kind' => StudioSampleKind::Reply, 'intents' => ['horny']], range(1, 12)));
+
+    // Checked, the horny ones alone: the library hands its samples over in an order of its own, outside the seed
+    // (StudioSamplesQuery::pick()), so beside the plain ones a thread of three draws none of them now and then.
+    if ($checked === true) {
+        StudioSample::query()->where('text', 'like', 'Agreed with you%')->delete();
+    }
     Http::fake(['api.openai.com/*' => studioThreadResponder()]);
 
     $generation = requestStudioDiscussion($this->admin, $this->boost, ['commentCount' => 3, 'mood' => StudioThreadMood::Horny, 'adultsConfirmed' => $checked]);
