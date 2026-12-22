@@ -1,0 +1,21 @@
+tests/Unit/Support/Studio/StudioVoteSpreadTest.php
+  s_7f3b20ddfe5511::t_2142cba5cb1336 1-55
+app/Support/Studio/StudioVoteSpread.php
+  s_7f3b20ddfe5511::t_fcc118b86aabc0 1-71
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a39c4c3c39312049e285439e1960977cea63387f",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
