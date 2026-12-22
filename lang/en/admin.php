@@ -51,6 +51,7 @@ return [
         'allow_engagement' => 'Show Engagement on the site',
         'allow_guest_viewing' => 'Allow guest viewing',
         'guest_actions_open_sign_up' => 'Offer new guests sign-up when they vote',
+        'live_updates' => 'Notifications appear as they happen',
         'google_one_tap' => 'Sign in with Google without leaving the page',
         'keep_ip_addresses' => 'Keep members\' IP addresses',
         'language_editions' => 'Language editions at /de/…',

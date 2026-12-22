@@ -3,17 +3,11 @@
 namespace App\Livewire\Notifications;
 
 use App\Actions\Engagement\TellMedalSummariesAction;
-use App\Notifications\ChallengeCompletedNotification;
-use App\Notifications\ChallengePrizeGivenNotification;
-use App\Notifications\ChallengePrizeRefusedNotification;
-use App\Notifications\LevelReachedNotification;
-use App\Notifications\MedalEarnedNotification;
+use App\Actions\Notifications\TellUnreadNoticesAction;
+use App\Models\User;
 use App\Notifications\MedalsSummaryNotification;
-use App\Notifications\QuestCompletedNotification;
 use App\Notifications\SiteTextReviewNotice;
-use App\Notifications\StreakAtRiskNotification;
-use App\Notifications\TitleUnlockedNotification;
-use App\Support\Engagement\EngagementOnSite;
+use App\Queries\Notifications\BellNoticesQuery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\DatabaseNotification;
@@ -34,18 +28,15 @@ final class NotificationBell extends Component
      */
     public bool $listShown = true;
 
+    /**
+     * How many notices are not read, as the badge shows it: counted at every render, and turned in the page by a live
+     * update (resources/js/live-updates.js) between them, with no request.
+     */
+    public int $unread = 0;
+
     public function showList(): void
     {
         $this->listShown = true;
-    }
-
-    public function getUnreadCountProperty(): int
-    {
-        if (! auth()->check()) {
-            return 0;
-        }
-
-        return $this->shown(auth()->user()->unreadNotifications())->count();
     }
 
     /**
@@ -61,10 +52,11 @@ final class NotificationBell extends Component
         // and marked read; read ones fill whatever room is left. The id breaks
         // a tie in time, so the same ones are shown on every render.
         $user = auth()->user();
-        $unread = $this->shown($user->unreadNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN)->get();
+        $bell = app(BellNoticesQuery::class);
+        $unread = $bell->shown($user->unreadNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN)->get();
         $notices = $unread->count() >= self::SHOWN
             ? $unread
-            : $unread->concat($this->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN - $unread->count())->get());
+            : $unread->concat($bell->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN - $unread->count())->get());
 
         // A summary of medals leads to where the member's medals are now: their profile under the name they have today,
         // not the one they had when it was written.
@@ -73,23 +65,6 @@ final class NotificationBell extends Component
                 $notice->data = [...$notice->data, 'url' => TellMedalSummariesAction::medalsUrl($user)];
             }
         });
-    }
-
-    /**
-     * The notices the bell shows: a new level's or a medal's only while members see Engagement (EngagementOnSite) —
-     * switched off, it says nothing of them, and their links would lead nowhere.
-     *
-     * @template TRelation of \Illuminate\Database\Eloquent\Relations\Relation
-     *
-     * @param  TRelation  $notices
-     * @return TRelation
-     */
-    private function shown(mixed $notices): mixed
-    {
-        // A notice about the administration's own work is the admin panel's, never the site's.
-        $notices = $notices->where('type', '!=', SiteTextReviewNotice::class);
-
-        return app(EngagementOnSite::class)->isOn() ? $notices : $notices->whereNotIn('type', [LevelReachedNotification::class, MedalEarnedNotification::class, MedalsSummaryNotification::class, StreakAtRiskNotification::class, QuestCompletedNotification::class, ChallengeCompletedNotification::class, ChallengePrizeGivenNotification::class, ChallengePrizeRefusedNotification::class, TitleUnlockedNotification::class]);
     }
 
     public function markAsRead(string $notificationId): void
@@ -110,6 +85,9 @@ final class NotificationBell extends Component
         }
 
         $notification->markAsRead();
+
+        // The member's other pages follow.
+        app(TellUnreadNoticesAction::class)->afterwards((int) auth()->id());
     }
 
     /** A notice read elsewhere — a moment showing it — draws the bell again, its count with it. */
@@ -118,6 +96,9 @@ final class NotificationBell extends Component
 
     public function render(): View
     {
+        $member = auth()->user();
+        $this->unread = $member instanceof User ? app(BellNoticesQuery::class)->unreadCount($member) : 0;
+
         return view('livewire.notifications.notification-bell');
     }
 }

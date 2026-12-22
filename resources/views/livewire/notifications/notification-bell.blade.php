@@ -1,7 +1,9 @@
 <div>
     @if(auth()->check())
         <div
-            x-data="{ open: false }"
+            {{-- A live update turns the badge (resources/js/live-updates.js); the list follows at once while it is read, and else when it is next opened. --}}
+            x-data="{ open: false, stale: false }"
+            @rg-unread-notices.window="if ($event.detail !== $wire.unread) { $wire.unread = $event.detail; stale = ! open; if (open) $wire.$refresh() }"
             data-testid="notification-bell"
             class="relative inline-flex items-center"
             @keydown.escape.window="open = false"
@@ -13,19 +15,18 @@
                 aria-label="{{ __('ui.notifications.title') }}"
                 aria-controls="notifications-dropdown"
                 :aria-expanded="open"
-                @click="$dispatch('close-header-user-menu'); open = ! open; if (open && ! $wire.listShown) $wire.showList()"
+                @click="$dispatch('close-header-user-menu'); open = ! open; if (open) { if (! $wire.listShown) { $wire.showList() } else if (stale) { $wire.$refresh() } stale = false }"
                 class="relative grid size-9 cursor-pointer place-items-center rounded-rgControl border border-rg-border bg-rg-card text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
             >
                 <x-ui.icon name="bell" class="size-4" data-testid="notification-bell-icon" />
 
-                @if($this->unreadCount > 0)
-                    <span
-                        data-testid="notification-unread-count"
-                        class="absolute -inset-e-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-rgPill bg-rg-accent px-1.5 py-0.5 text-[11px] font-bold text-rg-onAccent"
-                    >
-                        {{ $this->unreadCount }}
-                    </span>
-                @endif
+                <span
+                    data-testid="notification-unread-count"
+                    x-show="$wire.unread > 0"
+                    x-text="$wire.unread"
+                    @style(['display: none' => $unread === 0])
+                    class="absolute -inset-e-1 -top-1 inline-flex min-w-5 items-center justify-center rounded-rgPill bg-rg-accent px-1.5 py-0.5 text-[11px] font-bold text-rg-onAccent"
+                >{{ $unread }}</span>
             </button>
 
             <div

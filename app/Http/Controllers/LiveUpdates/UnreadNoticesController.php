@@ -1,0 +1,23 @@
+<?php
+
+namespace App\Http\Controllers\LiveUpdates;
+
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use App\Queries\Notifications\BellNoticesQuery;
+use App\Support\LiveUpdates\LiveUpdates;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+
+/** How many notices the signed-in member has not read, for a page that has no connection just now. */
+final class UnreadNoticesController extends Controller
+{
+    public function __invoke(Request $request, LiveUpdates $live, BellNoticesQuery $notices): JsonResponse
+    {
+        $member = $request->user();
+        abort_unless($member instanceof User, 401);
+        abort_unless($live->isOn(), 404);
+
+        return response()->json(['unread' => $notices->unreadCount($member)]);
+    }
+}
