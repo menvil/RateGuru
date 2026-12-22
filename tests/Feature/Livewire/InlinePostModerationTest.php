@@ -7,6 +7,7 @@ use App\Livewire\Feed\PostFeed;
 use App\Livewire\Moderation\InlinePostModeration;
 use App\Models\ModerationLog;
 use App\Models\Post;
+use App\Models\ProjectSettings;
 use App\Models\User;
 use Illuminate\Support\Facades\Route;
 use Livewire\Livewire;
@@ -162,7 +163,9 @@ it('dispatches post moderated event with post id and action on hide', function (
         ->assertDispatched('post-moderated', postId: $post->id, action: 'hidden');
 });
 
-it('refreshes feed when post-moderated event is dispatched', function () {
+it('refreshes a feed split into pages when post-moderated event is dispatched', function () {
+    // The endless feed's page takes the card out itself (EndlessFeedTest).
+    ProjectSettings::factory()->create(['feature_flags' => ['endless_feed' => false]]);
     $moderator = User::factory()->moderator()->create();
     $visible = Post::factory()->published()->create(['title' => 'Visible post']);
 

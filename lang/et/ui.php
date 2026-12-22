@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Päringule „:search“ ei vasta ükski postitus. Proovi teistsugust otsingut.',
         'following_empty_title' => 'Sinu autoritelt pole veel postitusi',
         'following_empty_description' => 'Jälgi autoreid, et nende postitusi siin näha.',
+        'show_more' => 'Näita rohkem postitusi',
+        'loading_more' => 'Laadin rohkem postitusi…',
+        'all_seen' => 'Oled kõiki postitusi näinud.',
         'sort' => [
             'newest' => 'Uusimad',
             'top' => 'Parimad',

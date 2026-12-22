@@ -31,7 +31,9 @@ it('shows newly published post after upload event', function () {
         ->assertSee('New Uploaded Dish');
 });
 
-it('drops a post its author deleted from the feed', function () {
+it('drops a post its author deleted from a feed split into pages', function () {
+    // The endless feed's page takes the card out itself (EndlessFeedTest).
+    ProjectSettings::factory()->create(['feature_flags' => ['endless_feed' => false]]);
     $author = User::factory()->create();
     $post = Post::factory()->published()->for($author)->create(['title' => 'Soon Deleted Dish']);
 
@@ -54,7 +56,9 @@ it('renders empty feed state when there are no published posts', function () {
         ->assertDontSee('Pending Dish');
 });
 
-it('has loading skeleton markup', function () {
+it('has loading skeleton markup in place of a page being turned', function () {
+    ProjectSettings::factory()->create(['feature_flags' => ['endless_feed' => false]]);
+
     Livewire::test(PostFeed::class)
         ->assertSee('data-testid="post-feed-loading"', false)
         ->assertSee('transition-opacity', false);

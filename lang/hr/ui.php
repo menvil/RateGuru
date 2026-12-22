@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Nijedna objava ne odgovara upitu „:search“. Pokušaj s drugim pojmom.',
         'following_empty_title' => 'Još nema objava autora koje pratiš',
         'following_empty_description' => 'Prati autore kako bi ovdje vidio njihove objave.',
+        'show_more' => 'Prikaži još objava',
+        'loading_more' => 'Učitavanje još objava…',
+        'all_seen' => 'To su sve objave.',
         'sort' => [
             'newest' => 'Najnovije',
             'top' => 'Najbolje',

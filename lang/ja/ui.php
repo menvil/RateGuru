@@ -19,6 +19,9 @@ return [
         'no_results_description' => '「:search」に一致する投稿はありません。別のキーワードでお試しください。',
         'following_empty_title' => 'フォロー中の投稿者の投稿はまだありません',
         'following_empty_description' => '投稿者をフォローすると、その投稿がここに表示されます。',
+        'show_more' => '投稿をもっと見る',
+        'loading_more' => 'さらに投稿を読み込んでいます…',
+        'all_seen' => 'すべての投稿を表示しました。',
         'sort' => [
             'newest' => '新着',
             'top' => '人気',

@@ -22,6 +22,9 @@ return [
         'no_results_description' => 'לא נמצאו פוסטים עבור ":search". נסו חיפוש אחר.',
         'following_empty_title' => 'עדיין אין פוסטים מהיוצרים שלך',
         'following_empty_description' => 'עקבו אחרי יוצרים כדי לראות כאן את הפוסטים שלהם.',
+        'show_more' => 'הצגת פוסטים נוספים',
+        'loading_more' => 'טוען פוסטים נוספים…',
+        'all_seen' => 'אלה כל הפוסטים.',
         'sort' => [
             'newest' => 'חדשים',
             'top' => 'מובילים',

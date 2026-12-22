@@ -4,6 +4,7 @@ namespace App\Livewire\Feed;
 
 use App\Enums\FeedContentMode;
 use App\Livewire\Concerns\ShowsAPageThatExists;
+use App\Models\Post;
 use App\Models\User;
 use App\Queries\Feed\FeedLanguageOrder;
 use App\Queries\Feed\FeedQuery;
@@ -15,9 +16,12 @@ use App\Support\Rating\RatingVotingStateLoader;
 use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
 use Livewire\WithPagination;
 
@@ -74,8 +78,31 @@ class PostFeed extends Component
     #[Locked]
     public int $hitEvery = 0;
 
+    /**
+     * Whether the feed goes on as the visitor nears its end, rather than page by page (Project settings,
+     * `endless_feed`; docs/architecture/performance.md, "The endless feed"). Fixed as the feed was opened.
+     */
+    #[Locked]
+    public bool $endless = false;
+
+    /** @var list<int> the posts an endless feed has shown, in its order: what comes next is the first not among them */
+    #[Locked]
+    public array $shown = [];
+
+    /** Whether an endless feed has more to show. */
+    #[Locked]
+    public bool $hasMore = false;
+
+    /** The page an endless feed was opened on: a link to a later one starts there. */
+    #[Locked]
+    public int $openedOn = 1;
+
+    #[Locked]
+    public ?string $openedAt = null;
+
     public function mount(FeedQuery $feedQuery, ProjectSettingsManager $settings): void
     {
+        $this->endless = $settings->featureEnabled('endless_feed');
         $ranking = $settings->current()->languageRanking();
         $edition = app(LanguagePrefix::class)->current();
 
@@ -108,32 +135,75 @@ class PostFeed extends Component
         }
     }
 
+    /** A new post is at the feed's beginning, so an endless feed goes back to it. */
     #[On('post-uploaded')]
-    public function refreshAfterUpload(): void {}
+    public function refreshAfterUpload(): void
+    {
+        if ($this->endless) {
+            $this->resetPage();
+        }
+    }
 
+    /**
+     * The page takes the post's card out by the same event (rgEndlessFeed): drawing an endless feed again would take
+     * the visitor back to its beginning.
+     */
     #[On('post-moderated')]
-    public function refreshAfterPostModerated(): void {}
-
     #[On('post-deleted')]
-    public function refreshAfterPostDeleted(): void {}
+    public function refreshAfterPostRemoved(): void
+    {
+        if ($this->endless) {
+            $this->skipRender();
+        }
+    }
 
+    /** An endless feed is not drawn again for a count: the page puts it on the post's card (rgEndlessFeed). */
     #[On('comment-created')]
     #[On('comment-deleted')]
-    public function refreshAfterCommentChange(): void {}
+    public function refreshAfterCommentChange(?int $postId = null): void
+    {
+        if (! $this->endless) {
+            return;
+        }
 
-    public function render(
-        FeedQuery $feedQuery,
-        RatingConfigurationManager $ratingConfiguration,
-        RatingVotingStateLoader $ratingVotingStateLoader,
-        PostCardViewerState $viewerState,
-    ): View {
-        $languages = $this->languageOrder === null ? null : new FeedLanguageOrder(
-            viewerLanguage: $this->languageOrder['language'],
-            viewerId: auth()->id(),
-            since: $this->languageOrder['since'] === null ? null : CarbonImmutable::parse($this->languageOrder['since']),
-            hotFloor: $this->languageOrder['hot_floor'],
+        $this->skipRender();
+
+        if ($postId !== null && in_array($postId, $this->shown, true)) {
+            $count = (int) Post::query()->whereKey($postId)->value('comments_count');
+            $this->dispatch('post-comments-counted', postId: $postId, count: $count, label: trans_choice('ui.comments.count', $count, ['count' => $count]));
+        }
+    }
+
+    /** The endless feed's next posts, as their cards, for the page to put after the last (rgEndlessFeed). */
+    #[Renderless]
+    public function more(FeedQuery $feedQuery): string
+    {
+        if (! $this->endless || ! $this->hasMore || $this->openedAt === null) {
+            return '';
+        }
+
+        $perPage = $feedQuery->perPage();
+        $before = ($this->openedOn - 1) * $perPage;
+        $hitsBefore = $this->hitEvery > 0 ? min(count($this->hitIds), intdiv($before, $this->hitEvery)) : 0;
+
+        ['posts' => $posts, 'more' => $this->hasMore] = $feedQuery->following(
+            $this->feed($feedQuery),
+            $this->shown,
+            CarbonImmutable::parse($this->openedAt),
+            skip: $before - $hitsBefore,
+            hits: array_values(array_diff(array_slice($this->hitIds, $hitsBefore), $this->shown)),
+            every: $this->hitEvery,
+            place: $before + count($this->shown),
         );
 
+        $this->shown = [...$this->shown, ...$this->idsOf($posts)];
+
+        return $posts->isEmpty() ? '' : view('livewire.feed.partials.cards', [...$this->cards($posts), 'selectedPostId' => $this->selectedPostId, 'opensTheFeed' => false])->render();
+    }
+
+    public function render(FeedQuery $feedQuery): View
+    {
+        $languages = $this->languages();
         $contentMode = FeedContentMode::fromQuery($this->mode);
 
         $paginator = $this->pageThatExists(fn () => $languages !== null && $this->hitIds !== []
@@ -161,18 +231,79 @@ class PostFeed extends Component
                 // As the address names it: only a mode other than the one a page starts in.
                 'mode' => ! $this->modeInAddress || $this->mode === FeedContentMode::default()->value ? null : $this->mode,
             ], fn (mixed $value): bool => $value !== null && $value !== '' && $value !== []));
-        $posts = $paginator->getCollection();
-        $user = auth()->user();
-        $canModerate = Gate::allows('moderate-content');
-        $ratingGroups = $ratingConfiguration->activeGroups();
+        $posts = (new Post)->newCollection($paginator->items());
+
+        if ($this->endless) {
+            $this->shown = $this->idsOf($posts);
+            $this->hasMore = $paginator->hasMorePages();
+            $this->openedOn = $paginator->currentPage();
+            // Or as late as the latest post shown, where one is dated ahead of the clock.
+            $this->openedAt = CarbonImmutable::now()->max($posts->max('published_at'))->toIso8601String();
+        }
 
         return view('livewire.feed.post-feed', [
-            'posts' => $posts,
+            ...$this->cards($posts),
             'paginator' => $paginator,
             'selectedPostId' => $this->selectedPostId,
+        ]);
+    }
+
+    private function languages(): ?FeedLanguageOrder
+    {
+        return $this->languageOrder === null ? null : new FeedLanguageOrder(
+            viewerLanguage: $this->languageOrder['language'],
+            viewerId: auth()->id(),
+            since: $this->languageOrder['since'] === null ? null : CarbonImmutable::parse($this->languageOrder['since']),
+            hotFloor: $this->languageOrder['hot_floor'],
+        );
+    }
+
+    /**
+     * Every post of this feed, in its order.
+     *
+     * @return Builder<Post>
+     */
+    private function feed(FeedQuery $feedQuery): Builder
+    {
+        return $feedQuery->query(
+            search: $this->search !== '' ? $this->search : null,
+            tag: $this->tag !== '' ? $this->tag : null,
+            sort: $this->sort,
+            category: $this->category,
+            ratingFilters: $this->ratings,
+            followedByUserId: $this->followingOnly ? auth()->id() : null,
+            languages: $this->languages(),
+            contentMode: FeedContentMode::fromQuery($this->mode),
+            ownPostsOf: auth()->id(),
+        );
+    }
+
+    /**
+     * @param  Collection<int, Post>  $posts
+     * @return list<int>
+     */
+    private function idsOf(Collection $posts): array
+    {
+        return array_values($posts->map(fn (Post $post): int => (int) $post->id)->all());
+    }
+
+    /**
+     * What the cards of these posts are drawn from, read for all of them at once.
+     *
+     * @param  Collection<int, Post>  $posts
+     * @return array<string, mixed>
+     */
+    private function cards(Collection $posts): array
+    {
+        $user = auth()->user();
+        $canModerate = Gate::allows('moderate-content');
+        $ratingGroups = app(RatingConfigurationManager::class)->activeGroups();
+
+        return [
+            'posts' => $posts,
             'ratingGroups' => $ratingGroups,
-            'ratingVotingStates' => $ratingVotingStateLoader->forPosts($posts, $user, $ratingGroups),
-            'viewerStates' => $viewerState->forPosts($posts, $user),
+            'ratingVotingStates' => app(RatingVotingStateLoader::class)->forPosts($posts, $user, $ratingGroups),
+            'viewerStates' => app(PostCardViewerState::class)->forPosts($posts, $user),
             'deletePermissions' => $posts
                 ->mapWithKeys(fn ($post): array => [(int) $post->id => $user?->can('deleteFromFeed', $post) ?? false])
                 ->all(),
@@ -182,6 +313,6 @@ class PostFeed extends Component
             'moderationPermissions' => $posts
                 ->mapWithKeys(fn ($post): array => [(int) $post->id => $canModerate])
                 ->all(),
-        ]);
+        ];
     }
 }

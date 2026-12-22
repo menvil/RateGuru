@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Không có bài đăng nào khớp với “:search”. Hãy thử tìm kiếm khác.',
         'following_empty_title' => 'Chưa có bài đăng nào từ các tác giả bạn theo dõi',
         'following_empty_description' => 'Theo dõi các tác giả để xem bài đăng của họ tại đây.',
+        'show_more' => 'Hiển thị thêm bài đăng',
+        'loading_more' => 'Đang tải thêm bài đăng…',
+        'all_seen' => 'Bạn đã xem hết các bài đăng.',
         'sort' => [
             'newest' => 'Mới nhất',
             'top' => 'Hay nhất',

@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Walang post na tumutugma sa “:search”. Sumubok ng ibang paghahanap.',
         'following_empty_title' => 'Wala pang post mula sa mga may-akdang sinusundan mo',
         'following_empty_description' => 'Sundan ang mga may-akda para makita rito ang kanilang mga post.',
+        'show_more' => 'Magpakita ng higit pang mga post',
+        'loading_more' => 'Naglo-load ng higit pang mga post…',
+        'all_seen' => 'Nakita mo na ang lahat ng post.',
         'sort' => [
             'newest' => 'Pinakabago',
             'top' => 'Nangunguna',

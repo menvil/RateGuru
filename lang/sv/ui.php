@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Inga inlägg matchar ”:search”. Prova en annan sökning.',
         'following_empty_title' => 'Inga inlägg från dina skribenter ännu',
         'following_empty_description' => 'Följ skribenter för att se deras inlägg här.',
+        'show_more' => 'Visa fler inlägg',
+        'loading_more' => 'Läser in fler inlägg…',
+        'all_seen' => 'Du har sett alla inlägg.',
         'sort' => [
             'newest' => 'Nyaste',
             'top' => 'Topp',

@@ -54,6 +54,17 @@ it('links its later pages at its own address, without naming the mode', function
         ->and(canonicalsOf($this->get('/sfw?page=2')->getContent()))->toBe([route(FeedPage::SFW_ROUTE).'?page=2']);
 });
 
+it('is left out of search results while it has nothing to show', function () {
+    app()['env'] = 'production';
+    Post::factory()->published()->create(['content_rating' => ContentRating::Nsfw]);
+
+    expect($this->get('/sfw')->assertOk()->headers->get(Indexing::HEADER))->toBe('noindex, follow');
+
+    Post::factory()->published()->create(['content_rating' => ContentRating::Sfw]);
+
+    expect($this->get('/sfw')->headers->get(Indexing::HEADER))->toBeNull();
+});
+
 it('is listed in the sitemap while it has a post to show, and not before', function () {
     Post::factory()->published()->create(['content_rating' => ContentRating::Nsfw]);
 

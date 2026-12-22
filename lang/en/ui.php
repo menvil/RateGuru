@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'No posts match ":search". Try a different search.',
         'following_empty_title' => 'No posts from your authors yet',
         'following_empty_description' => 'Follow authors to see their posts here.',
+        'show_more' => 'Show more posts',
+        'loading_more' => 'Loading more posts…',
+        'all_seen' => 'You’ve seen all the posts.',
         'sort' => [
             'newest' => 'Newest',
             'top' => 'Top',

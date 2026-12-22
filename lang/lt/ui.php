@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Pagal užklausą „:search“ įrašų nerasta. Pabandykite ieškoti kitaip.',
         'following_empty_title' => 'Jūsų sekamų autorių įrašų dar nėra',
         'following_empty_description' => 'Sekite autorius, kad čia matytumėte jų įrašus.',
+        'show_more' => 'Rodyti daugiau įrašų',
+        'loading_more' => 'Įkeliama daugiau įrašų…',
+        'all_seen' => 'Peržiūrėjote visus įrašus.',
         'sort' => [
             'newest' => 'Naujausi',
             'top' => 'Geriausi',

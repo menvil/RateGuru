@@ -19,6 +19,9 @@ return [
         'no_results_description' => 'Nobena objava se ne ujema z iskanjem „:search“. Poskusi z drugim iskanjem.',
         'following_empty_title' => 'Tvoji avtorji še nimajo objav',
         'following_empty_description' => 'Sledi avtorjem in njihove objave bodo prikazane tukaj.',
+        'show_more' => 'Prikaži več objav',
+        'loading_more' => 'Nalaganje dodatnih objav…',
+        'all_seen' => 'To so vse objave.',
         'sort' => [
             'newest' => 'Najnovejše',
             'top' => 'Najboljše',

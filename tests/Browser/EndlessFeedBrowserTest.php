@@ -1,0 +1,130 @@
+<?php
+
+use App\Models\Post;
+use App\Models\ProjectSettings;
+use App\Models\User;
+
+use function Pest\Laravel\actingAs;
+
+/*
+ * The endless feed in a browser (docs/architecture/performance.md, "The
+ * endless feed"): nearing its end brings the next posts, which work as the
+ * first ones do; what is on the page stays as it was; and leaving the feed
+ * and coming back finds it where it was left.
+ */
+
+beforeEach(function () {
+    config()->set('feed.default_per_page', 4);
+});
+
+/** Published posts, the newest first: `Post 1`, `Post 2`, …; a member's when one is given. */
+function endlessFeedOf(int $count, ?User $author = null): void
+{
+    foreach (range(1, $count) as $number) {
+        Post::factory()->published()->when($author !== null, fn ($factory) => $factory->for($author))->create([
+            'title' => "Post {$number}",
+            // Long enough that a page of them is taller than the screen and what the feed fetches ahead.
+            'description' => str_repeat("Post {$number} at the pier. ", 40),
+            'published_at' => now()->subMinutes($number),
+            'created_at' => now()->subMinutes($number),
+        ]);
+    }
+}
+
+const FEED_CARDS = "document.querySelectorAll('[data-testid=\"post-card\"]').length";
+
+/** The ids of the cards on the page, in their order; asserted free of repeats by comparing with a set of them. */
+const FEED_IDS_ONCE = "(() => { const ids = [...document.querySelectorAll('[data-testid=\"post-card\"]')].map((card) => card.dataset.postId); return new Set(ids).size === ids.length; })()";
+
+const TO_THE_END = 'window.scrollTo(0, document.body.scrollHeight)';
+
+/** Goes on to the feed's end, as it grows, until it holds this many cards. */
+function scrollFeedTo(mixed $page, int $cards): void
+{
+    waitForScript($page, '('.TO_THE_END.', '.FEED_CARDS.')', $cards, 20.0);
+}
+
+it('goes on by itself to its last post, once each, and says that it is over', function () {
+    endlessFeedOf(18);
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+
+    // Not the whole feed at once: only what the visitor is near.
+    expect($page->script(FEED_CARDS))->toBeLessThan(18);
+
+    scrollFeedTo($page, 18);
+    waitForScript($page, "getComputedStyle(document.querySelector('[data-testid=\"endless-feed-over\"]')).display !== 'none'");
+
+    expect($page->script(FEED_IDS_ONCE))->toBeTrue()
+        ->and($page->script("getComputedStyle(document.querySelector('[data-testid=\"endless-feed-pages\"]')).display"))->toBe('none')
+        ->and($page->script("getComputedStyle(document.querySelector('[data-testid=\"endless-feed-more\"]')).display"))->toBe('none')
+        // The address stays the feed's: opened again, it starts at the beginning.
+        ->and($page->script('location.search'))->toBe('');
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('brings posts that open, take votes and are saved as the first ones do', function () {
+    ProjectSettings::factory()->create(['feature_flags' => ['show_saved_posts' => true, 'post_detail_overlay_mode' => true]]);
+    actingAs(User::factory()->create());
+    endlessFeedOf(8);
+    $last = Post::query()->where('title', 'Post 8')->sole();
+    $card = "[data-testid=\"post-card\"][data-post-id=\"{$last->id}\"]";
+
+    $page = visit(route('feed'))->resize(1280, 900)->assertSee('Post 1');
+    $page->script(TO_THE_END);
+    waitForScript($page, "document.querySelector('{$card}') !== null");
+
+    $page->click("{$card} [data-testid=\"post-upvote-button-{$last->id}\"]");
+    waitForScript($page, "document.querySelector('{$card} [data-testid=\"post-upvote-button-{$last->id}\"]').getAttribute('aria-pressed')", 'true');
+
+    $page->click("{$card} [wire\\:name=\"posts.save-post-button\"] button");
+    waitForScript($page, "document.querySelector('{$card} [wire\\\\:name=\"posts.save-post-button\"] button').getAttribute('aria-pressed')", 'true');
+
+    $page->click("{$card} [data-testid=\"post-card-link\"]");
+    waitForScript($page, "[...document.querySelectorAll('[data-testid=\"post-drawer\"]')].some((panel) => panel.textContent.includes('Post 8'))");
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('takes a deleted post off the page, and leaves the visitor where they were', function () {
+    ProjectSettings::factory()->create(['feature_flags' => ['post_detail_overlay_mode' => true]]);
+    actingAs($author = User::factory()->create());
+    endlessFeedOf(9, $author);
+    $gone = Post::query()->where('title', 'Post 7')->sole();
+    $card = "[data-testid=\"post-card\"][data-post-id=\"{$gone->id}\"]";
+
+    $page = visit(route('feed'))->resize(1280, 900)->assertSee('Post 1');
+    $page->script(TO_THE_END);
+    waitForScript($page, "document.querySelector('{$card}') !== null");
+
+    $page->script("Livewire.dispatch('delete-post', { postId: {$gone->id} })");
+    waitForScript($page, "document.querySelector('{$card}') === null");
+    scrollFeedTo($page, 8);
+
+    expect($page->script(FEED_IDS_ONCE))->toBeTrue();
+    $page->assertNoJavaScriptErrors();
+});
+
+it('is where it was left when the visitor comes back to it, and goes on from there', function () {
+    endlessFeedOf(20);
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    $page->script(TO_THE_END);
+    waitForScript($page, FEED_CARDS.' >= 8');
+    waitForScript($page, "Alpine.\$data(document.querySelector('[data-testid=\"endless-feed\"]')).loading === false");
+    $before = (int) $page->script(FEED_CARDS);
+
+    // A card's author, followed without a page load, and back.
+    $page->script("document.querySelectorAll('[data-testid=\"post-card\"]')[5].querySelector('a[href*=\"/u/\"]').click()");
+    waitForScript($page, "document.querySelector('[data-testid=\"profile-page\"]') !== null");
+    $page->script('history.back()');
+    waitForScript($page, "document.querySelector('[data-testid=\"endless-feed\"]') !== null");
+
+    expect($page->script(FEED_CARDS))->toBeGreaterThanOrEqual($before);
+
+    scrollFeedTo($page, 20);
+
+    expect($page->script(FEED_IDS_ONCE))->toBeTrue();
+    $page->assertNoJavaScriptErrors();
+});

@@ -8,10 +8,12 @@ use App\Models\RatingGroup;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategorySlugsQuery;
 use App\Queries\Feed\MatchedUsersQuery;
+use App\Queries\Seo\SitemapQuery;
 use App\Services\Feed\FeedPostDeletionService;
 use App\Support\Feed\ContentModePreference;
 use App\Support\Feed\FeedAddress;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Seo\Indexing;
 use App\Support\Seo\PageMeta;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\View\AppLayoutData;
@@ -420,6 +422,11 @@ class FeedPage extends Component
         $settings = app(ProjectSettingsManager::class)->current();
         $sfw = $this->pageMode !== '';
         $numbered = $page > 1 ? __('seo.feed.page_title', ['page' => $page]) : '';
+
+        // The SFW feed is no page for search results while it has nothing to show; the sitemap leaves it out as well.
+        if ($sfw && ! app(SitemapQuery::class)->hasSafePosts()) {
+            Indexing::leaveOut(request());
+        }
 
         return view('livewire.feed.feed-page')
             ->layout('layouts.app', [

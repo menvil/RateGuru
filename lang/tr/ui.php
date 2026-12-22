@@ -19,6 +19,9 @@ return [
         'no_results_description' => '“:search” ile eşleşen gönderi yok. Farklı bir arama deneyin.',
         'following_empty_title' => 'Takip ettiğiniz yazarlardan henüz gönderi yok',
         'following_empty_description' => 'Gönderilerini burada görmek için yazarları takip edin.',
+        'show_more' => 'Daha fazla gönderi göster',
+        'loading_more' => 'Daha fazla gönderi yükleniyor…',
+        'all_seen' => 'Tüm gönderileri gördünüz.',
         'sort' => [
             'newest' => 'En yeni',
             'top' => 'En iyi',
