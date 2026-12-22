@@ -10,7 +10,9 @@ use Illuminate\Http\Request;
  * The one address a page is known by in search results: its own path, with
  * none of the visitor's choices in it. A page number stays, so each page of
  * the feed or of a profile's posts is a page of its own
- * (docs/architecture/seo.md). A post's and a game's page name their own
+ * (docs/architecture/seo.md) — the page shown, not the one asked for: a list
+ * asked for a page past its last shows the last (ShowsAPageThatExists), and
+ * names that one. A post's and a game's page name their own
  * (canonical_post_url(), the game's link) and never ask here.
  *
  * A language edition's page (`/de/about`) names itself while the edition is
@@ -22,6 +24,14 @@ use Illuminate\Http\Request;
  */
 final class Canonical
 {
+    private const string PAGE_SHOWN = 'seo.page_shown';
+
+    /** The page a list showed in place of the one its address asked for, which does not exist. */
+    public static function pageShown(Request $request, int $page): void
+    {
+        $request->attributes->set(self::PAGE_SHOWN, $page);
+    }
+
     public static function url(Request $request): string
     {
         $prefix = app(LanguagePrefix::class);
@@ -36,7 +46,8 @@ final class Canonical
     {
         $prefix = app(LanguagePrefix::class);
         $url = $prefix->current() !== null ? $prefix->swap($request->url(), null) : $request->url();
-        $page = $request->query('page');
+        $shown = $request->attributes->get(self::PAGE_SHOWN);
+        $page = is_int($shown) ? (string) $shown : $request->query('page');
 
         return is_string($page) && preg_match('/^[1-9][0-9]{0,5}$/', $page) === 1 && $page !== '1'
             ? $url.'?page='.$page

@@ -112,6 +112,8 @@
         @if($post->public_image_url || $feedImageVideo)
             @php
                 $feedImage = $postImagePresenter->responsive($post, \App\Enums\PostImageContext::Feed);
+                // A page that shows a picture not known to be safe is labelled adult; a card without one labels nothing.
+                \App\Support\Seo\AdultContent::drawn(request(), $post);
             @endphp
             <div class="mt-3">
                 <x-media.post-image

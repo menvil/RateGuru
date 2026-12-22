@@ -100,9 +100,12 @@ Route::group($languagePrefix, function (): void {
 Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function () use ($languagePrefix) {
     Route::group($languagePrefix, function (): void {
         Route::get('/', FeedPage::class)->name('feed');
+        // The feed of what is safe for work, at an address of its own that search engines index (FeedPage::SFW_ROUTE).
+        Route::get('/sfw', FeedPage::class)->defaults('sfw', true)->name(FeedPage::SFW_ROUTE);
 
-        // A post its author deleted answers Gone, so search engines drop it at once (PostShow).
-        Route::get('/posts/{post}', PostShow::class)->withTrashed()->name('posts.show');
+        // A post its author deleted answers Gone, so search engines drop it at once (PostShow). An address no post
+        // can have — not a number, a leading zero, past a key's range — is not found before the database is asked.
+        Route::get('/posts/{post}', PostShow::class)->where('post', Post::ROUTE_KEY_PATTERN)->withTrashed()->name('posts.show');
 
         Route::get('/u/{username}', ProfilePage::class)->name('profile.show');
 
@@ -133,7 +136,7 @@ Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function ()
     });
 
     // A share on its way to a provider: never at a prefix, as what is shared is the plain address.
-    Route::get('/posts/{post}/share/{provider}', SharePostController::class)->whereNumber('post')->name('posts.share');
+    Route::get('/posts/{post}/share/{provider}', SharePostController::class)->where('post', Post::ROUTE_KEY_PATTERN)->name('posts.share');
 
     // A game's result shared to a provider, likewise only while Project settings has games on.
     Route::middleware(EnsureGamesAreEnabled::class)->group(function () {

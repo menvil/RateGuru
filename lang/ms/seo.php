@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Halaman :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Selamat untuk kerja',
+        'description' => 'Siaran di :site yang selamat untuk kerja.',
+    ],
     'post' => [
         'description' => ':title — lihat dan nilai siaran ini di :site.',
     ],

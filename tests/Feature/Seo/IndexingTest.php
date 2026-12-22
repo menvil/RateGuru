@@ -34,7 +34,8 @@ it('leaves the pages for one person out, and keeps following them', function (st
 ]);
 
 it('leaves the feed with a choice in its address out, and keeps the feed and its later pages in', function () {
-    Post::factory()->published()->create();
+    config()->set('feed.default_per_page', 1);
+    Post::factory()->published()->count(2)->create();
 
     foreach (['/?search=cat', '/?sort=top', '/?tag=cats', '/?category[]=pets', '/?mode=sfw'] as $faceted) {
         expect($this->get($faceted)->headers->get(Indexing::HEADER))->toBe('noindex, follow', $faceted);
@@ -104,4 +105,12 @@ it('says so on every routed answer anywhere but production: a guard\'s early red
         ->and($redirect->headers->get(Indexing::HEADER))->toBe('noindex, nofollow')
         ->and($push->headers->get(Indexing::HEADER))->toBe('noindex, nofollow')
         ->and($this->get('/site.webmanifest')->headers->get(Indexing::HEADER))->toBe('noindex, nofollow');
+});
+
+it('leaves a page past a list\'s last out, which shows the last one, and keeps the last one in', function () {
+    config()->set('feed.default_per_page', 1);
+    Post::factory()->published()->count(2)->create();
+
+    expect($this->get('/?page=99')->assertOk()->headers->get(Indexing::HEADER))->toBe('noindex, follow')
+        ->and($this->get('/?page=2')->headers->get(Indexing::HEADER))->toBeNull();
 });

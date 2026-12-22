@@ -4,7 +4,7 @@
 --}}
 <section class="rg-game__card" data-testid="game-step-landing">
     @if ($game['cover'])
-        <img class="rg-game__cover" src="{{ $game['cover']->src }}" @if ($game['cover']->srcset) srcset="{{ $game['cover']->srcset }}" sizes="{{ $game['cover']->sizes }}" @endif alt="" @if ($game['cover']->width) width="{{ $game['cover']->width }}" height="{{ $game['cover']->height }}" @endif>
+        <x-games.picture class="rg-game__cover" :image="$game['cover']" />
     @endif
     <p class="rg-game__eyebrow">{{ __('games.play.pairs_meta', ['count' => $game['roundCount']]) }}</p>
     <x-games.headline :text="$shown['title']" />

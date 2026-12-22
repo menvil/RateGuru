@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => ':page. lapa',
     ],
+    'sfw_feed' => [
+        'title' => 'Droši darbā',
+        'description' => ':site ieraksti, kas ir droši darbā.',
+    ],
     'post' => [
         'description' => ':title — apskati un novērtē šo ierakstu vietnē :site.',
     ],

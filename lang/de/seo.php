@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Seite :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Jugendfrei',
+        'description' => 'Beiträge auf :site, die jugendfrei sind.',
+    ],
     'post' => [
         'description' => ':title – sieh dir diesen Beitrag auf :site an und bewerte ihn.',
     ],

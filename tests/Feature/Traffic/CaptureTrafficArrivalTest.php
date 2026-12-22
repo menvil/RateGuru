@@ -254,6 +254,7 @@ it('hands the site’s own pages their unpaid arrival while Record site visits i
     $author = User::factory()->create(['username' => 'site_capture_author']);
     $pages = [
         '/' => 'feed',
+        '/sfw' => 'feed.sfw',
         '/posts/'.$post->id => 'posts.show',
         '/u/'.$author->username => 'profile.show',
         '/about' => 'pages.about',
@@ -508,6 +509,7 @@ it('records no paid click on a page that is no landing — a password reset, a c
 it('tells Check a link the pages a paid click lands on, as it records them', function () {
     expect(CaptureTrafficArrival::takesPaidClickAt('/games/'.$this->slug))->toBeTrue()
         ->and(CaptureTrafficArrival::takesPaidClickAt('/'))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/sfw'))->toBeTrue()
         ->and(CaptureTrafficArrival::takesPaidClickAt(route('posts.show', Post::factory()->published()->create(), false)))->toBeTrue()
         ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.reset', ['token' => 'a-reset-token'], false)))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt(route('password.request', [], false)))->toBeFalse()
@@ -526,10 +528,11 @@ it('tells Check a link the pages a paid click lands on, as it records them', fun
         // Nor is an address of a post never written: its page is not found before anything is recorded.
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/'.(Post::withTrashed()->max('id') + 1000)))->toBeFalse();
 
-    // A spelling the live route takes is one a click lands on: leading zeros find the post as its own id does.
+    // A post is at its own id alone: with leading zeros its address is not found, as the live route answers it.
     $live = Post::factory()->published()->create();
 
-    expect(CaptureTrafficArrival::takesPaidClickAt('/posts/00'.$live->id))->toBeTrue()
+    expect(CaptureTrafficArrival::takesPaidClickAt('/posts/'.$live->id))->toBeTrue()
+        ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/00'.$live->id))->toBeFalse()
         ->and(CaptureTrafficArrival::takesPaidClickAt('/posts/000'))->toBeFalse();
 });
 

@@ -1,4 +1,9 @@
 <div data-testid="profile-page" class="mx-auto w-full max-w-4xl">
+    @if ($structuredData !== null)
+        @push('meta')
+            <script type="application/ld+json">{!! $structuredData !!}</script>
+        @endpush
+    @endif
 
     {{-- Profile Header --}}
     <section

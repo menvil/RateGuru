@@ -5,6 +5,10 @@ return [
     'feed' => [
         'page_title' => 'Page :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Safe for work',
+        'description' => 'Posts on :site that are safe for work.',
+    ],
     'post' => [
         'description' => ':title — see and rate this post on :site.',
     ],

@@ -4,6 +4,7 @@ namespace App\Support\Seo;
 
 use App\Enums\UserStatus;
 use App\Http\Middleware\ReadLanguagePrefix;
+use App\Livewire\Feed\FeedPage;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
@@ -50,7 +51,7 @@ final class Indexing
             ! $production => 'noindex, nofollow',
             $request->routeIs(self::PRIVATE_ROUTES),
             $request->attributes->get(self::ATTRIBUTE) === true,
-            $request->routeIs('feed') && self::isFacet($request),
+            $request->routeIs('feed', FeedPage::SFW_ROUTE) && self::isFacet($request),
             self::atEditionOutOfSearch($request) => 'noindex, follow',
             default => null,
         };

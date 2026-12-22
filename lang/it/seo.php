@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Pagina :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Adatto al lavoro',
+        'description' => 'I post su :site adatti al lavoro.',
+    ],
     'post' => [
         'description' => ':title — guarda e valuta questo post su :site.',
     ],

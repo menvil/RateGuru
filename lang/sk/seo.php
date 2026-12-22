@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Strana :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Bezpečné do práce',
+        'description' => 'Príspevky na :site, ktoré sú bezpečné do práce.',
+    ],
     'post' => [
         'description' => ':title — pozrite si tento príspevok a ohodnoťte ho na :site.',
     ],

@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Pagina :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Sigur la locul de muncă',
+        'description' => 'Postări de pe :site sigure la locul de muncă.',
+    ],
     'post' => [
         'description' => ':title — vezi și evaluează această postare pe :site.',
     ],

@@ -65,7 +65,7 @@
                 data-testid="game-option-{{ $position }}"
             >
                 @if ($option['image'])
-                    <img class="rg-game__image" src="{{ $option['image']->src }}" @if ($option['image']->srcset) srcset="{{ $option['image']->srcset }}" sizes="{{ $option['image']->sizes }}" @endif alt="{{ $option['label'] }}" @if ($option['image']->width) width="{{ $option['image']->width }}" height="{{ $option['image']->height }}" @endif decoding="async">
+                    <x-games.picture class="rg-game__image" :image="$option['image']" :alt="$option['label']" decoding="async" />
                 @else
                     <span class="rg-game__image rg-game__image--missing">{{ __('games.play.image_missing') }}</span>
                 @endif

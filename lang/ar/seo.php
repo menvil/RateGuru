@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'الصفحة :page',
     ],
+    'sfw_feed' => [
+        'title' => 'آمن للعمل',
+        'description' => 'منشورات على :site آمنة للعمل.',
+    ],
     'post' => [
         'description' => ':title — شاهد هذا المنشور وقيّمه على :site.',
     ],

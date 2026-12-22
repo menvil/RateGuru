@@ -27,6 +27,13 @@ class FeedPage extends Component
 {
     use CountsPostViews;
 
+    /**
+     * The feed of what is safe for work at an address of its own (`/sfw`), so
+     * search engines index it beside the home page and show it where adult
+     * results are filtered out (docs/architecture/seo.md, "The SFW feed").
+     */
+    public const string SFW_ROUTE = 'feed.sfw';
+
     private RatingConfigurationManager $ratingConfiguration;
 
     private ActiveCategorySlugsQuery $activeCategorySlugs;
@@ -65,6 +72,14 @@ class FeedPage extends Component
     #[Locked]
     public string $preferredMode = '';
 
+    /**
+     * The mode the page's own address is for — sfw at the SFW feed's — and
+     * nothing on the home page. It wins over the address's ?mode= and the
+     * visitor's choice, and is never written into the address.
+     */
+    #[Locked]
+    public string $pageMode = '';
+
     public ?int $selectedPostId = null;
 
     public ?string $deleteError = null;
@@ -77,7 +92,8 @@ class FeedPage extends Component
         $this->activeCategorySlugs = $activeCategorySlugs;
     }
 
-    public function mount(): void
+    /** @param  bool  $sfw  the SFW feed's own address (FeedPage::SFW_ROUTE), by its route's default */
+    public function mount(bool $sfw = false): void
     {
         // One of the modes, or nothing: anything else reads as the default.
         // One asked for by the address is kept in this browser too: someone
@@ -86,6 +102,14 @@ class FeedPage extends Component
         $user = auth()->user();
         $preference = app(ContentModePreference::class);
         $this->preferredMode = $preference->current(request(), $user instanceof User ? $user : null)->value;
+
+        // The SFW feed's own address names its mode, as ?mode=sfw would, and the address keeps no other.
+        if ($sfw) {
+            $this->pageMode = FeedContentMode::Sfw->value;
+            $this->mode = '';
+            $preference->rememberInBrowser(FeedContentMode::Sfw);
+            $this->preferredMode = $this->pageMode;
+        }
 
         // The address's mode is the visitor's from here on, on this page too.
         if ($this->mode !== '') {
@@ -316,17 +340,33 @@ class FeedPage extends Component
         return $this->normalizeFilterValues($values, $allowed);
     }
 
-    /** The mode this feed shows: the address's, else the visitor's (preferredMode). */
+    /** The mode this feed shows: its page's (the SFW feed's), else the address's, else the visitor's (preferredMode). */
     public function effectiveMode(): string
     {
-        return $this->mode !== '' ? $this->mode : $this->preferredMode;
+        return match (true) {
+            $this->pageMode !== '' => $this->pageMode,
+            $this->mode !== '' => $this->mode,
+            default => $this->preferredMode,
+        };
     }
 
-    /** A switcher on the page chose: the feed follows it, and its address no longer names another. */
+    /**
+     * A switcher on the page chose: the feed follows it, and its address no
+     * longer names another. The SFW feed shows nothing else: another choice,
+     * kept by the switcher, is the home page's.
+     */
     #[On('content-mode-changed')]
     public function followContentMode(mixed $mode = null): void
     {
         $chosen = FeedContentMode::tryFromInput($mode);
+
+        if ($chosen !== null && $this->pageMode !== '') {
+            if ($chosen->value !== $this->pageMode) {
+                $this->redirectRoute('feed', navigate: true);
+            }
+
+            return;
+        }
 
         if ($chosen !== null) {
             $this->mode = '';
@@ -374,14 +414,20 @@ class FeedPage extends Component
 
     public function render(): View
     {
-        // The home page's title and description are the project's own; a later page is numbered (PageMeta).
+        // The home page's title and description are the project's own, the SFW feed's its own; a later page of
+        // either is numbered (PageMeta).
         $page = (int) request()->query('page', '1');
+        $settings = app(ProjectSettingsManager::class)->current();
+        $sfw = $this->pageMode !== '';
+        $numbered = $page > 1 ? __('seo.feed.page_title', ['page' => $page]) : '';
 
         return view('livewire.feed.feed-page')
             ->layout('layouts.app', [
                 ...app(AppLayoutData::class)->toArray(),
-                'metaDescription' => PageMeta::homeDescription(app(ProjectSettingsManager::class)->current()),
+                'metaDescription' => $sfw
+                    ? __('seo.sfw_feed.description', ['site' => $settings->siteName()])
+                    : PageMeta::homeDescription($settings),
             ])
-            ->title($page > 1 ? __('seo.feed.page_title', ['page' => $page]) : '');
+            ->title($sfw ? __('seo.sfw_feed.title').($numbered !== '' ? ' · '.$numbered : '') : $numbered);
     }
 }

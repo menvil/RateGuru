@@ -32,6 +32,7 @@ final class LandingRoute
      */
     private const array PAGES = [
         'feed' => ['/', 'Home feed'],
+        'feed.sfw' => ['/sfw', 'SFW feed'],
         'posts.show' => ['/posts/…', 'Post'],
         'profile.show' => ['/u/…', 'Profile'],
         'saved-posts.index' => ['/saved', 'Saved posts'],
