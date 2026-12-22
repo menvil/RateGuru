@@ -8,6 +8,7 @@ use App\Data\Studio\StudioDiscussionVotesSettings;
 use App\Data\Studio\StudioDiscussionVoteTargetSettings;
 use App\Data\Studio\StudioVoteData;
 use App\Data\Studio\StudioVotesData;
+use App\Enums\CommentStatus;
 use App\Enums\StudioActionType;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
@@ -1332,7 +1333,11 @@ final class StudioPlanDiscussionVotesEditor extends Component
      * vote on one could be cast, and while it stood every save would be
      * refused. One given no votes goes unsaid, and the votes as saved are
      * still the saved ones; one given votes takes them along, says so once,
-     * and the change is saved as any other is.
+     * and the change is saved as any other is. Votes go only with a comment
+     * the post really stopped showing (stillShown()): one merely no longer
+     * drawn — past the latest StudioBoostThread::MOST_SHOWN, its votes not
+     * saved yet — keeps them, and is drawn again once they are saved
+     * (StudioBoostThread::shownFor()).
      *
      * @param  array<int|string, array<string, mixed>>  $anchors  the comments votes are prepared on now (anchors()), read from the plan as it is
      */
@@ -1343,6 +1348,8 @@ final class StudioPlanDiscussionVotesEditor extends Component
         }
 
         $vanished = array_diff_key(array_filter($this->targets, is_string(...), ARRAY_FILTER_USE_KEY), $anchors);
+        $voted = array_keys(array_filter($vanished, fn (array $target): bool => $target['up'] + $target['down'] > 0));
+        $vanished = array_diff_key($vanished, array_flip($this->stillShown($voted)));
 
         if ($vanished === []) {
             return;
@@ -1363,6 +1370,33 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $this->toast(($one ? 'A comment' : count($vanished).' comments').' already under the post '.($one ? 'is' : 'are').' no longer shown there: '
             .($one ? 'its ' : 'their ').$votes.' prepared '.($votes === 1 ? 'vote is' : 'votes are').' taken away.', 'warning');
         $this->change();
+    }
+
+    /**
+     * Of these comments already under a boost's post, by their keys
+     * (`p{comment}`), the ones the post still shows: visible and not deleted,
+     * under a post that still takes comments — as the votes are made of them
+     * (BuildStudioDiscussionVotesData), however many came since.
+     *
+     * @param  list<int|string>  $keys
+     * @return list<string>
+     */
+    private function stillShown(array $keys): array
+    {
+        $plan = $keys !== [] ? StudioPlan::query()->find($this->planId) : null;
+        $post = $plan !== null && $plan->isBoost() && $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
+
+        if ($post === null || ! $post->canReceiveComments()) {
+            return [];
+        }
+
+        return Comment::query()
+            ->whereKey(array_map(fn (int|string $key): int => (int) substr((string) $key, 1), $keys))
+            ->where('post_id', $post->id)
+            ->where('status', CommentStatus::Visible)
+            ->pluck('id')
+            ->map(fn (mixed $id): string => 'p'.$id)
+            ->all();
     }
 
     /**
@@ -2055,7 +2089,8 @@ final class StudioPlanDiscussionVotesEditor extends Component
      * tree draws them: the plan's own — C1, C2, … at their moments after the
      * post — then, for a boost, each comment already under its post the post
      * still shows and the plan did not write itself (StudioBoostThread::shownFor(),
-     * writtenBy()) — E1, E2, … as the tree names them (postedLabels()), at its
+     * writtenBy()): the latest, and every one with votes prepared on it,
+     * however old — E1, E2, … as the tree names them (postedLabels()), at its
      * own moment after the start, never before it
      * (BuildStudioDiscussionVotesData::postedMoment()). Each with its writer,
      * who never votes on it, the others who never do — a Persona that voted on

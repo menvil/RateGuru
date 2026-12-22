@@ -1,6 +1,5 @@
 <?php
 
-use App\Enums\CommentStatus;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioDiscussionGenerationMode;
@@ -16,7 +15,6 @@ use App\Filament\Support\AdminTimeZone;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Livewire\Admin\StudioPlanActionPlan;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
-use App\Models\Comment;
 use App\Models\Post;
 use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
@@ -424,15 +422,7 @@ it('draws a member\'s early comment however many came after it, while a request 
 });
 
 it('says so when a runaway thread has more comments than the tree draws, the latest drawn', function () {
-    $writer = User::factory()->persona()->create();
-    Comment::query()->insert(array_map(fn (int $minute): array => [
-        'post_id' => $this->post->id,
-        'user_id' => $writer->id,
-        'body' => 'Comment '.$minute,
-        'status' => CommentStatus::Visible->value,
-        'created_at' => CarbonImmutable::parse('2026-12-01 01:00:00')->addMinutes($minute),
-        'updated_at' => CarbonImmutable::parse('2026-12-01 01:00:00')->addMinutes($minute),
-    ], range(1, StudioBoostThread::MOST_SHOWN)));
+    runawayThread($this->post);
 
     $editor = discussionEditor(studioBoostOf($this->post))
         ->assertSeeHtml('data-testid="studio-discussion-posted-cut"')

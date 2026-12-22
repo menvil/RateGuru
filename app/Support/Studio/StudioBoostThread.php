@@ -13,6 +13,7 @@ use App\Models\Post;
 use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
+use App\Models\StudioPlanVote;
 use App\Models\User;
 use Carbon\CarbonImmutable;
 
@@ -28,9 +29,11 @@ use Carbon\CarbonImmutable;
  * Action plan draw every one up to MOST_SHOWN (shownFor()), as the post's
  * card counts every one — a member's comment that came early, before a
  * Studio thread spread over the hours after it, is never left off the
- * screen because the latest ones were sixty Personas'. Each is named as a thread's request names it, `posted_1`,
- * `posted_2`, … — or by the names a generation kept, so a comment keeps its
- * name between the request and its answer — and its writer by an alias:
+ * screen because the latest ones were sixty Personas', and one the plan
+ * prepares votes on is drawn however many came since. Each is named as a
+ * thread's request names it, `posted_1`, `posted_2`, … — or by the names a
+ * generation kept, so a comment keeps its name between the request and its
+ * answer — and its writer by an alias:
  * `poster` for the post's author, `person_1`, `person_2`, … for everybody
  * else, member and Persona alike. Never a username, an email or an id — nor
  * one said in a comment's text, which the request carries with those names
@@ -74,7 +77,7 @@ final readonly class StudioBoostThread
      * The post's thread as it is now.
      *
      * @param  array<int, string>|null  $aliases  the names a generation kept, by comment id: only those comments, by those names
-     * @param  list<int>  $including  comments read besides the latest, however old, while the post shows them — those a plan's replies answer — each with its replies
+     * @param  list<int>  $including  comments read besides the latest, however old, while the post shows them — those a plan's replies answer, or it prepares votes under — each with its replies
      * @param  int|null  $most  how many of the latest are read: `content_studio.boost.context_comments` unless given
      */
     public static function of(Post $post, ?array $aliases = null, array $including = [], ?int $most = null): self
@@ -159,13 +162,16 @@ final readonly class StudioBoostThread
 
     /**
      * The post's thread as the screens draw it for a plan of it: every
-     * comment the post shows, up to MOST_SHOWN of the latest, and every one
-     * the plan's own replies answer — members' and Personas' alike, never
-     * only the latest the request is capped to.
+     * comment the post shows, up to MOST_SHOWN of the latest, every one the
+     * plan's own replies answer, and every branch the plan prepares votes in
+     * — members' and Personas' alike, never only the latest the request is
+     * capped to. A comment with votes prepared on it is drawn however many
+     * came since, so the votes editor never takes for gone, and lets go of
+     * the votes on, a comment the post still shows.
      */
     public static function shownFor(Post $post, StudioPlan $plan): self
     {
-        return self::of($post, null, self::answeredBy($plan), self::MOST_SHOWN);
+        return self::of($post, null, array_values(array_unique([...self::answeredBy($plan), ...self::votedIn($plan)])), self::MOST_SHOWN);
     }
 
     /**
@@ -204,6 +210,22 @@ final readonly class StudioBoostThread
     {
         return StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->whereNotNull('reply_to_comment_id')
             ->pluck('reply_to_comment_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
+    }
+
+    /**
+     * The comments on the post whose branches a plan prepares votes in: each
+     * comment voted on, or the one a reply voted on is under — read with its
+     * replies, a reply is drawn under its own comment.
+     *
+     * @return list<int>
+     */
+    private static function votedIn(StudioPlan $plan): array
+    {
+        return Comment::query()
+            ->whereIn('id', StudioPlanVote::query()->select('comment_id')->where('studio_plan_id', $plan->getKey())->whereNotNull('comment_id'))
+            ->get(['id', 'parent_id'])
+            ->map(fn (Comment $comment): int => (int) ($comment->parent_id ?? $comment->id))
+            ->unique()->values()->all();
     }
 
     /**

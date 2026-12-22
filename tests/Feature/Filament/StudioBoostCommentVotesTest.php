@@ -28,7 +28,8 @@ use Livewire\Livewire;
  * it on the site, and Spread over the posted comments sets them all at once,
  * more of them on the comments that already score higher, never more on one
  * than the voters chosen can cast. A comment hidden while the editor is open
- * stops no other comment's votes from being saved. Once the boost ran, a
+ * stops no other comment's votes from being saved; one merely past the
+ * latest the screens draw keeps its votes. Once the boost ran, a
  * comment it wrote is drawn once, as its own, leaving no gap in the names of
  * the others, nor a thread said to be cut.
  */
@@ -333,4 +334,65 @@ it('keeps the totals asked of the comments to come when the votes on a comment a
 
     expect(StudioPlanVote::query()->where('discussion_node_id', $node)->count())->toBe(5)
         ->and(StudioPlanVote::query()->where('comment_id', $this->member->id)->count())->toBe(3);
+});
+
+it('keeps the votes prepared on a comment already there once newer comments push it past the latest the screens draw, and takes them only once it is hidden', function () {
+    $key = 'p'.$this->member->id;
+    $editor = discussionVotesEditor($this->boost)->call('setVotes', $key, 'up', 2)->assertHasNoErrors();
+    // A runaway thread: as many newer comments as the screens draw, the member's comment and its reply older than all.
+    runawayThread($this->post);
+
+    // Still shown on the post: kept on the next request, drawn with its branch, and opened again as saved.
+    $editor->call('$refresh')
+        ->assertNotDispatched('rg-admin-toast')
+        ->assertSet("targets.{$key}.up", 2)
+        ->assertSet('targets', fn (array $targets): bool => isset($targets['p'.$this->reply->id]));
+
+    expect(StudioBoostThread::shownFor($this->post, $this->boost->fresh())->comment($this->member->id))->not->toBeNull()
+        ->and(StudioBoostThread::shownFor($this->post, $this->boost->fresh())->comment($this->reply->id)['parent_id'] ?? null)->toBe($this->member->id);
+
+    discussionVotesEditor($this->boost->fresh())
+        ->assertSet("targets.{$key}.up", 2)
+        ->call('setVotes', 'p'.$this->reply->id, 'down', 1)
+        ->assertHasNoErrors();
+
+    expect(StudioPlanVote::query()->where('comment_id', $this->member->id)->count())->toBe(2)
+        ->and(StudioPlanVote::query()->where('comment_id', $this->reply->id)->count())->toBe(1);
+
+    // Hidden, it is gone from the post: its votes go with it, said so.
+    app(HideCommentAction::class)->handle(User::factory()->admin()->create(), $this->member->fresh(), 'spam');
+
+    $editor = discussionVotesEditor($this->boost->fresh());
+    $editor->call('setVotes', 'p'.$this->reply->id, 'down', 2)
+        ->assertHasNoErrors()
+        ->assertSet('targets', fn (array $targets): bool => ! isset($targets[$key]));
+
+    expect(StudioPlanVote::query()->where('comment_id', $this->member->id)->exists())->toBeFalse()
+        ->and(StudioPlanVote::query()->where('comment_id', $this->reply->id)->count())->toBe(2);
+});
+
+it('keeps votes not saved yet on a comment already there that newer comments push past the latest the screens draw', function () {
+    $key = 'p'.$this->member->id;
+    // Chosen by hand, nobody yet: the votes asked can't be made, so nothing is saved.
+    $editor = discussionVotesEditor($this->boost)
+        ->set('voterMode', 'manual')->call('clearVoters')
+        ->call('setVotes', $key, 'up', 2)
+        ->assertSet("targets.{$key}.up", 2)
+        ->assertSet('unsaved', true);
+
+    expect(StudioPlanVote::query()->where('comment_id', $this->member->id)->exists())->toBeFalse();
+
+    runawayThread($this->post);
+
+    // No longer drawn, still shown on the post: the votes asked of it stay, and are saved once voters are chosen.
+    $editor->call('$refresh')
+        ->assertNotDispatched('rg-admin-toast')
+        ->assertSet("targets.{$key}.up", 2)
+        ->call('toggleVoter', $this->voters[0]->id)->call('toggleVoter', $this->voters[1]->id)
+        ->assertHasNoErrors();
+
+    expect(StudioPlanVote::query()->where('comment_id', $this->member->id)->pluck('persona_user_id')->sort()->values()->all())
+        ->toBe([$this->voters[0]->id, $this->voters[1]->id]);
+
+    discussionVotesEditor($this->boost->fresh())->assertSet("targets.{$key}.up", 2);
 });

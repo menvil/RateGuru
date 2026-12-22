@@ -198,6 +198,7 @@ use App\Support\Seo\AdultContent;
 use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\StudioAi\StudioClock;
 use App\Support\StudioAi\StudioSampleFile;
@@ -16249,6 +16250,25 @@ function postedComment(Post $post, string $at, ?User $by = null, ?Comment $answe
         'created_at' => $at,
         'updated_at' => $at,
     ])->fresh();
+}
+
+/**
+ * A runaway thread under the post: as many comments as the screens draw
+ * (StudioBoostThread::MOST_SHOWN), all by one Persona, one a minute from that
+ * moment on — so every comment written before it is past the latest drawn.
+ */
+function runawayThread(Post $post, string $from = '2026-12-01 01:00:00'): void
+{
+    $writer = User::factory()->persona()->create();
+
+    Comment::query()->insert(array_map(fn (int $minute): array => [
+        'post_id' => $post->id,
+        'user_id' => $writer->id,
+        'body' => 'Comment '.$minute,
+        'status' => CommentStatus::Visible->value,
+        'created_at' => CarbonImmutable::parse($from)->addMinutes($minute),
+        'updated_at' => CarbonImmutable::parse($from)->addMinutes($minute),
+    ], range(1, StudioBoostThread::MOST_SHOWN)));
 }
 
 /**

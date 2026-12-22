@@ -1048,11 +1048,15 @@ while the editor is open — hidden or deleted — is taken out of the settings
 on the next request, so it never holds up a save of the others: given no
 votes it goes unsaid, given some they go with it, said in a warning, and the
 change is saved; any refusal of a comment no longer drawn is said in the
-Generate strip's status all the same. One the post starts showing while the
-editor is open — written since by a member, say — is taken into the settings
-on the next request with no votes and the default timing, the others keeping
-what was set, so its breakdown opens and takes votes like any other's; that
-alone is no change to save. **Spread over the posted comments**, on the Comment
+Generate strip's status all the same. Only a comment the post really stopped
+showing loses its votes: one with votes saved on it is drawn however many
+newer comments push it past the latest `StudioBoostThread::MOST_SHOWN`
+(`StudioBoostThread::shownFor()`), opened again as saved, and one past them
+with votes not saved yet keeps them until they are. One the post starts
+showing while the editor is open — written since by a member, say — is taken
+into the settings on the next request with no votes and the default timing,
+the others keeping what was set, so its breakdown opens and takes votes like
+any other's; that alone is no change to save. **Spread over the posted comments**, on the Comment
 votes card, sets them all at once: so many votes, so many in a hundred of them
 up, over so long from each comment's moment, the votes prepared on them
 replaced (`spreadOnPosted()`). They are never shared out evenly:
@@ -2102,7 +2106,8 @@ only the latest `content_studio.boost.context_comments` a request carries: a
 member's comment that came early — before a Studio thread spread over the
 hours after it — is not left off the screen because the latest sixty were
 Personas'. Only a runaway thread past `StudioBoostThread::MOST_SHOWN` (500) is
-cut, the latest drawn, and the step says how many the post shows — both counts
+cut, the latest drawn and besides them every branch the plan prepares votes
+in, however old, and the step says how many the post shows — both counts
 without the comments the plan wrote itself once it ran, which the tree draws
 as its own, so a boost that ran is never said to be cut. A comment on the post among
 them has Reply, opening the comment dialog on it (`reply-posted`): its moment
