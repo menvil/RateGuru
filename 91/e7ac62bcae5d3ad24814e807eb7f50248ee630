@@ -1,0 +1,55 @@
+app/Services/Media/Exceptions/ErasedImageException.php
+  s_b888557d4d545d::t_7e0e7df3a95458 1-12
+app/Enums/ModerationActionType.php
+  s_b888557d4d545d::t_7e0e7df3a95458 26-27
+app/Console/Commands/MediaFinishErasuresCommand.php
+  s_b888557d4d545d::t_7e0e7df3a95458 1-32
+app/Livewire/Admin/UserEditor.php
+  s_b888557d4d545d::t_7e0e7df3a95458 361
+app/Services/Media/Exceptions/ErasedVideoException.php
+  s_b888557d4d545d::t_7e0e7df3a95458 1-12
+app/Services/Media/MediaVariantWriter.php
+  s_b888557d4d545d::t_7e0e7df3a95458 8,209-210
+app/Models/MediaErasure.php
+  s_b888557d4d545d::t_7e0e7df3a95458 1-61
+app/Support/Media/ImageUploadStorer.php
+  s_b888557d4d545d::t_7e0e7df3a95458 6-7,20-21,39-41
+tests/Feature/Actions/ErasePostActionTest.php
+  s_b888557d4d545d::t_b8e1ced1b9a106 1-139,141-227
+  ai_agent 140
+app/Support/Moderation/ErasurePlan.php
+  s_b888557d4d545d::t_7e0e7df3a95458 1-29
+app/Policies/PostPolicy.php
+  s_b888557d4d545d::t_7e0e7df3a95458 131-141
+database/migrations/2026_12_22_130000_create_media_erasures_table.php
+  s_b888557d4d545d::t_7e0e7df3a95458 1-39
+app/Support/Media/VideoUploadStorer.php
+  s_b888557d4d545d::t_7e0e7df3a95458 7-8,80-82
+app/Services/Media/MediaEraser.php
+  s_b888557d4d545d::t_7e0e7df3a95458 1-118
+app/Queries/Posts/ErasurePlanQuery.php
+  s_b888557d4d545d::t_b8e1ced1b9a106 1-52
+routes/console.php
+  s_b888557d4d545d::t_7e0e7df3a95458 38-40
+app/Exceptions/Moderation/CannotEraseException.php
+  s_b888557d4d545d::t_7e0e7df3a95458 1-38
+app/Actions/Moderation/ErasePostAction.php
+  s_b888557d4d545d::t_7e0e7df3a95458 1-11,13-110
+  s_b888557d4d545d::t_b8e1ced1b9a106 12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "91e7ac62bcae5d3ad24814e807eb7f50248ee630",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
