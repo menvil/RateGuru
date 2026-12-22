@@ -1039,8 +1039,12 @@ picture no box: the img stays the item of the button, flex or grid box that
 held it, sized by its own classes (`ResponsiveMediaBrowserTest` and
 `ImageViewerLayoutBrowserTest` measure the pictures as drawn). The post card,
 drawer and post page (`post-image`), every avatar (`ui.avatar`, from
-`resolved_avatar_avif_srcset`) and a medal's picture (`engagement.medal-art`,
-from `MedalArtPresenter::avifUrl()`) use it. The fullscreen viewer keeps its
+`resolved_avatar_avif_srcset`), a medal's picture (`engagement.medal-art`,
+from `MedalArtPresenter::avifUrl()`) and a game's pictures (`games.picture`)
+use it. A game fetches its next pair once the pictures of the one on screen
+are in, by drawing it out of sight (`hidden`), so the browser picks each file as it will when the pair
+is shown; a `<link rel="prefetch">` names one file for every screen, which is
+rarely the one then drawn. The fullscreen viewer keeps its
 WebP `<img>`: its srcset may end in the master, which has no copy to offer in
 its place. The share picture (`shareUrl()`, `post_detail_1920`) and the Open
 Graph image are unchanged.

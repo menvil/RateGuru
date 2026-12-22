@@ -2731,6 +2731,25 @@ it('renders a pool that takes a 100 MB video upload, and keeps the internal vhos
     }
 })->group('bsvc-provisioning');
 
+it('renders a pool that keeps workers waiting for a visitor, so a page finds its connection to PostgreSQL open', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $pool = bsvcRenderTarget($scratch, preActivationRegistryPath(), 'tits-guru')['FPM'];
+        $setting = fn (string $name): int => preg_match('/^pm\.'.$name.' = (\d+)$/m', $pool, $match) === 1 ? (int) $match[1] : 0;
+
+        expect($pool)->toContain("pm = dynamic\n")
+            ->not->toContain('process_idle_timeout')
+            ->and($setting('min_spare_servers'))->toBeGreaterThanOrEqual(1)
+            // As PHP-FPM requires: it starts within what it keeps waiting, and keeps no more than it may run.
+            ->and($setting('start_servers'))->toBeGreaterThanOrEqual($setting('min_spare_servers'))
+            ->toBeLessThanOrEqual($setting('max_spare_servers'))
+            ->and($setting('max_spare_servers'))->toBeLessThanOrEqual($setting('max_children'));
+    } finally {
+        bsvcCleanup($scratch);
+    }
+})->group('bsvc-provisioning');
+
 it('refuses a committed Supervisor config that lacks the media worker, before any mutation', function () {
     $scratch = bsvcScratchDir();
 

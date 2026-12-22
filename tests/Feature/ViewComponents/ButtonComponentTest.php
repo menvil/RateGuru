@@ -1,5 +1,6 @@
 <?php
 
+use App\Support\View\ButtonLook;
 use Illuminate\Support\Facades\Blade;
 
 it('renders a UI button with slot content', function () {
@@ -20,6 +21,13 @@ it('renders supported button options', function () {
         ->toMatch('/\sdisabled(?=[\s>])/')
         ->toContain('bg-[rgba(239,68,68,0.12)]')
         ->toContain('w-full');
+});
+
+it('looks as ButtonLook says, by its variant and size, an unknown one as the usual', function () {
+    expect(Blade::render('<x-ui.button variant="secondary" size="sm" class="mt-1">Go</x-ui.button>'))
+        ->toContain('class="'.ButtonLook::classes('secondary', 'sm').' mt-1"')
+        ->and(ButtonLook::classes('no-such', 'no-such'))->toBe(ButtonLook::classes('primary', 'md'))
+        ->and(ButtonLook::classes(fullWidth: true, elevated: true))->toContain(' w-full')->toContain(' shadow-rgUpload');
 });
 
 it('renders the danger button with pointer cursor', function () {
