@@ -16,6 +16,7 @@ use App\Models\StudioPlan;
 use App\Models\StudioPlanVote;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The comments already under a post a boost writes for
@@ -199,6 +200,35 @@ final readonly class StudioBoostThread
         }
 
         return $written;
+    }
+
+    /**
+     * Of these comments, the ones already under a boost's post a vote of the
+     * plan may be on: the post still taking comments, and each comment under
+     * it, visible and not deleted, however many came since — never only the
+     * latest the screens draw — and none the plan wrote itself (writtenBy()),
+     * which are its own. None for a plan that is no boost. What the votes on
+     * those comments are made of (BuildStudioDiscussionVotesData), and what
+     * the Comment votes editor keeps them on while it is open.
+     *
+     * @param  list<int>  $ids
+     * @return Collection<int, Comment> by id, each with its id, writer and moment
+     */
+    public static function stillShown(StudioPlan $plan, array $ids): Collection
+    {
+        $post = $ids !== [] && $plan->isBoost() && $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
+
+        if ($post === null || ! $post->canReceiveComments()) {
+            return new Collection;
+        }
+
+        return Comment::query()
+            ->whereKey($ids)
+            ->where('post_id', $post->id)
+            ->where('status', CommentStatus::Visible)
+            ->whereKeyNot(array_keys(self::writtenBy($plan)))
+            ->get(['id', 'user_id', 'created_at'])
+            ->keyBy('id');
     }
 
     /**

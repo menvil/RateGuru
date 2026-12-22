@@ -7,10 +7,8 @@ use App\Data\Studio\StudioDiscussionVotesSettings;
 use App\Data\Studio\StudioDiscussionVoteTargetSettings;
 use App\Data\Studio\StudioVoteData;
 use App\Data\Studio\StudioVotesData;
-use App\Enums\CommentStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioPlanPublicationMode;
-use App\Models\Comment;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanVote;
@@ -359,7 +357,8 @@ final class BuildStudioDiscussionVotesData
      * with what its votes are made from: its own moment after the start
      * (postedMoment()), who never votes on it — its writer, and every Persona
      * that voted on it on the site — and what its draws are named after; none
-     * for a comment the post no longer shows, nor for one the plan wrote.
+     * for a comment the post no longer shows, nor for one the plan wrote
+     * (StudioBoostThread::stillShown()).
      *
      * @param  array<int, StudioDiscussionVoteTargetSettings>  $posted
      * @return list<array{0: StudioDiscussionVoteTargetSettings, 1: array{offset: int, leftOut: list<int>, purpose: string}|null}>
@@ -370,11 +369,7 @@ final class BuildStudioDiscussionVotesData
             return [];
         }
 
-        $ids = array_values(array_filter(array_map(fn (StudioDiscussionVoteTargetSettings $target): ?int => $target->commentId, $posted)));
-        $comments = $plan->isBoost() && $plan->target_post_id !== null
-            ? Comment::query()->whereKey($ids)->where('post_id', $plan->target_post_id)->where('status', CommentStatus::Visible)
-                ->whereKeyNot(array_keys(StudioBoostThread::writtenBy($plan)))->get(['id', 'user_id', 'created_at'])->keyBy('id')
-            : new Collection;
+        $comments = StudioBoostThread::stillShown($plan, array_values(array_filter(array_map(fn (StudioDiscussionVoteTargetSettings $target): ?int => $target->commentId, $posted))));
         $voted = StudioBoostCastVotes::commentVoters($plan, withScheduled: true);
 
         return array_map(function (StudioDiscussionVoteTargetSettings $target) use ($plan, $comments, $voted): array {

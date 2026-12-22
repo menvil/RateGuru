@@ -165,7 +165,9 @@ it('counts a boost\'s votes from its start', function () {
     postVotesEditor($this->boost)->set('postOn', true)->set('up', 1)
         ->assertSee('after the start and the rest are spread over')
         ->set('tab', 'timing')
-        ->assertSee('Counted from the plan’s start, which is never before the post was published.');
+        ->assertSee('Counted from the plan’s start, which is never before the post was published.')
+        ->assertSee('1 vote · relative to the plan’s start ·')
+        ->assertDontSee('relative to publication');
 });
 
 it('leaves a Persona another approved boost of the post is still to vote on it with out of a random draw', function () {

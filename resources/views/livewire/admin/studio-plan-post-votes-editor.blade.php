@@ -281,7 +281,7 @@
                         </div>
                         <div class="rg-admin-studio__votes-block-head">
                             <span class="rg-admin-studio__persona-name">Every vote</span>
-                            <span class="rg-admin-studio__muted">{{ $savedCount }} {{ $savedCount === 1 ? 'vote' : 'votes' }} · relative to publication · a moment changed here is saved at once, and every vote keeps its own until First vote after or Spread over lays them out again</span>
+                            <span class="rg-admin-studio__muted">{{ $savedCount }} {{ $savedCount === 1 ? 'vote' : 'votes' }} · {{ $boost ? 'relative to the plan’s start' : 'relative to publication' }} · a moment changed here is saved at once, and every vote keeps its own until First vote after or Spread over lays them out again</span>
                         </div>
                         @include('livewire.admin.studio-plan-post-votes-table', ['rows' => $rows, 'editable' => $editable])
                     </div>

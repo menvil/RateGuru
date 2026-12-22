@@ -180,6 +180,20 @@ it('retries a failed action and resumes a held one, each said, and says why when
         ->and($held->fresh()->status)->toBe(StudioActionStatus::Pending);
 });
 
+it('says which plan still has a failed vote\'s Persona vote there when it will not retry it', function () {
+    $post = memberPublishedPost();
+    $vote = ['type' => 'vote_post', 'personaUserId' => User::factory()->persona()->create()->id, 'voteType' => 'up', 'offsetSeconds' => 600];
+    $failed = StudioAction::query()->where('studio_plan_id', approvedBoostOf($this->admin, $post, [$vote])->id)->sole();
+    $failed->forceFill(['status' => StudioActionStatus::Failed, 'failure_code' => 'unexpected_failure', 'attempts' => 1, 'finished_at' => now()])->save();
+    $rival = approvedBoostOf($this->admin, $post, [$vote]);
+
+    Livewire::test(StudioActionQueue::class)
+        ->call('retry', $failed->id)
+        ->assertDispatched('rg-admin-toast', message: 'Action #'.$failed->id.' can’t run again yet: plan #'.$rival->id.' still has this persona vote on the same post, question or comment. Retry it once that vote is done or cancelled.', tone: 'error');
+
+    expect($failed->fresh()->status)->toBe(StudioActionStatus::Failed);
+});
+
 it('asks before cancelling an action, then cancels it with the actions waiting for it', function () {
     $post = StudioAction::factory()->create();
     $comment = StudioAction::factory()->childOf($post)->create();

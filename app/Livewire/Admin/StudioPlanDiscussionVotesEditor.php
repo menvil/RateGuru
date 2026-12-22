@@ -8,7 +8,6 @@ use App\Data\Studio\StudioDiscussionVotesSettings;
 use App\Data\Studio\StudioDiscussionVoteTargetSettings;
 use App\Data\Studio\StudioVoteData;
 use App\Data\Studio\StudioVotesData;
-use App\Enums\CommentStatus;
 use App\Enums\StudioActionType;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
@@ -1374,9 +1373,8 @@ final class StudioPlanDiscussionVotesEditor extends Component
 
     /**
      * Of these comments already under a boost's post, by their keys
-     * (`p{comment}`), the ones the post still shows: visible and not deleted,
-     * under a post that still takes comments — as the votes are made of them
-     * (BuildStudioDiscussionVotesData), however many came since.
+     * (`p{comment}`), the ones a vote may still be on — the rule the votes
+     * are made by (StudioBoostThread::stillShown()), however many came since.
      *
      * @param  list<int|string>  $keys
      * @return list<string>
@@ -1384,18 +1382,10 @@ final class StudioPlanDiscussionVotesEditor extends Component
     private function stillShown(array $keys): array
     {
         $plan = $keys !== [] ? StudioPlan::query()->find($this->planId) : null;
-        $post = $plan !== null && $plan->isBoost() && $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
 
-        if ($post === null || ! $post->canReceiveComments()) {
-            return [];
-        }
-
-        return Comment::query()
-            ->whereKey(array_map(fn (int|string $key): int => (int) substr((string) $key, 1), $keys))
-            ->where('post_id', $post->id)
-            ->where('status', CommentStatus::Visible)
-            ->pluck('id')
-            ->map(fn (mixed $id): string => 'p'.$id)
+        return $plan === null ? [] : StudioBoostThread::stillShown($plan, array_map(fn (int|string $key): int => (int) substr((string) $key, 1), $keys))
+            ->keys()
+            ->map(fn (int $id): string => 'p'.$id)
             ->all();
     }
 

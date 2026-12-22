@@ -2,6 +2,7 @@
 
 use App\Actions\Comments\DeleteCommentAction;
 use App\Actions\Comments\HideCommentAction;
+use App\Actions\Moderation\HidePostAction;
 use App\Actions\Votes\VoteCommentAction;
 use App\Data\Studio\StudioDiscussionVotesSettings;
 use App\Data\Studio\StudioDiscussionVoteTargetSettings;
@@ -262,6 +263,22 @@ it('refuses a vote by a Persona another approved boost of the post is still to c
 
     expect($this->preflight->problems($this->boost->fresh()))->toBe([]);
 });
+
+it('makes no vote on a comment already under the post once the comment or the post itself is no longer shown, as the editor takes it', function (Closure $remove) {
+    $build = fn () => app(BuildStudioDiscussionVotesData::class)->handle($this->boost->fresh(), new StudioDiscussionVotesSettings(
+        voterCount: 2,
+        posted: [$this->member->id => new StudioDiscussionVoteTargetSettings(0, 1, commentId: $this->member->id)],
+    ));
+
+    expect($build()->votes->votes)->toHaveCount(1);
+
+    $remove($this);
+
+    expect($build)->toThrow(fn (ValidationException $refusal) => expect($refusal->errors())->toBe(["targets.p{$this->member->id}" => ['This comment is no longer shown under the post. Reload the plan.']]));
+})->with([
+    'the comment hidden' => [fn ($test) => app(HideCommentAction::class)->handle(User::factory()->admin()->create(), $test->member, 'spam')],
+    'the post hidden' => [fn ($test) => app(HidePostAction::class)->handle(User::factory()->admin()->create(), $test->post, 'spam')],
+]);
 
 it('leaves a Persona another approved boost of the post is still to vote on a comment with out of the voters drawn for that comment', function () {
     Carbon::setTestNow('2026-12-02 10:00:00');

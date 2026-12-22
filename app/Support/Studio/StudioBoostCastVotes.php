@@ -14,6 +14,7 @@ use App\Models\RatingVote;
 use App\Models\StudioAction;
 use App\Models\StudioPlan;
 use App\Models\User;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 
 /**
@@ -44,7 +45,9 @@ use Illuminate\Database\Eloquent\Builder;
  * draws and the choice by hand on that target as a voter on the site is
  * (`withScheduled`), and a prepared vote of it that slips in all the same is
  * found before the plan may be approved (`vote_already_scheduled`,
- * StudioVoteValidationRules).
+ * StudioVoteValidationRules). A vote failed holds nothing, so another plan may
+ * be approved with its Persona on its target; a Retry of it is refused while
+ * one is still to cast that vote (scheduledElsewhere()).
  */
 final class StudioBoostCastVotes
 {
@@ -103,44 +106,16 @@ final class StudioBoostCastVotes
      */
     public static function scheduled(StudioPlan $plan): array
     {
-        $none = ['post' => [], 'ratings' => [], 'comments' => []];
+        $scheduled = ['post' => [], 'ratings' => [], 'comments' => []];
         $post = $plan->isBoost() && $plan->target_post_id !== null ? Post::withTrashed()->find($plan->target_post_id, ['id', 'image_asset_id']) : null;
 
-        if ($post === null) {
-            return $none;
-        }
+        foreach ($post !== null ? self::scheduledOn($post, (int) $plan->getKey()) : [] as $vote) {
+            [$on, $id] = $vote['target'];
 
-        $plans = StudioBoostThread::openPlansOf((int) $post->id, $post->image_asset_id !== null ? (int) $post->image_asset_id : null, [StudioPlanStatus::Approved, StudioPlanStatus::Running], (int) $plan->getKey());
-        $actions = $plans === [] ? collect() : StudioAction::query()
-            ->whereIn('studio_plan_id', $plans)
-            ->whereIn('type', [StudioActionType::VotePost, StudioActionType::VoteRating, StudioActionType::VoteComment])
-            ->whereIn('status', [StudioActionStatus::Pending, StudioActionStatus::Held, StudioActionStatus::Dispatched, StudioActionStatus::Running])
-            ->orderBy('id')
-            ->get(['id', 'studio_plan_id', 'type', 'actor_user_id', 'payload']);
-        // A vote on a comment of that plan's own discussion is on the comment it wrote from it, once written.
-        $written = [];
-        $writtenOf = function (int $planId) use (&$written): array {
-            return $written[$planId] ??= array_flip(StudioBoostThread::writtenBy(StudioPlan::query()->findOrFail($planId)));
-        };
-        $scheduled = $none;
-
-        foreach ($actions as $action) {
-            $persona = (int) $action->actor_user_id;
-            $payload = $action->payload;
-
-            $comment = match (true) {
-                $action->type !== StudioActionType::VoteComment => null,
-                is_numeric($payload['comment_id'] ?? null) => (int) $payload['comment_id'],
-                is_numeric($payload['discussion_node_id'] ?? null) => $writtenOf((int) $action->studio_plan_id)[(int) $payload['discussion_node_id']] ?? null,
-                default => null,
-            };
-
-            if ($action->type === StudioActionType::VotePost) {
-                $scheduled['post'][] = $persona;
-            } elseif ($action->type === StudioActionType::VoteRating && is_numeric($payload['rating_group_id'] ?? null)) {
-                $scheduled['ratings'][(int) $payload['rating_group_id']][] = $persona;
-            } elseif ($comment !== null) {
-                $scheduled['comments'][$comment][] = $persona;
+            if ($on === 'post') {
+                $scheduled['post'][] = $vote['persona'];
+            } else {
+                $scheduled[$on][(int) $id][] = $vote['persona'];
             }
         }
 
@@ -149,6 +124,119 @@ final class StudioBoostCastVotes
             'ratings' => array_map(self::sorted(...), $scheduled['ratings']),
             'comments' => array_map(self::sorted(...), $scheduled['comments']),
         ];
+    }
+
+    /**
+     * The other approved or running plan of the vote's post — a boost of it,
+     * or the publication that made it — that still has the vote's Persona
+     * vote on that same target, waiting, held, sent or running (scheduled()):
+     * the post, the same rating question, or the same comment. A failed vote
+     * holds nothing, so such a plan may have been approved after it failed;
+     * a Retry asks this before the vote is pending again
+     * (RetryStudioActionAction), rather than leave the two to compete. None
+     * when no plan does, for an action that is no vote, or while what the
+     * vote is on is not written yet — a publication's post, or the plan's
+     * own comment it votes on.
+     */
+    public static function scheduledElsewhere(StudioAction $vote): ?int
+    {
+        $plan = $vote->type->isVote() ? StudioPlan::query()->find($vote->studio_plan_id, ['id', 'kind', 'target_post_id']) : null;
+        $postId = match (true) {
+            $plan === null => null,
+            $plan->isBoost() => $plan->target_post_id,
+            default => self::publishedBy($plan),
+        };
+        $post = $postId !== null ? Post::withTrashed()->find($postId, ['id', 'image_asset_id']) : null;
+        $target = $plan !== null && $post !== null ? self::targetOf($vote, fn (int $planId): array => array_flip(StudioBoostThread::writtenBy($plan))) : null;
+
+        if ($target === null) {
+            return null;
+        }
+
+        foreach (self::scheduledOn($post, (int) $plan->getKey()) as $other) {
+            if ($other['persona'] === (int) $vote->actor_user_id && $other['target'] === $target) {
+                return $other['plan'];
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Every vote another approved or running plan of the post — a boost of
+     * it, or the publication that made it — still has waiting, held, sent or
+     * running, in the order the actions were written: its plan, its Persona
+     * and what it is on (targetOf()). A vote done is on the site, and of();
+     * one failed or cancelled is no vote.
+     *
+     * @return list<array{plan: int, persona: int, target: array{0: 'post'|'ratings'|'comments', 1: int|null}}>
+     */
+    private static function scheduledOn(Post $post, int $exceptPlanId): array
+    {
+        $plans = StudioBoostThread::openPlansOf((int) $post->id, $post->image_asset_id !== null ? (int) $post->image_asset_id : null, [StudioPlanStatus::Approved, StudioPlanStatus::Running], $exceptPlanId);
+        $actions = $plans === [] ? collect() : StudioAction::query()
+            ->whereIn('studio_plan_id', $plans)
+            ->whereIn('type', [StudioActionType::VotePost, StudioActionType::VoteRating, StudioActionType::VoteComment])
+            ->whereIn('status', [StudioActionStatus::Pending, StudioActionStatus::Held, StudioActionStatus::Dispatched, StudioActionStatus::Running])
+            ->orderBy('id')
+            ->get(['id', 'studio_plan_id', 'type', 'actor_user_id', 'payload']);
+        $written = [];
+        $writtenOf = function (int $planId) use (&$written): array {
+            return $written[$planId] ??= array_flip(StudioBoostThread::writtenBy(StudioPlan::query()->findOrFail($planId)));
+        };
+        $votes = [];
+
+        foreach ($actions as $action) {
+            $target = self::targetOf($action, $writtenOf);
+
+            if ($target !== null) {
+                $votes[] = ['plan' => (int) $action->studio_plan_id, 'persona' => (int) $action->actor_user_id, 'target' => $target];
+            }
+        }
+
+        return $votes;
+    }
+
+    /**
+     * What a vote action is on: the post, a rating question by its id, or a
+     * comment by its id — the one its payload names, or, for a comment of its
+     * plan's own discussion, the comment the plan wrote from it, once
+     * written. None for an action that is no vote, a payload that names
+     * nothing, or a comment not written yet.
+     *
+     * @param  Closure(int): array<int, int>  $writtenOf  the comments a plan wrote, by the comment of its discussion each was written from
+     * @return array{0: 'post'|'ratings'|'comments', 1: int|null}|null
+     */
+    private static function targetOf(StudioAction $action, Closure $writtenOf): ?array
+    {
+        $payload = $action->payload;
+
+        $comment = match (true) {
+            $action->type !== StudioActionType::VoteComment => null,
+            is_numeric($payload['comment_id'] ?? null) => (int) $payload['comment_id'],
+            is_numeric($payload['discussion_node_id'] ?? null) => $writtenOf((int) $action->studio_plan_id)[(int) $payload['discussion_node_id']] ?? null,
+            default => null,
+        };
+
+        return match (true) {
+            $action->type === StudioActionType::VotePost => ['post', null],
+            $action->type === StudioActionType::VoteRating && is_numeric($payload['rating_group_id'] ?? null) => ['ratings', (int) $payload['rating_group_id']],
+            $comment !== null => ['comments', $comment],
+            default => null,
+        };
+    }
+
+    /** The post a publication's own CreatePost wrote, once it is done. */
+    private static function publishedBy(StudioPlan $plan): ?int
+    {
+        $id = StudioAction::query()
+            ->where('studio_plan_id', $plan->getKey())
+            ->where('type', StudioActionType::CreatePost)
+            ->where('status', StudioActionStatus::Done)
+            ->where('result_type', (new Post)->getMorphClass())
+            ->value('result_id');
+
+        return $id !== null ? (int) $id : null;
     }
 
     /**

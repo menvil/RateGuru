@@ -1049,8 +1049,12 @@ on the next request, so it never holds up a save of the others: given no
 votes it goes unsaid, given some they go with it, said in a warning, and the
 change is saved; any refusal of a comment no longer drawn is said in the
 Generate strip's status all the same. Only a comment the post really stopped
-showing loses its votes: one with votes saved on it is drawn however many
-newer comments push it past the latest `StudioBoostThread::MOST_SHOWN`
+showing loses its votes — the rule the votes are made by, in one place
+(`StudioBoostThread::stillShown()`): the post still taking comments, the
+comment under it visible and not deleted, and not one the plan wrote itself;
+a post hidden, rejected or deleted takes every one's. One with votes saved on
+it is drawn however many newer comments push it past the latest
+`StudioBoostThread::MOST_SHOWN`
 (`StudioBoostThread::shownFor()`), opened again as saved, and one past them
 with votes not saved yet keeps them until they are. One the post starts
 showing while the editor is open — written since by a member, say — is taken
@@ -2318,7 +2322,11 @@ Nothing tells one release's worker from another's, so neither moment is closed
 in the code; both are recovered by hand. A vote failed so is retried in the
 Action queue (Retry) once a release with these votes runs again — every check
 of the run asks again, a vote the Persona cast meanwhile the same or in
-conflict — and the votes an older editor deleted are prepared again. Switched
+conflict — and the votes an older editor deleted are prepared again. A failed
+vote holds nothing, so another plan of the post may have been approved
+meanwhile with the same Persona voting on the same target; while that plan
+is still to cast it, the Retry is refused and says which plan, and goes
+through once that vote is done or cancelled. Switched
 off before a rollback ("The switch"), the executor instead leaves every action
 where it is, nothing sent or begun, until it is switched on again on the newer
 release.
@@ -2416,7 +2424,18 @@ before the approving administrator's row:
   attempts and deferrals counted afresh, its dates as they were; every check
   of the run asks again, so a vote still in conflict fails again rather than
   taking anything back. Never an action done or cancelled, nor one whose parent
-  is not done.
+  is not done. Nor a vote another approved or running plan of its post — a
+  boost of it, or the publication that made it — was given since and still has
+  waiting, held, sent or running, by the same Persona on the same target: the
+  post, the same rating question, or the same comment
+  (`StudioBoostCastVotes::scheduledElsewhere()`, `vote_already_scheduled`). A
+  vote failed holds nothing, so that plan's approval did not find it; run
+  again, the two would compete, and which the site kept would depend on which
+  ran first. The Retry says which plan holds it, and goes through once that
+  vote is done or cancelled. The vote's Persona's `users` row is locked, after
+  the action's, before this is asked: an approval with a vote of that Persona
+  locks the row before its preflight, so either the Retry finds that plan or
+  the approval finds the vote pending again.
 - **Resume** a held action (`ResumeStudioActionAction`): pending again, the same
   way; a Persona still restricted holds it again.
 - **Cancel** an action not yet run — pending, held, failed, or sent and not yet
@@ -2436,7 +2455,8 @@ before the approving administrator's row:
 
 Retry and Resume wake the dispatcher, so the action runs now rather than at the
 next minute. Each refusal — the action moved on meanwhile, gone, or its parent
-not done, the administrator no longer allowed — writes nothing and says why.
+not done, a vote another plan is still to cast there, the administrator no
+longer allowed — writes nothing and says why.
 
 ## The photo
 

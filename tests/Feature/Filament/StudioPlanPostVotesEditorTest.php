@@ -383,7 +383,8 @@ it('brings each voter\'s vote and answers in one visit, read back as laid out wh
     }
 
     $editor = postVotesEditor($this->plan)->assertSet('postMoments', [])->assertSet("ratings.{$this->group->id}.moments", [])
-        ->set('tab', 'timing')->assertSee('Voters come')->assertSee('2 voters · first 5 min after')->assertDontSee('Set by hand');
+        ->set('tab', 'timing')->assertSee('Voters come')->assertSee('2 voters · first 5 min after')->assertDontSee('Set by hand')
+        ->assertSee('4 votes · relative to publication ·')->assertDontSee('relative to the plan’s start');
 
     // An answer moved by hand: every vote keeps the moment it has from then on.
     $editor->call('setMoment', $this->group->id, $visits->keys()->first(), 7200)->assertHasNoErrors()

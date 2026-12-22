@@ -153,7 +153,7 @@ final class StudioActionQueue extends Page
         $this->pageNumber = 1;
     }
 
-    /** Retry: a failed action runs again, its attempts counted afresh. */
+    /** Retry: a failed action runs again, its attempts counted afresh — never a vote another plan is still to cast there. */
     public function retry(mixed $id): void
     {
         $this->operate($id, fn (int $actionId) => app(RetryStudioActionAction::class)->handle($this->admin(), $actionId), 'Action #%d queued to run again');
@@ -410,6 +410,7 @@ final class StudioActionQueue extends Page
             $exception->isNotAllowed() => 'You can’t manage Content Studio any more, so nothing changed.',
             $exception->reason === 'gone' => 'Action #'.$id.' no longer exists.',
             $exception->reason === 'parent_not_done' => 'Action #'.$id.' depends on one that isn’t done, so it can’t run again yet.',
+            $exception->reason === 'vote_already_scheduled' => 'Action #'.$id.' can’t run again yet: plan #'.$exception->planId.' still has this persona vote on the same post, question or comment. Retry it once that vote is done or cancelled.',
             $exception->status !== null => 'Action #'.$id.' is '.Str::lower(StudioActionPlan::state($exception->status)['label']).' now, so nothing changed. The list shows it as it is.',
             default => 'Nothing changed.',
         };
