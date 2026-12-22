@@ -1904,7 +1904,7 @@ MediaKind::PostImage, $uploaderAdmin)` → `GenerateMediaVariantsJob::dispatch($
 8. **Без повторной обработки** — Job читает уже нормализованный мастер через
    `MediaStorage::readStream()`; варианты не пересчитываются.
 
-Прочее: `ImageInputSource::Generated` не используется; поля `checksum_sha256`,
+Прочее: `ImageInputSource::Generated` не используется; поля
 `processing_error`, `metadata` в `media_assets` приложением не заполняются; `media:audit`
 не запланирован (запускается из Media diagnostics); `MediaStatus::Uploaded/Processing/
 Failed` приложением не записываются.

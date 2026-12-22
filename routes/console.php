@@ -2,6 +2,7 @@
 
 use App\Console\Commands\AnalyticsWarmFiguresCommand;
 use App\Console\Commands\MediaBackfillVariantsCommand;
+use App\Console\Commands\MediaRecordChecksumsCommand;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -57,7 +58,7 @@ Schedule::command('media:backfill-variants')->cron(MediaBackfillVariantsCommand:
 // The fingerprints of files stored before they were recorded (docs/architecture/media.md, "Fingerprints"): all of
 // them within a run or two, and from then on a run that finds nothing to do. In the background, for as long as it
 // reads: the scheduler's own process has the minute's other commands to start.
-Schedule::command('media:record-checksums')->dailyAt('05:10')->withoutOverlapping(30)->runInBackground();
+Schedule::command('media:record-checksums')->dailyAt(MediaRecordChecksumsCommand::at((string) app()->environment()))->withoutOverlapping(30)->runInBackground();
 
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.

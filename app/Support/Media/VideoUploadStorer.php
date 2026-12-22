@@ -71,6 +71,9 @@ final class VideoUploadStorer
         $path = $this->paths->generate($request, $extension);
 
         $location = new MediaLocation($request->disk, $path);
+        // Stored as it arrived: the file and what it was uploaded as are one. Read before it is stored, so a file that
+        // cannot be read leaves nothing behind.
+        $sha256 = hash_file('sha256', $local) ?: null;
 
         try {
             $this->storage->putFile($location, $local, MediaVisibility::Private);
@@ -84,9 +87,6 @@ final class VideoUploadStorer
 
             throw $exception;
         }
-
-        // Stored as it arrived: the file and what it was uploaded as are one.
-        $sha256 = hash_file('sha256', $local) ?: null;
 
         return new StoredVideo(
             media: new StoredMedia(

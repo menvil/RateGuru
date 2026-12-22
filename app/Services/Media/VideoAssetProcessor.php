@@ -113,6 +113,8 @@ final class VideoAssetProcessor
         $source = $work.'/original';
         $this->storage->copyToFile($original, $source);
         $policy->assertWithinByteLimit((int) filesize($source));
+        // One stored before its fingerprint was recorded: saved with the master, after which nothing tells it.
+        $asset->source_sha256 ??= hash_file('sha256', $source) ?: null;
 
         $probe = $this->probe->probe($source);
         $policy->assertAcceptable($probe, (int) filesize($source));

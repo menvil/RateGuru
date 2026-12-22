@@ -84,7 +84,8 @@ it('turns a landscape clip with sound into a public master, its renditions and t
         ->and($asset->media_type)->toBe(MediaType::Video)
         ->and($asset->metadata['original'])->toBe(['disk' => 'local', 'path' => $original])
         ->and(Storage::disk('public')->exists($asset->path))->toBeTrue()
-        // The master's own, no longer the original's.
+        // The master's own, no longer the original's — which a video stored before fingerprints were gets on the way.
+        ->and($asset->source_sha256)->toBe(hash_file('sha256', $this->dir.'/clip.mov'))
         ->and($asset->checksum_sha256)->toBe(hash('sha256', Storage::disk('public')->get($asset->path)));
 
     $variants = $asset->variants->keyBy(fn ($variant) => $variant->name->value);

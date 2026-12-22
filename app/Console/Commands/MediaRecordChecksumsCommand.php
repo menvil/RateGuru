@@ -10,6 +10,7 @@ use App\Services\Media\MediaStorage;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -26,6 +27,9 @@ final class MediaRecordChecksumsCommand extends Command
 {
     private const int PAGE = 200;
 
+    /** This many files in a row that cannot be read is a disk that does not answer, not that many bad files. */
+    private const int FAILURES_IN_A_ROW = 10;
+
     protected $signature = 'media:record-checksums
         {--seconds=600 : No file is started after this many seconds; the next run goes on}
         {--niceness=10 : How much lower than the site\'s this run\'s CPU priority is (0 keeps it)}';
@@ -38,25 +42,48 @@ final class MediaRecordChecksumsCommand extends Command
 
     private int $failed = 0;
 
+    private int $failedInARow = 0;
+
+    private ?Throwable $firstFailure = null;
+
+    /**
+     * When the scheduler starts it: after the night's backups and Sunday's
+     * restore tests, staging twenty minutes before production, so the two
+     * targets sharing one host never read their whole media at once.
+     */
+    public static function at(string $environment): string
+    {
+        return $environment === 'staging' ? '06:20' : '06:40';
+    }
+
     public function handle(MediaStorage $storage): int
     {
         // One instance serves every call of a process.
-        [$this->recorded, $this->missing, $this->failed] = [0, 0, 0];
+        [$this->recorded, $this->missing, $this->failed, $this->failedInARow, $this->firstFailure] = [0, 0, 0, 0, null];
         $niceness = max(0, min(19, (int) $this->option('niceness')));
 
         if ($niceness > 0 && function_exists('proc_nice')) {
             proc_nice($niceness);
         }
 
-        $until = microtime(true) + max(1, (int) $this->option('seconds'));
+        $until = microtime(true) + max(0, (int) $this->option('seconds'));
 
         // A video still being made has its original's fingerprint already, and is about to be another file.
         $finished = $this->record($storage, MediaAsset::withTrashed()->where('status', MediaStatus::Ready), $until)
             && $this->record($storage, MediaVariant::query(), $until);
 
-        $this->info("Recorded {$this->recorded} fingerprints; {$this->missing} files are not there, {$this->failed} could not be read.".($finished ? '' : ' Stopped at the time limit: run again for the rest.'));
+        if ($this->firstFailure !== null) {
+            // Once a run, with its count below: a disk that is gone would report every file on it.
+            report($this->firstFailure);
+        }
 
-        return self::SUCCESS;
+        $this->info("Recorded {$this->recorded} fingerprints; {$this->missing} files are not there, {$this->failed} could not be read.".match (true) {
+            $finished => '',
+            $this->failedInARow >= self::FAILURES_IN_A_ROW => ' Stopped: '.self::FAILURES_IN_A_ROW.' files in a row could not be read.',
+            default => ' Stopped at the time limit: run again for the rest.',
+        });
+
+        return $this->failed === 0 ? self::SUCCESS : self::FAILURE;
     }
 
     /**
@@ -73,10 +100,15 @@ final class MediaRecordChecksumsCommand extends Command
 
                 try {
                     $this->recordOne($storage, $file);
+                    $this->failedInARow = 0;
                 } catch (Throwable $exception) {
-                    // Told of, and tried again by the next run: one unreadable file keeps no other from its fingerprint.
-                    report($exception);
+                    // Tried again by the next run: one unreadable file keeps no other from its fingerprint.
+                    $this->firstFailure ??= $exception;
                     $this->failed++;
+
+                    if (++$this->failedInARow >= self::FAILURES_IN_A_ROW) {
+                        return false;
+                    }
                 }
             }
 
@@ -98,10 +130,15 @@ final class MediaRecordChecksumsCommand extends Command
 
         try {
             $hash = hash_init('sha256');
-            hash_update_stream($hash, $stream);
+            $read = hash_update_stream($hash, $stream);
             $checksum = hash_final($hash);
         } finally {
             fclose($stream);
+        }
+
+        // A read that breaks off ends the stream like its end does: the fingerprint of a part would stand for good.
+        if ($read !== ($size = $storage->size($location))) {
+            throw new RuntimeException("Read {$read} of {$size} bytes of [{$location->disk}:{$location->path}].");
         }
 
         // Only while the row still names the file that was read and has no fingerprint: one stored over it meanwhile

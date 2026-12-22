@@ -1,5 +1,6 @@
 <?php
 
+use App\Console\Commands\MediaRecordChecksumsCommand;
 use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
 use App\Enums\MediaVariantName;
@@ -114,6 +115,7 @@ it('keeps the fingerprint a file stored over the one being read brought with it'
     $real = app(MediaStorage::class);
     $storage = Mockery::mock(MediaStorage::class);
     $storage->shouldReceive('exists')->andReturnTrue();
+    $storage->shouldReceive('size')->andReturnUsing($real->size(...));
     $storage->shouldReceive('readStream')->andReturnUsing(function ($location) use ($real, $asset) {
         $stream = $real->readStream($location);
         MediaAsset::query()->whereKey($asset->id)->update(['checksum_sha256' => hash('sha256', 'the new file')]);
@@ -127,19 +129,51 @@ it('keeps the fingerprint a file stored over the one being read brought with it'
     expect($asset->refresh()->checksum_sha256)->toBe(hash('sha256', 'the new file'));
 });
 
-it('goes on past a file it cannot read, and stops at its time limit', function () {
+it('goes on past a file it cannot read or reads only a part of, telling of the first', function () {
     Exceptions::fake();
     $broken = createReadyPostAsset(path: 'media/post-images/broken.jpg');
+    $cut = createReadyPostAsset(path: 'media/post-images/cut.jpg', masterBytes: 'a picture cut off');
     $fine = createReadyPostAsset(path: 'media/post-images/fine.jpg', masterBytes: 'a fine picture');
     $real = app(MediaStorage::class);
     $storage = Mockery::mock(MediaStorage::class);
     $storage->shouldReceive('exists')->andReturnTrue();
-    $storage->shouldReceive('readStream')->andReturnUsing(fn ($location) => $location->path === $broken->path ? throw new RuntimeException('unreadable') : $real->readStream($location));
+    $storage->shouldReceive('size')->andReturnUsing($real->size(...));
+    $storage->shouldReceive('readStream')->andReturnUsing(fn ($location) => match ($location->path) {
+        $broken->path => throw new RuntimeException('unreadable'),
+        $cut->path => fopen('data://text/plain,a%20picture', 'rb'),
+        default => $real->readStream($location),
+    });
     app()->instance(MediaStorage::class, $storage);
 
     $this->artisan('media:record-checksums', ['--niceness' => 0])
-        ->expectsOutputToContain('Recorded 1 fingerprints; 0 files are not there, 1 could not be read.')
+        ->expectsOutputToContain('Recorded 1 fingerprints; 0 files are not there, 2 could not be read.')
+        ->assertFailed();
+
+    Exceptions::assertReportedCount(1);
+    expect($fine->refresh()->checksum_sha256)->toBe(hash('sha256', 'a fine picture'))
+        ->and($cut->refresh()->checksum_sha256)->toBeNull();
+});
+
+it('stops at a disk that does not answer, and at its time limit', function () {
+    Exceptions::fake();
+    foreach (range(1, 12) as $number) {
+        createReadyPostAsset(path: "media/post-images/{$number}.jpg");
+    }
+
+    $this->artisan('media:record-checksums', ['--niceness' => 0, '--seconds' => 0])
+        ->expectsOutputToContain('Recorded 0 fingerprints; 0 files are not there, 0 could not be read. Stopped at the time limit')
         ->assertSuccessful();
-    Exceptions::assertReported(RuntimeException::class);
-    expect($fine->refresh()->checksum_sha256)->toBe(hash('sha256', 'a fine picture'));
+
+    $storage = Mockery::mock(MediaStorage::class);
+    $storage->shouldReceive('exists')->times(10)->andThrow(new RuntimeException('no such disk'));
+    app()->instance(MediaStorage::class, $storage);
+
+    $this->artisan('media:record-checksums', ['--niceness' => 0])
+        ->expectsOutputToContain('10 could not be read. Stopped: 10 files in a row')
+        ->assertFailed();
+    Exceptions::assertReportedCount(1);
+});
+
+it('never runs on both targets of one host at once', function () {
+    expect(MediaRecordChecksumsCommand::at('staging'))->not->toBe(MediaRecordChecksumsCommand::at('production'));
 });
