@@ -277,6 +277,9 @@ it('converges a clean PRE_DEPLOY host end to end: files, link, log directory, ch
             'public-storage-installer --apply --target staging-main',
             'nightwatch-installer --verify-deployment-marker --target staging-main',
             'nightwatch-installer --apply-deployment-marker --target staging-main',
+            // The media host: on an Nginx whose sites have converged.
+            'media-host-installer --verify --target staging-main',
+            'media-host-installer --apply --target staging-main',
             'verify-mail-capture',
             'mail-capture-installer --apply',
             // The signer after capture and before the gateway: the gateway
@@ -968,6 +971,7 @@ it('documents the ownership boundaries and the PRE_DEPLOY/DEPLOYED distinction i
         ->toContain('install-target-operations')
         ->toContain('install-target-perimeter')
         ->toContain('install-public-storage-access')
+        ->toContain('install-media-host')
         ->toContain('install-mail-capture')
         ->toContain('PRE_DEPLOY')
         ->toContain('DEPLOYED')
@@ -1130,6 +1134,7 @@ function bsvcMultiTargetRepo(string $scratch, array $options = []): array
     $second['database'] = ['name' => 'rateguru_second', 'application_role' => 'rateguru_second_app'];
     $second['health'] = ['url' => 'http://127.0.0.1/', 'host_header' => 'rateguru-second.internal'];
     $second['public_hostnames'] = ['second.staging.myprojects.pp.ua'];
+    unset($second['media_hostname']);
     $second['backup'] = ['namespace' => 'second', 'local_retention_days' => 5, 'offsite_retention_days' => 14, 'minimum_retained_backups' => 2];
     $second['php_fpm'] = ['pool' => 'rateguru-second', 'socket' => '/run/php/rateguru-second.sock'];
     $second['supervisor'] = ['program' => 'rateguru-second-queue', 'queue' => 'rateguru-second'];
@@ -1730,6 +1735,53 @@ it('converges brotli after the Nginx sites, carries the state it names into the 
             ->and($sites)->not->toBeFalse()
             ->and(strpos($applyOutput, 'child:install-nginx-brotli --disable-unfit'))->toBeLessThan($sites)
             ->and(strpos($applyOutput, 'child:install-nginx-brotli --apply'))->toBeGreaterThan($sites);
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('converges each active target’s media host after its site, takes a waiting one as it is, and stops at one that fails', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+
+        [$verifyExit, $verifyOutput] = bsvcRun(['--verify'], $env);
+        expect($verifyExit)->toBe(0, $verifyOutput)
+            ->and($verifyOutput)->toContain('PASS     media-host:staging-main — child verify passed — enabled — stub');
+
+        touch($scratch.'/toggles/media-host-installer-waiting');
+        [$verifyExit, $verifyOutput] = bsvcRun(['--verify'], $env);
+        expect($verifyExit)->toBe(0, $verifyOutput)
+            ->and($verifyOutput)->toContain('WARN     media-host:staging-main — waiting — stub');
+        unlink($scratch.'/toggles/media-host-installer-waiting');
+
+        // Asked for in a target-scoped run too: it is the target's own.
+        unlink($scratch.'/toggles/media-host-installer-compliant');
+        [$targetExit, $targetOutput] = bsvcRun(['--apply', '--target', 'staging-main'], $env);
+        $children = bsvcLog($scratch, 'children.log');
+        expect($targetExit)->toBe(0, $targetOutput)
+            ->and($children)->toContain('media-host-installer --apply --target staging-main')
+            ->and($children)->toContain('media-host-installer --disable-unfit --target staging-main');
+
+        // One whose certificate is gone comes out before the sites are tested, not after they have failed it; the rest
+        // converges once they have passed.
+        $sites = strpos($targetOutput, 'Nginx sites already byte-identical');
+        $unfit = strpos($targetOutput, 'child:install-media-host --disable-unfit');
+        $converged = strpos($targetOutput, 'child:install-media-host --apply');
+        expect($sites)->not->toBeFalse()
+            ->and($unfit)->not->toBeFalse()->toBeLessThan($sites)
+            ->and($converged)->not->toBeFalse()->toBeGreaterThan($sites);
+
+        @unlink($scratch.'/toggles/media-host-installer-compliant');
+        [$checkExit, $checkOutput] = bsvcRun(['--check'], $env);
+        expect($checkExit)->not->toBe(0)
+            ->and($checkOutput)->toContain('MISSING  media-host:staging-main — child verify does not pass yet — not as --apply leaves it');
+
+        touch($scratch.'/toggles/media-host-installer-apply-fail');
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+        expect($applyExit)->toBe(1)
+            ->and($applyOutput)->toContain('install-media-host --apply --target staging-main failed');
     } finally {
         bsvcCleanup($scratch);
     }

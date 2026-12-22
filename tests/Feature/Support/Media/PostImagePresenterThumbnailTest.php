@@ -6,6 +6,7 @@ use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Support\Media\PostImagePresenter;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 
@@ -63,6 +64,9 @@ it('falls back to the original when no variant exists yet', function () {
 it('never lazy-loads the variants', function () {
     $post = postWithVariants([MediaVariantName::PostFeed640->value => [640, 427]]);
     $post = Post::query()->with('imageAsset')->findOrFail($post->id);
+
+    // The settings, as every page reads them before its first picture: where the pictures are served from is among them.
+    app(ProjectSettingsManager::class)->current();
 
     DB::enableQueryLog();
     $url = thumbnailOf($post);

@@ -204,7 +204,9 @@ separate, narrow contracts — never one combined "media manager":
   (throws `MediaIsNotPublicException` when visibility isn't public) and
   `publicUrlOrNull(?MediaLocation $location, ?MediaVisibility $visibility)`
   (returns `null` instead, for a null location *or* null visibility). This is
-  a **pure data boundary**: it never touches the database, never lazy-loads a
+  a **pure data boundary**: beside the site's media address (see "The media
+  address" below), which it reads from the project settings once a request, it
+  never touches the database, never lazy-loads a
   relation, and never decides what a `MediaAsset` or `MediaVariant`'s own
   visibility is. The caller — `PostImagePresenter`/`AvatarUrlResolver` today
   — already has the asset loaded and passes its disk/path/visibility in
@@ -226,6 +228,29 @@ private-disk flow yet (no `MEDIA_PRIVATE_DISK` — it had zero consumers and
 was removed): `MediaVisibility::Private` and the not-public checks above
 exist and are exercised, but nothing in this codebase currently uploads
 anything as private, and there are no temporary/signed URLs.
+
+### The media address
+
+`project_settings.media_url` (Settings → Media) is the address
+every public file is served from: `https://media.example.com`, and the file at
+`{address}/{path}` with the same path the public disk keeps it under. The
+address belongs to the site, not to a service: whatever answers at the host —
+this server's Nginx, a CDN — serves the same paths, so changing the service
+changes no link. Empty, which is the default, `MediaUrlResolver` asks the disk
+for the address, as before the setting existed.
+
+Every picture of the site moves to the address the moment it is saved, so
+saving asks it first (`MediaAddressProbe`): for the newest picture whose file
+is on the disk, with a page's `Origin`. The answer has to be that very file,
+say it is a picture, and let the site's pages read it
+(`Access-Control-Allow-Origin`) — the share buttons hand an app the picture
+itself. A site without a picture has nothing to check an address by, and saves
+none. An address already saved is not asked again, so a service that is down
+never keeps the other settings from being saved.
+
+A page preconnects to the address, and the sitemap's kept files are kept per
+address. How this server's
+Nginx answers the host is `infrastructure/runbooks/media-host.md`.
 
 `MediaPathGenerator` builds the collision-resistant object key a file is
 stored at (a fresh UUID, never the client-supplied filename) from a single

@@ -1,6 +1,10 @@
 <?php
 
+use App\Models\ProjectSettings;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
@@ -176,4 +180,41 @@ it('says why image URLs cannot be built from the media disk', function () {
     ])
         ->expectsOutputToContain('Public image URLs cannot be built from the [nowhere] disk: Disk [nowhere] does not have a configured driver.')
         ->assertFailed();
+});
+
+it('does not ask where the disk’s files would be read from once the site has a media address', function () {
+    ProjectSettings::factory()->create(['media_url' => 'https://media.example.test']);
+    config([
+        'app.url' => 'https://rateguru.staging.myprojects.pp.ua',
+        // Where the images were before: no longer read from.
+        'filesystems.disks.public.url' => 'http://rateguru.staging.myprojects.pp.ua/storage',
+    ]);
+
+    $this->artisan('rateguru:sharing:verify', [
+        '--expected-host' => 'rateguru.staging.myprojects.pp.ua',
+    ])->assertSuccessful();
+});
+
+it('still refuses a media disk that is not there, since uploads go to it whatever address they are read from', function () {
+    ProjectSettings::factory()->create(['media_url' => 'https://media.example.test']);
+    config(['app.url' => 'https://rateguru.staging.myprojects.pp.ua', 'media.disks.public' => 'nowhere']);
+
+    $this->artisan('rateguru:sharing:verify', [
+        '--expected-host' => 'rateguru.staging.myprojects.pp.ua',
+    ])
+        ->expectsOutputToContain('Public image URLs cannot be built from the [nowhere] disk')
+        ->assertFailed();
+});
+
+it('passes on a site’s first deploy, before its database has a table', function () {
+    config([
+        'app.url' => 'https://rateguru.staging.myprojects.pp.ua',
+        'filesystems.disks.public.url' => 'https://rateguru.staging.myprojects.pp.ua/storage',
+    ]);
+    Schema::shouldReceive('hasTable')->with('project_settings')->andReturnFalse();
+    DB::listen(fn (QueryExecuted $query) => throw new RuntimeException("asked the database: {$query->sql}"));
+
+    $this->artisan('rateguru:sharing:verify', [
+        '--expected-host' => 'rateguru.staging.myprojects.pp.ua',
+    ])->assertSuccessful();
 });

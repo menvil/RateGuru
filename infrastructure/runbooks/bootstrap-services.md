@@ -45,6 +45,7 @@ installer's logic:
 | `install-media-fetch-isolation` | the account each target's yt-dlp runs as, the sudo rule, and the nftables table that keeps them off this host's network (bootstrap-host.md, "Media fetch isolation"); its `--check` is a gate before the first change |
 | `install-nginx-brotli` | brotli for the host's Nginx: the modules the prepare action built, their load configuration and link, the http-level brotli configuration and the record of what `--apply` concluded (bootstrap-host.md, "Nginx brotli"). Brotli disabled for a stated reason passes its `--verify`, and the reason shows in this report; its `--check` is a gate before the first change, and its `--disable-unfit` runs before the Nginx sites are tested |
 | `install-public-storage-access` | the narrow `user:www-data:--x` POSIX ACL on `shared` and `shared/storage` (active targets only) |
+| `install-media-host` | the host name a target's pictures and video are served from: its certificate and its Nginx site ([`media-host.md`](media-host.md)). A target whose name does not lead to this host yet waits, which this report shows as a `WARN` with the reason |
 | `install-mail-capture` (+ `verify-mail-capture --read-only`) | Mailpit/Mailtrap Local end to end: users, state, units, pinned binaries, their Nginx vhosts — a shared-host-service, never per-target |
 | `install-mail-signing` (`--check` / `--verify`) | the host-global DKIM signer end to end: the `opendkim` package, `/etc/opendkim.conf` and its KeyTable, SigningTable and TrustedHosts rendered from the reviewed signing plan, the service, its ownership marker and the signer's read access to each reviewed key (metadata only) — host scope only, never per-target, and a no-op with no reviewed signing identity; see [`mail-signing.md`](mail-signing.md) |
 | `install-mail-gateway` (`--check` / `--verify`) | the host-global Postfix mail gateway end to end: the package, `/etc/postfix/main.cf` and `master.cf` rendered from the reviewed mail routing plan, the service and the ownership marker — host scope only, never per-target; see [`mail-gateway.md`](mail-gateway.md) |
@@ -376,6 +377,10 @@ generalized in Phase 8.
     diff and verify; a crontab is mutable state with neither.
 13. `install-public-storage-access --apply --target <active>` (active
     targets only — never `tits-guru`)
+13a. `install-media-host --target <active>` (verify → skip | apply). Its
+    `--disable-unfit` ran before the sites of step 10 were tested: a media site
+    whose certificate is gone would fail that test for every site. Never in a
+    `--provisioning` run
 14. mail capture (`verify-mail-capture --read-only` → skip |
     `install-mail-capture --apply`). Both the skip decision and the
     post-apply confirmation use `--read-only`: the verifier's default

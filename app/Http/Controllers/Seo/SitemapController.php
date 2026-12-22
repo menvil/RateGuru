@@ -203,8 +203,10 @@ final class SitemapController extends Controller
         $guests = $this->guestsMayView() ? 'guests' : 'members';
         $games = $this->settings->featureEnabled('allow_games') ? 'games' : 'no-games';
         $editions = $this->editions->codes();
+        // The files hold the pictures' addresses: a site that moves them to another host lists them there at once.
+        $media = $this->settings->current()->mediaUrl();
 
-        return "seo:sitemap:{$guests}:{$games}:".($editions === [] ? '' : 'editions-'.implode('-', $editions).':').$file;
+        return "seo:sitemap:{$guests}:{$games}:".($editions === [] ? '' : 'editions-'.implode('-', $editions).':').($media === null ? '' : 'media-'.md5($media).':').$file;
     }
 
     private function guestsMayView(): bool
