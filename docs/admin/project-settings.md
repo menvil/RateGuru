@@ -21,6 +21,7 @@
 - `sign_in_providers` — JSON object of the social sign-in providers switched on or off (see [Sign-in methods](#sign-in-methods))
 - `language_ranking` — JSON object of how the feed and the threads put the visitor's language first (`docs/architecture/language-ranking.md`)
 - `guest_votes` — JSON object of whether guests vote and how their waiting votes are shown: the switch, the dashed +1, when the sign-in dialog opens by itself, the taste match and how many days a guest's waiting votes are kept (`docs/architecture/guest-votes.md`); off until an administrator switches it on
+- `media_url` — the address pictures and video are served from, as `https://media.example.com`; empty, the site's own. Saving a new one first asks it for a picture the site has (`docs/architecture/media.md`, "The media address")
 
 ## Installation preset status
 

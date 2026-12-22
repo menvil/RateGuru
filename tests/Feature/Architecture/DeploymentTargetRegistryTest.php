@@ -74,41 +74,6 @@ function runTargetsCliStreams(array $arguments): array
 }
 
 /**
- * Write a mutated copy of the committed registry and return its path.
- *
- * The mutation is a jq program applied to the real file, so every negative case
- * starts from a registry that is otherwise valid — proving the specific rule
- * under test is what rejects it.
- *
- * The jq exit code is asserted: a failed mutation would otherwise leave an
- * empty file behind and every "rejected" assertion would pass for the wrong
- * reason.
- *
- * Caller owns the returned path and should unlink it.
- */
-function buildMutatedRegistry(string $jqProgram): string
-{
-    $path = sys_get_temp_dir().'/target-registry-'.uniqid().'.json';
-
-    $build = sprintf(
-        'jq %s %s > %s',
-        escapeshellarg($jqProgram),
-        escapeshellarg(targetRegistryPath()),
-        escapeshellarg($path),
-    );
-
-    exec($build.' 2>&1', $buildOutput, $buildExit);
-
-    expect($buildExit)->toBe(
-        0,
-        "could not build mutated registry with [{$jqProgram}]:\n".implode("\n", $buildOutput),
-    );
-    expect(filesize($path))->toBeGreaterThan(0, "mutation produced an empty registry: {$jqProgram}");
-
-    return $path;
-}
-
-/**
  * Build a mutated registry and run `targets validate` against it.
  *
  * @return array{0: int, 1: string}
@@ -1355,8 +1320,8 @@ it('rejects collision-sensitive values shared between targets', function () {
 
     preg_match_all("/^\s*'([^|]+)\|/m", $matches[1], $declared);
 
-    // public_hostnames is covered separately below because it is an array.
-    expect(array_values(array_diff($declared[1], [...$fields, '.public_hostnames[]?'])))
+    // The host names are covered separately below: a list, and a name a target may leave out.
+    expect(array_values(array_diff($declared[1], [...$fields, '.public_hostnames[]?, .media_hostname'])))
         ->toBe([], 'a collision field is declared in scripts/targets but untested here');
 });
 
@@ -1372,6 +1337,23 @@ it('rejects a single overlapping public hostname between targets', function () {
         ->toContain('duplicate')
         ->toContain('rateguru.staging.myprojects.pp.ua');
 });
+
+it('takes one media hostname that is no target’s public hostname, or none', function (string $mutation, ?string $refusal) {
+    [$exit, $output] = validateMutatedRegistry($mutation);
+
+    $refusal === null
+        ? expect($exit)->toBe(0, $output)
+        : expect($exit)->not->toBe(0)->and($output)->toContain($refusal);
+})->with([
+    'none' => ['del(.targets["staging-main"].media_hostname)', null],
+    'one of each target’s own' => ['.targets["tits-guru"].media_hostname = "media.tits.guru"', null],
+    'the site’s own name' => ['.targets["tits-guru"].media_hostname = "tits.guru"', 'duplicate public or media hostname across targets: tits.guru'],
+    'another target’s' => ['.targets["tits-guru"].media_hostname = .targets["staging-main"].media_hostname', 'duplicate public or media hostname'],
+    'an address' => ['.targets["staging-main"].media_hostname = "https://media.example"', 'media_hostname must be one bare hostname'],
+    'a wildcard' => ['.targets["staging-main"].media_hostname = "*.example"', 'media_hostname must be one bare hostname'],
+    'an empty one' => ['.targets["staging-main"].media_hostname = ""', 'media_hostname must be one bare hostname'],
+    'a list' => ['.targets["staging-main"].media_hostname = ["media.example"]', 'media_hostname must be one bare hostname'],
+]);
 
 it('rejects secret-like property names at any depth', function () {
     $cases = [

@@ -566,8 +566,12 @@ value where sharing would be actively unsafe:
 - `supervisor.program`, `supervisor.queue`;
 - `scheduler.name`;
 - `nginx.site_name`, `nginx.internal_hostname`;
-- `public_hostnames`, compared element-wise across all targets rather than
-  whole-array, so a single overlapping hostname is caught.
+- `public_hostnames` and `media_hostname` together, compared element-wise
+  across all targets rather than whole-array, so a single overlapping hostname
+  is caught.
+
+`media_hostname` is the one property a target may leave out: the host name its
+pictures and video are served from ([`media-host.md`](media-host.md)).
 
 Two targets sharing a socket or a queue name would silently cross-serve traffic
 and jobs; sharing an incoming directory would let one target's artifact be

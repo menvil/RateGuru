@@ -4,8 +4,10 @@ namespace App\Console\Commands;
 
 use App\Models\Post;
 use App\Support\Seo\PostOpenGraph;
+use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Urls\PostUrl;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Throwable;
 
@@ -16,7 +18,7 @@ final class VerifySharingConfigurationCommand extends Command
 
     protected $description = 'Verify canonical and Open Graph URLs for social sharing.';
 
-    public function handle(PostUrl $postUrl, PostOpenGraph $openGraph): int
+    public function handle(PostUrl $postUrl, PostOpenGraph $openGraph, ProjectSettingsManager $settings): int
     {
         $expectedHost = strtolower(trim((string) $this->option('expected-host')));
         $appUrl = trim((string) config('app.url'));
@@ -44,10 +46,17 @@ final class VerifySharingConfigurationCommand extends Command
         // absolute by Open Graph. A disk with no url, or only a path, resolves
         // against APP_URL; a protocol-relative one takes APP_URL's scheme; a
         // driver that builds its own URLs, a bucket's, keeps its own host.
+        // The site's media address, when it has one, is where they are
+        // instead, and its host is the one to expect. A site's first deploy
+        // asks before its database has any table, so before any address.
         $mediaDisk = (string) config('media.disks.public', 'public');
+        $mediaUrl = Schema::hasTable('project_settings') ? $settings->current()->mediaUrl() : null;
+        $imageHost = $mediaUrl !== null ? (string) parse_url($mediaUrl, PHP_URL_HOST) : $expectedHost;
 
         try {
-            $publicImageUrl = $openGraph->absoluteUrl(Storage::disk($mediaDisk)->url('sharing-check.jpg'));
+            $publicImageUrl = $mediaUrl !== null
+                ? $mediaUrl.'/sharing-check.jpg'
+                : $openGraph->absoluteUrl(Storage::disk($mediaDisk)->url('sharing-check.jpg'));
         } catch (Throwable $exception) {
             // Its first line names the cause, an unconfigured disk or a driver
             // with no URLs, without whatever a driver appends below it.
@@ -56,8 +65,8 @@ final class VerifySharingConfigurationCommand extends Command
         }
 
         if ($publicImageUrl !== null) {
-            if ($expectedHost !== '' && strtolower((string) parse_url($publicImageUrl, PHP_URL_HOST)) !== $expectedHost) {
-                $errors[] = "Public image URL host must match [{$expectedHost}].";
+            if ($imageHost !== '' && strtolower((string) parse_url($publicImageUrl, PHP_URL_HOST)) !== $imageHost) {
+                $errors[] = "Public image URL host must match [{$imageHost}].";
             }
 
             // Checked here and not only through the probe below. The probe post

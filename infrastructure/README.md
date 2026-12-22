@@ -178,6 +178,8 @@ infrastructure, and moves out once a second project exists.
   the two permanent operator commands **Verify staging infrastructure** and
   **Verify production infrastructure** — see
   [`runbooks/infrastructure-verification.md`](runbooks/infrastructure-verification.md);
+- the media host: a name of its own for a target's pictures and video — see
+  [`runbooks/media-host.md`](runbooks/media-host.md);
 - Nginx configuration;
 - PHP-FPM pools;
 - Supervisor queue workers;

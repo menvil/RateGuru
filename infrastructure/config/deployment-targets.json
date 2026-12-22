@@ -23,6 +23,7 @@
       "public_hostnames": [
         "rateguru.staging.myprojects.pp.ua"
       ],
+      "media_hostname": "media.rateguru.staging.myprojects.pp.ua",
       "backup": {
         "namespace": "staging",
         "local_retention_days": 5,

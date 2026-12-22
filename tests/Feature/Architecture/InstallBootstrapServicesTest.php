@@ -277,6 +277,8 @@ it('converges a clean PRE_DEPLOY host end to end: files, link, log directory, ch
             'public-storage-installer --apply --target staging-main',
             'nightwatch-installer --verify-deployment-marker --target staging-main',
             'nightwatch-installer --apply-deployment-marker --target staging-main',
+            // The media host: on an Nginx whose sites have converged.
+            'media-host-installer --apply --target staging-main',
             'verify-mail-capture',
             'mail-capture-installer --apply',
             // The signer after capture and before the gateway: the gateway
@@ -968,6 +970,7 @@ it('documents the ownership boundaries and the PRE_DEPLOY/DEPLOYED distinction i
         ->toContain('install-target-operations')
         ->toContain('install-target-perimeter')
         ->toContain('install-public-storage-access')
+        ->toContain('install-media-host')
         ->toContain('install-mail-capture')
         ->toContain('PRE_DEPLOY')
         ->toContain('DEPLOYED')
@@ -1730,6 +1733,35 @@ it('converges brotli after the Nginx sites, carries the state it names into the 
             ->and($sites)->not->toBeFalse()
             ->and(strpos($applyOutput, 'child:install-nginx-brotli --disable-unfit'))->toBeLessThan($sites)
             ->and(strpos($applyOutput, 'child:install-nginx-brotli --apply'))->toBeGreaterThan($sites);
+    } finally {
+        bsvcCleanup($scratch);
+    }
+});
+
+it('converges each active target’s media host after its site, takes a waiting one as it is, and stops at one that fails', function () {
+    $scratch = bsvcScratchDir();
+
+    try {
+        $env = bsvcFixture($scratch, ['profile' => 'compliant']);
+
+        [$verifyExit, $verifyOutput] = bsvcRun(['--verify'], $env);
+        expect($verifyExit)->toBe(0, $verifyOutput)
+            ->and($verifyOutput)->toContain('PASS     media-host:staging-main — child verify passed — waiting — stub');
+
+        // A waiting one is asked again by every apply, a target-scoped one too.
+        [$targetExit, $targetOutput] = bsvcRun(['--apply', '--target', 'staging-main'], $env);
+        expect($targetExit)->toBe(0, $targetOutput)
+            ->and(bsvcLog($scratch, 'children.log'))->toContain('media-host-installer --apply --target staging-main');
+
+        @unlink($scratch.'/toggles/media-host-installer-compliant');
+        [$checkExit, $checkOutput] = bsvcRun(['--check'], $env);
+        expect($checkExit)->not->toBe(0)
+            ->and($checkOutput)->toContain('MISSING  media-host:staging-main — child verify does not pass yet — not as --apply leaves it');
+
+        touch($scratch.'/toggles/media-host-installer-apply-fail');
+        [$applyExit, $applyOutput] = bsvcRun(['--apply'], $env);
+        expect($applyExit)->toBe(1)
+            ->and($applyOutput)->toContain('install-media-host --apply --target staging-main failed');
     } finally {
         bsvcCleanup($scratch);
     }
