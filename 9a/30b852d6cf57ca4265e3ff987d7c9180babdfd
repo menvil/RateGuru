@@ -1,0 +1,106 @@
+package.json
+  s_4b9dc6ab6b25d3::t_6a98894418f2cc 21-23
+package-lock.json
+  ai_agent 9-11,971-991,1427-1435,1605-1609
+app/Support/LiveUpdates/LiveUpdatesProbe.php
+  s_4b9dc6ab6b25d3::t_1e11ed5e02ae35 1-5,9-33,38-46
+  s_4b9dc6ab6b25d3::t_1c5f91d63f22c7 6-8,34-37
+app/Queries/Notifications/BellNoticesQuery.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 1-60
+app/Support/LiveUpdates/LiveUpdateKeys.php
+  s_4b9dc6ab6b25d3::t_1ed2c8ba62c91c 1-25
+resources/views/livewire/notifications/notification-bell.blade.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 4-6,18,23-29
+config/live_updates.php
+  s_4b9dc6ab6b25d3::t_1ed2c8ba62c91c 1-29,44-45
+  s_4b9dc6ab6b25d3::t_1e11ed5e02ae35 30-43
+docs/architecture/live-updates.md
+  s_4b9dc6ab6b25d3::t_e5418d78df159b 1-106
+composer.lock
+  ai_agent 7,5705-5766
+routes/web.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 8-9,26,28,46,247-253
+resources/js/app.js
+  s_4b9dc6ab6b25d3::t_741e1970e7640f 88-104
+app/Http/Controllers/LiveUpdates/AuthorizeLiveChannelController.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 1-26
+tests/Pest.php
+  s_4b9dc6ab6b25d3::t_9086edb65673af 192,17002-17006
+  s_4b9dc6ab6b25d3::t_e5418d78df159b 225-227,17008-17020
+app/Providers/AppServiceProvider.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 64,100,234-235
+app/Http/Requests/LiveUpdates/AuthorizeLiveChannelRequest.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 1-23
+tests/Feature/Engagement/SiteLevelTest.php
+  s_4b9dc6ab6b25d3::t_9086edb65673af 209,274,281
+app/Support/LiveUpdates/LiveUpdates.php
+  s_4b9dc6ab6b25d3::t_50b792b7ef82eb 1-12,14-50,52-65,67-75,77-123,126-165
+  s_4b9dc6ab6b25d3::t_029062c97a8974 13,76,124-125
+  s_4b9dc6ab6b25d3::t_1e11ed5e02ae35 51,66
+app/Actions/Notifications/TellUnreadNoticesAction.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 1-41
+app/Filament/Pages/ProjectSettingsPage.php
+  s_4b9dc6ab6b25d3::t_741e1970e7640f 126
+app/Http/Controllers/LiveUpdates/UnreadNoticesController.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 1-23
+docs/admin/project-settings.md
+  s_4b9dc6ab6b25d3::t_741e1970e7640f 131
+app/Support/LiveUpdates/LiveUpdatesTrouble.php
+  s_4b9dc6ab6b25d3::t_1e11ed5e02ae35 1-19
+tests/Feature/LiveUpdates/LiveConnectionTest.php
+  s_4b9dc6ab6b25d3::t_88f3a76870f906 1-3,5,7-9,11-12
+  s_4b9dc6ab6b25d3::t_32f66b0c050576 4,6,10,13-49,51-58,60-61,64-70,72-110,112-121
+  s_4b9dc6ab6b25d3::t_1e11ed5e02ae35 59,62-63
+  s_4b9dc6ab6b25d3::t_9086edb65673af 50,71,111
+tests/Feature/Livewire/NotificationBellTest.php
+  s_4b9dc6ab6b25d3::t_9086edb65673af 70-72,134,136-137
+  s_4b9dc6ab6b25d3::t_88f3a76870f906 184
+composer.json
+  s_4b9dc6ab6b25d3::t_a051ea852f3315 27
+app/Livewire/Notifications/NotificationBell.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 6-7,10,31-36,55-56,59,88-90,99-101
+app/Actions/Engagement/ClaimEngagementMomentAction.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 5,38-39,118
+lang/en/admin.php
+  s_4b9dc6ab6b25d3::t_741e1970e7640f 54
+tests/Feature/LiveUpdates/BellToldOfNoticesTest.php
+  s_4b9dc6ab6b25d3::t_eaad15b0c1a174 49
+  s_4b9dc6ab6b25d3::t_88f3a76870f906 1-8,10,13-48,50-53,55-109,111,113-114,116,118-166,168-169
+  s_4b9dc6ab6b25d3::t_9086edb65673af 9,11-12,54,110,112,115,117,167
+resources/js/live-updates.js
+  s_4b9dc6ab6b25d3::t_9086edb65673af 19,27-28,185-188
+  s_4b9dc6ab6b25d3::t_1e11ed5e02ae35 84,104,125
+  s_4b9dc6ab6b25d3::t_741e1970e7640f 1-18,20-26,29-83,85-103,105-124,126-184,189-213
+app/Support/Notifications/TellBellOnNotificationSent.php
+  s_4b9dc6ab6b25d3::t_029062c97a8974 1-31
+resources/views/layouts/app.blade.php
+  s_4b9dc6ab6b25d3::t_741e1970e7640f 14-17
+tests/Browser/LiveBellBrowserTest.php
+  s_4b9dc6ab6b25d3::t_872239ce36d318 19-20,63-71,78,112-113,139,164
+  s_4b9dc6ab6b25d3::t_1e11ed5e02ae35 1-18,21-42,44-47,49-62,72-77,79-97,99-111,114-138,140-163,165-185,206
+  s_4b9dc6ab6b25d3::t_9990e2267d3a8e 43,48,98,186-205
+  s_4b9dc6ab6b25d3::t_ac21738b9b53a7 207
+app/Support/Settings/ProjectSettingsManager.php
+  s_4b9dc6ab6b25d3::t_741e1970e7640f 82-84
+tests/Feature/LiveUpdates/LiveUpdatesProbeTest.php
+  s_4b9dc6ab6b25d3::t_e5418d78df159b 1-6,8-56
+  s_4b9dc6ab6b25d3::t_1c5f91d63f22c7 7,57-71
+app/Support/LiveUpdates/LiveUpdatesReading.php
+  s_4b9dc6ab6b25d3::t_1e11ed5e02ae35 1-25
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9a30b852d6cf57ca4265e3ff987d7c9180babdfd",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
