@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\CommentStatus;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanPublicationMode;
@@ -12,12 +13,14 @@ use App\Filament\Support\AdminTimeZone;
 use App\Jobs\Studio\GenerateStudioDiscussionJob;
 use App\Livewire\Admin\StudioPlanActionPlan;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
+use App\Models\Comment;
 use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\StudioAi\StudioRandom;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -360,4 +363,71 @@ it('re-times a reply to an older comment after that comment\'s own replies, wher
 
     // After 02:00, the end of its branch, and a gap: 1 h 50 min and more after the 00:10 start.
     expect(StudioDiscussionNode::query()->where('studio_plan_id', $boost->id)->sole()->offset_seconds)->toBeGreaterThanOrEqual(6600 + 45);
+});
+
+it('draws a member\'s comment and a Persona\'s under the post, each saying who wrote it', function () {
+    $commenter = User::factory()->persona()->create(['username' => 'lake_persona', 'display_name' => 'Lake Persona']);
+    $persona = postedComment($this->post, '2026-12-01 00:30:00', $commenter, body: 'A Persona was here.');
+    $reply = postedComment($this->post, '2026-12-01 00:40:00', User::factory()->create(['username' => 'late_member']), $persona, body: 'A member answers it.');
+    $own = postedComment($this->post, '2026-12-01 00:50:00', $this->post->user, body: 'Thanks, everyone.');
+    $boost = studioBoostOf($this->post);
+
+    $editor = discussionEditor($boost)
+        ->assertSee('Such calm water here.')
+        ->assertSee('A Persona was here.')
+        ->assertSee('A member answers it.')
+        ->assertSee('Thanks, everyone.')
+        ->assertSee('Post author');
+    $rows = collect($editor->viewData('rows'))->keyBy('commentId');
+
+    expect($rows->get($this->posted->id))->toMatchArray(['writer' => 'member', 'poster' => false])
+        ->and($rows->get($persona->id))->toMatchArray(['writer' => 'persona', 'poster' => false])
+        ->and($rows->get($reply->id))->toMatchArray(['writer' => 'member', 'reply' => true])
+        ->and($rows->get($own->id))->toMatchArray(['writer' => 'member', 'poster' => true]);
+
+    // Livewire marks its blocks with comments; each row's mark is what a person reads.
+    $html = preg_replace('/<!--.*?-->/s', '', $editor->html());
+    expect(substr_count($html, 'data-writer="member"'))->toBe(3)
+        ->and(substr_count($html, 'data-writer="persona"'))->toBe(1);
+});
+
+it('draws a member\'s early comment however many came after it, while a request still carries only the latest', function () {
+    config(['content_studio.boost.context_comments' => 2]);
+
+    foreach (['01:00', '02:00', '03:00'] as $at) {
+        postedComment($this->post, '2026-12-01 '.$at.':00', User::factory()->persona()->create(), body: 'A Persona at '.$at.'.');
+    }
+
+    $boost = studioBoostOf($this->post);
+    $editor = discussionEditor($boost)->assertSee('Such calm water here.')->assertSee('A Persona at 01:00.')
+        ->assertDontSeeHtml('data-testid="studio-discussion-posted-cut"');
+
+    expect(collect($editor->viewData('rows'))->where('posted', true)->pluck('commentId')->first())->toBe($this->posted->id)
+        ->and(StudioBoostThread::forPlan($this->post, $boost)->comments)->toHaveCount(2)
+        ->and(StudioBoostThread::shownFor($this->post, $boost)->comments)->toHaveCount(4);
+
+    // The final timeline draws it too, and says who wrote each.
+    $rows = Livewire::test(StudioPlanActionPlan::class, ['planId' => $boost->id])->viewData('data')['rows'];
+
+    expect(array_column($rows, 'executor')[0])->toBe('@early_member · Member')
+        ->and(array_map(fn (string $by): string => strrchr($by, '·'), array_column($rows, 'executor')))->toBe(['· Member', '· Persona', '· Persona', '· Persona']);
+});
+
+it('says so when a runaway thread has more comments than the tree draws, the latest drawn', function () {
+    $writer = User::factory()->persona()->create();
+    Comment::query()->insert(array_map(fn (int $minute): array => [
+        'post_id' => $this->post->id,
+        'user_id' => $writer->id,
+        'body' => 'Comment '.$minute,
+        'status' => CommentStatus::Visible->value,
+        'created_at' => CarbonImmutable::parse('2026-12-01 01:00:00')->addMinutes($minute),
+        'updated_at' => CarbonImmutable::parse('2026-12-01 01:00:00')->addMinutes($minute),
+    ], range(1, StudioBoostThread::MOST_SHOWN)));
+
+    $editor = discussionEditor(studioBoostOf($this->post))
+        ->assertSeeHtml('data-testid="studio-discussion-posted-cut"')
+        ->assertSee('The post shows '.number_format(StudioBoostThread::MOST_SHOWN + 1).' comments. The tree draws the latest '.number_format(StudioBoostThread::MOST_SHOWN).' of them.')
+        ->assertDontSee('Such calm water here.');
+
+    expect(collect($editor->viewData('rows'))->where('posted', true))->toHaveCount(StudioBoostThread::MOST_SHOWN);
 });

@@ -23,8 +23,9 @@
 
     Comments for a published post (a boost) are drawn among the comments
     already under it — E1, E2, … at their own moments, before or after the
-    start, members' and Personas' alike — which are never edited, moved or
-    written again; a comment on the post among them has Reply. Re-time places
+    start, members' and Personas' alike, every one the post shows, each
+    marked Member or Persona, and Post author for the post's own — which are
+    never edited, moved or written again; a comment on the post among them has Reply. Re-time places
     the plan's own again around them. For a member's post, Generate tree asks
     first every time, with whether everyone shown was checked to be an adult.
 --}}
@@ -192,6 +193,13 @@
         </x-admin.ui.inline-notice>
     @endif
 
+    @if ($boost !== null && $boost['shows'] > $boost['posted'])
+        {{-- Only a runaway thread: the tree draws the latest StudioBoostThread::MOST_SHOWN of what the post shows. --}}
+        <x-admin.ui.inline-notice tone="info" data-testid="studio-discussion-posted-cut">
+            The post shows {{ number_format($boost['shows']) }} comments. The tree draws the latest {{ number_format($boost['posted']) }} of them.
+        </x-admin.ui.inline-notice>
+    @endif
+
     {{-- The tree, and beside it the breakdown of the comment opened from it, which the votes editor draws in the place kept for it. --}}
     <div class="rg-admin-studio__tree-area">
     <div class="rg-admin-studio__tree-layout">
@@ -238,6 +246,15 @@
                                 <div class="rg-admin-studio__node-main">
                                     <div class="rg-admin-studio__node-head">
                                         <span class="rg-admin-studio__node-name">{{ $row['persona']['name'] ?? 'A member' }}</span>
+                                        {{-- Who wrote it: a member of the site, or one of Content Studio's Personas. --}}
+                                        @if ($row['writer'] === 'persona')
+                                            <span class="rg-admin-studio__node-automated" data-writer="persona"><x-admin.ui.icon name="bot" :size="11" />Persona</span>
+                                        @else
+                                            <x-admin.ui.badge tone="info" icon="user" data-writer="member">Member</x-admin.ui.badge>
+                                        @endif
+                                        @if ($row['poster'])
+                                            <x-admin.ui.badge tone="outline">Post author</x-admin.ui.badge>
+                                        @endif
                                         <x-admin.ui.badge tone="neutral">Already posted</x-admin.ui.badge>
                                         <span class="rg-admin-studio__mono rg-admin-studio__muted">{{ $row['label'] }}</span>
                                         @if ($row['reply'])

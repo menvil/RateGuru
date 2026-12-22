@@ -1967,10 +1967,18 @@ it shows, how far the analysis of its media has got — with Run analysis again
 calls its date the start, and the final card is the comments' own.
 
 The Discussion step draws the comments already under the post
-(`StudioBoostThread`: visible, oldest first) among the plan's own: E1, E2, …
+(`StudioBoostThread::shownFor()`: visible, oldest first) among the plan's own: E1, E2, …
 fixed at their own moments — shown before or after the start and in the
 administrator's time zone — members' and Personas' alike, never edited, moved
-or written again; the plan's own keep C1, C2, …. A comment on the post among
+or written again; the plan's own keep C1, C2, …. Each says who wrote it:
+Member for anybody who is not a Persona, Persona for one of Content Studio's,
+and Post author besides for the post's own; the Action plan's final timeline
+says the same after its writer. It draws every comment the post shows, not
+only the latest `content_studio.boost.context_comments` a request carries: a
+member's comment that came early — before a Studio thread spread over the
+hours after it — is not left off the screen because the latest sixty were
+Personas'. Only a runaway thread past `StudioBoostThread::MOST_SHOWN` (500) is
+cut, the latest drawn, and the step says how many the post shows. A comment on the post among
 them has Reply, opening the comment dialog on it (`reply-posted`): its moment
 is after the start, a few minutes after that comment by default, and saving it
 earlier than that comment is refused by the field. A reply to a reply is

@@ -24,7 +24,11 @@ use Carbon\CarbonImmutable;
  *
  * What it reads: the comments the post shows — visible, not deleted —
  * oldest first, at most `content_studio.boost.context_comments` of them,
- * the latest kept. Each is named as a thread's request names it, `posted_1`,
+ * the latest kept, for what a request carries; the Discussion step and the
+ * Action plan draw every one up to MOST_SHOWN (shownFor()), as the post's
+ * card counts every one — a member's comment that came early, before a
+ * Studio thread spread over the hours after it, is never left off the
+ * screen because the latest ones were sixty Personas'. Each is named as a thread's request names it, `posted_1`,
  * `posted_2`, … — or by the names a generation kept, so a comment keeps its
  * name between the request and its answer — and its writer by an alias:
  * `poster` for the post's author, `person_1`, `person_2`, … for everybody
@@ -41,6 +45,13 @@ final readonly class StudioBoostThread
 {
     /** The prefix a comment already under the post is named with in a request. */
     public const ALIAS = 'posted_';
+
+    /**
+     * The most comments already under the post the screens draw — far past
+     * any thread a post here has, so only a runaway one is cut, the latest
+     * kept, and the Discussion step says so.
+     */
+    public const MOST_SHOWN = 500;
 
     /**
      * @param  list<array{id: int, alias: string, by: string, parent_id: int|null, root_id: int, user_id: int, body: string, text: string, created_at: CarbonImmutable, language: string|null, repliable: bool}>  $comments  oldest first; `text` the body as a request carries it
@@ -62,10 +73,11 @@ final readonly class StudioBoostThread
      *
      * @param  array<int, string>|null  $aliases  the names a generation kept, by comment id: only those comments, by those names
      * @param  list<int>  $including  comments read besides the latest, however old, while the post shows them — those a plan's replies answer — each with its replies
+     * @param  int|null  $most  how many of the latest are read: `content_studio.boost.context_comments` unless given
      */
-    public static function of(Post $post, ?array $aliases = null, array $including = []): self
+    public static function of(Post $post, ?array $aliases = null, array $including = [], ?int $most = null): self
     {
-        $limit = max(1, (int) config('content_studio.boost.context_comments', 60));
+        $limit = max(1, $most ?? (int) config('content_studio.boost.context_comments', 60));
         $columns = ['id', 'post_id', 'parent_id', 'user_id', 'body', 'created_at', 'language'];
         $shown = fn () => Comment::query()->where('post_id', $post->id)->where('status', CommentStatus::Visible);
 
@@ -140,8 +152,29 @@ final readonly class StudioBoostThread
      */
     public static function forPlan(Post $post, StudioPlan $plan): self
     {
-        return self::of($post, null, StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->whereNotNull('reply_to_comment_id')
-            ->pluck('reply_to_comment_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all());
+        return self::of($post, null, self::answeredBy($plan));
+    }
+
+    /**
+     * The post's thread as the screens draw it for a plan of it: every
+     * comment the post shows, up to MOST_SHOWN of the latest, and every one
+     * the plan's own replies answer — members' and Personas' alike, never
+     * only the latest the request is capped to.
+     */
+    public static function shownFor(Post $post, StudioPlan $plan): self
+    {
+        return self::of($post, null, self::answeredBy($plan), self::MOST_SHOWN);
+    }
+
+    /**
+     * The comments already under the post a plan's own replies answer.
+     *
+     * @return list<int>
+     */
+    private static function answeredBy(StudioPlan $plan): array
+    {
+        return StudioDiscussionNode::query()->where('studio_plan_id', $plan->getKey())->whereNotNull('reply_to_comment_id')
+            ->pluck('reply_to_comment_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
     }
 
     /**

@@ -7,6 +7,7 @@ use App\Enums\StudioActionFailure;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioPlanPublicationMode;
+use App\Enums\UserRole;
 use App\Filament\Support\AdminTimeZone;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Models\Comment;
@@ -288,7 +289,7 @@ final class StudioActionPlan
             return [];
         }
 
-        $thread = StudioBoostThread::forPlan($post, $plan);
+        $thread = StudioBoostThread::shownFor($post, $plan);
         $users = User::query()->whereKey(array_values(array_unique(array_column($thread->comments, 'user_id'))))->get()->keyBy('id');
 
         return array_map(fn (array $comment): array => [
@@ -298,7 +299,9 @@ final class StudioActionPlan
             'action' => ($comment['parent_id'] !== null ? 'Existing reply · ' : 'Existing comment · ').($labels['posted'][$comment['id']] ?? ''),
             'text' => Str::limit(trim($comment['body']), self::EXCERPT),
             'after' => $comment['parent_id'] !== null ? 'Under '.($labels['posted'][$comment['parent_id']] ?? 'its comment') : 'Already on the post',
-            'by' => $this->executor($comment['user_id'], ['users' => $users->all()] + $labels),
+            // Who wrote it, and whether a member or a Persona.
+            'by' => $this->executor($comment['user_id'], ['users' => $users->all()] + $labels)
+                .($users->get($comment['user_id'])?->role === UserRole::Persona ? ' · Persona' : ' · Member'),
         ], $thread->comments);
     }
 
@@ -460,7 +463,7 @@ final class StudioActionPlan
 
         return $post === null ? [] : array_map(
             fn (string $alias): string => 'E'.substr($alias, strlen(StudioBoostThread::ALIAS)),
-            StudioBoostThread::forPlan($post, $plan)->aliases(),
+            StudioBoostThread::shownFor($post, $plan)->aliases(),
         );
     }
 

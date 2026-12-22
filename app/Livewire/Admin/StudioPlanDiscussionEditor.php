@@ -11,18 +11,21 @@ use App\Data\Studio\SavedStudioDiscussion;
 use App\Data\Studio\StudioDiscussionData;
 use App\Data\Studio\StudioDiscussionGenerationData;
 use App\Data\Studio\StudioDiscussionNodeData;
+use App\Enums\CommentStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioDiscussionGenerationError;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioDiscussionGenerationStatus;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioThreadMood;
+use App\Enums\UserRole;
 use App\Enums\VoteType;
 use App\Exceptions\Studio\CannotApplyStudioDiscussionGenerationException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotRequestStudioDiscussionGenerationException;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
 use App\Filament\Support\AdminTimeZone;
+use App\Models\Comment;
 use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
@@ -1023,6 +1026,8 @@ final class StudioPlanDiscussionEditor extends Component
                     ? 'the start, '.$plan->publish_at->setTimezone(AdminTimeZone::current())->format('d M Y, H:i').' '.AdminTimeZone::current()
                     : 'the start, when the plan is approved',
                 'posted' => $thread !== null ? count($thread->comments) : 0,
+                // Every comment the post shows: more than the tree draws only past StudioBoostThread::MOST_SHOWN.
+                'shows' => $thread !== null ? Comment::query()->where('post_id', $thread->postId)->where('status', CommentStatus::Visible)->count() : 0,
             ] : null,
             'analysed' => $context !== null && $context->complete,
             // The photo's analysis on its way: read again until it is there.
@@ -1626,8 +1631,10 @@ final class StudioPlanDiscussionEditor extends Component
     }
 
     /**
-     * The comments already under a boost's post, as they are now; none for
-     * a publication, or a boost whose post no longer takes comments.
+     * The comments already under a boost's post, as they are now — every
+     * one the post shows, not only the latest a request carries
+     * (StudioBoostThread::shownFor()); none for a publication, or a boost
+     * whose post no longer takes comments.
      */
     private function postedThread(StudioPlan $plan): ?StudioBoostThread
     {
@@ -1637,7 +1644,7 @@ final class StudioPlanDiscussionEditor extends Component
 
         $post = Post::query()->find($plan->target_post_id);
 
-        return $post !== null && $post->canReceiveComments() ? StudioBoostThread::forPlan($post, $plan) : null;
+        return $post !== null && $post->canReceiveComments() ? StudioBoostThread::shownFor($post, $plan) : null;
     }
 
     /**
@@ -1653,7 +1660,8 @@ final class StudioPlanDiscussionEditor extends Component
 
     /**
      * A boost's tree: the comments already under its post — E1, E2, … fixed
-     * at their own moments — and the plan's own among them, each comment on
+     * at their own moments, each saying whether a member or a Persona wrote
+     * it, and whether that is the post's author — and the plan's own among them, each comment on
      * the post by when it comes, each followed by the replies under it by
      * theirs: the comments already there answering it, and the plan's.
      *
@@ -1679,6 +1687,9 @@ final class StudioPlanDiscussionEditor extends Component
                 'reply' => $comment['parent_id'] !== null,
                 'replyTo' => $comment['parent_id'] !== null ? ($names[$comment['parent_id']] ?? '') : null,
                 'persona' => StudioPlanFormat::author($users->get($comment['user_id'])),
+                // Who wrote it: a member — anybody who is not a Persona, the post's author among them — or a Persona.
+                'writer' => $users->get($comment['user_id'])?->role === UserRole::Persona ? 'persona' : 'member',
+                'poster' => $comment['user_id'] === $thread->postAuthorId,
                 'body' => $comment['body'],
                 'offset' => self::signed((int) $start->diffInSeconds($comment['created_at'], false)),
                 'when' => $comment['created_at']->setTimezone($zone)->format('d M Y, H:i'),
