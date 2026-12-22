@@ -14,8 +14,6 @@ const AHEAD = '1600px';
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgEndlessFeed', () => ({
         loading: false,
-        // More posts were put after the page's own: a feed that ends after them says so.
-        grown: false,
         watcher: null,
 
         init() {
@@ -33,11 +31,24 @@ document.addEventListener('alpine:init', () => {
             this.watcher?.disconnect();
         },
 
+        // The watcher tells of a change alone. Asked anew, it tells where the end is now: still near after a few
+        // short cards, or on a tall screen.
+        watchAnew() {
+            this.$nextTick(() => {
+                this.watcher.unobserve(this.$refs.end);
+                this.watcher.observe(this.$refs.end);
+            });
+        },
+
         async more() {
             if (this.loading || ! this.$wire.hasMore) {
                 return;
             }
 
+            // The button leaves while it works, and the focus with it: whoever pressed it is taken to the first of the
+            // posts it brought.
+            const pressed = document.activeElement === this.$refs.more;
+            const last = this.$refs.posts.lastElementChild;
             this.loading = true;
 
             try {
@@ -49,27 +60,26 @@ document.addEventListener('alpine:init', () => {
                 this.loading = false;
             }
 
-            this.grown = true;
+            if (pressed) {
+                last?.nextElementSibling?.querySelector('[data-post-card-open]')?.focus({ preventScroll: true });
+            }
 
-            // Still near the end — a tall screen, or short cards: the watcher only tells of a change, so it is asked again.
-            this.$nextTick(() => {
-                this.watcher.unobserve(this.$refs.end);
-                this.watcher.observe(this.$refs.end);
-            });
+            this.watchAnew();
+        },
+
+        // Drawn again from its beginning, where the post just uploaded is.
+        startOver() {
+            window.scrollTo({ top: 0 });
+            this.watchAnew();
         },
 
         card(postId) {
             return this.$refs.posts.querySelector(`:scope > [data-post-id="${Number(postId)}"]`);
         },
 
-        // A post deleted or hidden leaves the page. The last one to leave draws the feed again: it has others to
-        // show, or says that it is empty.
+        // A post deleted or hidden leaves the page; with the last one the component draws what to say instead.
         take(postId) {
             this.card(postId)?.remove();
-
-            if (this.$refs.posts.childElementCount === 0) {
-                this.$wire.$refresh();
-            }
         },
 
         count({ postId, count, label }) {

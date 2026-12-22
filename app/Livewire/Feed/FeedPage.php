@@ -111,6 +111,11 @@ class FeedPage extends Component
             $this->mode = '';
             $preference->rememberInBrowser(FeedContentMode::Sfw);
             $this->preferredMode = $this->pageMode;
+
+            // No page for search results while it has nothing to show; the sitemap leaves it out as well.
+            if (! app(SitemapQuery::class)->hasSafePosts()) {
+                Indexing::leaveOut(request());
+            }
         }
 
         // The address's mode is the visitor's from here on, on this page too.
@@ -422,11 +427,6 @@ class FeedPage extends Component
         $settings = app(ProjectSettingsManager::class)->current();
         $sfw = $this->pageMode !== '';
         $numbered = $page > 1 ? __('seo.feed.page_title', ['page' => $page]) : '';
-
-        // The SFW feed is no page for search results while it has nothing to show; the sitemap leaves it out as well.
-        if ($sfw && ! app(SitemapQuery::class)->hasSafePosts()) {
-            Indexing::leaveOut(request());
-        }
 
         return view('livewire.feed.feed-page')
             ->layout('layouts.app', [

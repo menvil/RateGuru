@@ -262,7 +262,8 @@ filtered feed alike. A profile and Saved posts keep their pages.
 - **The first page is the page it always was**: a page of posts
   (`FEED_DEFAULT_PER_PAGE`, 12) and the numbered links to the others. The
   links stay in it out of sight, for crawlers to follow to every post, and are
-  the way on without the script. A link to a later page opens the feed there.
+  the way on without the script. A link to a later page opens that page, by
+  pages: only the feed's beginning goes on by itself.
 - **What comes next is only added.** `PostFeed::more()` answers with the next
   posts' cards, and the page puts them after the last (`rgEndlessFeed`,
   `resources/js/endless-feed.js`), about two phone screens before the visitor
@@ -278,8 +279,9 @@ filtered feed alike. A profile and Saved posts keep their pages.
   (`docs/architecture/language-ranking.md`).
 - **A change to a post is made on its card.** A post deleted or hidden is
   taken off the page, and a new count of comments put on its card, by the
-  events that tell of them. Only a post just uploaded draws the feed again,
-  from its beginning, where that post is.
+  events that tell of them; a hidden one put back comes with the feed's next
+  posts. The feed is drawn again, from its beginning, for a post just uploaded,
+  which is there, and when its last post is gone.
 - **When asking fails**, a button stays at the end to ask again. Leaving the
   feed for another page and coming back finds it as long as it was.
 

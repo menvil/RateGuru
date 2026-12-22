@@ -246,27 +246,30 @@ final class FeedQuery implements RawSqlPersistenceBoundary, StablePaginationBoun
      *
      * @param  Builder<Post>  $feed  as query() builds it
      * @param  list<int>  $shown  the posts shown so far
-     * @param  int  $skip  the posts before the page the feed was opened on, which are not shown
      * @param  list<int>  $hits  the hits still to come, best first
-     * @param  int  $place  how many places of the feed come before the next post's
      * @return array{posts: Collection<int, Post>, more: bool}
      */
-    public function following(Builder $feed, array $shown, CarbonImmutable $openedAt, int $skip = 0, array $hits = [], int $every = 0, int $place = 0, ?int $perPage = null): array
+    public function following(Builder $feed, array $shown, CarbonImmutable $openedAt, array $hits = [], int $every = 0, ?int $perPage = null): array
     {
         $perPage = $this->normalizePerPage($perPage);
         $upTo = $openedAt->utc()->format('Y-m-d H:i:s');
 
         // One more than is shown, to know whether the feed goes on.
-        $posts = (clone $feed)->where('posts.published_at', '<=', $upTo)->whereNotIn('posts.id', [...$shown, ...$hits])->offset($skip)->limit($perPage + 1)->get()->all();
-        $strong = $hits === [] ? [] : (clone $feed)->whereIn('posts.id', $hits)->get()->sortBy(fn (Post $post): int => (int) array_search($post->id, $hits, true))->values()->all();
+        $posts = (clone $feed)->where('posts.published_at', '<=', $upTo)->whereNotIn('posts.id', [...$shown, ...$hits])->limit($perPage + 1)->get()->all();
+        // A batch has room for one or two: those still in the feed are told by their ids, and only the ones placed read.
+        $waiting = $hits === [] ? [] : array_values(array_intersect($hits, (clone $feed)->toBase()->reorder()->whereIn('posts.id', $hits)->pluck('posts.id')->map(intval(...))->all()));
         $next = [];
 
-        while (count($next) < $perPage && ($posts !== [] || $strong !== [])) {
-            $forAHit = $strong !== [] && ($posts === [] || ($every > 0 && ($place + count($next) + 1) % $every === 0));
-            $next[] = $forAHit ? array_shift($strong) : array_shift($posts);
+        while (count($next) < $perPage && ($posts !== [] || $waiting !== [])) {
+            $forAHit = $waiting !== [] && ($posts === [] || ($every > 0 && (count($shown) + count($next) + 1) % $every === 0));
+            $next[] = $forAHit ? array_shift($waiting) : array_shift($posts);
         }
 
-        return ['posts' => (new Post)->newCollection($next), 'more' => $posts !== [] || $strong !== []];
+        $placed = array_filter($next, is_int(...));
+        $strong = $placed === [] ? new Collection : (clone $feed)->whereIn('posts.id', $placed)->get()->keyBy('id');
+        $cards = array_filter(array_map(fn (Post|int $post): ?Post => $post instanceof Post ? $post : $strong->get($post), $next));
+
+        return ['posts' => (new Post)->newCollection(array_values($cards)), 'more' => $posts !== [] || $waiting !== []];
     }
 
     /**

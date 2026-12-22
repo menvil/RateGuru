@@ -16,7 +16,6 @@ use App\Support\Rating\RatingVotingStateLoader;
 use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Locked;
@@ -80,7 +79,8 @@ class PostFeed extends Component
 
     /**
      * Whether the feed goes on as the visitor nears its end, rather than page by page (Project settings,
-     * `endless_feed`; docs/architecture/performance.md, "The endless feed"). Fixed as the feed was opened.
+     * `endless_feed`; docs/architecture/performance.md, "The endless feed"). Fixed as the feed was opened: a link to
+     * one of its later pages opens that page, with the numbered links around it.
      */
     #[Locked]
     public bool $endless = false;
@@ -93,16 +93,12 @@ class PostFeed extends Component
     #[Locked]
     public bool $hasMore = false;
 
-    /** The page an endless feed was opened on: a link to a later one starts there. */
-    #[Locked]
-    public int $openedOn = 1;
-
     #[Locked]
     public ?string $openedAt = null;
 
     public function mount(FeedQuery $feedQuery, ProjectSettingsManager $settings): void
     {
-        $this->endless = $settings->featureEnabled('endless_feed');
+        $this->endless = $settings->featureEnabled('endless_feed') && (int) $this->getPage() === 1;
         $ranking = $settings->current()->languageRanking();
         $edition = app(LanguagePrefix::class)->current();
 
@@ -135,24 +131,35 @@ class PostFeed extends Component
         }
     }
 
-    /** A new post is at the feed's beginning, so an endless feed goes back to it. */
+    /** A new post is at the feed's beginning: an endless feed is drawn from there again, and the page goes back to it. */
     #[On('post-uploaded')]
     public function refreshAfterUpload(): void
     {
         if ($this->endless) {
-            $this->resetPage();
+            $this->dispatch('feed-started-over');
         }
     }
 
     /**
-     * The page takes the post's card out by the same event (rgEndlessFeed): drawing an endless feed again would take
-     * the visitor back to its beginning.
+     * The page takes the card of a post deleted or hidden out by the same event (rgEndlessFeed): drawing an endless
+     * feed again would take the visitor back to its beginning. It is drawn again only when no post of it is left, for
+     * what to say instead. A hidden post is shown no longer, so one put back comes with the feed's next posts.
      */
     #[On('post-moderated')]
     #[On('post-deleted')]
-    public function refreshAfterPostRemoved(): void
+    public function refreshAfterPostRemoved(?int $postId = null, ?string $action = null): void
     {
-        if ($this->endless) {
+        if (! $this->endless) {
+            return;
+        }
+
+        if ($action === 'restored') {
+            $this->hasMore = $this->hasMore || ! in_array($postId, $this->shown, true);
+        } else {
+            $this->shown = array_values(array_diff($this->shown, [$postId]));
+        }
+
+        if ($this->shown !== []) {
             $this->skipRender();
         }
     }
@@ -182,18 +189,12 @@ class PostFeed extends Component
             return '';
         }
 
-        $perPage = $feedQuery->perPage();
-        $before = ($this->openedOn - 1) * $perPage;
-        $hitsBefore = $this->hitEvery > 0 ? min(count($this->hitIds), intdiv($before, $this->hitEvery)) : 0;
-
         ['posts' => $posts, 'more' => $this->hasMore] = $feedQuery->following(
-            $this->feed($feedQuery),
+            $feedQuery->query(...$this->filters()),
             $this->shown,
             CarbonImmutable::parse($this->openedAt),
-            skip: $before - $hitsBefore,
-            hits: array_values(array_diff(array_slice($this->hitIds, $hitsBefore), $this->shown)),
+            hits: array_values(array_diff($this->hitIds, $this->shown)),
             every: $this->hitEvery,
-            place: $before + count($this->shown),
         );
 
         $this->shown = [...$this->shown, ...$this->idsOf($posts)];
@@ -208,17 +209,7 @@ class PostFeed extends Component
 
         $paginator = $this->pageThatExists(fn () => $languages !== null && $this->hitIds !== []
             ? $feedQuery->paginateWithHits($this->sort, $languages, $this->hitIds, $this->hitEvery, contentMode: $contentMode, ownPostsOf: auth()->id())
-            : $feedQuery->paginate(
-                search: $this->search !== '' ? $this->search : null,
-                tag: $this->tag !== '' ? $this->tag : null,
-                sort: $this->sort,
-                category: $this->category,
-                ratingFilters: $this->ratings,
-                followedByUserId: $this->followingOnly ? auth()->id() : null,
-                languages: $languages,
-                contentMode: $contentMode,
-                ownPostsOf: auth()->id(),
-            ))->onEachSide(1)
+            : $feedQuery->paginate(...$this->filters()))->onEachSide(1)
             // The pages' links carry the feed's filters, as its address does (FeedPage's URL names), so one opened
             // in a new tab is the same list.
             ->appends(array_filter([
@@ -236,7 +227,6 @@ class PostFeed extends Component
         if ($this->endless) {
             $this->shown = $this->idsOf($posts);
             $this->hasMore = $paginator->hasMorePages();
-            $this->openedOn = $paginator->currentPage();
             // Or as late as the latest post shown, where one is dated ahead of the clock.
             $this->openedAt = CarbonImmutable::now()->max($posts->max('published_at'))->toIso8601String();
         }
@@ -259,23 +249,23 @@ class PostFeed extends Component
     }
 
     /**
-     * Every post of this feed, in its order.
+     * Which posts this feed shows, and in what order: for its first page, and for what an endless feed goes on with.
      *
-     * @return Builder<Post>
+     * @return array{search: ?string, tag: ?string, sort: string, category: mixed, ratingFilters: array<mixed>, followedByUserId: ?int, languages: ?FeedLanguageOrder, contentMode: FeedContentMode, ownPostsOf: ?int}
      */
-    private function feed(FeedQuery $feedQuery): Builder
+    private function filters(): array
     {
-        return $feedQuery->query(
-            search: $this->search !== '' ? $this->search : null,
-            tag: $this->tag !== '' ? $this->tag : null,
-            sort: $this->sort,
-            category: $this->category,
-            ratingFilters: $this->ratings,
-            followedByUserId: $this->followingOnly ? auth()->id() : null,
-            languages: $this->languages(),
-            contentMode: FeedContentMode::fromQuery($this->mode),
-            ownPostsOf: auth()->id(),
-        );
+        return [
+            'search' => $this->search !== '' ? $this->search : null,
+            'tag' => $this->tag !== '' ? $this->tag : null,
+            'sort' => $this->sort,
+            'category' => $this->category,
+            'ratingFilters' => $this->ratings,
+            'followedByUserId' => $this->followingOnly ? auth()->id() : null,
+            'languages' => $this->languages(),
+            'contentMode' => FeedContentMode::fromQuery($this->mode),
+            'ownPostsOf' => auth()->id(),
+        ];
     }
 
     /**

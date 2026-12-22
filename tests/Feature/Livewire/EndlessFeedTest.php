@@ -108,15 +108,14 @@ it('keeps to what the visitor asked for', function () {
         ->and($feed->get('hasMore'))->toBeFalse();
 });
 
-it('starts at a later page\'s posts when it was opened there, and goes on after them', function () {
+it('is the page a link to a later page asks for, with the numbered links around it', function () {
     $posts = feedOf(11);
 
-    $feed = Livewire::withQueryParams(['page' => 2])->test(PostFeed::class);
+    $feed = Livewire::withQueryParams(['page' => 2])->test(PostFeed::class)->assertSet('endless', false);
 
     expect(cardsIn($feed->html()))->toBe(array_slice($posts, 3, 3))
-        ->and(moreOf($feed))->toBe(array_slice($posts, 6, 3))
-        ->and(moreOf($feed))->toBe(array_slice($posts, 9))
-        ->and($feed->get('hasMore'))->toBeFalse();
+        ->and(moreOf($feed))->toBe([])
+        ->and(livewireDom($feed)->query("//nav//*[@aria-current='page' and normalize-space()='2']")->length)->toBe(1);
 });
 
 it('keeps the strong posts in other languages at their places, and ends with those the feed ran out before', function () {
@@ -134,6 +133,22 @@ it('keeps the strong posts in other languages at their places, and ends with tho
         ->and(moreOf($feed))->toBe([$posts[5], $strong[1], $posts[6]])
         ->and(moreOf($feed))->toBe([$posts[7], $strong[2]])
         ->and($feed->get('hasMore'))->toBeFalse();
+});
+
+it('reads only the strong post it places, not all that wait', function () {
+    app()->setLocale('ru');
+    ProjectSettings::factory()->create(['language_ranking' => ['enabled' => true, 'hit_every' => 4]]);
+    feedOf(8, ['language' => 'ru']);
+    Post::factory()->published()->count(3)->create(['language' => 'de', 'upvotes_count' => 300, 'published_at' => now()->subHours(30)]);
+    $feed = Livewire::test(PostFeed::class);
+    $read = 0;
+    Post::retrieved(function () use (&$read) {
+        $read++;
+    });
+
+    // The three cards drawn, and the one past them that says there are more.
+    expect(moreOf($feed))->toHaveCount(3)
+        ->and($read)->toBeLessThanOrEqual(5);
 });
 
 it('reads the next posts\' cards at once, without counting the feed again', function () {
@@ -192,7 +207,6 @@ it('is taken from a component whose posts shown nobody but it can change', funct
     'the posts shown' => ['shown', []],
     'whether there are more' => ['hasMore', true],
     'when it was opened' => ['openedAt', '2030-01-01'],
-    'where it was opened' => ['openedOn', 1],
     'whether it is endless' => ['endless', false],
 ]);
 
@@ -204,7 +218,7 @@ it('goes back to its beginning for a post just uploaded', function () {
     $this->travel(1)->minutes();
     $new = Post::factory()->published()->for($author)->create(['published_at' => now()]);
 
-    $feed->dispatch('post-uploaded');
+    $feed->dispatch('post-uploaded')->assertDispatched('feed-started-over');
 
     expect(cardsIn($feed->html()))->toBe([$new->id, $posts[0], $posts[1]])
         ->and(moreOf($feed))->toBe([$posts[2], $posts[3], $posts[4]]);
@@ -225,6 +239,35 @@ it('is not drawn again for a post deleted or hidden, whose card the page takes o
         ->and($feed->html())->toContain('x-on:post-deleted.window="take($event.detail.postId)"')
         ->and(count(moreOf($feed)))->toBe(3);
 })->with(['post-deleted', 'post-moderated']);
+
+it('is drawn again when its last post is gone, to say so', function () {
+    $author = User::factory()->create();
+    $post = Post::factory()->published()->for($author)->create();
+    $feed = Livewire::actingAs($author)->test(PostFeed::class)->assertDontSee(__('ui.feed.no_posts_title'));
+
+    app(DeletePostAction::class)->handle($author, $post);
+
+    $feed->dispatch('post-deleted', postId: $post->id)->assertSee(__('ui.feed.no_posts_title'));
+});
+
+it('brings a hidden post put back with its next posts', function () {
+    $moderator = User::factory()->moderator()->create();
+    $posts = feedOf(4);
+    $feed = Livewire::actingAs($moderator)->test(PostFeed::class);
+    moreOf($feed);
+    expect($feed->get('hasMore'))->toBeFalse();
+
+    Post::query()->whereKey($posts[1])->update(['status' => PostStatus::Hidden]);
+    $feed->dispatch('post-moderated', postId: $posts[1], action: 'hidden');
+    expect(moreOf($feed))->toBe([]);
+
+    Post::query()->whereKey($posts[1])->update(['status' => PostStatus::Published]);
+    $feed->dispatch('post-moderated', postId: $posts[1], action: 'restored');
+
+    expect($feed->get('hasMore'))->toBeTrue()
+        ->and(moreOf($feed))->toBe([$posts[1]])
+        ->and($feed->get('hasMore'))->toBeFalse();
+});
 
 it('tells the page a post\'s count of comments, for its card alone', function () {
     $posts = feedOf(5);

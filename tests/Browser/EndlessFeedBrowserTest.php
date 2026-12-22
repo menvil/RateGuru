@@ -128,3 +128,36 @@ it('is where it was left when the visitor comes back to it, and goes on from the
     expect($page->script(FEED_IDS_ONCE))->toBeTrue();
     $page->assertNoJavaScriptErrors();
 });
+
+it('takes whoever pressed its button to the first of the posts it brought', function () {
+    endlessFeedOf(8);
+
+    // The posts come by themselves before the button is reached, unless asking failed: kept from it here.
+    $page = visit(route('feed'))->resize(1280, 900)->assertSee('Post 1');
+    waitForScript($page, FEED_CARDS, 8);
+    $page->script("(() => { const feed = document.querySelector('[data-testid=\"endless-feed\"]'); [...feed.querySelectorAll('[data-testid=\"post-card\"]')].slice(4).forEach((card) => card.remove()); Alpine.\$data(feed).watcher.disconnect(); })()");
+    $page->script("Livewire.getByName('feed.post-feed')[0].\$refresh()");
+    waitForScript($page, "Livewire.getByName('feed.post-feed')[0].hasMore === true && ".FEED_CARDS.' === 4');
+
+    $page->script("(() => { const more = document.querySelector('[data-testid=\"endless-feed-more\"]'); more.focus(); more.click(); })()");
+    waitForScript($page, FEED_CARDS, 8);
+    waitForScript($page, "document.activeElement?.closest('[data-testid=\"post-card\"]')?.textContent.includes('Post 5') === true");
+
+    $page->assertNoJavaScriptErrors();
+});
+
+it('goes back to its beginning for a post just uploaded, and goes on again from there', function () {
+    endlessFeedOf(12);
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    scrollFeedTo($page, 12);
+    $new = Post::factory()->published()->create(['title' => 'Just uploaded', 'published_at' => now()]);
+
+    $page->script("Livewire.dispatch('post-uploaded', { postId: {$new->id} })");
+    waitForScript($page, "document.querySelector('[data-testid=\"post-card\"]').textContent.includes('Just uploaded')");
+    waitForScript($page, 'window.scrollY', 0);
+    scrollFeedTo($page, 13);
+
+    expect($page->script(FEED_IDS_ONCE))->toBeTrue();
+    $page->assertNoJavaScriptErrors();
+});

@@ -10,6 +10,7 @@
     x-on:post-deleted.window="take($event.detail.postId)"
     x-on:post-moderated.window="$event.detail.action === 'hidden' && take($event.detail.postId)"
     x-on:post-comments-counted.window="count($event.detail)"
+    x-on:feed-started-over.window="startOver()"
     class="grid min-w-0 gap-4 sm:gap-5"
     data-testid="endless-feed"
 >
@@ -30,12 +31,13 @@
         {{-- What nearing the end does by itself, for whoever stopped before it, and to try again after a failure. --}}
         <button
             type="button"
+            x-ref="more"
             x-show="$wire.hasMore && ! loading"
             x-on:click="more()"
             class="{{ \App\Support\View\ButtonLook::classes('secondary', 'md', fullWidth: true) }}"
             data-testid="endless-feed-more"
         >{{ __('ui.feed.show_more') }}</button>
-        <p x-show="! $wire.hasMore && grown" class="py-2 text-center text-sm text-rg-muted" data-testid="endless-feed-over">{{ __('ui.feed.all_seen') }}</p>
+        <p x-show="! $wire.hasMore && $wire.shown.length > @js($paginator->perPage())" class="py-2 text-center text-sm text-rg-muted" data-testid="endless-feed-over">{{ __('ui.feed.all_seen') }}</p>
         <p role="status" class="sr-only" x-text="loading ? @js(__('ui.feed.loading_more')) : ''"></p>
     </div>
 </div>
