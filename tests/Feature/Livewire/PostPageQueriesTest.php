@@ -9,6 +9,7 @@ use App\Livewire\Voting\RatingVoting;
 use App\Models\EngagementProfile;
 use App\Models\Post;
 use App\Models\RatingGroup;
+use App\Models\RatingOption;
 use App\Models\RatingVote;
 use App\Models\User;
 use App\Support\Rating\RatingConfigurationManager;
@@ -223,3 +224,49 @@ it('reads the questions\' answers only where they are drawn anew: the page\'s fi
         ->and($answerReads(fn () => $panel->call('closeOverlay')))->toBe(0)
         ->and($answerReads(fn () => $panel->call('setSelectedPost', $other->id)))->toBe(1);
 });
+
+it('draws each of a post\'s questions from its own share of what the page handed', function (string $who) {
+    $post = Post::factory()->published()->create();
+    $viewer = User::factory()->create();
+    // Two questions told apart by all they draw: their answers, how the post was answered, and the viewer's answer.
+    $type = RatingGroup::factory()->create(['key' => 'type', 'sort_order' => 1]);
+    $mood = RatingGroup::factory()->create(['key' => 'mood', 'sort_order' => 2]);
+    $types = RatingOption::factory()->count(3)->for($type, 'group')->sequence(fn ($sequence): array => ['sort_order' => $sequence->index])->create();
+    $moods = RatingOption::factory()->count(4)->for($mood, 'group')->sequence(fn ($sequence): array => ['sort_order' => $sequence->index])->create();
+
+    foreach ([[$type, $types[0], 3], [$type, $types[2], 1], [$mood, $moods[1], 2], [$mood, $moods[3], 4]] as [$group, $option, $votes]) {
+        RatingVote::factory()->count($votes)->for($post)->for($group, 'group')->for($option, 'option')->create();
+    }
+
+    RatingVote::factory()->for($post)->for($viewer)->for($type, 'group')->for($types[1], 'option')->create();
+    RatingVote::factory()->for($post)->for($viewer)->for($mood, 'group')->for($moods[2], 'option')->create();
+    app(RefreshPostRatingTotalsAction::class)->forPosts([$post->id]);
+    app(RatingConfigurationManager::class)->forget();
+
+    $viewer = $who === 'member' ? $viewer : null;
+
+    if ($viewer !== null) {
+        test()->actingAs($viewer);
+    }
+
+    $groups = app(RatingConfigurationManager::class)->activeGroups();
+    // The whole page's reading, handed to every question, as the post page and the panel hand it.
+    $states = app(RatingVotingStateLoader::class)->forPosts(new EloquentCollection([$post]), $viewer, $groups);
+    $drawn = [];
+
+    foreach (['type', 'mood'] as $key) {
+        $group = $groups->firstWhere('key', $key);
+        $own = drawnQuestion(Livewire::test(RatingVoting::class, ['post' => $post, 'groupKey' => $key, 'group' => $group]));
+        $drawn[$key] = drawnQuestion(Livewire::test(RatingVoting::class, ['post' => $post, 'groupKey' => $key, 'group' => $group, 'states' => $states]));
+
+        expect($drawn[$key])->toBe($own);
+    }
+
+    expect($drawn['type'])->not->toBe($drawn['mood'])
+        ->and($drawn['type']['options'])->toBe($types->modelKeys())
+        ->and($drawn['mood']['options'])->toBe($moods->modelKeys())
+        // The post's answers, the viewer's among them, whoever views it.
+        ->and(array_column($drawn['type']['distribution'], 0))->toBe([3, 1, 1])
+        ->and(array_column($drawn['mood']['distribution'], 0))->toBe([0, 2, 1, 4])
+        ->and([$drawn['type']['selected'], $drawn['mood']['selected']])->toBe($who === 'member' ? [$types[1]->id, $moods[2]->id] : [null, null]);
+})->with(['guest', 'member']);
