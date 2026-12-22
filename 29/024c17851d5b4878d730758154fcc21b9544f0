@@ -1,0 +1,29 @@
+app/Queries/Posts/PublishedPostDetailsQuery.php
+  s_7f3b20ddfe5511::t_9482204f3b7838 5,11-13,24-33,48
+app/Livewire/Posts/PostShow.php
+  s_7f3b20ddfe5511::t_f2bdfd6c6ada0f 76-78
+tests/Feature/Livewire/ProfilePageQueriesTest.php
+  s_7f3b20ddfe5511::t_85d1ffcc6cf547 1-15,17-58,60-71
+app/Support/Profile/ProfileStats.php
+  s_7f3b20ddfe5511::t_af69441ed5cebd 25,27-29
+app/Queries/UserPublicPostsQuery.php
+  s_7f3b20ddfe5511::t_acd8f7f565cde6 13-17,20,23,27-28,30-33
+tests/Feature/Livewire/PageQueryCountsTest.php
+  s_7f3b20ddfe5511::t_09dff48e661612 1-64,66-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "29024c17851d5b4878d730758154fcc21b9544f0",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
