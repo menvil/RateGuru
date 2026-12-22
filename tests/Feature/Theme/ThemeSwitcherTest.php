@@ -4,15 +4,21 @@ use App\Livewire\Theme\ThemeSwitcher;
 use App\Models\ProjectSettings;
 use App\Models\User;
 
-it('renders the theme switcher on the feed as one button: in the header and the drawer, and in a member\'s account menu', function () {
+it('renders the theme switcher on the feed as one button, where a guest and a member alike have it: the header and the drawer', function () {
     $guest = $this->get(route('feed'))->assertSee('data-testid="theme-switcher"', false)->getContent();
-
-    expect(substr_count($guest, 'data-testid="theme-toggle"'))->toBe(2)
-        ->and($guest)->not->toContain('data-testid="theme-option-');
-
     $member = $this->actingAs(User::factory()->create())->get(route('feed'))->getContent();
 
-    expect(substr_count($member, 'data-testid="theme-toggle"'))->toBe(2);
+    foreach ([$guest, $member] as $page) {
+        expect(substr_count($page, 'data-testid="theme-toggle"'))->toBe(2)
+            ->and(substr_count($page, 'data-testid="desktop-header-theme"'))->toBe(1)
+            ->and($page)->toContain('data-testid="mobile-nav-theme"')
+            ->and($page)->not->toContain('data-testid="theme-option-');
+    }
+
+    // The member's account menu holds none: from the profile link on it is links only.
+    $menu = substr($member, strpos($member, 'data-testid="header-user-menu"'), strpos($member, 'data-testid="header-profile-link"') - strpos($member, 'data-testid="header-user-menu"'));
+    expect($menu)->not->toContain('theme')
+        ->and(strpos($member, 'data-testid="desktop-header-theme"'))->toBeLessThan(strpos($member, 'data-testid="header-user-menu-trigger"'));
 });
 
 it('turns the theme the page shows the other way, light or dark, worked out on the page when pressed, and names the theme in use', function (string $preference, string $label) {
