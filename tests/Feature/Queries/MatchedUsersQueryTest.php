@@ -2,6 +2,7 @@
 
 use App\Models\User;
 use App\Queries\Feed\MatchedUsersQuery;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\DB;
 
 it('treats like wildcards as literal user search characters', function (string $search, string $matchingUsername, string $otherUsername) {
@@ -28,6 +29,9 @@ it('does not n+1 query matched users\' avatar assets', function () {
     for ($i = 0; $i < 5; $i++) {
         User::factory()->withAvatar()->create(['username' => 'chef_'.fake()->unique()->userName()]);
     }
+
+    // The settings, as every page reads them before its first picture: where the pictures are served from is among them.
+    app(ProjectSettingsManager::class)->current();
 
     $queryCount = 0;
 

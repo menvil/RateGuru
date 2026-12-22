@@ -374,6 +374,12 @@ def value: if . == null then "" else .[0] end;
         SNAPSHOT_PROGRAM+="(try [ (\$t | ${path}) ] catch null) as \$w | rec(\$pk + \"${path}\"; (\$w | class)), rec(\$wk + \"${path}\"; (\$w | value)), "
     done
 
+    # Whether an optional property is there at all: null and false are not a
+    # string left out, they are a value that is not one.
+    for path in "${OPTIONAL_STRINGS[@]}"; do
+        SNAPSHOT_PROGRAM+="rec(\$pk + \"${path} there\"; (try (\$t | has(\"${path#.}\")) catch false | tostring)), "
+    done
+
     SNAPSHOT_PROGRAM+='empty ),
               ( try ($t.public_hostnames | type) catch "error" ) as $ht
             | rec($hk + "type"; $ht),
@@ -889,11 +895,12 @@ validate_target_network() {
         fi
     done
 
-    local media_class media_hostname
+    local media_there media_class media_hostname
+    snapshot_get media_there "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.media_hostname there"
     snapshot_get media_class "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.media_hostname"
     snapshot_get media_hostname "W${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.media_hostname"
 
-    if [[ "${media_class}" != "A" ]] && { [[ "${media_class}" != "s" ]] || ! is_plain_hostname "${media_hostname}"; }; then
+    if [[ "${media_there}" == true ]] && { [[ "${media_class}" != "s" ]] || ! is_plain_hostname "${media_hostname}"; }; then
         problem "${target_id}: media_hostname must be one bare hostname, or left out (got '${media_hostname}')"
     fi
 

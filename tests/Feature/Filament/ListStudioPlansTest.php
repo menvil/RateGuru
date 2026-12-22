@@ -11,6 +11,7 @@ use App\Filament\Resources\StudioPlans\StudioPlanResource;
 use App\Models\MediaVariant;
 use App\Models\StudioPlan;
 use App\Models\User;
+use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -225,6 +226,8 @@ it('reads a page of plans in the same few queries however many it shows', functi
         return $queries;
     };
 
+    // The settings are read once a request, and both draws here are one: read before the first, they count in neither.
+    app(ProjectSettingsManager::class)->current();
     $few = $count();
 
     StudioPlan::factory()->count(20)->withImage()->authoredBy(User::factory()->persona()->withAvatar()->create())->create();

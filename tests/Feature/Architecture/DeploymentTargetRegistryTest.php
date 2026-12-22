@@ -1353,6 +1353,8 @@ it('takes one media hostname that is no target’s public hostname, or none', fu
     'a wildcard' => ['.targets["staging-main"].media_hostname = "*.example"', 'media_hostname must be one bare hostname'],
     'an empty one' => ['.targets["staging-main"].media_hostname = ""', 'media_hostname must be one bare hostname'],
     'a list' => ['.targets["staging-main"].media_hostname = ["media.example"]', 'media_hostname must be one bare hostname'],
+    'null' => ['.targets["staging-main"].media_hostname = null', 'media_hostname must be one bare hostname'],
+    'false' => ['.targets["staging-main"].media_hostname = false', 'media_hostname must be one bare hostname'],
 ]);
 
 it('rejects secret-like property names at any depth', function () {

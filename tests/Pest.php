@@ -13058,12 +13058,13 @@ function bsvcWriteStubs(string $scratch): void
                     fi
                     exit 0
                     ;;
-                # The brotli installer's narrow mode: it takes out a brotli the
+                # The narrow mode of the brotli installer and the media host's: the
+                # latter has nothing to take out here. The former takes out a brotli the
                 # installed nginx would refuse — here, the module toggle the
                 # nginx stub fails its test on.
                 *--disable-unfit*)
                     [[ -e "${STUB_TOGGLES}/${me}-disable-unfit-fail" ]] && exit 1
-                    rm -f "${STUB_TOGGLES}/nginx-unfit-module"
+                    [[ "${me}" == nginx-brotli-installer ]] && rm -f "${STUB_TOGGLES}/nginx-unfit-module"
                     exit 0
                     ;;
                 *)
@@ -13076,7 +13077,8 @@ function bsvcWriteStubs(string $scratch): void
                     fi
                     # The media host's, likewise.
                     if [[ "${me}" == media-host-installer ]]; then
-                        [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo 'MEDIA-HOST waiting — stub'; exit 0; }
+                        [[ -e "${STUB_TOGGLES}/${me}-waiting" ]] && { echo 'MEDIA-HOST waiting — stub'; exit 0; }
+                        [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo 'MEDIA-HOST enabled — stub'; exit 0; }
                         echo 'MEDIA-HOST not as --apply leaves it'
                         exit 1
                     fi

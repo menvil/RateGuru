@@ -278,6 +278,7 @@ it('converges a clean PRE_DEPLOY host end to end: files, link, log directory, ch
             'nightwatch-installer --verify-deployment-marker --target staging-main',
             'nightwatch-installer --apply-deployment-marker --target staging-main',
             // The media host: on an Nginx whose sites have converged.
+            'media-host-installer --verify --target staging-main',
             'media-host-installer --apply --target staging-main',
             'verify-mail-capture',
             'mail-capture-installer --apply',
@@ -1133,6 +1134,7 @@ function bsvcMultiTargetRepo(string $scratch, array $options = []): array
     $second['database'] = ['name' => 'rateguru_second', 'application_role' => 'rateguru_second_app'];
     $second['health'] = ['url' => 'http://127.0.0.1/', 'host_header' => 'rateguru-second.internal'];
     $second['public_hostnames'] = ['second.staging.myprojects.pp.ua'];
+    unset($second['media_hostname']);
     $second['backup'] = ['namespace' => 'second', 'local_retention_days' => 5, 'offsite_retention_days' => 14, 'minimum_retained_backups' => 2];
     $second['php_fpm'] = ['pool' => 'rateguru-second', 'socket' => '/run/php/rateguru-second.sock'];
     $second['supervisor'] = ['program' => 'rateguru-second-queue', 'queue' => 'rateguru-second'];
@@ -1746,9 +1748,16 @@ it('converges each active target’s media host after its site, takes a waiting 
 
         [$verifyExit, $verifyOutput] = bsvcRun(['--verify'], $env);
         expect($verifyExit)->toBe(0, $verifyOutput)
-            ->and($verifyOutput)->toContain('WARN     media-host:staging-main — waiting — stub');
+            ->and($verifyOutput)->toContain('PASS     media-host:staging-main — child verify passed — enabled — stub');
 
-        // A waiting one is asked again by every apply, a target-scoped one too.
+        touch($scratch.'/toggles/media-host-installer-waiting');
+        [$verifyExit, $verifyOutput] = bsvcRun(['--verify'], $env);
+        expect($verifyExit)->toBe(0, $verifyOutput)
+            ->and($verifyOutput)->toContain('WARN     media-host:staging-main — waiting — stub');
+        unlink($scratch.'/toggles/media-host-installer-waiting');
+
+        // Asked for in a target-scoped run too: it is the target's own.
+        unlink($scratch.'/toggles/media-host-installer-compliant');
         [$targetExit, $targetOutput] = bsvcRun(['--apply', '--target', 'staging-main'], $env);
         $children = bsvcLog($scratch, 'children.log');
         expect($targetExit)->toBe(0, $targetOutput)

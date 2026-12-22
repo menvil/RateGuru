@@ -265,6 +265,8 @@ it('takes out a site whose certificate is gone before anyone tests the sites, an
     [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
     expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain('Nginx refuses its next reload');
 
+    // Another site is broken too: its owner repairs it next, and could not with this one in the way.
+    touch($host['state'].'/nginx-refuses');
     [$exit, $output] = runMediaHost($host, 'disable-unfit');
     expect($exit)->toBe(0, $output)
         ->and($output)->toContain('privkey.pem is gone')

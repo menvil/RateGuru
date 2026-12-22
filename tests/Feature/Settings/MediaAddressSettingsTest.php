@@ -62,7 +62,7 @@ it('saves an address that gives the site’s own picture, asked for as a page of
     ProjectSettings::factory()->create();
     config(['app.url' => 'https://site.example.test']);
     $asset = publicPicture();
-    Http::fake(['https://media.example.test/*' => Http::response('a picture', 200, ['Access-Control-Allow-Origin' => '*'])]);
+    Http::fake(['https://media.example.test/*' => Http::response('a picture', 200, ['Content-Type' => 'image/jpeg', 'Access-Control-Allow-Origin' => '*'])]);
 
     Livewire::test(ProjectSettingsPage::class, ['tab' => 'media'])
         ->assertSee('Media address')
@@ -93,7 +93,8 @@ it('keeps the address as it was when the new one does not give the picture', fun
     'no such file' => [['', 404], 'not with this site’s pictures: HTTP 404'],
     'a redirect' => [['', 301, ['Location' => 'https://example.test']], 'not with this site’s pictures: HTTP 301'],
     'another file' => [['a different picture', 200, ['Access-Control-Allow-Origin' => '*']], 'gives another file'],
-    'closed to the site’s pages' => [['a picture', 200], 'does not let the site’s pages read its pictures'],
+    'not called a picture' => [['a picture', 200, ['Content-Type' => 'application/octet-stream', 'Access-Control-Allow-Origin' => '*']], 'without saying it is a picture'],
+    'closed to the site’s pages' => [['a picture', 200, ['Content-Type' => 'image/jpeg']], 'does not let the site’s pages read its pictures'],
 ]);
 
 it('says when nothing answers at the address', function () {
@@ -108,35 +109,25 @@ it('says when nothing answers at the address', function () {
         ->assertSee('Nothing answers at this address over HTTPS');
 });
 
-it('compares with a picture whose file is there, and on a site with none asks only that the host answers', function () {
+it('compares with a picture whose file is there, and takes no address on trust when there is none', function () {
     ProjectSettings::factory()->create();
     Http::fake(['*' => Http::response('', 404)]);
 
     Livewire::test(ProjectSettingsPage::class, ['tab' => 'media'])
         ->set('data.media_url', 'https://media.example.test')
         ->dispatch('save-project-settings')
-        ->assertHasNoErrors();
+        ->assertHasErrors(['data.media_url'])
+        ->assertSee('There is nothing to compare the address with');
+    Http::assertNothingSent();
 
     $asset = publicPicture();
     MediaAsset::factory()->create(['disk' => 'public', 'visibility' => MediaVisibility::Public]);
 
     Livewire::test(ProjectSettingsPage::class, ['tab' => 'media'])
-        ->set('data.media_url', 'https://media2.example.test')
-        ->dispatch('save-project-settings')
-        ->assertHasErrors(['data.media_url'])
-        ->assertSee($asset->path);
-});
-
-it('takes no address on trust when the site has pictures and none of their files is there to compare with', function () {
-    ProjectSettings::factory()->create();
-    MediaAsset::factory()->create(['disk' => 'public', 'visibility' => MediaVisibility::Public]);
-    Http::fake(['*' => Http::response('', 404)]);
-
-    Livewire::test(ProjectSettingsPage::class, ['tab' => 'media'])
         ->set('data.media_url', 'https://media.example.test')
         ->dispatch('save-project-settings')
         ->assertHasErrors(['data.media_url'])
-        ->assertSee('there is nothing to compare the address with');
+        ->assertSee($asset->path);
 });
 
 it('saves the other settings, and an emptied address, without asking the saved one', function () {

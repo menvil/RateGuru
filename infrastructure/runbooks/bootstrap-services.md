@@ -377,8 +377,7 @@ generalized in Phase 8.
     diff and verify; a crontab is mutable state with neither.
 13. `install-public-storage-access --apply --target <active>` (active
     targets only — never `tits-guru`)
-13a. `install-media-host --apply --target <active>`, on every run rather than
-    behind its `--verify`, which passes a waiting target. Its
+13a. `install-media-host --target <active>` (verify → skip | apply). Its
     `--disable-unfit` ran before the sites of step 10 were tested: a media site
     whose certificate is gone would fail that test for every site. Never in a
     `--provisioning` run

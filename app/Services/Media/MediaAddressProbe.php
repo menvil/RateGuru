@@ -5,7 +5,6 @@ namespace App\Services\Media;
 use App\Enums\MediaType;
 use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
@@ -29,32 +28,30 @@ final readonly class MediaAddressProbe
     {
         $picture = $this->picture();
 
-        if ($picture === null && $this->pictures()->exists()) {
-            return 'None of the site’s newest pictures has its file on this server, so there is nothing to compare the address with.';
+        if ($picture === null) {
+            return 'There is nothing to compare the address with: no picture of the site is on this server yet. Publish a post with a picture first.';
         }
-
-        $path = $picture->path ?? trim((string) config('media.directories.post_images'), '/').'/none.jpg';
 
         try {
             $response = Http::connectTimeout(5)->timeout(20)->withoutRedirecting()
                 // As a page of the site asks for a picture to share it: the answer has to let the page read it.
                 ->withHeaders(['Origin' => $this->siteOrigin()])
-                ->get("{$address}/{$path}");
+                ->get("{$address}/{$picture->path}");
         } catch (ConnectionException) {
             return 'Nothing answers at this address over HTTPS. Check its DNS record and its certificate.';
         }
 
-        // A site with no picture yet: that the host answers is all there is to check.
-        if ($picture === null) {
-            return null;
-        }
-
         if (! $response->ok()) {
-            return "The address answers, but not with this site’s pictures: HTTP {$response->status()} for {$path}.";
+            return "The address answers, but not with this site’s pictures: HTTP {$response->status()} for {$picture->path}.";
         }
 
         if ($response->body() !== stream_get_contents($this->storage->readStream($picture))) {
-            return "The address gives another file for {$path} than the one this site has.";
+            return "The address gives another file for {$picture->path} than the one this site has.";
+        }
+
+        // The share buttons take a file that says it is a picture, and no other.
+        if (! str_starts_with($response->header('Content-Type'), 'image/')) {
+            return "The address gives {$picture->path} without saying it is a picture (Content-Type: {$response->header('Content-Type')}).";
         }
 
         return in_array($response->header('Access-Control-Allow-Origin'), ['*', $this->siteOrigin()], true)
@@ -65,7 +62,15 @@ final readonly class MediaAddressProbe
     /** The newest public picture whose file is on the disk. */
     private function picture(): ?MediaLocation
     {
-        foreach ($this->pictures()->latest('id')->limit(self::LOOKED_AT)->get(['id', 'disk', 'path']) as $asset) {
+        $newest = MediaAsset::query()
+            ->where('disk', (string) config('media.disks.public'))
+            ->where('visibility', MediaVisibility::Public)
+            ->where('media_type', MediaType::Image)
+            ->latest('id')
+            ->limit(self::LOOKED_AT)
+            ->get(['id', 'disk', 'path']);
+
+        foreach ($newest as $asset) {
             $location = new MediaLocation($asset->disk, $asset->path);
 
             if ($this->storage->exists($location)) {
@@ -74,15 +79,6 @@ final readonly class MediaAddressProbe
         }
 
         return null;
-    }
-
-    /** @return Builder<MediaAsset> */
-    private function pictures(): Builder
-    {
-        return MediaAsset::query()
-            ->where('disk', (string) config('media.disks.public'))
-            ->where('visibility', MediaVisibility::Public)
-            ->where('media_type', MediaType::Image);
     }
 
     /** The site's scheme, host and port, as a browser names the page a request comes from. */

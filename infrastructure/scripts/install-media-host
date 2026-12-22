@@ -534,7 +534,10 @@ run_disable_unfit() {
     while read -r file; do
         if [[ ! -s "$(physical "${file}")" ]]; then
             action "removing the media host's site ${SITE}: ${file} is gone, and Nginx refuses every site over it"
-            change_site remove
+            # Untested on purpose: another site may be broken as well, and the
+            # caller is about to repair it and test them all. What Nginx runs
+            # now it goes on running until that reload.
+            rm -f "$(physical "${ENABLED_DIR}/${SITE}")" "$(physical "${AVAILABLE_DIR}/${SITE}")"
             return 0
         fi
     done < <(sed -nE 's/^ *ssl_certificate(_key)? (.*);$/\2/p' "$(physical "${AVAILABLE_DIR}/${SITE}")" 2>/dev/null)

@@ -3796,13 +3796,18 @@ disable_unfit_media_host() {
 
 # converge_media_host — the host name the target's pictures and video are
 # served from. A target whose name does not lead here yet waits, which the
-# child says and does not fail for — so its --apply runs every time, where a
-# passing --verify of another child skips it. Never while provisioning: a
-# planned target has no public site to serve pictures to.
+# child's --verify passes; once the name does, it fails, and the child is asked
+# for the certificate. Never while provisioning: a planned target has no public
+# site to serve pictures to.
 converge_media_host() {
     local target_id="$1"
 
     if provisioning; then
+        return 0
+    fi
+
+    if "${MEDIA_HOST_INSTALLER_BIN}" --verify --target "${target_id}" >/dev/null 2>&1; then
+        action "child:install-media-host --target ${target_id} already compliant (its own --verify passes) — skipped"
         return 0
     fi
 
