@@ -1,0 +1,95 @@
+infrastructure/runbooks/deployment-targets.md
+  s_b888557d4d545d::t_9dbdc0a39efcf6 569-574
+infrastructure/runbooks/bootstrap-services.md
+  s_b888557d4d545d::t_9dbdc0a39efcf6 48,380-382
+app/Support/Settings/ResolvedProjectSettings.php
+  s_b888557d4d545d::t_cd2717dba4d1be 192-201
+app/Console/Commands/VerifySharingConfigurationCommand.php
+  s_b888557d4d545d::t_6eaeecf943f2e0 10,21,50-51,53-54,57-59
+  s_b888557d4d545d::t_cd2717dba4d1be 7,49,68-69
+app/Support/Media/MediaAddress.php
+  s_b888557d4d545d::t_cd2717dba4d1be 1-25
+app/Services/Media/MediaAddressProbe.php
+  s_b888557d4d545d::t_cd2717dba4d1be 1-91
+resources/views/filament/pages/project-settings.blade.php
+  s_b888557d4d545d::t_cd2717dba4d1be 30,107-108
+tests/Feature/Architecture/DeploymentTargetRegistryTest.php
+  s_b888557d4d545d::t_ab69124114a518 1323-1324,1341-1356
+docs/admin/project-settings.md
+  s_b888557d4d545d::t_9dbdc0a39efcf6 24
+tests/Feature/Settings/MediaAddressSettingsTest.php
+  s_b888557d4d545d::t_68233469a0fcd0 19
+  s_b888557d4d545d::t_6ac4ead05f1f3e 1-18,20-163
+app/Models/ProjectSettings.php
+  s_b888557d4d545d::t_cd2717dba4d1be 39
+infrastructure/config/deployment-targets.json
+  s_b888557d4d545d::t_b8fa2abca72134 26
+tests/Feature/Services/Media/FilesystemMediaUrlResolverTest.php
+  s_b888557d4d545d::t_d5b4a31eb358b7 8,90,94
+infrastructure/scripts/targets
+  s_b888557d4d545d::t_b8fa2abca72134 66,99-105,373,892-898
+  s_b888557d4d545d::t_ab69124114a518 64-65
+resources/views/layouts/app.blade.php
+  s_b888557d4d545d::t_6ac4ead05f1f3e 7-10
+tests/Feature/Console/VerifySharingConfigurationCommandTest.php
+  s_b888557d4d545d::t_6ac4ead05f1f3e 3,184-191,205-208
+  s_b888557d4d545d::t_6eaeecf943f2e0 4,6-7,192-204
+tests/Feature/Architecture/InstallBootstrapServicesTest.php
+  s_b888557d4d545d::t_d8787763c8cfd3 280-281,973,1741-1764
+infrastructure/config/required-clis.txt
+  s_b888557d4d545d::t_b8fa2abca72134 18
+infrastructure/README.md
+  s_b888557d4d545d::t_9dbdc0a39efcf6 181-182
+app/Services/Media/MediaUrlResolver.php
+  s_b888557d4d545d::t_cd2717dba4d1be 10-11
+infrastructure/runbooks/media-host.md
+  s_b888557d4d545d::t_9dbdc0a39efcf6 1-13,15-50,52-84
+  s_b888557d4d545d::t_68233469a0fcd0 14,51
+app/Support/Settings/ProjectSettingsManager.php
+  s_b888557d4d545d::t_cd2717dba4d1be 90-92
+tests/Feature/Architecture/InstallMediaHostTest.php
+  s_b888557d4d545d::t_34e77ed2d9e7f1 216
+  s_b888557d4d545d::t_d8787763c8cfd3 1-94,96-101,109-215,217-286,288-323
+  s_b888557d4d545d::t_9bbcf8d5237610 95,102-108,287
+infrastructure/scripts/install-bootstrap-services
+  s_b888557d4d545d::t_ab69124114a518 71-75,2832
+  s_b888557d4d545d::t_b8fa2abca72134 304,2378-2381,2501-2523,3779-3780,3784-3795,4190-4193
+  s_b888557d4d545d::t_d8787763c8cfd3 3781-3783
+app/Services/Media/FilesystemMediaUrlResolver.php
+  s_b888557d4d545d::t_cd2717dba4d1be 8,36-39,42-50
+database/migrations/2026_12_22_100000_add_media_url_to_project_settings_table.php
+  s_b888557d4d545d::t_cd2717dba4d1be 1-25
+app/Filament/Pages/ProjectSettingsPage.php
+  s_b888557d4d545d::t_6ac4ead05f1f3e 13,18
+  s_b888557d4d545d::t_68233469a0fcd0 65
+  s_b888557d4d545d::t_cd2717dba4d1be 228-229,380-390,428-429,448-449
+infrastructure/scripts/install-media-host
+  s_b888557d4d545d::t_40266a969668fa 1-10,12-44,47-296,298-380,382-396,400-541
+  s_b888557d4d545d::t_68233469a0fcd0 11
+  s_b888557d4d545d::t_b8fa2abca72134 45-46,297,381,397-399
+tests/Pest.php
+  s_b888557d4d545d::t_ab69124114a518 11258,11506,11573,13027,13077-13082,13371,13407
+  s_b888557d4d545d::t_34e77ed2d9e7f1 2466-2484,2486-2499
+  s_b888557d4d545d::t_39c51bbc1ca6aa 2485
+resources/views/filament/pages/project-settings/media.blade.php
+  s_b888557d4d545d::t_6ac4ead05f1f3e 1-24
+docs/architecture/media.md
+  s_b888557d4d545d::t_9dbdc0a39efcf6 207-209,232-233,235-252
+  s_b888557d4d545d::t_68233469a0fcd0 234
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b4a715f7fff021bf558e7ea85fa683b05c7089c8",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
