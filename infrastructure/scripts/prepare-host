@@ -64,7 +64,10 @@
 #
 #   * The live-updates service is last. There is one for the host, but the keys
 #     it knows each site by are derived from that site's shared/.env, so on a
-#     clean host there is nothing to give it any earlier.
+#     clean host there is nothing to give it any earlier. A recovery leaves it
+#     out: a site works without it, so whatever keeps it from starting on the
+#     replacement machine must never stand between a backup and a running site.
+#     The next ordinary preparation installs it.
 #
 # ORCHESTRATION ONLY. Every child stays authoritative for its own contract: no
 # package list, user/group logic, filesystem ownership, service configuration,
@@ -150,7 +153,6 @@
 #     -> target-scope prerequisites         laravel-env from the backup, the
 #                                           two seed files
 #     -> target database
-#     -> live-updates service
 #     -> final verification
 #
 # The pipeline underneath is the ordinary one, slice for slice, with the same
@@ -1316,7 +1318,6 @@ run_recovery_slices() {
 
     converge_slice target-prerequisites
     converge_slice database
-    converge_slice live-updates
 }
 
 # stage_recovery_material — the seed directory the caller supplied becomes the
@@ -1558,6 +1559,12 @@ recovery_mode() {
 
 main() {
     parse_args "$@"
+
+    # A site works without the live-updates service, so a recovery neither
+    # installs it nor asks for it: the next ordinary preparation does.
+    if recovery_mode; then
+        SLICE_IDS=(runtime host-prerequisites bootstrap target-prerequisites database)
+    fi
 
     require_root
     require_children_executable

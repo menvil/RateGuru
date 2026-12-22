@@ -1443,7 +1443,7 @@ function prepRecoveryArguments(string $scratch): array
     return ['--apply', '--target', 'staging-main', '--material-dir', prepSeedDir($scratch), '--recovery-backup', '20260115-023000'];
 }
 
-it('prepares a replacement host in the only order that can succeed: runtime, material from the backup, host material, bootstrap, the hold, target material, database, live updates', function () {
+it('prepares a replacement host in the only order that can succeed: runtime, material from the backup, host material, bootstrap, the hold, target material, database', function () {
     $scratch = prepScratchDir();
 
     try {
@@ -1458,7 +1458,10 @@ it('prepares a replacement host in the only order that can succeed: runtime, mat
             prepLog($scratch, 'mutations'),
         );
 
-        expect($order)->toBe(['runtime', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database', 'live-updates']);
+        // The live-updates service is the one slice a recovery leaves out: a
+        // site works without it, so it may not keep one from coming back.
+        expect($order)->toBe(['runtime', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database']);
+        expect(prepLog($scratch, 'children'))->each->not->toStartWith('live-updates');
 
         // The fetch runs after the runtime slice (rclone and jq exist only
         // then) and before the first prerequisite slice consumes its result.
@@ -1869,7 +1872,6 @@ it('holds a recovered target\'s outbound mail after the runtime slice and before
             'fetch outbound-held',
             'bootstrap outbound-held',
             'database outbound-held',
-            'live-updates outbound-held',
         ]);
 
         expect(recoveryOutboundHoldRead($scratch))->toMatchArray([
@@ -1973,7 +1975,7 @@ it('refuses to verify a recovery preparation whose outbound hold is missing, rel
     $scratch = prepScratchDir();
 
     try {
-        $env = prepFixture($scratch, ['registry' => prepActiveRegistryFixture($scratch), 'compliant' => ['runtime', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database', 'live-updates']]);
+        $env = prepFixture($scratch, ['registry' => prepActiveRegistryFixture($scratch), 'compliant' => ['runtime', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database']]);
         prepPlantHold($scratch, ['target' => 'tits-guru']);
 
         if ($hold !== null) {
@@ -2167,7 +2169,7 @@ it('refuses to report a recovery preparation applied when the hold vanished befo
             static fn (string $line): string => explode(' ', $line)[0],
             prepLog($scratch, 'mutations'),
         );
-        expect($order)->toBe(['runtime', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database', 'live-updates']);
+        expect($order)->toBe(['runtime', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database']);
     } finally {
         prepCleanup($scratch);
     }

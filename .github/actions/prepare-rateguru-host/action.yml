@@ -514,11 +514,13 @@ runs:
     # the bundle packaged next. On the host, install-live-updates installs it
     # when it is not the build already there.
     #
-    # A failed build never stops a preparation or a recovery: this step fails
+    # Not for a recovery, which leaves the service to the next ordinary
+    # preparation. A failed build never stops a preparation: this step fails
     # and says so, and the host keeps the build it has, or none — the sites'
     # pages then ask for news instead of being told. Bounded as the build above
     # is, for the same reason.
     - name: Build the live-updates service
+      if: inputs.recovery-backup == ''
       continue-on-error: true
       shell: bash
       run: |

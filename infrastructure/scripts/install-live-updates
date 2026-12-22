@@ -45,7 +45,8 @@
 # ask the site instead of waiting to be told.
 #
 # Host-wide. prepare-host runs it last, once the target's environment file is
-# in place, and holds the host's infrastructure lock around it. A site that has
+# in place, and holds the host's infrastructure lock around it; a recovery
+# preparation does not run it, as no site needs it to work. A site that has
 # no environment file yet is left out until it does.
 #
 # Each mode but --build-id ends with one line, LIVE-UPDATES followed by on or

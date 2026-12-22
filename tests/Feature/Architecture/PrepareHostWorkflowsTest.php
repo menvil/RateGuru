@@ -328,8 +328,9 @@ it('packs the live-updates service when it was built, and prepares the host with
     $index = array_search('Build the live-updates service', $names, true);
     $step = phwAction()['runs']['steps'][$index];
 
-    // Before the bundle is packed, on the runner, with no secret, bounded, and
-    // never the end of a preparation or a recovery.
+    // Before the bundle is packed, on the runner, with no secret, bounded, never
+    // the end of a preparation, and not for a recovery, which does not install it.
+    expect($step['if'])->toBe("inputs.recovery-backup == ''");
     expect(array_search('Package trusted bootstrap bundle', $names, true))->toBeGreaterThan($index)
         ->and($step['continue-on-error'] ?? false)->toBeTrue()
         ->and($step)->not->toHaveKey('env')

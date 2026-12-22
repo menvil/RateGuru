@@ -52,8 +52,11 @@ The step ends with one line:
 | `off — not installed: …` | the host has no build, and the bundle brought none: the runner could not reach the package registry. Run the preparation again |
 | `off — not as --apply leaves it` | the lines above it say what differs. Prepare Host repairs it |
 
-A bundle without a build never fails a preparation or a recovery: the host
-keeps the build it has, and the line above says so in a `WARN`.
+A bundle without a build never fails a preparation: the host keeps the build it
+has, and the line above says so in a `WARN`.
+
+A recovery does not install the service at all. On the replacement machine the
+pages ask the site until the next Prepare Host.
 
 ## The keys
 

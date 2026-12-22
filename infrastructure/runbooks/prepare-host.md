@@ -113,7 +113,8 @@ Each step sits at the only point in the sequence where it can succeed:
   credentials inside `shared/.env`.
 - **The live-updates service last**: there is one for the host, but it knows
   each site by keys derived from that site's `shared/.env`
-  ([`live-updates.md`](live-updates.md)).
+  ([`live-updates.md`](live-updates.md)). A recovery preparation leaves it out,
+  since a site works without it: run Prepare Host once the site is back.
 
 `prepare-host` owns ordering, per-slice status, fail-fast behaviour and the
 readiness aggregation — nothing else. Every child remains authoritative for
@@ -136,7 +137,6 @@ install-bootstrap-runtime                       base packages, rclone, jq
   → OFFSITE-WRITE HOLD                           /home/www/rateguru/run/offsite-write-hold
   → install-target-prerequisites --scope target  from the effective material
   → install-target-database
-  → install-live-updates
   → final prepare-host verification
 ```
 
