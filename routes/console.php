@@ -112,7 +112,7 @@ Schedule::command('games:purge-expired')->daily()->withoutOverlapping();
 
 // Live games that stopped because a post they show left the site — hidden, deleted by its author, gone with an
 // account: the administrators are told of each once.
-Schedule::command('games:tell-of-stopped')->everyTenMinutes()->withoutOverlapping();
+Schedule::command('games:tell-of-stopped')->everyTenMinutes()->withoutOverlapping(10);
 
 // Votes that waited for an account (docs/architecture/guest-votes.md): a
 // guest's after the days Settings → Guest votes keeps them, an unconfirmed

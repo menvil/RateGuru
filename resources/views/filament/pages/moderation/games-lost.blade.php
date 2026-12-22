@@ -6,14 +6,14 @@
 --}}
 @foreach ($games as $game)
     <x-admin.ui.inline-notice tone="warning" data-testid="moderation-game-lost">
-        @if ($game->stops)
-            The game “{{ $game->title }}” stops for players: {{ $game->place() }} {{ count($game->pairs) > 1 ? 'show' : 'shows' }} {{ $one ? 'this post' : 'one of these posts' }}.
-            It goes on once the post is restored, or a version with another post is published.
+        @if ($game->whom() !== null)
+            The game “{{ $game->title }}” stops for {{ $game->whom() }}: {{ $one ? 'this post is' : 'some of these posts are' }} in {{ $game->place() }}.
+            It goes on once {{ $one ? 'the post is' : 'they are' }} restored, or a version with another post is published.
         @else
-            {{ implode(' and ', $game->versions) }} of the game “{{ $game->title }}” {{ count($game->versions) > 1 ? 'stop' : 'stops' }} for players: {{ $game->place() }} {{ count($game->pairs) > 1 ? 'show' : 'shows' }} {{ $one ? 'this post' : 'one of these posts' }}. Its other versions go on.
+            {{ $game->versionNames() }} of the game “{{ $game->title }}” {{ count($game->versions) > 1 ? 'stop' : 'stops' }} being given to players: {{ $one ? 'this post is' : 'some of these posts are' }} in {{ $game->place() }}. They get its other versions.
         @endif
         @if (\App\Filament\Resources\Games\GameResource::canAccess())
-            <a class="rg-admin-link" href="{{ \App\Filament\Resources\Games\GameResource::getUrl('content', ['record' => $game->gameId]) }}">Open the game’s content</a>
+            <a class="rg-admin-link" href="{{ \App\Filament\Resources\Games\GameResource::getUrl('content', ['record' => $game->gameId, 'set' => $game->setId()]) }}">Open the game’s content</a>
         @endif
     </x-admin.ui.inline-notice>
 @endforeach

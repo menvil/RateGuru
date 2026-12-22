@@ -198,6 +198,7 @@ return [
         'restore' => 'Wiederherstellen',
         'hide_confirm_title' => 'Diesen Beitrag ausblenden?',
         'hide_confirm_description' => 'Der Beitrag wird aus den öffentlichen Feeds entfernt.',
+        'hide_stops_games' => 'Dieser Beitrag kommt in einem Spiel vor, das gerade gespielt wird: :games. Solange er ausgeblendet ist, kann es niemand spielen.',
         'confirm_hide' => 'Ausblenden bestätigen',
         'reason' => 'Grund',
         'reason_placeholder' => 'Optionale Moderationsnotiz...',

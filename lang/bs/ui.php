@@ -198,6 +198,7 @@ return [
         'restore' => 'Vrati',
         'hide_confirm_title' => 'Sakriti ovu objavu?',
         'hide_confirm_description' => 'Objava će biti uklonjena iz javnih feedova.',
+        'hide_stops_games' => 'Ova objava je u igri koju ljudi igraju: :games. Dok je sakrivena, igra se ne može igrati.',
         'confirm_hide' => 'Potvrdi sakrivanje',
         'reason' => 'Razlog',
         'reason_placeholder' => 'Napomena za moderaciju (neobavezno)...',

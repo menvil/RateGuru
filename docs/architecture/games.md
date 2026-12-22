@@ -216,18 +216,23 @@ version's frozen copy of it (`VersionChanges::duelSet()`).
 own deletion rules apply). If one of them is hidden or deleted, the version
 can't be played: a started attempt says so at its next round, assignment skips
 the version and shares its traffic out among the playable ones, and Versions
-and Traffic warn about it. A live game with no other version in traffic stops.
+and Traffic warn about it. An audience whose everyone's shares name no other
+version is left with no game; when both are, the live game has stopped.
+`GamesLosingPostsQuery` works out what a post takes with it, or took: the
+versions, the pair or the Duel that shows it, and whom it stops the game for.
 So nobody learns of it from the players:
 
-- whoever hides a post is told in the confirmation, in Posts and in Reports,
-  which live games lose it, in which pair, and whether the game stops
-  (`GamesLosingPostsQuery::ifTheyLeft()`);
-- Library marks a live game that lost a version, with the pair to replace and
-  a link to its Content;
+- whoever hides a post is told first: in the confirmation of Posts and
+  Reports, and on the site's own Hide control, which asks again when the game
+  would stop for someone;
+- Library marks the game with the pair to replace and a link to the content
+  set it was published from, and a live game that stopped for everyone reads
+  Stopped there and in its editor;
 - `games:tell-of-stopped`, every ten minutes, mails the administrators once of
-  a live game that stopped (`games.stopped_told_at`), whatever took the post
-  away: a moderator, its author, or an account closed with its posts. Once the
-  game plays again, the next stop is told anew.
+  a game that stopped for an audience or for everyone
+  (`games.stopped_told_at`), whatever took the post away: a moderator, its
+  author, or an account closed with its posts. Once the game plays again, the
+  next stop is told anew.
 
 Versions says when the chosen set or flow — or anything in them, a translation
 included — changed after the newest version published from them.

@@ -198,6 +198,7 @@ return [
         'restore' => 'Restaurar',
         'hide_confirm_title' => 'Ocultar esta publicação?',
         'hide_confirm_description' => 'A publicação será removida dos feeds públicos.',
+        'hide_stops_games' => 'Esta publicação está em um jogo ativo: :games. Enquanto ela estiver oculta, ninguém poderá jogar.',
         'confirm_hide' => 'Confirmar ocultação',
         'reason' => 'Motivo',
         'reason_placeholder' => 'Nota de moderação opcional...',

@@ -198,6 +198,7 @@ return [
         'restore' => 'Taasta',
         'hide_confirm_title' => 'Kas peita see postitus?',
         'hide_confirm_description' => 'Postitus eemaldatakse avalikest voogudest.',
+        'hide_stops_games' => 'See postitus on mängus, mida inimesed mängivad: :games. Kuni see on peidetud, ei saa mängu mängida.',
         'confirm_hide' => 'Kinnita peitmine',
         'reason' => 'Põhjus',
         'reason_placeholder' => 'Valikuline modereerimismärkus...',

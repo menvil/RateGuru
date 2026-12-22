@@ -198,6 +198,7 @@ return [
         'restore' => 'Pulihkan',
         'hide_confirm_title' => 'Sembunyikan postingan ini?',
         'hide_confirm_description' => 'Postingan ini tidak akan tampil lagi di feed publik.',
+        'hide_stops_games' => 'Postingan ini ada di gim yang sedang dimainkan: :games. Selama disembunyikan, gim itu tidak bisa dimainkan.',
         'confirm_hide' => 'Ya, sembunyikan',
         'reason' => 'Alasan',
         'reason_placeholder' => 'Catatan moderasi (opsional)...',

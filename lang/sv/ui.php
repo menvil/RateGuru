@@ -198,6 +198,7 @@ return [
         'restore' => 'Återställ',
         'hide_confirm_title' => 'Dölja det här inlägget?',
         'hide_confirm_description' => 'Inlägget tas bort från de offentliga flödena.',
+        'hide_stops_games' => 'Inlägget finns i ett spel som folk spelar: :games. Det går inte att spela så länge inlägget är dolt.',
         'confirm_hide' => 'Bekräfta döljning',
         'reason' => 'Anledning',
         'reason_placeholder' => 'Valfri moderationsanteckning...',

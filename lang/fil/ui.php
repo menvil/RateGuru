@@ -198,6 +198,7 @@ return [
         'restore' => 'I-restore',
         'hide_confirm_title' => 'Itago ang post na ito?',
         'hide_confirm_description' => 'Aalisin nito ang post sa mga pampublikong feed.',
+        'hide_stops_games' => 'Kasama ang post na ito sa larong nilalaro ngayon: :games. Hindi ito malalaro habang nakatago ang post.',
         'confirm_hide' => 'Kumpirmahin ang pagtatago',
         'reason' => 'Dahilan',
         'reason_placeholder' => 'Opsyonal na tala sa moderation...',

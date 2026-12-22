@@ -198,6 +198,7 @@ return [
         'restore' => '復元',
         'hide_confirm_title' => 'この投稿を非表示にしますか？',
         'hide_confirm_description' => 'この投稿は公開フィードから削除されます。',
+        'hide_stops_games' => 'この投稿は現在プレイされているゲームに使われています: :games。非表示にしている間、そのゲームは遊べなくなります。',
         'confirm_hide' => '非表示にする',
         'reason' => '理由',
         'reason_placeholder' => 'モデレーションのメモ（任意）...',

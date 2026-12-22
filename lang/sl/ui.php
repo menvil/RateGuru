@@ -198,6 +198,7 @@ return [
         'restore' => 'Obnovi',
         'hide_confirm_title' => 'Želiš skriti to objavo?',
         'hide_confirm_description' => 'Objava bo odstranjena iz javnih virov.',
+        'hide_stops_games' => 'Ta objava je v igri, ki jo ljudje igrajo: :games. Dokler je skrita, igre ni mogoče igrati.',
         'confirm_hide' => 'Potrdi skritje',
         'reason' => 'Razlog',
         'reason_placeholder' => 'Neobvezna opomba moderatorja …',

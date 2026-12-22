@@ -198,6 +198,7 @@ return [
         'restore' => 'Rikthe',
         'hide_confirm_title' => 'Ta fsheh këtë postim?',
         'hide_confirm_description' => 'Kjo do ta heqë postimin nga rrjedhat publike.',
+        'hide_stops_games' => 'Ky postim është në një lojë që po luhet: :games. Sa kohë që është i fshehur, loja nuk mund të luhet.',
         'confirm_hide' => 'Konfirmo fshehjen',
         'reason' => 'Arsyeja',
         'reason_placeholder' => 'Shënim moderimi opsional…',

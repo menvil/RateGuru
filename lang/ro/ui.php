@@ -198,6 +198,7 @@ return [
         'restore' => 'Restaurează',
         'hide_confirm_title' => 'Ascunzi această postare?',
         'hide_confirm_description' => 'Postarea va fi eliminată din fluxurile publice.',
+        'hide_stops_games' => 'Această postare apare într-un joc activ: :games. Cât timp este ascunsă, jocul nu poate fi jucat.',
         'confirm_hide' => 'Confirmă ascunderea',
         'reason' => 'Motiv',
         'reason_placeholder' => 'Notă de moderare opțională…',

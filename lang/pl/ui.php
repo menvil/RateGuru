@@ -198,6 +198,7 @@ return [
         'restore' => 'Przywróć',
         'hide_confirm_title' => 'Ukryć ten post?',
         'hide_confirm_description' => 'Post zniknie z publicznych kanałów.',
+        'hide_stops_games' => 'Ten post jest w grze, w którą ludzie teraz grają: :games. Dopóki będzie ukryty, nie da się w nią grać.',
         'confirm_hide' => 'Potwierdź ukrycie',
         'reason' => 'Powód',
         'reason_placeholder' => 'Opcjonalna notatka moderacyjna...',

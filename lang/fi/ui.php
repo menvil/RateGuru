@@ -198,6 +198,7 @@ return [
         'restore' => 'Palauta',
         'hide_confirm_title' => 'Piilotetaanko tämä julkaisu?',
         'hide_confirm_description' => 'Julkaisu poistetaan julkisista syötteistä.',
+        'hide_stops_games' => 'Tämä julkaisu on mukana pelissä, jota pelataan parhaillaan: :games. Peliä ei voi pelata, kun julkaisu on piilotettu.',
         'confirm_hide' => 'Vahvista piilotus',
         'reason' => 'Syy',
         'reason_placeholder' => 'Valinnainen moderointimerkintä...',

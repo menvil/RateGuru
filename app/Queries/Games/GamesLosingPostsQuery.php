@@ -2,12 +2,14 @@
 
 namespace App\Queries\Games;
 
+use App\Enums\GameAudience;
 use App\Enums\GameStatus;
 use App\Enums\GameVersionStatus;
 use App\Models\Game;
 use App\Models\GameVersion;
 use App\Models\GameVersionPost;
 use App\Support\Games\GameLosingPosts;
+use App\Support\Games\LostGameVersion;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -44,74 +46,102 @@ final readonly class GamesLosingPostsQuery
             ->with('game')
             ->orderBy('number')
             ->get();
-        $playing = $this->traffic->versionsInTraffic(self::gameIds($versions));
 
-        return self::byGame(
-            $versions->filter(fn (GameVersion $version): bool => in_array((int) $version->id, $playing[(int) $version->game_id] ?? [], true)),
-            fn (GameVersion $version): array => $postIds,
-            fn (int $gameId, array $lost): bool => array_diff($playing[$gameId], $lost) === [],
-        );
+        if ($versions->isEmpty()) {
+            return [];
+        }
+
+        $shares = $this->traffic->sharesNow($versions->pluck('game_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all());
+        $gone = $this->traffic->unplayableVersionIds(self::inTraffic($shares));
+
+        return array_values($this->losses($versions, $shares, $gone, fn (): array => $postIds));
     }
 
     /**
-     * What these games have lost already, each game's versions in traffic
-     * that show a post no longer on the site, by game id; a game that has
-     * lost none is left out.
+     * What these live games have lost already, by game id: their versions in
+     * traffic that show a post no longer on the site. A game that has lost
+     * none is left out.
      *
      * @param  list<int>  $gameIds
      * @return array<int, GameLosingPosts>
      */
     public function lost(array $gameIds): array
     {
-        ['playing' => $playing, 'lost' => $lost] = $this->traffic->trafficNow($gameIds);
-        $versions = GameVersion::query()->whereKey(array_merge(...array_values($lost)))->with('game')->orderBy('number')->get();
-        $gone = GameVersionPost::query()
-            ->whereIn('version_id', $versions->modelKeys())
+        $shares = $this->traffic->sharesNow($gameIds);
+        $lost = $this->traffic->unplayableVersionIds(self::inTraffic($shares));
+
+        if ($lost === []) {
+            return [];
+        }
+
+        $posts = GameVersionPost::query()
+            ->whereIn('version_id', $lost)
             ->whereDoesntHave('post', fn (Builder $post) => $post->published())
             ->get()
             ->groupBy('version_id');
 
-        $games = self::byGame(
-            $versions,
-            fn (GameVersion $version): array => $gone->get($version->id)?->pluck('post_id')->map(fn (mixed $id): int => (int) $id)->all() ?? [],
-            fn (int $gameId): bool => $playing[$gameId] === [],
+        return $this->losses(
+            GameVersion::query()->whereKey($lost)->with('game')->orderBy('number')->get(),
+            $shares,
+            [],
+            fn (GameVersion $version): array => $posts->get($version->id)?->pluck('post_id')->map(fn (mixed $id): int => (int) $id)->values()->all() ?? [],
         );
-
-        return array_combine(array_map(fn (GameLosingPosts $game): int => $game->gameId, $games), $games);
     }
 
     /** @return list<int> every live game */
     public function liveGameIds(): array
     {
-        return Game::query()->where('status', GameStatus::Live)->pluck('id')->map(fn (mixed $id): int => (int) $id)->all();
+        return Game::query()->where('status', GameStatus::Live)->pluck('id')->map(fn (mixed $id): int => (int) $id)->values()->all();
     }
 
     /**
-     * @param  Collection<int, GameVersion>  $versions  the versions lost
-     * @param  callable(GameVersion): list<int>  $posts  the posts each is lost for
-     * @param  callable(int, list<int>): bool  $stops  whether a game that loses these versions has none left
-     * @return list<GameLosingPosts>
+     * @param  Collection<int, GameVersion>  $versions  those lost, wherever they have a share
+     * @param  array<int, array{any: list<int>, everyone: array<string, list<int>>}>  $shares  by game
+     * @param  list<int>  $gone  the versions nobody was given before
+     * @param  callable(GameVersion): list<int>  $posts  the posts a version is lost for
+     * @return array<int, GameLosingPosts> by game
      */
-    private static function byGame(Collection $versions, callable $posts, callable $stops): array
+    private function losses(Collection $versions, array $shares, array $gone, callable $posts): array
     {
-        return $versions->groupBy('game_id')
-            ->map(fn (Collection $ofGame, int $gameId): GameLosingPosts => new GameLosingPosts(
-                gameId: $gameId,
-                title: (string) $ofGame->first()?->game?->title,
-                versions: $ofGame->map(fn (GameVersion $version): string => $version->label())->values()->all(),
-                pairs: $ofGame->flatMap(fn (GameVersion $version): array => $version->read()->roundsShowing($posts($version)))->unique()->sort()->values()->all(),
-                stops: $stops($gameId, array_map(intval(...), $ofGame->modelKeys())),
-            ))
-            ->values()
-            ->all();
+        $losses = [];
+
+        foreach ($versions->groupBy('game_id') as $gameId => $ofGame) {
+            ['any' => $any, 'everyone' => $everyone] = $shares[(int) $gameId];
+            $lost = $ofGame->filter(fn (GameVersion $version): bool => in_array((int) $version->id, array_diff($any, $gone), true));
+
+            if ($lost->isEmpty()) {
+                continue;
+            }
+
+            $lostIds = array_map(intval(...), $lost->modelKeys());
+            // Whom the game is played by is everyone's shares, as whether it may be live at all (hasPlayableTraffic()):
+            // a split for one source keeps nobody else playing.
+            $had = array_filter(GameAudience::cases(), fn (GameAudience $audience): bool => array_diff($everyone[$audience->value] ?? [], $gone) !== []);
+            $left = array_filter($had, fn (GameAudience $audience): bool => array_diff($everyone[$audience->value] ?? [], $gone, $lostIds) !== []);
+
+            $losses[(int) $gameId] = new GameLosingPosts(
+                gameId: (int) $gameId,
+                title: (string) $lost->first()->game?->title,
+                versions: $lost->map(fn (GameVersion $version): LostGameVersion => new LostGameVersion(
+                    label: $version->label(),
+                    contentSetId: (int) $version->content_set_id,
+                    pairs: $version->read()->roundsShowing($posts($version)),
+                    duelSetId: $version->read()->duelSetShowing($posts($version)),
+                ))->values()->all(),
+                audiences: array_values(array_filter($had, fn (GameAudience $audience): bool => ! in_array($audience, $left, true))),
+                stops: $had !== [] && $left === [],
+            );
+        }
+
+        return $losses;
     }
 
     /**
-     * @param  Collection<int, GameVersion>  $versions
+     * @param  array<int, array{any: list<int>, everyone: array<string, list<int>>}>  $shares
      * @return list<int>
      */
-    private static function gameIds(Collection $versions): array
+    private static function inTraffic(array $shares): array
     {
-        return $versions->pluck('game_id')->map(fn (mixed $id): int => (int) $id)->unique()->values()->all();
+        return array_values(array_unique(array_merge(...array_column($shares, 'any'))));
     }
 }

@@ -212,16 +212,31 @@ final readonly class GameVersionSnapshot
         $rounds = [];
 
         foreach ($this->rounds as $index => $round) {
-            foreach ($round->options as $option) {
-                if ($option->postId !== null && in_array($option->postId, $postIds, true)) {
-                    $rounds[] = $index + 1;
-
-                    break;
-                }
+            if ($round->shows($postIds)) {
+                $rounds[] = $index + 1;
             }
         }
 
         return $rounds;
+    }
+
+    /**
+     * The first of the Duel's sets that shows one of these posts, by its id;
+     * null when none does.
+     *
+     * @param  list<int>  $postIds
+     */
+    public function duelSetShowing(array $postIds): ?int
+    {
+        foreach ($this->duel->sets ?? [] as $set) {
+            foreach ($set->rounds as $round) {
+                if ($round->shows($postIds)) {
+                    return SnapshotDuelSet::idOf($set->key);
+                }
+            }
+        }
+
+        return null;
     }
 
     /**

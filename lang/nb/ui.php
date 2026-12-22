@@ -198,6 +198,7 @@ return [
         'restore' => 'Gjenopprett',
         'hide_confirm_title' => 'Skjule dette innlegget?',
         'hide_confirm_description' => 'Dette fjerner innlegget fra de offentlige feedene.',
+        'hide_stops_games' => 'Innlegget er med i et spill folk spiller nå: :games. Det kan ikke spilles så lenge innlegget er skjult.',
         'confirm_hide' => 'Bekreft skjuling',
         'reason' => 'Årsak',
         'reason_placeholder' => 'Valgfritt modereringsnotat …',

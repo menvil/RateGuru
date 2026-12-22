@@ -25,6 +25,22 @@ final readonly class SnapshotRound
     ) {}
 
     /**
+     * Whether an option of the round is one of these posts.
+     *
+     * @param  list<int>  $postIds
+     */
+    public function shows(array $postIds): bool
+    {
+        foreach ($this->options as $option) {
+            if ($option->postId !== null && in_array($option->postId, $postIds, true)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The rounds a player's matches are counted out of: a game's, or a
      * Duel's set's.
      *

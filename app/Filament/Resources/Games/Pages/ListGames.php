@@ -171,12 +171,15 @@ final class ListGames extends Page
             ],
             'mechanic' => $game->mechanic->label(),
             'icon' => $game->mechanic->icon(),
-            // A live game nobody can be given is not live to players, whatever its status says.
-            'status' => $lost?->stops === true ? ['label' => 'Stopped', 'tone' => 'danger', 'dot' => true] : GameFormat::status($game->status),
+            'status' => GameFormat::status($game->status, stopped: $lost?->stops === true),
             'lost' => $lost === null ? null : [
-                'text' => ($lost->stops ? 'Replace ' : implode(' and ', $lost->versions).' stopped: replace ').$lost->place(),
+                'text' => match (true) {
+                    $lost->stops => 'Replace ',
+                    $lost->whom() !== null => "Stopped for {$lost->whom()}: replace ",
+                    default => "{$lost->versionNames()} stopped: replace ",
+                }.$lost->place(),
                 'title' => 'A post it shows is no longer on the site. Choose another in Content, then publish a new version.',
-                'url' => GameResource::getUrl('content', ['record' => $game]),
+                'url' => GameResource::getUrl('content', ['record' => $game, 'set' => $lost->setId()]),
             ],
             'version' => $latest === null ? null : [
                 'label' => $latest->label(),
