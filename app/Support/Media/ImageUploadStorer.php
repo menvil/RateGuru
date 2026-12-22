@@ -3,6 +3,8 @@
 namespace App\Support\Media;
 
 use App\Enums\ImageInputSource;
+use App\Models\MediaErasure;
+use App\Services\Media\Exceptions\ErasedImageException;
 use App\Services\Media\ImageIngestor;
 use App\Services\Media\ImageIngestPolicy;
 use App\Services\Media\ImageInput;
@@ -15,7 +17,8 @@ use Illuminate\Http\UploadedFile;
  * The one call site every user-facing upload flow uses to go from a raw
  * UploadedFile to a stored, normalized image — so post/avatar uploads (and
  * any future entry point) each get a single line instead of re-implementing
- * the ingest-then-store sequence and risking a skipped step.
+ * the ingest-then-store sequence and risking a skipped step. The one place a
+ * picture an administrator erased is refused, too (MediaErasure).
  */
 final class ImageUploadStorer
 {
@@ -32,6 +35,10 @@ final class ImageUploadStorer
             ImageInput::fromUploadedFile($file, $policy->maxBytes, $source),
             $policy,
         );
+
+        if (MediaErasure::query()->ofFile([$normalized->sourceSha256, hash('sha256', $normalized->bytes)])->exists()) {
+            throw ErasedImageException::uploadedAgain();
+        }
 
         return $this->mediaStorage->storeNormalized($normalized, $request, $file->getClientOriginalName());
     }
