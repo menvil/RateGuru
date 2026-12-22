@@ -1,5 +1,6 @@
 {{-- The rest of one thread, asked for by the thread itself (CommentsSection::showAllReplies()), through the
-     section's showRestOfThread(), which hands the focus to the first reply it brings. Keyed by its thread, so
+     section's script (rgCommentsSection's showRestOfThread(), resources/js/comment-threads.js), which puts the
+     replies the answer brings into the thread's list and hands the focus to the first of them. Keyed by its thread, so
      drawing the section again moves or removes this button rather than another thread's. --}}
 <button
     type="button"

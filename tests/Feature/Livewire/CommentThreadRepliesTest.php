@@ -36,7 +36,7 @@ it('shows the first few replies of each thread, oldest first, and offers the res
         ->and($html)->toContain('Show 4 more replies');
 });
 
-it('shows the rest of one thread on its button, in order, leaving the other threads as they were', function () {
+it('answers its button with that thread\'s replies alone, in order, and draws nothing else', function () {
     $post = Post::factory()->published()->create();
     [$first, $firstReplies] = threadWithReplies($post, 6, 'First');
     [, $secondReplies] = threadWithReplies($post, 6, 'Second');
@@ -45,40 +45,71 @@ it('shows the rest of one thread on its button, in order, leaving the other thre
         ->call('showAllReplies', $first->id)
         ->assertSet('wholeThreads', [$first->id]);
 
-    $html = $section->html();
-    $positions = $firstReplies->map(fn (Comment $reply): int|false => strpos($html, $reply->body))->all();
+    $answer = repliesAnswer($section);
+    $positions = $firstReplies->map(fn (Comment $reply): int|false => strpos($answer, $reply->body))->all();
 
     expect($positions)->not->toContain(false)
         ->and($positions)->toBe(collect($positions)->sort()->values()->all())
+        // That thread alone: not the section, not its other thread, and no button, the thread being whole.
+        ->and($answer)->not->toContain('data-testid="comments-section"', 'Second number', 'data-testid="show-more-replies"')
+        // The section is not drawn again.
+        ->and($section->effects)->not->toHaveKey('html');
+});
+
+it('draws a thread shown whole whole again when the section is drawn again', function () {
+    $post = Post::factory()->published()->create();
+    [$first, $firstReplies] = threadWithReplies($post, 6, 'First');
+    [, $secondReplies] = threadWithReplies($post, 6, 'Second');
+
+    $html = Livewire::test(CommentsSection::class, ['postId' => $post->id])
+        ->call('showAllReplies', $first->id)
+        ->call('setCommentSort', 'newest')
+        ->html();
+
+    expect($html)->toContain(...$firstReplies->pluck('body')->all())
         ->and($html)->toContain($secondReplies[CommentListQuery::FIRST_REPLIES - 1]->body)
         ->and($html)->not->toContain($secondReplies[CommentListQuery::FIRST_REPLIES]->body)
         ->and(substr_count($html, 'data-testid="show-more-replies"'))->toBe(1);
 });
 
-it('grows the list of whole threads only by a thread the section lists', function () {
+it('answers with the same markup the section draws a thread\'s replies in', function () {
     $post = Post::factory()->published()->create();
-    [$unlisted] = threadWithReplies($post, 5);
-    $unlisted->update(['created_at' => now()->subWeek()]);
-    foreach (range(1, 5) as $thread) {
-        threadWithReplies($post, 1);
-    }
-    [$root, $replies] = threadWithReplies($post, 5);
-    [$elsewhere] = threadWithReplies(Post::factory()->published()->create(), 5);
+    [$root, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
 
-    Livewire::test(CommentsSection::class, ['postId' => $post->id])
-        ->call('setCommentSort', 'newest')
-        ->call('showAllReplies', $replies->first()->id)
-        ->call('showAllReplies', $elsewhere->id)
-        ->call('showAllReplies', 999999)
-        // A thread of the post past the ones listed, until "View more" lists it.
-        ->call('showAllReplies', $unlisted->id)
-        ->assertSet('wholeThreads', [])
-        ->call('showAllReplies', $root->id)
-        ->call('showAllReplies', $root->id)
-        ->assertSet('wholeThreads', [$root->id])
-        ->call('loadMore')
-        ->call('showAllReplies', $unlisted->id)
-        ->assertSet('wholeThreads', [$root->id, $unlisted->id]);
+    $section = Livewire::test(CommentsSection::class, ['postId' => $post->id])
+        ->call('showAllReplies', $root->id);
+    $answer = repliesAnswer($section);
+
+    // The section drawn again draws the list as the answer has it: the script
+    // puts the answer into the list as it is, and the section's own drawing
+    // later finds the list as it would have drawn it.
+    $drawn = $section->call('loadMore')->html();
+
+    /** The list's own nodes, each as an element's tag and id or a morph marker — what drawing again goes by. */
+    $outline = function (string $html, ?string $listId = null): array {
+        $document = new DOMDocument;
+        libxml_use_internal_errors(true);
+        $document->loadHTML('<?xml encoding="utf-8"?><div id="answer">'.$html.'</div>');
+        libxml_clear_errors();
+        $list = $document->getElementById($listId ?? 'answer');
+
+        return collect($list?->childNodes ?? [])
+            ->map(fn (DOMNode $node): ?string => match (true) {
+                $node instanceof DOMElement => $node->tagName.'#'.$node->getAttribute('id'),
+                $node instanceof DOMComment => $node->data,
+                default => null,
+            })
+            ->filter()
+            ->values()
+            ->all();
+    };
+
+    $answerOutline = $outline($answer);
+
+    expect(array_values(array_filter($answerOutline, fn (string $node): bool => str_starts_with($node, 'article#'))))
+        ->toBe($replies->map(fn (Comment $reply): string => 'article#comment-'.$reply->id)->all())
+        ->and($answerOutline)->toContain('[if BLOCK]><![endif]')
+        ->and($outline($drawn, 'comment-replies-'.$root->id))->toBe($answerOutline);
 });
 
 it('shows a thread whole under the tombstone of a comment its writer deleted', function () {
@@ -93,10 +124,22 @@ it('shows a thread whole under the tombstone of a comment its writer deleted', f
         ->call('showAllReplies', $root->id)
         ->assertSet('wholeThreads', [$root->id]);
 
-    $html = $section->html();
+    expect(repliesAnswer($section))->toContain(...$replies->pluck('body')->all());
+
+    $html = $section->call('loadMore')->html();
 
     expect($html)->toContain('data-testid="comment-tombstone"', ...$replies->pluck('body')->all())
         ->and($html)->not->toContain('data-testid="show-more-replies"');
+});
+
+it('answers nothing for a thread the section does not list', function () {
+    $post = Post::factory()->published()->create();
+    [, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+
+    $section = Livewire::test(CommentsSection::class, ['postId' => $post->id])
+        ->call('showAllReplies', $replies->first()->id);
+
+    expect(repliesAnswer($section))->toBe('');
 });
 
 it('keeps the threads shown whole to a bounded list, the one opened longest ago going first', function () {
@@ -172,8 +215,9 @@ it('keeps a reply a link points at, of its own post only', function () {
         ->assertSee($linked->body)
         ->assertSee('id="comment-'.$linked->id.'"', false);
 
-    // The page asks for it from the address's fragment, which never reaches the server.
-    expect($section->html())->toContain('$wire.revealComment(');
+    // The page asks for it from the address's fragment, which never reaches the server
+    // (rgCommentsSection, resources/js/comment-threads.js).
+    expect($section->html())->toContain('x-data="rgCommentsSection"');
 });
 
 it('keeps a reply a link points at only under a thread the section lists, and only while it is not shown', function () {
@@ -236,7 +280,7 @@ it('reads the viewer\'s votes on the replies a thread has loaded, and on the res
         ->and(preg_match($active, $articleOf($opened, $loaded)))->toBe(1)
         ->and($articleOf($opened, $later))->toBe('');
 
-    $shown = $section->call('showAllReplies', $root->id)->html();
+    $shown = repliesAnswer($section->call('showAllReplies', $root->id));
 
     expect(preg_match_all($active, $shown))->toBe(1)
         ->and(preg_match($active, $articleOf($shown, $later)))->toBe(1);

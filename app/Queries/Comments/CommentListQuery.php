@@ -80,6 +80,15 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
     }
 
     /**
+     * Every reply of one thread get() listed, in place of the few it came with: what its "Show more replies" brings,
+     * read as get() reads replies, so each carries its `reply_position` as it would there.
+     */
+    public function loadWholeThread(Comment $root): void
+    {
+        $this->loadReplies(new Collection([$root]), [$root->id], []);
+    }
+
+    /**
      * The public comment count: visible, non-author-deleted comments only.
      * Structural tombstones are not comments in this count.
      */

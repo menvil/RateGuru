@@ -324,13 +324,29 @@ moment it was opened.
   neither grows with the number of threads. Only visible replies are read and
   counted: a hidden or author-deleted one is neither shown nor waiting.
 - **One thread at a time.** Its button asks for that thread whole
-  (`CommentsSection::showAllReplies()`, kept in `wholeThreads`). The section
-  is drawn again, but every comment keeps its key: the page only gains that
-  thread's replies, and every other thread, an open menu and a reply being
-  written stay as they were. The viewer's votes are read with the replies the
-  thread has loaded, those just shown included. The button leaves the page
-  with its thread whole, so the focus goes to the first reply it brought
-  (each comment's `article` takes the focus from script, `tabindex="-1"`).
+  (`CommentsSection::showAllReplies()`, kept in `wholeThreads`), and the
+  answer is that thread's replies alone: the method is renderless, draws the
+  thread's list as the section draws it (`livewire.comments.partials.replies`,
+  with Livewire's morph markers, as an island is drawn), and the section's
+  script puts it into the list (`rgCommentsSection`,
+  `resources/js/comment-threads.js`), as the endless feed puts its next cards
+  after the last. A reply already on the page stays the element it was, its
+  voting with it — Livewire sends a placeholder for a voting component the
+  page has — and the answer's new replies go around it in the thread's order,
+  so the list is what the section would have drawn. Every other thread, an
+  open menu and a reply being written are not touched, and drawing the section
+  again later (a new order, "View more", a reply posted) finds the thread
+  whole and every element where it would draw it. The viewer's votes are read
+  for the whole thread with it. The button leaves the page with its thread
+  whole, so the focus goes to the first reply it brought (each comment's
+  `article` takes the focus from script, `tabindex="-1"`).
+
+  Of the other ways to draw one thread alone: a component per thread would
+  not be drawn again with the section (Livewire keeps a child as it is), so a
+  reply posted or a comment hidden from the section would not reach it, and
+  the section's actions on its replies would have to move into it; a Livewire
+  island is compiled into a view of its own, where the loop's thread is not in
+  scope, and every island would ride in the section's memo.
 - **Replies that must be seen** are shown wherever they fall in their thread
   (`keptReplies`), after its button: the viewer's own just posted, and the one
   a link to the page points at (`#comment-{id}`, the admin panel's links).
@@ -367,8 +383,26 @@ a post opens with (desktop, the median of five openings for the times):
 | moderator, "View more" response | 1,371 KB | 148 KB |
 | moderator, time to open the drawer | 2,022 ms | 153 ms |
 
-Showing the long thread whole then costs what opening the post used to (about
-4,500 elements and 1.3 MB for a guest), once, for whoever asks for it.
+Showing the long thread whole then adds about 4,500 elements for a guest,
+once, for whoever asks for it. Its button's response, measured the same way
+(five runs each, on the same machine one after the other):
+
+| "Show 197 more replies" | the section drawn again | the thread alone |
+|---|---|---|
+| guest, response | 1,311 KB | 1,239 KB |
+| moderator, response | 2,059 KB | 1,927 KB |
+| guest, time to show them | 1,498 ms | 589 ms |
+| moderator, time to show them | 4,647 ms | 801 ms |
+
+The answer sheds the rest of the section, but the thread itself is almost
+all of it: each of its 197 replies is about 5.7 KB of HTML, a fifth of it its
+own voting component's snapshot, and the three it had shown come back as
+well, their voting as placeholders. What would make it smaller is a lighter
+reply — its voting without a component of its own — or the thread brought a
+page at a time; neither is done. The times fell more than the size: the page
+no longer compares the whole section with the answer before it adds the
+thread, and the server draws one thread. Times move with the machine's load;
+the sizes do not.
 
 What the replies' query still costs: the window numbers every visible reply
 of the listed threads, those it then leaves out included, so a page with a

@@ -93,6 +93,50 @@ it('shows the rest of a thread on its button and hands the focus to the first re
         ->assertNotPresent('[data-testid="show-more-replies"]');
 });
 
+it('lets the replies a thread\'s button brings be voted on and moderated, and keeps them when the section is drawn again', function () {
+    $post = Post::factory()->published()->create();
+    [$root, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    $firstNew = $replies[CommentListQuery::FIRST_REPLIES];
+    $lastNew = $replies->last();
+    $shown = $replies->first();
+
+    actingAs(User::factory()->moderator()->create());
+
+    $page = visit(route('posts.show', $post));
+
+    // A reply shown from the start stays the element it was drawn as, through
+    // the button's answer and the section drawn again.
+    $page->script("() => { document.getElementById('comment-{$shown->id}').rgDrawnOnce = true; return true; }");
+    $page->click('[data-testid="show-more-replies"]');
+
+    waitForScript($page, "document.activeElement?.id === 'comment-{$firstNew->id}'");
+    waitForScript($page, "document.getElementById('comment-{$shown->id}')?.rgDrawnOnce === true");
+
+    // A vote on a reply the button brought reaches it, and its buttons say so.
+    $upOn = fn (Comment $reply): string => "#comment-{$reply->id} [data-testid=\"comment-voting\"] button[aria-label=\"Vote up\"]";
+    $page->click($upOn($firstNew));
+    waitForScript($page, "document.querySelector('{$upOn($firstNew)}')?.dataset.state === 'active'");
+
+    // Its menu is the section's: it opens, and offers the moderator's hide.
+    $page->click("#comment-{$lastNew->id} button[aria-controls=\"comment-actions-{$lastNew->id}\"]");
+    waitForScript($page, "document.querySelector('#comment-actions-{$lastNew->id} button[wire\\\\:click^=\"hideComment\"]') !== null");
+    $page->click('body');
+
+    // A new order draws the section again: the thread is still whole, with
+    // the vote as it was, and nothing it showed was drawn anew.
+    $page->click('[data-testid="comments-sort-trigger"]')
+        ->click('[data-testid="comments-sort-menu"] button[wire\\:click="setCommentSort(\'newest\')"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"comments-sort-trigger\"]').textContent.trim() === 'Newest'");
+
+    $page->assertSee($lastNew->body)
+        ->assertNotPresent('[data-testid="show-more-replies"]');
+    waitForScript($page, "document.querySelector('{$upOn($firstNew)}')?.dataset.state === 'active'");
+    waitForScript($page, "document.getElementById('comment-{$shown->id}')?.rgDrawnOnce === true");
+    waitForScript($page, "document.querySelectorAll('#comment-replies-{$root->id} > article').length === ".$replies->count());
+
+    expect($firstNew->fresh()->upvotes_count)->toBe(1);
+});
+
 it('shows and scrolls to a reply past the first few of its thread that a link points at', function () {
     $post = Post::factory()->published()->create();
     [, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);

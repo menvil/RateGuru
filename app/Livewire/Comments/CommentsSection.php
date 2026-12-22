@@ -26,7 +26,9 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
+use Livewire\Attributes\Renderless;
 use Livewire\Component;
+use Livewire\Mechanisms\ExtendBlade\ExtendBlade;
 
 /** @property-read Collection<int, Comment> $comments */
 final class CommentsSection extends Component
@@ -189,22 +191,54 @@ final class CommentsSection extends Component
     }
 
     /**
-     * The rest of one thread, under its top-level comment. The section is
-     * drawn again, but every comment keeps its key, so only that thread's
-     * new replies are added to the page; the other threads, an open menu and
-     * a reply being written stay as they are.
+     * The rest of one thread, under its top-level comment: that thread's
+     * replies alone, drawn as the section draws them, for the section's
+     * script to put into the thread's list (resources/js/comment-threads.js).
+     * The section is not drawn again, so the answer carries one thread, not
+     * every one on the page; the thread stays whole (`wholeThreads`) when the
+     * section is drawn again later. Empty for a thread the page does not list.
      */
-    public function showAllReplies(int $commentId): void
+    #[Renderless]
+    public function showAllReplies(int $commentId): string
     {
-        // Only a thread the page shows: the list grows by what the page
+        // Only a thread the page lists: the list grows by what the page
         // offers, not by any number a client sends.
-        if (in_array($commentId, $this->wholeThreads, true) || ! in_array($commentId, $this->comments->modelKeys(), true)) {
-            return;
+        $thread = $this->comments->find($commentId);
+
+        if ($thread === null) {
+            return '';
         }
 
-        $this->wholeThreads = self::latest([...$this->wholeThreads, $commentId], self::MOST_WHOLE_THREADS);
+        if (! in_array($commentId, $this->wholeThreads, true)) {
+            $this->wholeThreads = self::latest([...$this->wholeThreads, $commentId], self::MOST_WHOLE_THREADS);
+        }
 
-        unset($this->comments);
+        // In place of the few replies it came with, so the viewer's votes
+        // are read for every one of them.
+        app(CommentListQuery::class)->loadWholeThread($thread);
+        unset($this->viewerVotes);
+
+        return $this->drawnAsTheSection(view('livewire.comments.partials.replies', ['thread' => $thread, 'section' => $this]));
+    }
+
+    /**
+     * A part of the section drawn as the section draws itself: with the
+     * markers Livewire's morph goes by around every `@if` and `@foreach`
+     * (`<!--[if BLOCK]>`), which Blade writes only while a component is being
+     * drawn. The part put into the page then matches what the section draws
+     * when it is drawn again, and that drawing keeps every element in place.
+     * As Livewire draws an island of a component.
+     */
+    private function drawnAsTheSection(View $view): string
+    {
+        $blade = app(ExtendBlade::class);
+        $blade->startLivewireRendering($this);
+
+        try {
+            return $view->render();
+        } finally {
+            $blade->endLivewireRendering();
+        }
     }
 
     /**

@@ -1198,6 +1198,15 @@ function threadWithReplies(Post $post, int $replies, string $label = 'Reply'): a
 }
 
 /**
+ * What a section answered "Show more replies" with (CommentsSection::showAllReplies()): the thread's replies, drawn
+ * for the section's script to put into the page, not a new drawing of the section.
+ */
+function repliesAnswer(Testable $section): string
+{
+    return (string) ($section->effects['returns'][0] ?? '');
+}
+
+/**
  * Create two configurable Rating Groups used by feed filter tests.
  */
 function seedFeedFilterGroups(): void
