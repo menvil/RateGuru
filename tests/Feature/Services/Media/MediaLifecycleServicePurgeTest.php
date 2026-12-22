@@ -52,6 +52,8 @@ it('purges with a video what is left of its earlier masters, public or hidden', 
     }
 
     Storage::disk('local')->put(MediaLifecycleService::WITHDRAWN_DIRECTORY."/{$directory}/master-0a0a0a0a0a0a.mp4", 'x');
+    // Beside the directory, as masters were stored before they were in it.
+    Storage::disk('public')->put("{$directory}.mp4", 'x');
     Storage::disk('public')->put('media/post-videos/2026/11/another/master-0a0a0a0a0a0a.mp4', 'x');
 
     expect(app(MediaLifecycleService::class)->purge($asset)->outcome)->toBe(MediaPurgeOutcome::Purged)
