@@ -1,0 +1,24 @@
+tests/Browser/PostDrawerBrowserTest.php
+  s_4b9dc6ab6b25d3::t_fb779e57409834 491-496
+  s_4b9dc6ab6b25d3::t_f596c8842e7df2 480-490,497-505
+resources/js/livewire-parsed-answers.js
+  s_4b9dc6ab6b25d3::t_0505d2949e8d9f 1-24
+resources/js/app.js
+  s_4b9dc6ab6b25d3::t_06ef23619493c7 16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "fb8035beb0d501bc4be167409db750f6343b1aff",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "unknown"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

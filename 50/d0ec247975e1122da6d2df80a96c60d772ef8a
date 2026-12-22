@@ -1,0 +1,151 @@
+lang/en/admin.php
+  s_b888557d4d545d::t_a50997cd4a6fc4 48
+resources/views/livewire/feed/partials/endless.blade.php
+  s_b888557d4d545d::t_a50997cd4a6fc4 1-41
+lang/sr/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+app/Queries/Feed/FeedQuery.php
+  s_b888557d4d545d::t_10b0c38d5aa5bc 149,187,269
+  s_b888557d4d545d::t_28e2e4838104f3 239-268,270-271,388-391
+tests/Feature/Livewire/InlinePostModerationTest.php
+  s_b888557d4d545d::t_a0f4b50d928823 10,166-168
+app/Filament/Pages/ProjectSettingsPage.php
+  s_b888557d4d545d::t_a50997cd4a6fc4 116
+lang/lv/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/mk/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/pt/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+resources/js/app.js
+  s_b888557d4d545d::t_a50997cd4a6fc4 18
+lang/sl/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/de/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/zh/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+app/Livewire/Feed/PostFeed.php
+  s_b888557d4d545d::t_10b0c38d5aa5bc 234
+  s_b888557d4d545d::t_ed416991a76841 240-241
+  s_b888557d4d545d::t_28e2e4838104f3 7,19-20,24,81-102,105,138,140-145,147-150,153-158,160,163-196,199-206,235-239,242,245,248-303,305-306,316
+tests/Feature/Livewire/EndlessFeedTest.php
+  s_b888557d4d545d::t_a0f4b50d928823 126-127
+  s_b888557d4d545d::t_adb085b1013de8 1-125,128-264
+lang/ar/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 25-27
+lang/fr/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/it/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/nl/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/cnr/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/he/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 25-27
+lang/ka/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/hi/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/sk/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/th/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/sq/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/en/ui.php
+  s_b888557d4d545d::t_a50997cd4a6fc4 22-24
+lang/ur/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 26-28
+tests/Browser/EndlessFeedBrowserTest.php
+  s_b888557d4d545d::t_df29852fd94e36 69,82
+  s_b888557d4d545d::t_f119b4f25be359 1-40,47-54,56-68,70-81,83-102,104-125,127-130
+  s_b888557d4d545d::t_8843c2ee5da4c4 41-46,55,103,126
+resources/views/livewire/feed/partials/card-skeleton.blade.php
+  s_b888557d4d545d::t_a50997cd4a6fc4 1-6
+lang/fil/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/el/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/bg/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/lt/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/hr/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/bn/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+app/Support/Settings/ProjectSettingsManager.php
+  s_b888557d4d545d::t_a50997cd4a6fc4 73-74
+lang/et/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/sv/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/nb/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+resources/views/livewire/feed/post-feed.blade.php
+  s_b888557d4d545d::t_a50997cd4a6fc4 2-8,10,35-36,38
+lang/ms/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/vi/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+docs/architecture/performance.md
+  s_b888557d4d545d::t_e1c92e63a7748b 255-291
+docs/architecture/seo.md
+  s_b888557d4d545d::t_e1c92e63a7748b 240-242
+resources/views/components/feed/post-card.blade.php
+  s_b888557d4d545d::t_a50997cd4a6fc4 176,178
+lang/fi/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/tr/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+resources/views/livewire/feed/partials/cards.blade.php
+  s_b888557d4d545d::t_a50997cd4a6fc4 1-16
+lang/cs/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/bs/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/da/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/is/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/ru/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/ja/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/id/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/pl/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/es/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/uk/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+resources/js/endless-feed.js
+  s_b888557d4d545d::t_a50997cd4a6fc4 1-21,26-43,45-82
+  s_b888557d4d545d::t_ed416991a76841 22-25
+  s_b888557d4d545d::t_e1c92e63a7748b 44
+tests/Feature/Livewire/PostFeedTest.php
+  s_b888557d4d545d::t_f119b4f25be359 34-36,59-61
+lang/ro/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+lang/hu/ui.php
+  s_b888557d4d545d::t_f99e4c32e7231a 22-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "50d0ec247975e1122da6d2df80a96c60d772ef8a",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
