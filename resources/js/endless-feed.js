@@ -17,11 +17,12 @@ document.addEventListener('alpine:init', () => {
         // Whether the button asked for what is on its way, rather than the feed by itself.
         pressed: false,
         watcher: null,
+        unhook: null,
 
         init() {
             // Whoever only scrolls is told nothing of an answer that failed — a deploy under way, a session that ran
             // out — by a dialog over the feed: the button is there to ask again, and then Livewire tells.
-            this.$wire.$interceptMessage('more', ({ onError }) => onError(({ preventDefault }) => {
+            this.unhook = this.$wire.$interceptMessage('more', ({ onError }) => onError(({ preventDefault }) => {
                 if (! this.pressed) {
                     preventDefault();
                 }
@@ -35,9 +36,13 @@ document.addEventListener('alpine:init', () => {
                 }
             }, { rootMargin: `0px 0px ${AHEAD} 0px` });
             this.watcher.observe(this.$refs.end);
+
+            // A feed that was over goes on again — a hidden post put back: its end is near already.
+            this.$watch('$wire.hasMore', (more) => more && this.watchAnew());
         },
 
         destroy() {
+            this.unhook?.();
             this.watcher?.disconnect();
         },
 

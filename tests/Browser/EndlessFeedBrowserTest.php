@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\PostStatus;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
@@ -186,6 +187,25 @@ it('goes back to its beginning for a post just uploaded, and goes on again from 
     waitForScript($page, "document.querySelector('[data-testid=\"post-card\"]').textContent.includes('Just uploaded')");
     waitForScript($page, 'window.scrollY', 0);
     scrollFeedTo($page, 13);
+
+    expect($page->script(FEED_IDS_ONCE))->toBeTrue();
+    $page->assertNoJavaScriptErrors();
+});
+
+it('goes on again by itself when a hidden post is put back at its end', function () {
+    endlessFeedOf(6);
+    $post = Post::query()->where('title', 'Post 5')->sole();
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    scrollFeedTo($page, 6);
+
+    $post->forceFill(['status' => PostStatus::Hidden])->save();
+    $page->script("Livewire.dispatch('post-moderated', { postId: {$post->id}, action: 'hidden' })");
+    waitForScript($page, FEED_CARDS, 5);
+
+    $post->forceFill(['status' => PostStatus::Published])->save();
+    $page->script("Livewire.dispatch('post-moderated', { postId: {$post->id}, action: 'restored' })");
+    waitForScript($page, FEED_CARDS, 6);
 
     expect($page->script(FEED_IDS_ONCE))->toBeTrue();
     $page->assertNoJavaScriptErrors();

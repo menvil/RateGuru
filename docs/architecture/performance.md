@@ -283,7 +283,7 @@ filtered feed alike. A profile and Saved posts keep their pages.
   posts. The feed is drawn again, from its beginning, for a post just uploaded,
   which is there, and when its last post is gone.
 - **When asking fails**, a button stays at the end to ask again, and only a
-  press of it that fails too is told of: whoever scrolls past a deploy sees no
+  press of it the server refuses too is told of: whoever scrolls past a deploy sees no
   error over the feed. Leaving the
   feed for another page and coming back finds it as long as it was.
 
