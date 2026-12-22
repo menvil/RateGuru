@@ -1762,8 +1762,16 @@ it('converges each active target’s media host after its site, takes a waiting 
         $children = bsvcLog($scratch, 'children.log');
         expect($targetExit)->toBe(0, $targetOutput)
             ->and($children)->toContain('media-host-installer --apply --target staging-main')
-            // One whose certificate is gone comes out before the sites are tested, not after they have failed it.
-            ->and(strpos($children, 'media-host-installer --disable-unfit --target staging-main'))->toBeLessThan(strpos($children, 'media-host-installer --apply'));
+            ->and($children)->toContain('media-host-installer --disable-unfit --target staging-main');
+
+        // One whose certificate is gone comes out before the sites are tested, not after they have failed it; the rest
+        // converges once they have passed.
+        $sites = strpos($targetOutput, 'Nginx sites already byte-identical');
+        $unfit = strpos($targetOutput, 'child:install-media-host --disable-unfit');
+        $converged = strpos($targetOutput, 'child:install-media-host --apply');
+        expect($sites)->not->toBeFalse()
+            ->and($unfit)->not->toBeFalse()->toBeLessThan($sites)
+            ->and($converged)->not->toBeFalse()->toBeGreaterThan($sites);
 
         @unlink($scratch.'/toggles/media-host-installer-compliant');
         [$checkExit, $checkOutput] = bsvcRun(['--check'], $env);

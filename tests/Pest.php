@@ -2488,11 +2488,16 @@ function buildMutatedRegistry(string $jqProgram): string
 
     exec($build.' 2>&1', $buildOutput, $buildExit);
 
+    // The caller never learns the path of one that could not be built, so it is taken away here.
+    if ($buildExit !== 0 || (int) @filesize($path) === 0) {
+        @unlink($path);
+    }
+
     expect($buildExit)->toBe(
         0,
         "could not build mutated registry with [{$jqProgram}]:\n".implode("\n", $buildOutput),
     );
-    expect(filesize($path))->toBeGreaterThan(0, "mutation produced an empty registry: {$jqProgram}");
+    expect(is_file($path))->toBeTrue("mutation produced an empty registry: {$jqProgram}");
 
     return $path;
 }

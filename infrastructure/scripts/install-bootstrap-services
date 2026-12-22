@@ -3790,6 +3790,7 @@ disable_unfit_media_host() {
         return 0
     fi
 
+    action "child:install-media-host --disable-unfit --target ${target_id} (a media site whose certificate is gone comes out before the sites' nginx -t)"
     "${MEDIA_HOST_INSTALLER_BIN}" --disable-unfit --target "${target_id}" \
         || fail "install-media-host --disable-unfit --target ${target_id} failed — aborting before the Nginx sites are touched (it puts back what it changed)"
 }
