@@ -41,22 +41,25 @@ document.addEventListener('alpine:init', () => {
             this.$watch('$wire.hasMore', (more) => more && this.watchAnew());
         },
 
+        // The visitor may leave the page while the next posts are on their way: what comes then finds no watcher, and
+        // no feed to go into.
         destroy() {
             this.unhook?.();
             this.watcher?.disconnect();
+            this.watcher = null;
         },
 
         // The watcher tells of a change alone. Asked anew, it tells where the end is now: still near after a few
         // short cards, or on a tall screen.
         watchAnew() {
             this.$nextTick(() => {
-                this.watcher.unobserve(this.$refs.end);
-                this.watcher.observe(this.$refs.end);
+                this.watcher?.unobserve(this.$refs.end);
+                this.watcher?.observe(this.$refs.end);
             });
         },
 
         async more(pressed = false) {
-            if (this.loading || ! this.$wire.hasMore) {
+            if (this.loading || this.watcher === null || ! this.$wire.hasMore) {
                 return;
             }
 
@@ -65,7 +68,13 @@ document.addEventListener('alpine:init', () => {
             this.loading = true;
 
             try {
-                this.put(await this.$wire.more());
+                const cards = await this.$wire.more();
+
+                if (this.watcher === null) {
+                    return;
+                }
+
+                this.put(cards);
             } catch (_) {
                 // The button is there to ask again; by itself the feed asks when its end comes near anew.
                 return;

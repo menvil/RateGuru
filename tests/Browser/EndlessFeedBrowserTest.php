@@ -146,6 +146,26 @@ it('is where it was left when the visitor comes back to it, and goes on from the
     $page->assertNoJavaScriptErrors();
 });
 
+it('says nothing of what was on its way when the visitor left the page', function () {
+    endlessFeedOf(20);
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    // The feed taken off the page as its next posts are asked for, and again just before it looks where its end is.
+    $page->script(<<<'JS'
+        window.feedLeft = false;
+        const feed = document.querySelector('[data-testid="endless-feed"]');
+        const data = Alpine.$data(feed);
+        const asked = data.more();
+        data.watchAnew();
+        Alpine.destroyTree(feed);
+        feed.remove();
+        Promise.resolve(asked).finally(() => setTimeout(() => window.feedLeft = true, 200));
+    JS);
+    waitForScript($page, 'window.feedLeft === true');
+
+    $page->assertNoJavaScriptErrors();
+});
+
 it('asks again by its button after a failure, and takes whoever pressed it to the first of the posts it brought', function () {
     endlessFeedOf(16);
     $feed = "Alpine.\$data(document.querySelector('[data-testid=\"endless-feed\"]'))";
