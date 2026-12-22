@@ -28,17 +28,17 @@
                 <div class="rg-admin-detail-row">
                     <x-admin.ui.icon name="newspaper" class="rg-admin-detail-row__icon" />
                     <dt class="rg-admin-detail-row__label">Title</dt>
-                    <dd class="rg-admin-detail-row__value">{{ $target['title'] }}</dd>
+                    <dd class="rg-admin-detail-row__value rg-admin-detail-row__value--wrap">{{ $target['title'] }}</dd>
                 </div>
                 <div class="rg-admin-detail-row">
                     <x-admin.ui.icon name="user" class="rg-admin-detail-row__icon" />
                     <dt class="rg-admin-detail-row__label">Author</dt>
-                    <dd class="rg-admin-detail-row__value">{{ $target['author'] !== null ? $target['author']['name'].($target['author']['username'] !== null ? ' · @'.$target['author']['username'] : '') : 'A deleted user' }}</dd>
+                    <dd class="rg-admin-detail-row__value rg-admin-detail-row__value--wrap">{{ $target['author'] !== null ? $target['author']['name'].($target['author']['username'] !== null ? ' · @'.$target['author']['username'] : '') : 'A deleted user' }}</dd>
                 </div>
                 <div class="rg-admin-detail-row">
                     <x-admin.ui.icon name="calendar" class="rg-admin-detail-row__icon" />
                     <dt class="rg-admin-detail-row__label">Published</dt>
-                    <dd class="rg-admin-detail-row__value">{{ $target['published'] !== null ? $target['published'].' '.$timezone : 'Not yet' }}</dd>
+                    <dd class="rg-admin-detail-row__value rg-admin-detail-row__value--wrap">{{ $target['published'] !== null ? $target['published'].' '.$timezone : 'Not yet' }}</dd>
                 </div>
                 <div class="rg-admin-detail-row">
                     <x-admin.ui.icon name="thumbs-up" class="rg-admin-detail-row__icon" />

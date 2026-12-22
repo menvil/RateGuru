@@ -805,6 +805,12 @@
         white-space: nowrap;
     }
 
+    /* A value that may run long — a title, a name — wraps under itself, breaking a word too long for the row, instead of leaving the card. */
+    .rg-admin-detail-row__value--wrap {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
     .rg-admin-detail-row__value--mono {
         overflow: hidden;
         font-family: var(--rg-admin-font-mono);
