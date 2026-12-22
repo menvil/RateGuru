@@ -1,0 +1,33 @@
+app/Support/Studio/StudioBoostCastVotes.php
+  s_7f3b20ddfe5511::t_2cf9aa95f964ff 1-69
+resources/views/filament/pages/studio-plan/votes.blade.php
+  s_7f3b20ddfe5511::t_f2ab63d77196d2 2-5
+app/Filament/Resources/StudioPlans/Concerns/EditsStudioPlan.php
+  s_7f3b20ddfe5511::t_e962b691ba0abd 136-138
+resources/views/filament/pages/studio-plan/publication.blade.php
+  s_7f3b20ddfe5511::t_4b781c2cdc2c07 124-127
+app/Enums/StudioPlanApprovalProblem.php
+  s_7f3b20ddfe5511::t_c8b5330d541bbf 167
+app/Models/StudioPlan.php
+  s_7f3b20ddfe5511::t_40cec98f9538ed 256-271
+tests/Feature/Filament/StudioBoostPostVotesTest.php
+  s_7f3b20ddfe5511::t_00373fd79bb2f5 1-30,32-35,38-42,46-53,56-60,62-96,98-117,119-137,139,141-151,156
+app/Actions/Studio/ApproveStudioPlanAction.php
+  s_7f3b20ddfe5511::t_47d8992698ec1d 200-201
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6e68090b0447d21b6d6e8558ab1cccef7fd44d7a",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

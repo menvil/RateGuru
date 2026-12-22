@@ -1,0 +1,23 @@
+resources/views/filament/pages/studio-plan/target-post.blade.php
+  s_7f3b20ddfe5511::t_c873bc8cae66c2 1-63
+app/Livewire/Admin/StudioPlanPostVotesEditor.php
+  s_7f3b20ddfe5511::t_f2e56466898c30 64-66
+app/Filament/Resources/StudioPlans/Concerns/EditsStudioPlan.php
+  s_7f3b20ddfe5511::t_d606bfda53ae6e 2243-2244
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "9f80a5428092cf4c790a4735911c086b59fa3e41",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
