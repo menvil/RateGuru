@@ -11,6 +11,7 @@ import Pusher from 'pusher-js';
 let settings = null;
 let echo = null;
 let unread = null;
+let told = 0;
 let settled = false;
 let late = null;
 let checks = null;
@@ -147,18 +148,22 @@ async function check() {
         return;
     }
 
+    const before = told;
     const answer = await ask(settings.unread);
 
-    if (answer !== null) {
+    // Told something newer while the answer was on its way.
+    if (answer !== null && told === before) {
         tell(answer.unread);
     }
 }
 
 /**
  * What the site answers, or null when it did not. Signed out meanwhile, or live updates switched off: this page asks
- * for nothing more.
+ * for nothing more. An answer to a page that is gone by then says nothing of the one there now.
  */
 async function ask(path, form = null) {
+    const asked = settings;
+
     try {
         const response = await fetch(path, {
             method: form === null ? 'GET' : 'POST',
@@ -167,12 +172,18 @@ async function ask(path, form = null) {
             body: form === null ? null : new URLSearchParams(form),
         });
 
+        const answer = response.ok ? await response.json() : null;
+
+        if (settings !== asked) {
+            return null;
+        }
+
         if ([401, 403, 404].includes(response.status)) {
             settings = null;
             leave();
         }
 
-        return response.ok ? await response.json() : null;
+        return answer;
     } catch {
         return null;
     }
@@ -180,6 +191,7 @@ async function ask(path, form = null) {
 
 function tell(count) {
     unread = count;
+    told++;
     window.dispatchEvent(new CustomEvent('rg-unread-notices', { detail: count }));
 }
 
