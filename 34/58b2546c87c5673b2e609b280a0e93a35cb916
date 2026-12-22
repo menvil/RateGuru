@@ -1,0 +1,25 @@
+tests/Browser/SavePostButtonBrowserTest.php
+  s_4b9dc6ab6b25d3::t_08c3dfe9bf0113 49-76
+app/Filament/Pages/TrafficSources/TrafficSourcesView.php
+  s_4b9dc6ab6b25d3::t_317057aa698d0f 1294-1297
+resources/js/save-post-connection.js
+  s_4b9dc6ab6b25d3::t_6fca92ed62ef22 2-6,10-11,15-22
+resources/views/livewire/posts/save-post-button.blade.php
+  s_4b9dc6ab6b25d3::t_b45361e169fbd8 1,6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "3458b2546c87c5673b2e609b280a0e93a35cb916",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
