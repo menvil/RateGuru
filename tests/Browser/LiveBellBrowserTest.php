@@ -54,10 +54,11 @@ function startLiveService(int $port, string $scratch, int $connections = 10): Pr
     ], timeout: null);
     $service->start();
 
-    for ($waited = 0; ! @fsockopen('127.0.0.1', $port, timeout: 0.2); $waited++) {
-        expect($service->isRunning() && $waited < 100)->toBeTrue('the live-updates service did not start: '.$service->getOutput().$service->getErrorOutput());
-        Amp\delay(0.1);
-    }
+    eventually(function () use ($service, $port): void {
+        $answers = @fsockopen('127.0.0.1', $port, timeout: 0.2);
+        expect(is_resource($answers))->toBeTrue('the live-updates service did not start: '.$service->getOutput().$service->getErrorOutput());
+        fclose($answers);
+    }, 15.0);
 
     return $service;
 }
@@ -74,10 +75,7 @@ function openPageWithBell(string $url, int $unread = 0): mixed
 /** Waits until this many of the site's pages are connected, by the service's own count. */
 function waitForConnections(int $connections): void
 {
-    for ($waited = 0; app(LiveUpdatesProbe::class)->read()->connections !== $connections; $waited++) {
-        expect($waited)->toBeLessThan(200, "never saw {$connections} connected pages");
-        Amp\delay(0.1);
-    }
+    eventually(fn () => expect(app(LiveUpdatesProbe::class)->read()->connections)->toBe($connections), 20.0);
 }
 
 beforeEach(function () {
@@ -168,14 +166,14 @@ it('asks the site by itself while the service is down, and is told again once it
 
     $this->service = startLiveService($this->port, $this->scratch);
     waitForConnections(1);
-    // Connected, it asks nothing more.
-    $asked = "performance.getEntriesByType('resource').filter((entry) => entry.name.endsWith('/live/unread')).length";
-    Amp\delay(1.5);
-    $before = $page->script($asked);
-    expect($before)->toBeGreaterThan(0);
     noticeArrives($this->member, 'Told as it happens');
     waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '2');
-    Amp\delay(1.5);
+
+    // Connected, it asks nothing more: twice the time between two of its checks would show one.
+    $asked = "performance.getEntriesByType('resource').filter((entry) => entry.name.endsWith('/live/unread')).length";
+    $before = $page->script($asked);
+    expect($before)->toBeGreaterThan(0);
+    proveNothingHappensFor($page, 2.0, 'a connected page checking the count by itself');
     expect($page->script($asked))->toBe($before);
 
     // The service restarts under an open page.
