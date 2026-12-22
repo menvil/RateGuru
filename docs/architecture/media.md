@@ -1576,6 +1576,23 @@ The rest of the lifecycle knows about video files too:
   stays the image jobs': its retry regenerates image variants, which is no
   retry for a video.
 
+### Erasing everywhere
+
+`MediaEraser` erases an asset's files for good, whatever still names it
+(moderation-content-lifecycle.md, "Erasing everywhere"). `record()`, inside
+the caller's transaction, writes every file of it into `media_erasures` — the
+master, the variants, a video's original, the public copies of a withdrawn
+picture — with its fingerprints, and leaves the asset deleted, with no
+variants and nothing said of whose it was or what it was called. `finish()`
+deletes the files once that is committed, under the asset's files lock;
+`media:finish-erasures`, hourly, goes on with what would not go. A variant
+job that began before writes nothing afterwards (`MediaVariantWriter`), and an
+asset whose video is being made is refused until it is done.
+
+The row of `media_erasures` is kept for good, without foreign keys:
+`ImageUploadStorer` and `VideoUploadStorer`, the one way in for every upload,
+refuse a file whose fingerprint is there.
+
 ## Media observability and admin diagnostics
 
 **One audit implementation, reached three ways.** `MediaAuditService::run()`

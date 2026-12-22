@@ -347,6 +347,7 @@ return [
         'success_published' => 'Il tuo post è stato pubblicato.',
         'error_generic' => 'Si è verificato un errore durante la creazione del tuo post.',
         'error_invalid_image' => 'Non è stato possibile elaborare questa immagine. Prova con un file diverso.',
+        'error_erased' => 'Gli amministratori hanno rimosso questo file dal sito e non può essere ripubblicato.',
         'media_drop_hint_video' => 'Video o GIF: fino a :seconds secondi e :megabytes MB',
         'selected_video_label' => 'Video selezionato',
         'success_video_processing' => 'Il tuo video è in elaborazione. Ti avviseremo quando il post sarà pronto.',

@@ -57,9 +57,37 @@ VISIBLE/PUBLISHED --hide--> HIDDEN (reversible, forever)
   A comment may be finalized live **or** already author-soft-deleted
   (PR-D permits Hide -> author Delete; the row remains evidence — hence
   `withTrashed`).
-- **Physical purge** is command/scheduler territory only — no Filament
-  purge button exists. `ModerationContentPurgeService` owns eligibility;
+- **Physical purge** is command/scheduler territory only; the one button that
+  deletes for good is Erase everywhere (below).
+  `ModerationContentPurgeService` owns eligibility;
   the purge clock is `moderation_removed_at` alone.
+
+## Erasing everywhere
+
+For a complaint, someone's private photo, or what the law forbids to keep:
+Posts → **Erase everywhere** (`ErasePostAction`), an active administrator's,
+for a post in any state. It is the one removal nothing holds back — not the
+retention periods, not an open report, not `needs_review` — and the one nobody
+can undo.
+
+- **Everything with the same picture goes.** Other assets with the same file,
+  stored or uploaded, are found by their fingerprints
+  ([media.md](media.md), "Fingerprints"), with the posts that show them,
+  deleted ones too, and the avatars. A picture uploaded into a game, a medal or
+  a Content Studio plan is erased as well; those keep their row and show it as
+  missing. The confirmation lists all of it (`ErasurePlanQuery`,
+  `OtherMediaUsesQuery`), with the live games that stop, and what is erased is
+  what was listed: anything that joined it since is shown first.
+- **Posts and files go at once.** One transaction writes the log
+  (`erase_post`: who, when, why, and the ids), deletes each post's graph
+  through `PostGraphDeletionService`, and writes down every file to delete;
+  the files follow right after it (media.md, "Erasing everywhere").
+- **What is left** is that log and the fingerprints in `media_erasures`, by
+  which the same file is refused when it is uploaded again.
+- **At most `ErasePostAction::DAILY_LIMIT` files in 24 hours**, so a stolen
+  session cannot empty the site.
+
+Nightly backups made before keep the files until they expire.
 
 ## Retention: disabled by default
 
@@ -142,7 +170,7 @@ failure rolls back the entire graph/leaf with media untouched.
 
 ## Physical deletion boundaries
 
-After PR-G, `forceDelete` exists in exactly three places:
+`forceDelete` exists in exactly three places:
 
 - `PostGraphDeletionService` — the whole post graph;
 - `CommentPhysicalDeletionService` — a standalone leaf comment (votes +

@@ -347,6 +347,7 @@ return [
         'success_published' => 'Ditt inlägg har publicerats.',
         'error_generic' => 'Något gick fel när ditt inlägg skulle skapas.',
         'error_invalid_image' => 'Bilden kunde inte bearbetas. Prova en annan fil.',
+        'error_erased' => 'Administratörerna har tagit bort den här filen från webbplatsen och den kan inte läggas upp igen.',
         'media_drop_hint_video' => 'Video eller GIF: upp till :seconds sekunder och :megabytes MB',
         'selected_video_label' => 'Vald video',
         'success_video_processing' => 'Din video bearbetas. Vi meddelar dig när ditt inlägg är klart.',

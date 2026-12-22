@@ -5,6 +5,7 @@ namespace App\Livewire\Profile;
 use App\Actions\Profile\UpdateUserProfileAction;
 use App\Exceptions\Profile\CannotUpdateProfileException;
 use App\Models\User;
+use App\Services\Media\Exceptions\ErasedImageException;
 use App\Services\Media\Exceptions\ImageIngestException;
 use App\Support\Profile\ProfileValidationRules;
 use App\View\Components\AccountRestrictionNotice;
@@ -71,6 +72,8 @@ class EditProfileForm extends Component
             // another new avatar made from the same upload.
             $this->reset('avatar');
             $this->saved = true;
+        } catch (ErasedImageException) {
+            $this->submitError = __('ui.upload.error_erased');
         } catch (ImageIngestException $e) {
             report($e);
             $this->submitError = __('ui.upload.error_invalid_image');

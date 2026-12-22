@@ -347,6 +347,7 @@ return [
         'success_published' => 'Votre publication a été publiée.',
         'error_generic' => 'Une erreur s\'est produite lors de la création de votre publication.',
         'error_invalid_image' => 'Cette image n\'a pas pu être traitée. Veuillez essayer avec un autre fichier.',
+        'error_erased' => 'Ce fichier a été retiré du site par ses administrateurs et ne peut plus être publié.',
         'media_drop_hint_video' => 'Vidéo ou GIF : jusqu’à :seconds secondes et :megabytes Mo',
         'selected_video_label' => 'Vidéo sélectionnée',
         'success_video_processing' => 'Votre vidéo est en cours de traitement. Nous vous préviendrons quand votre publication sera prête.',

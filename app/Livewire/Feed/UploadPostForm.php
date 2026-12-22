@@ -23,6 +23,8 @@ use App\Models\RatingGroup;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
+use App\Services\Media\Exceptions\ErasedImageException;
+use App\Services\Media\Exceptions\ErasedVideoException;
 use App\Services\Media\Exceptions\ImageIngestException;
 use App\Services\Media\Exceptions\VideoIngestException;
 use App\Services\Media\Exceptions\VideoTooLargeException;
@@ -403,6 +405,9 @@ final class UploadPostForm extends Component
                 $this->tagSearch = '';
             } catch (RateLimitExceededException $e) {
                 $this->submitError = $e->getMessage();
+            } catch (ErasedImageException|ErasedVideoException) {
+                // Said as it is, and never reported: nothing is wrong with the file or the site.
+                $this->submitError = __('ui.upload.error_erased');
             } catch (ImageIngestException $e) {
                 report($e);
                 $this->submitError = __('ui.upload.error_invalid_image');

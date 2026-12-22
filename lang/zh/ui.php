@@ -347,6 +347,7 @@ return [
         'success_published' => '您的帖子已发布。',
         'error_generic' => '创建帖子时出错了。',
         'error_invalid_image' => '无法处理此图片，请尝试其他文件。',
+        'error_erased' => '管理员已将此文件从网站移除，无法再次发布。',
         'media_drop_hint_video' => '视频或 GIF：最长 :seconds 秒，最大 :megabytes MB',
         'selected_video_label' => '已选择的视频',
         'success_video_processing' => '您的视频正在处理中。帖子准备好后我们会通知您。',

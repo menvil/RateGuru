@@ -347,6 +347,7 @@ return [
         'success_published' => 'Gönderiniz yayınlandı.',
         'error_generic' => 'Gönderiniz oluşturulurken bir hata oluştu.',
         'error_invalid_image' => 'Bu görsel işlenemedi. Lütfen farklı bir dosya deneyin.',
+        'error_erased' => 'Bu dosya yöneticiler tarafından siteden kaldırıldı ve yeniden paylaşılamaz.',
         'media_drop_hint_video' => 'Video veya GIF: en fazla :seconds saniye ve :megabytes MB',
         'selected_video_label' => 'Seçilen video',
         'success_video_processing' => 'Videonuz işleniyor. Gönderiniz hazır olduğunda size haber vereceğiz.',

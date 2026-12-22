@@ -347,6 +347,7 @@ return [
         'success_published' => 'Twój post został opublikowany.',
         'error_generic' => 'Coś poszło nie tak podczas tworzenia posta.',
         'error_invalid_image' => 'Nie udało się przetworzyć tego obrazu. Spróbuj użyć innego pliku.',
+        'error_erased' => 'Administratorzy usunęli ten plik z serwisu i nie można go opublikować ponownie.',
         'media_drop_hint_video' => 'Wideo lub GIF: do :seconds sekund i :megabytes MB',
         'selected_video_label' => 'Wybrane wideo',
         'success_video_processing' => 'Twoje wideo jest przetwarzane. Damy znać, gdy post będzie gotowy.',

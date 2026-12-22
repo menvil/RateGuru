@@ -347,6 +347,7 @@ return [
         'success_published' => 'A bejegyzésed megjelent.',
         'error_generic' => 'Hiba történt a bejegyzés létrehozása közben.',
         'error_invalid_image' => 'Ezt a képet nem sikerült feldolgozni. Próbálkozz egy másik fájllal.',
+        'error_erased' => 'Az adminisztrátorok eltávolították ezt a fájlt az oldalról, ezért nem tehető közzé újra.',
         'media_drop_hint_video' => 'Videó vagy GIF: legfeljebb :seconds másodperc és :megabytes MB',
         'selected_video_label' => 'Kiválasztott videó',
         'success_video_processing' => 'A videód feldolgozása folyamatban van. Szólunk, amikor a bejegyzésed elkészült.',
