@@ -7,6 +7,10 @@
 //
 // One watcher for every Save button on the page, rather than one each: a watcher a button set up would be kept for
 // as long as the page is, long after the card it was on.
+//
+// Told only of a request that got no answer at all. A connection that drops while an answer is being read is not:
+// Livewire (4.4) catches only the request itself, and a failure reading the answer reaches no watcher, so the button
+// then stays as it was with nothing said. A Save answer is a few kilobytes, which makes that rarer, not impossible.
 window.Livewire.interceptAction(({ action, onSend, onSuccess, onFailure }) => {
     if (action.component.name !== 'posts.save-post-button') {
         return;
