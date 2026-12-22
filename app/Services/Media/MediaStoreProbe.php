@@ -5,6 +5,10 @@ namespace App\Services\Media;
 use App\Enums\MediaVisibility;
 use App\Models\MediaStore;
 use Aws\Exception\AwsException;
+use Illuminate\Filesystem\AwsS3V3Adapter;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Throwable;
 
@@ -12,7 +16,9 @@ use Throwable;
  * Whether a store works as the site would use it: a small file is written,
  * read back and deleted in both of its places. Asked before a store is kept,
  * so a wrong key or a bucket nobody made is told to whoever typed it, not
- * found by the first upload.
+ * found by the first upload. The closed place is also asked for the file
+ * without a key: one the service opened to everybody would show what a
+ * moderator hid.
  */
 final readonly class MediaStoreProbe
 {
@@ -51,6 +57,7 @@ final readonly class MediaStoreProbe
             $disk->put($path, $contents);
             $step = 'read a file there';
             $read = $disk->get($path);
+            $isOpen = $visibility === MediaVisibility::Private && $this->isOpen($disk, $store->bucket($visibility), $path);
             $step = 'delete a file there';
             $disk->delete($path);
             $left = $disk->exists($path);
@@ -61,8 +68,22 @@ final readonly class MediaStoreProbe
         return match (true) {
             $read !== $contents => 'a file came back different from what was written.',
             $left => 'a file is still there after it was deleted.',
+            $isOpen => 'anybody can open its files without a key. Make it private at the service, or name another one.',
             default => null,
         };
+    }
+
+    private function isOpen(FilesystemAdapter $disk, string $bucket, string $path): bool
+    {
+        if (! $disk instanceof AwsS3V3Adapter) {
+            return false;
+        }
+
+        try {
+            return Http::connectTimeout(5)->timeout(15)->withoutRedirecting()->get($disk->getClient()->getObjectUrl($bucket, $path))->successful();
+        } catch (ConnectionException) {
+            return false;
+        }
     }
 
     private function said(Throwable $exception, string $step): string

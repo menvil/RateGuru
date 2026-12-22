@@ -74,7 +74,8 @@ final class SaveMediaStoreAction
                 'credentials' => $store->credentials,
                 'checked_at' => now(),
                 'updated_by_user_id' => $actor->id,
-                'lock_version' => $lockVersion + 1,
+                // A service disconnected and connected again never counts from where a form still open was drawn.
+                'lock_version' => $row->exists ? $lockVersion + 1 : now()->getTimestamp(),
             ])->save();
 
             return $row;

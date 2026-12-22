@@ -318,7 +318,9 @@ would be a request over the network on every view.
 
 An administrator connects one in Settings → Media (`SaveMediaStoreAction`).
 What is typed is held to the service's own hosts, and a small file is written,
-read and deleted in both places before anything is saved (`MediaStoreProbe`).
+read and deleted in both places before anything is saved (`MediaStoreProbe`),
+and the closed place is refused when it gives the file without a key. A CDN put
+in front of it is not seen by that: nothing may ever lead to the closed place.
 The keys are encrypted with the application key and never shown again: a
 database restored without that key needs them typed again. A Bunny storage zone
 is reached by its name and its own password, so its two places have a key each.

@@ -37,8 +37,10 @@ use GuzzleHttp\Promise\PromiseInterface;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Filesystem\FilesystemManager;
+use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Psr\Http\Message\RequestInterface;
@@ -138,6 +140,9 @@ final class S3InMemory
 beforeEach(function () {
     Storage::fake('public');
     Storage::fake('local');
+    // Asked without a key, a service gives nothing.
+    Http::fake(['*.r2.cloudflarestorage.com/*' => fn () => Http::response('', $this->opensToAnybody ? 200 : 403), '*.bunnycdn.com/*' => Http::response('', 401)]);
+    $this->opensToAnybody = false;
     $this->cloud = $cloud = new S3InMemory;
     app()->instance(MediaStoreDisks::class, new class(app(FilesystemManager::class), $cloud) extends MediaStoreDisks
     {
@@ -237,6 +242,16 @@ it('says what is wrong with a service that does not work, and keeps nothing of i
     'nothing at the endpoint' => [fn (S3InMemory $cloud) => $cloud->isDown = true, 'nothing answers at its endpoint.'],
 ]);
 
+it('refuses a closed place anybody can open, and asks for its file there without a key', function () {
+    $this->opensToAnybody = true;
+
+    expect(fn () => connectR2($this->admin))->toThrow(CannotManageMediaStoreException::class, 'bucket “rg-private”: anybody can open its files without a key.')
+        ->and(MediaStore::query()->count())->toBe(0)
+        ->and($this->cloud->files)->toBe([]);
+    Http::assertSentCount(1);
+    Http::assertSent(fn (HttpRequest $request): bool => str_starts_with($request->url(), R2_ENDPOINT.'/rg-private/connection-check/') && ! $request->hasHeader('Authorization'));
+});
+
 it('lets nobody but an administrator connect or disconnect one, and asks the service nothing for them', function () {
     $moderator = User::factory()->moderator()->create();
 
@@ -254,17 +269,24 @@ it('refuses a draft drawn from what somebody has changed since', function () {
     connectR2($this->admin);
 
     expect(fn () => connectR2($this->admin))->toThrow(CannotManageMediaStoreException::class, 'Someone else changed this service');
+
+    // Disconnected and connected again since: still another's, not the one the draft was drawn from.
+    $drawn = MediaStore::query()->sole()->lock_version;
+    app(DisconnectMediaStoreAction::class)->handle($this->admin, MediaStoreProvider::CloudflareR2);
+    $this->travel(1)->minutes();
+    connectR2($this->admin);
+    expect(fn () => app(SaveMediaStoreAction::class)->handle($this->admin, MediaStoreProvider::CloudflareR2, r2Draft(publicKey: 'old'), $drawn))->toThrow(CannotManageMediaStoreException::class, 'Someone else changed this service');
 });
 
 it('lets only the keys change where the media is, and does not let go of it', function () {
-    connectR2($this->admin);
+    $version = connectR2($this->admin)->lock_version;
     keepMediaAt(MediaStoreProvider::CloudflareR2);
     $save = app(SaveMediaStoreAction::class);
 
-    expect(fn () => $save->handle($this->admin, MediaStoreProvider::CloudflareR2, r2Draft(publicBucket: 'zone-media'), 1))->toThrow(CannotManageMediaStoreException::class, 'keeps its pictures and video at Cloudflare R2')
+    expect(fn () => $save->handle($this->admin, MediaStoreProvider::CloudflareR2, r2Draft(publicBucket: 'zone-media'), $version))->toThrow(CannotManageMediaStoreException::class, 'keeps its pictures and video at Cloudflare R2')
         ->and(fn () => app(DisconnectMediaStoreAction::class)->handle($this->admin, MediaStoreProvider::CloudflareR2))->toThrow(CannotManageMediaStoreException::class);
 
-    $save->handle($this->admin, MediaStoreProvider::CloudflareR2, r2Draft(publicKey: 'new-key', privateKey: 'new-key', publicSecret: 'new-secret'), 1);
+    $save->handle($this->admin, MediaStoreProvider::CloudflareR2, r2Draft(publicKey: 'new-key', privateKey: 'new-key', publicSecret: 'new-secret'), $version);
     expect(MediaStore::query()->sole()->credentials['private'])->toBe(['key' => 'new-key', 'secret' => 'new-secret']);
 });
 
