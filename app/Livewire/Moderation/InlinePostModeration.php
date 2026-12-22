@@ -89,7 +89,8 @@ final class InlinePostModeration extends Component
      */
     public function hide(HidePostAction $hidePostAction, GamesLosingPostsQuery $games): void
     {
-        $this->stopsGames = null;
+        // What the last try said is no answer to this one.
+        [$this->stopsGames, $this->error, $this->success] = [null, null, null];
 
         if ($this->canHide()) {
             $stopped = array_filter($games->ifTheyLeft([$this->postId]), fn (GameLosingPosts $game): bool => $game->whom() !== null);

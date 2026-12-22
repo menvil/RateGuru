@@ -43,7 +43,7 @@ final class GameStoppedNotification extends Notification implements ShouldQueue
         return (new MailMessage)
             ->subject("“{$this->game->title}” has stopped".($this->game->stops ? '' : " for {$whom}"))
             ->greeting("“{$this->game->title}” can’t be played by {$whom}")
-            ->line("A post it shows, in {$this->game->place()}, is no longer on the site. A published version is never changed, so {$this->game->versionNames()} is not given out any more, and {$whom} have no other version with traffic.")
+            ->line("A post it shows, in {$this->game->place()}, is no longer on the site. A published version is never changed, so {$this->game->versionNames()} can’t be given out any more, and {$whom} have no other version with traffic.")
             ->line('Choose another post in Content, then publish a new version that takes over the traffic. If the post is restored, the game goes on by itself.')
             ->action('Open the game’s content', GameResource::getUrl('content', ['record' => $this->game->gameId, 'set' => $this->game->setId()], panel: 'admin'))
             ->salutation(app(ProjectSettingsManager::class)->current()->siteName());

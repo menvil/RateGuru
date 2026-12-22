@@ -199,6 +199,35 @@ it('says so before hiding on the site itself, and hides when asked again', funct
     expect($other->fresh()->status)->toBe(PostStatus::Hidden);
 })->with(['panel', 'menu']);
 
+it('hides for nobody who may not moderate, asked either way', function (string $variant, string $method, ?Closure $as) {
+    $draft = publishableGameDraft(1);
+    liveGame($draft);
+    $post = postInPair($draft, 1);
+    $as === null ? auth()->logout() : $this->actingAs($as());
+
+    Livewire::test(InlinePostModeration::class, ['postId' => $post->id, 'variant' => $variant])
+        ->call($method)
+        ->assertSet('error', __('ui.moderation.not_allowed'))
+        ->assertSet('stopsGames', null)
+        ->assertNotDispatched('post-moderated');
+    expect($post->fresh()->status)->toBe(PostStatus::Published);
+})->with(['panel', 'menu'])->with(['hide', 'hideAnyway'])->with(['a guest' => [null], 'a member' => [fn () => User::factory()->create()]]);
+
+it('takes back what the last try said before it warns', function () {
+    $draft = publishableGameDraft(1);
+    liveGame($draft);
+    $this->actingAs(User::factory()->moderator()->create());
+
+    Livewire::test(InlinePostModeration::class, ['postId' => postInPair($draft, 1)->id])
+        ->set('reason', str_repeat('a', InlinePostModeration::REASON_LIMIT + 1))
+        ->call('hideAnyway')
+        ->assertNotSet('error', null)
+        ->set('reason', 'spam')
+        ->call('hide')
+        ->assertSet('error', null)
+        ->assertSet('stopsGames', $draft['game']->title);
+});
+
 it('marks a stopped game in the list and in its editor, with the pair to replace', function () {
     $draft = publishableGameDraft(3);
     liveGame($draft);
@@ -264,7 +293,7 @@ it('writes what stopped, for whom, where, and what to do', function () {
 
     $everyone = $mail(new GameLosingPosts($draft['game']->id, 'Trust Your Taste', [$version], GameAudience::cases(), true));
     expect($everyone->subject)->toBe('“Trust Your Taste” has stopped')
-        ->and($everyone->introLines[0])->toContain('in pairs 2 and 5')->toContain('V1 is not given out')->toContain('players have no other version')
+        ->and($everyone->introLines[0])->toContain('in pairs 2 and 5')->toContain('V1 can’t be given out')->toContain('players have no other version')
         ->and($everyone->actionUrl)->toBe(GameResource::getUrl('content', ['record' => $draft['game']->id, 'set' => $draft['set']->id], panel: 'admin'));
 
     expect($mail(new GameLosingPosts($draft['game']->id, 'Trust Your Taste', [$version], [GameAudience::Anonymous], false))->subject)->toBe('“Trust Your Taste” has stopped for anonymous visitors');

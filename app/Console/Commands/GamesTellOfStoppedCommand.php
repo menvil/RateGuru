@@ -2,7 +2,6 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\GameStatus;
 use App\Enums\UserRole;
 use App\Enums\UserStatus;
 use App\Models\Game;
@@ -34,24 +33,19 @@ final class GamesTellOfStoppedCommand extends Command
         // Playing again, or no longer live: the next stop is told anew.
         Game::query()->whereNotNull('stopped_told_at')->whereKeyNot(array_keys($stopped))->toBase()->update(['stopped_told_at' => null]);
 
+        // Nobody to tell yet is told once there is someone.
         $administrators = self::administrators();
+        $waiting = $administrators->isEmpty() ? [] : Game::query()->whereKey(array_keys($stopped))->whereNull('stopped_told_at')->pluck('id')->all();
         $told = 0;
 
-        // Nobody to tell yet is told once there is someone.
-        foreach ($administrators->isEmpty() ? [] : $stopped as $gameId => $game) {
-            // Claimed before it is sent: two runs at once tell of it once.
-            $claimed = Game::query()->whereKey($gameId)->where('status', GameStatus::Live)->whereNull('stopped_told_at')->toBase()->update(['stopped_told_at' => now()]);
-
-            if ($claimed !== 1) {
-                continue;
-            }
-
+        foreach ($waiting as $gameId) {
             try {
-                Notification::send($administrators, new GameStoppedNotification($game));
+                // Marked once it is sent: a run cut short in between tells it twice rather than never. The scheduler
+                // runs no two at once.
+                Notification::send($administrators, new GameStoppedNotification($stopped[$gameId]));
+                Game::query()->whereKey($gameId)->toBase()->update(['stopped_told_at' => now()]);
                 $told++;
             } catch (Throwable $exception) {
-                // Not told: let go of, so that the next run tells it.
-                Game::query()->whereKey($gameId)->toBase()->update(['stopped_told_at' => null]);
                 report($exception);
             }
         }
