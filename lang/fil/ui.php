@@ -142,6 +142,7 @@ return [
         'hide' => 'Itago',
         'delete' => 'I-delete',
         'view_more' => 'Tingnan ang iba pang komento',
+        'show_more_replies' => 'Tingnan ang :count pang sagot|Tingnan ang :count pang sagot',
         'tombstone_deleted' => '[na-delete ang komento]',
         'tombstone_hidden' => '[inalis ng moderator ang komento]',
         'count' => ':count komento|:count komento',

@@ -308,3 +308,53 @@ header's copies start shut and are filled the first time they are opened:
 A form or bell drawn anywhere else is drawn whole, as before. On a member's
 feed of 12 posts this took 4 queries — the all-tags count among them — and
 22 KB of HTML off every page.
+
+## Replies on demand
+
+A post's comments come a page of threads at a time ("View more", five more),
+and each thread used to bring every one of its replies with it: a post with
+one long thread drew all of them, each with its own voting component, the
+moment it was opened.
+
+- **A thread shows its first replies** (`CommentListQuery::FIRST_REPLIES`, 3),
+  oldest first as before, and a "Show N more replies" for the rest. They are
+  read for every thread on the page in one query, each numbered within its
+  thread by a `ROW_NUMBER()` window (`reply_position`); how many each has in
+  all is counted with the threads themselves (`visible_replies_count`), so
+  neither grows with the number of threads. Only visible replies are read and
+  counted: a hidden or author-deleted one is neither shown nor waiting.
+- **One thread at a time.** Its button asks for that thread whole
+  (`CommentsSection::showAllReplies()`, kept in `wholeThreads`). The section
+  is drawn again, but every comment keeps its key: the page only gains that
+  thread's replies, and every other thread, an open menu and a reply being
+  written stay as they were. The viewer's votes are read with the replies the
+  thread has loaded, those just shown included.
+- **Replies that must be seen** are shown wherever they fall in their thread
+  (`keptReplies`), after its button: the viewer's own just posted, and the one
+  a link to the page points at (`#comment-{id}`, the admin panel's links).
+  The fragment never reaches the server, so the section's script asks for
+  that reply (`revealComment()`) when the page was drawn without it, and
+  scrolls to it.
+- **A comment's menu** — report, hide, delete — is drawn into the page only
+  while it is open (`x-if`); the reply form already was only for the comment
+  being answered.
+
+Measured on the playground with Playwright, on a post with five short threads
+(two replies each) and one of 200 replies, the long one among the five threads
+a post opens with (desktop, the median of five openings for the times):
+
+| | before | after |
+|---|---|---|
+| guest, elements the drawer adds | 5,117 | 627 |
+| guest, Livewire components it adds | 219 | 22 |
+| guest, the drawer's response | 1,382 KB | 177 KB |
+| guest, "View more" response | 633 KB | 78 KB |
+| guest, time to open the drawer | 584 ms | 323 ms |
+| guest, the post page's elements / HTML | 5,553 / 1,436 KB | 1,063 / 284 KB |
+| moderator, elements the drawer adds | 7,322 | 815 |
+| moderator, the drawer's response | 2,120 KB | 248 KB |
+| moderator, "View more" response | 1,371 KB | 148 KB |
+| moderator, time to open the drawer | 2,022 ms | 153 ms |
+
+Showing the long thread whole then costs what opening the post used to (about
+4,500 elements and 1.3 MB for a guest), once, for whoever asks for it.

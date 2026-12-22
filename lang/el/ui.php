@@ -142,6 +142,7 @@ return [
         'hide' => 'Απόκρυψη',
         'delete' => 'Διαγραφή',
         'view_more' => 'Περισσότερα σχόλια',
+        'show_more_replies' => 'Ακόμη :count απάντηση|Ακόμη :count απαντήσεις',
         'tombstone_deleted' => '[το σχόλιο διαγράφηκε]',
         'tombstone_hidden' => '[το σχόλιο αφαιρέθηκε από συντονιστή]',
         'count' => ':count σχόλιο|:count σχόλια',

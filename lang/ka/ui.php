@@ -142,6 +142,7 @@ return [
         'hide' => 'დამალვა',
         'delete' => 'წაშლა',
         'view_more' => 'მეტი კომენტარის ნახვა',
+        'show_more_replies' => 'კიდევ :count პასუხის ნახვა',
         'tombstone_deleted' => '[კომენტარი წაშლილია]',
         'tombstone_hidden' => '[კომენტარი მოდერატორმა წაშალა]',
         'count' => ':count კომენტარი',

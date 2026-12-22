@@ -127,3 +127,33 @@ it('puts the viewer\'s own comment first whatever language it was read as', func
     expect(app(CommentListQuery::class)->get($post->id, 'newest', 10, 'ru', $own->user_id)->pluck('id')->all())
         ->toBe([$russian->id, $own->id, $other->id]);
 });
+
+/*
+ * Each thread's first replies, numbered within it by one window over every thread on the page: all of a thread
+ * asked for whole, and a reply asked for by id wherever it falls.
+ */
+
+it('reads each thread\'s first replies in order, a whole thread, and a kept reply', function () {
+    $post = Post::factory()->published()->create();
+    $threads = collect(range(1, 2))->map(function (int $thread) use ($post): array {
+        $root = Comment::factory()->for($post)->create(['created_at' => now()->subDays($thread)]);
+        // Written newest id first, so the order is the replies' dates, not their ids.
+        $replies = collect(range(6, 1))->map(fn (int $n): Comment => Comment::factory()->for($post)->create([
+            'parent_id' => $root->id,
+            'created_at' => now()->subHours(20)->addMinutes($n),
+        ]))->sortBy('created_at')->values();
+
+        return [$root, $replies];
+    });
+    [[$whole, $wholeReplies], [$capped, $cappedReplies]] = $threads->all();
+    $kept = $cappedReplies[4];
+
+    $list = app(CommentListQuery::class)->get($post->id, 'newest', 5, wholeThreads: [$whole->id], keptReplies: [$kept->id])->keyBy('id');
+    $positions = fn (Comment $root): array => $root->replies->map(fn (Comment $reply): int => (int) $reply->getAttribute('reply_position'))->all();
+
+    expect($list[$whole->id]->replies->modelKeys())->toBe($wholeReplies->pluck('id')->all())
+        ->and($positions($list[$whole->id]))->toBe([1, 2, 3, 4, 5, 6])
+        ->and($list[$capped->id]->replies->modelKeys())->toBe([...$cappedReplies->take(CommentListQuery::FIRST_REPLIES)->pluck('id')->all(), $kept->id])
+        ->and($positions($list[$capped->id]))->toBe([1, 2, 3, 5])
+        ->and($list->map(fn (Comment $root): int => (int) $root->getAttribute('visible_replies_count'))->all())->toBe([$whole->id => 6, $capped->id => 6]);
+});

@@ -142,6 +142,7 @@ return [
         'hide' => 'Sakrij',
         'delete' => 'Izbriši',
         'view_more' => 'Prikaži još komentara',
+        'show_more_replies' => 'Prikaži još :count odgovor|Prikaži još :count odgovora|Prikaži još :count odgovora',
         'tombstone_deleted' => '[komentar je izbrisan]',
         'tombstone_hidden' => '[komentar je uklonio moderator]',
         'count' => ':count komentar|:count komentara|:count komentara',

@@ -5,7 +5,22 @@
         'hot' => __('ui.comments.sort.hot'),
     ];
 @endphp
-<section data-testid="comments-section" class="min-w-0 rounded-rgCard border border-rg-border bg-rg-card p-5">
+{{-- A link to a reply past the first few of its thread (`#comment-{id}`) finds it missing: the section asks for
+     it (revealComment()) and scrolls to it once it is drawn. A comment already on the page the browser found
+     itself, and an address that points at nothing here asks nothing. --}}
+<section
+    data-testid="comments-section"
+    class="min-w-0 rounded-rgCard border border-rg-border bg-rg-card p-5"
+    x-data="{
+        revealLinked() {
+            const linked = window.location.hash.match(/^#comment-(\d+)$/);
+            if (! linked || document.getElementById('comment-' + linked[1])) return;
+            $wire.revealComment(Number(linked[1])).then(() => document.getElementById('comment-' + linked[1])?.scrollIntoView({ block: 'center' }));
+        },
+    }"
+    x-init="revealLinked()"
+    x-on:hashchange.window="revealLinked()"
+>
     @if ($showHeader)
         <div class="flex items-center justify-between gap-3">
             <h3 class="text-base font-bold text-rg-text">{{ __('ui.comments.title_with_count', ['count' => $this->totalComments]) }}</h3>
@@ -130,8 +145,16 @@
                 @endif
 
                 @if($comment->replies->isNotEmpty())
+                    @php
+                        $repliesNotShown = $this->repliesNotShown($comment);
+                        $showMoreBefore = $repliesNotShown > 0 ? $this->showMoreRepliesBefore($comment) : null;
+                    @endphp
                     <div class="ms-4 space-y-4 border-s border-rg-border ps-4" data-testid="comment-replies">
                         @foreach($comment->replies as $reply)
+                            @if($showMoreBefore === $reply->id)
+                                @include('livewire.comments.partials.show-more-replies', ['thread' => $comment, 'count' => $repliesNotShown])
+                            @endif
+
                             <x-comments.comment-item
                                 :comment="$reply"
                                 :voting-state="$this->votingStateFor($reply)"
@@ -140,6 +163,10 @@
                                 wire:key="comment-reply-{{ $reply->id }}"
                             />
                         @endforeach
+
+                        @if($repliesNotShown > 0 && $showMoreBefore === null)
+                            @include('livewire.comments.partials.show-more-replies', ['thread' => $comment, 'count' => $repliesNotShown])
+                        @endif
                     </div>
                 @endif
             @endforeach

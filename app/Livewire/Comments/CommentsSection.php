@@ -5,6 +5,7 @@ namespace App\Livewire\Comments;
 use App\Actions\Analytics\RecordUserActivityAction;
 use App\Actions\Comments\DeleteCommentAction;
 use App\Actions\Comments\HideCommentAction;
+use App\Enums\CommentStatus;
 use App\Enums\UserActivity;
 use App\Enums\VoteType;
 use App\Exceptions\Comments\CannotCommentException;
@@ -42,6 +43,27 @@ final class CommentsSection extends Component
 
     public string $commentSort = 'top';
 
+    /**
+     * The threads shown whole, by their top-level comment: each grew so by its
+     * own "Show more replies" (showAllReplies()); every other thread shows its
+     * first few replies (CommentListQuery::FIRST_REPLIES).
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $wholeThreads = [];
+
+    /**
+     * Replies shown wherever they fall in their thread: the viewer's own, just
+     * posted, which would otherwise be past the first few of a long thread
+     * and seem lost, and the one a link to the page points at
+     * (revealComment()).
+     *
+     * @var list<int>
+     */
+    #[Locked]
+    public array $keptReplies = [];
+
     public ?int $replyingTo = null;
 
     public string $replyBody = '';
@@ -69,6 +91,8 @@ final class CommentsSection extends Component
             $this->visibleCount,
             viewerLanguage: $languageFirst ? app()->getLocale() : null,
             viewerId: $languageFirst ? auth()->id() : null,
+            wholeThreads: $this->wholeThreads,
+            keptReplies: $this->keptReplies,
         );
     }
 
@@ -86,8 +110,10 @@ final class CommentsSection extends Component
     }
 
     /**
-     * The viewer's vote on every comment the thread shows, replies included,
-     * read once for all of them.
+     * The viewer's vote on every comment the thread shows, the replies it has
+     * loaded included, read once for all of them. A reply a thread has not
+     * shown yet has its vote read with the rest once "Show more replies"
+     * loads it.
      *
      * @return array<int, string>
      */
@@ -122,9 +148,88 @@ final class CommentsSection extends Component
         ];
     }
 
+    /**
+     * How many of a thread's replies wait behind its "Show more replies":
+     * all it has, counted with the thread, less those loaded.
+     */
+    public function repliesNotShown(Comment $comment): int
+    {
+        return max(0, (int) $comment->getAttribute('visible_replies_count') - $comment->replies->count());
+    }
+
+    /**
+     * Where in a thread its "Show more replies" goes: before the first loaded
+     * reply past the first few — a reply kept wherever it falls — and after
+     * the last when there is none.
+     */
+    public function showMoreRepliesBefore(Comment $comment): ?int
+    {
+        $after = $comment->replies->first(fn (Comment $reply): bool => (int) $reply->getAttribute('reply_position') > CommentListQuery::FIRST_REPLIES);
+
+        return $after?->id;
+    }
+
     public function loadMore(): void
     {
         $this->visibleCount += 5;
+
+        unset($this->comments);
+    }
+
+    /**
+     * The rest of one thread, under its top-level comment. The section is
+     * drawn again, but every comment keeps its key, so only that thread's
+     * new replies are added to the page; the other threads, an open menu and
+     * a reply being written stay as they are.
+     */
+    public function showAllReplies(int $commentId): void
+    {
+        if (in_array($commentId, $this->wholeThreads, true)) {
+            return;
+        }
+
+        // Only a top-level comment of this post: the list grows by what the
+        // page offers, not by any number a client sends.
+        $isThread = Comment::withTrashed()
+            ->whereKey($commentId)
+            ->where('post_id', $this->postId)
+            ->whereNull('parent_id')
+            ->exists();
+
+        if (! $isThread) {
+            return;
+        }
+
+        $this->wholeThreads[] = $commentId;
+
+        unset($this->comments);
+    }
+
+    /**
+     * A link to the page that points at a reply (`#comment-{id}`, as the
+     * admin panel's links do) past the first few of its thread: the reply is
+     * kept on the page, where the browser can scroll to it. The address's
+     * fragment never reaches the server, so the section's script asks for it
+     * once the page is drawn without that reply.
+     */
+    public function revealComment(int $commentId): void
+    {
+        if (in_array($commentId, $this->keptReplies, true)) {
+            return;
+        }
+
+        $isReply = Comment::query()
+            ->whereKey($commentId)
+            ->where('post_id', $this->postId)
+            ->whereNotNull('parent_id')
+            ->where('status', CommentStatus::Visible)
+            ->exists();
+
+        if (! $isReply) {
+            return;
+        }
+
+        $this->keptReplies[] = $commentId;
 
         unset($this->comments);
     }
@@ -186,6 +291,10 @@ final class CommentsSection extends Component
         }
 
         $this->cancelReply();
+
+        // Shown under its comment however long the thread is, rather than
+        // past its "Show more replies", where its author could not see it.
+        $this->keptReplies[] = $comment->id;
 
         unset($this->comments);
         unset($this->totalComments);

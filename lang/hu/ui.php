@@ -142,6 +142,7 @@ return [
         'hide' => 'Elrejtés',
         'delete' => 'Törlés',
         'view_more' => 'További hozzászólások',
+        'show_more_replies' => 'További :count válasz|További :count válasz',
         'tombstone_deleted' => '[hozzászólás törölve]',
         'tombstone_hidden' => '[a hozzászólást egy moderátor eltávolította]',
         'count' => ':count hozzászólás|:count hozzászólás',

@@ -142,6 +142,7 @@ return [
         'hide' => 'Skrýt',
         'delete' => 'Smazat',
         'view_more' => 'Zobrazit další komentáře',
+        'show_more_replies' => 'Zobrazit další :count odpověď|Zobrazit další :count odpovědi|Zobrazit dalších :count odpovědí',
         'tombstone_deleted' => '[komentář smazán]',
         'tombstone_hidden' => '[komentář odstraněn moderátorem]',
         'count' => ':count komentář|:count komentáře|:count komentářů',

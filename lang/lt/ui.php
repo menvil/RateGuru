@@ -144,6 +144,7 @@ return [
         'hide' => 'Slėpti',
         'delete' => 'Ištrinti',
         'view_more' => 'Rodyti daugiau komentarų',
+        'show_more_replies' => 'Rodyti dar :count atsakymą|Rodyti dar :count atsakymus|Rodyti dar :count atsakymų',
         'tombstone_deleted' => '[komentaras ištrintas]',
         'tombstone_hidden' => '[komentarą pašalino moderatorius]',
         'count' => ':count komentaras|:count komentarai|:count komentarų',

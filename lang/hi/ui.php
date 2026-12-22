@@ -142,6 +142,7 @@ return [
         'hide' => 'छिपाएँ',
         'delete' => 'डिलीट करें',
         'view_more' => 'और कमेंट देखें',
+        'show_more_replies' => ':count और जवाब देखें|:count और जवाब देखें',
         'tombstone_deleted' => '[कमेंट डिलीट किया गया]',
         'tombstone_hidden' => '[मॉडरेटर ने कमेंट हटा दिया]',
         'count' => ':count कमेंट|:count कमेंट',

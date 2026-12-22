@@ -51,8 +51,9 @@
 
             @if($hasMenuActions)
                 {{-- Escape closes the open menu and goes no further: the drawer
-                     the comments may sit in closes on Escape too. --}}
-                <div class="relative -mt-1 inline-flex shrink-0" x-on:keydown.escape="if (actionsOpen) { actionsOpen = false; $event.stopPropagation() }">
+                     the comments may sit in closes on Escape too. A click
+                     outside the button and its menu closes it as well. --}}
+                <div class="relative -mt-1 inline-flex shrink-0" x-on:keydown.escape="if (actionsOpen) { actionsOpen = false; $event.stopPropagation() }" x-on:click.outside="actionsOpen = false">
                     <button
                         type="button"
                         aria-label="{{ __('ui.a11y.comment_actions') }}"
@@ -65,11 +66,14 @@
                         <x-ui.icon name="more" class="size-4" />
                     </button>
 
+                    {{-- Drawn into the page only while open: a thread has a menu
+                         for every comment, and almost none is ever opened. The
+                         markup stays in the template, ready, and its actions
+                         call the section as they did. --}}
+                    <template x-if="actionsOpen">
                     <div
                         id="comment-actions-{{ $comment->id }}"
-                        x-cloak
                         x-show="actionsOpen"
-                        x-on:click.outside="actionsOpen = false"
                         class="absolute inset-e-0 top-full z-20 mt-2 w-40 rounded-rgControl border border-rg-border bg-rg-card2 p-1 shadow-rgDropdown"
                     >
                         @if($canReport)
@@ -102,6 +106,7 @@
                             </button>
                         @endif
                     </div>
+                    </template>
                 </div>
             @endif
         </div>

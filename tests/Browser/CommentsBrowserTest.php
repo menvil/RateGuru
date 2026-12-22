@@ -49,7 +49,8 @@ it('closes a comment\'s menu with Escape or a reply, and the page\'s report dial
     $comment = '[data-testid="post-detail-overlay"] [data-testid="comment-item"]';
     $menuButton = $comment.' button[aria-controls^="comment-actions-"]';
     $shown = fn (string $selector): string => "getComputedStyle(document.querySelector('{$selector}')).display !== 'none'";
-    $menuShown = $shown($comment.' [id^="comment-actions-"]');
+    // The menu is drawn into the page only while it is open.
+    $menuShown = "document.querySelector('{$comment} [id^=\"comment-actions-\"]') !== null";
     // The page's one report dialog, which the comment's menu opens.
     $reportShown = $shown('[data-testid="report-dialog"] [data-testid="report-modal"]');
     $panelOpen = 'document.querySelector(\'[data-testid="post-detail-overlay"]\').classList.contains(\'translate-x-0\')';
