@@ -9,9 +9,9 @@ return [
     |
     | How many days an author-deleted post stays recoverable by its owner
     | before the retention purge may permanently remove it together with its
-    | discussion graph (docs/architecture/post-lifecycle.md). This is product
-    | retention for the post itself — distinct from MEDIA_PURGE_GRACE_DAYS,
-    | which governs physical media files after their asset is released.
+    | discussion graph and its picture (docs/architecture/post-lifecycle.md).
+    | One term for every site, and the one the privacy page names: short enough
+    | to answer a request for erasure within the month usually given for it.
     |
     | 0 is supported: deletion still soft-deletes first, but the restore
     | window is immediately expired and the next purge run may hard-purge.
@@ -23,6 +23,6 @@ return [
     |
     */
 
-    'author_delete_retention_days' => env('POST_AUTHOR_DELETE_RETENTION_DAYS', 30),
+    'author_delete_retention_days' => 21,
 
 ];

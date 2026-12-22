@@ -143,7 +143,7 @@ physical files wait for the normal media grace
 
 ## Author-deleted comment retention
 
-`COMMENT_AUTHOR_DELETE_RETENTION_DAYS` (default 30, strict
+`content_lifecycle.comments.author_delete_retention_days` (21, strict
 `CommentRetention::authorDeleteDays()`) governs purely author-deleted
 leaf comments via `CommentRetentionPurgeService` and the daily
 `comments:purge-deleted` (enabled by default). Every hold beats the

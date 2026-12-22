@@ -2,6 +2,7 @@
 
 namespace App\Actions\Posts;
 
+use App\Actions\Posts\Concerns\MovesPostPictures;
 use App\Enums\MediaStatus;
 use App\Enums\PostStatus;
 use App\Exceptions\Posts\CannotRestoreDeletedPostException;
@@ -19,11 +20,13 @@ use Illuminate\Support\Facades\Gate;
  * Deliberately separate from the moderation RestorePostAction: restoring is
  * not publication (no follower jobs, no approval notification, no moderation
  * log) and returns the exact pre-deletion status — child data (comments,
- * votes, saves, answers, media) was never touched, so it needs no restore.
+ * votes, saves, answers) was never touched, so it needs no restore. Its
+ * picture, closed when it was deleted, goes back to its address.
  */
 final class RestoreDeletedPostAction
 {
     use LocksActorForWrite;
+    use MovesPostPictures;
 
     public function __construct(
         private readonly PostListCacheManager $postListCache,
@@ -68,6 +71,7 @@ final class RestoreDeletedPostAction
             ]);
 
             $locked->restore();
+            $this->reconcilePictureAfterCommit($locked);
 
             $post->setRawAttributes($locked->getAttributes(), true);
         });

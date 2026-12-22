@@ -82,8 +82,13 @@ was never touched during retention, so nothing is mass-restored — a
 comment individually deleted before the post deletion stays deleted after
 the post restore.
 
-**Retention boundary**: `POST_AUTHOR_DELETE_RETENTION_DAYS` (config
-`posts.author_delete_retention_days`, default 30, `>= 0`). The value is
+**Its picture** leaves the public disk with it: the address stops answering at
+once, as for a post a moderator hides (`ReconcilePostPictureJob`,
+`MediaLifecycleService::withdraw()`), unless something else shows the picture.
+Restoring the post brings it back to the same address.
+
+**Retention boundary**: 21 days, the same on every site (config
+`posts.author_delete_retention_days`, `>= 0`). The value is
 resolved exclusively through the strict `PostRetention::days()` resolver,
 which **fails closed**: a negative or non-numeric value throws instead of
 collapsing to 0 — a misconfiguration must stop the purge and every

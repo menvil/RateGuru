@@ -83,7 +83,7 @@ Schedule::command('ratings:rebuild-totals')->hourlyAt(10)->withoutOverlapping(60
 Schedule::command('posts:purge')->daily()->withoutOverlapping();
 
 // Author-deleted leaf comments (docs/architecture/comment-lifecycle.md):
-// enabled by default with the 30-day comment retention; structural,
+// enabled by default with the 21-day comment retention; structural,
 // parent-post, moderation and report holds are re-verified per comment
 // under lock. Bad config makes the run fail closed without purging.
 Schedule::command('comments:purge-deleted')->daily()->withoutOverlapping();

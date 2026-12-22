@@ -3,6 +3,9 @@
 namespace App\Console\Commands;
 
 use App\Enums\PostPurgeOutcome;
+use App\Models\MediaAsset;
+use App\Models\Post;
+use App\Services\Media\MediaLifecycleService;
 use App\Services\Posts\PostRetentionPurgeService;
 use App\Support\ContentLifecycle\RetentionDays;
 use App\Support\Posts\PostRetention;
@@ -17,7 +20,9 @@ use Throwable;
  * boundary for posts. The candidate query is a pre-filter only: every post
  * is re-read under lock and revalidated inside the service, so two
  * concurrent runs cannot partially destroy a graph (the loser sees
- * already_gone). Physical media is never touched here.
+ * already_gone). The picture's files go with the post, unless something else
+ * still has it: they were closed the whole time the post could be restored, so
+ * no grace is left to wait. One that would not go is media:purge's, later.
  */
 final class PostsPurgeCommand extends Command
 {
@@ -32,7 +37,7 @@ final class PostsPurgeCommand extends Command
 
     protected $description = 'Permanently delete author-deleted posts past their retention window, including their discussion graph, and release their media assets.';
 
-    public function handle(PostRetentionPurgeService $purgeService): int
+    public function handle(PostRetentionPurgeService $purgeService, MediaLifecycleService $media): int
     {
         $dryRun = (bool) $this->option('dry-run');
 
@@ -81,13 +86,19 @@ final class PostsPurgeCommand extends Command
             PostPurgeOutcome::cases(),
         ), 0);
 
-        $process = function (int $id) use (&$counts, $purgeService, $olderThanDays, $dryRun): void {
+        $process = function (int $id) use (&$counts, $purgeService, $media, $olderThanDays, $dryRun): void {
+            $assetId = Post::withTrashed()->whereKey($id)->value('image_asset_id');
+
             try {
                 $outcome = $purgeService->purge($id, $olderThanDays, $dryRun);
             } catch (Throwable $exception) {
                 report($exception);
                 Log::error('Post purge failed.', ['post_id' => $id, 'exception' => $exception->getMessage()]);
                 $outcome = PostPurgeOutcome::Failed;
+            }
+
+            if ($outcome === PostPurgeOutcome::Purged && $assetId !== null) {
+                self::purgePicture($media, (int) $assetId);
             }
 
             $counts[$outcome->value]++;
@@ -182,5 +193,18 @@ final class PostsPurgeCommand extends Command
         }
 
         return (int) $raw;
+    }
+
+    private static function purgePicture(MediaLifecycleService $media, int $assetId): void
+    {
+        try {
+            $asset = MediaAsset::onlyTrashed()->find($assetId);
+
+            if ($asset !== null) {
+                $media->purge($asset, graceDays: 0);
+            }
+        } catch (Throwable $exception) {
+            report($exception);
+        }
     }
 }

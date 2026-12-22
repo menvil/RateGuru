@@ -2,19 +2,19 @@
 
 namespace App\Console\Commands;
 
-use App\Enums\PostStatus;
 use App\Models\MediaAsset;
 use App\Models\Post;
 use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaLifecycleService;
+use App\Services\Media\MediaReferenceChecker;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
 use Throwable;
 
 /**
- * Keeps the pictures of posts a moderator took out of view — hidden, their
- * removal perhaps finalised, or rejected — off the public disk, and puts
- * back those of posts restored (MediaLifecycleService::withdraw() and
+ * Keeps the pictures of posts that left the site — hidden by a moderator, their
+ * removal perhaps finalised, rejected, or deleted by their author — off the
+ * public disk, and puts back those of posts restored (MediaLifecycleService::withdraw() and
  * reinstate()): those decided before pictures moved at once, and those whose
  * move failed or found the picture locked — and, for a month after a move,
  * deletes a public copy the move could not. A picture something else still
@@ -37,7 +37,7 @@ final class MediaWithdrawRemovedCommand extends Command
         $assets = MediaAsset::withTrashed()
             ->where(fn (Builder $query) => $query->whereNotIn('disk', $disks->privateNames())
                 ->orWhere(fn (Builder $withdrawn) => $withdrawn->where('path', 'like', MediaLifecycleService::WITHDRAWN_DIRECTORY.'/%')->where('updated_at', '>=', now()->subDays(self::RETRY_DAYS))))
-            ->whereIn('id', Post::withTrashed()->whereIn('status', [PostStatus::Hidden, PostStatus::Rejected])->whereNotNull('image_asset_id')->select('image_asset_id'));
+            ->whereIn('id', Post::withTrashed()->whereIn('status', MediaReferenceChecker::REMOVED)->whereNotNull('image_asset_id')->select('image_asset_id'));
 
         $assets->lazyById(100)->each(function (MediaAsset $asset) use ($media, $disks, &$moved, &$left, &$failed): void {
             try {
@@ -59,7 +59,7 @@ final class MediaWithdrawRemovedCommand extends Command
         $back = MediaAsset::withTrashed()
             ->whereIn('disk', $disks->privateNames())
             ->where('path', 'like', MediaLifecycleService::WITHDRAWN_DIRECTORY.'/%')
-            ->whereIn('id', Post::query()->where('status', PostStatus::Published)->whereNotNull('image_asset_id')->select('image_asset_id'));
+            ->whereIn('id', Post::query()->whereNotIn('status', MediaReferenceChecker::REMOVED)->whereNotNull('image_asset_id')->select('image_asset_id'));
 
         $back->lazyById(100)->each(function (MediaAsset $asset) use ($media, &$restored, &$failed): void {
             try {
