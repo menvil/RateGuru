@@ -19,8 +19,8 @@ use Livewire\Livewire;
 
 /**
  * Publications & plans in Admin v2: what each row says — never more than the
- * plan holds — the figures it can count, the search and filters kept in the
- * address, 25 a page, and nothing a deleted author's account was called.
+ * plan holds, its kind among it — the figures it can count, the search and
+ * filters kept in the address, 25 a page, and nothing a deleted author's account was called.
  */
 beforeEach(function () {
     $this->actingAs(User::factory()->admin()->create());
@@ -39,12 +39,15 @@ it('shows only figures it can count, and no states nothing makes yet', function 
     StudioPlan::factory()->withImage()->authoredBy(User::factory()->persona()->create())->create();
     StudioPlan::factory()->create();
 
-    Livewire::test(ListStudioPlans::class)
+    $page = Livewire::test(ListStudioPlans::class)
         ->assertViewHas('stats', ['total' => '2', 'drafts' => '2', 'withImage' => '1', 'withAuthor' => '1'])
         ->assertSee('Total plans')
         ->assertDontSee('Scheduled')
-        ->assertDontSee('Published')
-        ->assertDontSee('Comments');
+        ->assertDontSee('Published');
+
+    // The header's figures alone: Comments for a post is a kind to narrow by, never a figure.
+    preg_match('/<dl class="rg-admin-stats">(.*?)<\/dl>/s', $page->html(), $figures);
+    expect($figures[1])->not->toContain('Comments');
 });
 
 it('draws each plan as it is: its title or that it has none, its author, its photo, when and its state', function () {
@@ -146,19 +149,53 @@ it('searches the title, the id and the author, and narrows by state and photo, k
     $this->get(StudioPlanResource::getUrl('index').'?q=harbour&image=with&state=draft')->assertOk()->assertSee('A quiet harbour')->assertDontSee('Owls at dusk');
 });
 
+it('chips each plan with its kind, and narrows by it, kept in the address', function () {
+    $publication = StudioPlan::factory()->create(['title' => 'A quiet harbour']);
+    $boost = studioBoostOf(memberPublishedPost('2026-12-01 00:00:00', ['title' => 'Sunday at the lake']));
+    $ids = fn ($page): array => collect($page->viewData('rows'))->pluck('id')->all();
+
+    $page = Livewire::test(ListStudioPlans::class);
+
+    expect(listedRow($page, $publication)['kind'])->toBe('New post')
+        ->and(listedRow($page, $boost)['kind'])->toBe('Comments for a post');
+    $page->assertSeeHtml('data-kind="publication"')->assertSeeHtml('data-kind="boost"');
+
+    $page->set('kind', 'boost')->assertSee('Kind: Comments for a post');
+    expect($ids($page))->toBe([$boost->id]);
+
+    $page->set('kind', 'publication');
+    expect($ids($page))->toBe([$publication->id]);
+
+    $page->call('clearFilters')->assertSet('kind', '');
+    expect($ids($page))->toHaveCount(2);
+
+    $this->get(StudioPlanResource::getUrl('index').'?kind=boost')->assertOk()->assertSee('Sunday at the lake')->assertDontSee('A quiet harbour');
+});
+
+it('starts again from the first page when the kind changes', function () {
+    StudioPlan::factory()->count(27)->create();
+
+    Livewire::test(ListStudioPlans::class)
+        ->call('goToPage', 2)
+        ->set('kind', 'publication')
+        ->assertSet('pageNumber', 1);
+});
+
 it('drops what a link puts in the address that the list does not offer', function (array $query) {
     StudioPlan::factory()->create(['title' => 'Listed']);
 
     Livewire::withQueryParams($query)->test(ListStudioPlans::class)
         ->assertSet('state', '')
+        ->assertSet('kind', '')
         ->assertSet('image', '')
         ->assertSet('pageNumber', 1)
         ->assertSee('Listed');
 })->with([
     'a made-up state' => [['state' => 'published']],
     'a made-up photo filter' => [['image' => 'maybe']],
+    'a made-up kind' => [['kind' => 'campaign']],
     'a page that is no number' => [['page' => 'abc']],
-    'a list instead of a value' => [['state' => ['draft'], 'image' => ['with']]],
+    'a list instead of a value' => [['state' => ['draft'], 'kind' => ['boost'], 'image' => ['with']]],
 ]);
 
 it('keeps a search to a hundred characters', function () {

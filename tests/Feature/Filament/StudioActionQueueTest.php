@@ -145,6 +145,28 @@ it('narrows by state, kind and publication from the address, dropping what it do
         ->assertSee('2 actions');
 });
 
+it('narrows by the kind of plan from the address, beside the action\'s kind, dropping what it does not offer', function () {
+    StudioAction::factory()->create();
+    StudioAction::factory()->for(StudioPlan::factory()->boosting(Post::factory()->published()->create())->status(StudioPlanStatus::Approved), 'plan')
+        ->create(['type' => StudioActionType::CreateComment, 'actor_user_id' => User::factory()->persona()->create()->id]);
+
+    Livewire::withQueryParams(['plan_kind' => 'boost'])->test(StudioActionQueue::class)
+        ->assertSet('planKind', 'boost')
+        ->assertSee('1 action match')
+        ->assertSee('Plan kind: Comments for a post')
+        ->assertSee('Write a comment on the post');
+
+    $page = Livewire::withQueryParams(['plan_kind' => 'publication', 'type' => 'create_post'])->test(StudioActionQueue::class)
+        ->assertSee('1 action match')
+        ->assertSee('Publish the post');
+
+    $page->call('clearFilters')->assertSet('planKind', '')->assertSee('2 actions');
+
+    Livewire::withQueryParams(['plan_kind' => 'campaign'])->test(StudioActionQueue::class)
+        ->assertSet('planKind', '')
+        ->assertSee('2 actions');
+});
+
 it('retries a failed action and resumes a held one, each said, and says why when it has moved on meanwhile', function () {
     $failed = StudioAction::factory()->create(['status' => StudioActionStatus::Failed, 'failure_code' => 'unexpected_failure', 'attempts' => 3]);
     $held = StudioAction::factory()->create(['status' => StudioActionStatus::Held, 'failure_code' => 'author_restricted', 'attempts' => 1]);

@@ -2178,8 +2178,9 @@ may run (`run_after`), when it finished (`finished_at`), its state by the
 queue's own names — Pending, Dispatched, Running, Done, Held, Failed,
 Cancelled — and why it stopped, with its details opened in place: its attempts
 and deferrals, the action it depends on, and the post or comment it wrote.
-Pending, Running, Held and Errors are counted in the header; State, Kind and
-Publication narrow it and a search finds a publication's title, an action's id
+Pending, Running, Held and Errors are counted in the header; State, Kind, Plan
+kind — the actions of a new post's plan, or of comments for a post
+(`?plan_kind=publication|boost`) — and Publication narrow it and a search finds a publication's title, an action's id
 or a Persona, on the server, 25 a page (`StudioActionsQuery`). It reads itself
 again every five seconds while the executor is on and anything waits or runs.
 
@@ -2658,7 +2659,9 @@ read-only (the `rgStudioPost` store's `writing`, which `StudioPlanImageAnalysisC
 lands — its options in their place — or fails — the options before back, usable; its
 Votes tab is the post's
 votes. Comments for a published post are listed by their post: its title, found by the search too, and its picture,
-which the With image and Without image filters read — loaded once for the page. The pages hold no rule of their own:
+which the With image and Without image filters read — loaded once for the page. Each row is chipped with its kind,
+New post or Comments for a post, and the Kind filter narrows the list to one of them (`?kind=publication|boost`),
+kept in the address as State and Image are. The pages hold no rule of their own:
 
 - A new publication exists once Create draft runs `CreateStudioPlanAction`, which an untouched editor may do too —
   or once its first photo arrives, which makes one Draft, empty but for its author, to keep the photo on. The page

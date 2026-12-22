@@ -2,8 +2,10 @@
 
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
+use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanStatus;
 use App\Enums\UserStatus;
+use App\Models\Post;
 use App\Models\StudioAction;
 use App\Models\StudioPlan;
 use App\Models\User;
@@ -12,14 +14,14 @@ use Illuminate\Support\Carbon;
 
 /**
  * The Action queue and a plan's Action plan: Content Studio's business queue
- * itself, narrowed by state, kind and publication, searched literally over
+ * itself, narrowed by state, kind, publication and the kind of plan, searched literally over
  * the publication's title, the action's id and its persona's username and
  * names — never a deleted account's — in an order that keeps every action in
  * its place across pages.
  */
-function studioActionsPage(string $search = '', ?StudioActionStatus $status = null, ?StudioActionType $type = null, ?int $planId = null, bool $oldestFirst = false, int $page = 1): array
+function studioActionsPage(string $search = '', ?StudioActionStatus $status = null, ?StudioActionType $type = null, ?int $planId = null, bool $oldestFirst = false, int $page = 1, ?StudioPlanKind $planKind = null): array
 {
-    return app(StudioActionsQuery::class)->paginate($search, $status, $type, $planId, $oldestFirst, $page)->pluck('id')->all();
+    return app(StudioActionsQuery::class)->paginate($search, $status, $type, $planId, $oldestFirst, $page, $planKind)->pluck('id')->all();
 }
 
 afterEach(function () {
@@ -53,6 +55,17 @@ it('narrows by state, by kind and by publication', function () {
         ->and(studioActionsPage(type: StudioActionType::CreatePost))->toEqualCanonicalizing([$post->id, $other->id])
         ->and(studioActionsPage(planId: $post->studio_plan_id))->toEqualCanonicalizing([$post->id, $comment->id])
         ->and(studioActionsPage(status: StudioActionStatus::Done, planId: $post->studio_plan_id))->toBe([]);
+});
+
+it('narrows by the kind of plan that wrote the action: a new post, or comments for a post', function () {
+    $post = StudioAction::factory()->create();
+    $comment = StudioAction::factory()->childOf($post)->create();
+    $boosted = StudioAction::factory()->for(StudioPlan::factory()->boosting(Post::factory()->published()->create())->status(StudioPlanStatus::Approved), 'plan')
+        ->create(['type' => StudioActionType::CreateComment, 'actor_user_id' => User::factory()->persona()->create()->id]);
+
+    expect(studioActionsPage(planKind: StudioPlanKind::Boost))->toBe([$boosted->id])
+        ->and(studioActionsPage(planKind: StudioPlanKind::Publication))->toEqualCanonicalizing([$post->id, $comment->id])
+        ->and(studioActionsPage(type: StudioActionType::CreateComment, planKind: StudioPlanKind::Publication))->toBe([$comment->id]);
 });
 
 it('searches the publication\'s title, the action\'s id and its persona, literally and in any case — never a deleted persona by its old name', function () {

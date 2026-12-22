@@ -6,6 +6,7 @@ use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Contracts\Persistence\StablePaginationBoundary;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
+use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanStatus;
 use App\Models\StudioAction;
 use App\Models\StudioPlan;
@@ -19,7 +20,8 @@ use Illuminate\Database\Eloquent\Collection;
  * queue and a plan's Publication step read it — never Laravel's `jobs` or
  * `failed_jobs`: a job only ever carries an action's id.
  *
- * The queue: narrowed by status, kind and publication, searched over the
+ * The queue: narrowed by status, kind, publication and the kind of plan
+ * that wrote it — a new post, or comments for a post — searched over the
  * publication's title, the action's id (`#123` or `123`) and its Persona's
  * username and names — never a deleted account's — the latest planned first
  * or the earliest. A plan's own: its actions by when they happen.
@@ -34,11 +36,11 @@ final class StudioActionsQuery implements RawSqlPersistenceBoundary, StablePagin
      *
      * @return LengthAwarePaginator<int, StudioAction>
      */
-    public function paginate(string $search, ?StudioActionStatus $status, ?StudioActionType $type, ?int $planId, bool $oldestFirst, int $page): LengthAwarePaginator
+    public function paginate(string $search, ?StudioActionStatus $status, ?StudioActionType $type, ?int $planId, bool $oldestFirst, int $page, ?StudioPlanKind $planKind = null): LengthAwarePaginator
     {
         $direction = $oldestFirst ? 'asc' : 'desc';
 
-        return $this->narrowed($search, $status, $type, $planId)
+        return $this->narrowed($search, $status, $type, $planId, $planKind)
             // A boost is named by its post: read once for the page, a post deleted since among them.
             ->with(['plan.targetPost' => fn ($post) => $post->withTrashed()->select(['id', 'title']), 'actor.avatarAsset.variants'])
             // Actions planned for the same moment keep their place across pages.
@@ -126,7 +128,7 @@ final class StudioActionsQuery implements RawSqlPersistenceBoundary, StablePagin
     }
 
     /** @return Builder<StudioAction> */
-    private function narrowed(string $search, ?StudioActionStatus $status, ?StudioActionType $type, ?int $planId): Builder
+    private function narrowed(string $search, ?StudioActionStatus $status, ?StudioActionType $type, ?int $planId, ?StudioPlanKind $planKind): Builder
     {
         $query = StudioAction::query();
         $search = trim($search);
@@ -141,6 +143,10 @@ final class StudioActionsQuery implements RawSqlPersistenceBoundary, StablePagin
 
         if ($planId !== null) {
             $query->where('studio_plan_actions.studio_plan_id', $planId);
+        }
+
+        if ($planKind !== null) {
+            $query->whereHas('plan', fn (Builder $plan) => $plan->where('studio_plans.kind', $planKind));
         }
 
         if ($search !== '') {
