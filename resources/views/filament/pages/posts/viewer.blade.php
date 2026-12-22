@@ -16,7 +16,7 @@
         aria-modal="true"
         aria-labelledby="rg-admin-posts-viewer-title"
         tabindex="-1"
-        x-trap.inert.noscroll="! closing"
+        x-trap.inert="! closing"
     >
         <div class="rg-admin-viewer__image">
             @if ($viewer['video'])

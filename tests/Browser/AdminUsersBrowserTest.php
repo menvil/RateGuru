@@ -122,6 +122,27 @@ it('saves a change of role from the drawer once it is confirmed over it', functi
     expect($this->member->fresh()->role->value)->toBe('moderator');
 });
 
+it('keeps the list still under the drawer and the role confirmation over it, and scrolls again once the save has closed both', function () {
+    // Enough people for the list to be taller than the window.
+    User::factory()->count(30)->create();
+    $page = visitAdminEditor("/admin/users?user={$this->member->id}");
+
+    waitForScript($page, "!! document.getElementById('rg-admin-user-editor')", true, 10.0);
+    $page->script("[...document.querySelectorAll('.rg-admin-user__role [role=\"radio\"]')].find((radio) => radio.textContent.trim() === 'Moderator').click()");
+    waitForScript($page, "! document.querySelector('#rg-admin-user-editor .rg-admin-drawer__footer .rg-admin-button--primary').disabled");
+    $page->click('#rg-admin-user-editor .rg-admin-drawer__footer .rg-admin-button--primary');
+    waitForScript($page, "document.querySelector('.rg-admin-dialog__title')?.textContent.trim()", 'Change role to Moderator?');
+
+    expect($page->script(adminPageScrollLocked()))->toBeTrue();
+
+    // Closed by the answers to the confirmation: the editor's, then the list's.
+    confirmAdminDialog($page);
+    waitForScript($page, "document.getElementById('rg-admin-user-editor') === null");
+
+    assertAdminPageScrolls($page);
+    expect($this->member->fresh()->role->value)->toBe('moderator');
+});
+
 it('limits someone from their drawer, the drawer and the row both showing it, and Undo restores access', function () {
     $page = visitAdminEditor("/admin/users?user={$this->member->id}");
 

@@ -523,8 +523,12 @@ In production the confirmation dialog, the drawer and the toast stack are Blade 
   in the Livewire runtime) moves focus inside, keeps it there and returns it to the trigger on close; the rest of
   the page is hidden from assistive technology and does not scroll. When the trigger has left the page by then —
   its row filtered away by the change it confirmed — focus goes to the page's heading. Both sit on
-  `x-admin.ui.overlay`, the layer that holds this shared behaviour; besides them only the Posts image viewer
-  is drawn on it. The dialog has the `default` (light),
+  `x-admin.ui.overlay`, the layer that holds this shared behaviour; besides them the Posts image viewer and the
+  discussion editor's comment dialog are drawn on it. The layer keeps the page still itself, with the one counted
+  scroll lock every overlay shares (`x-admin-scroll-lock`), never with the trap's `noscroll`: it holds from the
+  moment the overlay is drawn until it hides or leaves the page, whichever way it leaves, and the page scrolls
+  again once the last overlay over it has gone — a confirmation and the drawer under it removed together by one
+  answer included. The dialog has the `default` (light),
   `warning` and `danger` tones — danger for a deletion that cannot be taken back, its confirm the danger button; a
   blocked dialog is one with no confirm action. In its `details`, `.rg-admin-dialog-subject` shows the record it
   acts on (an icon, its name, one line about it) and `.rg-admin-dialog-facts` what an alternative does, under a

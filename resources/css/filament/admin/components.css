@@ -4098,6 +4098,16 @@
         pointer-events: auto;
     }
 
+    /*
+     * The page behind an open dialog, drawer or viewer: still while any of
+     * them holds the scroll lock (x-admin-scroll-lock, on x-admin.ui.overlay),
+     * the scrollbar's room kept as padding so nothing shifts sideways.
+     */
+    html[data-rg-admin-scroll-locked] {
+        overflow: hidden;
+        padding-right: var(--rg-admin-scrollbar-width, 0px);
+    }
+
     /* OVL-01 · Confirmation dialog: 520 wide, 11vh from the top, over the dialog scrim */
     .rg-admin-dialog-layer {
         position: fixed;
