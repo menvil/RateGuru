@@ -1,0 +1,25 @@
+{
+    "name": "rateguru/live-updates",
+    "description": "The host's one live-updates service: Laravel Reverb, apart from the site's releases.",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": "^8.5.13",
+        "laravel/framework": "^13.7",
+        "laravel/reverb": "^1.15"
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "platform": {
+            "php": "8.5.13"
+        },
+        "sort-packages": true
+    },
+    "extra": {
+        "laravel": {
+            "dont-discover": []
+        }
+    },
+    "minimum-stability": "stable",
+    "prefer-stable": true
+}

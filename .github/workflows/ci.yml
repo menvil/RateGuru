@@ -1191,6 +1191,44 @@ jobs:
           mkdir -m 0755 "${work}"
           sudo unshare --net --mount bash tests/Support/real-nginx/scenario.sh "${GITHUB_WORKSPACE}" "${work}"
 
+  # The host's live-updates service as Prepare Host leaves it: built by the
+  # script the prepare action runs, installed by install-live-updates under the
+  # runner's own systemd, and spoken to by two sites and their pages. It is the
+  # one check of the service's own composer.lock, Dependabot's updates of it
+  # included.
+  live-updates-real-reverb:
+    name: Live updates on a real Reverb
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    # It reads the checkout and runs a script as root: no write permission, and
+    # no token left behind in the checkout for that script to find.
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.5'
+          extensions: mbstring
+          coverage: none
+
+      - name: Audit its Composer dependencies
+        working-directory: infrastructure/live-updates
+        run: |
+          composer validate --strict
+          composer audit --locked
+
+      - name: Build it as Prepare Host does
+        run: .github/actions/prepare-rateguru-host/build-live-updates --output infrastructure/build/live-updates
+
+      - name: Install it and talk to it
+        run: sudo --preserve-env=GITHUB_ACTIONS bash tests/Support/real-live-updates/scenario.sh "${GITHUB_WORKSPACE}"
+
   ci-summary:
     name: Summary
     if: always()
@@ -1208,6 +1246,7 @@ jobs:
       - verify-shard-partition
       - mail-real-postfix
       - public-http-real-nginx
+      - live-updates-real-reverb
     permissions:
       contents: read
       issues: write
@@ -1260,6 +1299,7 @@ jobs:
           DEPENDENCY_AUDIT_RESULT: ${{ needs['dependency-audit'].result }}
           MAIL_REAL_POSTFIX_RESULT: ${{ needs['mail-real-postfix'].result }}
           PUBLIC_HTTP_REAL_NGINX_RESULT: ${{ needs['public-http-real-nginx'].result }}
+          LIVE_UPDATES_REAL_REVERB_RESULT: ${{ needs['live-updates-real-reverb'].result }}
           COMPOSER_PACKAGES: ${{ needs['dependency-audit'].outputs.composer-packages }}
           COMPOSER_ADVISORIES: ${{ needs['dependency-audit'].outputs.composer-advisories }}
           NPM_PACKAGES: ${{ needs['dependency-audit'].outputs.npm-packages }}
@@ -1327,6 +1367,7 @@ jobs:
               `| MariaDB compatibility | ${details(process.env.MARIADB_RESULT, `Unit + Feature passed · ${value('MARIADB_MIGRATIONS')} migrations · seed passed · rollback ${value('MARIADB_ROLLBACK')}`)} |`,
               `| Mail on a real Postfix | ${details(process.env.MAIL_REAL_POSTFIX_RESULT, 'inbound and outbound together · network and mount namespaces of its own')} |`,
               `| Public HTTP on a real Nginx | ${details(process.env.PUBLIC_HTTP_REAL_NGINX_RESULT, 'HTTP and HTTPS: ACME, 503, tls-ready, renewal · the MX host route kept · network and mount namespaces of its own')} |`,
+              `| Live updates on a real Reverb | ${details(process.env.LIVE_UPDATES_REAL_REVERB_RESULT, 'built, installed under systemd · two sites kept apart')} |`,
               `| Dependencies | ${details(process.env.DEPENDENCY_AUDIT_RESULT, `Composer: ${value('COMPOSER_PACKAGES')} packages · ${value('COMPOSER_ADVISORIES')} advisories; npm: ${value('NPM_PACKAGES')} packages · ${value('NPM_VULNERABILITIES')} vulnerabilities (${value('NPM_HIGH')} high / ${value('NPM_CRITICAL')} critical)`)} |`,
               '',
               `[Open workflow run](${runUrl})`,
@@ -1389,6 +1430,7 @@ jobs:
           SHARD_PARTITION_RESULT: ${{ needs['verify-shard-partition'].result }}
           MAIL_REAL_POSTFIX_RESULT: ${{ needs['mail-real-postfix'].result }}
           PUBLIC_HTTP_REAL_NGINX_RESULT: ${{ needs['public-http-real-nginx'].result }}
+          LIVE_UPDATES_REAL_REVERB_RESULT: ${{ needs['live-updates-real-reverb'].result }}
         run: |
           for result in \
             "$SHARD_PARTITION_RESULT" \
@@ -1402,7 +1444,8 @@ jobs:
             "$SQLITE_RESULT" \
             "$DEPENDENCY_AUDIT_RESULT" \
             "$MAIL_REAL_POSTFIX_RESULT" \
-            "$PUBLIC_HTTP_REAL_NGINX_RESULT"
+            "$PUBLIC_HTTP_REAL_NGINX_RESULT" \
+            "$LIVE_UPDATES_REAL_REVERB_RESULT"
           do
             if [ "$result" != 'success' ]; then
               echo "At least one CI job did not succeed."

@@ -1,0 +1,64 @@
+[Unit]
+Description=RateGuru live updates (Laravel Reverb, one for every site of the host)
+Documentation=file:/home/www/rateguru/runbooks/live-updates.md
+Wants=network-online.target
+After=network-online.target
+# Tried again for as long as it takes: pages fall back to asking the site.
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+# An account made for the run and gone after it: the service owns no file.
+DynamicUser=yes
+User=rateguru-live-updates
+# The sites and their secrets, handed over by systemd: root alone reads the
+# file itself.
+LoadCredential=sites.json:/etc/rateguru-live-updates/sites.json
+# Laravel's caches, in memory. The code itself is never written to.
+RuntimeDirectory=rateguru-live-updates rateguru-live-updates/cache
+Environment=LIVE_UPDATES_STATE=/run/rateguru-live-updates
+Environment=LIVE_UPDATES_SITES=/run/credentials/rateguru-live-updates.service/sites.json
+WorkingDirectory=/opt/rateguru-live-updates/current
+# PCRE's compiler asks for memory that is writable and executable, which
+# MemoryDenyWriteExecute refuses.
+ExecStart=/usr/bin/php8.5 -d pcre.jit=0 artisan reverb:start
+Restart=always
+RestartSec=1
+# Every connection is an open file. The sites' limits together stay below a
+# thousand, which is all one process can watch.
+LimitNOFILE=2048
+MemoryMax=256M
+
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=rateguru-live-updates
+
+# --- Hardening -------------------------------------------------------------
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectProc=invisible
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+RestrictNamespaces=true
+LockPersonality=true
+MemoryDenyWriteExecute=true
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+# It talks to this host alone: nginx brings the browsers, the sites publish.
+IPAddressDeny=any
+IPAddressAllow=localhost
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

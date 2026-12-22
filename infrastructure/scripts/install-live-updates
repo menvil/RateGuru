@@ -1,0 +1,557 @@
+#!/usr/bin/env bash
+#
+# install-live-updates — the host's one live-updates service: Laravel Reverb,
+# which a page keeps a connection to and hears from at once.
+#
+#   install-live-updates --check      read-only: what --apply would change
+#   install-live-updates --apply      converge it (root)
+#   install-live-updates --verify     read-only: is it as --apply leaves it
+#   install-live-updates --build-id   the build this checkout's code makes
+#
+# One service for the whole host, as PostgreSQL and Redis are, with every site
+# an application of its own inside it: its own keys and its own share of the
+# connections (infrastructure/config/live-updates.json). A site's keys are
+# derived from its APP_KEY, so the site works out the same pair by itself and
+# nothing is added to its environment file.
+#
+# It is no part of a site's release: a deployment neither replaces nor
+# restarts it. Its code is infrastructure/live-updates, its version the
+# composer.lock there. A host carries no Composer, so the shared prepare action
+# installs the packages on the runner
+# (.github/actions/prepare-rateguru-host/build-live-updates) and packs the
+# result into the bundle this runs from:
+#
+#   infrastructure/build/live-updates/live-updates.tar.gz
+#   infrastructure/build/live-updates/manifest.json   {"build", "sha256"}
+#
+# What it is on this host:
+#
+#   /opt/rateguru-live-updates/builds/<build>   the code, root's, readable to
+#                                               all: it holds no secret. This
+#                                               build and the one before it
+#   /opt/rateguru-live-updates/current          the link to the build in use
+#   /etc/rateguru-live-updates/sites.json       the port and the sites, their
+#                                               secrets included: root 0600
+#   /etc/systemd/system/rateguru-live-updates.service
+#
+# The service is restarted only when one of these changed, or when it does not
+# answer. A restart drops every connection; the pages come back by themselves.
+# What is new is then asked, with each site's own keys. If it does not answer,
+# what was there before goes back and is started again.
+#
+# NO BUILD IS NOT A FAILURE. A checkout without one — a runner that could not
+# reach the package registry, a verification, which builds nothing — keeps
+# whatever build the host has, or none at all, and says so in a WARN: the pages
+# ask the site instead of waiting to be told.
+#
+# Host-wide. prepare-host runs it last, once the target's environment file is
+# in place, and holds the host's infrastructure lock around it. A site that has
+# no environment file yet is left out until it does.
+#
+# Each mode but --build-id ends with one line, LIVE-UPDATES followed by on or
+# off, and why. See infrastructure/runbooks/live-updates.md.
+#
+# Test overrides: the RATEGURU_LIVEUPDATES_* variables below are honoured only
+# alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
+
+set -Eeuo pipefail
+umask 022
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
+REPO_ROOT="$(cd -- "${SCRIPT_DIR}/../.." >/dev/null 2>&1 && pwd -P)"
+
+# --- Test override gate -------------------------------------------------------
+
+gated_default() {
+    local var_name="$1" default_value="$2"
+
+    if [[ "${RATEGURU_ALLOW_TEST_OVERRIDES:-false}" == true ]] && [[ -n "${!var_name:-}" ]]; then
+        printf '%s\n' "${!var_name}"
+    else
+        printf '%s\n' "${default_value}"
+    fi
+}
+
+EFFECTIVE_UID="$(gated_default RATEGURU_LIVEUPDATES_EUID "${EUID}")"
+FS_ROOT="$(gated_default RATEGURU_LIVEUPDATES_FS_ROOT '')"
+SOURCE_DIR="$(gated_default RATEGURU_LIVEUPDATES_SOURCE_DIR "${REPO_ROOT}/infrastructure/live-updates")"
+SOURCE_CONFIG="$(gated_default RATEGURU_LIVEUPDATES_SOURCE_CONFIG "${REPO_ROOT}/infrastructure/config/live-updates.json")"
+SOURCE_REGISTRY="$(gated_default RATEGURU_LIVEUPDATES_SOURCE_REGISTRY "${REPO_ROOT}/infrastructure/config/deployment-targets.json")"
+SOURCE_UNIT="${REPO_ROOT}/infrastructure/config/systemd/rateguru-live-updates.service"
+BUNDLE_DIR="$(gated_default RATEGURU_LIVEUPDATES_BUNDLE_DIR "${REPO_ROOT}/infrastructure/build/live-updates")"
+TARGETS_BIN="$(gated_default RATEGURU_LIVEUPDATES_TARGETS_BIN "${SCRIPT_DIR}/targets")"
+
+PHP_BIN="$(gated_default RATEGURU_LIVEUPDATES_PHP_BIN /usr/bin/php8.5)"
+SYSTEMCTL_BIN="$(gated_default RATEGURU_LIVEUPDATES_SYSTEMCTL_BIN systemctl)"
+JOURNALCTL_BIN="$(gated_default RATEGURU_LIVEUPDATES_JOURNALCTL_BIN journalctl)"
+
+# How long the service is given to answer after a start.
+ANSWER_WAIT_SECONDS="$(gated_default RATEGURU_LIVEUPDATES_ANSWER_WAIT 20)"
+
+UNIT_NAME="rateguru-live-updates.service"
+UNIT_FILE="/etc/systemd/system/${UNIT_NAME}"
+SITES_DIR="/etc/rateguru-live-updates"
+SITES_FILE="${SITES_DIR}/sites.json"
+CODE_ROOT="/opt/rateguru-live-updates"
+BUILDS_DIR="${CODE_ROOT}/builds"
+CURRENT_LINK="${CODE_ROOT}/current"
+
+# PHP's stream_select() watches descriptors below 1024, and going past them
+# stops the process for every site. The rest is for what the sites publish and
+# the process opens for itself.
+MAX_CONNECTIONS=900
+
+# --- Output ---------------------------------------------------------------------
+
+MODE=""
+FAILED=false
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+action() {
+    printf '[apply] %s\n' "$*"
+}
+
+item() {
+    printf '  %-8s %-28s %s\n' "$1" "$2" "$3"
+    [[ "$1" == PASS || "$1" == WARN ]] || FAILED=true
+}
+
+state_line() {
+    printf 'LIVE-UPDATES %s\n' "$*"
+}
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  install-live-updates --check
+  install-live-updates --apply
+  install-live-updates --verify
+  install-live-updates --build-id
+
+The host's one live-updates service (Laravel Reverb), shared by its sites: the
+code in infrastructure/live-updates, the port and each site's share of the
+connections in infrastructure/config/live-updates.json. --build-id prints the
+build this checkout's code makes and needs neither root nor a host.
+USAGE
+}
+
+physical() {
+    printf '%s%s\n' "${FS_ROOT}" "$1"
+}
+
+require_root() {
+    [[ "${EFFECTIVE_UID}" == 0 ]] || fail "--${MODE} must run as root"
+}
+
+require_tools() {
+    local tool
+    for tool in jq cmp stat tar sha256sum readlink install "${PHP_BIN}" "${SYSTEMCTL_BIN}"; do
+        command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool}"
+    done
+}
+
+WORK_DIR=""
+
+cleanup() {
+    [[ -z "${WORK_DIR}" ]] || rm -rf -- "${WORK_DIR}"
+}
+
+# --- The build ------------------------------------------------------------------
+
+# build_id — the build this checkout's code makes: a digest of every file that
+# goes into it, so the same code is the same build wherever it is made. The
+# installed packages are not read: composer.lock names each by its own digest.
+build_id() {
+    (
+        cd -- "${SOURCE_DIR}"
+        find . -path ./vendor -prune -o -type f ! -name .gitignore -print0 \
+            | LC_ALL=C sort -z \
+            | xargs -0 sha256sum
+    ) | sha256sum | cut -c1-12
+}
+
+SOURCE_BUILD=""
+INSTALLED_BUILD=""     # empty when the host has none
+BUNDLED=false          # the bundle carries this checkout's build, whole
+BUNDLE_PROBLEM=""      # why it does not
+
+load_builds() {
+    local link target manifest archive
+
+    SOURCE_BUILD="$(build_id)"
+
+    link="$(physical "${CURRENT_LINK}")"
+    if [[ -L "${link}" ]]; then
+        target="$(readlink "${link}")"
+        if [[ "${target}" =~ ^builds/[0-9a-f]{12}$ && -f "$(physical "${CODE_ROOT}")/${target}/artisan" ]]; then
+            INSTALLED_BUILD="${target#builds/}"
+        fi
+    elif [[ -e "${link}" ]]; then
+        fail "${CURRENT_LINK} is not a link — nothing here made it, so nothing here replaces it"
+    fi
+
+    manifest="${BUNDLE_DIR}/manifest.json"
+    archive="${BUNDLE_DIR}/live-updates.tar.gz"
+    if [[ ! -f "${manifest}" || ! -f "${archive}" ]]; then
+        BUNDLE_PROBLEM="this checkout carries no build of it"
+    elif [[ "$(jq -r '.build // empty' "${manifest}" 2>/dev/null)" != "${SOURCE_BUILD}" ]]; then
+        BUNDLE_PROBLEM="the build this checkout carries is not of its own code"
+    elif [[ "$(jq -r '.sha256 // empty' "${manifest}" 2>/dev/null)" != "$(sha256sum "${archive}" | cut -d' ' -f1)" ]]; then
+        BUNDLE_PROBLEM="the build this checkout carries does not match its manifest"
+    else
+        BUNDLED=true
+    fi
+}
+
+# build_in_use — the build the service runs once --apply is done: this
+# checkout's when it is there to install, or else whatever the host has.
+build_in_use() {
+    if [[ "${BUNDLED}" == true ]]; then
+        printf '%s\n' "${SOURCE_BUILD}"
+    else
+        printf '%s\n' "${INSTALLED_BUILD}"
+    fi
+}
+
+# --- The sites ------------------------------------------------------------------
+
+# env_value KEY FILE — one key of a target's environment file, which is read
+# and never executed: the last assignment, one layer of quotes taken off.
+env_value() {
+    local line value
+
+    line="$(grep -E "^[[:space:]]*$1=" "$2" | tail -n 1)" || return 1
+    value="${line#*=}"
+    value="${value%$'\r'}"
+
+    if [[ "${value}" == \"*\" || "${value}" == \'*\' ]] && (( ${#value} >= 2 )); then
+        value="${value:1:${#value}-2}"
+    fi
+
+    [[ -n "${value}" ]] || return 1
+    printf '%s\n' "${value}"
+}
+
+PORT=""
+SITES=()               # the targets the service answers
+SITES_LEFT_OUT=()      # those it cannot yet, each with why
+
+# load_sites — sites.json as this host's targets make it, in the work
+# directory. The APP_KEYs go to PHP over a pipe, never as an argument.
+load_sites() {
+    local target_id connections target root env_file app_key hostnames
+    local lines=""
+
+    jq -e --argjson most "${MAX_CONNECTIONS}" '.schema_version == 1
+            and (.port | type == "number" and . == floor and . >= 1024 and . <= 32767)
+            and (.connections | type == "object" and length > 0
+                and all(.[]; type == "number" and . == floor and . >= 1)
+                and (add <= $most))' "${SOURCE_CONFIG}" >/dev/null 2>&1 \
+        || fail "${SOURCE_CONFIG} is not the live-updates configuration: a port from 1024 to 32767, and each site's connections, at most ${MAX_CONNECTIONS} together"
+
+    PORT="$(jq -r '.port' "${SOURCE_CONFIG}")"
+
+    while IFS=$'\t' read -r target_id connections; do
+        target="$("${TARGETS_BIN}" show --target "${target_id}" --file "${SOURCE_REGISTRY}")" \
+            || fail "${SOURCE_CONFIG} names ${target_id}, which is no target of ${SOURCE_REGISTRY}"
+
+        if [[ "$(jq -r '.lifecycle' <<<"${target}")" != active ]]; then
+            SITES_LEFT_OUT+=("${target_id}: not an active target")
+            continue
+        fi
+
+        root="$(jq -r '.application_root' <<<"${target}")"
+        hostnames="$(jq -r '.public_hostnames | join(" ")' <<<"${target}")"
+        env_file="$(physical "${root}/shared/.env")"
+
+        if [[ ! -f "${env_file}" ]] || ! app_key="$(env_value APP_KEY "${env_file}")"; then
+            SITES_LEFT_OUT+=("${target_id}: no APP_KEY in ${root}/shared/.env yet")
+            continue
+        fi
+
+        SITES+=("${target_id}")
+        lines+="${connections}"$'\t'"${hostnames}"$'\t'"${app_key}"$'\n'
+    done < <(jq -r '.connections | to_entries[] | [.key, .value] | @tsv' "${SOURCE_CONFIG}")
+
+    install -m 0600 /dev/null "${WORK_DIR}/sites.json"
+    printf '%s' "${lines}" | "${PHP_BIN}" "${SOURCE_DIR}/host/render-sites.php" "${PORT}" > "${WORK_DIR}/sites.json" \
+        || fail "the sites could not be rendered"
+}
+
+# --- What the host has ---------------------------------------------------------
+
+# installed_as SOURCE LOGICAL MODE — the file at LOGICAL is SOURCE, byte for
+# byte, a regular file of that mode.
+installed_as() {
+    local path
+    path="$(physical "$2")"
+    [[ -f "${path}" && ! -L "${path}" ]] \
+        && cmp -s -- "$1" "${path}" \
+        && [[ "$(stat -c '%a' "${path}")" == "$3" ]]
+}
+
+service_is_enabled() {
+    "${SYSTEMCTL_BIN}" is-enabled --quiet "${UNIT_NAME}" 2>/dev/null
+}
+
+service_is_active() {
+    "${SYSTEMCTL_BIN}" is-active --quiet "${UNIT_NAME}" 2>/dev/null
+}
+
+OPEN_CONNECTIONS=""
+NO_ANSWER=""
+
+# service_answers — each site's own keys are taken by the running process,
+# which also says how many connections the site has open.
+service_answers() {
+    if OPEN_CONNECTIONS="$("${PHP_BIN}" "${SOURCE_DIR}/host/ask-sites.php" "${WORK_DIR}/sites.json" 2>"${WORK_DIR}/no-answer")"; then
+        NO_ANSWER=""
+        return 0
+    fi
+
+    NO_ANSWER="$(head -n 1 "${WORK_DIR}/no-answer")"
+    return 1
+}
+
+wait_for_answer() {
+    local deadline=$(( SECONDS + ANSWER_WAIT_SECONDS ))
+
+    until service_is_active && service_answers; do
+        (( SECONDS < deadline )) || return 1
+        sleep 0.5
+    done
+}
+
+# --- Reports ---------------------------------------------------------------------
+
+# report DRIFT_STATUS — what the host has against what --apply leaves:
+# DRIFT_STATUS is FAIL for a verdict and DRIFT for a plan.
+report() {
+    local drift="$1" left_out number site
+    local -a open
+
+    for left_out in ${SITES_LEFT_OUT[@]+"${SITES_LEFT_OUT[@]}"}; do
+        item WARN site "left out — ${left_out}"
+    done
+
+    if (( ${#SITES[@]} == 0 )); then
+        item WARN service "no site to answer yet"
+        state_line "off — no site to answer yet"
+        return 0
+    fi
+
+    if [[ -z "$(build_in_use)" ]]; then
+        item WARN build "none on this host, and ${BUNDLE_PROBLEM} — Prepare Host brings one"
+        state_line "off — not installed: ${BUNDLE_PROBLEM}"
+        return 0
+    fi
+
+    if [[ "${INSTALLED_BUILD}" == "${SOURCE_BUILD}" ]]; then
+        item PASS build "${INSTALLED_BUILD}, this checkout's"
+    elif [[ "${BUNDLED}" == true ]]; then
+        item "${drift}" build "${INSTALLED_BUILD:-none}, not this checkout's ${SOURCE_BUILD} — --apply installs it"
+    else
+        item WARN build "${INSTALLED_BUILD}, not this checkout's ${SOURCE_BUILD}: ${BUNDLE_PROBLEM}, so it stays — Prepare Host brings one"
+    fi
+
+    if installed_as "${WORK_DIR}/sites.json" "${SITES_FILE}" 600; then
+        item PASS sites "${SITES_FILE}: ${SITES[*]}"
+    else
+        item "${drift}" sites "${SITES_FILE} is not what the targets' environment files and ${SOURCE_CONFIG##*/} make, or its mode is not 0600"
+    fi
+
+    if installed_as "${SOURCE_UNIT}" "${UNIT_FILE}" 644; then
+        item PASS unit "${UNIT_FILE}"
+    else
+        item "${drift}" unit "${UNIT_FILE} is missing or not the committed one"
+    fi
+
+    if service_is_enabled; then
+        item PASS boot "starts with the host"
+    else
+        item "${drift}" boot "does not start with the host"
+    fi
+
+    if ! service_is_active; then
+        item "${drift}" service "not running"
+    elif service_answers; then
+        read -r -a open <<<"${OPEN_CONNECTIONS}"
+        number=0
+        for site in "${SITES[@]}"; do
+            item PASS "service:${site}" "answers on 127.0.0.1:${PORT} with the site's own keys — ${open[number]} of $(jq -r --arg site "${site}" '.connections[$site]' "${SOURCE_CONFIG}") connections open"
+            number=$((number + 1))
+        done
+    else
+        item "${drift}" service "runs, but does not answer a site on 127.0.0.1:${PORT}: ${NO_ANSWER}"
+    fi
+
+    if [[ "${FAILED}" == true ]]; then
+        state_line "off — not as --apply leaves it"
+    else
+        state_line "on — build ${INSTALLED_BUILD}, sites ${SITES[*]}, 127.0.0.1:${PORT}"
+    fi
+}
+
+# --- Apply ------------------------------------------------------------------------
+
+CHANGED=false
+
+# install_build — unpacked beside the others and moved into place whole.
+install_build() {
+    local builds new
+
+    [[ "${BUNDLED}" == true && "${INSTALLED_BUILD}" != "${SOURCE_BUILD}" ]] || return 0
+
+    builds="$(physical "${BUILDS_DIR}")"
+    install -d -m 0755 "$(physical "${CODE_ROOT}")" "${builds}"
+    new="$(mktemp -d "${builds}/.new-XXXXXX")"
+
+    action "installing build ${SOURCE_BUILD} into ${BUILDS_DIR}/${SOURCE_BUILD}"
+    if ! tar --extract --gzip --no-same-owner --file "${BUNDLE_DIR}/live-updates.tar.gz" --directory "${new}" \
+        || [[ ! -f "${new}/artisan" || ! -f "${new}/vendor/autoload.php" ]]; then
+        rm -rf -- "${new}"
+        fail "the bundled build cannot be unpacked — nothing was changed"
+    fi
+
+    chmod 0755 "${new}"
+    rm -rf -- "${builds:?}/${SOURCE_BUILD}"
+    mv -- "${new}" "${builds}/${SOURCE_BUILD}"
+    use_build "${SOURCE_BUILD}"
+    CHANGED=true
+}
+
+# use_build BUILD — the link turned to it. The running process has read its
+# code already, and takes the new one when it is restarted.
+use_build() {
+    ln -sfn "builds/$1" "$(physical "${CURRENT_LINK}")"
+}
+
+# keep LOGICAL — the file as it is now, for a return to it.
+keep() {
+    local path
+    path="$(physical "$1")"
+    [[ ! -e "${path}" ]] || cp -p -- "${path}" "${WORK_DIR}/before-${1##*/}"
+}
+
+# replace SOURCE LOGICAL MODE — written beside the file, then moved over it.
+replace() {
+    local path
+    path="$(physical "$2")"
+
+    ! installed_as "$1" "$2" "$3" || return 0
+
+    action "writing $2"
+    install -m "$3" "$1" "${path}.new"
+    mv -f -- "${path}.new" "${path}"
+    CHANGED=true
+}
+
+# put_back — what was there before this run, started again if it was running.
+put_back() {
+    local logical path
+
+    printf 'The service does not answer (%s): what was here before goes back.\n' "${NO_ANSWER:-not running}" >&2
+    "${JOURNALCTL_BIN}" --unit "${UNIT_NAME}" --no-pager --lines=25 --output=cat 2>/dev/null | cut -c1-400 >&2 || true
+
+    if [[ -n "${INSTALLED_BUILD}" ]]; then
+        use_build "${INSTALLED_BUILD}"
+    else
+        rm -f -- "$(physical "${CURRENT_LINK}")"
+    fi
+
+    for logical in "${SITES_FILE}" "${UNIT_FILE}"; do
+        path="$(physical "${logical}")"
+        if [[ -e "${WORK_DIR}/before-${logical##*/}" ]]; then
+            cp -p -- "${WORK_DIR}/before-${logical##*/}" "${path}"
+        else
+            [[ "${logical}" != "${UNIT_FILE}" ]] || "${SYSTEMCTL_BIN}" disable --now "${UNIT_NAME}" >/dev/null 2>&1 || true
+            rm -f -- "${path}"
+        fi
+    done
+
+    "${SYSTEMCTL_BIN}" daemon-reload || true
+    [[ "${WAS_ACTIVE}" != true ]] || "${SYSTEMCTL_BIN}" restart "${UNIT_NAME}" || true
+}
+
+# prune_builds — this build and the one it replaced stay.
+prune_builds() {
+    local path name
+    for path in "$(physical "${BUILDS_DIR}")"/* "$(physical "${BUILDS_DIR}")"/.new-*; do
+        name="${path##*/}"
+        [[ -d "${path}" && "${name}" != "${SOURCE_BUILD}" && "${name}" != "${INSTALLED_BUILD}" ]] || continue
+        rm -rf -- "${path}"
+    done
+}
+
+WAS_ACTIVE=false
+
+run_apply() {
+    if [[ -z "$(build_in_use)" ]] || (( ${#SITES[@]} == 0 )); then
+        report WARN
+        return 0
+    fi
+
+    ! service_is_active || WAS_ACTIVE=true
+
+    install -d -m 0700 "$(physical "${SITES_DIR}")"
+    keep "${SITES_FILE}"
+    keep "${UNIT_FILE}"
+
+    install_build
+    replace "${WORK_DIR}/sites.json" "${SITES_FILE}" 600
+    replace "${SOURCE_UNIT}" "${UNIT_FILE}" 644
+
+    if [[ "${CHANGED}" == true ]] || ! service_is_active || ! service_answers; then
+        action "restarting ${UNIT_NAME}"
+        if ! "${SYSTEMCTL_BIN}" daemon-reload \
+            || ! "${SYSTEMCTL_BIN}" restart "${UNIT_NAME}" \
+            || ! wait_for_answer; then
+            put_back
+            fail "${UNIT_NAME} did not come up as this checkout makes it — its last words are above"
+        fi
+    fi
+
+    service_is_enabled || { action "enabling ${UNIT_NAME}"; "${SYSTEMCTL_BIN}" enable --quiet "${UNIT_NAME}"; }
+
+    prune_builds
+    [[ "${BUNDLED}" != true ]] || INSTALLED_BUILD="${SOURCE_BUILD}"
+    report FAIL
+}
+
+# --- Entry point --------------------------------------------------------------------
+
+main() {
+    case "${1-}" in
+        --check|--apply|--verify) MODE="${1#--}" ;;
+        --build-id) build_id; exit 0 ;;
+        --help|-h) usage; exit 0 ;;
+        *) usage >&2; exit 1 ;;
+    esac
+    [[ $# -eq 1 ]] || { usage >&2; fail "unknown argument: $2"; }
+
+    require_root
+    require_tools
+
+    WORK_DIR="$(mktemp -d)"
+    trap cleanup EXIT
+
+    load_builds
+    load_sites
+
+    printf 'RateGuru live updates (%s)\n' "${MODE}"
+    case "${MODE}" in
+        check) report DRIFT ;;
+        verify) report FAIL ;;
+        apply) run_apply ;;
+    esac
+
+    [[ "${FAILED}" == false ]]
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi

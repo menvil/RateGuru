@@ -11,6 +11,7 @@
 #   5.x  bootstrap-host                             the whole bootstrap pipeline
 #   7.2  install-target-prerequisites --scope target  identity-scoped material
 #   7.2  install-target-database                    PostgreSQL role/database
+#        install-live-updates                       the host's live-updates service
 #   ->   final prepare-host verification
 #
 # WHY THAT ORDER, AND WHY IT IS NOT NEGOTIABLE. Each step exists at the only
@@ -58,8 +59,12 @@
 #     Installing them earlier would mean creating those directories with the
 #     wrong owner and making 5.3 disagree with the host.
 #
-#   * The database is last: it needs PostgreSQL (5.2) AND the credentials
+#   * The database follows: it needs PostgreSQL (5.2) AND the credentials
 #     inside shared/.env, which only exist after the step before it.
+#
+#   * The live-updates service is last. There is one for the host, but the keys
+#     it knows each site by are derived from that site's shared/.env, so on a
+#     clean host there is nothing to give it any earlier.
 #
 # ORCHESTRATION ONLY. Every child stays authoritative for its own contract: no
 # package list, user/group logic, filesystem ownership, service configuration,
@@ -145,6 +150,7 @@
 #     -> target-scope prerequisites         laravel-env from the backup, the
 #                                           two seed files
 #     -> target database
+#     -> live-updates service
 #     -> final verification
 #
 # The pipeline underneath is the ordinary one, slice for slice, with the same
@@ -244,6 +250,7 @@ RUNTIME_INSTALLER_BIN="$(gated_default RATEGURU_PREPAREHOST_RUNTIME_INSTALLER_BI
 PREREQUISITES_INSTALLER_BIN="$(gated_default RATEGURU_PREPAREHOST_PREREQUISITES_INSTALLER_BIN "${SCRIPT_DIR}/install-target-prerequisites")"
 BOOTSTRAP_HOST_BIN="$(gated_default RATEGURU_PREPAREHOST_BOOTSTRAP_HOST_BIN "${SCRIPT_DIR}/bootstrap-host")"
 DATABASE_INSTALLER_BIN="$(gated_default RATEGURU_PREPAREHOST_DATABASE_INSTALLER_BIN "${SCRIPT_DIR}/install-target-database")"
+LIVE_UPDATES_INSTALLER_BIN="$(gated_default RATEGURU_PREPAREHOST_LIVE_UPDATES_INSTALLER_BIN "${SCRIPT_DIR}/install-live-updates")"
 TARGETS_CLI_BIN="$(gated_default RATEGURU_PREPAREHOST_TARGETS_CLI_BIN "${SCRIPT_DIR}/targets")"
 
 # The recovery-time outbound hold: its one definition, in this bundle. A
@@ -353,9 +360,9 @@ what must be configured before Recover, how to verify the result):
                      pending, as a WARN, and carries on.
 
   --check   Read-only, dependency-aware preparation status per slice
-            (prerequisites -> host bootstrap -> database -> final), reporting
-            PASS / NEEDS_APPLY / BLOCKED. Exit 0 only when the target is
-            already fully prepared.
+            (prerequisites -> host bootstrap -> database -> live updates ->
+            final), reporting PASS / NEEDS_APPLY / BLOCKED. Exit 0 only when
+            the target is already fully prepared.
   --apply   Convergent preparation: per slice, skip when its authoritative
             verification already passes, otherwise run the child's own --apply
             and require its verification. Fails fast and never rolls back
@@ -376,7 +383,7 @@ USAGE
 
 # --- Slice table --------------------------------------------------------------
 
-SLICE_IDS=(runtime host-prerequisites bootstrap target-prerequisites database)
+SLICE_IDS=(runtime host-prerequisites bootstrap target-prerequisites database live-updates)
 
 # The runtime slice is the only host-global, target-agnostic one, and the only
 # one allowed to run before the target lifecycle gate — see
@@ -396,6 +403,7 @@ slice_label() {
         bootstrap)            printf 'host bootstrap (5.2 runtime -> 5.3 identities -> 5.4 services -> preflight)\n' ;;
         target-prerequisites) printf 'identity-scoped external material (.env, deploy key, rclone)\n' ;;
         database)             printf 'target PostgreSQL role and database\n' ;;
+        live-updates)         printf 'live-updates service (Laravel Reverb, one for the host)\n' ;;
         *)                    fail "internal: unknown slice: $1" ;;
     esac
 }
@@ -407,6 +415,7 @@ slice_bin() {
         bootstrap)            printf '%s\n' "${BOOTSTRAP_HOST_BIN}" ;;
         target-prerequisites) printf '%s\n' "${PREREQUISITES_INSTALLER_BIN}" ;;
         database)             printf '%s\n' "${DATABASE_INSTALLER_BIN}" ;;
+        live-updates)         printf '%s\n' "${LIVE_UPDATES_INSTALLER_BIN}" ;;
         *)                    fail "internal: unknown slice: $1" ;;
     esac
 }
@@ -446,13 +455,14 @@ slice_preapply_mode() {
 #
 # bootstrap-host is host-global and takes no --target: a host is bootstrapped
 # once and can then carry several targets. Passing one would be a lie about
-# what that pipeline does. The two target-aware children take --target, and
+# what that pipeline does. The live-updates service is one for the host too, and
+# reads which sites it answers from the registry. The two target-aware children take --target, and
 # only the prerequisite installer is ever handed the material directory.
 slice_args() {
     local slice_id="$1" mode="$2" scope=""
 
     case "${slice_id}" in
-        runtime)
+        runtime|live-updates)
             printf '%s\n' "--${mode}"
             ;;
         bootstrap)
@@ -1110,13 +1120,13 @@ run_readonly_walk() {
     fi
 
     FINAL_STATUS='PASS — target prepared'
-    printf '  PASS — %s is prepared: host bootstrap satisfied, external prerequisites present, database role/database ready and reachable with the target'"'"'s own credentials\n' "${TARGET_ID}"
+    printf '  PASS — %s is prepared: host bootstrap satisfied, external prerequisites present, database role/database ready and reachable with the target'"'"'s own credentials, live-updates service as this checkout can make it\n' "${TARGET_ID}"
 }
 
 run_check() {
     printf 'RateGuru prepare host (check mode, read-only)\n'
     printf 'Target: %s\n' "${TARGET_ID}"
-    printf 'Pipeline: external prerequisites -> host bootstrap -> target database -> final\n'
+    printf 'Pipeline: external prerequisites -> host bootstrap -> target database -> live updates -> final\n'
 
     gate_lifecycle_now_if_possible
     gate_data_operation_locks
@@ -1306,6 +1316,7 @@ run_recovery_slices() {
 
     converge_slice target-prerequisites
     converge_slice database
+    converge_slice live-updates
 }
 
 # stage_recovery_material — the seed directory the caller supplied becomes the

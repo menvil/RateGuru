@@ -1,3 +1,6 @@
+# Every live-updates connection of the site, counted together.
+limit_conn_zone $server_name zone=rateguru_staging_live:64k;
+
 # Internal endpoint used only by local deployment health checks.
 server {
     listen 80;
@@ -137,6 +140,30 @@ server {
         fastcgi_param SCRIPT_NAME /index.php;
         fastcgi_param DOCUMENT_ROOT $realpath_root;
         fastcgi_param HTTPS on;
+    }
+
+    # Live updates: a page's WebSocket to the host's one Reverb, and nothing
+    # else of it. What it publishes through answers on the host's own address
+    # alone. Each connection stays open for as long as its page does, so they
+    # are counted here too: past what one process can watch it stops for every
+    # site of the host. The few above the site's own share let Reverb refuse
+    # the ones over it in its own words, which the page understands.
+    location ^~ /live/app/ {
+        limit_conn rateguru_staging_live 60;
+
+        if ($http_upgrade !~* ^websocket$) {
+            return 426;
+        }
+
+        proxy_pass http://127.0.0.1:18090/app/;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+
+        # Reverb and the page call each other at least once a minute.
+        proxy_read_timeout 150s;
+        proxy_send_timeout 150s;
     }
 
     location ~ \.php$ {

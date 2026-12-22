@@ -248,7 +248,7 @@ it('builds the Nginx brotli modules into the bundle, and never lets a failed bui
     $buildIndex = array_search('Build the Nginx brotli modules', $names, true);
 
     expect($buildIndex)->not->toBeFalse()
-        ->and(array_search('Package trusted bootstrap bundle', $names, true))->toBe($buildIndex + 1);
+        ->and(array_search('Package trusted bootstrap bundle', $names, true))->toBeGreaterThan($buildIndex);
 
     // The recipe beside the action, the pins from the trusted checkout, no
     // secret of any kind — a failure that is reported, not fatal, and a bound
@@ -317,6 +317,68 @@ it('packs what the brotli build wrote, and packs none of it when the build faile
                 ->and(implode("\n", $bundled))->not->toContain('nginx-brotli')
                 ->and($package['output'])->toContain('The bundle carries no Nginx brotli modules: this preparation installs none.')
                 ->and($summary)->toContain('## Nginx brotli modules not built')->toContain('The host keeps serving gzip');
+        }
+    } finally {
+        removeScratchDir($scratch);
+    }
+})->with(['a build that succeeds' => [true], 'a build that fails partway' => [false]]);
+
+it('packs the live-updates service when it was built, and prepares the host without it when it was not', function (bool $builds) {
+    $names = array_column(phwAction()['runs']['steps'], 'name');
+    $index = array_search('Build the live-updates service', $names, true);
+    $step = phwAction()['runs']['steps'][$index];
+
+    // Before the bundle is packed, on the runner, with no secret, bounded, and
+    // never the end of a preparation or a recovery.
+    expect(array_search('Package trusted bootstrap bundle', $names, true))->toBeGreaterThan($index)
+        ->and($step['continue-on-error'] ?? false)->toBeTrue()
+        ->and($step)->not->toHaveKey('env')
+        ->and($step['run'])->toContain('timeout --kill-after=30 300 "${GITHUB_ACTION_PATH}/build-live-updates"');
+
+    $scratch = restoreScratchDir();
+
+    try {
+        mkdir($scratch.'/action');
+        mkdir($scratch.'/workspace/infrastructure/scripts', 0o755, true);
+        file_put_contents($scratch.'/workspace/infrastructure/scripts/prepare-host', "#!/bin/bash\n");
+        chmod($scratch.'/workspace/infrastructure/scripts/prepare-host', 0o755);
+
+        file_put_contents($scratch.'/action/build-live-updates', <<<'SH'
+            #!/bin/bash
+            mkdir -p "$2"
+            echo '{"build": "0123456789ab"}' > "$2/manifest.json"
+            touch "$2/live-updates.tar.gz"
+            [[ -e "${BUILD_SUCCEEDS:-}" ]]
+            SH."\n");
+        chmod($scratch.'/action/build-live-updates', 0o755);
+        $builds && touch($scratch.'/builds');
+        touch($scratch.'/github-env');
+
+        $env = actionStepEnv($scratch, [
+            'GITHUB_WORKSPACE' => $scratch.'/workspace',
+            'GITHUB_ACTION_PATH' => $scratch.'/action',
+            'GITHUB_ENV' => $scratch.'/github-env',
+            'BUILD_SUCCEEDS' => $scratch.'/builds',
+        ]);
+
+        $build = runActionStep('.github/actions/prepare-rateguru-host/action.yml', 'Build the live-updates service', $env);
+        $package = runActionStep('.github/actions/prepare-rateguru-host/action.yml', 'Package trusted bootstrap bundle', $env);
+
+        exec('tar -tzf '.escapeshellarg($scratch.'/rateguru-bootstrap-bundle.tar.gz'), $bundled);
+
+        expect($package['exit'])->toBe(0, $package['output']);
+
+        if ($builds) {
+            expect($build['exit'])->toBe(0, $build['output'])
+                ->and($bundled)->toContain('infrastructure/build/live-updates/live-updates.tar.gz')
+                ->and($bundled)->toContain('infrastructure/build/live-updates/manifest.json')
+                ->and($package['output'])->toContain('The bundle carries build 0123456789ab of the live-updates service.');
+        } else {
+            expect($build['exit'])->not->toBe(0)
+                ->and($build['output'])->toContain('::warning title=Live-updates service not built::')
+                ->and(implode("\n", $bundled))->not->toContain('live-updates')
+                ->and($package['output'])->toContain('The bundle carries no build of the live-updates service: this preparation installs none.')
+                ->and(file_get_contents($scratch.'/github-step-summary'))->toContain('## Live-updates service not built');
         }
     } finally {
         removeScratchDir($scratch);
