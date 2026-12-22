@@ -189,6 +189,17 @@ class ResolvedProjectSettings
     }
 
     /**
+     * The address pictures and video are served from, as
+     * `https://media.example.com`; null for the disk's own.
+     */
+    public function mediaUrl(): ?string
+    {
+        $url = $this->data['media_url'] ?? null;
+
+        return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    /**
      * Whether the admin has left sign-in with this provider on. Every
      * provider is on until it is explicitly switched off. Whether it can
      * actually be used also depends on its keys — see

@@ -90,6 +90,9 @@ class ProjectSettingsManager
         // What the site is, at the head of Content Studio's generation instructions (StudioProjectProfile): none until
         // an administrator writes it, a neutral line standing in.
         'content_studio_profile' => null,
+        // Where pictures and video are served from (docs/architecture/media.md, "The media address"): the disk's own
+        // address until an administrator names another.
+        'media_url' => null,
     ];
 
     private ?ResolvedProjectSettings $resolved = null;

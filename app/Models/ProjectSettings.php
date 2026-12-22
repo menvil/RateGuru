@@ -36,6 +36,7 @@ class ProjectSettings extends Model
         'guest_votes',
         'blocked_import_domains',
         'content_studio_profile',
+        'media_url',
     ];
 
     protected $casts = [
