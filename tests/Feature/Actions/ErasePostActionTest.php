@@ -1,5 +1,6 @@
 <?php
 
+use App\Actions\Follows\NotifyFollowersAboutNewPostAction;
 use App\Actions\Moderation\ErasePostAction;
 use App\Enums\MediaStatus;
 use App\Enums\MediaVariantName;
@@ -8,6 +9,7 @@ use App\Enums\ModerationActionType;
 use App\Enums\PostStatus;
 use App\Exceptions\Moderation\CannotEraseException;
 use App\Models\Comment;
+use App\Models\Follow;
 use App\Models\GameRoundOption;
 use App\Models\MediaAsset;
 use App\Models\MediaErasure;
@@ -18,7 +20,9 @@ use App\Models\Post;
 use App\Models\PostVote;
 use App\Models\Report;
 use App\Models\StudioPlan;
+use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
+use App\Models\StudioPlanTextGeneration;
 use App\Models\User;
 use App\Notifications\FollowedAuthorPostedNotification;
 use App\Queries\Posts\ErasurePlanQuery;
@@ -297,6 +301,66 @@ it('forgets the post where its words are kept outside it: notifications and Cont
     expect($follower->notifications()->get()->pluck('data.post_id')->all())->toBe([$other->id])
         ->and($plan->fresh())->title->toBeNull()->description->toBeNull()
         ->and(StudioPlanImageAnalysis::query()->count())->toBe(0);
+});
+
+it('forgets what Content Studio wrote of the photo for a plan that has another by now', function () {
+    $post = postWithPicture();
+    [$plan, $other] = StudioPlan::factory()->count(2)->create(['title' => 'Another photo’s']);
+    $of = fn (int $assetId): array => ['studio_plan_id' => $plan->id, 'source_image_asset_id' => $assetId];
+    $kept = StudioPlanImageAnalysis::factory()->create(['studio_plan_id' => $other->id, 'source_image_asset_id' => postWithPicture('another')->image_asset_id]);
+    StudioPlanImageAnalysis::factory()->create($of((int) $post->image_asset_id));
+    StudioPlanTextGeneration::factory()->create($of((int) $post->image_asset_id));
+    StudioPlanDiscussionGeneration::factory()->create($of((int) $post->image_asset_id));
+
+    erase($this->admin, $post);
+
+    expect(StudioPlanImageAnalysis::query()->pluck('id')->all())->toBe([$kept->id])
+        ->and(StudioPlanTextGeneration::query()->count())->toBe(0)
+        ->and(StudioPlanDiscussionGeneration::query()->count())->toBe(0)
+        ->and($plan->fresh()->title)->toBe('Another photo’s');
+});
+
+it('takes back a notice that was still being sent as the post went', function () {
+    $post = postWithPicture();
+    $post->update(['title' => 'Jane Doe, 12 Oak Street']);
+    $loaded = $post->fresh();
+    $author = $post->user;
+    $follower = User::factory()->create();
+    erase($this->admin, $post);
+    $follower->notify(new FollowedAuthorPostedNotification($loaded, $author));
+
+    $this->artisan('media:finish-erasures')->assertSuccessful();
+    expect($follower->notifications()->count())->toBe(0);
+
+    // And a sending that begins after it tells nobody.
+    Follow::factory()->create(['follower_id' => $follower->id, 'author_id' => $author->id]);
+    app(NotifyFollowersAboutNewPostAction::class)->handle($loaded);
+    expect($follower->notifications()->count())->toBe(0);
+});
+
+it('refuses a size that was written while the picture was being erased, too', function () {
+    $post = postWithPicture();
+    $asset = $post->imageAsset;
+    $eraser = app(MediaEraser::class);
+    $erasure = DB::transaction(fn () => $eraser->record($asset->fresh(), null));
+    $late = MediaVariant::factory()->named(MediaVariantName::OpenGraph)->create(['media_asset_id' => $asset->id, 'disk' => 'public', 'path' => 'media/post-images/late.jpg', 'checksum_sha256' => hash('sha256', 'late')]);
+    Storage::disk('public')->put($late->path, 'late');
+
+    expect($eraser->finish($erasure))->toBeTrue()
+        ->and(MediaErasureFingerprint::isErased([hash('sha256', 'late')]))->toBeTrue();
+});
+
+it('plans nothing while a file of it is being moved, and asks again for a use that joined it since', function () {
+    $post = postWithPicture();
+    $held = MediaLifecycleService::assetFilesLock((int) $post->image_asset_id);
+    $held->get();
+    expect(fn () => app(ErasePostAction::class)->plan($post))->toThrow(CannotEraseException::class, 'being processed right now');
+    $held->release();
+
+    $confirmed = app(ErasePostAction::class)->plan($post)->signature();
+    StudioPlan::factory()->create()->forceFill(['image_asset_id' => $post->image_asset_id])->save();
+    expect(fn () => app(ErasePostAction::class)->handle($this->admin, (int) $post->id, 'A complaint', $confirmed))->toThrow(CannotEraseException::class, 'has changed since you opened it')
+        ->and($post->fresh())->not->toBeNull();
 });
 
 it('deletes what a variant job or a moderator’s hiding wrote after the files were counted', function () {

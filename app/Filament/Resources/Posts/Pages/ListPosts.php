@@ -38,7 +38,6 @@ use App\Models\MediaClassification;
 use App\Models\Post;
 use App\Models\User;
 use App\Queries\Games\GamesLosingPostsQuery;
-use App\Queries\Media\OtherMediaUsesQuery;
 use App\Queries\Posts\ErasurePlanQuery;
 use App\Queries\Posts\ModerationPostsQuery;
 use App\Support\Games\GameLosingPosts;
@@ -253,9 +252,17 @@ final class ListPosts extends Page
         $post = $this->find($id);
 
         if ($post !== null && $this->moderator()->can('erase', $post)) {
+            try {
+                // What is confirmed is what is on screen: something that joins it meanwhile is shown first.
+                $plan = app(ErasePostAction::class)->plan($post)->signature();
+            } catch (CannotEraseException $exception) {
+                $this->toast($exception->getMessage(), tone: 'error');
+
+                return;
+            }
+
             $this->ask('erase', [$id]);
-            // What is confirmed is what is on screen: something that joins it meanwhile is shown first.
-            $this->confirming['plan'] = app(ErasePostAction::class)->plan($post)->signature();
+            $this->confirming['plan'] = $plan;
         }
     }
 
@@ -353,7 +360,13 @@ final class ListPosts extends Page
             // Shown again as it is now, the reason kept: what changed may be exactly what stops them.
             $this->acknowledged = false;
             $post = $this->find($id);
-            $post === null ? $this->closeConfirmation() : $this->confirming = ['action' => 'erase', 'ids' => [$id], 'plan' => app(ErasePostAction::class)->plan($post)->signature()];
+
+            try {
+                $post === null ? $this->closeConfirmation() : $this->confirming = ['action' => 'erase', 'ids' => [$id], 'plan' => app(ErasePostAction::class)->plan($post)->signature()];
+            } catch (CannotEraseException) {
+                // Its files are being moved right now, as the toast says: asked for again once they are at rest.
+                $this->closeConfirmation();
+            }
 
             return;
         }
@@ -668,7 +681,7 @@ final class ListPosts extends Page
             'posts' => Post::withTrashed()->whereKey($others)->orderBy('id')->get(['id', 'title'])->map(fn (Post $other): string => '#'.$other->id.' '.$other->title)->values()->all(),
             'avatars' => User::query()->whereKey($plan->avatarUserIds)->orderBy('id')->get(['id', 'username', 'name'])->map(fn (User $user): string => (string) ($user->username ?? $user->name))->values()->all(),
             'games' => app(GamesLosingPostsQuery::class)->ifTheyLeft($plan->postIds),
-            'uses' => app(OtherMediaUsesQuery::class)->of($plan->assetIds),
+            'uses' => $plan->otherUses,
             'unknown' => $plan->assetIds === [] ? 0 : MediaAsset::withTrashed()->where('status', MediaStatus::Ready)->whereNull('checksum_sha256')->whereNull('metadata->files_removed_at')->count(),
         ];
     }

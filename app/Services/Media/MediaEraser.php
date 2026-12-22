@@ -53,9 +53,7 @@ final readonly class MediaEraser
             'finished_at' => null,
         ])->save();
 
-        foreach (MediaFingerprints::of([(int) $asset->id]) as $fingerprint) {
-            $erasure->fingerprints()->firstOrCreate(['sha256' => $fingerprint]);
-        }
+        self::remember($erasure);
 
         $asset->variants()->delete();
         $asset->forceFill([
@@ -92,6 +90,8 @@ final readonly class MediaEraser
 
         try {
             $asset = MediaAsset::withTrashed()->find($erasure->media_asset_id);
+            // A size written since brought a fingerprint of its own, which goes with its row below.
+            self::remember($erasure);
 
             foreach ([...$erasure->locations(), ...($asset === null ? [] : $this->filesOf($asset))] as $location) {
                 $this->storage->deleteIfExists($location);
@@ -111,6 +111,14 @@ final readonly class MediaEraser
             return false;
         } finally {
             $lock->release();
+        }
+    }
+
+    /** Writes down every fingerprint the asset is known by now, for the same file to be refused by. */
+    private static function remember(MediaErasure $erasure): void
+    {
+        foreach (MediaFingerprints::of([(int) $erasure->media_asset_id]) as $fingerprint) {
+            $erasure->fingerprints()->firstOrCreate(['sha256' => $fingerprint]);
         }
     }
 

@@ -6,6 +6,7 @@ use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Models\User;
+use App\Queries\Media\OtherMediaUsesQuery;
 use App\Services\Media\MediaFingerprints;
 use App\Support\Moderation\ErasurePlan;
 use Illuminate\Database\Eloquent\Builder;
@@ -22,6 +23,10 @@ use Illuminate\Database\Eloquent\Model;
  */
 final readonly class ErasurePlanQuery
 {
+    public function __construct(
+        private OtherMediaUsesQuery $otherUses,
+    ) {}
+
     public function forPost(Post $post): ErasurePlan
     {
         $assetIds = $post->image_asset_id === null ? [] : $this->copiesOf((int) $post->image_asset_id);
@@ -30,6 +35,7 @@ final readonly class ErasurePlanQuery
             assetIds: $assetIds,
             postIds: $assetIds === [] ? [(int) $post->id] : self::ids(Post::withTrashed()->whereIn('image_asset_id', $assetIds)),
             avatarUserIds: $assetIds === [] ? [] : self::ids(User::query()->whereIn('avatar_asset_id', $assetIds)),
+            otherUses: $this->otherUses->of($assetIds),
         );
     }
 

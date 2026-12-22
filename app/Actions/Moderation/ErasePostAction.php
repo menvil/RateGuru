@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Queries\Posts\ErasurePlanQuery;
 use App\Services\Media\MediaEraser;
 use App\Services\Media\MediaFingerprints;
+use App\Services\Media\MediaLifecycleService;
 use App\Services\Posts\ErasedPostTraces;
 use App\Services\Posts\PostGraphDeletionService;
 use App\Support\Moderation\ErasurePlan;
@@ -52,7 +53,10 @@ final class ErasePostAction
      * All that erasing the post takes with it, for the administrator to
      * confirm. The fingerprints of its picture, and of each copy found, are
      * read first where they are not recorded yet: without them a copy is
-     * missed, and nothing would refuse the file afterwards.
+     * missed, and nothing would refuse the file afterwards. Each under the
+     * lock its files are moved under, so that none is looked for where it was.
+     *
+     * @throws CannotEraseException when a file of it is being moved or made right now
      */
     public function plan(Post $post): ErasurePlan
     {
@@ -60,8 +64,20 @@ final class ErasePostAction
         $read = [];
 
         do {
-            foreach (MediaAsset::withTrashed()->whereKey(array_diff($found, $read))->lazyById(100) as $asset) {
-                $this->fingerprints->recordAllOf($asset);
+            foreach (array_diff($found, $read) as $assetId) {
+                $done = MediaLifecycleService::assetFilesLock((int) $assetId)->get(function () use ($assetId): bool {
+                    $asset = MediaAsset::withTrashed()->find($assetId);
+
+                    if ($asset !== null) {
+                        $this->fingerprints->recordAllOf($asset);
+                    }
+
+                    return true;
+                });
+
+                if ($done !== true) {
+                    throw CannotEraseException::becauseMediaIsBusy();
+                }
             }
 
             [$read, $plan] = [$found, $this->plans->forPost($post)];
