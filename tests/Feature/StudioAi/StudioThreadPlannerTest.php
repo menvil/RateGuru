@@ -534,3 +534,16 @@ it('has a Persona answer in its own branch only after a reply of somebody else\'
 
     expect($answers)->toBeGreaterThan(0);
 });
+
+it('finds a Persona asked for by its id among however many there are, with its profile, never in the few a comment falls back on', function () {
+    // More active Personas than the fallback reads at random: every one of them is found all the same.
+    $many = [...collect($this->personas)->pluck('id')->all(), ...User::factory()->persona()->count(200)->create()->pluck('id')->all()];
+    $limited = User::factory()->persona()->create(['status' => UserStatus::Limited]);
+    $picker = new StudioPersonaPicker(app(PersonasQuery::class), StudioRandom::seeded(1));
+
+    expect(array_map(fn (int $id): ?int => $picker->active($id)?->userId, $many))->toBe($many)
+        ->and($picker->active($this->personas[0]->id)?->languages)->toBe($this->personas[0]->personaProfile->languageCodes())
+        // Limited, or no Persona at all: none.
+        ->and($picker->active($limited->id))->toBeNull()
+        ->and($picker->active(User::factory()->create()->id))->toBeNull();
+});
