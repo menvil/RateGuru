@@ -85,6 +85,9 @@ final class VideoUploadStorer
             throw $exception;
         }
 
+        // Stored as it arrived: the file and what it was uploaded as are one.
+        $sha256 = hash_file('sha256', $local) ?: null;
+
         return new StoredVideo(
             media: new StoredMedia(
                 disk: $request->disk,
@@ -95,6 +98,8 @@ final class VideoUploadStorer
                 byteSize: $bytes,
                 width: $probe->width,
                 height: $probe->height,
+                checksumSha256: $sha256,
+                sourceSha256: $sha256,
             ),
             probe: $probe,
             mediaType: $probe->formatName === 'gif' ? MediaType::Animation : MediaType::Video,

@@ -83,7 +83,9 @@ it('turns a landscape clip with sound into a public master, its renditions and t
         ->and($asset->has_audio)->toBeTrue()
         ->and($asset->media_type)->toBe(MediaType::Video)
         ->and($asset->metadata['original'])->toBe(['disk' => 'local', 'path' => $original])
-        ->and(Storage::disk('public')->exists($asset->path))->toBeTrue();
+        ->and(Storage::disk('public')->exists($asset->path))->toBeTrue()
+        // The master's own, no longer the original's.
+        ->and($asset->checksum_sha256)->toBe(hash('sha256', Storage::disk('public')->get($asset->path)));
 
     $variants = $asset->variants->keyBy(fn ($variant) => $variant->name->value);
     expect($variants->keys()->sort()->values()->all())->toBe(['open_graph', 'post_detail_1920', 'post_feed_1280', 'post_feed_640', 'post_feed_960', 'video_480', 'video_720'])

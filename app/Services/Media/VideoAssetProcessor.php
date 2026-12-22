@@ -192,6 +192,7 @@ final class VideoAssetProcessor
             'mime_type' => self::MASTER_MIME,
             'extension' => 'mp4',
             'byte_size' => (int) filesize($master),
+            'checksum_sha256' => hash_file('sha256', $master) ?: null,
             'width' => $probe->width,
             'height' => $probe->height,
             'aspect_ratio' => round($probe->width / max(1, $probe->height), 6),

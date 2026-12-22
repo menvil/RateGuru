@@ -54,6 +54,11 @@ Schedule::command('media:withdraw-removed')->dailyAt('04:40')->withoutOverlappin
 // longer than that.
 Schedule::command('media:backfill-variants')->cron(MediaBackfillVariantsCommand::cron((string) app()->environment()))->withoutOverlapping(30)->runInBackground();
 
+// The fingerprints of files stored before they were recorded (docs/architecture/media.md, "Fingerprints"): all of
+// them within a run or two, and from then on a run that finds nothing to do. In the background, for as long as it
+// reads: the scheduler's own process has the minute's other commands to start.
+Schedule::command('media:record-checksums')->dailyAt('05:10')->withoutOverlapping(30)->runInBackground();
+
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.
 Schedule::command('import:check-ytdlp-sites')->dailyAt('04:20')->withoutOverlapping(30)->runInBackground();
