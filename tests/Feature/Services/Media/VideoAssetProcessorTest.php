@@ -76,7 +76,7 @@ it('turns a landscape clip with sound into a public master, its renditions and t
     expect($asset->status)->toBe(MediaStatus::Ready)
         ->and($asset->processing_error)->toBeNull()
         ->and($asset->disk)->toBe('public')
-        ->and($asset->path)->toBe('media/post-videos/2026/11/'.pathinfo($original, PATHINFO_FILENAME).'-'.substr((string) $asset->checksum_sha256, 0, 12).'.mp4')
+        ->and($asset->path)->toBe('media/post-videos/2026/11/'.pathinfo($original, PATHINFO_FILENAME).'/master-'.substr((string) $asset->checksum_sha256, 0, 12).'.mp4')
         ->and($asset->visibility)->toBe(MediaVisibility::Public)
         ->and([$asset->mime_type, $asset->extension])->toBe(['video/mp4', 'mp4'])
         ->and([$asset->width, $asset->height])->toBe([1920, 1080])
@@ -242,7 +242,7 @@ it('gives a master a retry made different its own address, and deletes the one b
     $asset->forceFill([
         'metadata' => ['original' => ['disk' => 'local', 'path' => $original]],
         'disk' => 'public',
-        'path' => $before = 'media/post-videos/2026/11/'.pathinfo($original, PATHINFO_FILENAME).'-0a0a0a0a0a0a.mp4',
+        'path' => $before = 'media/post-videos/2026/11/'.pathinfo($original, PATHINFO_FILENAME).'/master-0a0a0a0a0a0a.mp4',
     ])->save();
     Storage::disk('public')->put($before, 'made by an older ffmpeg');
 

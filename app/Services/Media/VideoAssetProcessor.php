@@ -174,9 +174,10 @@ final class VideoAssetProcessor
 
     /**
      * The master replaces the original as the asset's file: public, under
-     * post-videos, named after the original and its own fingerprint — a
-     * retry whose master came out different is another file, and the one
-     * before it goes — with the picture, length and sound it actually has.
+     * post-videos, in a directory named after the original and named by its
+     * own fingerprint — a retry whose master came out different is another
+     * file, and the one before it goes — with the picture, length and sound
+     * it actually has.
      */
     private function storeMaster(MediaAsset $asset, MediaLocation $original, string $master, VideoProbeResult $probe, bool $animation, bool $withAudio): void
     {
@@ -186,7 +187,7 @@ final class VideoAssetProcessor
             (string) config('media.disks.public'),
             rtrim((string) config('media.directories.post_videos'), '/').'/'
                 .($asset->created_at ?? now())->format('Y/m').'/'
-                .pathinfo($original->path, PATHINFO_FILENAME).'-'.MediaVariantPathGenerator::shortened($sha256).'.mp4',
+                .pathinfo($original->path, PATHINFO_FILENAME).'/'.MediaAssetDirectory::masterName($sha256),
         );
 
         if ($before == $location) {
@@ -217,7 +218,7 @@ final class VideoAssetProcessor
             try {
                 $this->storage->deleteIfExists($before);
             } catch (Throwable $exception) {
-                // Named by nothing now: media:purge --orphans finds it.
+                // Named by nothing now, and still in the asset's directory: hiding, erasing or purging it deletes it.
                 report($exception);
             }
         }

@@ -84,10 +84,13 @@ twelve characters:
 
 - a variant — `<master without its extension>/post_feed_640-8da16411f166.webp`
   (`MediaVariantPathGenerator`);
-- a video's master — `media/post-videos/Y/m/<uuid>-44c554d1e0aa.mp4`.
+- a video's master — `media/post-videos/Y/m/<uuid>/master-44c554d1e0aa.mp4`.
 
 Made again and different, a file gets another name, the row follows it, and
 the file before it is deleted; made again and the same, it is where it was.
+Should that deletion fail, no row names the file any more, and it still answers
+at its address. So whatever hides, erases or purges an asset also clears the
+asset's own directory (`MediaAssetDirectory`), where all of them are.
 Files stored before they were named so keep the names they have, until they
 are made again. A page open in someone's browser since before that still asks
 for the old name, and gets a 404 for the pictures it had not loaded yet.
@@ -522,7 +525,7 @@ the original (private disk, media/originals/Y/m/<uuid>.<ext>), asset Processing
   -> copied to a work directory (MediaStorage::copyToFile)
   -> VideoProbe + VideoIngestPolicy
   -> the master: H.264/AAC MP4 at most 1080 on the short side, <= 30 fps,
-     public at media/post-videos/Y/m/<uuid>-<fingerprint>.mp4 (MediaStorage::putFile)
+     public at media/post-videos/Y/m/<uuid>/master-<fingerprint>.mp4 (MediaStorage::putFile)
   -> renditions below it: video_720, video_480 (only those smaller than the master)
   -> a PNG poster frame -> the photo variants (post_feed_640/960/1280,
      post_detail_1920, open_graph; no AVIF copies — see "Not for a video's

@@ -7,6 +7,7 @@ use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Models\User;
+use App\Services\Media\MediaAssetDirectory;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaReferenceChecker;
 use App\Services\Media\MediaStorage;
@@ -39,6 +40,23 @@ it('purges an old, unreferenced, soft-deleted asset: files and rows all removed'
     }
     expect(MediaAsset::withTrashed()->find($asset->id))->toBeNull()
         ->and(MediaVariant::query()->where('media_asset_id', $asset->id)->count())->toBe(0);
+});
+
+it('purges with a video what is left of its earlier masters, public or hidden', function () {
+    $asset = createPurgeableAsset();
+    $directory = 'media/post-videos/2026/11/3f1c';
+    $asset->update(['path' => "{$directory}/master-44c554d1e0aa.mp4"]);
+
+    foreach (['master-44c554d1e0aa.mp4', 'master-0a0a0a0a0a0a.mp4', 'master-0a0a0a0a0a0a/video_720-0b0b0b0b0b0b.mp4'] as $file) {
+        Storage::disk('public')->put("{$directory}/{$file}", 'x');
+    }
+
+    Storage::disk('local')->put(MediaLifecycleService::WITHDRAWN_DIRECTORY."/{$directory}/master-0a0a0a0a0a0a.mp4", 'x');
+    Storage::disk('public')->put('media/post-videos/2026/11/another/master-0a0a0a0a0a0a.mp4', 'x');
+
+    expect(app(MediaLifecycleService::class)->purge($asset)->outcome)->toBe(MediaPurgeOutcome::Purged)
+        ->and(Storage::disk('public')->allFiles('media/post-videos'))->toBe(['media/post-videos/2026/11/another/master-0a0a0a0a0a0a.mp4'])
+        ->and(Storage::disk('local')->allFiles(MediaLifecycleService::WITHDRAWN_DIRECTORY."/{$directory}"))->toBe([]);
 });
 
 it('does not purge an active asset', function () {
@@ -182,7 +200,7 @@ it('leaves every row intact and preserves the original exception when a variant 
     $failingVariantPath = $asset->variants()->first()->path;
 
     $failingStorage = new SelectiveDeleteFailureStorage(app(MediaStorage::class), $failingVariantPath);
-    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage);
+    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage, new MediaAssetDirectory($failingStorage));
 
     $result = $lifecycle->purge($asset);
 
@@ -205,7 +223,7 @@ it('leaves every row intact when the master file delete fails for a real reason,
     $variantPaths = $asset->variants()->pluck('path')->all();
 
     $failingStorage = new SelectiveDeleteFailureStorage(app(MediaStorage::class), $masterPath);
-    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage);
+    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage, new MediaAssetDirectory($failingStorage));
 
     $result = $lifecycle->purge($asset);
 
@@ -225,7 +243,7 @@ it('retries and finishes cleanly after a storage failure is resolved', function 
     $failingVariantPath = $asset->variants()->first()->path;
 
     $failingStorage = new SelectiveDeleteFailureStorage(app(MediaStorage::class), $failingVariantPath);
-    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage);
+    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage, new MediaAssetDirectory($failingStorage));
 
     $firstAttempt = $lifecycle->purge($asset);
     expect($firstAttempt->outcome)->toBe(MediaPurgeOutcome::Failed);

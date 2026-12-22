@@ -45,6 +45,7 @@ final class MediaLifecycleService
     public function __construct(
         private readonly MediaReferenceChecker $referenceChecker,
         private readonly MediaStorage $storage,
+        private readonly MediaAssetDirectory $directory,
     ) {}
 
     /**
@@ -188,6 +189,8 @@ final class MediaLifecycleService
 
             try {
                 $this->storage->deleteIfExists(new MediaLocation($fresh->disk, $fresh->path));
+                // And what no row names any more, once a file of it was made again.
+                $this->directory->clearEverywhere($fresh);
             } catch (Throwable $exception) {
                 Log::error('MediaLifecycleService: master file delete failed.', [
                     'media_asset_id' => $fresh->id,
@@ -376,12 +379,8 @@ final class MediaLifecycleService
                 }
             }
 
-            // Moved before, a stray variant moved now: a public copy an earlier try could not delete is still to go.
-            if ($withdrawn) {
-                $deleted = $this->deletePublicLeftovers($fresh) && $deleted;
-            }
-
-            return $deleted;
+            // A public copy an earlier try could not delete, or one replaced and not deleted then, is still to go.
+            return $deleted && $this->deletePublicLeftovers($fresh);
         } finally {
             $lock->release();
         }
@@ -480,6 +479,7 @@ final class MediaLifecycleService
      * Deletes the public copies a withdrawal could not, of a picture whose
      * rows already name the private copies: each withdrawn file's public
      * place is its path under the withdrawn directory, on the public disk.
+     * With them goes what no row names any more (MediaAssetDirectory).
      * Whether every one is gone.
      */
     private function deletePublicLeftovers(MediaAsset $asset): bool
@@ -499,6 +499,13 @@ final class MediaLifecycleService
                 report($exception);
                 $deleted = false;
             }
+        }
+
+        try {
+            $this->directory->clearPublic($asset);
+        } catch (Throwable $exception) {
+            report($exception);
+            $deleted = false;
         }
 
         return $deleted;
