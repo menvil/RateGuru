@@ -212,7 +212,7 @@ it('keeps the numbered links in the page for crawlers', function () {
 });
 
 it('is split into pages again by Project settings, at any address of the feed', function () {
-    ProjectSettings::factory()->create(['feature_flags' => ['endless_feed' => false]]);
+    splitFeedIntoPages();
     $posts = feedOf(5);
 
     $feed = Livewire::test(PostFeed::class)

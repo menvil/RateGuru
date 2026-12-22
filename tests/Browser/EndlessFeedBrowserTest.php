@@ -159,6 +159,12 @@ it('asks again by its button after a failure, and takes whoever pressed it to th
     waitForScript($page, "{$feed}.loading === false && getComputedStyle({$button}).display !== 'none'");
     // Nobody pressed anything, so no dialog tells of it.
     expect($page->script("document.getElementById('livewire-error') === null"))->toBeTrue();
+
+    // A press of the button is told that it failed too.
+    $page->script("{$button}.click()");
+    waitForScript($page, "document.getElementById('livewire-error') !== null");
+    $page->script("document.getElementById('livewire-error').remove(); document.body.style.overflow = ''");
+    waitForScript($page, "{$feed}.loading === false && getComputedStyle({$button}).display !== 'none'");
     $before = (int) $page->script(FEED_CARDS);
 
     $page->script("window.fetch = window.__fetch; {$button}.focus(); {$button}.click()");

@@ -46,7 +46,20 @@ it('keeps a reader of a plain address there when they choose a language', functi
     $page->assertScript('location.pathname', '/about');
 });
 
+it('keeps the edition in the posts an endless feed goes on with', function () {
+    config()->set('feed.default_per_page', 4);
+    Post::factory()->count(9)->published()->create();
+    $page = visit("/{$this->edition}")->resize(1440, 900);
+
+    waitForScript($page, "(window.scrollTo(0, document.body.scrollHeight), document.querySelectorAll('[data-testid=\"post-card\"]').length)", 9);
+
+    $page->assertScript('location.pathname', "/{$this->edition}");
+    $page->assertScript("[...document.querySelectorAll('[data-testid=\"post-card\"] a[href*=\"/posts/\"]')].filter((link) => new URL(link.href).pathname.startsWith('/{$this->edition}/posts/')).length >= 9", true);
+    $page->assertScript("[...document.querySelectorAll('[data-testid=\"post-card\"] a[href*=\"/posts/\"]')].every((link) => new URL(link.href).pathname.startsWith('/{$this->edition}/posts/'))", true);
+});
+
 it('keeps the edition through a page of the feed turned in place', function () {
+    splitFeedIntoPages();
     Post::factory()->count(app(FeedQuery::class)->paginate()->perPage() + 1)->published()->create();
     $page = visit("/{$this->edition}")->resize(1440, 900);
 
