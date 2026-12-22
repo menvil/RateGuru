@@ -31,7 +31,7 @@ final class TrafficLatestClicks extends Component
     /** Seconds between reads while the block is on screen. */
     public const POLL_SECONDS = 30;
 
-    /** The newest click the previous read showed; null before the first read. */
+    /** The newest click the previous read showed, 0 when it showed none; null before the first read. */
     #[Locked]
     public ?int $newestShown = null;
 
@@ -47,7 +47,7 @@ final class TrafficLatestClicks extends Component
         $campaigns = TrafficCampaign::query()->whereKey($visits->pluck('campaign_id')->filter()->unique()->all())->get(['id', 'name', 'external_id'])->keyBy('id');
         $clickIds = TrafficVisitDetail::query()->whereIn('visit_id', $visits->pluck('id'))->pluck('click_id', 'visit_id');
         $previous = $this->newestShown;
-        $this->newestShown = $visits->max('id') ?? $previous;
+        $this->newestShown = $visits->max('id') ?? $previous ?? 0;
 
         return view('livewire.admin.traffic-latest-clicks', [
             'clicks' => $visits->map(function (TrafficVisit $visit) use ($sources, $campaigns, $clickIds, $previous): array {

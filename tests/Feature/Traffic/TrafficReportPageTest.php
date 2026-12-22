@@ -1220,12 +1220,21 @@ it('reads Latest clicks on its own, newest first with the click as the link carr
     expect(substr_count($block->html(), 'data-testid="traffic-latest-click"'))->toBe(3);
 });
 
-it('shows only the newest clicks in Latest clicks, and says when there is none yet', function () {
-    Livewire::test(TrafficLatestClicks::class)->assertSee('No paid click yet.');
+it('shows only the newest clicks in Latest clicks, newest first, and says when there is none yet', function () {
+    $block = Livewire::test(TrafficLatestClicks::class)->assertSee('No paid click yet.');
 
-    TrafficVisit::factory()->count(TrafficLatestClicks::ROWS + 2)->create(['source_id' => $this->source->id, 'arrived_at' => '2026-11-17 11:00:00', 'network_day' => '2026-11-17']);
+    // One a minute from 11:00, the last at 11:08: the two oldest are left out.
+    TrafficVisit::factory()->count(TrafficLatestClicks::ROWS + 2)->sequence(fn ($sequence): array => ['arrived_at' => '2026-11-17 11:0'.$sequence->index.':00'])
+        ->create(['source_id' => $this->source->id, 'network_day' => '2026-11-17']);
 
-    expect(substr_count(Livewire::test(TrafficLatestClicks::class)->html(), 'data-testid="traffic-latest-click"'))->toBe(TrafficLatestClicks::ROWS);
+    $html = Livewire::test(TrafficLatestClicks::class)->html();
+    expect(substr_count($html, 'data-testid="traffic-latest-click"'))->toBe(TrafficLatestClicks::ROWS)
+        ->and($html)->not->toContain('>11:00<')->not->toContain('>11:01<');
+    Livewire::test(TrafficLatestClicks::class)->assertSeeInOrder(['11:08', '11:07', '11:06', '11:05', '11:04', '11:03', '11:02']);
+
+    // The first clicks after a read that found none are new too.
+    $block->call('$refresh');
+    expect(substr_count($block->html(), 'data-testid="traffic-latest-click-new"'))->toBe(TrafficLatestClicks::ROWS);
 });
 
 it('keeps the rest of Campaigns still: only Latest clicks reads itself again, and it takes nothing from the page', function () {
