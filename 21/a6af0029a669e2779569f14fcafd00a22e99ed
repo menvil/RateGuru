@@ -1,0 +1,19 @@
+tests/Feature/Filament/StudioBoostCommentVotesTest.php
+  s_7f3b20ddfe5511::t_d903e61d791e7f 224-226
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "21a6af0029a669e2779569f14fcafd00a22e99ed",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
