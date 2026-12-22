@@ -66,6 +66,8 @@ return [
         'submit' => 'Wyślij wiadomość',
         'sent' => 'Twoja wiadomość została wysłana do administracji.',
         'undeliverable' => 'Nie można teraz dostarczyć Twojej wiadomości, ponieważ w tej witrynie nie skonfigurowano adresu kontaktowego. Spróbuj ponownie później.',
+        'refused' => 'Nie udało się potwierdzić, że wiadomość wysłał człowiek. Spróbuj ponownie.',
+        'check_not_loaded' => 'Nie udało się wczytać kontroli bezpieczeństwa. Włącz JavaScript lub odśwież stronę, aby wysłać wiadomość.',
     ],
     'post' => [
         'upload' => 'Dodaj post',

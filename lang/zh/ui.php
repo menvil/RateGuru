@@ -66,6 +66,8 @@ return [
         'submit' => '发送消息',
         'sent' => '您的消息已发送给管理员。',
         'undeliverable' => '由于本站尚未配置联系地址，您的消息暂时无法送达。请稍后再试。',
+        'refused' => '我们无法确认此消息由真人发送。请重试。',
+        'check_not_loaded' => '安全检查未能加载。请启用 JavaScript 或刷新页面以发送消息。',
     ],
     'post' => [
         'upload' => '发布帖子',

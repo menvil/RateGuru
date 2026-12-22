@@ -122,6 +122,15 @@
                     @enderror
                 </div>
 
+                <x-auth.human-check
+                    :action="\App\Support\Auth\TurnstileVerifier::CONTACT_ACTION"
+                    :failed="__('ui.contact.check_not_loaded')"
+                    testid="contact-challenge"
+                />
+                @error(\App\Actions\Contact\ScreenContactMessageAction::ERROR_FIELD)
+                    <p class="text-sm text-rg-dangerText" role="alert" data-testid="contact-refused">{{ $message }}</p>
+                @enderror
+
                 <div class="flex justify-end">
                     <x-ui.button type="submit" size="lg" data-testid="contact-submit">
                         {{ __('ui.contact.submit') }}

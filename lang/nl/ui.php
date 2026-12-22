@@ -66,6 +66,8 @@ return [
         'submit' => 'Bericht versturen',
         'sent' => 'Je bericht is naar de beheerders verzonden.',
         'undeliverable' => 'Je bericht kan nu niet worden bezorgd, omdat er voor deze site geen contactadres is ingesteld. Probeer het later opnieuw.',
+        'refused' => 'We konden niet bevestigen dat een mens dit bericht heeft verstuurd. Probeer het opnieuw.',
+        'check_not_loaded' => 'De beveiligingscontrole is niet geladen. Zet JavaScript aan of laad de pagina opnieuw om je bericht te versturen.',
     ],
     'post' => [
         'upload' => 'Bericht uploaden',

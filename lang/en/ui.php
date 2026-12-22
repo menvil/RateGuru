@@ -66,6 +66,8 @@ return [
         'submit' => 'Send message',
         'sent' => 'Your message has been sent to the administration.',
         'undeliverable' => 'Your message could not be delivered right now, because this site has no contact address configured. Please try again later.',
+        'refused' => 'We could not confirm that a person sent this message. Please try again.',
+        'check_not_loaded' => 'The security check did not load. Turn on JavaScript or reload the page to send your message.',
     ],
     'post' => [
         'upload' => 'Upload post',
