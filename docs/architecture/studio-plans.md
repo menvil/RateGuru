@@ -2107,7 +2107,14 @@ without the comments the plan wrote itself once it ran, which the tree draws
 as its own, so a boost that ran is never said to be cut. A comment on the post among
 them has Reply, opening the comment dialog on it (`reply-posted`): its moment
 is after the start, a few minutes after that comment by default, and saving it
-earlier than that comment is refused by the field. A reply to a reply is
+earlier than that comment is refused by the field. The Persona it opens on is
+one that has not commented on the post; the comment's own writer is offered
+besides, marked "wrote it", once it may answer in its own branch
+(`StudioBoostThread::ownBranchWriterOf()`): an active Persona, not the post's
+author, with nothing of another plan still to write there, and somebody else
+has replied to that comment — under the post, or in the plan's own replies.
+Saved so, it is no comment there again, and approval warns of none
+(`persona_already_commented`), as for a generated reply. A reply to a reply is
 written under its comment, as the site has two levels, and a reply to a
 comment already there is never offered as a parent. Re-time
 (`RetimeStudioBoostDiscussionAction`) places every comment of the plan again

@@ -383,6 +383,10 @@
                             @foreach ($dialogData['personas'] as $persona)
                                 <button type="button" role="radio" aria-checked="{{ $persona['on'] ? 'true' : 'false' }}" class="rg-admin-studio__persona-chip" wire:key="discussion-dialog-persona-{{ $persona['id'] }}" wire:click="choosePersona({{ $persona['id'] }})">
                                     <span class="rg-admin-studio__persona-chip-initials" aria-hidden="true">{{ $persona['initials'] ?? '' }}</span>{{ $persona['name'] }}
+                                    {{-- The comment's own writer, answering in its branch. --}}
+                                    @if ($persona['ownBranch'] ?? false)
+                                        · wrote it
+                                    @endif
                                 </button>
                             @endforeach
                         </div>

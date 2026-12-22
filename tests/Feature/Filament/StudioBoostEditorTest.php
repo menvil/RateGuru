@@ -1,9 +1,12 @@
 <?php
 
 use App\Enums\CommentStatus;
+use App\Enums\StudioActionStatus;
+use App\Enums\StudioActionType;
 use App\Enums\StudioDiscussionGenerationMode;
 use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanPublicationMode;
+use App\Enums\StudioPlanStatus;
 use App\Enums\StudioSampleKind;
 use App\Enums\UserStatus;
 use App\Filament\Resources\Posts\Pages\ListPosts;
@@ -15,12 +18,14 @@ use App\Livewire\Admin\StudioPlanActionPlan;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Models\Comment;
 use App\Models\Post;
+use App\Models\StudioAction;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanDiscussionGeneration;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\Studio\StudioBoostThread;
+use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\StudioAi\StudioRandom;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
@@ -435,4 +440,60 @@ it('says so when a runaway thread has more comments than the tree draws, the lat
         ->assertDontSee('Such calm water here.');
 
     expect(collect($editor->viewData('rows'))->where('posted', true))->toHaveCount(StudioBoostThread::MOST_SHOWN);
+});
+
+it('offers a reply to a Persona\'s comment on the post to its own writer once somebody else answered it, never chosen first, and warns of none when saved', function () {
+    $other = studioPersonaWithProfile();
+    $own = postedComment($this->post, '2026-12-01 00:30:00', $this->persona, body: 'Came here every summer.');
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 00:10:00')]);
+    $ownBranch = fn ($editor): array => array_column(array_filter($editor->viewData('dialogData')['personas'], fn (array $persona): bool => $persona['ownBranch']), 'id');
+
+    // Nobody answered it yet: its writer is no choice for its own branch.
+    $editor = discussionEditor($boost)->call('openReplyPosted', $own->id);
+
+    expect($ownBranch($editor))->toBe([])
+        ->and($editor->get('dialogPersona'))->toBe($other->id);
+
+    // A member answered it: its writer is offered, marked, and the Persona chosen first is still another.
+    postedComment($this->post, '2026-12-01 00:40:00', answering: $own, body: 'Same here!');
+    $editor = discussionEditor($boost)->call('openReplyPosted', $own->id)->assertSee('wrote it');
+
+    expect($ownBranch($editor))->toBe([$this->persona->id])
+        ->and($editor->get('dialogPersona'))->toBe($other->id);
+
+    $editor->call('choosePersona', $this->persona->id)->set('dialogBody', 'Then we must have met!')->set('dialogSeconds', 3600)
+        ->call('saveDialog')->assertHasNoErrors()->assertSet('dialog', null);
+
+    expect(StudioDiscussionNode::query()->where('studio_plan_id', $boost->id)->sole())
+        ->persona_user_id->toBe($this->persona->id)
+        ->reply_to_comment_id->toBe($own->id)
+        ->parent_id->toBeNull()
+        ->and(app(StudioPlanApprovalPreflight::class)->warnings($boost->fresh()))->toBe([]);
+
+    // Never the writer of somebody else's comment, nor one another plan still has write on the post.
+    expect($ownBranch(discussionEditor($boost)->call('openReplyPosted', $this->posted->id)))->toBe([]);
+
+    $scheduling = StudioPlan::factory()->boosting($this->post)->create(['status' => StudioPlanStatus::Approved]);
+    StudioAction::factory()->create([
+        'studio_plan_id' => $scheduling->id,
+        'type' => StudioActionType::CreateComment,
+        'actor_user_id' => $this->persona->id,
+        'status' => StudioActionStatus::Pending,
+        'payload' => ['discussion_node_id' => 1, 'body' => 'Later.'],
+    ]);
+
+    expect($ownBranch(discussionEditor($boost)->call('openReplyPosted', $own->id)))->toBe([]);
+});
+
+it('offers a reply to a Persona\'s comment on the post to its own writer once the plan\'s own reply answered it', function () {
+    $other = studioPersonaWithProfile();
+    $own = postedComment($this->post, '2026-12-01 00:30:00', $this->persona);
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 00:10:00')]);
+    saveStudioDiscussion($this->admin, $boost, [
+        discussionNode(['key' => 'a', 'replyToCommentId' => $own->id, 'personaUserId' => $other->id, 'body' => 'Every summer?', 'offsetSeconds' => 1800]),
+    ]);
+
+    $personas = discussionEditor($boost)->call('openReplyPosted', $own->id)->viewData('dialogData')['personas'];
+
+    expect(array_column(array_filter($personas, fn (array $persona): bool => $persona['ownBranch']), 'id'))->toBe([$this->persona->id]);
 });

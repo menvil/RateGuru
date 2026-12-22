@@ -654,7 +654,9 @@ final class StudioPlanDiscussionEditor extends Component
     /**
      * Reply, on a comment already under a boost's post: an answer to it, a
      * few minutes after it — never before it, and never before the start —
-     * by a Persona that has not commented on the post.
+     * by a Persona that has not commented on the post. Its own writer is
+     * offered too, once somebody else answered it (ownBranchWriter()), but
+     * never chosen first.
      */
     public function openReplyPosted(mixed $commentId): void
     {
@@ -1562,6 +1564,14 @@ final class StudioPlanDiscussionEditor extends Component
         // Active Personas for a new choice, in the post language's tiers; the one chosen is shown whatever its status now.
         $offered = app(PersonasQuery::class)->activeChoices(mb_substr(trim($this->dialogSearch), 0, 100), self::DIALOG_PERSONAS, $plan?->language);
         $chosen = $this->dialogPersona !== null ? $people->get($this->dialogPersona) : null;
+        // A reply to a comment on the post may be its own writer's, answering in its branch once somebody else did.
+        $writer = $posted !== null && $plan !== null && $dialog['mode'] === 'reply-posted'
+            ? $this->ownBranchWriter($rows, $plan, $thread, (int) $posted['id'])
+            : null;
+
+        if ($writer !== null && trim($this->dialogSearch) === '' && ! $offered->contains('id', $writer->id)) {
+            $offered->prepend($writer);
+        }
 
         if ($chosen !== null && ! $offered->contains('id', $chosen->id)) {
             $offered->prepend($chosen);
@@ -1576,7 +1586,11 @@ final class StudioPlanDiscussionEditor extends Component
 
             return [
                 'title' => $dialog['mode'] === 'edit' ? 'Edit '.($labels[$dialog['id']] ?? 'comment') : 'Reply to '.$name,
-                'personas' => $offered->map(fn (User $persona): array => [...(StudioPlanFormat::author($persona) ?? []), 'on' => (int) $persona->id === $this->dialogPersona])->values()->all(),
+                'personas' => $offered->map(fn (User $persona): array => [
+                    ...(StudioPlanFormat::author($persona) ?? []),
+                    'on' => (int) $persona->id === $this->dialogPersona,
+                    'ownBranch' => $writer !== null && (int) $persona->id === (int) $writer->id,
+                ])->values()->all(),
                 'parentLabel' => $name.' · already under the post · '.$posted['body'],
                 // The comment it answers, in seconds after the start: a reply comes no earlier.
                 'parentOffset' => max(0, (int) $start->diffInSeconds($posted['created_at'], false)),
@@ -1636,6 +1650,25 @@ final class StudioPlanDiscussionEditor extends Component
             'meta' => self::nameOf($people, $row['personaUserId']).' · +'.self::relative((int) $row['offsetSeconds']),
             'labels' => implode(', ', array_map(fn (array $entry): string => $labels[$entry['row']['id']] ?? '', $branch)),
         ];
+    }
+
+    /**
+     * The writer of a comment on a boost's post, offered for a reply to it
+     * when that reply may be its own (StudioBoostThread::ownBranchWriterOf()):
+     * somebody else answered it already, under the post or in this plan, and
+     * it is still an active Persona.
+     *
+     * @param  list<array<string, mixed>>  $rows
+     */
+    private function ownBranchWriter(array $rows, StudioPlan $plan, StudioBoostThread $thread, int $commentId): ?User
+    {
+        $repliedBy = array_values(array_map(
+            fn (array $row): ?int => $row['personaUserId'] !== null ? (int) $row['personaUserId'] : null,
+            array_filter($rows, fn (array $row): bool => ($row['replyToCommentId'] ?? null) === $commentId),
+        ));
+        $writer = $thread->ownBranchWriterOf($commentId, (int) $plan->id, $repliedBy);
+
+        return $writer !== null ? app(PersonasQuery::class)->active($writer) : null;
     }
 
     /**

@@ -369,6 +369,30 @@ final readonly class StudioBoostThread
     }
 
     /**
+     * The Persona that wrote this comment on the post, when a reply under it
+     * may be its own, answering in its branch: it may
+     * (personasAnsweringInOwnBranch()), and somebody else replied there
+     * already — under the post, or in the plan's own replies to it, as
+     * `$repliedBy` gives their writers. None otherwise.
+     *
+     * @param  list<int|null>  $repliedBy  the writers of the plan's own replies to this comment
+     */
+    public function ownBranchWriterOf(int $commentId, ?int $exceptPlanId = null, array $repliedBy = []): ?int
+    {
+        $comment = $this->comment($commentId);
+
+        if ($comment === null || ! $comment['repliable'] || ! in_array($comment['user_id'], $this->personasAnsweringInOwnBranch($exceptPlanId), true)) {
+            return null;
+        }
+
+        $writer = $comment['user_id'];
+        $answered = array_filter($this->comments, fn (array $reply): bool => $reply['parent_id'] === $commentId && $reply['user_id'] !== $writer) !== []
+            || array_filter($repliedBy, fn (?int $by): bool => $by !== null && $by !== $writer) !== [];
+
+        return $answered ? $writer : null;
+    }
+
+    /**
      * The other plans still to write on the post: its boosts not settled —
      * a Draft, approved or running — and the publication that made it while
      * it runs, found by the media they share.
