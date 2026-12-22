@@ -31,9 +31,8 @@
         {{-- What nearing the end does by itself, for whoever stopped before it, and to try again after a failure. --}}
         <button
             type="button"
-            x-ref="more"
             x-show="$wire.hasMore && ! loading"
-            x-on:click="more()"
+            x-on:click="more(true)"
             class="{{ \App\Support\View\ButtonLook::classes('secondary', 'md', fullWidth: true) }}"
             data-testid="endless-feed-more"
         >{{ __('ui.feed.show_more') }}</button>

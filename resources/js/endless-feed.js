@@ -14,9 +14,19 @@ const AHEAD = '1600px';
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgEndlessFeed', () => ({
         loading: false,
+        // Whether the button asked for what is on its way, rather than the feed by itself.
+        pressed: false,
         watcher: null,
 
         init() {
+            // Whoever only scrolls is told nothing of an answer that failed — a deploy under way, a session that ran
+            // out — by a dialog over the feed: the button is there to ask again, and then Livewire tells.
+            this.$wire.$interceptMessage('more', ({ onError }) => onError(({ preventDefault }) => {
+                if (! this.pressed) {
+                    preventDefault();
+                }
+            }));
+
             this.watcher = new IntersectionObserver((entries) => {
                 // Several at once when the end came near and went, or was watched anew, in one frame: the last is how
                 // it is now.
@@ -40,31 +50,41 @@ document.addEventListener('alpine:init', () => {
             });
         },
 
-        async more() {
+        async more(pressed = false) {
             if (this.loading || ! this.$wire.hasMore) {
                 return;
             }
 
-            // The button leaves while it works, and the focus with it: whoever pressed it is taken to the first of the
-            // posts it brought.
-            const pressed = document.activeElement === this.$refs.more;
             const last = this.$refs.posts.lastElementChild;
+            this.pressed = pressed;
             this.loading = true;
 
             try {
-                this.$refs.posts.insertAdjacentHTML('beforeend', await this.$wire.more());
+                this.put(await this.$wire.more());
             } catch (_) {
-                // Livewire tells of it; the button is there to try again, and nothing asks by itself meanwhile.
+                // The button is there to ask again; by itself the feed asks when its end comes near anew.
                 return;
             } finally {
                 this.loading = false;
             }
 
+            // The button left while it worked, and the focus with it: whoever pressed it is taken to the first of the
+            // posts it brought.
             if (pressed) {
                 last?.nextElementSibling?.querySelector('[data-post-card-open]')?.focus({ preventScroll: true });
             }
 
             this.watchAnew();
+        },
+
+        // The cards after the last one — those the component has among the posts shown: a feed drawn again from its
+        // beginning while they were on their way has them still to come.
+        put(html) {
+            const shown = new Set(this.$wire.shown);
+            const answer = document.createElement('template');
+            answer.innerHTML = html;
+
+            this.$refs.posts.append(...[...answer.content.children].filter((card) => shown.has(Number(card.dataset.postId))));
         },
 
         // Drawn again from its beginning, where the post just uploaded is.

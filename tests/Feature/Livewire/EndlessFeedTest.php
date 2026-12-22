@@ -8,6 +8,7 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Database\Seeders\DefaultRatingConfigurationSeeder;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
@@ -98,6 +99,15 @@ it('shows no post twice and leaves none out while posts are published, deleted a
         ->not->toContain($new->id);
 })->with(['newest', 'top', 'hot']);
 
+it('goes on in one order where posts are equal: the latest first', function (string $sort) {
+    // As popular and as old as one another, and more of them than two pages hold.
+    $posts = Post::factory()->published()->count(8)->create(['upvotes_count' => 5, 'hot_score' => 5, 'published_at' => now()->subHour(), 'created_at' => now()->subHour()])->modelKeys();
+
+    $feed = Livewire::test(PostFeed::class, ['sort' => $sort]);
+
+    expect([...cardsIn($feed->html()), ...moreOf($feed), ...moreOf($feed)])->toBe(array_reverse($posts));
+})->with(['newest', 'top', 'hot']);
+
 it('keeps to what the visitor asked for', function () {
     $kept = feedOf(5, ['title' => 'Sunset at the pier']);
     Post::factory()->published()->count(4)->create(['title' => 'Something else', 'published_at' => now()->subMinute()]);
@@ -151,18 +161,33 @@ it('reads only the strong post it places, not all that wait', function () {
         ->and($read)->toBeLessThanOrEqual(5);
 });
 
-it('reads the next posts\' cards at once, without counting the feed again', function () {
-    feedOf(9);
-    $feed = Livewire::test(PostFeed::class);
-    $queries = [];
-    DB::listen(function (QueryExecuted $query) use (&$queries) {
-        $queries[] = $query->sql;
-    });
+it('reads the next posts\' cards at once, however many, without counting the feed again', function () {
+    $this->seed(DefaultRatingConfigurationSeeder::class);
+    ProjectSettings::factory()->create(['feature_flags' => ['show_saved_posts' => true]]);
+    $this->actingAs(User::factory()->create());
+    foreach (range(1, 14) as $number) {
+        Post::factory()->published()->withImage()->create(['published_at' => now()->subMinutes($number)]);
+    }
 
-    expect(moreOf($feed))->toHaveCount(3)
-        ->and(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'count(*)') && str_contains($sql, '"posts"')))->toBe([])
-        // The posts, and one query for each thing their cards are drawn from: none for each card.
-        ->and(count(array_filter($queries, fn (string $sql): bool => str_contains($sql, 'from "posts"'))))->toBe(1);
+    $read = function (int $perPage): array {
+        config()->set('feed.default_per_page', $perPage);
+        $feed = Livewire::test(PostFeed::class);
+        $queries = [];
+        DB::listen(function (QueryExecuted $query) use (&$queries) {
+            $queries[] = $query->sql;
+        });
+        $cards = count(moreOf($feed));
+
+        return [$cards, $queries];
+    };
+
+    [$few, $forFew] = $read(2);
+    [$many, $forMany] = $read(6);
+
+    expect([$few, $many])->toBe([2, 6])
+        ->and(array_filter($forMany, fn (string $sql): bool => str_contains($sql, 'count(*)') && str_contains($sql, 'from "posts"')))->toBe([])
+        // One query for each thing the cards are drawn from — votes, saves, ratings, pictures — and none for each card.
+        ->and(count($forMany))->toBe(count($forFew));
 });
 
 it('draws only the first of its own pictures at once, and those it goes on with as they come near', function () {

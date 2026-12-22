@@ -38,6 +38,12 @@ const FEED_IDS_ONCE = "(() => { const ids = [...document.querySelectorAll('[data
 
 const TO_THE_END = 'window.scrollTo(0, document.body.scrollHeight)';
 
+/** How far down the screen a post's card is, to the nearest ten pixels. */
+function cardOnScreen(mixed $page, string $title): int
+{
+    return (int) $page->script("Math.round([...document.querySelectorAll('[data-testid=\"post-card\"]')].find((card) => card.querySelector('[data-testid=\"post-card-title\"]').textContent.trim() === '{$title}').getBoundingClientRect().top / 10)");
+}
+
 /** Goes on to the feed's end, as it grows, until it holds this many cards. */
 function scrollFeedTo(mixed $page, int $cards): void
 {
@@ -98,8 +104,14 @@ it('takes a deleted post off the page, and leaves the visitor where they were', 
     $page->script(TO_THE_END);
     waitForScript($page, "document.querySelector('{$card}') !== null");
 
+    // One before it stays where the visitor sees it.
+    $page->script("document.querySelector('{$card}').scrollIntoView({ block: 'center' })");
+    $before = cardOnScreen($page, 'Post 6');
+
     $page->script("Livewire.dispatch('delete-post', { postId: {$gone->id} })");
     waitForScript($page, "document.querySelector('{$card}') === null");
+    expect(cardOnScreen($page, 'Post 6'))->toBe($before);
+
     scrollFeedTo($page, 8);
 
     expect($page->script(FEED_IDS_ONCE))->toBeTrue();
@@ -115,11 +127,15 @@ it('is where it was left when the visitor comes back to it, and goes on from the
     waitForScript($page, "Alpine.\$data(document.querySelector('[data-testid=\"endless-feed\"]')).loading === false");
     $before = (int) $page->script(FEED_CARDS);
 
+    $page->script("document.querySelectorAll('[data-testid=\"post-card\"]')[5].scrollIntoView({ block: 'center' })");
+    $left = (int) $page->script('window.scrollY');
+
     // A card's author, followed without a page load, and back.
     $page->script("document.querySelectorAll('[data-testid=\"post-card\"]')[5].querySelector('a[href*=\"/u/\"]').click()");
     waitForScript($page, "document.querySelector('[data-testid=\"profile-page\"]') !== null");
     $page->script('history.back()');
     waitForScript($page, "document.querySelector('[data-testid=\"endless-feed\"]') !== null");
+    waitForScript($page, 'Math.abs(window.scrollY - '.$left.') < 50');
 
     expect($page->script(FEED_CARDS))->toBeGreaterThanOrEqual($before);
 
@@ -129,21 +145,28 @@ it('is where it was left when the visitor comes back to it, and goes on from the
     $page->assertNoJavaScriptErrors();
 });
 
-it('takes whoever pressed its button to the first of the posts it brought', function () {
-    endlessFeedOf(8);
+it('asks again by its button after a failure, and takes whoever pressed it to the first of the posts it brought', function () {
+    endlessFeedOf(16);
+    $feed = "Alpine.\$data(document.querySelector('[data-testid=\"endless-feed\"]'))";
+    $button = "document.querySelector('[data-testid=\"endless-feed-more\"]')";
 
-    // The posts come by themselves before the button is reached, unless asking failed: kept from it here.
-    $page = visit(route('feed'))->resize(1280, 900)->assertSee('Post 1');
-    waitForScript($page, FEED_CARDS, 8);
-    $page->script("(() => { const feed = document.querySelector('[data-testid=\"endless-feed\"]'); [...feed.querySelectorAll('[data-testid=\"post-card\"]')].slice(4).forEach((card) => card.remove()); Alpine.\$data(feed).watcher.disconnect(); })()");
-    $page->script("Livewire.getByName('feed.post-feed')[0].\$refresh()");
-    waitForScript($page, "Livewire.getByName('feed.post-feed')[0].hasMore === true && ".FEED_CARDS.' === 4');
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    waitForScript($page, "{$feed}.loading === false && ".FEED_CARDS.' < 16');
 
-    $page->script("(() => { const more = document.querySelector('[data-testid=\"endless-feed-more\"]'); more.focus(); more.click(); })()");
-    waitForScript($page, FEED_CARDS, 8);
-    waitForScript($page, "document.activeElement?.closest('[data-testid=\"post-card\"]')?.textContent.includes('Post 5') === true");
+    // The server answers with an error from here on, as in a deploy; the feed asks it by itself as its end comes near.
+    $page->script("window.__fetch = window.fetch; window.__asked = 0; window.fetch = () => { window.__asked++; return Promise.resolve(new Response('Be right back', { status: 503 })); }");
+    waitForScript($page, '('.TO_THE_END.', window.__asked > 0)');
+    waitForScript($page, "{$feed}.loading === false && getComputedStyle({$button}).display !== 'none'");
+    // Nobody pressed anything, so no dialog tells of it.
+    expect($page->script("document.getElementById('livewire-error') === null"))->toBeTrue();
+    $before = (int) $page->script(FEED_CARDS);
 
-    $page->assertNoJavaScriptErrors();
+    $page->script("window.fetch = window.__fetch; {$button}.focus(); {$button}.click()");
+    waitForScript($page, FEED_CARDS.' > '.$before);
+    waitForScript($page, "document.activeElement?.closest('[data-testid=\"post-card\"]')?.textContent.includes('Post ".($before + 1)."')", true);
+
+    scrollFeedTo($page, 16);
+    expect($page->script(FEED_IDS_ONCE))->toBeTrue();
 });
 
 it('goes back to its beginning for a post just uploaded, and goes on again from there', function () {
