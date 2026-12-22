@@ -25,6 +25,12 @@ final class PostShow extends Component
 
     public int $postId;
 
+    /**
+     * The post the route read, for the page's first drawing: not read again for it. Protected, so it lives for that
+     * request only — every later one reads the post as it is then.
+     */
+    protected ?Post $routePost = null;
+
     public ?string $deleteError = null;
 
     /**
@@ -51,6 +57,7 @@ final class PostShow extends Component
         abort_if($post->trashed(), $post->deleted_from_status === PostStatus::Published ? 410 : 404);
 
         $this->postId = $post->id;
+        $this->routePost = $post;
         $this->askVote = request()->query('vote') === '1';
         $ask = request()->query('ask');
         $this->askGroups = is_string($ask)
@@ -66,7 +73,11 @@ final class PostShow extends Component
 
     public function getPostProperty(): Post
     {
-        return $this->publishedPostDetails->findOrFail($this->postId);
+        $routePost = $this->routePost !== null && $this->routePost->id === $this->postId
+            ? $this->publishedPostDetails->loadedOnto($this->routePost)
+            : null;
+
+        return $routePost ?? $this->publishedPostDetails->findOrFail($this->postId);
     }
 
     public function deletePost(FeedPostDeletionService $feedPostDeletionService): void

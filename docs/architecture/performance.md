@@ -161,6 +161,50 @@ reading it again:
   a vote, the buttons read the post as it is now.
 - **A profile's stats** take the total of the open tab's list (its posts, or
   its saved posts) for that count, instead of counting the same posts again.
+- **The post page** draws the post the route read (`PostShow`,
+  `PublishedPostDetailsQuery::loadedOnto()`), loading onto it what the page
+  draws, rather than reading the same row again; a later Livewire request of
+  the page reads the post as it is then.
+- **A profile's cards** are all its member's, so their author is the member
+  the page read (`UserPublicPostsQuery`): their avatar and level are loaded
+  onto that member once, for the cards and the header alike. A Livewire
+  request of the profile, which reads the member again without their follow
+  counts, counts both in one read (`ProfileStats`).
+
+## Each thing a page reads, once
+
+Measured warm (the settings and the menus cached by a page before), on a site
+with posts with pictures, comments and votes, two rating questions — one with
+a regional scale — and a member with a level, a medal and three
+notifications. `PageQueryCountsTest` holds the pages' numbers; Engagement
+on, then off. The Livewire request is a profile's tab changed, as Livewire's
+test harness makes it; `ProfilePageQueriesTest` holds its follow counts.
+
+| Page | Guest, before | Guest, after | Member, before | Member, after |
+|---|---|---|---|---|
+| Home (12 cards) | 15 / 14 | 15 / 14 | 19 / 17 | 19 / 17 |
+| An author's profile (12 cards) | 17 / 15 | 14 / 13 | 22 / 19 | 19 / 17 |
+| A post with comments | 24 / 22 | 23 / 21 | 31 / 28 | 30 / 27 |
+| A profile's tab changed (a Livewire request) | — | — | 10 / 9 | 9 / 8 |
+
+What a page still reads twice, and why it stays:
+
+- **Two `media_assets` and two `media_variants` reads** on a list: the
+  posts' pictures and their authors' avatars, two relations of different
+  rows.
+- **The post's author and the commenters** (`users`, their avatars and
+  levels): different people, read by the post and by its comments.
+- **Each rating question's counts and the viewer's answer** on the post page
+  and the panel (`RatingVoting`, one component a question): a query each per
+  question. The cards of a list read them for every card at once
+  (`RatingVotingStateLoader`).
+- **The comments' two counts** (`CommentListQuery`): all of them, and the top
+  level ones the list pages through.
+- **The bell, once opened**: the unread count, the unread notices and the read
+  ones that fill the rest.
+
+Settings, the viewer's role, the language and the visitor's country are read
+once a request or come from the cache: none of them is read again by a page.
 
 ## One dialog per page
 

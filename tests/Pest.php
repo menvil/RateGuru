@@ -18027,3 +18027,26 @@ final class SelectiveDeleteFailureStorage implements MediaStorage
         return $this->real->lastModified($location);
     }
 }
+
+/**
+ * The SQL a page's second drawing runs, in order: measured warm, as most pages are drawn — the menus' and the
+ * settings' caches filled by the first, and the settings read, since a picture's address comes from them.
+ *
+ * @return list<string>
+ */
+function warmPageSql(string $url, ?User $viewer = null): array
+{
+    if ($viewer !== null) {
+        test()->actingAs($viewer);
+    }
+
+    test()->get($url)->assertOk();
+    app(ProjectSettingsManager::class)->current();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    test()->get($url)->assertOk();
+    DB::disableQueryLog();
+
+    return array_map(fn (array $query): string => $query['query'], DB::getQueryLog());
+}
