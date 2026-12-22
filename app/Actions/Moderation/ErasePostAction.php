@@ -50,19 +50,25 @@ final class ErasePostAction
 
     /**
      * All that erasing the post takes with it, for the administrator to
-     * confirm. Its picture's fingerprints are read first where they are not
-     * recorded yet: without them no copy is found, and nothing would refuse
-     * the file afterwards.
+     * confirm. The fingerprints of its picture, and of each copy found, are
+     * read first where they are not recorded yet: without them a copy is
+     * missed, and nothing would refuse the file afterwards.
      */
     public function plan(Post $post): ErasurePlan
     {
-        $asset = $post->image_asset_id === null ? null : MediaAsset::withTrashed()->find($post->image_asset_id);
+        $found = array_filter([$post->image_asset_id]);
+        $read = [];
 
-        if ($asset !== null) {
-            $this->fingerprints->recordAllOf($asset);
-        }
+        do {
+            foreach (MediaAsset::withTrashed()->whereKey(array_diff($found, $read))->lazyById(100) as $asset) {
+                $this->fingerprints->recordAllOf($asset);
+            }
 
-        return $this->plans->forPost($post);
+            [$read, $plan] = [$found, $this->plans->forPost($post)];
+            $found = $plan->assetIds;
+        } while (array_diff($found, $read) !== []);
+
+        return $plan;
     }
 
     /**

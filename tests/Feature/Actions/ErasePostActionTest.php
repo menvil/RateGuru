@@ -271,6 +271,17 @@ it('reads the fingerprints of a picture stored before they were recorded, so its
         ->and(MediaErasureFingerprint::isErased([hash('sha256', 'smaller an old photo')]))->toBeTrue();
 });
 
+it('reads a copy’s sizes too where they were not recorded, and follows them to the next copy', function () {
+    $post = postWithPicture('a photo');
+    $copy = postWithPicture('encoded once more', ['source_sha256' => hash('sha256', 'a photo')]);
+    $copy->imageAsset->variants()->update(['checksum_sha256' => null]);
+    $third = postWithPicture('yet another', ['source_sha256' => hash('sha256', 'smaller encoded once more')]);
+
+    expect(app(ErasePostAction::class)->plan($post)->postIds)->toBe([$post->id, $copy->id, $third->id]);
+    erase($this->admin, $post);
+    expect(MediaErasureFingerprint::isErased([hash('sha256', 'smaller encoded once more')]))->toBeTrue();
+});
+
 it('forgets the post where its words are kept outside it: notifications and Content Studio', function () {
     $post = postWithPicture();
     $post->update(['title' => 'Jane Doe, 12 Oak Street']);
@@ -318,4 +329,9 @@ it('leaves nothing for the audit to find', function () {
         ->expectsOutputToContain('Variants with a missing physical file: 0')
         ->assertExitCode(0);
     expect(app(MediaAuditService::class)->run()->releasedButReferenced)->toBe(0);
+
+    // The game lets go of it: its row is purged like any other's, and the audit counts it so.
+    GameRoundOption::query()->delete();
+    $this->travel(1)->years();
+    expect(app(MediaAuditService::class)->run()->purgeableAssets)->toBe(1);
 });

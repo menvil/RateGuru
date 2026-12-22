@@ -67,7 +67,7 @@ final class MediaAuditService
 
                     if ($asset->trashed()) {
                         // An erased picture's row stays for the game or plan that still names it: meant, not found.
-                        if (MediaEraser::isErased($asset)) {
+                        if ($isReferenced && MediaEraser::isErased($asset)) {
                             $softDeletedWithinGrace++;
                         } elseif ($isReferenced) {
                             // Released while something still shows it —
