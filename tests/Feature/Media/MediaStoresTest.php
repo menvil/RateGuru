@@ -411,6 +411,25 @@ it('connects a service from Settings → Media, and never shows a secret again',
     $page->call('edit', 'server')->assertNotFound();
 });
 
+it('asks for the keys again once they can’t be read, and takes them', function () {
+    connectR2($this->admin);
+    DB::table('media_stores')->update(['credentials' => 'encrypted with another application key']);
+    $this->actingAs($this->admin);
+
+    Livewire::test(MediaStores::class)
+        ->call('edit', 'r2')
+        ->assertSee('The saved keys can’t be read')
+        ->assertDontSee('Saved. Leave empty to keep it.')
+        ->assertSet('form.public_bucket', 'rg-media')
+        ->set('form.key', 'key-id')
+        ->call('save')
+        ->assertHasErrors(['form.public_secret'])
+        ->set('form.public_secret', 'typed again')
+        ->call('save')
+        ->assertSet('editing', null);
+    expect(MediaStore::query()->sole()->credentials['public'])->toBe(['key' => 'key-id', 'secret' => 'typed again']);
+});
+
 it('asks for each Bunny zone’s own password, and for no key', function () {
     $this->actingAs($this->admin);
 

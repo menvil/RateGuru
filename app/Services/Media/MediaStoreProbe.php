@@ -67,7 +67,7 @@ final readonly class MediaStoreProbe
 
     private function said(Throwable $exception, string $step): string
     {
-        for ($cause = $exception; $cause !== null && ! $cause instanceof AwsException; $cause = $cause->getPrevious());
+        $cause = $this->answerIn($exception);
 
         if ($cause === null) {
             report($exception);
@@ -87,5 +87,19 @@ final readonly class MediaStoreProbe
             'RequestTimeTooSkewed' => 'this server’s clock is wrong.',
             default => "the site could not {$step}: ".($cause->getAwsErrorCode() ?? 'HTTP '.$cause->getStatusCode()).'.',
         };
+    }
+
+    /** The service's own answer, which the disk wraps in an exception of its own. */
+    private function answerIn(Throwable $exception): ?AwsException
+    {
+        do {
+            if ($exception instanceof AwsException) {
+                return $exception;
+            }
+
+            $exception = $exception->getPrevious();
+        } while ($exception !== null);
+
+        return null;
     }
 }

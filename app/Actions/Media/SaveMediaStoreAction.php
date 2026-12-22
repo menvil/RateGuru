@@ -61,6 +61,12 @@ final class SaveMediaStoreAction
             }
 
             $row ??= new MediaStore(['provider' => $provider]);
+
+            if ($row->exists && $row->readableCredentials() === null) {
+                // Forgotten as it was read: the save compares the old keys with the new, and unreadable ones can't be compared.
+                $row->setRawAttributes(['credentials' => null] + $row->getAttributes(), true);
+            }
+
             $row->forceFill([
                 'endpoint' => $store->endpoint,
                 'public_bucket' => $store->public_bucket,
@@ -77,7 +83,7 @@ final class SaveMediaStoreAction
 
     private function filled(MediaStoreProvider $provider, MediaStoreDraft $draft, ?MediaStore $before): MediaStore
     {
-        $kept = $before?->credentials;
+        $kept = $before?->readableCredentials();
         $public = ['key' => trim($draft->publicKey), 'secret' => trim($draft->publicSecret) ?: ($kept['public']['secret'] ?? '')];
         $private = $provider->hasAKeyForEachPlace()
             ? ['key' => trim($draft->privateKey), 'secret' => trim($draft->privateSecret) ?: ($kept['private']['secret'] ?? '')]

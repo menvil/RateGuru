@@ -51,7 +51,7 @@
         @php
             $error = fn (string $field): ?string => $errors->first('form.'.$field) ?: null;
             $place = ucfirst($service->placeName());
-            $kept = $lockVersion > 0 ? 'Saved. Leave empty to keep it.' : null;
+            $kept = $hasKeys ? 'Saved. Leave empty to keep it.' : null;
             $each = $service->hasAKeyForEachPlace();
         @endphp
         <x-admin.ui.drawer
@@ -63,6 +63,10 @@
         >
             <form id="rg-admin-media-store-form" class="rg-admin-settings__store" wire:submit="save" autocomplete="off">
                 <p class="rg-admin-switch-row__hint">Before anything is saved, a small file is written, read and deleted in both places. What doesn’t work isn’t kept.</p>
+
+                @if ($lockVersion > 0 && ! $hasKeys)
+                    <x-admin.ui.inline-notice tone="warning">The saved keys can’t be read: the site’s application key is not the one they were encrypted with. Enter them again.</x-admin.ui.inline-notice>
+                @endif
 
                 @if ($problem !== null)
                     <x-admin.ui.inline-notice tone="danger" data-testid="media-store-problem">{{ $problem }}</x-admin.ui.inline-notice>

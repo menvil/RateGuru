@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Enums\MediaStoreProvider;
 use App\Enums\MediaVisibility;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\Model;
 
 /**
@@ -45,6 +46,22 @@ class MediaStore extends Model
     public function bucket(MediaVisibility $visibility): string
     {
         return $visibility === MediaVisibility::Public ? $this->public_bucket : $this->private_bucket;
+    }
+
+    /**
+     * The keys, or null when they can't be read — the database was restored
+     * without the application key they were encrypted with, and only typing
+     * them again helps.
+     *
+     * @return array{public: array{key: string, secret: string}, private: array{key: string, secret: string}}|null
+     */
+    public function readableCredentials(): ?array
+    {
+        try {
+            return $this->credentials;
+        } catch (DecryptException) {
+            return null;
+        }
     }
 
     /** @return array{key: string, secret: string} */

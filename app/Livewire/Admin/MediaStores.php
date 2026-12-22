@@ -42,6 +42,10 @@ final class MediaStores extends Component
     #[Locked]
     public int $lockVersion = 0;
 
+    /** Whether the service has keys the site can still read, for a secret left empty to keep. */
+    #[Locked]
+    public bool $hasKeys = false;
+
     /** @var array<string, string> */
     public array $form = [];
 
@@ -58,12 +62,14 @@ final class MediaStores extends Component
         $store = MediaStore::query()->where('provider', $service)->first();
         [$this->editing, $this->disconnecting, $this->problem] = [$service->value, null, null];
         $this->lockVersion = $store->lock_version ?? 0;
+        $keys = $store?->readableCredentials();
+        $this->hasKeys = $keys !== null;
         $this->form = [
             'endpoint' => $store->endpoint ?? '',
             'public_bucket' => $store->public_bucket ?? '',
             'private_bucket' => $store->private_bucket ?? '',
             // A Bunny zone's key is its name, so it is not asked for.
-            'key' => $store === null || $service->hasAKeyForEachPlace() ? '' : $store->credentials['public']['key'],
+            'key' => $keys === null || $service->hasAKeyForEachPlace() ? '' : $keys['public']['key'],
             'public_secret' => '',
             'private_secret' => '',
         ];
@@ -75,7 +81,7 @@ final class MediaStores extends Component
         $service = $this->service((string) $this->editing);
         $this->problem = null;
         $each = $service->hasAKeyForEachPlace();
-        $secret = [$this->lockVersion === 0 ? 'required' : 'nullable', 'string', 'max:255'];
+        $secret = [$this->hasKeys ? 'nullable' : 'required', 'string', 'max:255'];
 
         $form = $this->validate([
             'form.endpoint' => ['required', 'string', 'max:255', function (string $attribute, mixed $value, Closure $fail) use ($service): void {
@@ -120,7 +126,7 @@ final class MediaStores extends Component
 
     public function close(): void
     {
-        $this->reset('editing', 'disconnecting', 'lockVersion', 'form', 'problem');
+        $this->reset('editing', 'disconnecting', 'lockVersion', 'hasKeys', 'form', 'problem');
         $this->resetValidation();
     }
 
