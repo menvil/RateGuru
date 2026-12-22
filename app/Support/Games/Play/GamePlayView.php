@@ -486,6 +486,10 @@ final readonly class GamePlayView
         ]));
         $assets = MediaAsset::query()->with('variants')->whereIn('id', $assetIds)->get()->keyBy('id');
         $progress = [];
+        // An option's picture as its round draws it: the one chosen in the editor, or its own.
+        $picture = fn (int $at, object $option): ?ResponsiveImage => isset($pictures[$at.':'.$option->position])
+            ? new ResponsiveImage($pictures[$at.':'.$option->position]['src'], null, null, $pictures[$at.':'.$option->position]['width'], $pictures[$at.':'.$option->position]['height'], adult: AdultContent::notKnownSafe($assets->get((int) $option->assetId)))
+            : self::image($assets->get((int) $option->assetId), self::PAIR_SIZES);
 
         foreach (array_keys($rounds) as $position) {
             $progress[] = match (true) {
@@ -508,11 +512,10 @@ final readonly class GamePlayView
             'options' => $round === null ? [] : array_map(fn ($option): array => [
                 'position' => $option->position,
                 'label' => $option->label->in($locale),
-                'image' => isset($pictures[$index.':'.$option->position])
-                    ? new ResponsiveImage($pictures[$index.':'.$option->position]['src'], null, null, $pictures[$index.':'.$option->position]['width'], $pictures[$index.':'.$option->position]['height'], adult: AdultContent::notKnownSafe($assets->get((int) $option->assetId)))
-                    : self::image($assets->get((int) $option->assetId), self::PAIR_SIZES),
+                'image' => $picture($index, $option),
             ], $round->options),
-            'preload' => $next === null ? [] : array_values(array_filter(array_map(fn ($option): ?string => self::image($assets->get((int) $option->assetId), self::PAIR_SIZES)?->src, $next->options))),
+            // The next pair's pictures, for the page to fetch while this one is on screen.
+            'preload' => $next === null ? [] : array_values(array_filter(array_map(fn ($option): ?ResponsiveImage => $picture($index + 1, $option), $next->options))),
             'progress' => $progress,
             'reveal' => $reveal === null || $round === null ? null : self::reveal($round, $reveal, $locale),
         ];
@@ -738,7 +741,7 @@ final readonly class GamePlayView
 
         $image = app(PostImagePresenter::class)->responsiveAsset($asset, PostImageContext::Feed);
 
-        return $image === null ? null : new ResponsiveImage($image->src, $image->srcset, $image->srcset !== null ? $sizes : null, $image->width, $image->height, adult: AdultContent::notKnownSafe($asset));
+        return $image === null ? null : new ResponsiveImage($image->src, $image->srcset, $image->srcset !== null ? $sizes : null, $image->width, $image->height, $image->srcset !== null ? $image->avifSrcset : null, adult: AdultContent::notKnownSafe($asset));
     }
 
     private static function percent(float $share): string

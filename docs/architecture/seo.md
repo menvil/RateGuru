@@ -171,18 +171,19 @@ or none, does not:
 
 Only what the page draws decides: a post card (the feed, a profile, Saved
 posts), a post's own page, a shared result, and a game's pictures
-(`x-games.picture`). A post without a picture, and a picture only prepared —
-the cover of a game whose pair is on screen, the next pair, fetched ahead —
-label nothing. Both labels are added once the page is drawn whole, so a
+(`x-games.picture`) — the pair on screen, and the next one, which the page
+holds out of sight to fetch it ahead. A post without a picture, and a picture
+only prepared, such as the cover of a game whose pair is on screen, label
+nothing. Both labels are added once the page is drawn whole, so a
 picture drawn after the page's head counts too. So the home page in its NSFW
 default is labelled, the SFW feed and `?mode=sfw` are not, and the static
 pages never are. A label on the whole site would keep its safe pages out of
 SafeSearch too.
 
 The label is the page's as it was asked for, which is what search engines and
-filters read. What a visitor then opens on it — the next pair of a game,
+filters read. What a visitor then opens on it — a later pair of a game,
 another page of the feed — is drawn into the same page and does not relabel
-it: a game that starts with a safe pair and goes on to one that is not is
+it: a game that starts with safe pairs and comes to one that is not later is
 unlabelled at its address.
 
 ## The SFW feed

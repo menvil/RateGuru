@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\ContentRating;
 use App\Enums\MediaVariantName;
 use App\Livewire\Posts\PostViewer;
 use App\Models\EngagementMedal;
@@ -8,7 +9,9 @@ use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Models\User;
 use App\Support\Engagement\SiteMedals;
+use App\Support\Games\Play\GamePlayView;
 use App\Support\Media\MedalArtPresenter;
+use App\Support\Seo\AdultContent;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -165,4 +168,49 @@ it('reads the AVIF copy of the square a medal is drawn from, and none while it i
     ])->load('artAsset.variants', 'tiers');
 
     expect(app(SiteMedals::class)->present($medal, size: 48)['artAvif'])->toBe(Storage::disk('public')->url($copy->path));
+});
+
+it('draws a game\'s pair with its AVIF copies first, and fetches the next pair out of sight by the same rules', function () {
+    $rounds = liveGame(publishableGameDraft(2))->read()->rounds;
+    $asset = fn (int $round, int $option): MediaAsset => MediaAsset::query()->findOrFail($rounds[$round]->options[$option]->assetId);
+
+    foreach ([0, 1] as $round) {
+        foreach ([MediaVariantName::PostFeed640Avif, MediaVariantName::PostFeed1280Avif] as $name) {
+            MediaVariant::factory()->named($name)->create(['media_asset_id' => $asset($round, 0)->id]);
+        }
+    }
+
+    // The pair on screen is safe, the next is not known to be.
+    MediaAsset::query()->update(['content_rating' => ContentRating::Unknown]);
+    MediaAsset::query()->whereKey([$asset(0, 0)->id, $asset(0, 1)->id])->update(['content_rating' => ContentRating::Sfw]);
+
+    $round = GamePlayView::roundOf($rounds, [], 0, null, 'en');
+    $dom = livewireDom(view('livewire.games.steps.game', ['data' => ['round' => $round, 'options' => []], 'shown' => [], 'texts' => []])->render());
+    $source = fn (string $within): ?DOMElement => $dom->query($within."//picture/source[@type='image/avif']")->item(0);
+    $shown = $source("//*[@data-testid='game-option-0']");
+    $next = $source("//*[@data-testid='game-next-pair']");
+
+    expect($shown?->getAttribute('srcset'))->toContain('.avif 640w')->toContain('.avif 1280w')
+        ->and($shown?->getAttribute('sizes'))->toBe($dom->query("//*[@data-testid='game-option-0']//img")->item(0)?->getAttribute('sizes'))
+        // A picture without copies is its img alone.
+        ->and($source("//*[@data-testid='game-option-1']"))->toBeNull()
+        ->and($next?->getAttribute('srcset'))->toContain('.avif 640w')
+        ->and($next?->getAttribute('sizes'))->toBe($shown?->getAttribute('sizes'))
+        ->and($dom->query("//*[@data-testid='game-next-pair' and @hidden]//img[@fetchpriority='low']")->length)->toBe(2)
+        ->and($dom->query('//link[@rel="prefetch"]')->length)->toBe(0)
+        // Fetched only once the pair on screen has its pictures (rgGameRound).
+        ->and($dom->query("//template[@x-if='pairDrawn']")->length)->toBe(1)
+        // The page holds a picture not known to be safe, in sight or not: it is labelled (AdultContent).
+        ->and(AdultContent::shown(request()))->toBeTrue();
+});
+
+it('fetches the next pair as the editor has it, where a picture was chosen and not saved yet', function () {
+    $rounds = liveGame(publishableGameDraft(2))->read()->rounds;
+    $chosen = ['src' => 'https://media.test/chosen.webp', 'width' => 800, 'height' => 600];
+
+    $round = GamePlayView::roundOf($rounds, [], 0, null, 'en', pictures: ['1:0' => $chosen]);
+
+    expect($round['preload'])->toHaveCount(2)
+        ->and($round['preload'][0]->src)->toBe($chosen['src'])
+        ->and(GamePlayView::roundOf($rounds, [], 1, null, 'en', pictures: ['1:0' => $chosen])['options'][0]['image'])->toEqual($round['preload'][0]);
 });

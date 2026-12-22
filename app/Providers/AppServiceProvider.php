@@ -41,6 +41,8 @@ use App\Support\Auth\RecordMemberPlaceOnSignIn;
 use App\Support\Auth\RememberSessionGenerationOnLogin;
 use App\Support\Auth\SendConfirmationMailOnSignUp;
 use App\Support\Auth\SocialProviderAvailability;
+use App\Support\Database\KeptPostgresConnector;
+use App\Support\Database\WebWorkerConnection;
 use App\Support\Engagement\ClaimGuestEngagementFactsOnSignIn;
 use App\Support\Engagement\RecordAccountFactsOnSignUp;
 use App\Support\Engagement\SiteLevels;
@@ -92,6 +94,7 @@ use Illuminate\Auth\Events\Registered;
 use Illuminate\Auth\Events\Verified;
 use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
@@ -106,6 +109,9 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
+        WebWorkerConnection::keepOpen($this->app->make(Repository::class));
+        $this->app->bind('db.connector.pgsql', KeptPostgresConnector::class);
+
         $this->app->bind(SendEmailVerificationNotification::class, SendConfirmationMailOnSignUp::class);
 
         // The push services a subscription may point at, read from config/push.php wherever one is checked.

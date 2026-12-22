@@ -117,7 +117,16 @@
         @endif
     </div>
 
-    @foreach ($round['preload'] as $src)
-        <link rel="prefetch" as="image" href="{{ $src }}">
-    @endforeach
+    {{-- The next pair, fetched once this one's pictures are in, by drawing it out of sight: the browser picks each
+         picture's file — its format and its size for this screen — by the same rules as when the pair is shown, so
+         it fetches the one it will show. A link that prefetches names one file for every screen. --}}
+    @if ($round['preload'] !== [])
+        <template x-if="pairDrawn">
+            <div hidden data-testid="game-next-pair">
+                @foreach ($round['preload'] as $image)
+                    <x-games.picture :image="$image" fetchpriority="low" decoding="async" />
+                @endforeach
+            </div>
+        </template>
+    @endif
 </section>
