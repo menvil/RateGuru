@@ -84,7 +84,7 @@ it('names the live game the post stops, as gone for good', function () {
     Livewire::test(ListPosts::class, ['status' => 'published'])
         ->call('askToErase', $post->id)
         ->assertSee('stops for players: this post is in pair 1.')
-        ->assertSee('It goes on once a version with another post is published.')
+        ->assertSee('It goes on once a version with another post is published and takes over the traffic.')
         ->assertDontSee('is restored');
 });
 
