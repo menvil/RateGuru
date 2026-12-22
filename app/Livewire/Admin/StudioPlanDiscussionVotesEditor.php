@@ -767,6 +767,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
 
         if ($plan !== null) {
             $this->forgetVanished($anchors);
+            $this->adoptAppeared($anchors);
         }
 
         if ($this->changed) {
@@ -1353,6 +1354,32 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $this->toast(($one ? 'A comment' : count($vanished).' comments').' already under the post '.($one ? 'is' : 'are').' no longer shown there: '
             .($one ? 'its ' : 'their ').$votes.' prepared '.($votes === 1 ? 'vote is' : 'votes are').' taken away.', 'warning');
         $this->change();
+    }
+
+    /**
+     * The comments already under the post it shows now that it did not when
+     * the editor read them — written since by a member, say — taken into the
+     * settings with no votes yet, so that each can be opened and given votes
+     * as the others are. Those already set keep their settings, and none
+     * given no votes is a change: the votes as saved are still the saved ones.
+     *
+     * @param  array<int|string, array<string, mixed>>  $anchors  the comments votes are prepared on now (anchors()), read from the plan as it is
+     */
+    private function adoptAppeared(array $anchors): void
+    {
+        $appeared = array_diff_key(array_filter($anchors, fn (array $anchor): bool => $anchor['posted']), $this->targets);
+
+        if ($appeared === []) {
+            return;
+        }
+
+        $wasSaved = $this->settingsKey() === $this->savedFor;
+
+        foreach (array_keys($appeared) as $key) {
+            $this->targets[$key] = self::emptyTarget(self::TIMING[0], self::TIMING[1]);
+        }
+
+        $this->savedFor = $wasSaved ? $this->settingsKey() : $this->savedFor;
     }
 
     /** The settings are the saved votes' now: the saved ones preferred again, as drawn. */

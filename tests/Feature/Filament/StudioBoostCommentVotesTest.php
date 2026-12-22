@@ -195,6 +195,50 @@ it('keeps saving the votes on the other comments once a comment already there is
     expect(StudioPlanVote::query()->where('studio_plan_id', $this->boost->id)->pluck('comment_id')->all())->toBe([$this->member->id, $this->member->id]);
 });
 
+it('opens and prepares votes on a comment written under the post while the editor is open, the others keeping what was set', function () {
+    $editor = discussionVotesEditor($this->boost)->call('setVotes', 'p'.$this->member->id, 'up', 2)->assertHasNoErrors();
+    $later = postedComment($this->post, '2026-12-01 00:40:00', User::factory()->create(), body: 'Nice.');
+    $key = 'p'.$later->id;
+
+    // Drawn on the next request with no votes yet, and no change to save.
+    $editor->call('$refresh')
+        ->assertSet("targets.{$key}", ['up' => 0, 'down' => 0, 'priority' => 'normal', 'first' => 300, 'spread' => 21_600, 'moments' => []])
+        ->assertSet('targets.p'.$this->member->id.'.up', 2)
+        ->assertSet('unsaved', false)
+        ->call('select', $key)->assertSet('selected', $key)
+        ->call('setVotes', $key, 'down', 1)
+        ->assertHasNoErrors()
+        ->assertSet("targets.{$key}.down", 1);
+
+    expect(StudioPlanVote::query()->where('studio_plan_id', $this->boost->id)->orderBy('comment_id')->pluck('comment_id')->all())
+        ->toBe([$this->member->id, $this->member->id, $later->id]);
+});
+
+it('keeps a comment already there apart from one of the plan\'s own by its key, through selecting it and setting its votes and timing', function () {
+    $node = saveStudioDiscussion($this->admin, $this->boost, [
+        discussionNode(['key' => 'c1', 'personaUserId' => $this->voters[0]->id, 'body' => 'Gorgeous evening light.', 'offsetSeconds' => 3_600]),
+    ])->ids['c1'];
+    $key = 'p'.$this->member->id;
+
+    $editor = discussionVotesEditor($this->boost)
+        // The comment's bare id names no comment already there: only its key does.
+        ->call('select', $this->member->id)->assertSet('selected', null)
+        ->call('select', $key)->assertSet('selected', $key)
+        ->call('stepVotes', $key, 'up', 1)
+        ->call('setVotes', $key, 'down', 1)
+        ->call('setTiming', 'spread', 86_400, $key)
+        ->assertHasNoErrors()
+        ->assertSet("targets.{$key}", fn (array $target): bool => [$target['up'], $target['down'], $target['spread']] === [1, 1, 86_400])
+        ->assertSet("targets.{$node}", fn (array $target): bool => [$target['up'], $target['down'], $target['spread']] === [0, 0, 21_600])
+        ->assertSet('targets.p'.$this->reply->id.'.spread', 21_600);
+    $vote = StudioPlanVote::query()->where('comment_id', $this->member->id)->where('vote_type', 'up')->sole();
+
+    $editor->call('setMoment', $key, $vote->persona_user_id, 7_200)->assertHasNoErrors();
+
+    expect($vote->fresh()->offset_seconds)->toBe(7_200)
+        ->and(StudioPlanVote::query()->where('studio_plan_id', $this->boost->id)->whereNotNull('discussion_node_id')->exists())->toBeFalse();
+});
+
 it('takes the votes prepared on a comment hidden while the editor is open away with it, says so, and saves the rest', function () {
     $editor = discussionVotesEditor($this->boost)->call('setVotes', 'p'.$this->reply->id, 'up', 2)->assertHasNoErrors();
     expect(StudioPlanVote::query()->where('comment_id', $this->reply->id)->count())->toBe(2);

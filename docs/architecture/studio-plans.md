@@ -1048,7 +1048,11 @@ while the editor is open — hidden or deleted — is taken out of the settings
 on the next request, so it never holds up a save of the others: given no
 votes it goes unsaid, given some they go with it, said in a warning, and the
 change is saved; any refusal of a comment no longer drawn is said in the
-Generate strip's status all the same. **Spread over the posted comments**, on the Comment
+Generate strip's status all the same. One the post starts showing while the
+editor is open — written since by a member, say — is taken into the settings
+on the next request with no votes and the default timing, the others keeping
+what was set, so its breakdown opens and takes votes like any other's; that
+alone is no change to save. **Spread over the posted comments**, on the Comment
 votes card, sets them all at once: so many votes, so many in a hundred of them
 up, over so long from each comment's moment, the votes prepared on them
 replaced (`spreadOnPosted()`). They are never shared out evenly:
