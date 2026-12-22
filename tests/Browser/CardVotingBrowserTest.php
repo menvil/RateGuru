@@ -258,8 +258,9 @@ it('votes from a card\'s bottom row when Project settings put a card\'s votes un
 
     $page = visit(route('feed'))->resize(1440, 900)->assertVisible($up);
 
-    // The post starts at the card's own edge: no column of votes beside it.
-    expect($page->script("Math.abs(document.querySelector('{$card} [data-testid=\"post-card-link\"]').getBoundingClientRect().left - document.querySelector('{$card} footer').getBoundingClientRect().left) < 1"))->toBeTrue();
+    // The post starts at the card's own padding edge: one column, no votes beside it.
+    expect($page->script("getComputedStyle(document.querySelector('{$card}')).gridTemplateColumns.split(' ').length"))->toBe(1)
+        ->and($page->script("(() => { const card = document.querySelector('{$card}'); const style = getComputedStyle(card); return Math.abs(document.querySelector('{$card} footer').getBoundingClientRect().left - (card.getBoundingClientRect().left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft))) < 1; })()"))->toBeTrue();
 
     $page->click($up);
     waitForScript($page, "document.querySelector('{$up}').getAttribute('aria-pressed')", 'true');
