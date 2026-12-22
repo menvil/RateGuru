@@ -135,6 +135,7 @@ final class MediaVariantWriter
                 'mime_type' => $generated->mimeType,
                 'extension' => $generated->extension,
                 'byte_size' => $generated->byteSize,
+                'checksum_sha256' => hash('sha256', $generated->bytes),
                 'width' => $generated->width,
                 'height' => $generated->height,
             ],
@@ -175,6 +176,7 @@ final class MediaVariantWriter
                 'mime_type' => $file->mimeType,
                 'extension' => $file->extension,
                 'byte_size' => $file->byteSize,
+                'checksum_sha256' => hash_file('sha256', $file->localPath) ?: null,
                 'width' => $file->width,
                 'height' => $file->height,
                 'duration_ms' => $file->durationMs,
@@ -212,6 +214,12 @@ final class MediaVariantWriter
                 ->where('name', $name)
                 ->first();
             $moved = $previous !== null && ($previous->disk !== $current->disk || $previous->path !== $path);
+
+            if ($previous !== null && ! $moved) {
+                // Unknown while its file is being replaced: should the row not follow, it names no fingerprint rather
+                // than the old file's, and media:record-checksums reads the one that is there.
+                MediaVariant::query()->whereKey($previous->id)->toBase()->update(['checksum_sha256' => null]);
+            }
 
             $store($location, $current->visibility);
 

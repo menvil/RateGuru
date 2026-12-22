@@ -113,6 +113,8 @@ final class VideoAssetProcessor
         $source = $work.'/original';
         $this->storage->copyToFile($original, $source);
         $policy->assertWithinByteLimit((int) filesize($source));
+        // One stored before its fingerprint was recorded: saved with the master, after which nothing tells it.
+        $asset->source_sha256 ??= hash_file('sha256', $source) ?: null;
 
         $probe = $this->probe->probe($source);
         $policy->assertAcceptable($probe, (int) filesize($source));
@@ -183,6 +185,11 @@ final class VideoAssetProcessor
                 .pathinfo($original->path, PATHINFO_FILENAME).'.mp4',
         );
 
+        if ($asset->disk === $location->disk && $asset->path === $location->path) {
+            // A retry writes over the master of the run before it: unknown until the new one is there.
+            $asset->forceFill(['checksum_sha256' => null])->save();
+        }
+
         $this->storage->putFile($location, $master, MediaVisibility::Public);
 
         $asset->forceFill([
@@ -192,6 +199,7 @@ final class VideoAssetProcessor
             'mime_type' => self::MASTER_MIME,
             'extension' => 'mp4',
             'byte_size' => (int) filesize($master),
+            'checksum_sha256' => hash_file('sha256', $master) ?: null,
             'width' => $probe->width,
             'height' => $probe->height,
             'aspect_ratio' => round($probe->width / max(1, $probe->height), 6),

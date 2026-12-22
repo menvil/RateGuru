@@ -25,6 +25,7 @@ it('creates media_assets table with required columns', function () {
         'aspect_ratio',
         'orientation',
         'checksum_sha256',
+        'source_sha256',
         'status',
         'visibility',
         'processing_error',

@@ -11,5 +11,7 @@ final readonly class NormalizedImage
         public int $byteSize,
         public int $width,
         public int $height,
+        /** The SHA-256 of the file it was made from, as it arrived; null where there was none. */
+        public ?string $sourceSha256 = null,
     ) {}
 }
