@@ -12,4 +12,5 @@ return [
     'login_required' => 'Skráðu þig inn til að vista færslur.',
     'feature_disabled' => 'Slökkt er á vistun færslna.',
     'post_unavailable' => 'Þessi færsla er ekki aðgengileg.',
+    'no_connection' => 'Engin tenging. Reyndu aftur.',
 ];

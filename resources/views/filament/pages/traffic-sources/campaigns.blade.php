@@ -104,27 +104,7 @@
         @endif
     </section>
 
-    <section class="rg-admin-traffic__panel" data-testid="traffic-latest-clicks" wire:poll.30s.visible>
-        <header class="rg-admin-traffic__perf-head">
-            <div>
-                <h2 class="rg-admin-traffic__panel-title">Latest clicks</h2>
-                <p class="rg-admin-traffic__note">Every network link, newest first. Start a campaign and its first clicks show up here within a minute, already under its ID.</p>
-            </div>
-            <span class="rg-admin-traffic__live"><span class="rg-admin-traffic__live-dot"></span>Live</span>
-        </header>
-        @forelse ($latestClicks as $click)
-            <div class="rg-admin-traffic__click">
-                <span class="rg-admin-traffic__note">{{ $click['at']->format('H:i') }}</span>
-                <span class="rg-admin-traffic__click-text">
-                    <span class="rg-admin-traffic__perf-title">{{ $click['name'] }}</span>
-                    <span class="rg-admin-traffic__mono rg-admin-traffic__note">{{ $click['query'] }}</span>
-                </span>
-                <span class="rg-admin-traffic__note">{{ $click['where'] }}</span>
-            </div>
-        @empty
-            <p class="rg-admin-traffic__note">No paid click yet. Paste a source’s link into a campaign and its first clicks show here.</p>
-        @endforelse
-    </section>
+    <livewire:admin.traffic-latest-clicks wire:key="traffic-latest-clicks" />
 </div>
 
 <section class="rg-admin-traffic__panel" data-testid="traffic-campaigns">

@@ -12,4 +12,5 @@ return [
     'login_required' => 'Masuk untuk menyimpan postingan.',
     'feature_disabled' => 'Fitur postingan tersimpan dinonaktifkan.',
     'post_unavailable' => 'Postingan ini tidak tersedia.',
+    'no_connection' => 'Tidak ada koneksi. Coba lagi.',
 ];

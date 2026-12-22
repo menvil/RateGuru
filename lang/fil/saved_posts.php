@@ -12,4 +12,5 @@ return [
     'login_required' => 'Mag-log in para mag-save ng mga post.',
     'feature_disabled' => 'Naka-disable ang feature na mga naka-save na post.',
     'post_unavailable' => 'Hindi available ang post na ito.',
+    'no_connection' => 'Walang koneksyon. Subukan ulit.',
 ];

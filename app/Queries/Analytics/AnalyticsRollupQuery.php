@@ -2,6 +2,7 @@
 
 namespace App\Queries\Analytics;
 
+use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Enums\GameEventType;
 use App\Models\AnalyticsDirtyDay;
 use App\Models\AnalyticsPerson;
@@ -23,7 +24,7 @@ use Illuminate\Support\Collection;
  * days marked as changed. And what traffic:purge-expired moves a browser's
  * first day on to once the visits before it are gone. Read-only.
  */
-final class AnalyticsRollupQuery
+final class AnalyticsRollupQuery implements RawSqlPersistenceBoundary
 {
     /**
      * The visits of a day after the id given, the first ones recorded first,
@@ -160,9 +161,9 @@ final class AnalyticsRollupQuery
      * have a row whose page ran, each with the earliest network day of those
      * rows, by their number — for traffic:purge-expired once the visits
      * before it are gone. One read of every row, no index of them leading
-     * with the browser: each browser's days, the earliest first, taken one
-     * at a time — a browser that comes back every day has hundreds — so
-     * only the earliest of each is held.
+     * with the browser, each browser's earliest day worked out by the
+     * database: one row a browser comes back, however many days it came on —
+     * a browser that comes back every day has hundreds.
      *
      * @return array<int, string>
      */
@@ -172,14 +173,13 @@ final class AnalyticsRollupQuery
         $days = AnalyticsVisit::query()
             ->whereIn('visitor_key', AnalyticsPerson::query()->where('first_day', '<', $before)->select('visitor_key'))
             ->where('opened', true)
-            ->distinct()
-            ->orderBy('network_day')
-            ->select(['visitor_key', 'network_day'])
+            ->groupBy('visitor_key')
+            ->selectRaw('visitor_key, MIN(network_day) AS first_day')
             ->toBase()
             ->cursor();
 
         foreach ($days as $day) {
-            $first[(int) $day->visitor_key] ??= (string) $day->network_day;
+            $first[(int) $day->visitor_key] = substr((string) $day->first_day, 0, 10);
         }
 
         return $first;

@@ -1,8 +1,10 @@
 <?php
 
+use App\Enums\GameVersionStatus;
 use App\Enums\UserRole;
 use App\Models\AccountBrowser;
 use App\Models\GameAttempt;
+use App\Models\GameContentSet;
 use App\Models\GameRoundPersonaPick;
 use App\Models\GameVersion;
 use App\Models\ProjectSettings;
@@ -108,6 +110,26 @@ it('compares only versions with the same number of scoring rounds, and never say
 
     // A result shown to nobody counted — staff, a preview — beats all ten here, and is said as 99%.
     expect(betterThan($this->version, 2))->toBe(99);
+});
+
+it('counts the versions of the same main set, retired ones too, and leaves out the game on another set', function () {
+    playedBy($this->version, array_fill(0, 5, 0));
+    $retired = frozenDuelVersion($this->draft, 2);
+    $retired->forceFill(['status' => GameVersionStatus::Retired, 'retired_at' => now()])->save();
+    playedBy($retired, array_fill(0, 5, 0));
+    $elsewhere = GameVersion::factory()->create([
+        'game_id' => $this->draft['game']->id,
+        'number' => 3,
+        'content_set_id' => GameContentSet::factory()->create(['game_id' => $this->draft['game']->id])->id,
+        'flow_id' => $this->draft['flow']->id,
+        'snapshot' => $this->version->read()->toArray(),
+    ]);
+    playedBy($elsewhere, array_fill(0, 30, 2));
+
+    // Ten people on this set, all at 0; the thirty who reached 2 on another set are not among them.
+    expect(betterThan($this->version, 2))->toBe(99)
+        ->and(betterThan($retired, 1))->toBe(99)
+        ->and($retired->scored_round_count)->toBe($this->version->scored_round_count);
 });
 
 it('shows the share on the card whatever the step once said about the score: the card shows it whenever it is drawn', function () {

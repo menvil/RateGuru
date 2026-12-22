@@ -12,4 +12,5 @@ return [
     'login_required' => 'Prisijunkite, kad galėtumėte išsaugoti įrašus.',
     'feature_disabled' => 'Įrašų išsaugojimo funkcija išjungta.',
     'post_unavailable' => 'Šis įrašas nepasiekiamas.',
+    'no_connection' => 'Nėra ryšio. Bandykite dar kartą.',
 ];

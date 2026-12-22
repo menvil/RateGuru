@@ -12,4 +12,5 @@ return [
     'login_required' => 'Log masuk untuk menyimpan siaran.',
     'feature_disabled' => 'Ciri siaran disimpan dinyahdayakan.',
     'post_unavailable' => 'Siaran ini tidak tersedia.',
+    'no_connection' => 'Tiada sambungan. Cuba lagi.',
 ];

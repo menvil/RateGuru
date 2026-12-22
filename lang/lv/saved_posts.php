@@ -12,4 +12,5 @@ return [
     'login_required' => 'Piesakieties, lai saglabātu ierakstus.',
     'feature_disabled' => 'Ierakstu saglabāšanas funkcija ir izslēgta.',
     'post_unavailable' => 'Šis ieraksts nav pieejams.',
+    'no_connection' => 'Nav savienojuma. Mēģiniet vēlreiz.',
 ];

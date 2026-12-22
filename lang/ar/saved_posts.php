@@ -12,4 +12,5 @@ return [
     'login_required' => 'سجّل الدخول لحفظ المنشورات.',
     'feature_disabled' => 'ميزة حفظ المنشورات معطّلة.',
     'post_unavailable' => 'هذا المنشور غير متاح.',
+    'no_connection' => 'لا يوجد اتصال. حاول مرة أخرى.',
 ];

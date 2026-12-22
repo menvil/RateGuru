@@ -12,4 +12,5 @@ return [
     'login_required' => '登录后即可收藏帖子。',
     'feature_disabled' => '收藏功能已停用。',
     'post_unavailable' => '该帖子不可用。',
+    'no_connection' => '没有网络连接，请重试。',
 ];

@@ -12,4 +12,5 @@ return [
     'login_required' => 'Zaloguj się, aby zapisywać posty.',
     'feature_disabled' => 'Funkcja zapisywania postów jest wyłączona.',
     'post_unavailable' => 'Ten post jest niedostępny.',
+    'no_connection' => 'Brak połączenia. Spróbuj ponownie.',
 ];

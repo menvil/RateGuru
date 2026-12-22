@@ -12,4 +12,5 @@ return [
     'login_required' => 'Đăng nhập để lưu bài đăng.',
     'feature_disabled' => 'Tính năng lưu bài đăng đã bị tắt.',
     'post_unavailable' => 'Bài đăng này không khả dụng.',
+    'no_connection' => 'Không có kết nối. Hãy thử lại.',
 ];

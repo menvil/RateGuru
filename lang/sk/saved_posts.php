@@ -12,4 +12,5 @@ return [
     'login_required' => 'Prihlás sa a ukladaj príspevky.',
     'feature_disabled' => 'Funkcia ukladania príspevkov je vypnutá.',
     'post_unavailable' => 'Tento príspevok nie je dostupný.',
+    'no_connection' => 'Nie je pripojenie. Skús to znova.',
 ];

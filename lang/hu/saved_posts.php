@@ -12,4 +12,5 @@ return [
     'login_required' => 'Jelentkezz be a bejegyzések mentéséhez.',
     'feature_disabled' => 'A bejegyzések mentése funkció ki van kapcsolva.',
     'post_unavailable' => 'Ez a bejegyzés nem érhető el.',
+    'no_connection' => 'Nincs kapcsolat. Próbáld újra.',
 ];

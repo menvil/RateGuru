@@ -1,4 +1,11 @@
-<div class="inline-flex items-center gap-2" wire:click.stop>
+{{-- A press the connection dropped says so here until the next one (resources/js/save-post-connection.js). --}}
+<div
+    class="inline-flex items-center gap-2"
+    wire:click.stop
+    x-data="{ unanswered: false }"
+    x-on:rg-save-post-sent="unanswered = false"
+    x-on:rg-save-post-unanswered="unanswered = true"
+>
     @if($saved)
         <button
             type="button"
@@ -28,6 +35,8 @@
             {{ __('saved_posts.save') }}
         </x-ui.action-button>
     @endif
+
+    <span x-cloak x-show="unanswered" class="text-xs text-rg-muted" role="status" data-testid="save-post-no-connection">{{ __('saved_posts.no_connection') }}</span>
 
     @if($this->displayMessage)
         <span class="text-xs text-rg-muted" role="status" data-testid="save-post-message">{{ $this->displayMessage }}</span>

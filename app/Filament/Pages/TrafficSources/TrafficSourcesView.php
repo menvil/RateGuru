@@ -41,7 +41,6 @@ use App\Models\TrafficSource;
 use App\Models\TrafficSpendDay;
 use App\Models\TrafficStepChance;
 use App\Models\TrafficVisit;
-use App\Models\TrafficVisitDetail;
 use App\Models\User;
 use App\Queries\Traffic\TrafficBlocksQuery;
 use App\Queries\Traffic\TrafficLogsQuery;
@@ -1290,8 +1289,9 @@ final class TrafficSourcesView
     /**
      * Campaigns, as the reference draws it: the newest campaign that came in
      * by itself, waiting to be set up; how a campaign gets here; the link to
-     * paste for a source and a game, with samples to check; the latest
-     * clicks; the networks' campaigns by source — targeting, stage, price
+     * paste for a source and a game, with samples to check (the latest
+     * clicks beside it are a component of their own, TrafficLatestClicks,
+     * read again by themselves); the networks' campaigns by source — targeting, stage, price
      * and budget, block lists and the period's figures — in their stages;
      * and the banners and links bought at a fixed price, against what they
      * brought.
@@ -1367,7 +1367,6 @@ final class TrafficSourcesView
                 CaptureTrafficArrival::takesPaidClickAt(...),
                 app(LanguagePrefix::class)->plainPath(...),
             ),
-            'latestClicks' => $this->latestClicks($sources),
             'stageCounts' => $counts,
             'campaignGroups' => $networks->filter(fn (TrafficSource $source): bool => $shown->contains('source_id', $source->id))->map(fn (TrafficSource $source): array => [
                 'source' => $source->name,
@@ -1454,33 +1453,6 @@ final class TrafficSourcesView
      *
      * @return list<array{at: CarbonImmutable, name: string, query: string, where: string}>
      */
-    private function latestClicks($sources): array
-    {
-        $visits = TrafficVisit::query()->whereNotNull('source_id')->orderByDesc('id')->limit(7)->get(['id', 'source_id', 'campaign_id', 'site_ref', 'zone_ref', 'creative_ref', 'cost', 'device', 'country', 'arrived_at']);
-        $campaigns = TrafficCampaign::query()->whereKey($visits->pluck('campaign_id')->filter()->unique()->all())->get(['id', 'name', 'external_id'])->keyBy('id');
-        $clickIds = TrafficVisitDetail::query()->whereIn('visit_id', $visits->pluck('id'))->pluck('click_id', 'visit_id');
-
-        return $visits->map(function (TrafficVisit $visit) use ($sources, $campaigns, $clickIds): array {
-            $source = $sources->firstWhere('id', $visit->source_id);
-            $campaign = $visit->campaign_id === null ? null : $campaigns->get($visit->campaign_id);
-
-            return [
-                'at' => $visit->arrived_at,
-                'name' => implode(' · ', array_filter([$source?->name, $campaign === null ? null : ($campaign->name ?? 'Campaign '.$campaign->external_id)])),
-                'query' => '?'.http_build_query(array_filter([
-                    'rg_src' => $source?->link_key,
-                    'cid' => $clickIds[$visit->id] ?? null,
-                    'campaign' => $campaign?->external_id,
-                    'site' => $visit->site_ref,
-                    'zone' => $visit->zone_ref,
-                    'creative' => $visit->creative_ref,
-                    'cost' => $visit->cost === null ? null : rtrim(rtrim((string) $visit->cost, '0'), '.'),
-                ], fn ($value): bool => $value !== null && $value !== '')),
-                'where' => ucfirst($visit->device->value).($visit->country !== null ? ' · '.$visit->country : ''),
-            ];
-        })->all();
-    }
-
     /** A campaign's price per click or per thousand, mobile then desktop where they differ. */
     private function priceLine(TrafficCampaign $campaign): ?string
     {
