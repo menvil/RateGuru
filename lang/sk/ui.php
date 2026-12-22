@@ -198,6 +198,7 @@ return [
         'restore' => 'Obnoviť',
         'hide_confirm_title' => 'Skryť tento príspevok?',
         'hide_confirm_description' => 'Príspevok zmizne z verejných kanálov.',
+        'hide_stops_games' => 'Tento príspevok je v hre, ktorú ľudia hrajú: :games. Kým bude skrytý, nebude sa dať hrať.',
         'confirm_hide' => 'Potvrdiť skrytie',
         'reason' => 'Dôvod',
         'reason_placeholder' => 'Nepovinná poznámka moderátora...',

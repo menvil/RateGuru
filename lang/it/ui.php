@@ -198,6 +198,7 @@ return [
         'restore' => 'Ripristina',
         'hide_confirm_title' => 'Nascondere questo post?',
         'hide_confirm_description' => 'Il post verrà rimosso dai feed pubblici.',
+        'hide_stops_games' => 'Questo post è in un gioco a cui si sta giocando: :games. Finché è nascosto, nessuno potrà giocarci.',
         'confirm_hide' => 'Conferma e nascondi',
         'reason' => 'Motivo',
         'reason_placeholder' => 'Nota di moderazione facoltativa...',

@@ -198,6 +198,7 @@ return [
         'restore' => 'Khôi phục',
         'hide_confirm_title' => 'Ẩn bài đăng này?',
         'hide_confirm_description' => 'Thao tác này sẽ gỡ bài đăng khỏi các bảng tin công khai.',
+        'hide_stops_games' => 'Bài đăng này nằm trong một trò chơi đang có người chơi: :games. Khi bài bị ẩn, trò chơi sẽ không chơi được.',
         'confirm_hide' => 'Xác nhận ẩn',
         'reason' => 'Lý do',
         'reason_placeholder' => 'Ghi chú kiểm duyệt (không bắt buộc)...',

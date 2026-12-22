@@ -34,6 +34,7 @@ use App\Models\MediaAsset;
 use App\Models\MediaClassification;
 use App\Models\Post;
 use App\Models\User;
+use App\Queries\Games\GamesLosingPostsQuery;
 use App\Queries\Posts\ModerationPostsQuery;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Moderation\ModerationReason;
@@ -585,6 +586,8 @@ final class ListPosts extends Page
 
         return [
             'action' => $this->confirming['action'],
+            // Hiding takes a post from the live games that show it; the others are out of view already.
+            'games' => $this->confirming['action'] === 'hide' ? app(GamesLosingPostsQuery::class)->ifTheyLeft(array_map(intval(...), $posts->modelKeys())) : [],
             'posts' => $posts->map(fn (Post $post): array => [
                 'id' => (int) $post->id,
                 'title' => $post->title,

@@ -198,6 +198,7 @@ return [
         'restore' => 'Endurheimta',
         'hide_confirm_title' => 'Fela þessa færslu?',
         'hide_confirm_description' => 'Þetta fjarlægir færsluna úr opinberum straumum.',
+        'hide_stops_games' => 'Þessi færsla er í leik sem fólk er að spila: :games. Ekki er hægt að spila hann á meðan færslan er falin.',
         'confirm_hide' => 'Staðfesta að fela',
         'reason' => 'Ástæða',
         'reason_placeholder' => 'Valfrjáls athugasemd stjórnanda...',

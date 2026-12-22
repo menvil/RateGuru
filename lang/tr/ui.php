@@ -198,6 +198,7 @@ return [
         'restore' => 'Geri yükle',
         'hide_confirm_title' => 'Bu gönderi gizlensin mi?',
         'hide_confirm_description' => 'Bu işlem gönderiyi herkese açık akışlardan kaldırır.',
+        'hide_stops_games' => 'Bu gönderi şu anda oynanan bir oyunda yer alıyor: :games. Gizli kaldığı sürece oyun oynanamaz.',
         'confirm_hide' => 'Gizlemeyi onayla',
         'reason' => 'Neden',
         'reason_placeholder' => 'İsteğe bağlı moderasyon notu...',

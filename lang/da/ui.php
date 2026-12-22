@@ -198,6 +198,7 @@ return [
         'restore' => 'Gendan',
         'hide_confirm_title' => 'Skjul dette opslag?',
         'hide_confirm_description' => 'Dette fjerner opslaget fra de offentlige feeds.',
+        'hide_stops_games' => 'Opslaget er med i et spil, som folk spiller: :games. Det kan ikke spilles, så længe opslaget er skjult.',
         'confirm_hide' => 'Bekræft skjul',
         'reason' => 'Årsag',
         'reason_placeholder' => 'Valgfri moderationsnote...',
