@@ -353,6 +353,22 @@ it('shows the statistics of the samples the filters show, kind by kind', functio
         ->assertSee('100%');
 });
 
+it('puts the search and filters first, then the statistics of what they choose, then the table', function () {
+    StudioSample::factory()->text('a plain comment')->create();
+
+    Livewire::test(StudioSampleLibrary::class)
+        ->assertSeeHtmlInOrder([
+            'Each file you add is read by the model into samples',
+            'class="rg-admin-samples__filters"',
+            'id="rg-admin-studio-samples-search"',
+            'id="rg-admin-studio-samples-show"',
+            'role="status">1 sample</span>',
+            'data-testid="studio-samples-statistics"',
+            'For the samples the search and filters above show, kind by kind.',
+            'aria-label="Samples in the library"',
+        ]);
+});
+
 it('counts in its statistics only the samples the table shows: searched, or removed', function () {
     StudioSample::factory()->text('alpha one')->create();
     StudioSample::factory()->text('beta two words')->create();
@@ -362,7 +378,7 @@ it('counts in its statistics only the samples the table shows: searched, or remo
         ->assertSeeInOrder(['Statistics', 'Comments', '1', 'Median words', '2']);
 
     Livewire::withQueryParams(['show' => 'removed'])->test(StudioSampleLibrary::class)
-        ->assertSee('For the removed samples the search and filters below show, kind by kind.')
+        ->assertSee('For the removed samples the search and filters above show, kind by kind.')
         ->assertSeeInOrder(['Statistics', 'Comments', '1', 'Median words', '4']);
 });
 

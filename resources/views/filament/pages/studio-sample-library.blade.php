@@ -4,12 +4,14 @@
      * with what the library holds and what waits for review; the imports —
      * every file given to it, read by the model, each with where it stands,
      * Review and Discard — read again every few seconds while one is being
-     * read; the library's statistics for the filters; then one card: the
-     * search over the text, Kind, Language, Intent and whether the removed
-     * samples are shown, read on the server; the table and its pages. Add
-     * samples, in the top bar, opens its drawer over the page, and Review an
-     * import's. Header and rows share one grid; where the card is narrower
-     * than the grid, it scrolls sideways and every column stays (TBL-01).
+     * read; then the filters, in a bar of their own: the search over the
+     * text, Kind, Language, Intent and whether the removed samples are
+     * shown, read on the server, with how many samples they leave; under
+     * them what they choose — the library's statistics, then one card with
+     * the table and its pages. Add samples, in the top bar, opens its drawer
+     * over the page, and Review an import's. Header and rows share one grid;
+     * where the card is narrower than the grid, it scrolls sideways and every
+     * column stays (TBL-01).
      */
     $columns = '--rg-admin-table-columns: minmax(300px, 1.6fr) 110px 90px minmax(240px, 1fr) 80px 200px; --rg-admin-table-min-width: 1040px';
     $total = $paginator->total();
@@ -46,11 +48,8 @@
 
         @include('filament.pages.studio-sample-library.imports')
 
-        @if ($statistics !== [])
-            @include('filament.pages.studio-sample-library.statistics')
-        @endif
-
-        <div class="rg-admin-table rg-admin-samples__table">
+        {{-- The search and filters first: the statistics and the table under them show what they choose. --}}
+        <div class="rg-admin-samples__filters">
             <div class="rg-admin-toolbar">
                 <x-admin.ui.search-field
                     class="rg-admin-toolbar__search"
@@ -78,7 +77,13 @@
                 {{-- Always present, so a screen reader hears the new count while focus stays in the field. --}}
                 <span class="rg-admin-toolbar__count" role="status">{{ number_format($total) }} {{ $removed ? 'removed ' : '' }}{{ \Illuminate\Support\Str::plural('sample', $total) }}{{ $filtered ? ($total === 1 ? ' matches' : ' match') : '' }}</span>
             </div>
+        </div>
 
+        @if ($statistics !== [])
+            @include('filament.pages.studio-sample-library.statistics')
+        @endif
+
+        <div class="rg-admin-table">
             @if ($rows !== [])
                 <div class="rg-admin-table__scroll">
                     <div class="rg-admin-table__grid" role="table" aria-label="{{ $removed ? 'Samples removed from the library' : 'Samples in the library' }}" style="{{ $columns }}">
