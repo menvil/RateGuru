@@ -40,8 +40,9 @@ use Illuminate\Validation\ValidationException;
  * - validatedAgainst(), on the plan, its discussion and the users as they
  *   are now: a vote named by its id is this plan's; every Persona is still
  *   one and not deleted — a Limited, Shadowbanned or Banned one still may
- *   be, as in the discussion; nobody votes on the plan's post as its author,
- *   nor on a comment it writes itself; a comment voted on is this plan's and
+ *   be, as in the discussion; nobody votes on the plan's post as its author
+ *   (StudioPlan::postAuthorId(): a boost's is its target post's), nor on a
+ *   comment it writes itself; a comment voted on is this plan's and
  *   comes no later than the vote; an option newly chosen is an active option
  *   of an active rating question (RatingConfigurationManager), its question
  *   the option's own; a Persona votes on each target once, whichever way
@@ -54,7 +55,10 @@ use Illuminate\Validation\ValidationException;
  *
  * What the votes need before they may be cast is asked apart, by
  * readinessErrors(): every Persona Active and able to vote, every option
- * still one to vote for — on top of everything a Draft is held to. The same
+ * still one to vote for, and — for a boost's Draft — no Persona voting on
+ * its post, or answering one of its questions, that already did so on the
+ * site (StudioBoostCastVotes, `vote_already_cast`) — on top of everything a
+ * Draft is held to. The same
  * pass says each problem as a stable code too (readinessProblems()), which is
  * what an approval refuses the plan for, and by the vote it stands in the way
  * of (readinessByVote()), which is what the vote editors mark.
@@ -381,6 +385,9 @@ final class StudioVoteValidationRules
         )));
         $options = $optionIds !== [] ? RatingOption::query()->whereKey($optionIds)->get()->keyBy('id') : new Collection;
         $active = $optionIds !== [] ? $this->ratingConfiguration->allActiveOptionIds($this->ratingConfiguration->freshActiveGroups()) : [];
+        $authorId = $plan->postAuthorId();
+        // Asked of a Draft about to be cast only: once it runs, the votes on the site are its own.
+        $cast = $ready && $plan->isDraft() ? StudioBoostCastVotes::of($plan) : ['post' => [], 'ratings' => []];
         $problems = [];
         $targets = [];
         $resolved = [];
@@ -411,9 +418,14 @@ final class StudioVoteValidationRules
             }
 
             if ($type === StudioActionType::VotePost || $type === StudioActionType::VoteRating) {
-                if ($plan->author_user_id !== null && $vote->personaUserId === $plan->author_user_id) {
+                if ($authorId !== null && $vote->personaUserId === $authorId) {
                     $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteOwnContent, 'The post’s own author cannot vote on it. Choose another persona.');
                 }
+            }
+
+            // A boost's post on the site: a Persona that voted on it, or answered this question, already did.
+            if ($type === StudioActionType::VotePost && in_array($vote->personaUserId, $cast['post'], true)) {
+                $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyCast, 'This persona already voted on the post on the site. Choose another one.');
             }
 
             if ($type === StudioActionType::VoteComment) {
@@ -437,6 +449,10 @@ final class StudioVoteValidationRules
 
                 if ($problem !== null) {
                     $fail($field($problem[0]), StudioPlanApprovalProblem::VoteOptionUnavailable, $problem[1]);
+                }
+
+                if ($groupId !== null && in_array($vote->personaUserId, $cast['ratings'][$groupId] ?? [], true)) {
+                    $fail($field('personaUserId'), StudioPlanApprovalProblem::VoteAlreadyCast, 'This persona already answered this rating question on the site. Choose another one.');
                 }
             }
 

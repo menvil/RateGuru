@@ -1,8 +1,10 @@
 {{--
     Comments for a published post (a boost): the post they are for, over
     every step — its picture, title, author, when it was published, whether
-    a member or Content Studio published it, how many comments it shows and a
-    link to it — how far the analysis of its media has got, with Run
+    a member or Content Studio published it, how many comments it shows, its
+    up and down votes and how many answered each option of each rating
+    question — the figures the post's page shows a visitor — and a link to
+    it — how far the analysis of its media has got, with Run
     analysis again once it failed or stopped, and the language the comments
     are written in, saved with the draft. While the analysis runs the page
     is read again every few seconds, so its end — done or failed — shows by
@@ -32,7 +34,19 @@
                             · published {{ $target['published'] }} {{ $timezone }}
                         @endif
                         · {{ $target['comments'] }} {{ $target['comments'] === 1 ? 'comment' : 'comments' }} under it
+                        · <span aria-label="{{ $target['up'] }} up, {{ $target['down'] }} down">▲ {{ $target['up'] }} ▼ {{ $target['down'] }}</span>
                     </p>
+                    @if ($target['ratings'] !== [])
+                        <ul class="rg-admin-studio__target-ratings" aria-label="Answers to its rating questions">
+                            @foreach ($target['ratings'] as $rating)
+                                <li>
+                                    <span class="rg-admin-studio__persona-name">{{ $rating['label'] }}</span>
+                                    <span class="rg-admin-studio__muted">· {{ $rating['total'] }} {{ $rating['total'] === 1 ? 'answer' : 'answers' }}:</span>
+                                    {{ implode(' · ', array_map(fn (array $option): string => $option['label'].' '.$option['count'], $rating['options'])) }}
+                                </li>
+                            @endforeach
+                        </ul>
+                    @endif
                     <div class="rg-admin-studio__chips">
                         <x-admin.ui.badge :tone="$target['member'] ? 'warning' : 'info'">{{ $target['member'] ? 'A member’s post' : 'A Content Studio post' }}</x-admin.ui.badge>
                         @unless ($target['available'])

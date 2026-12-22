@@ -7,7 +7,13 @@
     the card, the strip says what is saved, or what keeps a change from being
     saved. Every text is drawn escaped.
 
-    The root follows the page: the author picked there, saved or not
+    A boost has it as its Votes step: the votes are on the post it targets,
+    counted from the plan's start, and a Persona already at that post on the
+    site — a vote on it or an answer to one of its questions — is marked and
+    can't be chosen.
+
+    The root follows the page — but a boost's, whose author is its target
+    post's: the author picked there, saved or not
     (`$store.adminEditor.authorUserId`), is told to the editor once it
     changes, and whether a change here is not saved goes to the
     `rgPostVotes` store, which the step's Back, Continue and steps ask about
@@ -38,6 +44,8 @@
             .($blocked > 0 ? ' · '.$blocked.' can’t be cast as '.($blocked === 1 ? 'it is' : 'they are').' — see the Timing tab' : ''),
         default => 'No votes prepared · the post gets only real users’ votes.',
     };
+    // A boost's votes come after its start, a publication's after its post.
+    $from = $boost ? 'the start' : 'the post';
 @endphp
 
 <div
@@ -46,7 +54,7 @@
     x-effect="
         if ($store.rgPostVotes) $store.rgPostVotes.unsaved = $wire.unsaved
         const picked = $store.adminEditor?.authorUserId
-        if (picked !== undefined && picked !== author) { author = picked; $wire.followAuthor(picked) }
+        if (! {{ $boost ? 'true' : 'false' }} && picked !== undefined && picked !== author) { author = picked; $wire.followAuthor(picked) }
     "
     {{-- A change that could not be saved is lost on leaving the page, as in the comment votes: asked first. --}}
     x-on:beforeunload.window="if ($wire.unsaved && ! $store.adminEditor?.leaving) { $event.preventDefault(); $event.returnValue = '' }"
@@ -67,7 +75,7 @@
     <div class="rg-admin-studio__votes-layout">
         {{-- Post voters (the prototype's VoterSelect, `which="post"`). --}}
         <div class="rg-admin-studio__votes-side">
-            <x-admin.ui.card title="Post voters" description="Personas who vote on the post and answer its questions. Each votes once.">
+            <x-admin.ui.card title="Post voters" :description="$boost ? 'Personas who vote on the post and answer its questions. Each votes once; one that already voted on it or answered its questions on the site is left out.' : 'Personas who vote on the post and answer its questions. Each votes once.'">
                 <div class="rg-admin-studio__discussion-fields">
                     <div class="rg-admin-studio__votes-author">
                         @include('livewire.admin.studio-plan-discussion-avatar', ['persona' => $author])
@@ -121,6 +129,8 @@
                                             <x-admin.ui.badge :tone="$persona['status']['tone']">{{ $persona['status']['label'] }}</x-admin.ui.badge>
                                         @elseif (in_array($persona['id'], $authors, true))
                                             <x-admin.ui.badge tone="neutral">Author</x-admin.ui.badge>
+                                        @elseif (in_array($persona['id'], $voted, true))
+                                            <x-admin.ui.badge tone="neutral">Voted already</x-admin.ui.badge>
                                         @endif
                                         <button type="button" class="rg-admin-studio__chip-remove" aria-label="Remove {{ $persona['name'] }}" wire:click="toggleVoter({{ $persona['id'] }})" @disabled(! $editable)>
                                             <x-admin.ui.icon name="x" :size="11" />
@@ -129,30 +139,30 @@
                                 @endforeach
                             </div>
                         @endif
-                        @if (collect($chosen)->contains(fn (array $persona): bool => ($persona['problem'] ?? null) !== null || in_array($persona['id'], $authors, true)))
-                            <p class="rg-admin-hint rg-admin-studio__votes-warning-text">A deleted or restricted persona, or the post’s author, gets no new votes. A restricted one keeps a vote it has until you replace it.</p>
+                        @if (collect($chosen)->contains(fn (array $persona): bool => ($persona['problem'] ?? null) !== null || in_array($persona['id'], $authors, true) || in_array($persona['id'], $voted, true)))
+                            <p class="rg-admin-hint rg-admin-studio__votes-warning-text">{{ $boost ? 'A deleted or restricted persona, the post’s author, or one that already voted on the post or answered its questions on the site, gets no new votes.' : 'A deleted or restricted persona, or the post’s author, gets no new votes.' }} A restricted one keeps a vote it has until you replace it.</p>
                         @endif
                         <div class="rg-admin-studio__persona-list" role="group" aria-label="Personas to choose">
                             @forelse ($listed as $persona)
                                 <button
                                     type="button"
                                     role="checkbox"
-                                    aria-checked="{{ $persona['on'] && ! $persona['author'] ? 'true' : 'false' }}"
-                                    @if ($persona['author']) aria-disabled="true" @endif
-                                    @class(['rg-admin-studio__persona-option', 'rg-admin-studio__persona-option--disabled' => $persona['author']])
+                                    aria-checked="{{ $persona['on'] && ! $persona['off'] ? 'true' : 'false' }}"
+                                    @if ($persona['off']) aria-disabled="true" @endif
+                                    @class(['rg-admin-studio__persona-option', 'rg-admin-studio__persona-option--disabled' => $persona['off']])
                                     wire:key="votes-persona-{{ $persona['id'] }}"
-                                    @unless ($persona['author']) wire:click="toggleVoter({{ $persona['id'] }})" @endunless
+                                    @unless ($persona['off']) wire:click="toggleVoter({{ $persona['id'] }})" @endunless
                                     @disabled(! $editable)
                                 >
                                     <span class="rg-admin-studio__check" aria-hidden="true">
-                                        @if ($persona['on'] && ! $persona['author'])
+                                        @if ($persona['on'] && ! $persona['off'])
                                             <x-admin.ui.icon name="check" :size="12" />
                                         @endif
                                     </span>
                                     @include('livewire.admin.studio-plan-discussion-avatar', ['persona' => $persona])
                                     <span class="rg-admin-studio__persona-text">
                                         <span class="rg-admin-studio__persona-name">{{ $persona['name'] }} <span class="rg-admin-studio__muted">{{ $persona['username'] ?? '' }}</span></span>
-                                        <span class="rg-admin-studio__persona-short">{{ $persona['author'] ? 'Author of this post · can’t vote on it' : $persona['short'] }}</span>
+                                        <span class="rg-admin-studio__persona-short">{{ match (true) { $persona['author'] => 'Author of this post · can’t vote on it', $persona['voted'] => 'Already voted on this post or answered its questions', default => $persona['short'] } }}</span>
                                     </span>
                                 </button>
                             @empty
@@ -245,7 +255,7 @@
                     </div>
                 @elseif ($tab === 'timing')
                     <div class="rg-admin-studio__votes-body">
-                        <p class="rg-admin-hint">Counted from the moment the post is published. Nothing can arrive before it. Comments have their own timing in Discussion.</p>
+                        <p class="rg-admin-hint">{{ $boost ? 'Counted from the plan’s start, which is never before the post was published. Nothing can arrive before it.' : 'Counted from the moment the post is published. Nothing can arrive before it.' }} Comments have their own timing in Discussion.</p>
                         <div class="rg-admin-studio__votes-blocks">
                             <div class="rg-admin-studio__votes-block">
                                 <div class="rg-admin-studio__votes-block-head">
@@ -296,7 +306,7 @@
                                         <span class="rg-admin-studio__muted">{{ $postTotal }} of {{ $voters }} post voters · {{ $postTotal }} different personas</span>
                                     </div>
                                 </div>
-                                <p class="rg-admin-hint rg-admin-studio__votes-pad">Each vote is a different post voter’s, drawn at random from the {{ $voters }} on the left: who votes which way is on the Voters tab. Each voter comes once, votes on the post and answers the questions a minute or two apart; the first comes {{ \App\Livewire\Admin\StudioPlanDiscussionEditor::relative($firstAfter) }} after the post and the rest are spread over {{ \App\Livewire\Admin\StudioPlanDiscussionEditor::relative($spreadOver) }} — each vote’s moment is on the Timing tab, to change by hand.</p>
+                                <p class="rg-admin-hint rg-admin-studio__votes-pad">Each vote is a different post voter’s, drawn at random from the {{ $voters }} on the left: who votes which way is on the Voters tab. Each voter comes once, votes on the post and answers the questions a minute or two apart; the first comes {{ \App\Livewire\Admin\StudioPlanDiscussionEditor::relative($firstAfter) }} after {{ $from }} and the rest are spread over {{ \App\Livewire\Admin\StudioPlanDiscussionEditor::relative($spreadOver) }} — each vote’s moment is on the Timing tab, to change by hand.</p>
                                 @error('post')
                                     <p class="rg-admin-error rg-admin-studio__votes-pad"><x-admin.ui.icon name="circle-alert" :size="12" /> {{ $message }}</p>
                                 @enderror

@@ -62,6 +62,7 @@ enum StudioPlanApprovalProblem: string
     case VoteTimingInvalid = 'vote_timing_invalid';
     case VoteDateOutOfRange = 'vote_date_out_of_range';
     case VoteOptionUnavailable = 'vote_option_unavailable';
+    case VoteAlreadyCast = 'vote_already_cast';
 
     public function rejection(): StudioPlanApprovalRejection
     {
@@ -82,7 +83,7 @@ enum StudioPlanApprovalProblem: string
             self::VotesTooMany, self::VoteShapeInvalid, self::VotePersonaDeleted, self::VotePersonaNotPersona,
             self::VotePersonaRestricted, self::VoteOwnContent, self::VoteRepeated, self::VoteDirectionInvalid,
             self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange,
-            self::VoteOptionUnavailable => StudioPlanApprovalRejection::InvalidVotes,
+            self::VoteOptionUnavailable, self::VoteAlreadyCast => StudioPlanApprovalRejection::InvalidVotes,
         };
     }
 
@@ -107,7 +108,7 @@ enum StudioPlanApprovalProblem: string
             self::DiscussionReplyTargetUnavailable, self::DiscussionReplyTooEarly => 'discussion',
             self::VotesTooMany, self::VoteShapeInvalid, self::VotePersonaDeleted, self::VotePersonaNotPersona,
             self::VotePersonaRestricted, self::VoteOwnContent, self::VoteRepeated, self::VoteDirectionInvalid,
-            self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange, self::VoteOptionUnavailable => 'votes',
+            self::VoteCommentMissing, self::VoteTimingInvalid, self::VoteDateOutOfRange, self::VoteOptionUnavailable, self::VoteAlreadyCast => 'votes',
         };
     }
 
@@ -138,7 +139,7 @@ enum StudioPlanApprovalProblem: string
             self::TargetPostMissing => 'The post these comments are for was deleted for good. Delete this draft.',
             self::TargetPostUnavailable => 'The post these comments are for is no longer published: it was hidden, rejected or deleted. Delete this draft.',
             self::StartBeforePost => 'The comments would start before the post was published. Choose a later start.',
-            self::BoostEmpty => 'Write at least one comment.',
+            self::BoostEmpty => 'Write at least one comment, or prepare a vote on the post.',
             self::PublishAtMissing => 'Choose the publication date.',
             self::PublishAtOutOfRange => 'Choose a publication date from 1970 to 2038.',
             self::DiscussionTooLarge => 'Keep the discussion to '.StudioDiscussionValidationRules::MOST_NODES.' comments and replies or fewer.',
@@ -163,6 +164,7 @@ enum StudioPlanApprovalProblem: string
             self::VoteTimingInvalid => 'A vote comes before the post or the comment it is on, or more than 30 days after the post. Fix its time.',
             self::VoteDateOutOfRange => 'A vote would come after 2038, past the latest date a post may carry. Bring it closer to the post.',
             self::VoteOptionUnavailable => 'A rating vote chooses an option that is archived, gone or not its question’s own, or a question that is not active. Choose another option.',
+            self::VoteAlreadyCast => 'A persona votes on the post, or answers one of its rating questions, as it already did on the site. Choose another one.',
         };
     }
 }

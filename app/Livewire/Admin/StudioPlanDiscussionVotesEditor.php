@@ -528,7 +528,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
     #[On(self::LEAVE_EVENT)]
     public function askLeave(mixed $step): void
     {
-        if (! is_string($step) || ! in_array($step, ['next', 'previous', ...array_keys(EditStudioPlan::STEPS)], true)) {
+        if (! is_string($step) || ! in_array($step, ['next', 'previous', ...EditStudioPlan::stepKeys()], true)) {
             return;
         }
 

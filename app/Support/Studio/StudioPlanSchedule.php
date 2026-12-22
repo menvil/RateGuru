@@ -33,12 +33,13 @@ use Carbon\CarbonImmutable;
  * may run from then, or from the approval when that is later — and never
  * before the action it depends on is done, which the dispatcher asks besides.
  *
- * A boost writes no post: its comments are on the post it targets, so a
- * comment on that post depends on nothing, a reply to one of its own
+ * A boost writes no post: its comments and votes are on the post it
+ * targets, so a comment on that post depends on nothing, nor does a vote on
+ * it or an answer to one of its questions; a reply to one of its own
  * comments on that comment's action, and a reply to a comment already on
  * the post on nothing either — that comment, named in its payload
  * (`reply_to_comment_id`), is asked for when it runs. Its date is the start
- * its comments are timed from, read as a post's date is.
+ * its comments and votes are timed from, read as a post's date is.
  */
 final class StudioPlanSchedule
 {
@@ -147,16 +148,18 @@ final class StudioPlanSchedule
             ->orderBy('id')
             ->get();
         $planned = [];
+        // A boost's votes on the post and for its questions are on the post it targets, which no action of it writes.
+        $post = $plan->isBoost() ? null : 'post';
 
         foreach ($votes as $vote) {
             [$parentKey, $payload] = match ($vote->type) {
-                StudioActionType::VotePost => ['post', ['vote_type' => $vote->vote_type?->value, 'studio_plan_vote_id' => $vote->id]],
+                StudioActionType::VotePost => [$post, ['vote_type' => $vote->vote_type?->value, 'studio_plan_vote_id' => $vote->id]],
                 StudioActionType::VoteComment => ['node:'.(int) $vote->discussion_node_id, [
                     'vote_type' => $vote->vote_type?->value,
                     'discussion_node_id' => $vote->discussion_node_id,
                     'studio_plan_vote_id' => $vote->id,
                 ]],
-                StudioActionType::VoteRating => ['post', [
+                StudioActionType::VoteRating => [$post, [
                     'rating_group_id' => $vote->rating_group_id,
                     'rating_option_id' => $vote->rating_option_id,
                     'studio_plan_vote_id' => $vote->id,

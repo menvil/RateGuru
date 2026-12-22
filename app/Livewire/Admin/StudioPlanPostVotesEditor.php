@@ -20,6 +20,7 @@ use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Studio\BuildStudioPostVotesData;
+use App\Support\Studio\StudioBoostCastVotes;
 use App\Support\Studio\StudioPlanRefusal;
 use App\Support\Studio\StudioVoteValidationRules;
 use Illuminate\Contracts\View\View;
@@ -57,6 +58,15 @@ use Livewire\Component;
  * this session left them (VOTERS_SESSION) — or, with nothing kept, drawn at
  * random, the Personas voting kept in the draw. Nothing is cast — prepared
  * votes are no votes on the site.
+ *
+ * A boost (docs/architecture/studio-plans.md, "Comments for a published
+ * post") has it as a step of its own, Votes, before its Discussion: the votes
+ * are on the post it targets and its rating questions, timed from the plan's
+ * start as its comments are — never before the post was published, which the
+ * start never is. That post's author never votes on it, and neither does a
+ * Persona already at it on the site — a vote on it or an answer to one of its
+ * questions (StudioBoostCastVotes): it is left out of the draw and of the
+ * Personas to choose, marked as having voted.
  *
  * One version for the whole plan, as with the Discussion step: a save here
  * raises it and says so with `studio-plan-version-moved` from `post_votes`,
@@ -124,9 +134,16 @@ final class StudioPlanPostVotesEditor extends Component
     #[Locked]
     public bool $closed = false;
 
-    /** The post's author as the plan has it saved: who never votes on it. */
+    /** The post's author as the plan has it saved — a boost's, its target post's: who never votes on it. */
     #[Locked]
     public ?int $authorId = null;
+
+    /**
+     * Whether the plan is a boost: its votes are on the post it targets, timed
+     * from its start, and no Persona already at that post votes again.
+     */
+    #[Locked]
+    public bool $boost = false;
 
     /**
      * The author picked on the page and not saved yet, as the page says
@@ -230,6 +247,14 @@ final class StudioPlanPostVotesEditor extends Component
     /** Whether Remove is asking first. */
     #[Locked]
     public bool $confirmingRemove = false;
+
+    /**
+     * The Personas already at a boost's post on the site, read once a
+     * request (StudioBoostCastVotes::voters()).
+     *
+     * @var list<int>|null
+     */
+    private ?array $castVoters = null;
 
     /**
      * Whether a setting changed on this request: the votes are saved once,
@@ -489,7 +514,11 @@ final class StudioPlanPostVotesEditor extends Component
         }
 
         if ($seconds < 0 || $seconds > StudioVoteValidationRules::LATEST_OFFSET_SECONDS) {
-            $this->toast($seconds < 0 ? 'Nothing can arrive before the post.' : 'A vote comes at most 30 days after the post.');
+            $this->toast(match (true) {
+                $seconds >= 0 => 'A vote comes at most 30 days after the '.($this->boost ? 'start.' : 'post.'),
+                $this->boost => 'Nothing can arrive before the start.',
+                default => 'Nothing can arrive before the post.',
+            });
 
             return;
         }
@@ -531,7 +560,7 @@ final class StudioPlanPostVotesEditor extends Component
             return;
         }
 
-        if (! in_array($id, $this->authors(), true) && app(PersonasQuery::class)->active($id) !== null) {
+        if (! in_array($id, $this->leftOut(), true) && app(PersonasQuery::class)->active($id) !== null) {
             $this->voterIds[] = $id;
             $this->change();
         }
@@ -544,7 +573,7 @@ final class StudioPlanPostVotesEditor extends Component
         // first page of them the list happens to show.
         $shown = array_values(array_filter(
             trim($this->voterSearch) === '' ? app(PersonasQuery::class)->activeIds() : $this->personaList()->map(fn (User $persona): int => (int) $persona->id)->all(),
-            fn (int $id): bool => ! in_array($id, $this->authors(), true),
+            fn (int $id): bool => ! in_array($id, $this->leftOut(), true),
         ));
 
         $this->voterIds = array_diff($shown, $this->voterIds) === []
@@ -663,7 +692,7 @@ final class StudioPlanPostVotesEditor extends Component
     #[On(self::LEAVE_EVENT)]
     public function askLeave(mixed $step): void
     {
-        if (! is_string($step) || ! in_array($step, ['next', 'previous', ...array_keys(EditStudioPlan::STEPS)], true)) {
+        if (! is_string($step) || ! in_array($step, ['next', 'previous', ...EditStudioPlan::stepKeys()], true)) {
             return;
         }
 
@@ -819,6 +848,7 @@ final class StudioPlanPostVotesEditor extends Component
             'author' => $author !== null ? StudioPlanFormat::author($people->get($author)) : null,
             'authorSaved' => $this->authorToBe === null,
             'authors' => $this->authors(),
+            'voted' => $this->castVoters(),
             'cap' => $cap,
             'voters' => $voters,
             'need' => $need,
@@ -830,6 +860,9 @@ final class StudioPlanPostVotesEditor extends Component
                 'short' => PersonaProfile::summaryOf($persona->personaProfile),
                 'on' => in_array((int) $persona->id, $this->voterIds, true),
                 'author' => in_array((int) $persona->id, $this->authors(), true),
+                'voted' => in_array((int) $persona->id, $this->castVoters(), true),
+                // Neither the author nor a Persona already at a boost's post can be chosen.
+                'off' => in_array((int) $persona->id, $this->leftOut(), true),
             ])->values()->all() : [],
             'chosen' => array_map(fn (int $id): array => StudioPlanFormat::author($people->get($id)) ?? ['id' => $id, 'name' => 'Deleted user', 'username' => null, 'avatar' => null, 'initials' => '', 'status' => null, 'problem' => 'deleted'], $this->voterMode === 'manual' ? $this->voterIds : []),
             'rows' => $rows,
@@ -866,7 +899,8 @@ final class StudioPlanPostVotesEditor extends Component
 
         $this->lockVersion = $plan->lock_version;
         $this->closed = ! $plan->isDraft();
-        $this->authorId = $plan->author_user_id;
+        $this->boost = $plan->isBoost();
+        $this->authorId = $plan->postAuthorId();
         $this->authorToBe = $this->authorToBe === $this->authorId ? null : $this->authorToBe;
         $saved = self::postVotesOf($plan);
         $this->votesFingerprint = self::fingerprintOf($saved);
@@ -911,7 +945,7 @@ final class StudioPlanPostVotesEditor extends Component
         $this->lockVersion = $version;
         $this->conflict = false;
         $plan = StudioPlan::query()->find($this->planId);
-        $author = $plan?->author_user_id;
+        $author = $plan?->postAuthorId();
 
         if ($plan !== null && $author !== $this->authorId) {
             $this->authorId = $author;
@@ -951,7 +985,7 @@ final class StudioPlanPostVotesEditor extends Component
 
         foreach ($this->authors() as $author) {
             if (in_array($author, $this->voterIds, true)) {
-                $spare = array_values(array_diff(app(PersonasQuery::class)->activeIdsWritingFirst($this->planLanguage(), $order), $this->voterIds, $this->authors()));
+                $spare = array_values(array_diff(app(PersonasQuery::class)->activeIdsWritingFirst($this->planLanguage(), $order), $this->voterIds, $this->leftOut()));
                 $this->voterIds = [...array_values(array_diff($this->voterIds, [$author])), ...array_slice($spare, 0, 1)];
                 $voting = true;
             }
@@ -1275,16 +1309,40 @@ final class StudioPlanPostVotesEditor extends Component
         return [];
     }
 
-    /** How many Personas can vote on the post: the active ones, but its author, saved or to be. */
+    /** How many Personas can vote on the post: the active ones, but its author, saved or to be, and those already at a boost's post. */
     private function cap(): int
     {
-        return count(array_diff(app(PersonasQuery::class)->activeIds(), $this->authors()));
+        return count(array_diff(app(PersonasQuery::class)->activeIds(), $this->leftOut()));
     }
 
-    /** How many of the Personas chosen may take a new vote: the active ones, but the post's author, saved or to be. */
+    /** How many of the Personas chosen may take a new vote: the active ones, but the post's author, saved or to be, and those already at a boost's post. */
     private function eligibleChosen(): int
     {
-        return count(array_diff(array_intersect($this->voterIds, app(PersonasQuery::class)->activeIds()), $this->authors()));
+        return count(array_diff(array_intersect($this->voterIds, app(PersonasQuery::class)->activeIds()), $this->leftOut()));
+    }
+
+    /**
+     * Who takes no vote here: the post's author, saved or to be, and — for a
+     * boost — every Persona already at its post on the site, a vote on it or
+     * an answer to one of its questions (BuildStudioPostVotesData leaves them
+     * out alike).
+     *
+     * @return list<int>
+     */
+    private function leftOut(): array
+    {
+        return array_values(array_unique([...$this->authors(), ...$this->castVoters()]));
+    }
+
+    /** @return list<int> the Personas already at a boost's post on the site; none for a publication */
+    private function castVoters(): array
+    {
+        if ($this->castVoters === null) {
+            $plan = $this->boost && $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
+            $this->castVoters = $plan !== null ? StudioBoostCastVotes::voters($plan) : [];
+        }
+
+        return $this->castVoters;
     }
 
     /**

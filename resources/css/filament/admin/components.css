@@ -9363,6 +9363,19 @@
         line-height: var(--rg-admin-leading-caption);
     }
 
+    /* A boost's post: the answers to each of its rating questions, a line each. */
+    .rg-admin-studio__target-ratings {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: var(--rg-admin-space-1) 0 0;
+        padding: 0;
+        list-style: none;
+        overflow-wrap: anywhere;
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
     /* The editor's footer stays at the foot of the window, the way the steps stay above it. */
     .rg-admin-studio {
         display: flex;

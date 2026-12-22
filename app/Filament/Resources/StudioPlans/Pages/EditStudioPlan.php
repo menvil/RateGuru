@@ -24,6 +24,8 @@ use App\Models\Comment;
 use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Support\Media\PostImagePresenter;
+use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\RatingVoteDistribution;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\StudioAi\StudioPostWriter;
@@ -106,7 +108,7 @@ final class EditStudioPlan extends Page
         $this->draw($plan);
         $this->rememberSavedTextsOfOtherLanguages($plan);
 
-        // A plan past its Draft is followed where its actions are; a boost's comments are its first step.
+        // A plan past its Draft is followed where its actions are; a boost opens on its comments, what Generate comments opened it for.
         if ($this->closed) {
             $this->step = 'publication';
         } elseif ($this->boost) {
@@ -535,7 +537,8 @@ final class EditStudioPlan extends Page
     /**
      * The post a boost writes comments for, as the editor shows it over its
      * steps: what it is, whose, when it was published, how many comments it
-     * shows, and how far the analysis of its media has got.
+     * shows, its up and down votes and the answers to its rating questions,
+     * and how far the analysis of its media has got.
      *
      * @return array<string, mixed>
      */
@@ -564,6 +567,10 @@ final class EditStudioPlan extends Page
             'published' => $published !== null ? CarbonImmutable::instance($published)->setTimezone($this->zone())->format('d M Y, H:i') : null,
             // Every comment the post shows, however many: the thread a generation is written with keeps the latest.
             'comments' => Comment::query()->where('post_id', $post->id)->where('status', CommentStatus::Visible)->count(),
+            // Its votes and its answers as the site shows them now, before anything of the plan is cast.
+            'up' => (int) $post->upvotes_count,
+            'down' => (int) $post->downvotes_count,
+            'ratings' => self::targetRatings($post),
             'analysis' => match (true) {
                 $media === null => 'none',
                 ! app(StudioPostWriter::class)->isConfigured() => 'unconfigured',
@@ -574,6 +581,30 @@ final class EditStudioPlan extends Page
             },
             'attempt' => $analysis !== null && $analysis->isFor($media) ? $analysis->attempt_id : null,
         ];
+    }
+
+    /**
+     * Each rating question under the post with how many answered each of its
+     * own options, as the post's page reads them (RatingVoteDistribution): the
+     * stored totals (post_rating_totals), an answer given in a regional scale
+     * read into the question's own options by how they overlap — never the
+     * scale of wherever the administrator happens to be.
+     *
+     * @return list<array{label: string, total: int, options: list<array{label: string, count: int}>}>
+     */
+    private static function targetRatings(Post $post): array
+    {
+        $ratings = [];
+
+        foreach (app(RatingConfigurationManager::class)->activeGroups() as $group) {
+            $options = array_values(array_map(fn (array $row): array => [
+                'label' => $row['option']->translatedLabel(),
+                'count' => $row['count'],
+            ], app(RatingVoteDistribution::class)->forPostAndGroup($post, $group, $group->options)));
+            $ratings[] = ['label' => $group->translatedLabel(), 'total' => array_sum(array_column($options, 'count')), 'options' => $options];
+        }
+
+        return $ratings;
     }
 
     protected function photoPlan(): ?StudioPlan

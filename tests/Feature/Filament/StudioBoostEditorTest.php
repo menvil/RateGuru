@@ -30,8 +30,8 @@ use Livewire\Livewire;
 
 /**
  * Comments for a published post in Admin v2: Generate comments on a
- * published post's row opens them in the plan's editor, on Discussion and
- * Publication alone, under the post they are for; the comments already
+ * published post's row opens them in the plan's editor, on Discussion between
+ * Votes and Publication, under the post they are for; the comments already
  * under it are drawn fixed among the plan's own, each comment on the post
  * with Reply; Re-time places the plan's own again around them; a member's
  * post asks whether everyone shown was checked to be an adult; and the
@@ -78,7 +78,7 @@ it('offers it on no other post, and to nobody who may not manage plans', functio
     expect(StudioPlan::query()->exists())->toBeFalse();
 });
 
-it('opens a boost on its Discussion step, with Discussion and Publication alone, under the post it is for', function () {
+it('opens a boost on its Discussion step, after its Votes and before its Publication, under the post it is for', function () {
     $boost = studioBoostOf($this->post);
 
     $page = Livewire::test(EditStudioPlan::class, ['record' => $boost->id])
@@ -88,13 +88,16 @@ it('opens a boost on its Discussion step, with Discussion and Publication alone,
         ->assertSee('A member’s post')
         ->assertSee('Language of the comments');
 
-    expect(array_column($page->viewData('steps'), 'key'))->toBe(['discussion', 'publication']);
+    expect(array_column($page->viewData('steps'), 'key'))->toBe(['votes', 'discussion', 'publication']);
 
     $page->call('goToStep', 'post')->assertSet('step', 'discussion')
         ->call('nextStep')->assertSet('step', 'publication')
         ->assertSee('Start when approved')
         ->assertSee('Final comments card')
-        ->call('previousStep')->assertSet('step', 'discussion');
+        ->call('previousStep')->assertSet('step', 'discussion')
+        ->call('previousStep')->assertSet('step', 'votes')
+        ->call('previousStep')->assertSet('step', 'votes')
+        ->call('nextStep')->assertSet('step', 'discussion');
 });
 
 it('draws the comments already under the post fixed among the plan\'s own, answering one from the start on', function () {
@@ -267,7 +270,7 @@ it('keeps a start in the hour the clocks repeat where it was when saved untouche
         ->language->toBe('de');
 });
 
-it('sends a boost\'s vote problems to its Discussion step, the one it has', function () {
+it('sends a boost\'s comment vote problems to its Discussion step', function () {
     $boost = studioBoostOf($this->post);
     $voter = User::factory()->persona()->create();
     $saved = saveStudioDiscussion($this->admin, $boost, [discussionNode(['key' => 'a', 'personaUserId' => $this->persona->id, 'body' => 'Gorgeous light.', 'offsetSeconds' => 120])]);

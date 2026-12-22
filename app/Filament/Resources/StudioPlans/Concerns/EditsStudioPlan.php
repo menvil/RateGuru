@@ -20,6 +20,7 @@ use App\Enums\ImageInputSource;
 use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Enums\PostImageContext;
+use App\Enums\StudioActionType;
 use App\Enums\StudioPlanApprovalProblem;
 use App\Enums\StudioPlanApprovalWarning;
 use App\Enums\StudioPlanPublicationMode;
@@ -48,6 +49,7 @@ use App\Models\RatingOption;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\StudioPlanTextGeneration;
+use App\Models\StudioPlanVote;
 use App\Models\Tag;
 use App\Models\User;
 use App\Queries\Categories\ActiveCategoriesQuery;
@@ -66,6 +68,7 @@ use App\Support\Studio\StudioAuthorForLanguage;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\Studio\StudioPlanApprovalPreflight;
 use App\Support\Studio\StudioPlanValidationRules;
+use App\Support\Studio\StudioVoteValidationRules;
 use App\Support\StudioAi\StudioLanguage;
 use App\Support\StudioAi\StudioPostTextContext;
 use App\Support\StudioAi\StudioPostWriter;
@@ -130,8 +133,9 @@ use Throwable;
  * never writing it by itself.
  *
  * Comments for a published post (a boost) have no post of their own: the
- * editor shows them the Discussion and Publication steps alone, the post
- * they comment on over both, and their date as the start.
+ * editor shows them the Votes step — the post votes editor, on the post they
+ * comment on — then Discussion and Publication, that post over every step,
+ * and their date as the start.
  *
  * Dates are shown and typed in the administrator's time zone
  * (AdminTimeZone) — the browser says it once the page is drawn — and stored
@@ -144,6 +148,17 @@ trait EditsStudioPlan
         'post' => ['Post', 'Media, texts, author & votes'],
         'discussion' => ['Discussion', 'Comments & their votes'],
         'publication' => ['Publication', 'Plan & timeline'],
+    ];
+
+    /**
+     * A boost's steps, in order: it has no post of its own to write, so the
+     * post's votes and the answers to its questions are a step of their own,
+     * before its comments.
+     */
+    public const BOOST_STEPS = [
+        'votes' => ['Votes', 'The post’s votes & answers'],
+        'discussion' => ['Discussion', 'Comments & their votes'],
+        'publication' => ['Publication', 'Start & timeline'],
     ];
 
     /**
@@ -399,9 +414,10 @@ trait EditsStudioPlan
      */
     public function editPart(mixed $part): void
     {
-        [$step, $tab] = match ($this->boost && in_array($part, ['image', 'texts', 'votes'], true) ? null : $part) {
+        [$step, $tab] = match ($this->boost && in_array($part, ['image', 'texts'], true) ? null : $part) {
             'image', 'texts' => ['post', 'texts'],
-            'votes' => ['post', 'votes'],
+            // A boost's post votes are a step of their own.
+            'votes' => $this->boost ? ['votes', null] : ['post', 'votes'],
             'discussion' => ['discussion', null],
             'publication' => ['publication', null],
             default => [null, null],
@@ -447,7 +463,7 @@ trait EditsStudioPlan
         };
     }
 
-    /** Back: from the Post step's votes to its texts, and from the Discussion step to the post's votes. */
+    /** Back: from the Post step's votes to its texts, and from the Discussion step to the post's votes — a boost's Votes step. */
     public function previousStep(): void
     {
         if ($this->step === 'post' && $this->postTab === 'votes') {
@@ -464,22 +480,27 @@ trait EditsStudioPlan
     }
 
     /**
-     * The editor's steps for this plan: every one for a publication; the
-     * Discussion and Publication steps for a boost, which has no post of its
-     * own to write.
+     * The editor's steps for this plan: every one for a publication; for a
+     * boost, which has no post of its own to write, Votes — the votes on the
+     * post it targets and the answers to its questions — then Discussion and
+     * Publication.
      *
      * @return array<string, array{0: string, 1: string}>
      */
     protected function steps(): array
     {
-        if (! $this->boost) {
-            return self::STEPS;
-        }
+        return $this->boost ? self::BOOST_STEPS : self::STEPS;
+    }
 
-        return [
-            'discussion' => ['Discussion', 'Comments & their votes'],
-            'publication' => ['Publication', 'Start & timeline'],
-        ];
+    /**
+     * Every step any plan's editor has: where a vote editor, asked to leave
+     * with a change not saved, may be asked to go.
+     *
+     * @return list<string>
+     */
+    public static function stepKeys(): array
+    {
+        return array_keys(self::STEPS + self::BOOST_STEPS);
     }
 
     /**
@@ -2189,6 +2210,10 @@ trait EditsStudioPlan
 
         $preflight = app(StudioPlanApprovalPreflight::class);
         $problems = $plan->isDraft() ? $preflight->problems($plan) : [];
+        // A boost's post votes are a step of their own, its comments' votes on its Discussion step: read only when a vote has a problem.
+        $votesPart = $plan->isBoost() && array_filter($problems, fn (StudioPlanApprovalProblem $problem): bool => $problem->field() === 'votes') !== []
+            ? $this->boostVotesPart($plan)
+            : ['part' => 'votes', 'where' => 'Post · Votes'];
 
         return [
             'summary' => app(StudioActionPlan::class)->summary($plan),
@@ -2199,8 +2224,7 @@ trait EditsStudioPlan
                     'photo' => ['part' => 'image', 'where' => 'Post · Media'],
                     'publishAt', 'target' => ['part' => 'publication', 'where' => 'Publication'],
                     'discussion' => ['part' => 'discussion', 'where' => 'Discussion'],
-                    // A boost's votes are its comments', on its Discussion step: it has no Post step.
-                    'votes' => $plan->isBoost() ? ['part' => 'discussion', 'where' => 'Discussion'] : ['part' => 'votes', 'where' => 'Post · Votes'],
+                    'votes' => $votesPart,
                     default => ['part' => 'texts', 'where' => 'Post'],
                 },
             ], $problems),
@@ -2209,6 +2233,22 @@ trait EditsStudioPlan
             'approvable' => $plan->isDraft() && $problems === [],
             'executorOn' => app(StudioExecutionSwitch::class)->isOn(),
         ];
+    }
+
+    /**
+     * Where a boost's vote problems are fixed: on its Discussion step when
+     * every vote they mark is on a comment, else on its Votes step — the
+     * votes on the post and the answers to its questions, and a problem
+     * marked on no vote, too many votes in all.
+     *
+     * @return array{part: string, where: string}
+     */
+    private function boostVotesPart(StudioPlan $plan): array
+    {
+        $marked = array_keys(app(StudioVoteValidationRules::class)->readinessByVote($plan));
+        $onComments = $marked !== [] && ! StudioPlanVote::query()->whereKey($marked)->where('type', '!=', StudioActionType::VoteComment)->exists();
+
+        return $onComments ? ['part' => 'discussion', 'where' => 'Discussion'] : ['part' => 'votes', 'where' => 'Votes'];
     }
 
     /** The step that holds a field, by its key in the error bag — a boost's language is over every step it has. */

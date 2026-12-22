@@ -197,8 +197,8 @@ final class ApproveStudioPlanAction
             // The preflight found two levels, each reply under a comment of
             // this plan, and every vote on the post or a comment of it, whose
             // action is written before it. Only a publication's post, a
-            // boost's comment on its post and a reply to a comment already
-            // there depend on no action of the plan.
+            // boost's comment, vote or answer on its post and a reply to a
+            // comment already there depend on no action of the plan.
             if ($item->parentKey !== null && $parent === null) {
                 throw new RuntimeException('An action of the approved plan depends on no action of it written before it.');
             }

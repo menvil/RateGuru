@@ -574,7 +574,9 @@ final class ExecuteStudioAction
      * What it is cast on is read before any user is locked: the action it
      * depends on, done, and what that wrote — the post its CreatePost wrote,
      * or the comment its CreateComment or CreateReply wrote, on the post the
-     * plan's own CreatePost wrote. Then the rows, in the project's order: the
+     * plan's own CreatePost wrote. A boost's vote on its post, or answer to
+     * one of its questions, depends on no action: it is cast on the post the
+     * boost targets (planPostId()). Then the rows, in the project's order: the
      * voting Persona's, the plan, the post, and the comment. Only then is the
      * Persona's vote read as it stands, under the post's lock every member's
      * vote on it takes first, its own row never locked before them.
@@ -584,10 +586,13 @@ final class ExecuteStudioAction
     private function castVote(StudioAction $action): array
     {
         $onComment = $action->type === StudioActionType::VoteComment;
-        $parent = $onComment
-            ? self::doneParent($action, StudioActionType::CreateComment, StudioActionType::CreateReply)
-            : self::doneParent($action, StudioActionType::CreatePost);
-        $postId = $onComment ? self::planPostId($action) : (int) $parent->result_id;
+        $parent = match (true) {
+            $onComment => self::doneParent($action, StudioActionType::CreateComment, StudioActionType::CreateReply),
+            // A boost's vote on the post it targets, which no action of it wrote.
+            $action->parent_action_id === null => null,
+            default => self::doneParent($action, StudioActionType::CreatePost),
+        };
+        $postId = $parent !== null && ! $onComment ? (int) $parent->result_id : self::planPostId($action);
 
         // The comment voted on is the one the plan named: its own comment's action.
         if ($onComment && ($parent->payload['discussion_node_id'] ?? null) !== ($action->payload['discussion_node_id'] ?? false)) {
