@@ -477,3 +477,32 @@ it('leaves the panel shut when the title is clicked to open the post in a new ta
 
     expect($page->script('document.querySelector(\'[data-testid="post-detail-column"] [data-testid="post-drawer-title"]\') === null'))->toBeTrue();
 });
+
+it('takes each answer Livewire parsed out of its element once the page is drawn from it, so the browser can collect it', function () {
+    Post::factory()->published()->create([
+        'title' => 'Parsed Answer Post',
+        // With its variants, so the answers draw it with a srcset.
+        'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::PORTRAIT_9X16)->id,
+    ]);
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertSee('Parsed Answer Post');
+
+    // Every answer drawn from here on: an <img> with a srcset parsed into one keeps the whole answer alive in Chrome
+    // for as long as it stays in the element Livewire parsed it into.
+    $page->script(<<<'JS'
+        (() => {
+            window.rgParsedAnswers = [];
+            window.Livewire.hook('morph', ({ toEl }) => window.rgParsedAnswers.push(toEl));
+        })()
+    JS);
+
+    $page->click('[data-testid="post-card"] [data-testid="post-card-link"]');
+    waitForScript($page, 'document.querySelector(\'[data-testid="post-detail-column"] [data-testid="post-drawer-title"]\') !== null');
+
+    $page->click('[data-testid="post-detail-column"] [data-testid="post-detail-close"]');
+    waitForScript($page, 'document.querySelector(\'[data-testid="post-detail-column"] [data-testid="post-drawer-title"]\') === null');
+
+    waitForScript($page, 'window.rgParsedAnswers.length > 0 && window.rgParsedAnswers.every((answer) => answer.parentNode === null)');
+    // The answers held what keeps them alive: the post's image with its srcset.
+    expect($page->script('window.rgParsedAnswers.some((answer) => answer.querySelector("img[srcset]") !== null)'))->toBeTrue();
+});
