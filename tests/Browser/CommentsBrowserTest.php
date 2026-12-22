@@ -1,9 +1,11 @@
 <?php
 
+use App\Enums\CommentStatus;
 use App\Models\Comment;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Queries\Comments\CommentListQuery;
 
 use function Pest\Laravel\actingAs;
 
@@ -73,4 +75,55 @@ it('closes a comment\'s menu with Escape or a reply, and the page\'s report dial
     waitForScript($page, $menuShown);
     $page->click($comment.' button[wire\\:click^="startReply"]');
     waitForScript($page, $menuShown, false);
+});
+
+it('shows the rest of a thread on its button and hands the focus to the first reply it brings', function () {
+    $post = Post::factory()->published()->create();
+    [, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    $firstNew = $replies[CommentListQuery::FIRST_REPLIES];
+
+    $page = visit(route('posts.show', $post))
+        ->assertSee('Show 2 more replies')
+        ->assertDontSee($firstNew->body)
+        ->click('[data-testid="show-more-replies"]');
+
+    waitForScript($page, "document.activeElement?.id === 'comment-{$firstNew->id}'");
+    $page->assertSee($firstNew->body)
+        ->assertSee($replies->last()->body)
+        ->assertNotPresent('[data-testid="show-more-replies"]');
+});
+
+it('shows and scrolls to a reply past the first few of its thread that a link points at', function () {
+    $post = Post::factory()->published()->create();
+    [, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    $linked = $replies[CommentListQuery::FIRST_REPLIES];
+
+    $page = visit(route('posts.show', $post).'#comment-'.$linked->id);
+
+    waitForScript($page, "document.getElementById('comment-{$linked->id}') !== null");
+    $page->assertSee($linked->body)
+        // The one between the first few and it still waits behind the button.
+        ->assertDontSee($replies->last()->body)
+        ->assertSee('Show 1 more reply');
+    waitForScript($page, "(() => { const box = document.getElementById('comment-{$linked->id}').getBoundingClientRect(); return box.top >= 0 && box.bottom <= window.innerHeight; })()");
+});
+
+it('lets a moderator hide a comment from its menu once the confirm is accepted', function () {
+    $post = Post::factory()->published()->create();
+    $comment = Comment::factory()->for($post)->create(['body' => 'A comment to take down']);
+
+    actingAs(User::factory()->moderator()->create());
+
+    $page = visit(route('posts.show', $post))
+        ->assertSee('A comment to take down');
+
+    // Hiding asks through the browser's own confirm(), which a test cannot
+    // answer; what is under test is what happens once the moderator agrees.
+    $page->script('() => { window.confirm = () => true; return true; }');
+
+    $page->click("#comment-{$comment->id} button[aria-controls=\"comment-actions-{$comment->id}\"]")
+        ->click("#comment-{$comment->id} button[wire\\:click^=\"hideComment\"]")
+        ->assertDontSee('A comment to take down');
+
+    expect($comment->fresh()->status)->toBe(CommentStatus::Hidden);
 });

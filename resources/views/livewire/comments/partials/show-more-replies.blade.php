@@ -1,9 +1,10 @@
-{{-- The rest of one thread, asked for by the thread itself (CommentsSection::showAllReplies()). Keyed by its
-     thread, so drawing the section again moves or removes this button rather than another thread's. --}}
+{{-- The rest of one thread, asked for by the thread itself (CommentsSection::showAllReplies()), through the
+     section's showRestOfThread(), which hands the focus to the first reply it brings. Keyed by its thread, so
+     drawing the section again moves or removes this button rather than another thread's. --}}
 <button
     type="button"
     wire:key="show-more-replies-{{ $thread->id }}"
-    wire:click="showAllReplies({{ $thread->id }})"
+    x-on:click="showRestOfThread({{ $thread->id }})"
     wire:loading.attr="disabled"
     wire:target="showAllReplies({{ $thread->id }})"
     data-testid="show-more-replies"

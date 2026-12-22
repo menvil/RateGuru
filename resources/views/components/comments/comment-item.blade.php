@@ -13,10 +13,12 @@
         </p>
     </article>
 @else
+{{-- Focusable by script alone (tabindex -1): "Show more replies" hands the focus to the first reply it brings. --}}
 <article
     id="comment-{{ $comment->id }}"
+    tabindex="-1"
     data-testid="comment-item"
-    class="grid grid-cols-[32px_minmax(0,1fr)] gap-2.5 text-[13px]"
+    class="grid grid-cols-[32px_minmax(0,1fr)] gap-2.5 rounded-rgSm text-[13px] focus:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
     x-data="{ actionsOpen: false, menuId: $id('comment-actions-menu') }"
     x-on:keydown.escape.window="actionsOpen = false"
     x-on:dropdown-opened.window="if ($event.detail !== menuId) actionsOpen = false"

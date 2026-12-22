@@ -7,7 +7,11 @@
 @endphp
 {{-- A link to a reply past the first few of its thread (`#comment-{id}`) finds it missing: the section asks for
      it (revealComment()) and scrolls to it once it is drawn. A comment already on the page the browser found
-     itself, and an address that points at nothing here asks nothing. --}}
+     itself, and an address that points at nothing here asks nothing. A reply under a thread the page has not
+     listed yet stays unshown: the server keeps only replies of the threads it lists.
+
+     "Show more replies" goes from the page once its thread is whole, and the focus with it: the first reply it
+     brought takes the focus instead, so a keyboard or screen reader goes on from where the new replies begin. --}}
 <section
     data-testid="comments-section"
     class="min-w-0 rounded-rgCard border border-rg-border bg-rg-card p-5"
@@ -16,6 +20,11 @@
             const linked = window.location.hash.match(/^#comment-(\d+)$/);
             if (! linked || document.getElementById('comment-' + linked[1])) return;
             $wire.revealComment(Number(linked[1])).then(() => document.getElementById('comment-' + linked[1])?.scrollIntoView({ block: 'center' }));
+        },
+        showRestOfThread(thread) {
+            const replies = () => [...(document.getElementById('comment-replies-' + thread)?.querySelectorAll(':scope > article') ?? [])];
+            const shown = new Set(replies().map((reply) => reply.id));
+            $wire.showAllReplies(thread).then(() => replies().find((reply) => ! shown.has(reply.id))?.focus());
         },
     }"
     x-init="revealLinked()"
@@ -149,7 +158,7 @@
                         $repliesNotShown = $this->repliesNotShown($comment);
                         $showMoreBefore = $repliesNotShown > 0 ? $this->showMoreRepliesBefore($comment) : null;
                     @endphp
-                    <div class="ms-4 space-y-4 border-s border-rg-border ps-4" data-testid="comment-replies">
+                    <div id="comment-replies-{{ $comment->id }}" class="ms-4 space-y-4 border-s border-rg-border ps-4" data-testid="comment-replies">
                         @foreach($comment->replies as $reply)
                             @if($showMoreBefore === $reply->id)
                                 @include('livewire.comments.partials.show-more-replies', ['thread' => $comment, 'count' => $repliesNotShown])
