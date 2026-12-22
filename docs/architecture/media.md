@@ -241,14 +241,13 @@ for the address, as before the setting existed.
 
 Every picture of the site moves to the address the moment it is saved, so
 saving asks it first (`MediaAddressProbe`): for the newest picture whose file
-is on the disk, with a page's `Origin`. The answer has to be that file, by its
-length, and has to let the site's pages read it
-(`Access-Control-Allow-Origin`) — the share buttons hand an app the picture
-itself. An address already saved is not asked again, so a service that is down
+is on the disk, with a page's `Origin`. The answer has to be that very file,
+and has to let the site's pages read it (`Access-Control-Allow-Origin`) — the
+share buttons hand an app the picture itself. An address already saved is not asked again, so a service that is down
 never keeps the other settings from being saved.
 
-A page preconnects to the address, and `rateguru:sharing:verify`, which every
-deploy runs, expects the Open Graph pictures on its host. How this server's
+A page preconnects to the address, and the sitemap's kept files are kept per
+address. How this server's
 Nginx answers the host is `infrastructure/runbooks/media-host.md`.
 
 `MediaPathGenerator` builds the collision-resistant object key a file is

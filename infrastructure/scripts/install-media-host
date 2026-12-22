@@ -24,19 +24,27 @@
 # and while Certbot has no account here or is refused, the target WAITS: the
 # site is not installed, for a stated reason, and the next --apply tries again.
 # Waiting is a state, not a failure, so a name whose DNS record is still to be
-# made never stops the run that prepares the rest of the host. Certbot renews
-# the certificate by itself and reloads Nginx after it.
+# made never stops the run that prepares the rest of the host: --verify passes
+# it while the name leads elsewhere, and for RETRY_AFTER_MINUTES after an
+# --apply that ended waiting. Past them, with the name resolving to this host,
+# --verify fails — its callers skip the --apply of what verifies, and nothing
+# else would ever ask for the certificate. Certbot renews the certificate by
+# itself and reloads Nginx after it.
 #
 # Every change is put to nginx -t before Nginx is reloaded, and then to a real
 # request over the name; either refusing it puts back what was there.
 #
 # Modes, each for one --target and each as root:
-#   --check   read-only: what --apply would do
-#   --apply   converge it
-#   --verify  read-only: is it as --apply leaves it
+#   --check          read-only: what --apply would do
+#   --apply          converge it
+#   --verify         read-only: is it as --apply leaves it
+#   --disable-unfit  take out a site whose certificate files are gone, and
+#                    change nothing else: Nginx refuses its whole configuration
+#                    over one, so it has to come out before any site is tested
 #
-# Each ends with one line, MEDIA-HOST followed by enabled, waiting or off, and
-# why. install-bootstrap-services runs it for every active target it converges.
+# Each but the last ends with one line, MEDIA-HOST followed by enabled, waiting
+# or off, and why. install-bootstrap-services runs --disable-unfit before it
+# tests the sites of the targets it converges, and --apply after.
 #
 # Test overrides: the RATEGURU_MEDIAHOST_* variables below are honoured only
 # alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
@@ -78,9 +86,16 @@ FILE_GROUP="$(gated_default RATEGURU_MEDIAHOST_FILE_GROUP root)"
 # been told, before the new workers take over.
 ANSWER_WAIT_SECONDS="$(gated_default RATEGURU_MEDIAHOST_ANSWER_WAIT 10)"
 
+# How long an --apply that ended waiting stands before --verify asks for
+# another: longer than the run it was part of takes to verify itself, and a few
+# tries an hour at most, since an issuer counts the ones it refuses.
+RETRY_AFTER_MINUTES=15
+
 AVAILABLE_DIR="/etc/nginx/sites-available"
 ENABLED_DIR="/etc/nginx/sites-enabled"
 LETSENCRYPT="/etc/letsencrypt"
+# Why the last --apply of each target ended waiting: one file a target.
+STATE_DIR="/var/lib/rateguru-media-host"
 # What the host's default site on port 80 serves, and Certbot writes its
 # challenges into — the webroot every certificate of the host is issued over.
 ACME_WEBROOT="/var/www/html"
@@ -106,7 +121,7 @@ action() {
 
 item() {
     printf '  %-8s %-40s %s\n' "$1" "$2" "$3"
-    [[ "$1" == PASS || "$1" == INFO ]] || FAILED=true
+    [[ "$1" == PASS || "$1" == WARN ]] || FAILED=true
 }
 
 state_line() {
@@ -119,11 +134,15 @@ Usage:
   install-media-host --check  --target TARGET
   install-media-host --apply  --target TARGET
   install-media-host --verify --target TARGET
+  install-media-host --disable-unfit --target TARGET
 
 The host name a target's pictures and video are served from (media_hostname in
 deployment-targets.json): its certificate, and the Nginx site that serves the
 target's public media and nothing else. A target whose name does not lead to
 this host yet waits, for a stated reason; a target without the name has none.
+
+--disable-unfit takes out a site whose certificate files are gone, which Nginx
+would refuse its whole configuration over, and changes nothing else.
 USAGE
 }
 
@@ -144,7 +163,7 @@ load_target() {
 
     [[ "${EFFECTIVE_UID}" == 0 ]] || fail "--${MODE} must run as root"
 
-    for tool in jq cmp mktemp install readlink "${NGINX_BIN}" "${SYSTEMCTL_BIN}" "${CURL_BIN}" "${OPENSSL_BIN}"; do
+    for tool in jq cmp mktemp install readlink getent hostname "${NGINX_BIN}" "${SYSTEMCTL_BIN}" "${CURL_BIN}" "${OPENSSL_BIN}"; do
         command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool}"
     done
 
@@ -267,7 +286,23 @@ answers() {
         --resolve "${MEDIA_HOST}:443:127.0.0.1" "https://${MEDIA_HOST}/media/.answers" 2>/dev/null)" == 403 ]]
 }
 
+# await_answer — the same, given the time a reload takes to be served.
+await_answer() {
+    local waited=0
+    until answers; do
+        (( waited < ANSWER_WAIT_SECONDS )) || return 1
+        waited=$((waited + 1))
+        sleep 1
+    done
+}
+
 # --- The certificate ------------------------------------------------------------------
+
+certificate_files_there() {
+    local live
+    live="$(physical "${LETSENCRYPT}/live/${MEDIA_HOST}")"
+    [[ -s "${live}/fullchain.pem" && -s "${live}/privkey.pem" ]]
+}
 
 # certificate_problem — why the certificate cannot be served; nothing, and
 # false, when it can.
@@ -275,7 +310,7 @@ certificate_problem() {
     local live
     live="$(physical "${LETSENCRYPT}/live/${MEDIA_HOST}")"
 
-    if [[ ! -s "${live}/fullchain.pem" || ! -s "${live}/privkey.pem" ]]; then
+    if ! certificate_files_there; then
         printf 'no certificate for %s yet\n' "${MEDIA_HOST}"
     elif ! "${OPENSSL_BIN}" x509 -in "${live}/fullchain.pem" -noout -checkend 0 >/dev/null 2>&1; then
         printf 'the certificate for %s has expired\n' "${MEDIA_HOST}"
@@ -306,6 +341,27 @@ leads_here() {
     rm -f "${directory}/${token}"
 
     [[ "${answer}" == "${token}" ]]
+}
+
+# resolves_here — whether the name's address is one of this host's own. What
+# --verify can ask, writing nothing: less than leads_here proves, and enough to
+# say that an --apply is worth running.
+resolves_here() {
+    local own address
+    own=" $(hostname -I 2>/dev/null) "
+    while read -r address _; do
+        [[ "${own}" != *" ${address} "* ]] || return 0
+    done < <(getent ahosts "${MEDIA_HOST}" 2>/dev/null)
+    return 1
+}
+
+waiting_file() {
+    physical "${STATE_DIR}/${TARGET_ID}.waiting"
+}
+
+# waited_lately — an --apply ended waiting within RETRY_AFTER_MINUTES.
+waited_lately() {
+    [[ -n "$(find "$(waiting_file)" -mmin "-${RETRY_AFTER_MINUTES}" 2>/dev/null)" ]]
 }
 
 # WAITING — why there is no certificate to serve the name with.
@@ -378,11 +434,18 @@ put_back() {
 # change_site install|remove — one change, kept only when nginx -t takes it
 # and, once installed, the name answers.
 change_site() {
-    local wanted="$1" available enabled output waited=0
+    local wanted="$1" available enabled output
     available="$(physical "${AVAILABLE_DIR}/${SITE}")"
     enabled="$(physical "${ENABLED_DIR}/${SITE}")"
 
-    [[ ! -d "${available}" && ! -d "${enabled}" ]] || fail "a directory is where the site ${SITE} belongs — nothing was changed"
+    # Anything else there was put by someone, and what it is could not be put
+    # back after a refusal.
+    if [[ -L "${available}" ]] || [[ -e "${available}" && ! -f "${available}" ]]; then
+        fail "${AVAILABLE_DIR}/${SITE} is not a regular file — nothing was changed; take it away by hand"
+    fi
+    if [[ -e "${enabled}" && ! -L "${enabled}" ]]; then
+        fail "${ENABLED_DIR}/${SITE} is not a link — nothing was changed; take it away by hand"
+    fi
 
     BACKUP="$(mktemp -d)"
     RESTORE_LINK="$(readlink "${enabled}" 2>/dev/null || true)"
@@ -413,11 +476,7 @@ change_site() {
         "${SYSTEMCTL_BIN}" reload nginx || fail "Nginx could not be reloaded with the change to ${SITE}"
 
         if [[ "${wanted}" == install ]]; then
-            until answers; do
-                (( waited < ANSWER_WAIT_SECONDS )) || fail "https://${MEDIA_HOST} does not answer from this host after the reload"
-                waited=$((waited + 1))
-                sleep 1
-            done
+            await_answer || fail "https://${MEDIA_HOST} does not answer from this host after the reload"
         fi
     fi
 
@@ -434,6 +493,7 @@ run_apply() {
             action "removing the media host's site: ${TARGET_ID} names no media_hostname any more (its certificate is left to Certbot)"
             change_site remove
         fi
+        rm -f "$(waiting_file)"
         state_line "off — ${TARGET_ID} has no media_hostname in the registry"
         return 0
     fi
@@ -445,6 +505,8 @@ run_apply() {
             action "removing the media host's site: it has no certificate to serve"
             change_site remove
         fi
+        mkdir -p "$(physical "${STATE_DIR}")"
+        printf '%s\n' "${WAITING}" >"$(waiting_file)"
         state_line "waiting — ${WAITING}"
         return 0
     fi
@@ -452,9 +514,30 @@ run_apply() {
     if [[ "$(site_state)" != current ]]; then
         action "installing the media host's site ${SITE}"
         change_site install
+    elif nginx_active && ! answers; then
+        # The files are right and Nginx does not run them: a reload was missed,
+        # after a renewal or in a run cut short.
+        action "reloading Nginx: it does not serve the media host's site as it is installed"
+        "${SYSTEMCTL_BIN}" reload nginx || fail "Nginx could not be reloaded"
+        await_answer || fail "https://${MEDIA_HOST} does not answer from this host, with its site installed and Nginx reloaded"
     fi
+    rm -f "$(waiting_file)"
 
     state_line "enabled — https://${MEDIA_HOST}, certificate until $(certificate_until)"
+}
+
+run_disable_unfit() {
+    local file
+    load_target
+
+    # As the installed site names them, whatever the registry says by now.
+    while read -r file; do
+        if [[ ! -s "$(physical "${file}")" ]]; then
+            action "removing the media host's site ${SITE}: ${file} is gone, and Nginx refuses every site over it"
+            change_site remove
+            return 0
+        fi
+    done < <(sed -nE 's/^ *ssl_certificate(_key)? (.*);$/\2/p' "$(physical "${AVAILABLE_DIR}/${SITE}")" 2>/dev/null)
 }
 
 # --- Check and verify -----------------------------------------------------------------
@@ -474,11 +557,16 @@ run_report() {
             state_line "not as --apply leaves it"
         fi
     elif problem="$(certificate_problem)"; then
-        if [[ "${site}" == absent ]]; then
-            item INFO "certificate" "${problem}: --apply asks for one once the name leads to this host"
+        if [[ "${site}" != absent ]]; then
+            certificate_files_there || problem+=", and Nginx refuses its next reload over the site that names it"
+            item DRIFT "certificate" "${problem} — --apply gets another, or takes the site out"
+            state_line "not as --apply leaves it"
+        elif waited_lately || ! resolves_here; then
+            [[ ! -s "$(waiting_file)" ]] || problem="$(cat "$(waiting_file)")"
+            item WARN "certificate" "${problem}: --apply asks for one once the name leads to this host"
             state_line "waiting — ${problem}"
         else
-            item DRIFT "certificate" "${problem}, and the site names it: Nginx refuses its next reload — --apply renews the certificate or takes the site out"
+            item DRIFT "certificate" "${problem}, and the name leads to this host: --apply asks for one"
             state_line "not as --apply leaves it"
         fi
     else
@@ -507,7 +595,7 @@ run_report() {
 main() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --check|--apply|--verify)
+            --check|--apply|--verify|--disable-unfit)
                 [[ -z "${MODE}" ]] || { usage >&2; fail "mode given more than once"; }
                 MODE="${1#--}"
                 shift
@@ -529,12 +617,13 @@ main() {
         esac
     done
 
-    [[ -n "${MODE}" ]] || { usage >&2; fail "one of --check, --apply or --verify is required"; }
+    [[ -n "${MODE}" ]] || { usage >&2; fail "one of --check, --apply, --verify or --disable-unfit is required"; }
     [[ -n "${TARGET_ID}" ]] || { usage >&2; fail "--target is required"; }
 
     case "${MODE}" in
-        apply) run_apply ;;
-        *)     run_report ;;
+        apply)         run_apply ;;
+        disable-unfit) run_disable_unfit ;;
+        *)             run_report ;;
     esac
 }
 

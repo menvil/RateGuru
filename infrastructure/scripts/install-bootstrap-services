@@ -71,8 +71,10 @@
 #   install-media-host           owns the host name a target's pictures and
 #                                video are served from: its certificate and
 #                                its Nginx site. A target whose name does not
-#                                lead to this host yet waits, which its
-#                                --verify passes;
+#                                lead to this host yet waits, a WARN here.
+#                                Before the sites' nginx -t its
+#                                --disable-unfit takes out a site whose
+#                                certificate is gone;
 #   install-mail-capture         owns Mailpit/Mailtrap Local end to end
 #                                (users, state, units, pinned binaries,
 #                                their Nginx vhosts), verified through
@@ -2499,8 +2501,9 @@ report_nginx_brotli() {
 }
 
 # report_media_host — the child's own verdict for one target, and the state it
-# names: enabled, off, or waiting for the reason it states. Waiting is a PASS:
-# the name leads here once its DNS record does, and nothing on this host does.
+# names: enabled, off, or waiting for the reason it states. Waiting passes, as a
+# WARN the callers show: the name leads here once its DNS record does, and
+# nothing on this host does.
 report_media_host() {
     local target_id="$1" name="media-host:$1" output state verdict=0
 
@@ -2513,7 +2516,9 @@ report_media_host() {
     output="$("${MEDIA_HOST_INSTALLER_BIN}" --verify --target "${target_id}" 2>&1)" || verdict=$?
     state="$(sed -n 's/^MEDIA-HOST //p' <<<"${output}" | head -n 1)"
 
-    if (( verdict == 0 )); then
+    if (( verdict == 0 )) && [[ "${state}" == waiting* ]]; then
+        item WARN "${name}" "${state}"
+    elif (( verdict == 0 )); then
         item PASS "${name}" "child verify passed — ${state:-state not reported}"
     elif [[ "${MODE}" == check ]]; then
         item MISSING "${name}" "child verify does not pass yet — ${state:-state not reported}" \
@@ -3776,6 +3781,19 @@ converge_public_storage_access() {
         || fail "install-public-storage-access --apply ${acl_args[*]} failed — aborting before any later component"
 }
 
+# disable_unfit_media_host — before the target's site is tested: one site
+# naming a certificate that is gone fails nginx -t for every site of the host.
+disable_unfit_media_host() {
+    local target_id="$1"
+
+    if provisioning; then
+        return 0
+    fi
+
+    "${MEDIA_HOST_INSTALLER_BIN}" --disable-unfit --target "${target_id}" \
+        || fail "install-media-host --disable-unfit --target ${target_id} failed — aborting before the Nginx sites are touched (it puts back what it changed)"
+}
+
 # converge_media_host — the host name the target's pictures and video are
 # served from. A target whose name does not lead here yet waits, which the
 # child says and does not fail for — so its --apply runs every time, where a
@@ -4138,6 +4156,12 @@ perform_apply() {
     if ! target_scoped; then
         disable_unfit_nginx_brotli
     fi
+
+    # A media host whose certificate is gone, for the same reason; the rest of
+    # it converges after the sites.
+    for target_id in "${ACTIVE_TARGETS[@]}"; do
+        disable_unfit_media_host "${target_id}"
+    done
 
     NGINX_FILES_CHANGED=false
     for target_id in "${ACTIVE_TARGETS[@]}"; do

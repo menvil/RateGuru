@@ -1746,12 +1746,15 @@ it('converges each active target’s media host after its site, takes a waiting 
 
         [$verifyExit, $verifyOutput] = bsvcRun(['--verify'], $env);
         expect($verifyExit)->toBe(0, $verifyOutput)
-            ->and($verifyOutput)->toContain('PASS     media-host:staging-main — child verify passed — waiting — stub');
+            ->and($verifyOutput)->toContain('WARN     media-host:staging-main — waiting — stub');
 
         // A waiting one is asked again by every apply, a target-scoped one too.
         [$targetExit, $targetOutput] = bsvcRun(['--apply', '--target', 'staging-main'], $env);
+        $children = bsvcLog($scratch, 'children.log');
         expect($targetExit)->toBe(0, $targetOutput)
-            ->and(bsvcLog($scratch, 'children.log'))->toContain('media-host-installer --apply --target staging-main');
+            ->and($children)->toContain('media-host-installer --apply --target staging-main')
+            // One whose certificate is gone comes out before the sites are tested, not after they have failed it.
+            ->and(strpos($children, 'media-host-installer --disable-unfit --target staging-main'))->toBeLessThan(strpos($children, 'media-host-installer --apply'));
 
         @unlink($scratch.'/toggles/media-host-installer-compliant');
         [$checkExit, $checkOutput] = bsvcRun(['--check'], $env);

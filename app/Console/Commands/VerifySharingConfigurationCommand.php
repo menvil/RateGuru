@@ -46,17 +46,10 @@ final class VerifySharingConfigurationCommand extends Command
         // absolute by Open Graph. A disk with no url, or only a path, resolves
         // against APP_URL; a protocol-relative one takes APP_URL's scheme; a
         // driver that builds its own URLs, a bucket's, keeps its own host.
-        // The site's media address, when it has one, is where they are
-        // instead, and its host is the one to expect. A site's first deploy
-        // asks before its database has any table, so before any address.
         $mediaDisk = (string) config('media.disks.public', 'public');
-        $mediaUrl = Schema::hasTable('project_settings') ? $settings->current()->mediaUrl() : null;
-        $imageHost = $mediaUrl !== null ? (string) parse_url($mediaUrl, PHP_URL_HOST) : $expectedHost;
 
         try {
-            $publicImageUrl = $mediaUrl !== null
-                ? $mediaUrl.'/sharing-check.jpg'
-                : $openGraph->absoluteUrl(Storage::disk($mediaDisk)->url('sharing-check.jpg'));
+            $publicImageUrl = $openGraph->absoluteUrl(Storage::disk($mediaDisk)->url('sharing-check.jpg'));
         } catch (Throwable $exception) {
             // Its first line names the cause, an unconfigured disk or a driver
             // with no URLs, without whatever a driver appends below it.
@@ -64,9 +57,15 @@ final class VerifySharingConfigurationCommand extends Command
             $errors[] = "Public image URLs cannot be built from the [{$mediaDisk}] disk: ".strtok($exception->getMessage(), "\n");
         }
 
-        if ($publicImageUrl !== null) {
-            if ($imageHost !== '' && strtolower((string) parse_url($publicImageUrl, PHP_URL_HOST)) !== $imageHost) {
-                $errors[] = "Public image URL host must match [{$imageHost}].";
+        // The disk is still where uploads go, so it has to be there; where its
+        // files are read from is the site's media address once it has one, and
+        // that is checked where it is saved (MediaAddressProbe). A site's first
+        // deploy asks before its database has any table, so before any address.
+        $readFromTheDisk = ! Schema::hasTable('project_settings') || $settings->current()->mediaUrl() === null;
+
+        if ($publicImageUrl !== null && $readFromTheDisk) {
+            if ($expectedHost !== '' && strtolower((string) parse_url($publicImageUrl, PHP_URL_HOST)) !== $expectedHost) {
+                $errors[] = "Public image URL host must match [{$expectedHost}].";
             }
 
             // Checked here and not only through the probe below. The probe post

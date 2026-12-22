@@ -62,7 +62,7 @@ it('saves an address that gives the site’s own picture, asked for as a page of
     ProjectSettings::factory()->create();
     config(['app.url' => 'https://site.example.test']);
     $asset = publicPicture();
-    Http::fake(['https://media.example.test/*' => Http::response('', 200, ['Content-Length' => '9', 'Access-Control-Allow-Origin' => '*'])]);
+    Http::fake(['https://media.example.test/*' => Http::response('a picture', 200, ['Access-Control-Allow-Origin' => '*'])]);
 
     Livewire::test(ProjectSettingsPage::class, ['tab' => 'media'])
         ->assertSee('Media address')
@@ -72,7 +72,7 @@ it('saves an address that gives the site’s own picture, asked for as a page of
         ->assertSet('data.media_url', 'https://media.example.test');
 
     expect(ProjectSettings::query()->sole()->media_url)->toBe('https://media.example.test');
-    Http::assertSent(fn (Request $request): bool => $request->method() === 'HEAD'
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'GET'
         && $request->url() === "https://media.example.test/{$asset->path}"
         && $request->hasHeader('Origin', 'https://site.example.test'));
 });
@@ -80,7 +80,7 @@ it('saves an address that gives the site’s own picture, asked for as a page of
 it('keeps the address as it was when the new one does not give the picture', function (array $answer, string $problem) {
     ProjectSettings::factory()->create();
     publicPicture();
-    Http::fake(['*' => Http::response('', ...$answer)]);
+    Http::fake(['*' => Http::response(...$answer)]);
 
     Livewire::test(ProjectSettingsPage::class, ['tab' => 'media'])
         ->set('data.media_url', 'https://media.example.test')
@@ -90,10 +90,10 @@ it('keeps the address as it was when the new one does not give the picture', fun
 
     expect(ProjectSettings::query()->sole()->media_url)->toBeNull();
 })->with([
-    'no such file' => [[404, []], 'not with this site’s pictures: HTTP 404'],
-    'a redirect' => [[301, ['Location' => 'https://example.test']], 'not with this site’s pictures: HTTP 301'],
-    'another file' => [[200, ['Content-Length' => '10', 'Access-Control-Allow-Origin' => '*']], 'gives another file'],
-    'closed to the site’s pages' => [[200, ['Content-Length' => '9']], 'does not let the site’s pages read its pictures'],
+    'no such file' => [['', 404], 'not with this site’s pictures: HTTP 404'],
+    'a redirect' => [['', 301, ['Location' => 'https://example.test']], 'not with this site’s pictures: HTTP 301'],
+    'another file' => [['a different picture', 200, ['Access-Control-Allow-Origin' => '*']], 'gives another file'],
+    'closed to the site’s pages' => [['a picture', 200], 'does not let the site’s pages read its pictures'],
 ]);
 
 it('says when nothing answers at the address', function () {
@@ -125,6 +125,18 @@ it('compares with a picture whose file is there, and on a site with none asks on
         ->dispatch('save-project-settings')
         ->assertHasErrors(['data.media_url'])
         ->assertSee($asset->path);
+});
+
+it('takes no address on trust when the site has pictures and none of their files is there to compare with', function () {
+    ProjectSettings::factory()->create();
+    MediaAsset::factory()->create(['disk' => 'public', 'visibility' => MediaVisibility::Public]);
+    Http::fake(['*' => Http::response('', 404)]);
+
+    Livewire::test(ProjectSettingsPage::class, ['tab' => 'media'])
+        ->set('data.media_url', 'https://media.example.test')
+        ->dispatch('save-project-settings')
+        ->assertHasErrors(['data.media_url'])
+        ->assertSee('there is nothing to compare the address with');
 });
 
 it('saves the other settings, and an emptied address, without asking the saved one', function () {
@@ -160,4 +172,5 @@ it('takes https and a host, and nothing more', function (string $typed, ?string 
     ["https://media.example.com\n", 'https://media.example.com'],
     ["https://media.example.com\nx", null],
     ['https://-media.example.com', null],
+    'longer than the column holds' => ['https://'.str_repeat('a.', 124).'example', null],
 ]);

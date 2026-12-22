@@ -11,7 +11,8 @@ use Symfony\Component\Process\Process;
  * the real one would, at a site naming a certificate that is not there; the
  * curl one gives back what the name would, a file of the webroot while the
  * name leads here, and the media site's refusal of a hidden file once Nginx
- * has been reloaded with that site. The certificates are real, made by the
+ * has been reloaded with that site; hostname and getent say whether the name
+ * resolves to an address of the host. The certificates are real, made by the
  * openssl the installer reads them with.
  */
 const MEDIA_HOST_NAME = 'media.rateguru.staging.myprojects.pp.ua';
@@ -74,6 +75,14 @@ function mediaHost(array $options = []): array
             [[ -f "$STATE/certbot-refused" ]] && { echo 'Certbot failed to authenticate some domains' >&2; exit 1; }
             while [[ $# -gt 0 ]]; do [[ "$1" == --cert-name ]] && name="$2"; shift; done
             "$STATE/make-certificate" "$name" 90
+            SH,
+        'hostname' => <<<'SH'
+            #!/bin/bash
+            echo '203.0.113.7 2001:db8::7 '
+            SH,
+        'getent' => <<<'SH'
+            #!/bin/bash
+            [[ -f "$STATE/leads-here" ]] && echo '203.0.113.7     STREAM' || echo '198.51.100.1    STREAM'
             SH,
         'curl' => <<<'SH'
             #!/bin/bash
@@ -211,7 +220,7 @@ it('waits, for the reason it names, and installs nothing until it can have a cer
     expect($exit)->toBe(0, $output)
         ->and($output)->toContain('MEDIA-HOST waiting — '.$reason)
         ->and($verifyExit)->toBe(0, $verifyOutput)
-        ->and($verifyOutput)->toContain('MEDIA-HOST waiting — no certificate for '.MEDIA_HOST_NAME.' yet')
+        ->and($verifyOutput)->toContain('MEDIA-HOST waiting — '.$reason)->toContain('  WARN     certificate')
         ->and(file_exists($host['fs'].MEDIA_HOST_SITE))->toBeFalse()
         ->and(mediaHostLog($host))->not->toMatch('/^systemctl reload/m');
     $toggle === null && expect(mediaHostLog($host))->not->toContain('certbot');
@@ -219,6 +228,78 @@ it('waits, for the reason it names, and installs nothing until it can have a cer
     'the name leads elsewhere' => [['dns' => false], null, MEDIA_HOST_NAME.' does not lead to this host over port 80'],
     'no account' => [['account' => false], null, 'Certbot has no account on this host'],
     'refused' => [[], 'certbot-refused', 'Certbot was refused a certificate'],
+]);
+
+it('fails --verify once the name leads here and the last try is not a recent one, so that its callers run --apply', function () {
+    $host = mediaHost(['dns' => false]);
+
+    // Never tried, and nothing to try yet.
+    expect(runMediaHost($host, 'verify')[0])->toBe(0);
+
+    runMediaHost($host, 'apply');
+    touch($host['state'].'/leads-here');
+    expect(runMediaHost($host, 'verify')[0])->toBe(0);
+
+    touch($host['fs'].'/var/lib/rateguru-media-host/staging-main.waiting', time() - 16 * 60);
+    [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
+    expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain('the name leads to this host: --apply asks for one');
+
+    [$exit, $output] = runMediaHost($host, 'apply');
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toContain('MEDIA-HOST enabled')
+        ->and(glob($host['fs'].'/var/lib/rateguru-media-host/*'))->toBe([]);
+});
+
+it('takes out a site whose certificate is gone before anyone tests the sites, and touches no other', function () {
+    $host = mediaHost();
+    runMediaHost($host, 'apply');
+    file_put_contents($host['log'].'/commands.log', '');
+
+    [$exit, $output] = runMediaHost($host, 'disable-unfit');
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toBe('')
+        ->and(mediaHostLog($host))->toBe('')
+        ->and(is_link($host['fs'].MEDIA_HOST_LINK))->toBeTrue();
+
+    unlink($host['fs'].'/etc/letsencrypt/live/'.MEDIA_HOST_NAME.'/privkey.pem');
+    [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
+    expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain('Nginx refuses its next reload');
+
+    [$exit, $output] = runMediaHost($host, 'disable-unfit');
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toContain('privkey.pem is gone')
+        ->and(file_exists($host['fs'].MEDIA_HOST_SITE))->toBeFalse()
+        ->and(is_link($host['fs'].MEDIA_HOST_LINK))->toBeFalse();
+});
+
+it('reloads Nginx when it does not serve the site as it is installed', function () {
+    $host = mediaHost();
+    runMediaHost($host, 'apply');
+    unlink($host['state'].'/serving');
+
+    [$exit, $output] = runMediaHost($host, 'apply');
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toContain('reloading Nginx')->toContain('MEDIA-HOST enabled')
+        ->and(runMediaHost($host, 'verify')[0])->toBe(0);
+
+    unlink($host['state'].'/serving');
+    touch($host['state'].'/never-answers');
+    [$exit, $output] = runMediaHost($host, 'apply');
+    expect($exit)->toBe(1)->and($output)->toContain('does not answer from this host, with its site installed');
+});
+
+it('leaves a file it could not put back where it is', function (string $path, string $refusal) {
+    $host = mediaHost();
+    str_contains($path, 'available') ? symlink('/etc/hosts', $host['fs'].$path) : file_put_contents($host['fs'].$path, 'somebody’s');
+
+    [$exit, $output] = runMediaHost($host, 'apply');
+    expect($exit)->toBe(1)
+        ->and($output)->toContain($refusal)
+        ->and(str_contains($path, 'available') ? readlink($host['fs'].$path) : file_get_contents($host['fs'].$path))
+        ->toBe(str_contains($path, 'available') ? '/etc/hosts' : 'somebody’s');
+})->with([
+    [MEDIA_HOST_SITE, 'is not a regular file'],
+    [MEDIA_HOST_LINK, 'is not a link'],
 ]);
 
 it('puts back what was there when Nginx refuses the site, cannot be reloaded, or does not answer the name', function (string $toggle, string $refusal) {

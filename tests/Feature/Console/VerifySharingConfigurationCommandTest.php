@@ -182,7 +182,7 @@ it('says why image URLs cannot be built from the media disk', function () {
         ->assertFailed();
 });
 
-it('expects the public images on the site’s media address when it has one', function () {
+it('does not ask where the disk’s files would be read from once the site has a media address', function () {
     ProjectSettings::factory()->create(['media_url' => 'https://media.example.test']);
     config([
         'app.url' => 'https://rateguru.staging.myprojects.pp.ua',
@@ -193,6 +193,17 @@ it('expects the public images on the site’s media address when it has one', fu
     $this->artisan('rateguru:sharing:verify', [
         '--expected-host' => 'rateguru.staging.myprojects.pp.ua',
     ])->assertSuccessful();
+});
+
+it('still refuses a media disk that is not there, since uploads go to it whatever address they are read from', function () {
+    ProjectSettings::factory()->create(['media_url' => 'https://media.example.test']);
+    config(['app.url' => 'https://rateguru.staging.myprojects.pp.ua', 'media.disks.public' => 'nowhere']);
+
+    $this->artisan('rateguru:sharing:verify', [
+        '--expected-host' => 'rateguru.staging.myprojects.pp.ua',
+    ])
+        ->expectsOutputToContain('Public image URLs cannot be built from the [nowhere] disk')
+        ->assertFailed();
 });
 
 it('passes on a site’s first deploy, before its database has a table', function () {

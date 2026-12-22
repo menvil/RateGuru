@@ -47,7 +47,11 @@ their pictures as they always did.
    | `waiting — Certbot was refused a certificate` | its answer is in the log above the line |
    | `off` | the registry names no `media_hostname` |
 
-   Waiting never fails the run: the rest of the host is prepared all the same.
+   Waiting never fails the run: the rest of the host is prepared all the same,
+   and the reason shows as a `WARN`. A run within fifteen minutes of one that
+   ended waiting does not ask again; after that, once the name leads to this
+   host, the next Prepare Host asks, and until it does **Verify staging
+   infrastructure** says the certificate is missing.
 4. **The site.** Settings → Media → Media address,
    `https://<name>`, Save.
 
