@@ -11,9 +11,10 @@ use App\Support\Urls\SiteUrl;
  * A member's profile for search engines, as schema.org JSON-LD
  * (docs/architecture/seo.md, "What a page is"): a ProfilePage about the
  * person, with their name, @username, picture, own words and how many posts
- * and followers they have. Only a profile worth a search result carries it
- * (Indexing::profileIsIndexable()). Encoded as every page's is
- * (StructuredData).
+ * and followers they have — what the page itself shows, so not when the
+ * account was opened. Only the first page of a profile worth a search result
+ * carries it (Indexing::profileIsIndexable()): a later one lists more of the
+ * same person's posts. Encoded as every page's is (StructuredData).
  */
 final class ProfileStructuredData
 {
@@ -29,7 +30,6 @@ final class ProfileStructuredData
             '@context' => 'https://schema.org',
             '@type' => 'ProfilePage',
             'url' => $url,
-            'dateCreated' => $user->created_at?->toIso8601String(),
             'mainEntity' => array_filter([
                 '@type' => 'Person',
                 '@id' => $url,

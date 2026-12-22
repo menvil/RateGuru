@@ -24,7 +24,7 @@
         @php($post = $onward['post'])
         <figure class="rg-game__onward-post" data-testid="game-onward-post">
             @if ($post['image'])
-                <img class="rg-game__onward-image" src="{{ $post['image']->src }}" @if ($post['image']->srcset) srcset="{{ $post['image']->srcset }}" sizes="{{ $post['image']->sizes }}" @endif @if ($post['image']->width) width="{{ $post['image']->width }}" height="{{ $post['image']->height }}" @endif alt="">
+                <x-games.picture class="rg-game__onward-image" :image="$post['image']" />
             @else
                 <span class="rg-game__onward-image rg-game__onward-image--missing" aria-hidden="true"><x-ui.icon name="image" class="size-8" /></span>
             @endif

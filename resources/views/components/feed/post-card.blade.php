@@ -1,7 +1,5 @@
 @inject('postCardSettings', \App\Support\Settings\ProjectSettingsManager::class)
 @inject('postImagePresenter', \App\Support\Media\PostImagePresenter::class)
-{{-- A page that shows a card whose picture is not known to be safe is labelled adult (AdultContent). --}}
-@php \App\Support\Seo\AdultContent::drawn(request(), $post); @endphp
 {{-- The list's key goes on the card itself, so a redrawn list keeps each card with its post. --}}
 <x-ui.card
     {{ $attributes->only('wire:key') }}
@@ -114,6 +112,8 @@
         @if($post->public_image_url || $feedImageVideo)
             @php
                 $feedImage = $postImagePresenter->responsive($post, \App\Enums\PostImageContext::Feed);
+                // A page that shows a picture not known to be safe is labelled adult; a card without one labels nothing.
+                \App\Support\Seo\AdultContent::drawn(request(), $post);
             @endphp
             <div class="mt-3">
                 <x-media.post-image

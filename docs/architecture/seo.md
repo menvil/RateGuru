@@ -146,12 +146,13 @@ a name can close its script (`StructuredData`):
   address, its title, its picture, when it was published, its language, who
   posted it — their name, @username and, while the account is active, their
   profile — and its votes and comments as interaction counters. It is
-  `isFamilyFriendly` only when it is known to be safe, as only that post goes
-  without the adult label.
+  `isFamilyFriendly` only when it is known to be safe.
 - **A profile worth a search result** (`ProfileStructuredData`,
   `Indexing::profileIsIndexable`) is a `ProfilePage` about a `Person`: their
   name, @username, picture, own words, and how many posts and followers they
-  have. A profile below the bar says nothing.
+  have — what the page shows, so not when the account was opened. Its first
+  page alone says so, as the home page's does; a profile below the bar says
+  nothing.
 
 ## Adult content
 
@@ -169,12 +170,20 @@ or none, does not:
 `SendContentRating` adds both.
 
 Only what the page draws decides: a post card (the feed, a profile, Saved
-posts), a post's own page, and the game's pair on screen (`GamePlayView`; the
-next pair, fetched ahead, does not count until it is shown). Both labels are
-added once the page is drawn whole, so a picture drawn after the page's head
-counts too. So the home page in its NSFW default is
-labelled, the SFW feed and `?mode=sfw` are not, and the static pages never are.
-A label on the whole site would keep its safe pages out of SafeSearch too.
+posts), a post's own page, a shared result, and a game's pictures
+(`x-games.picture`). A post without a picture, and a picture only prepared —
+the cover of a game whose pair is on screen, the next pair, fetched ahead —
+label nothing. Both labels are added once the page is drawn whole, so a
+picture drawn after the page's head counts too. So the home page in its NSFW
+default is labelled, the SFW feed and `?mode=sfw` are not, and the static
+pages never are. A label on the whole site would keep its safe pages out of
+SafeSearch too.
+
+The label is the page's as it was asked for, which is what search engines and
+filters read. What a visitor then opens on it — the next pair of a game,
+another page of the feed — is drawn into the same page and does not relabel
+it: a game that starts with a safe pair and goes on to one that is not is
+unlabelled at its address.
 
 ## The SFW feed
 
@@ -183,8 +192,10 @@ address of its own, so search engines index it beside the home page and can
 show it where adult results are filtered out — `?mode=sfw` is a choice in the
 home page's address and is left out:
 
-- It shows SFW posts whatever the visitor chose, and keeps SFW as their choice
-  in the browser, as a link with `?mode=sfw` does. Choosing another mode on it
+- It shows SFW posts whatever the visitor chose — and, as in every mode, an
+  author signed in sees their own posts too
+  (`docs/architecture/content-rating.md`) — and keeps SFW as their choice in
+  the browser, as a link with `?mode=sfw` does. Choosing another mode on it
   takes the visitor to the home page, which shows that mode.
 - It names itself as its canonical address, has a title and description of
   its own (`seo.sfw_feed`), and links its later pages at its own address
@@ -192,7 +203,11 @@ home page's address and is left out:
 - It is listed in the sitemap's `pages` file while it has a published post to
   show, and every page links to it by an ordinary link, at the foot of the
   menu.
-- It carries no adult label, as it shows nothing that is not known to be safe.
+- It carries no adult label for a guest or a search engine, as it shows them
+  nothing that is not known to be safe; only an author who sees their own post
+  that is not gets the label with it.
+- A paid click lands on it, and an arrival on it is recorded, as on the home
+  page (`CaptureTrafficArrival::SITE_ROUTES`).
 
 ## One address per page
 
@@ -203,6 +218,10 @@ before anything else reads the request:
 
 - through the front script: `/index.php`, `/index.php/about`;
 - with a slash at its end: `/about/`, `/posts/7/`.
+
+The address sent to starts with exactly one slash, whatever was asked: a
+browser reads `//name/…` as an address on the host `name`, and
+`/index.php//name/` would lead there.
 
 Only a GET or a HEAD is sent on; a form's POST is answered where it was sent.
 A post's address holds only an id a post can have — a number without a

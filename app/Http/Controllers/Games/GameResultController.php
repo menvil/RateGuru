@@ -11,6 +11,7 @@ use App\Queries\Games\GameResultQuery;
 use App\Support\Games\Snapshot\SnapshotProfile;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Media\PostImagePresenter;
+use App\Support\Seo\AdultContent;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Urls\DisplayHost;
 use Illuminate\Contracts\View\View;
@@ -63,6 +64,12 @@ class GameResultController extends Controller
         $result = $found['profile'];
         $image = $found['image'];
         $title = $snapshot->title->in($locale);
+        $preview = $presenter->assetPreviewUrl($image);
+
+        // The result's card draws it by its plain address, so it is labelled here (AdultContent).
+        if ($preview !== null) {
+            AdultContent::drawn(request(), $image);
+        }
 
         return view('games.result', [
             'gameTitle' => $title,
@@ -71,7 +78,7 @@ class GameResultController extends Controller
                 'description' => $result->description->in($locale),
                 'icon' => $result->icon,
             ],
-            'image' => $presenter->assetPreviewUrl($image),
+            'image' => $preview,
             'ogImage' => $presenter->openGraphAsset($image),
             'shareTitle' => __('games.result.og_title', ['profile' => $result->name->in($locale), 'game' => $title]),
             'playUrl' => route('games.play', ['slug' => $found['game']->slug]),

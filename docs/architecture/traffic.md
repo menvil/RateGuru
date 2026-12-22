@@ -33,8 +33,8 @@ confirmation link or a provider's answer carries what is nobody's to keep. Witho
 page carries its unpaid arrival in an encrypted token: the channel it was
 reached through, the referrer's host, the page's route and path. While Record
 site visits (`site_capture_enabled`) is on too, so do the site's own pages —
-the feed, a post, a profile, the static pages, signing in and up, saved posts
-(`CaptureTrafficArrival::SITE_ROUTES`) — when asked for as a page; one that
+the feed and the SFW feed, a post, a profile, the static pages, signing in and
+up, saved posts (`CaptureTrafficArrival::SITE_ROUTES`) — when asked for as a page; one that
 turns out to be none, a redirect or an error, takes back the cookie it gave.
 The administration, a game's preview, a game page opened by a valid test link
 to one of its versions (`VersionTestLink`, docs/architecture/games.md "Test

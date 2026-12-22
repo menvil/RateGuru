@@ -46,6 +46,21 @@ it('sends a page asked for through the front script to its address for good', fu
     'a page behind it with a slash' => ['/index.php/about/', '/about'],
 ]);
 
+it('never sends a visitor to another site, whatever the address asked for holds', function (string $asked, string $address) {
+    $response = askedAs($asked);
+
+    expect($response->getStatusCode())->toBe(301)
+        ->and($response->headers->get('Location'))->toBe($address);
+})->with([
+    'another host behind the front script' => ['/index.php//attacker.example/', '/attacker.example'],
+    'without the slash at its end' => ['/index.php//attacker.example', '/attacker.example'],
+    'another host with a slash at its end' => ['//attacker.example/', '/attacker.example'],
+    'more slashes' => ['/index.php////attacker.example/a/', '/attacker.example/a'],
+    'a backslash, which a browser reads as a slash' => ['/index.php/\\attacker.example/', '/attacker.example'],
+    'a backslash first' => ['/\\attacker.example/', '/attacker.example'],
+    'slashes alone behind the front script' => ['/index.php///', '/'],
+]);
+
 it('answers a page at its own address where it is, and never sends a form on', function () {
     expect(askedAs('/about')->getStatusCode())->toBe(200)
         ->and(askedAs('/')->getStatusCode())->toBe(200)

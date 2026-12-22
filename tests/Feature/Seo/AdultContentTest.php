@@ -6,6 +6,7 @@ use App\Models\Post;
 use App\Models\User;
 use App\Support\Games\Play\GamePlayView;
 use App\Support\Seo\AdultContent;
+use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -14,11 +15,11 @@ use Illuminate\Support\Facades\Route;
  * carries the RTA label in a `rating` meta tag and a `Rating` header, so
  * search engines keep it out of SafeSearch and parental filters block it. A
  * page that shows only safe pictures, or none, carries neither: the SFW
- * feed, the static pages.
+ * feed, the static pages, a post without a picture.
  */
 
 it('labels a feed that shows a picture not known to be safe, in its head and its headers', function (ContentRating $rating) {
-    Post::factory()->published()->create(['content_rating' => $rating]);
+    Post::factory()->published()->withImage()->create(['content_rating' => $rating]);
 
     $response = $this->get('/?mode=all')->assertOk();
 
@@ -32,7 +33,7 @@ it('labels a feed that shows a picture not known to be safe, in its head and its
 ]);
 
 it('labels no feed that shows only safe pictures, or none', function () {
-    Post::factory()->published()->create(['content_rating' => ContentRating::Sfw]);
+    Post::factory()->published()->withImage()->create(['content_rating' => ContentRating::Sfw]);
 
     foreach (['/?mode=all', '/?mode=sfw', '/?mode=nsfw'] as $feed) {
         $response = $this->get($feed)->assertOk();
@@ -43,7 +44,7 @@ it('labels no feed that shows only safe pictures, or none', function () {
 });
 
 it('labels no static page, whatever the feed shows', function () {
-    Post::factory()->published()->create(['content_rating' => ContentRating::Nsfw]);
+    Post::factory()->published()->withImage()->create(['content_rating' => ContentRating::Nsfw]);
 
     $response = $this->get(route('pages.about'))->assertOk();
 
@@ -53,8 +54,8 @@ it('labels no static page, whatever the feed shows', function () {
 
 it('labels a post\'s page and a profile by the pictures they show', function () {
     $owner = User::factory()->create();
-    $bare = Post::factory()->published()->for($owner)->create(['content_rating' => ContentRating::Nsfw]);
-    $safe = Post::factory()->published()->create(['content_rating' => ContentRating::Sfw]);
+    $bare = Post::factory()->published()->for($owner)->withImage()->create(['content_rating' => ContentRating::Nsfw]);
+    $safe = Post::factory()->published()->withImage()->create(['content_rating' => ContentRating::Sfw]);
 
     expect($this->get(route('posts.show', $bare))->headers->get(AdultContent::HEADER))->toBe(AdultContent::LABEL)
         ->and($this->get(route('posts.show', $safe))->headers->has(AdultContent::HEADER))->toBeFalse()
@@ -62,15 +63,56 @@ it('labels a post\'s page and a profile by the pictures they show', function () 
         ->and(adultLabelled($this->get(route('profile.show', $safe->user->username).'?mode=all')->getContent()))->toBeFalse();
 });
 
-it('labels the page that draws a game picture not known to be safe, and not one that draws a safe one', function () {
-    GamePlayView::image(MediaAsset::factory()->create(['content_rating' => ContentRating::Sfw]), '100vw');
+it('labels no page for a post it shows without a picture, whatever its rating', function (ContentRating $rating) {
+    $post = Post::factory()->published()->create(['content_rating' => $rating]);
+
+    foreach (['/?mode=all', route('posts.show', $post), route('profile.show', $post->user->username).'?mode=all'] as $page) {
+        $response = $this->get($page)->assertOk()->assertSee($post->title);
+
+        expect(adultLabelled($response->getContent()))->toBeFalse($page)
+            ->and($response->headers->has(AdultContent::HEADER))->toBeFalse($page);
+    }
+})->with([
+    'nudity' => [ContentRating::Nsfw],
+    'not rated yet' => [ContentRating::Unknown],
+]);
+
+it('labels a game\'s page by the picture it draws: its cover on the way in, and not one only prepared', function () {
+    $draft = publishableGameDraft(2);
+    storeGamePostPictures();
+    MediaAsset::query()->update(['content_rating' => ContentRating::Sfw]);
+    $cover = MediaAsset::factory()->create(['content_rating' => ContentRating::Nsfw]);
+    $draft['game']->forceFill(['cover_asset_id' => $cover->id])->save();
+    $version = liveGame($draft);
+    $labelled = fn (): bool => $this->get('/games/'.$draft['game']->slug)->assertOk()->headers->has(AdultContent::HEADER);
+
+    expect($labelled())->toBeTrue();
+
+    $cover->forceFill(['content_rating' => ContentRating::Sfw])->save();
+
+    expect($labelled())->toBeFalse();
+
+    // Prepared for the screens that may draw it, drawn by none here: the page keeps no label.
+    GamePlayView::image($cover->forceFill(['content_rating' => ContentRating::Nsfw]), '100vw');
+
+    expect(AdultContent::shown(request()))->toBeFalse()
+        ->and($version->number)->toBe(1);
+});
+
+it('labels the page where a game\'s picture is drawn, by the picture\'s own rating', function (ContentRating $rating, bool $labelled) {
+    $image = GamePlayView::image(MediaAsset::factory()->create(['content_rating' => $rating]), '100vw');
 
     expect(AdultContent::shown(request()))->toBeFalse();
 
-    GamePlayView::image(MediaAsset::factory()->create(['content_rating' => ContentRating::Nsfw]), '100vw');
+    $html = Blade::render('<x-games.picture class="rg-game__image" :image="$image" alt="A" />', ['image' => $image]);
 
-    expect(AdultContent::shown(request()))->toBeTrue();
-});
+    expect($html)->toContain('class="rg-game__image"', 'src="'.e($image->src).'"', 'alt="A"')
+        ->and(AdultContent::shown(request()))->toBe($labelled);
+})->with([
+    'safe' => [ContentRating::Sfw, false],
+    'nudity' => [ContentRating::Nsfw, true],
+    'not rated yet' => [ContentRating::Unknown, true],
+]);
 
 it('labels a page by what it drew wherever on the page, in its head, and leaves what is no page alone', function () {
     Route::get('/drawn-late', function () {

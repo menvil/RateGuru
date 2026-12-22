@@ -71,8 +71,8 @@ it('says what the site is on its home page alone', function () {
         ->and($this->get('/?page=2')->getContent())->not->toContain('"WebSite"');
 });
 
-it('keeps a post to its own canonical and card, and marks it adult unless it is known to be safe', function (ContentRating $rating, bool $adult) {
-    $post = Post::factory()->published()->create(['content_rating' => $rating]);
+it('keeps a post to its own canonical and card, and marks it adult unless its picture is known to be safe', function (ContentRating $rating, bool $adult) {
+    $post = Post::factory()->published()->withImage()->create(['content_rating' => $rating]);
 
     $html = $this->get(route('posts.show', $post))->assertOk()->getContent();
 

@@ -487,11 +487,6 @@ final readonly class GamePlayView
         $assets = MediaAsset::query()->with('variants')->whereIn('id', $assetIds)->get()->keyBy('id');
         $progress = [];
 
-        // The pair drawn now labels the page, whichever address its pictures are drawn from (AdultContent).
-        foreach ($round === null ? [] : $round->options as $option) {
-            AdultContent::drawn(request(), $assets->get((int) $option->assetId));
-        }
-
         foreach (array_keys($rounds) as $position) {
             $progress[] = match (true) {
                 isset($outcomes[$position]) => $outcomes[$position],
@@ -514,11 +509,10 @@ final readonly class GamePlayView
                 'position' => $option->position,
                 'label' => $option->label->in($locale),
                 'image' => isset($pictures[$index.':'.$option->position])
-                    ? new ResponsiveImage($pictures[$index.':'.$option->position]['src'], null, null, $pictures[$index.':'.$option->position]['width'], $pictures[$index.':'.$option->position]['height'])
+                    ? new ResponsiveImage($pictures[$index.':'.$option->position]['src'], null, null, $pictures[$index.':'.$option->position]['width'], $pictures[$index.':'.$option->position]['height'], adult: AdultContent::notKnownSafe($assets->get((int) $option->assetId)))
                     : self::image($assets->get((int) $option->assetId), self::PAIR_SIZES),
             ], $round->options),
-            // Fetched ahead, not drawn: the next pair labels no page until it is shown (AdultContent).
-            'preload' => $next === null ? [] : array_values(array_filter(array_map(fn ($option): ?string => self::sized($assets->get((int) $option->assetId), self::PAIR_SIZES)?->src, $next->options))),
+            'preload' => $next === null ? [] : array_values(array_filter(array_map(fn ($option): ?string => self::image($assets->get((int) $option->assetId), self::PAIR_SIZES)?->src, $next->options))),
             'progress' => $progress,
             'reveal' => $reveal === null || $round === null ? null : self::reveal($round, $reveal, $locale),
         ];
@@ -733,22 +727,10 @@ final readonly class GamePlayView
     /**
      * A picture an administrator chose for a game's screen — a cover, a
      * pair's option, a profile's share image — at the sizes it is drawn at:
-     * none for an asset gone or put in the bin. One not known to be safe
-     * labels the page that draws it adult (AdultContent).
+     * none for an asset gone or put in the bin. It says whether it is known
+     * to be safe, for the screen that draws it (x-games.picture).
      */
     public static function image(?MediaAsset $asset, string $sizes): ?ResponsiveImage
-    {
-        $image = self::sized($asset, $sizes);
-
-        if ($image !== null) {
-            AdultContent::drawn(request(), $asset);
-        }
-
-        return $image;
-    }
-
-    /** The picture at the sizes it is drawn at, without labelling the page: one fetched ahead, before it is drawn. */
-    private static function sized(?MediaAsset $asset, string $sizes): ?ResponsiveImage
     {
         if ($asset === null || $asset->trashed()) {
             return null;
@@ -756,7 +738,7 @@ final readonly class GamePlayView
 
         $image = app(PostImagePresenter::class)->responsiveAsset($asset, PostImageContext::Feed);
 
-        return $image === null ? null : new ResponsiveImage($image->src, $image->srcset, $image->srcset !== null ? $sizes : null, $image->width, $image->height);
+        return $image === null ? null : new ResponsiveImage($image->src, $image->srcset, $image->srcset !== null ? $sizes : null, $image->width, $image->height, adult: AdultContent::notKnownSafe($asset));
     }
 
     private static function percent(float $share): string

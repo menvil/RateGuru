@@ -221,7 +221,7 @@ final class ProfilePage extends Component
         $ratingGroups = $ratingConfiguration->activeGroups();
 
         // A profile below the bar — new, empty, or of an account that isn't active — stays out of search results; one
-        // worth a result says who it is about (ProfileStructuredData).
+        // worth a result says who it is about, on its first page (ProfileStructuredData).
         $indexable = Indexing::profileIsIndexable($this->profileUser, $this->stats->publicPostsCount, CarbonImmutable::now());
 
         if (! $indexable) {
@@ -229,7 +229,7 @@ final class ProfilePage extends Component
         }
 
         return view('livewire.profile.profile-page', [
-            'structuredData' => $indexable ? ProfileStructuredData::json($this->profileUser, $this->displayName, $this->stats) : null,
+            'structuredData' => $indexable && $this->getPage() === 1 ? ProfileStructuredData::json($this->profileUser, $this->displayName, $this->stats) : null,
             'ratingGroups' => $ratingGroups,
             'viewerStates' => $viewerState->forPosts($cards, auth()->user()),
             // Every card's ratings read at once, as the feed and Saved posts do.

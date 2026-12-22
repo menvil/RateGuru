@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Actions\Traffic\RecordPaidClickAction;
 use App\Enums\TrafficChannel;
 use App\Http\Controllers\Push\OpenPushController;
+use App\Livewire\Feed\FeedPage;
 use App\Models\Post;
 use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
@@ -66,7 +67,7 @@ final class CaptureTrafficArrival
     private const array RESULT_ROUTES = ['games.result', 'games.player-result'];
 
     /** @var list<string> */
-    private const array SITE_ROUTES = ['feed', 'posts.show', 'profile.show', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact', 'login', 'register', 'saved-posts.index'];
+    private const array SITE_ROUTES = ['feed', FeedPage::SFW_ROUTE, 'posts.show', 'profile.show', 'pages.about', 'pages.privacy', 'pages.terms', 'pages.cookies', 'pages.guidelines', 'pages.copyright', 'pages.contact', 'login', 'register', 'saved-posts.index'];
 
     /** @var array<string, mixed>|null the notification's mark this request's page takes, once it is a page */
     private ?array $pushMark = null;

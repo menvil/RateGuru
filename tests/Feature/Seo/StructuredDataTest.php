@@ -80,6 +80,16 @@ it('says who a profile worth a search result is about, and nothing of one below 
             'alternateName' => '@leo',
             'description' => 'Sunsets & piers',
         ])
+        // The page says nowhere when the account was opened, so neither does this.
+        ->and($data)->not->toHaveKey('dateCreated')
         ->and($data['mainEntity']['interactionStatistic'][0])->toBe(['@type' => 'InteractionCounter', 'interactionType' => 'https://schema.org/WriteAction', 'userInteractionCount' => 2])
         ->and(structuredDataOf($this->get(route('profile.show', $newcomer->username))->getContent()))->toBe([]);
+});
+
+it('says who a profile is about on its first page alone, a later one being more of their posts', function () {
+    $member = User::factory()->create(['username' => 'leo', 'created_at' => now()->subDays(30), 'trust_level' => 10]);
+    Post::factory()->published()->for($member)->count(13)->create();
+
+    expect(structuredDataOf($this->get('/u/leo')->assertOk()->getContent()))->toHaveCount(1)
+        ->and(structuredDataOf($this->get('/u/leo?page=2')->assertOk()->getContent()))->toBe([]);
 });

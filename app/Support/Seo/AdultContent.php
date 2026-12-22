@@ -5,6 +5,7 @@ namespace App\Support\Seo;
 use App\Enums\ContentRating;
 use App\Models\MediaAsset;
 use App\Models\Post;
+use App\Support\Media\ResponsiveImage;
 use Illuminate\Http\Request;
 
 /**
@@ -17,8 +18,10 @@ use Illuminate\Http\Request;
  * SendContentRating once the page is drawn whole. A page that shows only safe
  * pictures, or none — the SFW feed, the static pages — carries neither.
  *
- * Only what the page draws decides: the post card, a post's page and a
- * game's pictures mark it as they are drawn, wherever on the page that is.
+ * Only what the page draws decides: the template that draws a picture — a
+ * post's card and page, a game's picture (x-games.picture) — marks the page
+ * as it does, wherever on the page that is. A picture only prepared, or a
+ * post with none, marks nothing.
  */
 final class AdultContent
 {
@@ -29,12 +32,20 @@ final class AdultContent
 
     private const string ATTRIBUTE = 'seo.adult';
 
-    /** The page draws this post's picture, or this game picture. */
-    public static function drawn(Request $request, Post|MediaAsset|null $picture): void
+    /** The page draws this post's picture, or this picture. */
+    public static function drawn(Request $request, Post|MediaAsset|ResponsiveImage|null $picture): void
     {
-        if ($picture !== null && $picture->content_rating !== ContentRating::Sfw) {
+        $adult = $picture instanceof ResponsiveImage ? $picture->adult : self::notKnownSafe($picture);
+
+        if ($adult) {
             $request->attributes->set(self::ATTRIBUTE, true);
         }
+    }
+
+    /** Rated NSFW, or not rated yet: a doubtful case is NSFW. */
+    public static function notKnownSafe(Post|MediaAsset|null $picture): bool
+    {
+        return $picture !== null && $picture->content_rating !== ContentRating::Sfw;
     }
 
     public static function shown(Request $request): bool

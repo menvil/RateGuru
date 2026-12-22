@@ -17,7 +17,7 @@
 @props(['game', 'name' => null, 'icon' => '', 'picture' => null, 'as' => 'h1', 'nameTestid' => null])
 <div {{ $attributes->class('rg-game__share-card') }}>
     @if ($picture instanceof \App\Support\Media\ResponsiveImage)
-        <img class="rg-game__share-card-image" src="{{ $picture->src }}" @if ($picture->srcset) srcset="{{ $picture->srcset }}" sizes="{{ $picture->sizes }}" @endif alt="">
+        <x-games.picture class="rg-game__share-card-image" :image="$picture" :sized="false" />
     @elseif (is_string($picture) && $picture !== '')
         <img class="rg-game__share-card-image" src="{{ $picture }}" alt="">
     @else
