@@ -157,6 +157,17 @@ it('renders post author area', function () {
         ->toContain('@demo_chef');
 });
 
+it('draws the author\'s picture at the size a post\'s own page draws it', function () {
+    $post = Post::factory()->published()->create();
+
+    $card = Blade::render('<x-feed.post-card :post="$post" />', ['post' => $post]);
+    $page = $this->get(route('posts.show', $post))->getContent();
+    $author = fn (string $html, string $row): string => substr($html, strpos($html, $row), 1600);
+
+    expect($author($card, 'flex min-w-0 items-start gap-3'))->toContain('size-9 text-sm')
+        ->and($author($page, 'data-testid="post-show-meta"'))->toContain('size-9 text-sm');
+});
+
 it('post card dispatches select post event with post id', function () {
     $post = Post::factory()->published()->create();
 
