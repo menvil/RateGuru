@@ -481,7 +481,8 @@ it('leaves the panel shut when the title is clicked to open the post in a new ta
 it('takes each answer Livewire parsed out of its element once the page is drawn from it, so the browser can collect it', function () {
     Post::factory()->published()->create([
         'title' => 'Parsed Answer Post',
-        'image_asset_id' => ImageFixtures::write(...ImageFixtures::PORTRAIT_9X16)->id,
+        // With its variants, so the answers draw it with a srcset.
+        'image_asset_id' => ImageFixtures::writeWithVariants(...ImageFixtures::PORTRAIT_9X16)->id,
     ]);
 
     $page = visit(route('feed'))->resize(1440, 900)->assertSee('Parsed Answer Post');
@@ -502,4 +503,6 @@ it('takes each answer Livewire parsed out of its element once the page is drawn 
     waitForScript($page, 'document.querySelector(\'[data-testid="post-detail-column"] [data-testid="post-drawer-title"]\') === null');
 
     waitForScript($page, 'window.rgParsedAnswers.length > 0 && window.rgParsedAnswers.every((answer) => answer.parentNode === null)');
+    // The answers held what keeps them alive: the post's image with its srcset.
+    expect($page->script('window.rgParsedAnswers.some((answer) => answer.querySelector("img[srcset]") !== null)'))->toBeTrue();
 });
