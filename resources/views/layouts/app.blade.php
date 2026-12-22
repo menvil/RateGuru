@@ -4,6 +4,10 @@
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta name="csrf-token" content="{{ csrf_token() }}">
+        {{-- Pictures come from a host of their own: its connection opens while the page is still being read. --}}
+        @if (($mediaUrl = $projectSettings->mediaUrl()) !== null)
+            <link rel="preconnect" href="{{ $mediaUrl }}">
+        @endif
         @auth
             {{-- The zone Engagement counts the member's days in; the page sends their browser's when it differs (resources/js/timezone.js). --}}
             <meta name="rg-timezone" content="{{ auth()->user()->timezone ?? '' }}">

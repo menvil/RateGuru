@@ -10,10 +10,12 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Queries\Languages\LanguageStatusQuery;
 use App\Queries\SocialProvidersInUseQuery;
+use App\Services\Media\MediaAddressProbe;
 use App\Services\Settings\ProjectPresetStatusService;
 use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Import\BlockedImportDomains;
 use App\Support\Languages\LanguageRankingSettings;
+use App\Support\Media\MediaAddress;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\Translations\ProjectContentSection;
@@ -60,6 +62,7 @@ final class ProjectSettingsPage extends Page
         'providers' => 'Sign-in providers',
         'languages' => 'Language ranking',
         'guest_votes' => 'Guest votes',
+        'media' => 'Media',
         'pages' => 'Static pages',
     ];
 
@@ -222,6 +225,8 @@ final class ProjectSettingsPage extends Page
         // One domain a line, as the field shows them; saved as the list BlockedImportDomains reads.
         $data['blocked_import_domains'] = implode("\n", array_filter(is_array($stored['blocked_import_domains'] ?? null) ? $stored['blocked_import_domains'] : [], is_string(...)));
 
+        $data['media_url'] = is_string($stored['media_url'] ?? null) ? $stored['media_url'] : '';
+
         $data['language_ranking'] = LanguageRankingSettings::fromArray(is_array($stored['language_ranking'] ?? null) ? $stored['language_ranking'] : [])->toArray();
 
         // The numbers the dialog opens at as the field shows them, "3, 10"; saved as the list GuestVoteSettings reads.
@@ -372,6 +377,17 @@ final class ProjectSettingsPage extends Page
         $rules['data.content_studio_profile'] = ['nullable', 'string', 'max:'.StudioProjectProfile::MAX_CHARS];
         $messages['data.content_studio_profile.max'] = 'Keep it to '.number_format(StudioProjectProfile::MAX_CHARS).' characters or fewer.';
 
+        // An address already saved is not asked again: a service that is down now must not keep every other setting from being saved.
+        $rules['data.media_url'] = ['nullable', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail): void {
+            $address = MediaAddress::normalise((string) $value);
+
+            if ($address === null) {
+                $fail('Enter https:// and a host with nothing after it, as https://media.example.com.');
+            } elseif ($address !== $this->saved['media_url'] && ($problem = app(MediaAddressProbe::class)->problem($address)) !== null) {
+                $fail($problem);
+            }
+        }];
+
         // A page's title is application text (ui.page_titles): the page gives its content alone.
         [$limit] = $fields['static_pages']['content'];
 
@@ -409,6 +425,8 @@ final class ProjectSettingsPage extends Page
 
         $validated['content_studio_profile'] = trim((string) ($validated['content_studio_profile'] ?? ''));
 
+        $validated['media_url'] = (string) MediaAddress::normalise((string) ($validated['media_url'] ?? ''));
+
         // Kept as typed until it is compared with what was read, so a list
         // that was not touched is not written back.
         $validated['blocked_import_domains'] = implode("\n", BlockedImportDomains::parse((string) ($validated['blocked_import_domains'] ?? ''))['domains']);
@@ -425,6 +443,10 @@ final class ProjectSettingsPage extends Page
         if (array_key_exists('content_studio_profile', $changed)) {
             // Saved as none when left empty: the neutral line stands in for it.
             $changed['content_studio_profile'] = $changed['content_studio_profile'] !== '' ? $changed['content_studio_profile'] : null;
+        }
+
+        if (array_key_exists('media_url', $changed)) {
+            $changed['media_url'] = $changed['media_url'] !== '' ? $changed['media_url'] : null;
         }
 
         if (array_key_exists('open_after', $changed['guest_votes'] ?? [])) {
