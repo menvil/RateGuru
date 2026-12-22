@@ -1,11 +1,21 @@
 <?php
 
+use App\Actions\Rating\RefreshPostRatingTotalsAction;
 use App\Enums\PostStatus;
+use App\Livewire\Feed\PostDrawer;
 use App\Livewire\Posts\PostShow;
 use App\Livewire\Posts\PostVoting;
+use App\Livewire\Voting\RatingVoting;
 use App\Models\EngagementProfile;
 use App\Models\Post;
+use App\Models\RatingGroup;
+use App\Models\RatingVote;
 use App\Models\User;
+use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\RatingVotingStateLoader;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
+use Illuminate\Support\Facades\DB;
+use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 
 /*
@@ -85,4 +95,124 @@ it('asks for the post again once a vote has changed it, and for a post that is n
 
     Livewire::test(PostVoting::class, ['postId' => $own->id, 'post' => $other, 'variant' => 'pill'])
         ->assertViewHas('upvotes', 4);
+});
+
+/**
+ * A question with its own answers and a regional scale for Germany, a post answered in both, and the answers' totals
+ * stored, as votes leave them. The viewer, from Germany, sees the scale and answered in the question's own.
+ *
+ * @return array{Post, RatingGroup, User}
+ */
+function postAnsweredAcrossScales(): array
+{
+    $group = ratingQuestionWithOwnOptions(4);
+    $group->update(['key' => 'size']);
+    $europe = evenRegionalScale($group, ['A', 'B'], ['DE']);
+    $post = Post::factory()->published()->create();
+    $viewer = User::factory()->create(['scale_country' => 'DE']);
+    $own = $group->options()->ordered()->get();
+
+    foreach ([$own[0], $own[0], $own[1], $own[3]] as $option) {
+        RatingVote::factory()->for($post)->for($group, 'group')->for($option, 'option')->create();
+    }
+
+    // Theirs given in the question's own answers, read as the scale's buttons it overlaps.
+    RatingVote::factory()->for($post)->for($viewer)->for($group, 'group')->for($own[2], 'option')->create();
+    RatingVote::factory()->for($post)->for($group, 'group')->for($europe->currentOptions()->first(), 'option')->create();
+    app(RefreshPostRatingTotalsAction::class)->forPosts([$post->id]);
+    app(RatingConfigurationManager::class)->forget();
+
+    return [$post, app(RatingConfigurationManager::class)->activeGroupByKey('size'), $viewer];
+}
+
+/** What a question draws, as its component hands it to its view. */
+function drawnQuestion(Testable $question): array
+{
+    return [
+        'distribution' => array_map(fn (array $row): array => [$row['count'], $row['percent'], $row['label']], $question->viewData('distribution')),
+        'options' => $question->viewData('options')->modelKeys(),
+        'selected' => $question->viewData('selectedOptionId') === null ? null : (int) $question->viewData('selectedOptionId'),
+        'reading' => $question->viewData('reading'),
+        'scale' => $question->viewData('scale')?->id,
+        'waiting' => $question->viewData('waiting'),
+    ];
+}
+
+it('draws a question from the page\'s reading of every question as it draws it from its own', function (string $who) {
+    [$post, $group, $viewer] = postAnsweredAcrossScales();
+    $viewer = $who === 'member' ? $viewer : null;
+
+    if ($viewer !== null) {
+        test()->actingAs($viewer);
+    }
+
+    $states = app(RatingVotingStateLoader::class)->forPosts(new EloquentCollection([$post]), $viewer, app(RatingConfigurationManager::class)->activeGroups());
+
+    $own = drawnQuestion(Livewire::test(RatingVoting::class, ['post' => $post, 'groupKey' => 'size', 'group' => $group]));
+    $handed = drawnQuestion(Livewire::test(RatingVoting::class, ['post' => $post, 'groupKey' => 'size', 'group' => $group, 'states' => $states]));
+
+    expect($handed)->toBe($own)
+        ->and(array_sum(array_column($own['distribution'], 0)))->toBe(6)
+        ->and($own['reading'])->toBe($who === 'member' ? ['B'] : []);
+})->with(['guest', 'member']);
+
+it('reads a question\'s answers anew once a vote is cast, never what the page handed', function () {
+    [$post, $group, $viewer] = postAnsweredAcrossScales();
+    test()->actingAs($viewer);
+    $states = app(RatingVotingStateLoader::class)->forPosts(new EloquentCollection([$post]), $viewer, app(RatingConfigurationManager::class)->activeGroups());
+    // What the page read, made to differ from what is stored, so a reuse of it shows.
+    $states[$post->id]['size']['distribution'] = array_map(fn (array $row): array => [...$row, 'count' => 99], $states[$post->id]['size']['distribution']);
+
+    $question = Livewire::test(RatingVoting::class, ['post' => $post, 'groupKey' => 'size', 'group' => $group, 'states' => $states]);
+    expect(array_column($question->viewData('distribution'), 'count'))->each->toBe(99);
+
+    $other = $question->viewData('options')->last();
+    $question->call('vote', $other->id)->assertSet('error', '');
+
+    expect((int) $question->viewData('selectedOptionId'))->toBe($other->id)
+        ->and(array_sum(array_column($question->viewData('distribution'), 'count')))->toBe(6);
+});
+
+it('never draws a question from what was read for another post or handed without its question', function () {
+    [$post, $group, $viewer] = postAnsweredAcrossScales();
+    $other = Post::factory()->published()->create();
+    $groups = app(RatingConfigurationManager::class)->activeGroups();
+    $loader = app(RatingVotingStateLoader::class);
+    $own = drawnQuestion(Livewire::test(RatingVoting::class, ['post' => $post, 'groupKey' => 'size', 'group' => $group]));
+
+    // The other post's reading, nothing of this one's.
+    $forOther = $loader->forPosts(new EloquentCollection([$other]), null, $groups);
+    // This post's, but the question not handed with it: the component reads it itself.
+    $forThis = $loader->forPosts(new EloquentCollection([$post]), null, $groups);
+    $forThis[$post->id]['size']['distribution'] = [];
+
+    expect(drawnQuestion(Livewire::test(RatingVoting::class, ['post' => $post, 'groupKey' => 'size', 'group' => $group, 'states' => $forOther])))->toBe($own)
+        ->and(drawnQuestion(Livewire::test(RatingVoting::class, ['post' => $post, 'groupKey' => 'size', 'states' => $forThis])))->toBe($own);
+});
+
+it('reads the questions\' answers only where they are drawn anew: the page\'s first request, a post newly in the panel', function () {
+    [$post] = postAnsweredAcrossScales();
+    $other = Post::factory()->published()->create();
+    $answerReads = function (Closure $request): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $request();
+        DB::disableQueryLog();
+
+        return count(array_filter(array_column(DB::getQueryLog(), 'query'), fn (string $query): bool => str_contains($query, 'from "post_rating_totals"')));
+    };
+
+    $page = Livewire::test(PostShow::class, ['post' => $post]);
+    $panel = Livewire::test(PostDrawer::class, ['asOverlay' => true]);
+
+    // Handed to the questions' components, never written into the page as an attribute of theirs.
+    test()->get(route('posts.show', $post))->assertOk()->assertDontSee(' states=', false);
+
+    // A later request of the page, and the panel's same post selected again, leave the questions as drawn.
+    expect($answerReads(fn () => $page->set('deleteError', null)))->toBe(0)
+        ->and($answerReads(fn () => $panel->call('setSelectedPost', $post->id)))->toBe(1)
+        ->and($answerReads(fn () => $panel->call('setSelectedPost', $post->id)))->toBe(0)
+        ->and($answerReads(fn () => $panel->call('setSelectedPost', $other->id)))->toBe(1)
+        ->and($answerReads(fn () => $panel->call('closeOverlay')))->toBe(0)
+        ->and($answerReads(fn () => $panel->call('setSelectedPost', $other->id)))->toBe(1);
 });

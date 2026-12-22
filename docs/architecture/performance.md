@@ -170,6 +170,17 @@ reading it again:
   onto that member once, for the cards and the header alike. A Livewire
   request of the profile, which reads the member again without their follow
   counts, counts both in one read (`ProfileStats`).
+- **The post page and the panel read every rating question's answers at
+  once** — the stored counts, in each viewer's scale, and the viewer's own
+  answers — as a list does for its cards (`RatingVotingStateLoader`), and hand
+  each question its own (`livewire:voting.rating-voting` with `:states`): the
+  page costs the same with one question as with three. A question draws from
+  it on its first drawing only; a vote, and every later request, reads its
+  answers as they are then. The page reads them on its first request, the
+  panel when a post comes into it: any other request of theirs leaves the
+  questions as drawn, so reads nothing for them.
+- **A tab without cards** — a profile's activity or medals, an empty list —
+  reads no rating questions (`ProfilePage`).
 
 ## Each thing a page reads, once
 
@@ -178,14 +189,30 @@ with posts with pictures, comments and votes, two rating questions — one with
 a regional scale — and a member with a level, a medal and three
 notifications. `PageQueryCountsTest` holds the pages' numbers; Engagement
 on, then off. The Livewire request is a profile's tab changed, as Livewire's
-test harness makes it; `ProfilePageQueriesTest` holds its follow counts.
+test harness makes it; `ProfilePageQueriesTest` holds its follow counts and
+the questions a tab without cards leaves unread.
 
 | Page | Guest, before | Guest, after | Member, before | Member, after |
 |---|---|---|---|---|
 | Home (12 cards) | 15 / 14 | 15 / 14 | 19 / 17 | 19 / 17 |
 | An author's profile (12 cards) | 17 / 15 | 14 / 13 | 22 / 19 | 19 / 17 |
-| A post with comments | 24 / 22 | 23 / 21 | 31 / 28 | 30 / 27 |
-| A profile's tab changed (a Livewire request) | — | — | 10 / 9 | 9 / 8 |
+| The member's own profile, no posts | — | — | 11 / 9 | 7 / 5 |
+| A post with comments | 24 / 22 | 21 / 19 | 31 / 28 | 27 / 24 |
+| A profile's tab changed (a Livewire request) | — | — | 10 / 9 | 5 / 4 |
+
+By the number of rating questions, the first with a regional scale and the
+member's answer to each (`PageQueryCountsTest`, warm, no comments):
+
+| Page | 1 | 2 | 3 questions |
+|---|---|---|---|
+| The post page, a guest: before | 13 | 14 | 15 |
+| The post page, a guest: after | 12 | 12 | 12 |
+| The post page, a member: before | 17 | 19 | 21 |
+| The post page, a member: after | 16 | 16 | 16 |
+| The panel opening a post, a guest: before | 13 | 14 | 15 |
+| The panel opening a post, a guest: after | 12 | 12 | 12 |
+| The panel opening a post, a member: before | 16 | 18 | 20 |
+| The panel opening a post, a member: after | 15 | 15 | 15 |
 
 What a page still reads twice, and why it stays:
 
@@ -194,10 +221,6 @@ What a page still reads twice, and why it stays:
   rows.
 - **The post's author and the commenters** (`users`, their avatars and
   levels): different people, read by the post and by its comments.
-- **Each rating question's counts and the viewer's answer** on the post page
-  and the panel (`RatingVoting`, one component a question): a query each per
-  question. The cards of a list read them for every card at once
-  (`RatingVotingStateLoader`).
 - **The comments' two counts** (`CommentListQuery`): all of them, and the top
   level ones the list pages through.
 - **The bell, once opened**: the unread count, the unread notices and the read

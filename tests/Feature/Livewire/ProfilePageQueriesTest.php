@@ -4,16 +4,20 @@ use App\Livewire\Profile\ProfilePage;
 use App\Models\EngagementProfile;
 use App\Models\Follow;
 use App\Models\Post;
+use App\Models\PostSave;
+use App\Models\ProjectSettings;
 use App\Models\RatingGroup;
 use App\Models\RatingOption;
 use App\Models\User;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 
 /*
  * What a profile costs the database: its member is read once — the cards'
  * author is the member the page read, their avatar and level loaded once for
- * the cards and the header alike — and both follow counts are one read.
+ * the cards and the header alike — the rating questions are read only for a
+ * tab that draws cards, and both follow counts are one read.
  */
 
 beforeEach(function () {
@@ -52,6 +56,30 @@ it('draws each card by its own author, the profile\'s member', function () {
 
     expect($posts->getCollection()->map(fn (Post $post): int => $post->user->id)->unique()->all())->toBe([$this->author->id])
         ->and($posts->getCollection()->every(fn (Post $post): bool => $post->user->relationLoaded('avatarAsset')))->toBeTrue();
+});
+
+it('reads the rating questions only for a tab that draws cards', function () {
+    $empty = warmPageSql(route('profile.show', 'night_owl'));
+
+    Post::factory()->published()->for($this->author)->create();
+    $withPosts = warmPageSql(route('profile.show', 'night_owl'));
+    $activity = warmPageSql(route('profile.show', ['username' => 'night_owl', 'tab' => 'activity']));
+
+    expect(profileReadsOf($empty, 'rating_groups'))->toBe(0)
+        ->and(profileReadsOf($activity, 'rating_groups'))->toBe(0)
+        ->and(profileReadsOf($withPosts, 'rating_groups'))->toBe(1);
+});
+
+it('still draws the questions on the cards of the saved tab', function () {
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'show_saved_posts' => true]])->save();
+    app(ProjectSettingsManager::class)->flush();
+    $saved = Post::factory()->published()->create();
+    PostSave::factory()->create(['user_id' => $this->author->id, 'post_id' => $saved->id]);
+
+    test()->actingAs($this->author)->get(route('profile.show', ['username' => 'night_owl', 'tab' => 'saved']))
+        ->assertOk()
+        ->assertSee('data-card-question="type"', false);
 });
 
 it('counts both follows in one read on a later request of the page, and counts them as they are', function () {
