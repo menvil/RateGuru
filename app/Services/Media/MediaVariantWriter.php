@@ -5,6 +5,7 @@ namespace App\Services\Media;
 use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
+use App\Models\MediaErasure;
 use App\Models\MediaVariant;
 use App\Support\Media\MediaAssetMetadata;
 use Closure;
@@ -205,7 +206,8 @@ final class MediaVariantWriter
     private function persist(MediaAsset $asset, MediaVariantName $name, string $extension, Closure $store, array $attributes, ?Closure $whileHeld = null): MediaVariant
     {
         return $this->underLocks($asset, $name, function () use ($asset, $name, $extension, $store, $attributes, $whileHeld): MediaVariant {
-            $current = MediaAsset::withTrashed()->select(['id', 'disk', 'path', 'visibility'])->findOrFail($asset->id);
+            // Gone, for a writer that began before an administrator erased it: no file of it is written again.
+            $current = MediaAsset::withTrashed()->select(['id', 'disk', 'path', 'visibility'])->whereNotIn('id', MediaErasure::query()->select('media_asset_id'))->findOrFail($asset->id);
             $path = $this->pathGenerator->generate($current, $name, $extension);
             $location = new MediaLocation($current->disk, $path);
 

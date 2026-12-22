@@ -347,6 +347,7 @@ return [
         'success_published' => 'Postarea ta a fost publicată.',
         'error_generic' => 'A apărut o eroare la crearea postării.',
         'error_invalid_image' => 'Această imagine nu a putut fi procesată. Încearcă un alt fișier.',
+        'error_erased' => 'Administratorii au eliminat acest fișier de pe site și nu mai poate fi publicat.',
         'media_drop_hint_video' => 'Videoclip sau GIF: până la :seconds secunde și :megabytes MB',
         'selected_video_label' => 'Videoclip selectat',
         'success_video_processing' => 'Videoclipul tău se procesează. Te anunțăm când postarea e gata.',

@@ -4,6 +4,8 @@ namespace App\Support\Media;
 
 use App\Enums\MediaType;
 use App\Enums\MediaVisibility;
+use App\Models\MediaErasureFingerprint;
+use App\Services\Media\Exceptions\ErasedVideoException;
 use App\Services\Media\Exceptions\VideoIngestException;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaPathGenerator;
@@ -74,6 +76,10 @@ final class VideoUploadStorer
         // Stored as it arrived: the file and what it was uploaded as are one. Read before it is stored, so a file that
         // cannot be read leaves nothing behind.
         $sha256 = hash_file('sha256', $local) ?: null;
+
+        if (MediaErasureFingerprint::isErased([$sha256])) {
+            throw ErasedVideoException::uploadedAgain();
+        }
 
         try {
             $this->storage->putFile($location, $local, MediaVisibility::Private);

@@ -347,6 +347,7 @@ return [
         'success_published' => 'Færslan þín hefur verið birt.',
         'error_generic' => 'Eitthvað fór úrskeiðis við að búa til færsluna.',
         'error_invalid_image' => 'Ekki tókst að vinna úr þessari mynd. Prófaðu aðra skrá.',
+        'error_erased' => 'Stjórnendur fjarlægðu þessa skrá af vefnum og ekki er hægt að birta hana aftur.',
         'media_drop_hint_video' => 'Myndband eða GIF: allt að :seconds sekúndur og :megabytes MB',
         'selected_video_label' => 'Valið myndband',
         'success_video_processing' => 'Verið er að vinna úr myndbandinu þínu. Við látum þig vita þegar færslan er tilbúin.',

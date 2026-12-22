@@ -349,6 +349,7 @@ return [
         'success_published' => 'Jūsų įrašas paskelbtas.',
         'error_generic' => 'Kuriant įrašą įvyko klaida.',
         'error_invalid_image' => 'Nepavyko apdoroti šio paveikslėlio. Pabandykite kitą failą.',
+        'error_erased' => 'Administratoriai pašalino šį failą iš svetainės, todėl jo negalima paskelbti dar kartą.',
         'media_drop_hint_video' => 'Vaizdo įrašas arba GIF: iki :seconds sekundžių ir :megabytes MB',
         'selected_video_label' => 'Pasirinktas vaizdo įrašas',
         'success_video_processing' => 'Jūsų vaizdo įrašas apdorojamas. Pranešime, kai įrašas bus paruoštas.',

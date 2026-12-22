@@ -347,6 +347,7 @@ return [
         'success_published' => 'Postimi yt u publikua.',
         'error_generic' => 'Diçka shkoi keq gjatë krijimit të postimit.',
         'error_invalid_image' => 'Ky imazh nuk mund të përpunohej. Provo një skedar tjetër.',
+        'error_erased' => 'Administratorët e hoqën këtë skedar nga faqja dhe nuk mund të postohet më.',
         'media_drop_hint_video' => 'Video ose GIF: deri në :seconds sekonda dhe :megabytes MB',
         'selected_video_label' => 'Videoja e zgjedhur',
         'success_video_processing' => 'Videoja jote po përpunohet. Do të të njoftojmë kur postimi të jetë gati.',

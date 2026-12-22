@@ -347,6 +347,7 @@ return [
         'success_published' => 'Tu publicación se ha publicado.',
         'error_generic' => 'Algo salió mal al crear tu publicación.',
         'error_invalid_image' => 'No se pudo procesar esta imagen. Prueba con otro archivo.',
+        'error_erased' => 'Los administradores eliminaron este archivo del sitio y no se puede volver a publicar.',
         'media_drop_hint_video' => 'Vídeo o GIF: hasta :seconds segundos y :megabytes MB',
         'selected_video_label' => 'Vídeo seleccionado',
         'success_video_processing' => 'Tu vídeo se está procesando. Te avisaremos cuando tu publicación esté lista.',

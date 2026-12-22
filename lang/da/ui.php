@@ -347,6 +347,7 @@ return [
         'success_published' => 'Dit opslag er udgivet.',
         'error_generic' => 'Noget gik galt under oprettelsen af dit opslag.',
         'error_invalid_image' => 'Billedet kunne ikke behandles. Prøv en anden fil.',
+        'error_erased' => 'Filen er fjernet fra siden af administratorerne og kan ikke lægges op igen.',
         'media_drop_hint_video' => 'Video eller GIF: op til :seconds sekunder og :megabytes MB',
         'selected_video_label' => 'Valgt video',
         'success_video_processing' => 'Din video bliver behandlet. Vi giver besked, når dit opslag er klar.',
