@@ -1,0 +1,9 @@
+tests/Feature/Services/Media/MediaVariantWriterTest.php
+  ai_agent 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0240379877c76f9a30a16fad22d68ef739d8482d",
+  "prompts": {}
+}
