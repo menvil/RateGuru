@@ -14,7 +14,7 @@ const AHEAD = '1600px';
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgEndlessFeed', () => ({
         loading: false,
-        // Whether the button asked for what is on its way, rather than the feed by itself.
+        // Whether the button asked for what is on its way, and not the feed by itself alone.
         pressed: false,
         watcher: null,
         unhook: null,
@@ -41,22 +41,32 @@ document.addEventListener('alpine:init', () => {
             this.$watch('$wire.hasMore', (more) => more && this.watchAnew());
         },
 
+        // The visitor may leave the page while the next posts are on their way: what comes then finds no watcher, and
+        // no feed to go into.
         destroy() {
             this.unhook?.();
             this.watcher?.disconnect();
+            this.watcher = null;
         },
 
         // The watcher tells of a change alone. Asked anew, it tells where the end is now: still near after a few
         // short cards, or on a tall screen.
         watchAnew() {
             this.$nextTick(() => {
-                this.watcher.unobserve(this.$refs.end);
-                this.watcher.observe(this.$refs.end);
+                this.watcher?.unobserve(this.$refs.end);
+                this.watcher?.observe(this.$refs.end);
             });
         },
 
         async more(pressed = false) {
-            if (this.loading || ! this.$wire.hasMore) {
+            if (this.loading) {
+                // Pressed as the feed had just asked by itself: that answer is the press's too, failed or not.
+                this.pressed ||= pressed;
+
+                return;
+            }
+
+            if (this.watcher === null || ! this.$wire.hasMore) {
                 return;
             }
 
@@ -65,7 +75,13 @@ document.addEventListener('alpine:init', () => {
             this.loading = true;
 
             try {
-                this.put(await this.$wire.more());
+                const cards = await this.$wire.more();
+
+                if (this.watcher === null) {
+                    return;
+                }
+
+                this.put(cards);
             } catch (_) {
                 // The button is there to ask again; by itself the feed asks when its end comes near anew.
                 return;
@@ -75,7 +91,7 @@ document.addEventListener('alpine:init', () => {
 
             // The button left while it worked, and the focus with it: whoever pressed it is taken to the first of the
             // posts it brought.
-            if (pressed) {
+            if (this.pressed) {
                 last?.nextElementSibling?.querySelector('[data-post-card-open]')?.focus({ preventScroll: true });
             }
 
