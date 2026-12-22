@@ -16987,6 +16987,14 @@ function splitFeedIntoPages(): void
     app(ProjectSettingsManager::class)->flush();
 }
 
+/** A post card's votes put in its bottom row by Project settings, the post across the card's whole width (feed_votes_under_post). */
+function putFeedVotesUnderPost(bool $under = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'feed_votes_under_post' => $under]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
 /** Language editions at `/de/…` switched on in Project settings, or off, as an administrator switches them (LanguagePrefix). */
 function allowLanguageEditions(bool $allowed = true): void
 {

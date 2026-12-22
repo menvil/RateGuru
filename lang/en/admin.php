@@ -46,6 +46,7 @@ return [
         'allow_url_imports' => 'Allow imports from a link',
         'autoplay_feed_videos' => 'Play feed videos by themselves',
         'endless_feed' => 'Endless feed',
+        'feed_votes_under_post' => 'Votes under the post in feeds',
         'allow_games' => 'Allow games',
         'allow_engagement' => 'Show Engagement on the site',
         'allow_guest_viewing' => 'Allow guest viewing',
