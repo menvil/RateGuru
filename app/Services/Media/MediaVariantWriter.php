@@ -215,6 +215,12 @@ final class MediaVariantWriter
                 ->first();
             $moved = $previous !== null && ($previous->disk !== $current->disk || $previous->path !== $path);
 
+            if ($previous !== null && ! $moved) {
+                // Unknown while its file is being replaced: should the row not follow, it names no fingerprint rather
+                // than the old file's, and media:record-checksums reads the one that is there.
+                MediaVariant::query()->whereKey($previous->id)->toBase()->update(['checksum_sha256' => null]);
+            }
+
             $store($location, $current->visibility);
 
             try {
