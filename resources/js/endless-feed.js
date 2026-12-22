@@ -14,7 +14,7 @@ const AHEAD = '1600px';
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgEndlessFeed', () => ({
         loading: false,
-        // Whether the button asked for what is on its way, rather than the feed by itself.
+        // Whether the button asked for what is on its way, and not the feed by itself alone.
         pressed: false,
         watcher: null,
         unhook: null,
@@ -59,7 +59,14 @@ document.addEventListener('alpine:init', () => {
         },
 
         async more(pressed = false) {
-            if (this.loading || this.watcher === null || ! this.$wire.hasMore) {
+            if (this.loading) {
+                // Pressed as the feed had just asked by itself: that answer is the press's too, failed or not.
+                this.pressed ||= pressed;
+
+                return;
+            }
+
+            if (this.watcher === null || ! this.$wire.hasMore) {
                 return;
             }
 
@@ -84,7 +91,7 @@ document.addEventListener('alpine:init', () => {
 
             // The button left while it worked, and the focus with it: whoever pressed it is taken to the first of the
             // posts it brought.
-            if (pressed) {
+            if (this.pressed) {
                 last?.nextElementSibling?.querySelector('[data-post-card-open]')?.focus({ preventScroll: true });
             }
 

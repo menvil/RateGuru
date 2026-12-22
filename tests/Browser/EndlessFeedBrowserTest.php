@@ -196,6 +196,23 @@ it('asks again by its button after a failure, and takes whoever pressed it to th
     expect($page->script(FEED_IDS_ONCE))->toBeTrue();
 });
 
+it('answers a press made while it was asking by itself', function () {
+    endlessFeedOf(16);
+
+    $page = visit(route('feed'))->resize(390, 800)->assertSee('Post 1');
+    waitForScript($page, "Alpine.\$data(document.querySelector('[data-testid=\"endless-feed\"]')).loading === false && ".FEED_CARDS.' < 16');
+
+    // It asks by itself, the press comes before the answer, and the answer is a failure.
+    $page->script(<<<'JS'
+        const feed = Alpine.$data(document.querySelector('[data-testid="endless-feed"]'));
+        window.fetch = () => new Promise((answer) => window.answerFeed = () => answer(new Response('Be right back', { status: 503 })));
+        feed.more();
+        feed.more(true);
+    JS);
+    waitForScript($page, 'typeof window.answerFeed === "function" && (window.answerFeed(), true)');
+    waitForScript($page, "document.getElementById('livewire-error') !== null");
+});
+
 it('goes back to its beginning for a post just uploaded, and goes on again from there', function () {
     endlessFeedOf(12);
 
