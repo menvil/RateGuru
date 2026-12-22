@@ -33,39 +33,57 @@ final readonly class MediaEraser
         return $asset->status === MediaStatus::Processing || VideoAssetProcessor::isRunningFor((int) $asset->id);
     }
 
+    /** Whether it was erased, read from the mark its row was left with. */
+    public static function isErased(MediaAsset $asset): bool
+    {
+        return isset(($asset->metadata ?? [])['erased_at']);
+    }
+
     public function record(MediaAsset $asset, ?int $moderationLogId): MediaErasure
     {
         $erasure = MediaErasure::query()->firstOrCreate(
             ['media_asset_id' => $asset->id],
-            [
-                'checksum_sha256' => $asset->checksum_sha256,
-                'source_sha256' => $asset->source_sha256,
-                'files' => array_map(fn (MediaLocation $file): array => ['disk' => $file->disk, 'path' => $file->path], $this->filesOf($asset)),
-                'moderation_log_id' => $moderationLogId,
-                'requested_at' => now(),
-            ],
+            ['files' => [], 'requested_at' => now()],
         );
+
+        // Asked for again — a file came back since, or the first time was cut short: done again, all of it.
+        $erasure->forceFill([
+            'files' => self::written([...$erasure->locations(), ...$this->filesOf($asset)]),
+            'moderation_log_id' => $moderationLogId,
+            'finished_at' => null,
+        ])->save();
+
+        foreach (MediaFingerprints::of([(int) $asset->id]) as $fingerprint) {
+            $erasure->fingerprints()->firstOrCreate(['sha256' => $fingerprint]);
+        }
 
         $asset->variants()->delete();
         $asset->forceFill([
             'visibility' => MediaVisibility::Private,
             // Said by nothing any more: not whose, not what it was called or where it was taken from.
+            'owner_user_id' => null,
             'original_filename' => null,
-            'metadata' => ['files_removed_at' => now()->toIso8601ZuluString()],
+            'metadata' => ['files_removed_at' => now()->toIso8601ZuluString(), 'erased_at' => now()->toIso8601ZuluString()],
             'deleted_at' => $asset->deleted_at ?? now(),
         ])->save();
 
         return $erasure;
     }
 
-    /** @return bool whether every file is gone */
+    /**
+     * Deletes the files written down, and any the asset has got since: a
+     * variant whose job was under way, or a picture a moderator's hiding was
+     * just moving. Under the lock both are written under, so once it is held
+     * nothing more comes.
+     *
+     * @return bool whether every file is gone
+     */
     public function finish(MediaErasure $erasure): bool
     {
         if ($erasure->finished_at !== null) {
             return true;
         }
 
-        // Under the lock a variant is written and a picture moved under, so neither puts a file back while these go.
         $lock = MediaLifecycleService::assetFilesLock($erasure->media_asset_id);
 
         if (! $lock->get()) {
@@ -73,10 +91,13 @@ final readonly class MediaEraser
         }
 
         try {
-            foreach ($erasure->locations() as $location) {
+            $asset = MediaAsset::withTrashed()->find($erasure->media_asset_id);
+
+            foreach ([...$erasure->locations(), ...($asset === null ? [] : $this->filesOf($asset))] as $location) {
                 $this->storage->deleteIfExists($location);
             }
 
+            $asset?->variants()->delete();
             $erasure->forceFill(['finished_at' => now()])->save();
 
             return true;
@@ -95,24 +116,43 @@ final readonly class MediaEraser
 
     /**
      * Every file of the asset: its own, its variants' and a video's
-     * original — and, for a picture a moderator took off the public disk, the
-     * public copies a failed move may have left behind.
+     * original, each also where it would be on the other side of a
+     * moderator's hiding — withdrawn to the private disk, or a public copy
+     * the move left behind.
      *
      * @return list<MediaLocation>
      */
     private function filesOf(MediaAsset $asset): array
     {
-        $files = [new MediaLocation($asset->disk, $asset->path), ...$asset->variants()->get()->map(fn (MediaVariant $variant): MediaLocation => new MediaLocation($variant->disk, $variant->path))->all()];
+        $files = [
+            new MediaLocation($asset->disk, $asset->path),
+            ...$asset->variants()->get()->map(fn (MediaVariant $variant): MediaLocation => new MediaLocation($variant->disk, $variant->path))->all(),
+        ];
         $prefix = MediaLifecycleService::WITHDRAWN_DIRECTORY.'/';
 
         foreach ($files as $file) {
-            if (str_starts_with($file->path, $prefix)) {
-                $files[] = new MediaLocation((string) config('media.disks.public'), substr($file->path, strlen($prefix)));
-            }
+            $files[] = str_starts_with($file->path, $prefix)
+                ? new MediaLocation((string) config('media.disks.public'), substr($file->path, strlen($prefix)))
+                : new MediaLocation((string) config('media.disks.private'), $prefix.$file->path);
         }
 
         $original = VideoOriginal::of($asset);
 
         return $original === null ? $files : [...$files, $original];
+    }
+
+    /**
+     * @param  list<MediaLocation>  $files
+     * @return list<array{disk: string, path: string}> each once
+     */
+    private static function written(array $files): array
+    {
+        $written = [];
+
+        foreach ($files as $file) {
+            $written["{$file->disk}\0{$file->path}"] = ['disk' => $file->disk, 'path' => $file->path];
+        }
+
+        return array_values($written);
     }
 }

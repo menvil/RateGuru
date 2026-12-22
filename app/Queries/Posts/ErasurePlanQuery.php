@@ -3,50 +3,66 @@
 namespace App\Queries\Posts;
 
 use App\Models\MediaAsset;
+use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Models\User;
+use App\Services\Media\MediaFingerprints;
 use App\Support\Moderation\ErasurePlan;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /**
- * What erasing a post takes with it. Copies are other assets with the same
- * file, stored or uploaded, by their fingerprints: a complaint is about the
- * picture, not about one of the posts that show it. Deleted posts and assets
- * count too, since their files are still there until they are purged.
+ * What erasing a post takes with it. Copies are other assets that are the
+ * same file by any fingerprint they are known by (MediaFingerprints::of()):
+ * uploaded or stored as the same file, or one saved from the site and put
+ * back — a complaint is about the picture, not about one of the posts that
+ * show it. A copy may lead to another, so they are looked for until no new
+ * one appears. Deleted posts and assets count too, since their files are
+ * still there until they are purged.
  */
 final readonly class ErasurePlanQuery
 {
     public function forPost(Post $post): ErasurePlan
     {
-        $asset = $post->image_asset_id === null ? null : MediaAsset::withTrashed()->find($post->image_asset_id);
-        $assetIds = $asset === null ? [] : self::ids($this->copiesOf($asset)->pluck('id'));
+        $assetIds = $post->image_asset_id === null ? [] : $this->copiesOf((int) $post->image_asset_id);
 
         return new ErasurePlan(
             assetIds: $assetIds,
-            postIds: $assetIds === [] ? [(int) $post->id] : self::ids(Post::withTrashed()->whereIn('image_asset_id', $assetIds)->pluck('id')),
-            avatarUserIds: $assetIds === [] ? [] : self::ids(User::query()->whereIn('avatar_asset_id', $assetIds)->pluck('id')),
+            postIds: $assetIds === [] ? [(int) $post->id] : self::ids(Post::withTrashed()->whereIn('image_asset_id', $assetIds)),
+            avatarUserIds: $assetIds === [] ? [] : self::ids(User::query()->whereIn('avatar_asset_id', $assetIds)),
         );
     }
 
-    /** @return Builder<MediaAsset> the asset and every other with the same file */
-    private function copiesOf(MediaAsset $asset): Builder
+    /** @return list<int> the asset and every other that is the same file */
+    private function copiesOf(int $assetId): array
     {
-        $fingerprints = array_values(array_unique(array_filter([$asset->checksum_sha256, $asset->source_sha256])));
+        $ids = [$assetId];
 
-        return MediaAsset::withTrashed()->where(fn (Builder $same) => $same
-            ->whereKey($asset->id)
-            ->when($fingerprints !== [], fn (Builder $copies) => $copies->orWhereIn('checksum_sha256', $fingerprints)->orWhereIn('source_sha256', $fingerprints)));
+        do {
+            $known = count($ids);
+            $fingerprints = MediaFingerprints::of($ids);
+            $ids = $fingerprints === [] ? $ids : self::ids(MediaAsset::withTrashed()->where(fn (Builder $same) => $same
+                ->whereKey($ids)
+                ->orWhereIn('checksum_sha256', $fingerprints)
+                ->orWhereIn('source_sha256', $fingerprints)
+                ->orWhereIn('id', MediaVariant::query()->whereIn('checksum_sha256', $fingerprints)->select('media_asset_id'))));
+        } while (count($ids) > $known);
+
+        return $ids;
     }
 
     /**
-     * @param  iterable<mixed>  $ids
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $query
      * @return list<int>
      */
-    private static function ids(iterable $ids): array
+    private static function ids(Builder $query): array
     {
-        $ids = array_map(fn (mixed $id): int => (int) $id, [...$ids]);
-        sort($ids);
-
-        return $ids;
+        return $query->orderBy('id')
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
+            ->values()
+            ->all();
     }
 }

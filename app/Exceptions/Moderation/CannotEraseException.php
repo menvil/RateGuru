@@ -33,6 +33,6 @@ final class CannotEraseException extends DomainException
 
     public static function becauseOfTheDailyLimit(int $limit): self
     {
-        return new self("No more than {$limit} pictures and videos can be erased in 24 hours. The rest wait: hide them until then.");
+        return new self("No more than {$limit} erasures in 24 hours. Hide the post for now, and erase it tomorrow.");
     }
 }

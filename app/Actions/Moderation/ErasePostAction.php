@@ -7,11 +7,15 @@ use App\Exceptions\Moderation\CannotEraseException;
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\MediaAsset;
 use App\Models\MediaErasure;
+use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\User;
 use App\Queries\Posts\ErasurePlanQuery;
 use App\Services\Media\MediaEraser;
+use App\Services\Media\MediaFingerprints;
+use App\Services\Posts\ErasedPostTraces;
 use App\Services\Posts\PostGraphDeletionService;
+use App\Support\Moderation\ErasurePlan;
 use App\Support\Moderation\ModerationReason;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -32,15 +36,34 @@ final class ErasePostAction
 {
     use LocksActorForWrite;
 
-    /** Pictures and videos erased in 24 hours at most: what a stolen administrator's session could do before it is noticed. */
+    /** Erasures in 24 hours at most: what a stolen administrator's session could do before it is noticed. */
     public const int DAILY_LIMIT = 50;
 
     public function __construct(
         private readonly ErasurePlanQuery $plans,
         private readonly PostGraphDeletionService $graphs,
         private readonly MediaEraser $eraser,
+        private readonly MediaFingerprints $fingerprints,
+        private readonly ErasedPostTraces $traces,
         private readonly CreateModerationLogAction $createModerationLog,
     ) {}
+
+    /**
+     * All that erasing the post takes with it, for the administrator to
+     * confirm. Its picture's fingerprints are read first where they are not
+     * recorded yet: without them no copy is found, and nothing would refuse
+     * the file afterwards.
+     */
+    public function plan(Post $post): ErasurePlan
+    {
+        $asset = $post->image_asset_id === null ? null : MediaAsset::withTrashed()->find($post->image_asset_id);
+
+        if ($asset !== null) {
+            $this->fingerprints->recordAllOf($asset);
+        }
+
+        return $this->plans->forPost($post);
+    }
 
     /**
      * @param  string  $signature  the plan the administrator confirmed (ErasurePlan::signature())
@@ -54,10 +77,23 @@ final class ErasePostAction
             throw CannotEraseException::becauseReasonIsRequired();
         }
 
-        $erasures = DB::transaction(function () use ($admin, $postId, $reason, $signature): array {
-            // Lock order: Actor User -> other Users -> Posts, ascending -> their children.
+        $post = Post::withTrashed()->find($postId);
+
+        if ($post === null) {
+            throw CannotEraseException::becausePostIsGone();
+        }
+
+        $expected = $this->plans->forPost($post);
+
+        $erasures = DB::transaction(function () use ($admin, $post, $expected, $reason, $signature): array {
+            // Lock order: Actor User -> other Users -> media assets -> Posts, each ascending -> their children: as a
+            // post made of a stored picture (CreatePostAction) and a content rating take them. Nothing is read before
+            // they are held, so what is read next is what is there now, on a database that keeps a snapshot too.
             $actor = $this->lockActor($admin);
-            $post = Post::withTrashed()->find($postId);
+            User::query()->whereKey($expected->avatarUserIds)->orderBy('id')->lockForUpdate()->get(['id']);
+            $assets = MediaAsset::withTrashed()->whereKey($expected->assetIds)->orderBy('id')->lockForUpdate()->get();
+            $posts = Post::withTrashed()->whereKey($expected->postIds)->orderBy('id')->lockForUpdate()->get();
+            $post = $posts->firstWhere('id', $post->id);
 
             if ($post === null) {
                 throw CannotEraseException::becausePostIsGone();
@@ -67,24 +103,20 @@ final class ErasePostAction
                 throw CannotEraseException::becauseUserIsNotAllowed();
             }
 
-            $plan = $this->plans->forPost($post);
-
-            if (! hash_equals($plan->signature(), $signature)) {
-                throw CannotEraseException::becauseContentChanged();
-            }
-
-            if (MediaErasure::query()->where('requested_at', '>', now()->subDay())->count() + count($plan->assetIds) > self::DAILY_LIMIT) {
+            if (ModerationLog::query()->where('action', ModerationActionType::ErasePost)->where('created_at', '>', now()->subDay())->count() >= self::DAILY_LIMIT) {
                 throw CannotEraseException::becauseOfTheDailyLimit(self::DAILY_LIMIT);
             }
 
-            $assets = MediaAsset::withTrashed()->whereKey($plan->assetIds)->orderBy('id')->get();
+            // Nobody can make another post of the picture now: what goes is what was confirmed.
+            $plan = $this->plans->forPost($post);
+
+            if (! hash_equals($plan->signature(), $signature) || $plan->signature() !== $expected->signature()) {
+                throw CannotEraseException::becauseContentChanged();
+            }
 
             if ($assets->contains(MediaEraser::isBusy(...))) {
                 throw CannotEraseException::becauseMediaIsBusy();
             }
-
-            User::query()->whereKey($plan->avatarUserIds)->update(['avatar_asset_id' => null]);
-            $posts = Post::withTrashed()->whereKey($plan->postIds)->orderBy('id')->lockForUpdate()->get();
 
             $log = $this->createModerationLog->handle(
                 moderator: $actor,
@@ -97,6 +129,9 @@ final class ErasePostAction
                     'avatars_removed_of' => $plan->avatarUserIds,
                 ],
             );
+
+            User::query()->whereKey($plan->avatarUserIds)->update(['avatar_asset_id' => null]);
+            $this->traces->forget($plan->postIds, $plan->assetIds);
 
             foreach ($posts as $shown) {
                 $this->graphs->deleteGraph($shown);

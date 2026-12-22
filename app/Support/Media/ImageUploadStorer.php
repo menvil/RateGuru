@@ -3,7 +3,7 @@
 namespace App\Support\Media;
 
 use App\Enums\ImageInputSource;
-use App\Models\MediaErasure;
+use App\Models\MediaErasureFingerprint;
 use App\Services\Media\Exceptions\ErasedImageException;
 use App\Services\Media\ImageIngestor;
 use App\Services\Media\ImageIngestPolicy;
@@ -18,7 +18,7 @@ use Illuminate\Http\UploadedFile;
  * UploadedFile to a stored, normalized image — so post/avatar uploads (and
  * any future entry point) each get a single line instead of re-implementing
  * the ingest-then-store sequence and risking a skipped step. The one place a
- * picture an administrator erased is refused, too (MediaErasure).
+ * picture an administrator erased is refused, too (MediaErasureFingerprint).
  */
 final class ImageUploadStorer
 {
@@ -36,7 +36,7 @@ final class ImageUploadStorer
             $policy,
         );
 
-        if (MediaErasure::query()->ofFile([$normalized->sourceSha256, hash('sha256', $normalized->bytes)])->exists()) {
+        if (MediaErasureFingerprint::isErased([$normalized->sourceSha256, hash('sha256', $normalized->bytes)])) {
             throw ErasedImageException::uploadedAgain();
         }
 

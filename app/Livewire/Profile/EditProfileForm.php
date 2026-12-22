@@ -69,7 +69,9 @@ class EditProfileForm extends Component
         try {
             $action->execute($user, $validated, $this->avatar);
             // Saved once: the next save of this page is a profile edit, not
-            // another new avatar made from the same upload.
+            // another new avatar made from the same upload, whose original
+            // goes now rather than with Livewire's daily clean-up.
+            $this->avatar?->delete();
             $this->reset('avatar');
             $this->saved = true;
         } catch (ErasedImageException) {

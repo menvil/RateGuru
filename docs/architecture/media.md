@@ -1581,17 +1581,23 @@ The rest of the lifecycle knows about video files too:
 `MediaEraser` erases an asset's files for good, whatever still names it
 (moderation-content-lifecycle.md, "Erasing everywhere"). `record()`, inside
 the caller's transaction, writes every file of it into `media_erasures` — the
-master, the variants, a video's original, the public copies of a withdrawn
-picture — with its fingerprints, and leaves the asset deleted, with no
-variants and nothing said of whose it was or what it was called. `finish()`
-deletes the files once that is committed, under the asset's files lock;
-`media:finish-erasures`, hourly, goes on with what would not go. A variant
-job that began before writes nothing afterwards (`MediaVariantWriter`), and an
-asset whose video is being made is refused until it is done.
+master, the variants, a video's original, each also where a moderator's hiding
+would have it — and every fingerprint into `media_erasure_fingerprints`, and
+leaves the asset deleted, with no variants and nothing said of whose it was or
+what it was called.
 
-The row of `media_erasures` is kept for good, without foreign keys:
-`ImageUploadStorer` and `VideoUploadStorer`, the one way in for every upload,
-refuse a file whose fingerprint is there.
+`finish()` deletes the files once that is committed, under the asset's files
+lock, and with them whatever the asset has got since: a variant whose job was
+under way, or a picture that was just being moved. After it a variant job
+writes nothing (`MediaVariantWriter`); an asset whose video is being made is
+refused until it is done. `media:finish-erasures`, hourly, goes on with what
+would not go.
+
+The erasure's rows are kept for good: `ImageUploadStorer` and
+`VideoUploadStorer`, the one way in for every upload, refuse a file whose
+fingerprint is there. An upload's temporary file is deleted as soon as it is
+stored, so its original, with where it was taken still in it, does not wait
+for the daily clean-up.
 
 ## Media observability and admin diagnostics
 

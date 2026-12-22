@@ -10,13 +10,11 @@ return new class extends Migration
     {
         // Pictures and videos an administrator erased for good (docs/architecture/media.md, "Erasing everywhere"): what
         // is left of each. No file, no name, no owner — which files to delete, until they are, and the fingerprints the
-        // same file is refused by when it is uploaded again. Kept for good, and without foreign keys: it outlives the
-        // post, the asset and, applied again after an older database is restored, the database it was written in.
+        // same file is refused by when it is uploaded again. Kept for good, and without foreign keys to what it erased:
+        // it outlives the post and the asset.
         Schema::create('media_erasures', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('media_asset_id')->unique();
-            $table->string('checksum_sha256', 64)->nullable();
-            $table->string('source_sha256', 64)->nullable();
             // [{disk, path}, …]: every file of it, wherever the site keeps one.
             $table->json('files');
             $table->unsignedBigInteger('moderation_log_id')->nullable();
@@ -25,15 +23,24 @@ return new class extends Migration
             $table->dateTime('finished_at')->nullable();
             $table->timestamps();
 
-            $table->index('checksum_sha256', 'media_erasures_checksum_index');
-            $table->index('source_sha256', 'media_erasures_source_index');
             $table->index('finished_at', 'media_erasures_finished_index');
-            $table->index('requested_at', 'media_erasures_requested_index');
+        });
+
+        // Every fingerprint the file was ever given out by: what it was uploaded as, what it was stored as, and each of
+        // its sizes — a picture saved from a page is one of those.
+        Schema::create('media_erasure_fingerprints', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('media_erasure_id')->constrained('media_erasures')->cascadeOnDelete();
+            $table->string('sha256', 64);
+
+            $table->unique(['media_erasure_id', 'sha256'], 'media_erasure_fingerprints_unique');
+            $table->index('sha256', 'media_erasure_fingerprints_sha256_index');
         });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('media_erasure_fingerprints');
         Schema::dropIfExists('media_erasures');
     }
 };

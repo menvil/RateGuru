@@ -390,10 +390,13 @@ final class UploadPostForm extends Component
                     default => __('ui.upload.success_pending'),
                 });
 
-                // Its original is stored now; the temporary upload would only
-                // wait a day for Livewire's clean-up, up to 100 MB at a time.
-                if ($this->video instanceof TemporaryUploadedFile) {
-                    $this->video->delete();
+                // The upload is stored now; the temporary one would only wait a
+                // day for Livewire's clean-up: up to 100 MB of a video, and of
+                // a picture the original, with where it was taken still in it.
+                foreach ([$this->video, $this->image] as $upload) {
+                    if ($upload instanceof TemporaryUploadedFile) {
+                        $upload->delete();
+                    }
                 }
 
                 // The link's picture is the post's own now: its copy goes too.

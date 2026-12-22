@@ -255,7 +255,7 @@ final class ListPosts extends Page
         if ($post !== null && $this->moderator()->can('erase', $post)) {
             $this->ask('erase', [$id]);
             // What is confirmed is what is on screen: something that joins it meanwhile is shown first.
-            $this->confirming['plan'] = app(ErasurePlanQuery::class)->forPost($post)->signature();
+            $this->confirming['plan'] = app(ErasePostAction::class)->plan($post)->signature();
         }
     }
 
@@ -353,7 +353,7 @@ final class ListPosts extends Page
             // Shown again as it is now, the reason kept: what changed may be exactly what stops them.
             $this->acknowledged = false;
             $post = $this->find($id);
-            $post === null ? $this->closeConfirmation() : $this->confirming = ['action' => 'erase', 'ids' => [$id], 'plan' => app(ErasurePlanQuery::class)->forPost($post)->signature()];
+            $post === null ? $this->closeConfirmation() : $this->confirming = ['action' => 'erase', 'ids' => [$id], 'plan' => app(ErasePostAction::class)->plan($post)->signature()];
 
             return;
         }
@@ -669,7 +669,7 @@ final class ListPosts extends Page
             'avatars' => User::query()->whereKey($plan->avatarUserIds)->orderBy('id')->get(['id', 'username', 'name'])->map(fn (User $user): string => (string) ($user->username ?? $user->name))->values()->all(),
             'games' => app(GamesLosingPostsQuery::class)->ifTheyLeft($plan->postIds),
             'uses' => app(OtherMediaUsesQuery::class)->of($plan->assetIds),
-            'unknown' => $plan->assetIds === [] ? 0 : MediaAsset::query()->where('status', MediaStatus::Ready)->whereNull('checksum_sha256')->count(),
+            'unknown' => $plan->assetIds === [] ? 0 : MediaAsset::withTrashed()->where('status', MediaStatus::Ready)->whereNull('checksum_sha256')->whereNull('metadata->files_removed_at')->count(),
         ];
     }
 

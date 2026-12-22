@@ -2,6 +2,7 @@
 
 use App\Actions\Moderation\ErasePostAction;
 use App\Enums\MediaStatus;
+use App\Enums\MediaVariantName;
 use App\Enums\MediaVisibility;
 use App\Enums\ModerationActionType;
 use App\Enums\PostStatus;
@@ -10,15 +11,21 @@ use App\Models\Comment;
 use App\Models\GameRoundOption;
 use App\Models\MediaAsset;
 use App\Models\MediaErasure;
+use App\Models\MediaErasureFingerprint;
 use App\Models\MediaVariant;
 use App\Models\ModerationLog;
 use App\Models\Post;
 use App\Models\PostVote;
 use App\Models\Report;
+use App\Models\StudioPlan;
+use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
+use App\Notifications\FollowedAuthorPostedNotification;
 use App\Queries\Posts\ErasurePlanQuery;
 use App\Services\Media\Exceptions\ErasedImageException;
 use App\Services\Media\Exceptions\ErasedVideoException;
+use App\Services\Media\MediaAuditService;
+use App\Services\Media\MediaEraser;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaStorage;
@@ -28,6 +35,7 @@ use App\Support\Media\ImageUploadStorer;
 use App\Support\Media\VideoUploadStorer;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
 
@@ -47,15 +55,16 @@ function postWithPicture(string $bytes = 'a private photo', array $asset = []): 
 {
     $picture = createReadyPostAsset(path: 'media/post-images/'.fake()->uuid().'.jpg', masterBytes: $bytes);
     $picture->forceFill(['checksum_sha256' => hash('sha256', $bytes), 'original_filename' => 'me-at-home.jpg', 'metadata' => ['origin' => 'https://example.test'], ...$asset])->save();
-    $variant = MediaVariant::factory()->create(['media_asset_id' => $picture->id, 'disk' => 'public', 'path' => str_replace('.jpg', '/640.webp', $picture->path)]);
-    Storage::disk('public')->put($variant->path, 'smaller');
+    $variant = MediaVariant::factory()->create(['media_asset_id' => $picture->id, 'disk' => 'public', 'path' => str_replace('.jpg', '/640.webp', $picture->path), 'checksum_sha256' => hash('sha256', 'smaller '.$bytes)]);
+    // Each picture's own size: two pictures never share one.
+    Storage::disk('public')->put($variant->path, 'smaller '.$bytes);
 
     return Post::factory()->published()->create(['image_asset_id' => $picture->id]);
 }
 
 function erase(User $admin, Post $post, string $reason = 'Asked by the person shown'): bool
 {
-    return app(ErasePostAction::class)->handle($admin, (int) $post->id, $reason, app(ErasurePlanQuery::class)->forPost($post)->signature());
+    return app(ErasePostAction::class)->handle($admin, (int) $post->id, $reason, app(ErasePostAction::class)->plan($post)->signature());
 }
 
 it('erases the post, its files and all it gathered at once, and keeps who, when, why and a fingerprint', function () {
@@ -84,7 +93,8 @@ it('erases the post, its files and all it gathered at once, and keeps who, when,
         ->metadata->toBe(['post_ids' => [$post->id], 'media_asset_ids' => [$asset->id], 'avatars_removed_of' => []]);
 
     $erasure = MediaErasure::query()->sole();
-    expect($erasure->checksum_sha256)->toBe(hash('sha256', 'a private photo'))
+    // Its own and its size's.
+    expect($erasure->fingerprints->pluck('sha256')->all())->toEqualCanonicalizing([hash('sha256', 'a private photo'), hash('sha256', 'smaller a private photo')])
         ->and($erasure->finished_at)->not->toBeNull()
         ->and($erasure->moderation_log_id)->toBe(ModerationLog::query()->sole()->id);
 
@@ -93,6 +103,7 @@ it('erases the post, its files and all it gathered at once, and keeps who, when,
         ->trashed()->toBeTrue()
         ->visibility->toBe(MediaVisibility::Private)
         ->original_filename->toBeNull()
+        ->owner_user_id->toBeNull()
         ->metadata->toHaveKeys(['files_removed_at'])->not->toHaveKey('origin')
         ->variants->toHaveCount(0);
 });
@@ -163,7 +174,8 @@ it('refuses the same file uploaded again, as it was uploaded and as the site gav
 
     bindRecordingMediaToolRunner([acceptableFfprobeResult(), acceptableFfprobeResult()]);
     $clip = fakeVideoUpload();
-    MediaErasure::query()->create(['media_asset_id' => 999, 'source_sha256' => hash_file('sha256', $clip->getRealPath()), 'files' => [], 'requested_at' => now(), 'finished_at' => now()]);
+    MediaErasure::query()->create(['media_asset_id' => 999, 'files' => [], 'requested_at' => now(), 'finished_at' => now()])
+        ->fingerprints()->create(['sha256' => hash_file('sha256', $clip->getRealPath())]);
     expect(fn () => app(VideoUploadStorer::class)->store($clip, 1))->toThrow(ErasedVideoException::class);
 });
 
@@ -214,14 +226,96 @@ it('erases nothing without a right, a reason, the plan that was confirmed, or fi
     }, 'being processed right now'],
 ]);
 
-it('stops at so many files a day, whoever asks', function () {
+it('stops at so many erasures a day, posts without a picture among them, and never at a picture with many copies', function () {
     foreach (range(1, ErasePostAction::DAILY_LIMIT) as $number) {
-        MediaErasure::query()->create(['media_asset_id' => 1_000 + $number, 'files' => [], 'requested_at' => now()->subHours(2)]);
+        ModerationLog::query()->create(['moderator_id' => $this->admin->id, 'action' => ModerationActionType::ErasePost, 'target_type' => Post::class, 'target_id' => $number, 'reason' => 'why', 'metadata' => []]);
     }
 
-    $post = postWithPicture();
-    expect(fn () => erase($this->admin, $post))->toThrow(CannotEraseException::class, 'No more than 50');
+    $post = Post::factory()->published()->create(['image_asset_id' => null]);
+    expect(fn () => erase($this->admin, $post))->toThrow(CannotEraseException::class, 'No more than 50 erasures');
 
-    $this->travel(23)->hours();
-    expect(erase($this->admin, $post))->toBeTrue();
+    $this->travel(25)->hours();
+    foreach (range(1, ErasePostAction::DAILY_LIMIT + 1) as $number) {
+        $copy = postWithPicture('one photo');
+    }
+    expect(erase($this->admin, $copy))->toBeTrue()->and(MediaErasure::query()->count())->toBe(ErasePostAction::DAILY_LIMIT + 1);
+});
+
+it('refuses a picture saved from the page, and finds the posts made of one', function () {
+    $post = postWithPicture('the original');
+    $size = 'smaller the original';
+    // Someone saved the size the page shows and posted it.
+    $again = postWithPicture('encoded once more', ['source_sha256' => hash('sha256', $size)]);
+    // And a copy of that copy, which shares nothing with the first.
+    $third = postWithPicture('encoded once more', ['source_sha256' => hash('sha256', 'another upload')]);
+
+    expect(app(ErasePostAction::class)->plan($post)->postIds)->toBe([$post->id, $again->id, $third->id])
+        ->and(app(ErasePostAction::class)->plan($third)->postIds)->toBe([$post->id, $again->id, $third->id]);
+
+    erase($this->admin, $post);
+
+    expect(MediaErasureFingerprint::isErased([hash('sha256', $size)]))->toBeTrue()
+        ->and(MediaErasureFingerprint::isErased([hash('sha256', 'another upload')]))->toBeTrue()
+        ->and(MediaErasureFingerprint::isErased([hash('sha256', 'something else'), null]))->toBeFalse()
+        ->and(MediaErasureFingerprint::isErased([null]))->toBeFalse();
+});
+
+it('reads the fingerprints of a picture stored before they were recorded, so its copies are found and it is refused', function () {
+    $post = postWithPicture('an old photo', ['checksum_sha256' => null]);
+    $post->imageAsset->variants()->update(['checksum_sha256' => null]);
+    $copy = postWithPicture('an old photo');
+
+    expect(app(ErasePostAction::class)->plan($post)->postIds)->toBe([$post->id, $copy->id]);
+    erase($this->admin, $post);
+    expect(MediaErasureFingerprint::isErased([hash('sha256', 'an old photo')]))->toBeTrue()
+        ->and(MediaErasureFingerprint::isErased([hash('sha256', 'smaller an old photo')]))->toBeTrue();
+});
+
+it('forgets the post where its words are kept outside it: notifications and Content Studio', function () {
+    $post = postWithPicture();
+    $post->update(['title' => 'Jane Doe, 12 Oak Street']);
+    $follower = User::factory()->create();
+    $follower->notify(new FollowedAuthorPostedNotification($post, $post->user));
+    $follower->notify(new FollowedAuthorPostedNotification($other = postWithPicture('another'), $other->user));
+    $plan = StudioPlan::factory()->create(['title' => 'Jane Doe, 12 Oak Street', 'description' => 'At home']);
+    $plan->forceFill(['image_asset_id' => $post->image_asset_id])->save();
+    StudioPlanImageAnalysis::factory()->create(['studio_plan_id' => $plan->id]);
+
+    erase($this->admin, $post);
+
+    expect($follower->notifications()->get()->pluck('data.post_id')->all())->toBe([$other->id])
+        ->and($plan->fresh())->title->toBeNull()->description->toBeNull()
+        ->and(StudioPlanImageAnalysis::query()->count())->toBe(0);
+});
+
+it('deletes what a variant job or a moderator’s hiding wrote after the files were counted', function () {
+    $post = postWithPicture();
+    $asset = $post->imageAsset;
+    $eraser = app(MediaEraser::class);
+    $erasure = DB::transaction(fn () => $eraser->record($asset->fresh(), null));
+
+    // Under way when it was erased: one more size, and the picture moved to the private disk.
+    $late = MediaVariant::factory()->named(MediaVariantName::OpenGraph)->create(['media_asset_id' => $asset->id, 'disk' => 'public', 'path' => 'media/post-images/late.jpg']);
+    Storage::disk('public')->put($late->path, 'late');
+    $withdrawn = MediaLifecycleService::WITHDRAWN_DIRECTORY.'/'.$asset->path;
+    Storage::disk('public')->move($asset->path, 'moved') && Storage::disk('public')->delete('moved');
+    Storage::disk('local')->put($withdrawn, 'a private photo');
+    MediaAsset::withTrashed()->whereKey($asset->id)->update(['disk' => 'local', 'path' => $withdrawn]);
+
+    expect($eraser->finish($erasure))->toBeTrue()
+        ->and([...Storage::disk('public')->allFiles(), ...Storage::disk('local')->allFiles()])->toBe([])
+        ->and(MediaVariant::query()->count())->toBe(0);
+});
+
+it('leaves nothing for the audit to find', function () {
+    $uploaded = postWithPicture('in a game')->imageAsset;
+    GameRoundOption::factory()->upload()->create(['asset_id' => $uploaded->id]);
+    $post = Post::query()->where('image_asset_id', $uploaded->id)->sole();
+
+    erase($this->admin, $post);
+
+    $this->artisan('media:audit')
+        ->expectsOutputToContain('Variants with a missing physical file: 0')
+        ->assertExitCode(0);
+    expect(app(MediaAuditService::class)->run()->releasedButReferenced)->toBe(0);
 });
