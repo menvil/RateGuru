@@ -221,8 +221,9 @@ it('keeps a comment already there apart from one of the plan\'s own by its key, 
     $key = 'p'.$this->member->id;
 
     $editor = discussionVotesEditor($this->boost)
-        // The comment's bare id names no comment already there: only its key does.
-        ->call('select', $this->member->id)->assertSet('selected', null)
+        // The comment's bare id names no comment already there: only its key does. The bare id is the plan's own
+        // comment of that id, when there is one, as fresh tables can number both from one.
+        ->call('select', $this->member->id)->assertSet('selected', $this->member->id === $node ? $node : null)
         ->call('select', $key)->assertSet('selected', $key)
         ->call('stepVotes', $key, 'up', 1)
         ->call('setVotes', $key, 'down', 1)
