@@ -1047,6 +1047,15 @@ render_nginx_site() {
         "}"
 }
 
+# render_fpm_pool TARGET_ID — a production target's PHP-FPM pool.
+#
+# Two or three workers wait for a visitor all the time, rather than being
+# started for one and stopped after half a minute without any (ondemand): a
+# worker keeps its connection to PostgreSQL from one page to the next
+# (App\Support\Database\WebWorkerConnection), and a page served by a new one
+# waits for another to open (docs/architecture/performance.md, "Warm web
+# workers", with what it costs). A waiting worker holds a few tens of
+# megabytes and one of PostgreSQL's connections.
 render_fpm_pool() {
     local target_id="$1"
     local logs="${TGT_ROOT[${target_id}]}/${SERVICE_LOG_SUBPATH}"
@@ -1066,9 +1075,11 @@ render_fpm_pool() {
         "listen.group = ${NGINX_WORKER_USER}" \
         "listen.mode = 0660" \
         "" \
-        "pm = ondemand" \
+        "pm = dynamic" \
         "pm.max_children = 6" \
-        "pm.process_idle_timeout = 30s" \
+        "pm.start_servers = 2" \
+        "pm.min_spare_servers = 2" \
+        "pm.max_spare_servers = 3" \
         "pm.max_requests = 500" \
         "" \
         "request_terminate_timeout = 120s" \

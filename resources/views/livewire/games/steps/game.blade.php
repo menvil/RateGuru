@@ -65,7 +65,7 @@
                 data-testid="game-option-{{ $position }}"
             >
                 @if ($option['image'])
-                    <img class="rg-game__image" src="{{ $option['image']->src }}" @if ($option['image']->srcset) srcset="{{ $option['image']->srcset }}" sizes="{{ $option['image']->sizes }}" @endif alt="{{ $option['label'] }}" @if ($option['image']->width) width="{{ $option['image']->width }}" height="{{ $option['image']->height }}" @endif decoding="async">
+                    <x-games.picture class="rg-game__image" :image="$option['image']" :alt="$option['label']" decoding="async" />
                 @else
                     <span class="rg-game__image rg-game__image--missing">{{ __('games.play.image_missing') }}</span>
                 @endif
@@ -117,7 +117,16 @@
         @endif
     </div>
 
-    @foreach ($round['preload'] as $src)
-        <link rel="prefetch" as="image" href="{{ $src }}">
-    @endforeach
+    {{-- The next pair, fetched once this one's pictures are in, by drawing it out of sight: the browser picks each
+         picture's file — its format and its size for this screen — by the same rules as when the pair is shown, so
+         it fetches the one it will show. A link that prefetches names one file for every screen. --}}
+    @if ($round['preload'] !== [])
+        <template x-if="pairDrawn">
+            <div hidden data-testid="game-next-pair">
+                @foreach ($round['preload'] as $image)
+                    <x-games.picture :image="$image" fetchpriority="low" decoding="async" />
+                @endforeach
+            </div>
+        </template>
+    @endif
 </section>

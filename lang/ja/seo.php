@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => ':pageページ目',
     ],
+    'sfw_feed' => [
+        'title' => '職場でも安心',
+        'description' => '職場でも安心して見られる:siteの投稿。',
+    ],
     'post' => [
         'description' => ':title — :siteでこの投稿を見て評価しましょう。',
     ],

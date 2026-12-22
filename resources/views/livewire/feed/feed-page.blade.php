@@ -143,6 +143,7 @@
                 :following-only="$this->isFollowingFeed()"
                 :selected-post-id="$selectedPostId"
                 :mode="$this->effectiveMode()"
+                :mode-in-address="$pageMode === ''"
                 :key="'feed-'.md5(json_encode([$search, $tag, $category, $ratings, $sort, $feed, $this->effectiveMode()]))"
             />
         </section>

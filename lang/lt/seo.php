@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => ':page puslapis',
     ],
+    'sfw_feed' => [
+        'title' => 'Saugu darbe',
+        'description' => ':site įrašai, saugūs darbe.',
+    ],
     'post' => [
         'description' => ':title — peržiūrėkite ir įvertinkite šį įrašą svetainėje :site.',
     ],

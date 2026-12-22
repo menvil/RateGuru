@@ -16,8 +16,20 @@ const register = () => {
         // The next round is drawn under another key, so it starts afresh; a request that fails gives
         // the button back.
         moving: false,
+        // This pair's pictures are in, or will not come: the next pair's may be fetched without slowing them.
+        pairDrawn: false,
 
         init() {
+            const pictures = [...this.$root.querySelectorAll('.rg-game__pair img')];
+            const settled = (picture) => picture.complete || new Promise((resolve) => {
+                picture.addEventListener('load', resolve, { once: true });
+                picture.addEventListener('error', resolve, { once: true });
+            });
+
+            Promise.all(pictures.map(settled)).then(() => {
+                this.pairDrawn = true;
+            });
+
             if (! revealed || ! auto) {
                 return;
             }

@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Страница :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Безопасно за работа',
+        'description' => 'Публикации в :site, безопасни за работа.',
+    ],
     'post' => [
         'description' => ':title — вижте и оценете тази публикация в :site.',
     ],

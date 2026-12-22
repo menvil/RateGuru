@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => ':page. oldal',
     ],
+    'sfw_feed' => [
+        'title' => 'Munkahelyen is biztonságos',
+        'description' => 'Munkahelyen is biztonságos bejegyzések a(z) :site oldalon.',
+    ],
     'post' => [
         'description' => ':title – nézd meg és értékeld ezt a bejegyzést a(z) :site oldalon.',
     ],

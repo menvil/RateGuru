@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'पृष्ठ :page',
     ],
+    'sfw_feed' => [
+        'title' => 'काम के लिए सुरक्षित',
+        'description' => ':site पर काम के लिए सुरक्षित पोस्ट।',
+    ],
     'post' => [
         'description' => ':title — :site पर यह पोस्ट देखें और रेट करें।',
     ],

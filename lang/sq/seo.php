@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Faqja :page',
     ],
+    'sfw_feed' => [
+        'title' => 'E sigurt për punë',
+        'description' => 'Postime në :site të sigurta për punë.',
+    ],
     'post' => [
         'description' => ':title — shiko dhe vlerëso këtë postim në :site.',
     ],

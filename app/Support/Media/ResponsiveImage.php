@@ -9,7 +9,9 @@ namespace App\Support\Media;
  * unless the master is what was actually chosen). $avifSrcset is the same
  * srcset in AVIF, for a <source type="image/avif"> before the <img>: only
  * when every file of the srcset has an AVIF copy, so a browser that takes
- * the AVIF picks from the same widths.
+ * the AVIF picks from the same widths. $adult says the picture is not known
+ * to be safe for work, for the template that draws it to label its page
+ * (App\Support\Seo\AdultContent).
  */
 final readonly class ResponsiveImage
 {
@@ -28,5 +30,6 @@ final readonly class ResponsiveImage
         public ?int $width,
         public ?int $height,
         public ?string $avifSrcset = null,
+        public bool $adult = false,
     ) {}
 }

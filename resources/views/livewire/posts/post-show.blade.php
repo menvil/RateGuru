@@ -5,10 +5,7 @@
 
 @push('meta')
     <link rel="canonical" href="{{ canonical_post_url($post) }}">
-    {{-- Search engines keep a post out of SafeSearch unless it is known to be safe: nudity, or not rated yet. --}}
-    @if ($post->content_rating !== \App\Enums\ContentRating::Sfw)
-        <meta name="rating" content="adult">
-    @endif
+    <script type="application/ld+json">{!! \App\Support\Seo\PostStructuredData::json($post, $ogTitle, $ogImage->url) !!}</script>
     <meta property="og:type" content="article">
     <meta property="og:title" content="{{ $ogTitle }}">
     <meta property="og:site_name" content="{{ $ogSiteName }}">
@@ -116,6 +113,8 @@
             @if($post->public_image_url || $standaloneImageVideo)
                 @php
                     $standaloneImage = $postImagePresenter->responsive($post, \App\Enums\PostImageContext::Standalone);
+                    // Search engines keep a picture not known to be safe out of SafeSearch by the page's adult label.
+                    \App\Support\Seo\AdultContent::drawn(request(), $post);
                 @endphp
                 <x-media.post-image
                     :post="$post"

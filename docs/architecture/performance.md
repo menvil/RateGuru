@@ -56,6 +56,53 @@ A large difference on a busy server can therefore be the worker pool, not
 the distance. Comparing quiet hours with busy ones tells them apart, before
 deciding between a faster server and one closer to people (a CDN).
 
+## Warm web workers
+
+A page's time goes first on reaching the database: a new connection to
+PostgreSQL costs its handshake (30-40 ms on the production server), and then
+reads the description of every table its queries touch, so the page's first
+queries are slow too. Two things together spare a page both; either alone
+spares nothing:
+
+- **A web worker keeps its connection** from one page to the next
+  (`App\Support\Database\WebWorkerConnection`, PDO's persistent connection).
+  Only PHP-FPM does: a command or a queue worker holds its own for as long as
+  it runs as it is.
+- **Workers wait for visitors.** A production target's pool keeps two or three
+  running all the time (`pm = dynamic`, rendered by
+  `install-bootstrap-services`, so Prepare Host brings a change of it). A pool
+  that starts one for a visitor and stops it after half a minute without any
+  gives almost every visit a new worker, with a new connection. Staging keeps
+  such a pool: it is rarely visited, and its memory is production's.
+
+Nothing of one page may stay on the connection for the next. A transaction a
+page leaves open, by an error or a timeout, PHP rolls back as the page ends;
+the application sets nothing else on a connection — no session setting, no
+advisory lock, no temporary table — and must not start to. A deploy reloads
+PHP-FPM, which closes them all.
+
+PostgreSQL closes a kept connection too, as it restarts or a database is
+restored. A page that takes one is given another before it uses it
+(`App\Support\Database\KeptPostgresConnector`), so its first call may be a
+transaction and is still saved whole or not at all.
+
+Measured on a copy of production's settings, a guest's feed of 12 posts,
+median of 40 views: 85 ms before, 59 ms with a warm worker and its
+connection, 89 ms in a new worker whether it keeps its connection or not.
+Measured there too, and of no effect: more memory and more files for OPcache,
+which holds the whole application as it is (a hit rate of 99.8% in
+production), a larger buffer for its strings, and not checking files for
+changes.
+
+## Buttons in a list
+
+A Blade component costs a page about as much to start as its markup does to
+draw, which adds up where one is drawn a hundred times: a feed's page draws
+that many answers to its rating questions. Those are plain `<button>`s in the
+site's look, at sizes of their own (`App\Support\View\ButtonLook`, which
+`x-ui.button` draws itself with too), so the look stays in one place. Anywhere a page draws a few
+buttons, `x-ui.button` is the one to use.
+
 ## Compression
 
 Every text response — pages, stylesheets, scripts, JSON, SVG — is

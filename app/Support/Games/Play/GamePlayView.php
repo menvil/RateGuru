@@ -37,6 +37,7 @@ use App\Support\Locale\LanguagePrefix;
 use App\Support\Media\ImageOrientationClassifier;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Media\ResponsiveImage;
+use App\Support\Seo\AdultContent;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Sharing\ShareMetadata;
 use App\Support\Translations\TranslatableField;
@@ -485,6 +486,10 @@ final readonly class GamePlayView
         ]));
         $assets = MediaAsset::query()->with('variants')->whereIn('id', $assetIds)->get()->keyBy('id');
         $progress = [];
+        // An option's picture as its round draws it: the one chosen in the editor, or its own.
+        $picture = fn (int $at, object $option): ?ResponsiveImage => isset($pictures[$at.':'.$option->position])
+            ? new ResponsiveImage($pictures[$at.':'.$option->position]['src'], null, null, $pictures[$at.':'.$option->position]['width'], $pictures[$at.':'.$option->position]['height'], adult: AdultContent::notKnownSafe($assets->get((int) $option->assetId)))
+            : self::image($assets->get((int) $option->assetId), self::PAIR_SIZES);
 
         foreach (array_keys($rounds) as $position) {
             $progress[] = match (true) {
@@ -507,11 +512,10 @@ final readonly class GamePlayView
             'options' => $round === null ? [] : array_map(fn ($option): array => [
                 'position' => $option->position,
                 'label' => $option->label->in($locale),
-                'image' => isset($pictures[$index.':'.$option->position])
-                    ? new ResponsiveImage($pictures[$index.':'.$option->position]['src'], null, null, $pictures[$index.':'.$option->position]['width'], $pictures[$index.':'.$option->position]['height'])
-                    : self::image($assets->get((int) $option->assetId), self::PAIR_SIZES),
+                'image' => $picture($index, $option),
             ], $round->options),
-            'preload' => $next === null ? [] : array_values(array_filter(array_map(fn ($option): ?string => self::image($assets->get((int) $option->assetId), self::PAIR_SIZES)?->src, $next->options))),
+            // The next pair's pictures, for the page to fetch while this one is on screen.
+            'preload' => $next === null ? [] : array_values(array_filter(array_map(fn ($option): ?ResponsiveImage => $picture($index + 1, $option), $next->options))),
             'progress' => $progress,
             'reveal' => $reveal === null || $round === null ? null : self::reveal($round, $reveal, $locale),
         ];
@@ -726,7 +730,8 @@ final readonly class GamePlayView
     /**
      * A picture an administrator chose for a game's screen — a cover, a
      * pair's option, a profile's share image — at the sizes it is drawn at:
-     * none for an asset gone or put in the bin.
+     * none for an asset gone or put in the bin. It says whether it is known
+     * to be safe, for the screen that draws it (x-games.picture).
      */
     public static function image(?MediaAsset $asset, string $sizes): ?ResponsiveImage
     {
@@ -736,7 +741,7 @@ final readonly class GamePlayView
 
         $image = app(PostImagePresenter::class)->responsiveAsset($asset, PostImageContext::Feed);
 
-        return $image === null ? null : new ResponsiveImage($image->src, $image->srcset, $image->srcset !== null ? $sizes : null, $image->width, $image->height);
+        return $image === null ? null : new ResponsiveImage($image->src, $image->srcset, $image->srcset !== null ? $sizes : null, $image->width, $image->height, $image->srcset !== null ? $image->avifSrcset : null, adult: AdultContent::notKnownSafe($asset));
     }
 
     private static function percent(float $share): string

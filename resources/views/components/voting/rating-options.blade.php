@@ -51,28 +51,34 @@
             a smaller type, so a score's numbers still fit. A label longer than its
             share is cut short, whole in its title.
         --}}
+        {{-- Every button of the question looks alike, so its look is worked out once, and each is a plain <button> in
+             the site's look (ButtonLook) rather than an x-ui.button of its own: a page of the feed draws more than a
+             hundred of them. --}}
+        @php($buttonClass = \App\Support\View\ButtonLook::classes('secondary', $variant === 'compact' ? 'answer-compact' : 'answer'))
         <div class="{{ $variant === 'compact' ? 'flex gap-1 sm:gap-1.5' : 'flex gap-2' }}">
             @foreach($options as $option)
-                @php($sizeClass = $variant === 'compact' ? 'rg-tap rg-tap-row h-8! min-w-0 flex-1 px-0! text-xs! sm:px-1! sm:text-sm!' : 'min-h-[40px]! min-w-0 flex-1 text-sm!')
-                <x-ui.button
-                    variant="secondary"
-                    size="sm"
-                    :class="$sizeClass"
-                    :disabled="$disabled"
+                @php($label = $option->translatedLabel())
+                <button
+                    type="button"
+                    class="{{ $buttonClass }}"
                     aria-pressed="false"
                     data-state="idle"
                     data-testid="{{ $testIdPrefix }}-{{ $option->id }}"
-                    :wire:click="$answersOnWire ? 'vote('.$option->id.')' : false"
-                    :wire:target="$answersOnWire ? 'vote' : false"
-                    :wire:loading.attr="$answersOnWire ? 'disabled' : false"
-                    :wire:loading.class="$answersOnWire ? 'opacity-60 cursor-not-allowed' : false"
-                    :x-on:click="$answersOnCard ? 'answerQuestion('.$cardQuestion.', '.$option->id.')' : false"
-                    :x-bind:disabled="$answersOnCard ? 'answerPending['.$cardQuestion.'] === true' : false"
-                    :x-bind:class="$answersOnCard ? 'answerPending['.$cardQuestion.'] === true ? \'opacity-60 cursor-not-allowed\' : \'\'' : false"
-                    :title="$option->translatedLabel()"
+                    title="{{ $label }}"
+                    @if($answersOnWire)
+                        wire:click="vote({{ $option->id }})"
+                        wire:target="vote"
+                        wire:loading.attr="disabled"
+                        wire:loading.class="opacity-60 cursor-not-allowed"
+                    @elseif($answersOnCard)
+                        x-on:click="answerQuestion({{ $cardQuestion }}, {{ $option->id }})"
+                        x-bind:disabled="answerPending[{{ $cardQuestion }}] === true"
+                        x-bind:class="answerPending[{{ $cardQuestion }}] === true ? 'opacity-60 cursor-not-allowed' : ''"
+                    @endif
+                    @disabled($disabled)
                 >
-                    <span {{ \App\Support\Locale\WrittenText::dir($option->translatedLabel()) }} class="truncate">{{ $option->translatedLabel() }}</span>
-                </x-ui.button>
+                    <span {{ \App\Support\Locale\WrittenText::dir($label) }} class="truncate">{{ $label }}</span>
+                </button>
             @endforeach
         </div>
     @elseif($isBinary)

@@ -194,6 +194,7 @@ use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
 use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
+use App\Support\Seo\AdultContent;
 use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
@@ -16960,6 +16961,36 @@ function sentAsTheServerHandsItOver(string $uri, array $server = []): TestRespon
     $kernel->terminate($request, $response);
 
     return TestResponse::fromBaseResponse($response);
+}
+
+/**
+ * The schema.org JSON-LD a page carries, each script decoded, in its order (docs/architecture/seo.md, "What a page is").
+ *
+ * @return list<array<int|string, mixed>>
+ */
+function structuredDataOf(string $html): array
+{
+    preg_match_all('#<script type="application/ld\+json">(.*?)</script>#s', $html, $scripts);
+
+    return array_map(fn (string $json): array => json_decode($json, true, flags: JSON_THROW_ON_ERROR), $scripts[1]);
+}
+
+/** Whether a page carries the adult label in its head (AdultContent). */
+function adultLabelled(string $html): bool
+{
+    return str_contains($html, AdultContent::metaTag());
+}
+
+/**
+ * The canonical addresses a page names, in its order: one, for every page (docs/architecture/seo.md).
+ *
+ * @return list<string>
+ */
+function canonicalsOf(string $html): array
+{
+    preg_match_all('#<link rel="canonical" href="([^"]+)">#', $html, $matches);
+
+    return array_map(fn (string $href): string => html_entity_decode($href), $matches[1]);
 }
 
 /**

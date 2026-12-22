@@ -4,6 +4,10 @@ return [
     'feed' => [
         'page_title' => 'Pahina :page',
     ],
+    'sfw_feed' => [
+        'title' => 'Ligtas sa trabaho',
+        'description' => 'Mga post sa :site na ligtas sa trabaho.',
+    ],
     'post' => [
         'description' => ':title — tingnan at i-rate ang post na ito sa :site.',
     ],

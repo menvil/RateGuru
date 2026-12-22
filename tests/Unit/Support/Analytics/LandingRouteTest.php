@@ -65,6 +65,7 @@ it('says where a landing is: a game’s page by its slug, a result shared from i
 
 it('says what a landing without a game is, and which landings show a game', function () {
     expect(LandingRoute::page('feed'))->toBe('Home feed')
+        ->and(LandingRoute::page('feed.sfw'))->toBe('SFW feed')
         ->and(LandingRoute::page('posts.show'))->toBe('Post')
         ->and(LandingRoute::page('login'))->toBe('Sign in')
         ->and(LandingRoute::page('other'))->toBe('Other page')

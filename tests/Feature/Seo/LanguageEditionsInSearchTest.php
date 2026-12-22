@@ -392,7 +392,12 @@ it('names an offered edition\'s feed, static page and profile as their own canon
         ->and($atPlain['og'])->toBe($plain);
 })->with([
     'the feed' => fn () => '/',
-    'a later page of the feed' => fn () => '/?page=2',
+    'a later page of the feed' => function () {
+        config()->set('feed.default_per_page', 1);
+        Post::factory()->published()->count(2)->create();
+
+        return '/?page=2';
+    },
     'a static page' => fn () => '/about',
     'a profile' => fn () => '/u/'.indexableProfile()->username,
 ]);

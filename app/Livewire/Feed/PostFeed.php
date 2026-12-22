@@ -44,6 +44,10 @@ class PostFeed extends Component
     #[Locked]
     public string $mode = '';
 
+    /** Whether the pages' links name the mode: not at the SFW feed's address, which names it itself. */
+    #[Locked]
+    public bool $modeInAddress = true;
+
     /**
      * The viewer's language first, as this feed was opened with it: the language, since when a post counts as fresh
      * and, in Hot, the score a post has to reach — fixed for as long as the feed is looked through, so its pages
@@ -155,7 +159,7 @@ class PostFeed extends Component
                 'sort' => $this->sort === 'newest' ? null : $this->sort,
                 'feed' => $this->followingOnly ? 'following' : null,
                 // As the address names it: only a mode other than the one a page starts in.
-                'mode' => $this->mode === FeedContentMode::default()->value ? null : $this->mode,
+                'mode' => ! $this->modeInAddress || $this->mode === FeedContentMode::default()->value ? null : $this->mode,
             ], fn (mixed $value): bool => $value !== null && $value !== '' && $value !== []));
         $posts = $paginator->getCollection();
         $user = auth()->user();
