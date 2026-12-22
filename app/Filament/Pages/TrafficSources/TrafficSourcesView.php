@@ -1291,10 +1291,10 @@ final class TrafficSourcesView
      * by itself, waiting to be set up; how a campaign gets here; the link to
      * paste for a source and a game, with samples to check (the latest
      * clicks beside it are a component of their own, TrafficLatestClicks,
-     * read again by themselves); the networks' campaigns by source — targeting, stage, price
-     * and budget, block lists and the period's figures — in their stages;
-     * and the banners and links bought at a fixed price, against what they
-     * brought.
+     * read again by themselves); the networks' campaigns by source —
+     * targeting, stage, price and budget, block lists and the period's
+     * figures — in their stages; and the banners and links bought at a
+     * fixed price, against what they brought.
      *
      * @return array<string, mixed>
      */
@@ -1447,12 +1447,6 @@ final class TrafficSourcesView
         ];
     }
 
-    /**
-     * The newest paid clicks, as they came in: source and campaign, the
-     * query the network sent, device and country.
-     *
-     * @return list<array{at: CarbonImmutable, name: string, query: string, where: string}>
-     */
     /** A campaign's price per click or per thousand, mobile then desktop where they differ. */
     private function priceLine(TrafficCampaign $campaign): ?string
     {

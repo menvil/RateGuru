@@ -1,10 +1,9 @@
-{{-- A press the connection dropped says so here until the next one (resources/js/save-post-connection.js). --}}
+{{-- A press the connection dropped says so here until the button hears from the site again (resources/js/save-post-connection.js). --}}
 <div
     class="inline-flex items-center gap-2"
     wire:click.stop
     x-data="{ unanswered: false }"
-    x-on:rg-save-post-sent="unanswered = false"
-    x-on:rg-save-post-unanswered="unanswered = true"
+    x-on:rg-save-post-connection="unanswered = $event.detail.unanswered"
 >
     @if($saved)
         <button
