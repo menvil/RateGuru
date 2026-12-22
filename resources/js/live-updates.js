@@ -11,7 +11,11 @@ import Pusher from 'pusher-js';
 let settings = null;
 let echo = null;
 let unread = null;
-let told = 0;
+
+// What the page asks and is told, numbered as it happens, and the number of what it shows.
+let clock = 0;
+let shown = 0;
+
 let settled = false;
 let late = null;
 let checks = null;
@@ -27,7 +31,7 @@ export function pageIn() {
     if (echo !== null && next?.channel === settings?.channel) {
         // A page brought back as it was left shows the count of then; a new one has the site's own.
         if (broughtBack && unread !== null) {
-            setTimeout(() => tell(unread));
+            setTimeout(() => tell(unread, shown));
         }
 
         return;
@@ -148,12 +152,11 @@ async function check() {
         return;
     }
 
-    const before = told;
+    const at = ++clock;
     const answer = await ask(settings.unread);
 
-    // Told something newer while the answer was on its way.
-    if (answer !== null && told === before) {
-        tell(answer.unread);
+    if (answer !== null) {
+        tell(answer.unread, at);
     }
 }
 
@@ -189,9 +192,14 @@ async function ask(path, form = null) {
     }
 }
 
-function tell(count) {
+/** Shows the count, unless it is older than the one shown: an answer slower than what came after it was asked for. */
+function tell(count, at = ++clock) {
+    if (at < shown) {
+        return;
+    }
+
     unread = count;
-    told++;
+    shown = at;
     window.dispatchEvent(new CustomEvent('rg-unread-notices', { detail: count }));
 }
 
