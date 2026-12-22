@@ -13,6 +13,7 @@
 // window.Livewire and window.Alpine, and leaves starting to this file on a page
 // that names Livewire's settings.
 import '../../vendor/livewire/livewire/dist/livewire.js';
+import './livewire-parsed-answers.js';
 import './share.js';
 import './card-voting.js';
 import './auth-modal.js';
