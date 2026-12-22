@@ -347,6 +347,7 @@ return [
         'success_published' => 'Innlegget ditt er publisert.',
         'error_generic' => 'Noe gikk galt under opprettelsen av innlegget ditt.',
         'error_invalid_image' => 'Dette bildet kunne ikke behandles. Prøv en annen fil.',
+        'error_erased' => 'Administratorene har fjernet denne filen fra nettstedet, og den kan ikke legges ut igjen.',
         'media_drop_hint_video' => 'Video eller GIF: opptil :seconds sekunder og :megabytes MB',
         'selected_video_label' => 'Valgt video',
         'success_video_processing' => 'Videoen din behandles. Vi gir beskjed når innlegget ditt er klart.',

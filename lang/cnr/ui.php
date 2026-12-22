@@ -347,6 +347,7 @@ return [
         'success_published' => 'Tvoja objava je objavljena.',
         'error_generic' => 'Došlo je do greške pri pravljenju objave.',
         'error_invalid_image' => 'Ovu sliku nije moguće obraditi. Pokušaj s drugim fajlom.',
+        'error_erased' => 'Administratori su uklonili ovaj fajl sa sajta i ne može se ponovo objaviti.',
         'media_drop_hint_video' => 'Video ili GIF: do :seconds sekundi i :megabytes MB',
         'selected_video_label' => 'Izabrani video',
         'success_video_processing' => 'Tvoj video se obrađuje. Javićemo ti kada objava bude spremna.',

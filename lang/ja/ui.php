@@ -347,6 +347,7 @@ return [
         'success_published' => '投稿を公開しました。',
         'error_generic' => '投稿の作成中に問題が発生しました。',
         'error_invalid_image' => 'この画像を処理できませんでした。別のファイルをお試しください。',
+        'error_erased' => 'このファイルは管理者によってサイトから削除されたため、再び投稿することはできません。',
         'media_drop_hint_video' => '動画またはGIF：最長:seconds秒、最大:megabytes MB',
         'selected_video_label' => '選択した動画',
         'success_video_processing' => '動画を処理しています。投稿の準備ができたらお知らせします。',

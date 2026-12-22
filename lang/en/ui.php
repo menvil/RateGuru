@@ -347,6 +347,7 @@ return [
         'success_published' => 'Your post has been published.',
         'error_generic' => 'Something went wrong while creating your post.',
         'error_invalid_image' => 'This image could not be processed. Please try a different file.',
+        'error_erased' => 'This file was removed from the site by its administrators and can’t be posted again.',
         'media_drop_hint_video' => 'Video or GIF: up to :seconds seconds and :megabytes MB',
         'selected_video_label' => 'Selected video',
         'success_video_processing' => 'Your video is being processed. We will let you know when your post is ready.',

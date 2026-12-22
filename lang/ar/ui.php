@@ -357,6 +357,7 @@ return [
         'success_published' => 'تم نشر منشورك.',
         'error_generic' => 'حدث خطأ أثناء إنشاء منشورك.',
         'error_invalid_image' => 'تعذّرت معالجة هذه الصورة. يُرجى تجربة ملف آخر.',
+        'error_erased' => 'أزال مشرفو الموقع هذا الملف، ولا يمكن نشره مرة أخرى.',
         'media_drop_hint_video' => 'فيديو أو GIF: حتى :seconds ثانية و:megabytes ميغابايت',
         'selected_video_label' => 'الفيديو المحدد',
         'success_video_processing' => 'تجري معالجة الفيديو. سنخبرك عندما يصبح منشورك جاهزًا.',

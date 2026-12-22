@@ -347,6 +347,7 @@ return [
         'success_published' => 'Postinganmu telah dipublikasikan.',
         'error_generic' => 'Terjadi kesalahan saat membuat postinganmu.',
         'error_invalid_image' => 'Gambar ini tidak dapat diproses. Silakan coba file lain.',
+        'error_erased' => 'File ini telah dihapus dari situs oleh administrator dan tidak bisa diposting lagi.',
         'media_drop_hint_video' => 'Video atau GIF: hingga :seconds detik dan :megabytes MB',
         'selected_video_label' => 'Video yang dipilih',
         'success_video_processing' => 'Videomu sedang diproses. Kami akan memberi tahu saat postinganmu siap.',

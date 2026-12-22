@@ -347,6 +347,7 @@ return [
         'success_published' => 'Dein Beitrag wurde veröffentlicht.',
         'error_generic' => 'Beim Erstellen deines Beitrags ist ein Fehler aufgetreten.',
         'error_invalid_image' => 'Dieses Bild konnte nicht verarbeitet werden. Bitte versuche es mit einer anderen Datei.',
+        'error_erased' => 'Diese Datei wurde von den Administratoren entfernt und kann nicht erneut veröffentlicht werden.',
         'media_drop_hint_video' => 'Video oder GIF: bis zu :seconds Sekunden und :megabytes MB',
         'selected_video_label' => 'Ausgewähltes Video',
         'success_video_processing' => 'Dein Video wird verarbeitet. Wir sagen dir Bescheid, sobald dein Beitrag bereit ist.',
