@@ -9,7 +9,6 @@ use App\Models\Post;
 use App\Models\User;
 use App\Queries\Comments\CommentListQuery;
 use Illuminate\Database\Events\QueryExecuted;
-use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
@@ -19,23 +18,6 @@ use Livewire\Livewire;
  * rest behind its own "Show more replies", which loads that thread alone. The viewer's own reply just posted, and
  * a reply a link points at, are shown wherever they fall.
  */
-
-/**
- * A top-level comment with as many replies, a minute apart, oldest first.
- *
- * @return array{0: Comment, 1: Collection<int, Comment>}
- */
-function threadWithReplies(Post $post, int $replies, string $label = 'Reply'): array
-{
-    $root = Comment::factory()->for($post)->create(['created_at' => now()->subDay()]);
-    $list = collect(range(1, $replies))->map(fn (int $n): Comment => Comment::factory()->for($post)->create([
-        'parent_id' => $root->id,
-        'body' => "{$label} number {$n}.",
-        'created_at' => now()->subHours(20)->addMinutes($n),
-    ]));
-
-    return [$root, $list];
-}
 
 it('shows the first few replies of each thread, oldest first, and offers the rest of a longer one', function () {
     $post = Post::factory()->published()->create();
@@ -73,19 +55,61 @@ it('shows the rest of one thread on its button, in order, leaving the other thre
         ->and(substr_count($html, 'data-testid="show-more-replies"'))->toBe(1);
 });
 
-it('grows the list of whole threads only by a top-level comment of its own post', function () {
+it('grows the list of whole threads only by a thread the section lists', function () {
     $post = Post::factory()->published()->create();
+    [$unlisted] = threadWithReplies($post, 5);
+    $unlisted->update(['created_at' => now()->subWeek()]);
+    foreach (range(1, 5) as $thread) {
+        threadWithReplies($post, 1);
+    }
     [$root, $replies] = threadWithReplies($post, 5);
     [$elsewhere] = threadWithReplies(Post::factory()->published()->create(), 5);
 
     Livewire::test(CommentsSection::class, ['postId' => $post->id])
+        ->call('setCommentSort', 'newest')
         ->call('showAllReplies', $replies->first()->id)
         ->call('showAllReplies', $elsewhere->id)
         ->call('showAllReplies', 999999)
+        // A thread of the post past the ones listed, until "View more" lists it.
+        ->call('showAllReplies', $unlisted->id)
         ->assertSet('wholeThreads', [])
         ->call('showAllReplies', $root->id)
         ->call('showAllReplies', $root->id)
+        ->assertSet('wholeThreads', [$root->id])
+        ->call('loadMore')
+        ->call('showAllReplies', $unlisted->id)
+        ->assertSet('wholeThreads', [$root->id, $unlisted->id]);
+});
+
+it('shows a thread whole under the tombstone of a comment its writer deleted', function () {
+    $post = Post::factory()->published()->create();
+    [$root, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    $root->delete();
+
+    $section = Livewire::test(CommentsSection::class, ['postId' => $post->id])
+        ->assertSee('[comment deleted]')
+        ->assertSee('Show 2 more replies')
+        ->assertDontSee($replies->last()->body)
+        ->call('showAllReplies', $root->id)
         ->assertSet('wholeThreads', [$root->id]);
+
+    $html = $section->html();
+
+    expect($html)->toContain('data-testid="comment-tombstone"', ...$replies->pluck('body')->all())
+        ->and($html)->not->toContain('data-testid="show-more-replies"');
+});
+
+it('keeps the threads shown whole to a bounded list, the one opened longest ago going first', function () {
+    $post = Post::factory()->published()->create();
+    [$root] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 1);
+    $earlier = range(1_000_001, 1_000_000 + CommentsSection::MOST_WHOLE_THREADS);
+
+    $section = Livewire::test(CommentsSection::class, ['postId' => $post->id])->instance();
+    $section->wholeThreads = $earlier;
+    $section->showAllReplies($root->id);
+
+    expect($section->wholeThreads)->toHaveCount(CommentsSection::MOST_WHOLE_THREADS)
+        ->and($section->wholeThreads)->toBe([...array_slice($earlier, 1), $root->id]);
 });
 
 it('does not let a client choose the replies it is shown', function (string $property) {
@@ -152,6 +176,44 @@ it('keeps a reply a link points at, of its own post only', function () {
     expect($section->html())->toContain('$wire.revealComment(');
 });
 
+it('keeps a reply a link points at only under a thread the section lists, and only while it is not shown', function () {
+    $post = Post::factory()->published()->create();
+    [, $unlistedReplies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    $unlistedReplies->first()->parent->update(['created_at' => now()->subWeek()]);
+    foreach (range(1, 4) as $thread) {
+        threadWithReplies($post, 1);
+    }
+    [$root, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    $pastFirst = $replies[CommentListQuery::FIRST_REPLIES];
+
+    $section = Livewire::test(CommentsSection::class, ['postId' => $post->id])
+        ->call('setCommentSort', 'newest')
+        // Its thread is not listed, so there is nothing to show it under.
+        ->call('revealComment', $unlistedReplies->last()->id)
+        // Among the first few, it is shown already.
+        ->call('revealComment', $replies->first()->id)
+        ->assertSet('keptReplies', [])
+        ->call('showAllReplies', $root->id)
+        // Its thread is shown whole.
+        ->call('revealComment', $pastFirst->id)
+        ->assertSet('keptReplies', []);
+
+    expect($section->html())->toContain('id="comment-'.$pastFirst->id.'"');
+});
+
+it('keeps the replies it keeps to a bounded list, the one kept longest ago going first', function () {
+    $post = Post::factory()->published()->create();
+    [, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 1);
+    $earlier = range(1_000_001, 1_000_000 + CommentsSection::MOST_KEPT_REPLIES);
+
+    $section = Livewire::test(CommentsSection::class, ['postId' => $post->id])->instance();
+    $section->keptReplies = $earlier;
+    $section->revealComment($replies->last()->id);
+
+    expect($section->keptReplies)->toHaveCount(CommentsSection::MOST_KEPT_REPLIES)
+        ->and($section->keptReplies)->toBe([...array_slice($earlier, 1), $replies->last()->id]);
+});
+
 it('reads the viewer\'s votes on the replies a thread has loaded, and on the rest once they are shown', function () {
     $viewer = User::factory()->create();
     $post = Post::factory()->published()->create();
@@ -166,16 +228,18 @@ it('reads the viewer\'s votes on the replies a thread has loaded, and on the res
     // A voting button is drawn once, by the response that first shows its
     // comment; later ones keep it as it is.
     $active = '/aria-pressed="true"\s+data-state="active"/';
+    $articleOf = fn (string $html, Comment $reply): string => preg_match('/<article\s+id="comment-'.$reply->id.'".*?<\/article>/s', $html, $article) === 1 ? $article[0] : '';
     $section = Livewire::actingAs($viewer)->test(CommentsSection::class, ['postId' => $post->id]);
     $opened = $section->html();
 
     expect(preg_match_all($active, $opened))->toBe(1)
-        ->and($opened)->not->toContain($later->body);
+        ->and(preg_match($active, $articleOf($opened, $loaded)))->toBe(1)
+        ->and($articleOf($opened, $later))->toBe('');
 
     $shown = $section->call('showAllReplies', $root->id)->html();
 
     expect(preg_match_all($active, $shown))->toBe(1)
-        ->and($shown)->toContain($later->body);
+        ->and(preg_match($active, $articleOf($shown, $later)))->toBe(1);
 });
 
 it('reads a thread\'s replies and their counts in as many queries however many threads it has', function () {

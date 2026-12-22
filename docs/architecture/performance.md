@@ -328,13 +328,24 @@ moment it was opened.
   is drawn again, but every comment keeps its key: the page only gains that
   thread's replies, and every other thread, an open menu and a reply being
   written stay as they were. The viewer's votes are read with the replies the
-  thread has loaded, those just shown included.
+  thread has loaded, those just shown included. The button leaves the page
+  with its thread whole, so the focus goes to the first reply it brought
+  (each comment's `article` takes the focus from script, `tabindex="-1"`).
 - **Replies that must be seen** are shown wherever they fall in their thread
   (`keptReplies`), after its button: the viewer's own just posted, and the one
   a link to the page points at (`#comment-{id}`, the admin panel's links).
   The fragment never reaches the server, so the section's script asks for
   that reply (`revealComment()`) when the page was drawn without it, and
   scrolls to it.
+- **Both lists are bounded**, as every id in them is bound into the replies'
+  query. A thread is shown whole only while it is among the threads the
+  section lists, a reply kept only while its thread is listed and the reply
+  is not shown already; past `MOST_WHOLE_THREADS` (as many as the section
+  lists, `MOST_ROOTS`) and `MOST_KEPT_REPLIES` (50) the entry added longest
+  ago goes. So a link to a reply under a thread the section has not listed
+  yet — past "View more", or a thread the sort puts further down — shows
+  nothing and scrolls nowhere: the reply comes once its thread is listed and
+  "Show more replies" is pressed, or the link followed again.
 - **A comment's menu** — report, hide, delete — is drawn into the page only
   while it is open (`x-if`); the reply form already was only for the comment
   being answered.
@@ -358,3 +369,13 @@ a post opens with (desktop, the median of five openings for the times):
 
 Showing the long thread whole then costs what opening the post used to (about
 4,500 elements and 1.3 MB for a guest), once, for whoever asks for it.
+
+What the replies' query still costs: the window numbers every visible reply
+of the listed threads, those it then leaves out included, so a page with a
+thread of thousands of replies still reads all of them from the database to
+send three. The index `comments_parent_status_created_index` (parent, status,
+time, id) hands them over in the window's order, hidden replies skipped
+there and no sort left to do, but the rows read still grow with the threads'
+length, not with what is shown. Bounding them would take a lateral join (`LATERAL`
+on PostgreSQL, absent from MariaDB before 11 and from SQLite) or a query per
+thread; neither has been needed at the threads' lengths seen so far.

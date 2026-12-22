@@ -21,7 +21,7 @@ use App\Support\Games\Play\GameVisitorResolver;
 use App\Support\Settings\ProjectSettingsManager;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\View\View;
-use Illuminate\Support\Collection;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -63,6 +63,18 @@ final class CommentsSection extends Component
      */
     #[Locked]
     public array $keptReplies = [];
+
+    /**
+     * The most threads one section shows whole: as many as it lists at most.
+     * Past it, the thread opened longest ago goes back to its first replies.
+     */
+    public const MOST_WHOLE_THREADS = CommentListQuery::MOST_ROOTS;
+
+    /**
+     * The most replies one section keeps shown wherever they fall. Past it,
+     * the one kept longest ago goes back behind its thread's button.
+     */
+    public const MOST_KEPT_REPLIES = 50;
 
     public ?int $replyingTo = null;
 
@@ -184,23 +196,13 @@ final class CommentsSection extends Component
      */
     public function showAllReplies(int $commentId): void
     {
-        if (in_array($commentId, $this->wholeThreads, true)) {
+        // Only a thread the page shows: the list grows by what the page
+        // offers, not by any number a client sends.
+        if (in_array($commentId, $this->wholeThreads, true) || ! in_array($commentId, $this->comments->modelKeys(), true)) {
             return;
         }
 
-        // Only a top-level comment of this post: the list grows by what the
-        // page offers, not by any number a client sends.
-        $isThread = Comment::withTrashed()
-            ->whereKey($commentId)
-            ->where('post_id', $this->postId)
-            ->whereNull('parent_id')
-            ->exists();
-
-        if (! $isThread) {
-            return;
-        }
-
-        $this->wholeThreads[] = $commentId;
+        $this->wholeThreads = self::latest([...$this->wholeThreads, $commentId], self::MOST_WHOLE_THREADS);
 
         unset($this->comments);
     }
@@ -211,6 +213,10 @@ final class CommentsSection extends Component
      * kept on the page, where the browser can scroll to it. The address's
      * fragment never reaches the server, so the section's script asks for it
      * once the page is drawn without that reply.
+     *
+     * Only a reply of a thread the page shows, and one it does not show
+     * already: a reply under a thread past the loaded ones is not kept, as
+     * its thread is not drawn for it to be shown under.
      */
     public function revealComment(int $commentId): void
     {
@@ -218,20 +224,39 @@ final class CommentsSection extends Component
             return;
         }
 
-        $isReply = Comment::query()
+        $parentId = Comment::query()
             ->whereKey($commentId)
             ->where('post_id', $this->postId)
             ->whereNotNull('parent_id')
             ->where('status', CommentStatus::Visible)
-            ->exists();
+            ->value('parent_id');
 
-        if (! $isReply) {
+        $thread = $parentId === null ? null : $this->comments->find((int) $parentId);
+
+        if ($thread === null || in_array($commentId, $thread->replies->modelKeys(), true)) {
             return;
         }
 
-        $this->keptReplies[] = $commentId;
+        $this->keepReply($commentId);
 
         unset($this->comments);
+    }
+
+    private function keepReply(int $replyId): void
+    {
+        $this->keptReplies = self::latest([...$this->keptReplies, $replyId], self::MOST_KEPT_REPLIES);
+    }
+
+    /**
+     * The last $most of a list of ids, so a list a viewer grows on one page
+     * stays bounded, and so does every query that binds it.
+     *
+     * @param  list<int>  $ids
+     * @return list<int>
+     */
+    private static function latest(array $ids, int $most): array
+    {
+        return array_slice($ids, -$most);
     }
 
     public function setCommentSort(string $sort): void
@@ -293,8 +318,11 @@ final class CommentsSection extends Component
         $this->cancelReply();
 
         // Shown under its comment however long the thread is, rather than
-        // past its "Show more replies", where its author could not see it.
-        $this->keptReplies[] = $comment->id;
+        // past its "Show more replies", where its author could not see it. A
+        // thread shown whole shows it anyway.
+        if (! in_array((int) $comment->parent_id, $this->wholeThreads, true)) {
+            $this->keepReply($comment->id);
+        }
 
         unset($this->comments);
         unset($this->totalComments);
