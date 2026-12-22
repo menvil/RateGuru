@@ -12,4 +12,5 @@ return [
     'login_required' => 'Kirjaudu sisään tallentaaksesi julkaisuja.',
     'feature_disabled' => 'Julkaisujen tallentaminen on poistettu käytöstä.',
     'post_unavailable' => 'Tämä julkaisu ei ole saatavilla.',
+    'no_connection' => 'Ei yhteyttä. Yritä uudelleen.',
 ];

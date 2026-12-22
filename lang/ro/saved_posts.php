@@ -12,4 +12,5 @@ return [
     'login_required' => 'Autentifică-te pentru a salva postări.',
     'feature_disabled' => 'Funcția de salvare a postărilor este dezactivată.',
     'post_unavailable' => 'Această postare nu este disponibilă.',
+    'no_connection' => 'Nu există conexiune. Încearcă din nou.',
 ];

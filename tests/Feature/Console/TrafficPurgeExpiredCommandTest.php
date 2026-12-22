@@ -93,7 +93,7 @@ it('deletes the cells of people and the sums of game days with their days’ vis
 
 it('moves a browser’s first day on to the earliest of its visits left, so the rows count who came back as the visits do', function () {
     // Each first came on a day whose visits go.
-    foreach (['ann', 'bob', 'cid', 'dan', 'eve'] as $browser) {
+    foreach (['ann', 'bob', 'cid', 'dan', 'eve', 'fay', 'gus'] as $browser) {
         analyticsVisit($browser, ['network_day' => '2025-10-01']);
     }
 
@@ -105,6 +105,11 @@ it('moves a browser’s first day on to the earliest of its visits left, so the 
     analyticsVisit('bob', ['network_day' => '2026-11-16']);
     analyticsVisit('cid', ['network_day' => '2026-11-16']);
     analyticsVisit('eve', ['network_day' => '2025-10-12', 'arrived_at' => '2025-10-13 05:00:00']);
+    // Fay and Gus came again on a day their page never ran: no day to move on to, so Fay's first is her later one and
+    // Gus has none.
+    analyticsVisit('fay', ['network_day' => '2026-11-14', 'opened_at' => null]);
+    analyticsVisit('fay', ['network_day' => '2026-11-16']);
+    analyticsVisit('gus', ['network_day' => '2026-11-14', 'opened_at' => null]);
     fillAnalyticsRollup();
 
     $this->artisan('traffic:purge-expired', ['--chunk' => 1])->assertSuccessful();
@@ -120,7 +125,7 @@ it('moves a browser’s first day on to the earliest of its visits left, so the 
 
     expect($returning(false))->toBe(2)
         ->and($returning(true))->toBe(2)
-        ->and([$first('ann'), $first('bob'), $first('cid'), $first('dan'), $first('eve')])->toBe(['2026-11-14', '2026-10-01', '2026-11-16', null, '2025-10-12']);
+        ->and([$first('ann'), $first('bob'), $first('cid'), $first('dan'), $first('eve'), $first('fay'), $first('gus')])->toBe(['2026-11-14', '2026-10-01', '2026-11-16', null, '2025-10-12', '2026-11-16', null]);
 });
 
 it('lets go of the post a session landed on after 90 days, the visit staying and its day read again', function () {

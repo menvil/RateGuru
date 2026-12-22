@@ -12,4 +12,5 @@ return [
     'login_required' => 'Prijavi se da čuvaš objave.',
     'feature_disabled' => 'Čuvanje objava je isključeno.',
     'post_unavailable' => 'Ova objava nije dostupna.',
+    'no_connection' => 'Nema veze. Pokušaj ponovo.',
 ];

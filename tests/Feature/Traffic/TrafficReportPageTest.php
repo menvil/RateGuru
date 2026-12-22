@@ -13,6 +13,7 @@ use App\Enums\UserRole;
 use App\Filament\Pages\GrowthAnalyticsPage;
 use App\Filament\Pages\TrafficSources\TrafficSourcesView;
 use App\Filament\Pages\TrafficSourcesPage;
+use App\Livewire\Admin\TrafficLatestClicks;
 use App\Models\Game;
 use App\Models\TrafficApiConnection;
 use App\Models\TrafficBlock;
@@ -1194,6 +1195,65 @@ it('shows on Spend each day’s impressions and how many of them reached RateGur
 
     expect($days['2026-11-16']['reach']->impressions)->toBe(40)
         ->and($days['2026-11-15']['reach'])->toBeNull();
+});
+
+it('reads Latest clicks on its own, newest first with the click as the link carried it, and marks the clicks that came in since the previous read', function () {
+    $network = TrafficSource::factory()->create(['name' => 'ExoClick tests', 'link_key' => 'exo']);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $network->id, 'external_id' => '5521904', 'name' => 'TYT push']);
+    $first = TrafficVisit::factory()->create(['source_id' => $network->id, 'campaign_id' => $campaign->id, 'site_ref' => '47494', 'cost' => '0.0100', 'arrived_at' => '2026-11-17 11:58:00', 'network_day' => '2026-11-17']);
+    TrafficVisitDetail::query()->forceCreate(['visit_id' => $first->id, 'click_id' => 'exo-81442', 'landing_path' => '/', 'created_at' => now()]);
+    TrafficVisit::factory()->unpaid(TrafficChannel::Search)->create(['arrived_at' => '2026-11-17 11:59:00', 'network_day' => '2026-11-17']);
+
+    $block = Livewire::test(TrafficLatestClicks::class)
+        ->assertSeeInOrder(['Latest clicks', '11:58', 'ExoClick tests · TYT push', '?rg_src=exo&amp;cid=exo-81442&amp;campaign=5521904&amp;site=47494&amp;cost=0.01'], false)
+        ->assertSeeHtml('wire:poll.'.TrafficLatestClicks::POLL_SECONDS.'s.visible')
+        // The first read has nothing to compare with: nothing is new to whoever just opened the page.
+        ->assertDontSeeHtml('data-testid="traffic-latest-click-new"');
+
+    TrafficVisit::factory()->count(2)->create(['source_id' => $this->source->id, 'arrived_at' => '2026-11-17 12:00:00', 'network_day' => '2026-11-17']);
+
+    $block->call('$refresh')->assertSeeInOrder(['New', 'PopAds main', 'New', 'PopAds main', 'TYT push']);
+    expect(substr_count($block->html(), 'data-testid="traffic-latest-click-new"'))->toBe(2);
+
+    // Marked until the next read only.
+    $block->call('$refresh')->assertDontSeeHtml('data-testid="traffic-latest-click-new"');
+    expect(substr_count($block->html(), 'data-testid="traffic-latest-click"'))->toBe(3);
+});
+
+it('shows only the newest clicks in Latest clicks, newest first, and says when there is none yet', function () {
+    $block = Livewire::test(TrafficLatestClicks::class)->assertSee('No paid click yet.');
+
+    // One a minute from 11:00, the last at 11:08: the two oldest are left out.
+    TrafficVisit::factory()->count(TrafficLatestClicks::ROWS + 2)->sequence(fn ($sequence): array => ['arrived_at' => '2026-11-17 11:0'.$sequence->index.':00'])
+        ->create(['source_id' => $this->source->id, 'network_day' => '2026-11-17']);
+
+    $html = Livewire::test(TrafficLatestClicks::class)->html();
+    expect(substr_count($html, 'data-testid="traffic-latest-click"'))->toBe(TrafficLatestClicks::ROWS)
+        ->and($html)->not->toContain('>11:00<')->not->toContain('>11:01<');
+    Livewire::test(TrafficLatestClicks::class)->assertSeeInOrder(['11:08', '11:07', '11:06', '11:05', '11:04', '11:03', '11:02']);
+
+    // The first clicks after a read that found none are new too.
+    $block->call('$refresh');
+    expect(substr_count($block->html(), 'data-testid="traffic-latest-click-new"'))->toBe(TrafficLatestClicks::ROWS);
+});
+
+it('keeps the rest of Campaigns still: only Latest clicks reads itself again, and it takes nothing from the page', function () {
+    siteClicks($this->source, '40123', 1, 1);
+
+    $page = Livewire::withQueryParams(['tab' => 'campaigns'])->test(TrafficSourcesPage::class)->call('load')->assertSee('Latest clicks');
+
+    expect(substr_count($page->html(), 'wire:poll'))->toBe(1)
+        ->and($page->html())->toMatch('/<section[^>]*data-testid="traffic-latest-clicks"[^>]*wire:poll\.30s\.visible/');
+});
+
+it('lets only those who manage traffic sources read Latest clicks, on every read', function () {
+    Livewire::actingAs(User::factory()->moderator()->create())->test(TrafficLatestClicks::class)->assertForbidden();
+
+    $administrator = User::factory()->admin()->create();
+    $block = Livewire::actingAs($administrator)->test(TrafficLatestClicks::class)->assertOk();
+    $administrator->forceFill(['role' => UserRole::Moderator]);
+
+    $block->call('$refresh')->assertForbidden();
 });
 
 it('lays out Campaigns: the new campaign to set up, the link with samples, the latest clicks, campaigns by stage, and banners against their price', function () {

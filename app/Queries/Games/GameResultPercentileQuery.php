@@ -87,13 +87,13 @@ final class GameResultPercentileQuery
      */
     private function comparable(GameVersion $version, GameVersionSnapshot $snapshot): array
     {
+        // Publish writes a version's scoring rounds beside its snapshot, so no other version's snapshot is read here.
         return GameVersion::query()
             ->where('game_id', $version->game_id)
             ->where('content_set_id', $version->content_set_id)
-            ->get()
-            ->filter(fn (GameVersion $other): bool => (int) $other->id === (int) $version->id || $other->read()->scoredRoundCount() === $snapshot->scoredRoundCount())
-            ->map(fn (GameVersion $other): int => (int) $other->id)
-            ->values()
+            ->where(fn (Builder $versions) => $versions->whereKey($version->id)->orWhere('scored_round_count', $snapshot->scoredRoundCount()))
+            ->pluck('id')
+            ->map(fn (mixed $id): int => (int) $id)
             ->all();
     }
 

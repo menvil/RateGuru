@@ -12,4 +12,5 @@ return [
     'login_required' => 'יש להתחבר כדי לשמור פוסטים.',
     'feature_disabled' => 'אפשרות שמירת הפוסטים מושבתת.',
     'post_unavailable' => 'הפוסט הזה לא זמין.',
+    'no_connection' => 'אין חיבור. יש לנסות שוב.',
 ];

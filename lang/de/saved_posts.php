@@ -12,4 +12,5 @@ return [
     'login_required' => 'Melde dich an, um Beiträge zu speichern.',
     'feature_disabled' => 'Die Funktion „Gespeicherte Beiträge“ ist deaktiviert.',
     'post_unavailable' => 'Dieser Beitrag ist nicht verfügbar.',
+    'no_connection' => 'Keine Verbindung. Versuch es noch einmal.',
 ];

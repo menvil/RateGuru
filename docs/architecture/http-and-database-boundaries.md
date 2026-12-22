@@ -234,6 +234,9 @@ The reviewed boundaries are:
   visitor_key)` over the credited rows, or the size of the union of the
   roaring bitmaps `AnalyticsCellsQuery` builds of a day's credited visits by
   device and first post (`analytics_first_post_cells`, `rb_build_agg(pid)`).
+- `AnalyticsRollupQuery` for the first days `traffic:purge-expired` moves
+  browsers on to: the earliest network day of each browser's rows whose page
+  ran, a `MIN(network_day)` grouped by browser, one row a browser.
 - `VoteTypeCountsQuery` for a post's or a comment's up and down votes, counted
   in one grouped pass after a vote sets its stored counters.
 

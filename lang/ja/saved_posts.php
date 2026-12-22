@@ -12,4 +12,5 @@ return [
     'login_required' => '投稿を保存するにはログインしてください。',
     'feature_disabled' => '投稿の保存機能は無効になっています。',
     'post_unavailable' => 'この投稿は表示できません。',
+    'no_connection' => '接続できません。もう一度お試しください。',
 ];

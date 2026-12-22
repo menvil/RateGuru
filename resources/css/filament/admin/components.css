@@ -18486,6 +18486,39 @@
         font-size: var(--rg-admin-text-body);
     }
 
+    .rg-admin-traffic__click-time {
+        display: flex;
+        flex-direction: column;
+        line-height: var(--rg-admin-leading-body);
+    }
+
+    /* A click that came in since the previous read of Latest clicks: marked New until the next one, its row lit for a moment. */
+    .rg-admin-traffic__click-new {
+        font-size: var(--rg-admin-text-micro);
+        font-weight: 600;
+        color: var(--rg-admin-status-success-fg);
+    }
+
+    .rg-admin-traffic__click--new {
+        animation: rg-admin-traffic-click-new 4s ease-out;
+    }
+
+    @keyframes rg-admin-traffic-click-new {
+        from {
+            background: var(--rg-admin-status-success-bg);
+        }
+
+        to {
+            background: transparent;
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .rg-admin-traffic__click--new {
+            animation: none;
+        }
+    }
+
     .rg-admin-traffic__click-text {
         display: flex;
         flex-direction: column;

@@ -12,4 +12,5 @@ return [
     'login_required' => 'Hyr për të ruajtur postime.',
     'feature_disabled' => 'Funksioni i ruajtjes së postimeve është çaktivizuar.',
     'post_unavailable' => 'Ky postim nuk është i disponueshëm.',
+    'no_connection' => 'Nuk ka lidhje. Provo përsëri.',
 ];

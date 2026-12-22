@@ -12,4 +12,5 @@ return [
     'login_required' => 'Log in to save posts.',
     'feature_disabled' => 'Saved posts feature is disabled.',
     'post_unavailable' => 'This post is unavailable.',
+    'no_connection' => 'No connection. Try again.',
 ];

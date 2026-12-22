@@ -12,4 +12,5 @@ return [
     'login_required' => 'Inicia sesión para guardar publicaciones.',
     'feature_disabled' => 'La función de publicaciones guardadas está desactivada.',
     'post_unavailable' => 'Esta publicación no está disponible.',
+    'no_connection' => 'Sin conexión. Inténtalo de nuevo.',
 ];

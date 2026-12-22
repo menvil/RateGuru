@@ -12,4 +12,5 @@ return [
     'login_required' => 'Za shranjevanje objav se prijavi.',
     'feature_disabled' => 'Funkcija shranjenih objav je izklopljena.',
     'post_unavailable' => 'Ta objava ni na voljo.',
+    'no_connection' => 'Ni povezave. Poskusi znova.',
 ];

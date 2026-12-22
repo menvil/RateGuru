@@ -146,6 +146,13 @@ parameters:
                 behaviorTests: [tests/Feature/Queries/RatingVoteCountsQueryTest.php]
                 status: approved
             -
+                class: App\Queries\Analytics\AnalyticsRollupQuery
+                methods: [selectRaw]
+                reason: 'The earliest network day each browser still has a row on whose page ran, a MIN grouped by browser, for traffic:purge-expired to move a browser''s first day on to once the visits before it are gone: one row a browser rather than one for each day it came on. No value goes into the SQL; the cutoff is a bound where.'
+                bindings: literal_only
+                behaviorTests: [tests/Feature/Console/TrafficPurgeExpiredCommandTest.php]
+                status: approved
+            -
                 class: App\Queries\Votes\VoteTypeCountsQuery
                 methods: [selectRaw]
                 reason: 'A post''s or a comment''s up and down votes in one grouped COUNT, without hydrating vote rows.'

@@ -12,4 +12,5 @@ return [
     'login_required' => 'Accedi per salvare i post.',
     'feature_disabled' => 'La funzione dei post salvati è disattivata.',
     'post_unavailable' => 'Questo post non è disponibile.',
+    'no_connection' => 'Nessuna connessione. Riprova.',
 ];

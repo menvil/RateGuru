@@ -12,4 +12,5 @@ return [
     'login_required' => 'Log in om berichten op te slaan.',
     'feature_disabled' => 'De functie voor opgeslagen berichten is uitgeschakeld.',
     'post_unavailable' => 'Dit bericht is niet beschikbaar.',
+    'no_connection' => 'Geen verbinding. Probeer het opnieuw.',
 ];

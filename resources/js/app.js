@@ -16,6 +16,7 @@ import '../../vendor/livewire/livewire/dist/livewire.js';
 import './livewire-parsed-answers.js';
 import './share.js';
 import './card-voting.js';
+import './save-post-connection.js';
 import './endless-feed.js';
 import './auth-modal.js';
 import './email-first.js';

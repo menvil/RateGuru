@@ -12,4 +12,5 @@ return [
     'login_required' => 'Postituste salvestamiseks logi sisse.',
     'feature_disabled' => 'Postituste salvestamise funktsioon on välja lülitatud.',
     'post_unavailable' => 'See postitus pole saadaval.',
+    'no_connection' => 'Ühendus puudub. Proovi uuesti.',
 ];
