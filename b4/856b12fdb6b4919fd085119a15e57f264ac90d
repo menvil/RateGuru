@@ -1,0 +1,25 @@
+resources/js/livewire-parsed-answers.js
+  s_4b9dc6ab6b25d3::t_99e49a81de8ea7 4-9,11-15,23-24,26-29
+  s_4b9dc6ab6b25d3::t_0505d2949e8d9f 1-3,10,16-22,25,30
+resources/js/app.js
+  s_4b9dc6ab6b25d3::t_06ef23619493c7 16
+tests/Browser/PostDrawerBrowserTest.php
+  s_4b9dc6ab6b25d3::t_fb779e57409834 491-496
+  s_4b9dc6ab6b25d3::t_f596c8842e7df2 480-490,497-505
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b4856b12fdb6b4919fd085119a15e57f264ac90d",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    }
+  }
+}
