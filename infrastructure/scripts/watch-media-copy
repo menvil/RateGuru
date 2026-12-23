@@ -1,0 +1,352 @@
+#!/usr/bin/env bash
+#
+# watch-media-copy — whether somebody is emptying a site's copy of its media at
+# Backblaze B2, asked from outside the site's own server.
+#
+#   watch-media-copy --open BUCKET --closed BUCKET [--hours HOURS]
+#
+# The site's key can hide a file there and cannot destroy one: B2 does that
+# itself, days after the file was hidden (docs/architecture/media.md,
+# "Copies"). Those days are worth something only when somebody notices. So this
+# lists every version of every file in both buckets and fails when, within the
+# last 24 hours (--hours),
+#
+#   - more files of a bucket were hidden than a day of a living site hides:
+#     over three hundred, which is some thirty pictures with their sizes and
+#     formats, and over 2% of it; or over half of a small one;
+#   - a file was written over with another one: a media file's name is never
+#     used twice, so nothing the site does looks like that. The same file under
+#     its name again, as a hidden picture put back is, is no other file. One as
+#     long as it was, of which B2 knows no checksum, as of a large video, may be
+#     either: it counts with the hidden ones.
+#
+# It then says when that began, as the moment restore-media-copy is given. It
+# fails as well when it cannot tell: the key is refused, a bucket is not there,
+# the open one is empty, or its lifecycle rule destroys what is hidden sooner
+# than in a week, or never, or hides files by itself.
+#
+# The key comes from the environment, never from an argument:
+# MEDIA_WATCH_KEY_ID and MEDIA_WATCH_KEY. It needs listBuckets and listFiles on
+# the two buckets and nothing else, so it can neither read a picture nor change
+# anything.
+#
+# Read-only. It runs from a checkout (.github/workflows/watch-media-copy.yml),
+# never on the server it watches: whoever has taken that would switch it off.
+#
+# Test overrides: the RATEGURU_MEDIAWATCH_* variables below are honoured only
+# alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
+
+set -Eeuo pipefail
+umask 077
+
+gated_default() {
+    local var_name="$1" default_value="$2"
+
+    if [[ "${RATEGURU_ALLOW_TEST_OVERRIDES:-false}" == true ]] && [[ -n "${!var_name:-}" ]]; then
+        printf '%s\n' "${!var_name}"
+    else
+        printf '%s\n' "${default_value}"
+    fi
+}
+
+CURL_BIN="$(gated_default RATEGURU_MEDIAWATCH_CURL_BIN curl)"
+# v4: the first version that takes a key made for more than one bucket.
+AUTHORIZE_URL="$(gated_default RATEGURU_MEDIAWATCH_AUTHORIZE_URL https://api.backblazeb2.com/b2api/v4/b2_authorize_account)"
+
+# As many as B2 counts as one request.
+PAGE_SIZE=1000
+
+# What a day may hide of a bucket: this many files, or this part of it if that is more.
+HIDDEN_FILES=300
+HIDDEN_PERCENT=2
+# Of a bucket too small for that: half of it, if it has this many files at all.
+SMALL_BUCKET_FILES=10
+
+# How long what is hidden has to be kept.
+KEPT_DAYS=7
+
+# Two events this far apart, in seconds, are not of one burst.
+BURST_GAP_SECONDS=900
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  watch-media-copy --open BUCKET --closed BUCKET [--hours HOURS]
+
+Fails when unusually many files of a site's copy of its media at Backblaze B2
+were hidden, or any was written over, in the last 24 hours. Read-only.
+
+  --open    the bucket with the copy of what everybody may see
+  --closed  the bucket with the copy of what is hidden
+  --hours   how far back to look, 1 to 720; 24 without it
+
+The key is read from MEDIA_WATCH_KEY_ID and MEDIA_WATCH_KEY.
+USAGE
+}
+
+OPEN_BUCKET=""
+CLOSED_BUCKET=""
+HOURS=24
+
+parse_args() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --open|--closed|--hours)
+                [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || { usage >&2; fail "$1 needs a value"; }
+                case "$1" in
+                    --open) OPEN_BUCKET="$2" ;;
+                    --closed) CLOSED_BUCKET="$2" ;;
+                    --hours) HOURS="$2" ;;
+                esac
+                shift 2
+                ;;
+            -h|--help) usage; exit 0 ;;
+            *) usage >&2; fail "unknown argument: $1" ;;
+        esac
+    done
+
+    [[ -n "${OPEN_BUCKET}" && -n "${CLOSED_BUCKET}" ]] || { usage >&2; fail "--open and --closed are required"; }
+    [[ "${OPEN_BUCKET}" != "${CLOSED_BUCKET}" ]] || fail "--open and --closed are the same bucket"
+    if [[ ! "${HOURS}" =~ ^[1-9][0-9]{0,2}$ ]] || (( HOURS > 720 )); then
+        fail "--hours is a whole number from 1 to 720"
+    fi
+    [[ -n "${MEDIA_WATCH_KEY_ID:-}" && -n "${MEDIA_WATCH_KEY:-}" ]] || fail "MEDIA_WATCH_KEY_ID and MEDIA_WATCH_KEY are not set"
+
+    local tool
+    for tool in "${CURL_BIN}" jq awk sort date mktemp; do
+        command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool}"
+    done
+}
+
+# --- Backblaze B2 -------------------------------------------------------------------
+
+ANSWER=""
+TOKEN=""
+API_URL=""
+ACCOUNT_ID=""
+BUCKET_ID=""
+
+# secret_line NAME VALUE — a line of curl's own configuration, which it is given
+# on its standard input: an argument would show in the list of processes.
+secret_line() {
+    local value="${2//\\/\\\\}"
+    printf '%s = "%s"\n' "$1" "${value//\"/\\\"}"
+}
+
+# ask WHAT SECRET_LINE URL [CURL_ARGUMENT]... — the answer into ${ANSWER}.
+ask() {
+    local what="$1" secret="$2" url="$3" status
+    shift 3
+
+    status="$("${CURL_BIN}" --config - --silent --show-error --get --max-time 120 \
+        --retry 4 --retry-connrefused --output "${ANSWER}" --write-out '%{http_code}' \
+        "$@" "${url}" <<<"${secret}")" \
+        || fail "Backblaze did not answer when asked ${what}"
+
+    if [[ "${status}" != 200 ]]; then
+        # Its own words, of which the key is no part.
+        fail "Backblaze refused ${what}: HTTP ${status}, $(jq -r '"\(.code // "no code"): \(.message // "no message")"' "${ANSWER}" 2>/dev/null || printf 'an answer that is not JSON')"
+    fi
+
+    jq -e 'type == "object"' "${ANSWER}" >/dev/null 2>&1 || fail "Backblaze answered ${what} with something that is not JSON"
+}
+
+authorize() {
+    ask "the key" "$(secret_line user "${MEDIA_WATCH_KEY_ID}:${MEDIA_WATCH_KEY}")" "${AUTHORIZE_URL}"
+
+    TOKEN="$(jq -r '.authorizationToken // empty' "${ANSWER}")"
+    API_URL="$(jq -r '.apiInfo.storageApi.apiUrl // empty' "${ANSWER}")"
+    ACCOUNT_ID="$(jq -r '.accountId // empty' "${ANSWER}")"
+    [[ -n "${TOKEN}" && -n "${API_URL}" && -n "${ACCOUNT_ID}" ]] || fail "Backblaze took the key and gave no way to use it"
+
+    local capability
+    for capability in listBuckets listFiles; do
+        jq -e --arg wanted "${capability}" '.apiInfo.storageApi.allowed.capabilities | index($wanted)' "${ANSWER}" >/dev/null \
+            || fail "the key may not ${capability}: it needs listBuckets and listFiles"
+    done
+}
+
+# find_bucket PLACE NAME — its ID into ${BUCKET_ID}; the answer stays in
+# ${ANSWER} for its rules.
+find_bucket() {
+    ask "for the ${1} bucket" "$(secret_line header "Authorization: ${TOKEN}")" "${API_URL}/b2api/v4/b2_list_buckets" \
+        --data-urlencode "accountId=${ACCOUNT_ID}" --data-urlencode "bucketName=${2}"
+
+    BUCKET_ID="$(jq -r --arg name "$2" '[.buckets[]? | select(.bucketName == $name)][0].bucketId // empty' "${ANSWER}")"
+    [[ -n "${BUCKET_ID}" ]] || fail "the ${1} bucket is not there, or the key was not made for it"
+}
+
+# rule_problem — what is wrong with the bucket's lifecycle rules: what is hidden
+# goes too soon or never, or they hide by themselves. Nothing when all is well.
+rule_problem() {
+    jq -r --argjson kept "${KEPT_DAYS}" '
+        [.buckets[0].lifecycleRules[]?
+            | if .daysFromUploadingToHiding != null then "hides every file \(.daysFromUploadingToHiding) days after it was stored"
+              elif .daysFromHidingToDeleting != null and .daysFromHidingToDeleting < $kept then "destroys what is hidden after \(.daysFromHidingToDeleting) days, not \($kept)"
+              else empty end][0]
+        // if any(.buckets[0].lifecycleRules[]?; .daysFromHidingToDeleting != null and ((.fileNamePrefix // "") as $of | "media/" | startswith($of))) then empty
+           else "keeps what is hidden for good, and what a member deleted has to go in the end" end' "${ANSWER}"
+}
+
+# read_versions PLACE BUCKET_ID FILE — every version of every file, one a line:
+# name, upload or hide, when (ms), length, MD5, SHA-1. By name, and of one name
+# the newest first: that is how B2 lists them.
+read_versions() {
+    local place="$1" bucket_id="$2" file="$3" name="" id=""
+    local -a from=()
+    : >"${file}"
+
+    while true; do
+        ask "for the files of the ${place} bucket" "$(secret_line header "Authorization: ${TOKEN}")" "${API_URL}/b2api/v4/b2_list_file_versions" \
+            --data-urlencode "bucketId=${bucket_id}" --data-urlencode "maxFileCount=${PAGE_SIZE}" ${from[@]+"${from[@]}"}
+
+        jq -r '
+            .files[] | select(.action == "upload" or .action == "hide")
+            | [.fileName, .action, .uploadTimestamp, (.contentLength // 0), (.contentMd5 // "-"),
+               ((.contentSha1 // "-") | ltrimstr("unverified:") | if . == "none" or . == "" then "-" else . end)] | @tsv' \
+            "${ANSWER}" >>"${file}" || fail "Backblaze listed the files of the ${place} bucket in a way that cannot be read"
+
+        name="$(jq -r '.nextFileName // empty' "${ANSWER}")"
+        id="$(jq -r '.nextFileId // empty' "${ANSWER}")"
+        [[ -n "${name}" ]] || break
+        from=(--data-urlencode "startFileName=${name}")
+        [[ -z "${id}" ]] || from+=(--data-urlencode "startFileId=${id}")
+    done
+}
+
+# --- What happened to them -----------------------------------------------------------
+
+# judge FILE SINCE_MS — "files N" and then an event a line for each file:
+# "hidden MS", hidden since and still so; "written MS", written over since;
+# "unsure MS", stored again since, with nothing to tell whether as another.
+judge() {
+    awk -F '\t' -v since="$2" '
+        function known(value) { return value != "" && value != "-" }
+        function another(a, b) {
+            return size[a] != size[b] || (known(md5[a]) && known(md5[b]) && md5[a] != md5[b]) || (known(sha[a]) && known(sha[b]) && sha[a] != sha[b])
+        }
+        function same(a, b) { return (known(md5[a]) && known(md5[b])) || (known(sha[a]) && known(sha[b])) }
+        function close_name(   newest, older, written, unsure) {
+            if (count == 0) return
+            if (action[1] == "upload") files++
+            else {
+                # Hidden with nothing under it: there was no file to lose. Hidden
+                # again when it was already, it is gone since the first time.
+                for (older = 2; older <= count && action[older] != "upload"; older++);
+                if (older <= count && at[older - 1] + 0 >= since + 0) { files++; printf "hidden %s\n", at[older - 1] }
+            }
+            for (newest = 1; newest <= count; newest++) {
+                if (action[newest] != "upload" || at[newest] + 0 < since + 0) continue
+                for (older = newest + 1; older <= count; older++) {
+                    if (action[older] != "upload") continue
+                    if (another(newest, older)) { written = at[newest]; break }
+                    if (!same(newest, older)) unsure = at[newest]
+                }
+            }
+            if (written != "") printf "written %s\n", written
+            # Hidden since as well: counted with those already.
+            else if (unsure != "" && action[1] == "upload") printf "unsure %s\n", unsure
+        }
+        $1 != name || NR == 1 { close_name(); count = 0; name = $1 }
+        { count++; action[count] = $2; at[count] = $3; size[count] = $4; md5[count] = $5; sha[count] = $6 }
+        END { close_name(); printf "files %d\n", files }
+    ' "$1"
+}
+
+# too_many HIDDEN FILES
+too_many() {
+    local hidden="$1" files="$2" allowed=$(( $2 * HIDDEN_PERCENT / 100 ))
+    (( allowed > HIDDEN_FILES )) || allowed="${HIDDEN_FILES}"
+
+    (( hidden > allowed )) || (( files >= SMALL_BUCKET_FILES && hidden * 2 > files ))
+}
+
+# utc MS [FORMAT]
+utc() {
+    date -u -d "@$(( $1 / 1000 ))" "+${2:-%Y-%m-%dT%H:%M:%SZ}"
+}
+
+# begin_of_burst — of events in the order they happened, "KIND MS" a line, the
+# first of the densest run of them, or the first file written over if that was
+# earlier.
+begin_of_burst() {
+    awk -v gap="$(( BURST_GAP_SECONDS * 1000 ))" '
+        function end_run() { if (run > most) { most = run; start = first } }
+        { at = $2 + 0 }
+        $1 == "written" && written == "" { written = at }
+        NR == 1 || at - last > gap { end_run(); run = 0; first = at }
+        { run++; last = at }
+        END { end_run(); if (written != "" && written < start) start = written; printf "%.0f\n", start }
+    '
+}
+
+print_hours() {
+    local file="$1" hour hidden written
+
+    printf '\n  %-16s %8s %13s\n' 'hour (UTC)' hidden 'written over'
+    awk '{ hour = int($2 / 3600000); seen[hour] = 1; n[hour, $1]++ }
+         END { for (hour in seen) printf "%d %d %d\n", hour, n[hour, "hidden"], n[hour, "written"] }' "${file}" | sort -n \
+        | while read -r hour hidden written; do
+            printf '  %-16s %8d %13d\n' "$(utc "$(( hour * 3600000 ))" '%Y-%m-%d %H:00')" "${hidden}" "${written}"
+        done
+}
+
+main() {
+    parse_args "$@"
+
+    local scratch since place bucket files hidden written unsure problem problems=()
+    scratch="$(mktemp -d)"
+    # shellcheck disable=SC2064
+    trap "rm -rf -- '${scratch}'" EXIT
+    ANSWER="${scratch}/answer"
+    since=$(( ($(date -u +%s) - HOURS * 3600) * 1000 ))
+
+    authorize
+
+    for place in open closed; do
+        [[ "${place}" == open ]] && bucket="${OPEN_BUCKET}" || bucket="${CLOSED_BUCKET}"
+
+        find_bucket "${place}" "${bucket}"
+        problem="$(rule_problem)"
+        [[ -z "${problem}" ]] || problems+=("the ${place} bucket ${problem}: see its lifecycle settings at Backblaze")
+
+        read_versions "${place}" "${BUCKET_ID}" "${scratch}/versions"
+        judge "${scratch}/versions" "${since}" >"${scratch}/${place}"
+        files="$(awk '$1 == "files" { print $2 }' "${scratch}/${place}")"
+        hidden="$(grep -c '^hidden ' "${scratch}/${place}" || true)"
+        written="$(grep -c '^written ' "${scratch}/${place}" || true)"
+        unsure="$(grep -c '^unsure ' "${scratch}/${place}" || true)"
+        sed -n 's/^unsure /hidden /; /^files /!p' "${scratch}/${place}" >>"${scratch}/events"
+
+        printf '%s: %d files, %d hidden and %d written over in the last %d hours\n' "${place}" "${files}" "${hidden}" "${written}" "${HOURS}"
+
+        (( written == 0 )) || problems+=("${written} files of the ${place} bucket were written over with other ones: the site never does that")
+        if (( unsure > 0 )); then
+            printf '%s: %d more were stored again under their names, and Backblaze knows no checksum to compare them by\n' "${place}" "${unsure}"
+            hidden=$(( hidden + unsure ))
+        fi
+        ! too_many "${hidden}" "${files}" || problems+=("${hidden} of the ${files} files of the ${place} bucket were hidden in ${HOURS} hours: more than a day of the site hides")
+        [[ "${place}" != open ]] || (( files > 0 )) || problems+=("the open bucket has no files: the site has not filled its copy yet, or somebody with more than the site's key has emptied it")
+    done
+
+    (( ${#problems[@]} > 0 )) || return 0
+
+    if [[ -s "${scratch}/events" ]]; then
+        sort -k2,2n "${scratch}/events" >"${scratch}/in-order"
+        print_hours "${scratch}/in-order"
+        printf '\nJust before it began: %s\n' "$(utc "$(( $(begin_of_burst <"${scratch}/in-order") - 1000 ))")"
+        printf 'Take a moment further back when the hours above say it began earlier.\n'
+    fi
+
+    printf '\n'
+    printf 'ALARM: %s\n' "${problems[@]}" >&2
+    printf 'What to do: infrastructure/runbooks/media-restore.md. Hidden files are kept for %d days.\n' "${KEPT_DAYS}" >&2
+    return 1
+}
+
+main "$@"

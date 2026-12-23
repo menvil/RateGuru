@@ -446,6 +446,17 @@ it('brings the site up to date while its certificate waits: the renewal may need
         ->and(runFileHost($host, 'verify')[0])->toBe(0);
 });
 
+it('takes no answer over a certificate that does not hold, except while one waits', function () {
+    $host = fileHost();
+    runFileHost($host, 'apply');
+    expect(runFileHost($host, 'verify')[0])->toBe(0);
+
+    // The certificate on the disk is good, and what Nginx answers with is not.
+    touch($host['state'].'/certificate-unfit');
+    [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
+    expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain('  DRIFT    answer')->toContain('does not answer from this host with the media site');
+});
+
 it('has nothing to do for a target without the name, and takes out the site of one that gave it up', function () {
     $registry = buildMutatedRegistry('del(.targets["staging-main"].media_hostname)');
     $host = fileHost();
