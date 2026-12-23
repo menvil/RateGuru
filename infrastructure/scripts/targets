@@ -57,7 +57,9 @@ COLLISION_FIELDS=(
     '.supervisor.program|Supervisor program'
     '.supervisor.queue|queue name'
     '.scheduler.name|scheduler name'
-    '.nginx.site_name|Nginx site name'
+    # With the sites of its media and static hosts, which are named after it
+    # (install-file-host): one target's own site must not be another's.
+    '.nginx.site_name, file_host_sites|Nginx site name'
     '.nginx.internal_hostname|Nginx internal hostname'
     # Flattened across targets: two targets claiming the same public hostname
     # would collide in Nginx and in certificate issuance.
@@ -342,6 +344,8 @@ def class:
           end
     end;
 def value: if . == null then "" else .[0] end;
+# The sites install-file-host names after the one of the target.
+def file_host_sites: .nginx.site_name | strings | . + "-media", . + "-static";
 [inputs] as $docs
 | rec("D"; ($docs | length | tostring)),
   if ($docs | length) == 1 then

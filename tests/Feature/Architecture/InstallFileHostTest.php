@@ -97,6 +97,7 @@ function fileHost(array $options = []): array
         'curl' => <<<'SH'
             #!/bin/bash
             url="${@: -1}"
+            if [[ "$url" == https://* && -f "$STATE/certificate-unfit" && " $* " != *" --insecure "* ]]; then echo -n 000; exit 60; fi
             case "$url" in
                 http://*/.well-known/acme-challenge/*) [[ -f "$STATE/leads-here" ]] || exit 6
                     cat "$FS/var/www/html/.well-known/acme-challenge/${url##*/}" ;;
@@ -425,6 +426,25 @@ it('renews a certificate that has expired or names another host, and leaves the 
     'another host’s' => ['media.example.test', '90', 'does not name '.MEDIA_HOST_NAME],
     'expired' => [MEDIA_HOST_NAME, '0', 'has expired'],
 ]);
+
+it('brings the site up to date while its certificate waits: the renewal may need what changed', function () {
+    $host = fileHost();
+    runFileHost($host, 'apply');
+    $site = (string) file_get_contents($host['fs'].MEDIA_HOST_SITE);
+    (new Process([$host['state'].'/make-certificate', MEDIA_HOST_NAME, '0', MEDIA_HOST_NAME], env: $host['env']))->mustRun();
+    unlink($host['state'].'/leads-here');
+    touch($host['state'].'/certificate-unfit');
+    file_put_contents($host['fs'].MEDIA_HOST_SITE, "# as an earlier version rendered it\n".$site);
+
+    [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
+    expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain('  DRIFT    site')->toContain('has expired');
+
+    [$exit, $output] = runFileHost($host, 'apply');
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toContain('up to date while its certificate waits')->toContain('FILE-HOST media waiting')
+        ->and((string) file_get_contents($host['fs'].MEDIA_HOST_SITE))->toBe($site)
+        ->and(runFileHost($host, 'verify')[0])->toBe(0);
+});
 
 it('has nothing to do for a target without the name, and takes out the site of one that gave it up', function () {
     $registry = buildMutatedRegistry('del(.targets["staging-main"].media_hostname)');

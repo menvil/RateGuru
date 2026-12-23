@@ -341,9 +341,15 @@ nginx_active() {
 
 # answers — the site as Nginx serves it now, over the name and its
 # certificate, from this host whatever DNS says: a hidden file in the folder it
-# serves is refused with 403 there, and by no other site of the host.
+# serves is refused with 403 there, and by no other site of the host. One that
+# waits for its certificate answers with the one it has, whatever is wrong with
+# it.
 answers() {
+    local -a trust=()
+    [[ -z "${WAITING}" ]] || trust=(--insecure)
+
     [[ "$("${CURL_BIN}" --silent --output /dev/null --max-time 10 --write-out '%{http_code}' \
+        ${trust[@]+"${trust[@]}"} \
         --resolve "${NAME}:443:127.0.0.1" "https://${NAME}${SERVED}.answers" 2>/dev/null)" == 403 ]]
 }
 
@@ -567,6 +573,11 @@ run_apply() {
         if [[ "$(site_state)" != absent ]] && ! certificate_files_there; then
             action "removing the ${HOST} host's site: it has no certificate to serve"
             change_site remove
+        elif [[ "$(site_state)" == different ]]; then
+            # As it is rendered now, with the certificate it has: the renewal
+            # may need the very change, as one that goes through a CDN does.
+            action "bringing the ${HOST} host's site ${SITE} up to date while its certificate waits"
+            change_site install
         fi
         mkdir -p "$(physical "${STATE_DIR}")"
         printf '%s\n' "${WAITING}" >"$(waiting_file)"
@@ -625,6 +636,9 @@ run_report() {
     elif problem="$(certificate_problem)"; then
         if [[ "${site}" != absent ]] && ! certificate_files_there; then
             item DRIFT "certificate" "${problem}, and Nginx refuses its next reload over the site that names it — --apply gets another, or takes the site out"
+            state_line "not as --apply leaves it"
+        elif [[ "${site}" == different ]]; then
+            item DRIFT "site" "${SITE} is ${site}, and ${problem} — --apply brings it up to date"
             state_line "not as --apply leaves it"
         elif waited_lately || ! resolves_here; then
             [[ ! -s "$(waiting_file)" ]] || problem="$(cat "$(waiting_file)")"

@@ -1320,10 +1320,17 @@ it('rejects collision-sensitive values shared between targets', function () {
 
     preg_match_all("/^\s*'([^|]+)\|/m", $matches[1], $declared);
 
-    // The host names are covered separately below: a list, and two names a target may leave out.
-    expect(array_values(array_diff($declared[1], [...$fields, '.public_hostnames[]?, .media_hostname, .static_hostname'])))
+    // The host names are covered separately below: a list, and two names a target may leave out. So are the sites named
+    // after a target's own.
+    expect(array_values(array_diff($declared[1], [...$fields, '.public_hostnames[]?, .media_hostname, .static_hostname', '.nginx.site_name, file_host_sites'])))
         ->toBe([], 'a collision field is declared in scripts/targets but untested here');
 });
+
+it('rejects a target whose own site is named as another’s media or static host is', function (string $name) {
+    [$exit, $output] = validateMutatedRegistry('.targets["tits-guru"].nginx.site_name = .targets["staging-main"].nginx.site_name + "-'.$name.'"');
+
+    expect($exit)->not->toBe(0)->and($output)->toContain("duplicate Nginx site name across targets: rateguru-staging-{$name}");
+})->with(['media', 'static']);
 
 it('rejects a single overlapping public hostname between targets', function () {
     // Element-wise, not whole-array: tits-guru keeps its own hostname and adds
