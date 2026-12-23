@@ -44,19 +44,12 @@ use Throwable;
  * present in every environment. (Not Redis — see AGENTS.md's "forbidden
  * without a separate task" list.)
  *
- * On a first-time write (no prior row for this asset+name), a DB failure
- * after the file write deletes the now-orphaned file. On a regeneration (a
- * row already existed), a DB failure after the overwrite does *not* delete
- * the file — the previously-working file has already been replaced, so
- * deleting it would leave nothing; the row's metadata may be transiently
- * stale until a successful retry, which is preferred over destroying a
- * working variant.
- *
- * A regeneration can also move a variant: when its format changes, so does
- * its file extension and with it the path. The previous file then stays the
- * one the row names until the row is updated, so a DB failure deletes the
- * new file instead, and a success deletes the previous one, which nothing
- * claims any more.
+ * A variant made again is another file unless it came out byte for byte the
+ * same (MediaVariantPathGenerator): the previous one stays the one the row
+ * names until the row is updated, so a DB failure deletes the new file, and a
+ * success deletes the previous one, which nothing claims any more. Made the
+ * same, it is written to where it is, and a DB failure leaves it there: the
+ * row names it.
  *
  * A lighter copy — an AVIF copy of a WebP variant — is weighed against the
  * variant it copies and kept only when it comes out smaller: otherwise
@@ -177,7 +170,7 @@ final class MediaVariantWriter
                 'mime_type' => $file->mimeType,
                 'extension' => $file->extension,
                 'byte_size' => $file->byteSize,
-                'checksum_sha256' => hash_file('sha256', $file->localPath) ?: null,
+                'checksum_sha256' => hash_file('sha256', $file->localPath) ?: throw new RuntimeException('A produced media file could not be read.'),
                 'width' => $file->width,
                 'height' => $file->height,
                 'duration_ms' => $file->durationMs,
@@ -200,7 +193,7 @@ final class MediaVariantWriter
      * reinstatement takes too: neither can move the asset between them.
      *
      * @param  Closure(MediaLocation, MediaVisibility): void  $store
-     * @param  array<string, mixed>  $attributes
+     * @param  array{checksum_sha256: string, ...<string, mixed>}  $attributes
      * @param  (Closure(): mixed)|null  $whileHeld  run once the row is written, before either lock is let go
      */
     private function persist(MediaAsset $asset, MediaVariantName $name, string $extension, Closure $store, array $attributes, ?Closure $whileHeld = null): MediaVariant
@@ -208,7 +201,7 @@ final class MediaVariantWriter
         return $this->underLocks($asset, $name, function () use ($asset, $name, $extension, $store, $attributes, $whileHeld): MediaVariant {
             // Gone, for a writer that began before an administrator erased it: no file of it is written again.
             $current = MediaAsset::withTrashed()->select(['id', 'disk', 'path', 'visibility'])->whereNotIn('id', MediaErasure::query()->select('media_asset_id'))->findOrFail($asset->id);
-            $path = $this->pathGenerator->generate($current, $name, $extension);
+            $path = $this->pathGenerator->generate($current, $name, $extension, $attributes['checksum_sha256']);
             $location = new MediaLocation($current->disk, $path);
 
             $previous = MediaVariant::query()
