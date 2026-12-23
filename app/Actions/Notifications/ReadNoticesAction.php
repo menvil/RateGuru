@@ -16,8 +16,11 @@ final readonly class ReadNoticesAction
         private TellUnreadNoticesAction $bell,
     ) {}
 
-    /** The notice, read by now, or null when the member has none such. */
-    public function one(User $member, string $noticeId): ?DatabaseNotification
+    /**
+     * The notice, read by now, or null when the member has none such. Given how it stood on the page
+     * (BellNoticesQuery::stamp()), one that says more by now is left unread: the member has not seen that yet.
+     */
+    public function one(User $member, string $noticeId, ?string $asShown = null): ?DatabaseNotification
     {
         if (! Str::isUuid($noticeId)) {
             return null;
@@ -29,7 +32,7 @@ final readonly class ReadNoticesAction
             ->where('type', '!=', SiteTextReviewNotice::class)
             ->first();
 
-        if ($notice instanceof DatabaseNotification && $notice->read_at === null) {
+        if ($notice instanceof DatabaseNotification && $notice->read_at === null && in_array($asShown, [null, BellNoticesQuery::stamp($notice)], true)) {
             $notice->markAsRead();
             $this->bell->afterwards((int) $member->id);
         }

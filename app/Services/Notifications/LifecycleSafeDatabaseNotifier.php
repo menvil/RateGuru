@@ -4,6 +4,7 @@ namespace App\Services\Notifications;
 
 use App\Models\Concerns\LocksUsersInOrder;
 use App\Models\User;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 
@@ -50,15 +51,24 @@ final class LifecycleSafeDatabaseNotifier
      * people it comes from: the notice not read yet gives way to the new one, which says how many others are in it.
      * It keeps the id, so a page that lists the one before still opens and marks it.
      *
-     * The notification puts the key and the others into its payload (`together`, `others`), which is where they are
-     * read from the next time.
+     * The recipient is told of a comment once, and of none once told of a later one there: two at the same moment, or a
+     * job that runs again, may come in any order, and the notice leads to the newest.
+     *
+     * The notification puts the key, the comment and the others into its payload (`together`, `comment_id`, `others`),
+     * which is where they are read from the next time.
      *
      * @param  callable(User $freshIdentitySource, list<int> $others): Notification  $notification
      */
-    public function sendTogether(int $recipientId, int $identitySourceId, string $together, callable $notification): bool
+    public function sendTogether(int $recipientId, int $identitySourceId, string $together, int $commentId, callable $notification): bool
     {
-        return $this->underLock($recipientId, $identitySourceId, function (User $recipient, User $identitySource) use ($together, $notification): void {
-            $unread = $recipient->unreadNotifications()->where('data->together', $together)->first();
+        return $this->underLock($recipientId, $identitySourceId, function (User $recipient, User $identitySource) use ($together, $commentId, $notification): void {
+            $told = $recipient->notifications()->where('data->together', $together)->get();
+
+            if ($told->contains(fn (DatabaseNotification $notice): bool => ($notice->data['comment_id'] ?? 0) >= $commentId)) {
+                return;
+            }
+
+            $unread = $told->first(fn (DatabaseNotification $notice): bool => $notice->read_at === null);
             $people = $unread === null ? [] : [...($unread->data['others'] ?? []), $unread->data['actor_id'] ?? null];
             $others = array_values(array_unique(array_filter($people, fn (mixed $id): bool => is_int($id) && $id !== $identitySource->id)));
 

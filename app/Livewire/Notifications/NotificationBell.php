@@ -59,12 +59,13 @@ final class NotificationBell extends Component
             : $unread->concat($bell->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN - $unread->count())->get());
     }
 
-    public function markAsRead(string $notificationId): void
+    /** @param  string|null  $asShown  the notice as the page showed it (BellNoticesQuery::stamp()) */
+    public function markAsRead(string $notificationId, ?string $asShown = null): void
     {
         $member = auth()->user();
 
         if ($member instanceof User) {
-            app(ReadNoticesAction::class)->one($member, $notificationId);
+            app(ReadNoticesAction::class)->one($member, $notificationId, $asShown);
         }
     }
 

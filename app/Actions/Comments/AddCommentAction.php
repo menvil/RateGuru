@@ -176,6 +176,7 @@ final class AddCommentAction
                     recipientId: (int) $post->user_id,
                     identitySourceId: (int) $user->id,
                     together: PostCommentedNotification::together($post),
+                    commentId: (int) $comment->id,
                     notification: fn (User $freshActor, array $others) => new PostCommentedNotification(
                         post: $post,
                         comment: $comment,

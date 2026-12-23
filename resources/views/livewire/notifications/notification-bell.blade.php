@@ -114,7 +114,7 @@
                             @if($notification->read_at === null)
                                 <button
                                     type="button"
-                                    wire:click.prevent="markAsRead('{{ $notification->id }}')"
+                                    wire:click.prevent="markAsRead('{{ $notification->id }}', '{{ \App\Queries\Notifications\BellNoticesQuery::stamp($notification) }}')"
                                     data-testid="mark-notification-read"
                                     class="mt-2 cursor-pointer text-xs font-semibold text-rg-accent2 transition hover:text-rg-accent"
                                 >

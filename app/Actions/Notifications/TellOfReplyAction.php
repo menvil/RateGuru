@@ -8,7 +8,6 @@ use App\Models\Post;
 use App\Models\User;
 use App\Notifications\CommentRepliedNotification;
 use App\Services\Notifications\LifecycleSafeDatabaseNotifier;
-use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Collection;
 use Throwable;
 
@@ -19,13 +18,11 @@ use Throwable;
  */
 final readonly class TellOfReplyAction
 {
-    /** How many of those who replied before are looked up at once. */
-    private const int AT_ONCE = 200;
-
     public function __construct(private LifecycleSafeDatabaseNotifier $notifier) {}
 
     /**
-     * Safe to repeat: whoever was told of this reply, or of a later one there, is not told again.
+     * Safe to repeat: whoever was told of this reply, or of a later one there, is not told again
+     * (LifecycleSafeDatabaseNotifier::sendTogether()).
      *
      * @throws Throwable the last failure, once everyone else was told
      */
@@ -41,25 +38,24 @@ final readonly class TellOfReplyAction
 
         $failed = null;
 
-        foreach ($this->members($post, $comment, $reply)->chunk(self::AT_ONCE) as $members) {
-            foreach ($members->diff($this->toldAlready($members, $reply)) as $member) {
-                try {
-                    // Identity-bearing, as every notice that names someone: under the locks of both.
-                    $this->notifier->sendTogether(
-                        recipientId: $member,
-                        identitySourceId: (int) $reply->user_id,
-                        together: CommentRepliedNotification::together($reply),
-                        notification: fn (User $replier, array $others) => new CommentRepliedNotification(
-                            post: $post,
-                            reply: $reply,
-                            actor: $replier,
-                            toTheCommentsAuthor: $member === (int) $comment->user_id,
-                            others: $others,
-                        ),
-                    );
-                } catch (Throwable $exception) {
-                    $failed = $exception;
-                }
+        foreach ($this->members($post, $comment, $reply) as $member) {
+            try {
+                // Identity-bearing, as every notice that names someone: under the locks of both.
+                $this->notifier->sendTogether(
+                    recipientId: $member,
+                    identitySourceId: (int) $reply->user_id,
+                    together: CommentRepliedNotification::together($reply),
+                    commentId: (int) $reply->id,
+                    notification: fn (User $replier, array $others) => new CommentRepliedNotification(
+                        post: $post,
+                        reply: $reply,
+                        actor: $replier,
+                        toTheCommentsAuthor: $member === (int) $comment->user_id,
+                        others: $others,
+                    ),
+                );
+            } catch (Throwable $exception) {
+                $failed = $exception;
             }
         }
 
@@ -88,23 +84,6 @@ final readonly class TellOfReplyAction
             ->pluck('user_id')
             ->map(fn (mixed $id): int => (int) $id)
             ->when($author !== $replier, fn (Collection $members): Collection => $members->prepend($author))
-            ->values();
-    }
-
-    /**
-     * @param  Collection<int, int>  $members
-     * @return Collection<int, int>
-     */
-    private function toldAlready(Collection $members, Comment $reply): Collection
-    {
-        return DatabaseNotification::query()
-            ->where('type', CommentRepliedNotification::class)
-            ->where('notifiable_type', (new User)->getMorphClass())
-            ->whereIn('notifiable_id', $members->all())
-            ->where('data->together', CommentRepliedNotification::together($reply))
-            ->get(['id', 'notifiable_id', 'data'])
-            ->filter(fn (DatabaseNotification $notice): bool => (int) ($notice->data['comment_id'] ?? 0) >= (int) $reply->id)
-            ->map(fn (DatabaseNotification $notice): int => (int) $notice->notifiable_id)
             ->values();
     }
 }

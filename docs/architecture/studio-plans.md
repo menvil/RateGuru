@@ -1926,7 +1926,10 @@ A comment's `PostCommentedNotification` to the post's author is
 `AddCommentAction`'s own, written in the run's transaction through
 `LifecycleSafeDatabaseNotifier` and committed with the comment: a comment
 rolled back tells nobody, and a job delivered again after it is done writes
-nothing, so tells nobody twice. It carries the real time it was written.
+nothing, so tells nobody twice. It carries the real time it was written. A
+reply is told to the author of the comment it answers, and to those who replied
+there before, by `TellOfReplyJob` once the run is committed; the post's author
+gets no `PostCommentedNotification` of a reply to their own comment.
 
 ### The posting, commenting and voting limits
 
@@ -2346,8 +2349,8 @@ one after it.
 ### Later
 
 A boost's comments notify
-the post's author as any comment does, at the moment each runs — a past start
-arrives as a burst. Members' comments are sent to OpenAI as context, by alias
+the post's author as any comment does, at the moment each runs, those not read
+yet in one notice (`docs/architecture/notifications.md`). Members' comments are sent to OpenAI as context, by alias
 and capped. Comments raise the post's score as any comment does, and an up
 vote on a member's comment recognises that member as any member's up vote
 does.

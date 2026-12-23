@@ -97,8 +97,10 @@ final class NotificationMessage
     }
 
     /**
-     * What the sentence names, as the row has it — a member by name also
-     * where the row was written with their username alone.
+     * What the sentence names, as the row has it. One written before members
+     * were named by the name they show has their username, and keeps it: the
+     * name beside it in the row is the account's own, which a member may never
+     * have shown on the site.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -107,8 +109,8 @@ final class NotificationMessage
     {
         $params = is_array($data['message_params'] ?? null) ? $data['message_params'] : [];
 
-        if (! isset($params['name']) && isset($params['username'])) {
-            $params['name'] = ($data['actor_name'] ?? null) ?: (($data['author_name'] ?? null) ?: $params['username']);
+        if (array_key_exists('username', $params)) {
+            $params['name'] ??= (string) $params['username'];
         }
 
         return $params;

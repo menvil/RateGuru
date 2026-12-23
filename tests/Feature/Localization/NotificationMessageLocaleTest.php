@@ -50,17 +50,16 @@ it('renders a stored row with the catalog of the running release', function () {
     ])))->toBe('Kate Moss left a comment');
 });
 
-it('names a member by name in a row written with their username, and by the username where it has nothing else', function (array $snapshot, string $expected) {
+it('names a member by their username in a row written with it, never by the name of their account', function (array $snapshot) {
     expect(NotificationMessage::for(notificationWith([
         'message_key' => 'ui.notifications.messages.post_commented',
         'message_params' => ['username' => 'kate'],
         ...$snapshot,
-    ])))->toBe($expected);
+    ])))->toBe('kate commented on your post');
 })->with([
-    'who commented' => [['actor_name' => 'Kate Moss', 'actor_username' => 'kate'], 'Kate Moss commented on your post'],
-    'who posted' => [['author_name' => 'Kate Moss'], 'Kate Moss commented on your post'],
-    'a name left empty' => [['actor_name' => ''], 'kate commented on your post'],
-    'the username alone' => [[], 'kate commented on your post'],
+    'who commented' => [['actor_name' => 'Katherine Ann Moss', 'actor_username' => 'kate']],
+    'who posted' => [['author_name' => 'Katherine Ann Moss']],
+    'the username alone' => [[]],
 ]);
 
 it('says how many others in the form the number takes in the reader\'s language', function (string $locale, int $others, string $expected) {

@@ -3,6 +3,7 @@
 use App\Livewire\Notifications\NotificationBell;
 use App\Models\User;
 use App\Notifications\SiteTextReviewNotice;
+use App\Queries\Notifications\BellNoticesQuery;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
@@ -239,9 +240,34 @@ it('offers to read all of them only while there is something unread', function (
     $user->notify(new TestDatabaseNotification(['message' => 'Read']));
     $user->unreadNotifications->markAsRead();
 
-    Livewire::actingAs($user)
-        ->test(NotificationBell::class)
-        ->assertSeeHtmlInOrder(['x-show="$wire.unread > 0"', 'style="display: none;"', 'data-testid="mark-all-notifications-read"']);
+    $button = function () use ($user): string {
+        preg_match('/<button[^>]*data-testid="mark-all-notifications-read"[^>]*>/', str_replace('$wire.unread > 0', '$wire.unread', Livewire::actingAs($user)->test(NotificationBell::class)->html()), $found);
+
+        return $found[0];
+    };
+
+    expect($button())->toContain('x-show="$wire.unread"')->toContain('display: none');
+
+    $user->notify(new TestDatabaseNotification(['message' => 'New']));
+
+    expect($button())->toContain('x-show="$wire.unread"')->not->toContain('display: none');
+});
+
+it('leaves a notification unread that says more by now than the page showed, and shows what it says', function () {
+    $user = User::factory()->create();
+    $user->notify(new TestDatabaseNotification(['message' => 'Ann commented']));
+    $notice = $user->notifications()->sole();
+    $shown = BellNoticesQuery::stamp($notice);
+    $bell = Livewire::actingAs($user)->test(NotificationBell::class)
+        ->assertSeeHtml("markAsRead('{$notice->id}', '{$shown}')");
+
+    $notice->forceFill(['data' => ['message' => 'Bob and 1 other commented']])->save();
+
+    $bell->call('markAsRead', $notice->id, $shown)->assertSee('Bob and 1 other commented');
+    expect($notice->fresh()->read_at)->toBeNull();
+
+    $bell->call('markAsRead', $notice->id, BellNoticesQuery::stamp($notice->fresh()));
+    expect($notice->fresh()->read_at)->not->toBeNull();
 });
 
 it('reads a notification by opening it, and leads on to where it goes', function () {

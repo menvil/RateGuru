@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Notifications\CommentRepliedNotification;
 use App\Notifications\PostCommentedNotification;
 use App\Queries\Notifications\BellNoticesQuery;
+use App\Services\Notifications\LifecycleSafeDatabaseNotifier;
 use App\Support\Notifications\NotificationMessage;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Notifications\DatabaseNotification;
@@ -192,6 +193,21 @@ it('tells everyone else when one cannot be told, and fails for the queue to try 
     expect(bellSays($this->ann))->toBe(['Cid replied to your comment'])
         ->and($this->bob->notifications()->count())->toBe(1);
 });
+
+it('leads to the newest of two comments also when the older one is told of last', function (bool $read) {
+    [$older, $newer] = [Comment::factory()->for($this->post)->for($this->ann)->create(), Comment::factory()->for($this->post)->for($this->bob)->create()];
+    $tell = fn (Comment $comment): bool => app(LifecycleSafeDatabaseNotifier::class)->sendTogether(
+        (int) $this->author->id, (int) $comment->user_id, PostCommentedNotification::together($this->post), (int) $comment->id,
+        fn (User $actor, array $others): PostCommentedNotification => new PostCommentedNotification($this->post, $comment, $actor, $others),
+    );
+
+    $tell($newer);
+    $read && $this->author->unreadNotifications->markAsRead();
+    $tell($older);
+
+    expect(bellSays($this->author))->toBe(['Bob commented on your post'])
+        ->and($this->author->notifications()->sole()->data['comment_id'])->toBe($newer->id);
+})->with(['not read yet' => [false], 'read by then' => [true]]);
 
 it('names a deleted account in no notice', function () {
     $comment = says($this->ann, $this->post);
