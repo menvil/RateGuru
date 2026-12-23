@@ -327,9 +327,9 @@ is reached by its name and its own password, so its two places have a key each.
 While the site keeps its media at a service, its keys can be replaced and
 nothing else, and it cannot be disconnected.
 
-Connecting a service moves no file and changes no page. Nothing in the
-administration chooses a store yet. Before it may, two things that this server's
-own disk never needed have to be done where files are deleted:
+Connecting a service moves no file and changes no page. Before a site keeps its
+media at one, two things that this server's own disk never needed have to be
+done where files are deleted:
 
 - **A CDN keeps what it was asked for.** A file deleted from a bucket goes on
   answering at the media address from Cloudflare's or Bunny's cache, for up to
@@ -349,10 +349,24 @@ Two commands, neither of which changes what visitors see:
 2. `media:copy-to <store>` copies every file the rows name that the store does
    not have (`MediaStoreCopier`), from the store the site keeps them at now, and
    then says what is still missing (`MediaStoreComparison`; alone with
-   `--compare`). `media:copy-to server` copies back. Nothing is deleted or
-   written over at either end. A file is held to its row's length and
+   `--compare`). `media:copy-to server` copies back. Nothing is written over at
+   either end, and nothing deleted where it copies from. At the store it copies
+   to, what was hidden, erased or purged since it was copied is taken away: it
+   would be open to everybody again. More than a few hundred such files, and
+   than one in twenty, stop it instead. A file is held to its row's length and
    fingerprint: a damaged one, or another under the same name, is told of and
    left. Stopped at its time, it is run again and goes on.
+
+An administrator does both from Settings → Media. **Copy files there** copies in
+the background, two minutes at a time so that an uploaded video never waits long
+(`CopyMediaToStoreJob`, `media_store_copies`). **Keep media there** has the site
+keep its media at the store from then on (`ChooseMediaStoreAction`). It is
+refused while the store lacks a file or has one the site has no more, and while
+the media address leads elsewhere: a file put at the store has to come back from
+the address. What was uploaded between that question and the choice is copied
+right after. So a move is: copy, point the address's DNS record at the store,
+choose. For the few minutes between the last two a picture just uploaded may be
+missing for some visitors.
 
 A store is compared by listing it, a thousand files a request, against the
 length each row gives. A video's original has no length of its own in its row

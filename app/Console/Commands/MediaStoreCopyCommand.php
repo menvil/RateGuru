@@ -6,7 +6,9 @@ use App\Enums\MediaStoreProvider;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaStoreComparison;
 use App\Services\Media\MediaStoreCopier;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Console\Command;
+use RuntimeException;
 use Throwable;
 
 /**
@@ -23,7 +25,7 @@ final class MediaStoreCopyCommand extends Command
 
     protected $description = 'Copy every media file a store does not have yet to it.';
 
-    public function handle(MediaStoreCopier $copier, MediaStoreComparison $comparison): int
+    public function handle(MediaStoreCopier $copier, MediaStoreComparison $comparison, ProjectSettingsManager $settings): int
     {
         $store = MediaStoreProvider::tryFrom((string) $this->argument('store'));
 
@@ -34,17 +36,32 @@ final class MediaStoreCopyCommand extends Command
         }
 
         if (! $this->option('compare')) {
-            $outcome = $copier->copyTo($store, microtime(true) + max(1, (int) $this->option('seconds')), function (MediaLocation $file, ?Throwable $problem): void {
-                if ($problem !== null) {
-                    $this->warn("{$file->disk}:{$file->path}: {$problem->getMessage()}");
-                }
-            });
-            $this->info("Copied {$outcome->copied} files to {$store->label()}; {$outcome->failed} would not go.".($outcome->finished ? '' : ' Stopped before the last one: run it again.'));
+            $from = $settings->current()->mediaStore() ?? MediaStoreProvider::Server;
+
+            if ($from === $store) {
+                $this->error("The site keeps its media at {$store->label()}: there is nowhere else to copy them from.");
+
+                return self::INVALID;
+            }
+
+            try {
+                $outcome = $copier->copy($from, $store, microtime(true) + max(1, (int) $this->option('seconds')), function (MediaLocation $file, ?Throwable $problem): void {
+                    if ($problem !== null) {
+                        $this->warn("{$file->disk}:{$file->path}: {$problem->getMessage()}");
+                    }
+                });
+            } catch (RuntimeException $exception) {
+                $this->error($exception->getMessage());
+
+                return self::FAILURE;
+            }
+
+            $this->info("Copied {$outcome->copied} files to {$store->label()}; {$outcome->failed} would not go; {$outcome->removed} the site has no more were taken away.".($outcome->finished ? '' : ' Stopped before the last one: run it again.'));
         }
 
         $left = $comparison->with($store);
-        $this->info("{$store->label()} has ".($left->files - $left->missing - $left->different)." of the site’s {$left->files} files; {$left->missing} are missing, {$left->different} are of another length.".($left->first !== null ? " The first: {$left->first}." : ''));
+        $this->info("{$store->label()} has ".($left->files - $left->missing - $left->different)." of the site’s {$left->files} files; {$left->missing} are missing, {$left->different} are of another length, {$left->extra} the site has no more.".($left->first !== null ? " The first: {$left->first}." : ''));
 
-        return $left->isNone() ? self::SUCCESS : self::FAILURE;
+        return $left->isNone() && $left->extra === 0 ? self::SUCCESS : self::FAILURE;
     }
 }

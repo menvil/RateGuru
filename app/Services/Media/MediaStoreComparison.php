@@ -19,11 +19,14 @@ final readonly class MediaStoreComparison
     public function with(MediaStoreProvider $provider): MediaStoreDifference
     {
         $there = $this->contents->of($provider);
+        $extra = $there;
         [$files, $missing, $different, $first] = [0, 0, 0, null];
 
         foreach (MediaFiles::all() as $file) {
             $files++;
-            $bytes = $there[$this->disks->isPublic($file->location->disk) ? 'public' : 'private'][$file->location->path] ?? null;
+            $place = $this->disks->isPublic($file->location->disk) ? 'public' : 'private';
+            $bytes = $there[$place][$file->location->path] ?? null;
+            unset($extra[$place][$file->location->path]);
 
             if ($bytes === null) {
                 $missing++;
@@ -34,6 +37,6 @@ final readonly class MediaStoreComparison
             }
         }
 
-        return new MediaStoreDifference($files, $missing, $different, $first);
+        return new MediaStoreDifference($files, $missing, $different, count($extra['public']) + count($extra['private']), $first);
     }
 }

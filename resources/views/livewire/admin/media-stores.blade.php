@@ -1,48 +1,65 @@
 {{--
     Settings → Media's services (App\Livewire\Admin\MediaStores): where the
-    site keeps its pictures and video now, a row for each cloud service it can
-    keep them at, the drawer one is connected in and the question before one is
-    disconnected.
+    site keeps its pictures and video now, a row for this server and each cloud
+    service it can keep them at, how far a copying is, the drawer one is
+    connected in, and the questions before the site keeps its media at one or
+    one is disconnected.
 --}}
-<div data-testid="media-stores">
+<div data-testid="media-stores" @if ($copying) wire:poll.5s @endif>
     <x-admin.ui.card
         title="Where they are kept"
-        description="Services the site can keep its pictures and video at. Connecting one moves nothing: the site goes on keeping them where it does now."
+        description="Services the site can keep its pictures and video at. Connecting one, or copying files there, changes nothing visitors see."
         flush
     >
-        <div class="rg-admin-switch-row" data-testid="media-store-server">
-            <div class="rg-admin-switch-row__text">
-                <div class="rg-admin-switch-row__head"><span class="rg-admin-switch-row__label">This server</span></div>
-                <p class="rg-admin-switch-row__hint">Its own disk. Nothing to connect.</p>
-            </div>
-            @if ($chosen === \App\Enums\MediaStoreProvider::Server)
-                <x-admin.ui.badge tone="success">In use</x-admin.ui.badge>
-            @endif
-        </div>
-
-        @foreach ($services as ['service' => $row, 'store' => $store, 'chosen' => $inUse])
+        @foreach ($rows as ['service' => $row, 'store' => $store, 'chosen' => $inUse, 'copy' => $copy])
+            @php
+                $isServer = $row === \App\Enums\MediaStoreProvider::Server;
+                $connected = $isServer || $store !== null;
+                $going = $copy?->isGoing() === true;
+            @endphp
             <div class="rg-admin-switch-row" wire:key="media-store-{{ $row->value }}" data-testid="media-store-{{ $row->value }}">
                 <div class="rg-admin-switch-row__text">
                     <div class="rg-admin-switch-row__head">
                         <span class="rg-admin-switch-row__label">{{ $row->label() }}</span>
                     </div>
                     <p class="rg-admin-switch-row__hint">
-                        @if ($store !== null)
+                        @if ($isServer)
+                            Its own disk. Nothing to connect.
+                        @elseif ($store !== null)
                             {{ $store->public_bucket }} and {{ $store->private_bucket }} · last tried {{ $store->checked_at->format('j M Y H:i') }}
                         @else
                             Two {{ $row->placeName() }}s: one open to everybody, one closed.
                         @endif
                     </p>
+                    @if ($copy !== null && ! $inUse)
+                        <p class="rg-admin-switch-row__hint" role="status" data-testid="media-store-copy">
+                            @if ($going)
+                                Copying: {{ number_format($copy->copied) }}{{ $copy->files !== null ? ' new of '.number_format($copy->files).' files' : ' files' }} so far.
+                            @elseif ($copy->finished_at === null)
+                                Copying stopped answering after {{ number_format($copy->copied) }} files. Copy again to go on.
+                            @elseif ($copy->failed > 0 || $copy->problem !== null)
+                                Copied {{ number_format($copy->copied) }} files on {{ $copy->finished_at->format('j M H:i') }}; {{ $copy->failed > 0 ? number_format($copy->failed).' would not go' : 'then it stopped' }}. {{ $copy->problem }}
+                            @else
+                                Copied on {{ $copy->finished_at->format('j M Y H:i') }}: {{ number_format($copy->copied) }} new of {{ number_format((int) $copy->files) }} files.
+                            @endif
+                        </p>
+                    @endif
                 </div>
                 @if ($inUse)
                     <x-admin.ui.badge tone="success">In use</x-admin.ui.badge>
-                @elseif ($store !== null)
-                    <x-admin.ui.badge tone="outline">Connected</x-admin.ui.badge>
+                @elseif ($connected)
+                    @unless ($isServer)
+                        <x-admin.ui.badge tone="outline">Connected</x-admin.ui.badge>
+                    @endunless
+                    <x-admin.ui.button size="sm" wire:click="copyTo('{{ $row->value }}')" :disabled="$going" aria-label="Copy the files to {{ $row->label() }}">Copy files there</x-admin.ui.button>
+                    <x-admin.ui.button size="sm" wire:click="askToChoose('{{ $row->value }}')" :disabled="$going" aria-label="Keep media at {{ $row->label() }}">Keep media there</x-admin.ui.button>
                 @endif
-                @if ($store !== null && ! $inUse)
-                    <x-admin.ui.button size="sm" variant="ghost" wire:click="askToDisconnect('{{ $row->value }}')" aria-label="Disconnect {{ $row->label() }}">Disconnect</x-admin.ui.button>
-                @endif
-                <x-admin.ui.button size="sm" wire:click="edit('{{ $row->value }}')" aria-label="{{ $store !== null ? 'Edit' : 'Connect' }} {{ $row->label() }}">{{ $store !== null ? 'Edit' : 'Connect' }}</x-admin.ui.button>
+                @unless ($isServer)
+                    @if ($store !== null && ! $inUse)
+                        <x-admin.ui.button size="sm" variant="ghost" wire:click="askToDisconnect('{{ $row->value }}')" aria-label="Disconnect {{ $row->label() }}">Disconnect</x-admin.ui.button>
+                    @endif
+                    <x-admin.ui.button size="sm" wire:click="edit('{{ $row->value }}')" aria-label="{{ $store !== null ? 'Edit' : 'Connect' }} {{ $row->label() }}">{{ $store !== null ? 'Edit' : 'Connect' }}</x-admin.ui.button>
+                @endunless
             </div>
         @endforeach
     </x-admin.ui.card>
@@ -94,6 +111,19 @@
                 <x-admin.ui.button variant="primary" type="submit" form="rg-admin-media-store-form" wire:loading.attr="disabled" wire:target="save">Try and save</x-admin.ui.button>
             </x-slot:footer>
         </x-admin.ui.drawer>
+    @endif
+
+    @if ($to !== null)
+        <x-admin.ui.confirm-dialog id="rg-admin-media-store-choose" title="Keep pictures and video at {{ $to->label() }}?" x-on:dismiss="$wire.close()">
+            Everything uploaded from now on goes there, and every picture on the site comes from there. First it is asked whether it has every file, and whether the media address leads to it: without either, nothing changes. This can take a minute.
+            @if ($problem !== null)
+                <x-slot:details><x-admin.ui.inline-notice tone="danger" data-testid="media-store-problem">{{ $problem }}</x-admin.ui.inline-notice></x-slot:details>
+            @endif
+            <x-slot:actions>
+                <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>
+                <x-admin.ui.button variant="primary" wire:click="choose" wire:loading.attr="disabled" wire:target="choose">Keep media there</x-admin.ui.button>
+            </x-slot:actions>
+        </x-admin.ui.confirm-dialog>
     @endif
 
     @if ($leaving !== null)

@@ -34,6 +34,11 @@ final class MediaFiles
         }
     }
 
+    public static function count(): int
+    {
+        return iterator_count(self::all());
+    }
+
     /** Not a failed upload whose files were removed, nor a video given by a link and not downloaded yet: neither has one. */
     private static function hasFile(MediaAsset $asset): bool
     {

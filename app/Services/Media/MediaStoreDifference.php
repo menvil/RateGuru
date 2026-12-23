@@ -11,6 +11,8 @@ final readonly class MediaStoreDifference
         public int $missing,
         /** There, but of another length than its row says. */
         public int $different,
+        /** Files no row names: of what was hidden, erased or purged since they were copied. */
+        public int $extra,
         /** One of them, to look at. */
         public ?string $first,
     ) {}
