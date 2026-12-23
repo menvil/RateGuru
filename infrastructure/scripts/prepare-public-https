@@ -142,17 +142,26 @@ HTTPS_SOCKETS=("*:443" "[::]:443")
 # exactly as render_https_site public-active NAME writes it, so that --refresh
 # can recognise it and take it to the current render. A name stays until no
 # live site holds its render.
-EARLIER_PUBLIC_ACTIVE_RENDERS=(no-media-locations no-avif-type)
+EARLIER_PUBLIC_ACTIVE_RENDERS=(no-media-locations no-avif-type no-live-updates)
 
-# What the current public-active render gives a post media file, and
-# no-media-locations does not: the week's cache.
+# The cache and the AVIF type the public-active render gives post media.
 MEDIA_CACHE_CONTROL="public, max-age=604800"
-
-# What the current public-active render gives an AVIF post media file, and no
-# earlier one does: its type, which the host's mime.types lacks. The answer
-# that proves Nginx serves the current render rather than no-avif-type, whose
-# post media has the week's cache as well.
 MEDIA_AVIF_TYPE="image/avif"
+
+# Live updates: the port of the host's one Reverb, and the connections Nginx
+# passes on to it — ten more than the site's share, both of
+# infrastructure/config/live-updates.json. Written out here rather than read
+# from there: another number is another render, and the one it replaces needs
+# its name in EARLIER_PUBLIC_ACTIVE_RENDERS.
+LIVE_UPDATES_PORT=18090
+LIVE_UPDATES_CONNECTIONS=860
+
+# The one request that tells the current public-active render from every
+# earlier one: a plain GET of the live updates' address. The current render
+# answers it itself, 426 before anything is passed on, whether Reverb runs or
+# not; an earlier one hands it to the application, which knows no such page.
+RENDER_PROOF_PATH="/live/app/which-render"
+RENDER_PROOF_CODE=426
 
 CERT_NAME=""
 LINEAGE=""
@@ -193,8 +202,7 @@ SAVED_SITE_PRESENT=false
 SAVED_HOOK_PRESENT=false
 PREVIOUS_STATE=""
 BEFORE_HTTPS=""
-BEFORE_MEDIA=""
-MEDIA_PATH=""
+BEFORE_RENDER=""
 BEFORE_HTTPS_FACTS=""
 BEFORE_LETSENCRYPT=""
 
@@ -400,8 +408,16 @@ render_https_site() {
     # A name without a branch of its own would render the current site under
     # another name, and a live site holding it would never read as current.
     case "${render}" in
-        current|no-media-locations|no-avif-type) ;;
+        current|no-media-locations|no-avif-type|no-live-updates) ;;
         *) die "no public-active render is named '${render}' — every earlier render needs its own branch here" ;;
+    esac
+
+    # no-live-updates: the render before a page could keep a WebSocket to the
+    # host's Reverb. The renders before it had none either.
+    local live_updates=true live_zone="${PUBLIC_SITE//-/_}_live"
+    [[ "${state}" == public-active ]] || live_updates=false
+    case "${render}" in
+        no-media-locations|no-avif-type|no-live-updates) live_updates=false ;;
     esac
 
     printf '%s\n' \
@@ -443,7 +459,14 @@ render_https_site() {
         "        return 301 https://\$host\$request_uri;" \
         "    }" \
         "}" \
-        "" \
+        ""
+
+    [[ "${live_updates}" == false ]] || printf '%s\n' \
+        "# Every live-updates connection of the site, counted together." \
+        "limit_conn_zone \$server_name zone=${live_zone}:64k;" \
+        ""
+
+    printf '%s\n' \
         "server {" \
         "    listen 443 ssl;" \
         "    listen [::]:443 ssl;" \
@@ -558,6 +581,35 @@ render_https_site() {
             "        fastcgi_param SCRIPT_NAME /index.php;" \
             "        fastcgi_param DOCUMENT_ROOT \$realpath_root;" \
             "        fastcgi_param HTTPS on;" \
+            "    }" \
+            ""
+
+        [[ "${live_updates}" == false ]] || printf '%s\n' \
+            "    # Live updates: a page's WebSocket to the host's one Reverb, and nothing" \
+            "    # else of it. What it publishes through answers on the host's own address" \
+            "    # alone. Each connection stays open for as long as its page does, so they" \
+            "    # are counted here too: past what one process can watch it stops for every" \
+            "    # site of the host. The few above the site's own share let Reverb refuse" \
+            "    # the ones over it in its own words, which the page understands." \
+            "    location ^~ /live/app/ {" \
+            "        limit_conn ${live_zone} ${LIVE_UPDATES_CONNECTIONS};" \
+            "" \
+            "        if (\$http_upgrade !~* ^websocket\$) {" \
+            "            return 426;" \
+            "        }" \
+            "" \
+            "        proxy_pass http://127.0.0.1:${LIVE_UPDATES_PORT}/app/;" \
+            "        proxy_http_version 1.1;" \
+            "        proxy_set_header Host \$host;" \
+            "        proxy_set_header Upgrade \$http_upgrade;" \
+            "        proxy_set_header Connection \"upgrade\";" \
+            "        # The site's password and cookies are no business of the service." \
+            "        proxy_set_header Authorization \"\";" \
+            "        proxy_set_header Cookie \"\";" \
+            "" \
+            "        # Reverb and the page call each other at least once a minute." \
+            "        proxy_read_timeout 150s;" \
+            "        proxy_send_timeout 150s;" \
             "    }" \
             ""
 
@@ -1018,143 +1070,63 @@ judge_answers() {
     done
 }
 
-# media_probe_path — the public path of one post media file of the deployed
-# release, or nothing: the one request whose answer tells the current
-# public-active render from every earlier one. An AVIF file when there is one,
-# since only its type tells the current render from no-avif-type.
-media_probe_path() {
-    local media pattern file
-    media="$(physical "${APP_ROOT}/current/public/storage/media")"
-    [[ -d "${media}" ]] || return 0
-    for pattern in '*.avif' '*'; do
-        while IFS= read -r file; do
-            file="${file#"${media}"/}"
-            if [[ "${file}" =~ ^[A-Za-z0-9][A-Za-z0-9/._-]*$ && "${file}" != *..* ]]; then
-                printf '/storage/media/%s\n' "${file}"
-                return 0
-            fi
-        done < <(find -L "${media}" -mindepth 1 -maxdepth 8 -type f -name "${pattern}" ! -name '.*' 2>/dev/null | head -n 50)
-    done
+# render_probe ADDRESS TRUST — which public-active render Nginx serves on
+# ADDRESS, by its answer to RENDER_PROOF_PATH: "current", "other" for any other
+# answer of the site, or "none" when it gives none.
+render_probe() {
+    local answer
+    answer="$(https_probe "$1" "${PUBLIC_HOSTNAMES[0]}" "${RENDER_PROOF_PATH}" "$2")"
+    if [[ "${answer##*|}" != 0 ]]; then
+        printf 'none\n'
+    elif [[ "${answer%%|*}" == "${RENDER_PROOF_CODE}" ]]; then
+        printf 'current\n'
+    else
+        printf 'other\n'
+    fi
 }
 
-# media_probe ADDRESS PATH TRUST — post media as the first public hostname
-# answers it on ADDRESS: CODE|CONTENT-TYPE|CACHE-CONTROL. The type is read
-# from the headers https_probe kept in the work directory.
-media_probe() {
-    local code cache
-    IFS='|' read -r code _ cache _ <<<"$(https_probe "$1" "${PUBLIC_HOSTNAMES[0]}" "$2" "$3")"
-    printf '%s|%s|%s\n' "${code}" "$(header_value "${WORK}/https.headers" content-type)" "${cache}"
-}
-
-# media_answer_is_current PATH CODE TYPE CACHE — the answer only the current
-# render gives: 200 with the week's cache, and for an AVIF file its own type.
-media_answer_is_current() {
-    [[ "$2" == 200 && "$4" == "${MEDIA_CACHE_CONTROL}" ]] || return 1
-    [[ "$1" != *.avif || "$3" == "${MEDIA_AVIF_TYPE}" ]]
-}
-
-# media_answers — what post media answers, on every probe address, as
-# ADDRESS|PATH|CODE|TYPE|CACHE lines: the one answer that tells a live site's
-# renders apart, recorded before a change so that a return to an earlier
-# render is proved by it. The file is the one a run chose first (MEDIA_PATH),
-# so every answer of the run is of the same file. Nothing without a media file
-# to ask for.
-media_answers() {
-    local path address
-    path="${MEDIA_PATH:-$(media_probe_path)}"
-    [[ -n "${path}" ]] || return 0
+# render_answers — render_probe on every probe address, as ADDRESS|ANSWER
+# lines: recorded before a change, so that a return from it is held to them.
+render_answers() {
+    local address
     for address in "${PROBE_ADDRESSES[@]}"; do
-        printf '%s|%s|%s\n' "${address}" "${path}" "$(media_probe "${address}" "${path}" insecure)"
+        printf '%s|%s\n' "${address}" "$(render_probe "${address}" insecure)"
     done
 }
 
-# report_render_proof — before a refresh, what will prove which render Nginx
-# serves, after the change and after a return from it: a post media file that
-# answers 200 now, but not as the current render serves it — without the
-# week's Cache-Control from no-media-locations, and an AVIF file without its
-# type from no-avif-type. The proof asks nothing else (compressed text and the
-# build file cache tell no-media-locations apart too, but are not what it
-# reads), so without it neither could be proved, and the refresh is refused.
-# The file and the answers judged here are the run's: the change asks the same
-# file, and a return from it must answer exactly as judged here (BEFORE_MEDIA).
-#
-# One exception. From no-avif-type with no AVIF file deployed, nothing tells
-# the renders apart, yet refusing would leave the live site an earlier render
-# for as long as the application writes no AVIF copy — and every later render
-# change behind it. So any post media file with the week's cache, which both
-# renders give, is accepted, as GO LIVE accepts a site with no media to ask
-# for, and a WARN says the AVIF type, and any return from the change, stay
-# unproven until an AVIF file is deployed.
+# report_render_proof — before a refresh, that Nginx serves the earlier render
+# the file holds. Both renders are public-active, so nothing else would tell
+# whether the change was taken, or a return from it: a live site that already
+# answers as the current render, or does not answer, is refused. The answers
+# judged here are the run's (BEFORE_RENDER).
 report_render_proof() {
-    local path address probed code type cache how
+    local address answer
     section "RENDER PROOF"
 
-    path="$(media_probe_path)"
-    MEDIA_PATH="${path}"
-    BEFORE_MEDIA="$(media_answers)"
-    if [[ -z "${path}" ]]; then
-        item FAIL "render:proof" "no post media file is deployed under ${APP_ROOT}/current/public/storage/media — nothing would tell the current render from the earlier one, after the change or after a return from it"
-        return 0
-    fi
-    if [[ "$(site_render)" == no-avif-type && "${path}" != *.avif ]]; then
-        item WARN "render:proof" "no AVIF post media file is deployed under ${APP_ROOT}/current/public/storage/media — only an AVIF file's type tells the current render from the earlier render no-avif-type, so the change is proved by the media cache alone, which both give, and the AVIF type and any return from the change stay unproven until an AVIF file is deployed"
-        while IFS='|' read -r address probed code type cache; do
-            [[ -n "${address}" ]] || continue
-            if [[ "${code}" == 200 && "${cache}" == "${MEDIA_CACHE_CONTROL}" ]]; then
-                item PASS "render:proof@${address}" "${probed} is HTTP 200 with the week's Cache-Control, as both renders serve it"
-            else
-                [[ -z "${cache}" ]] || code="${code} with Cache-Control: ${cache}"
-                item FAIL "render:proof@${address}" "${probed} answers HTTP ${code} now, not as the earlier render serves it — the change could not be proved"
-            fi
-        done <<<"${BEFORE_MEDIA}"
-        return 0
-    fi
-
-    while IFS='|' read -r address probed code type cache; do
-        [[ -n "${address}" ]] || continue
-        if [[ "${code}" == 200 ]] && ! media_answer_is_current "${probed}" "${code}" "${type}" "${cache}"; then
-            if [[ "${cache}" != "${MEDIA_CACHE_CONTROL}" ]]; then
-                how="without the week's Cache-Control"
-            else
-                how="as ${type:-no type}, not ${MEDIA_AVIF_TYPE}"
-            fi
-            item PASS "render:proof@${address}" "${probed} is HTTP 200 ${how}, as the earlier render serves it — the change, and any return from it, can be proved"
-        else
-            [[ -z "${cache}" ]] || code="${code} with Cache-Control: ${cache}"
-            [[ "${probed}" != *.avif ]] || code="${code} as ${type:-no type}"
-            item FAIL "render:proof@${address}" "${probed} answers HTTP ${code} now, not as the earlier render serves it — neither the change nor a return from it could be proved"
-        fi
-    done <<<"${BEFORE_MEDIA}"
+    BEFORE_RENDER="$(render_answers)"
+    while IFS='|' read -r address answer; do
+        case "${answer}" in
+            other)
+                item PASS "render:proof@${address}" "${RENDER_PROOF_PATH} is not HTTP ${RENDER_PROOF_CODE}, as an earlier render serves it — the change, and any return from it, can be proved" ;;
+            current)
+                item FAIL "render:proof@${address}" "${RENDER_PROOF_PATH} is HTTP ${RENDER_PROOF_CODE} already — Nginx serves the current render while the file holds an earlier one, so neither the change nor a return from it could be proved" ;;
+            *)
+                item FAIL "render:proof@${address}" "${RENDER_PROOF_PATH} is not answered — neither the change nor a return from it could be proved" ;;
+        esac
+    done <<<"${BEFORE_RENDER}"
 }
 
 # judge_current_render — after a change to public-active, that Nginx serves the
-# current render and not an earlier one: a post media file comes with the
-# week's Cache-Control, and an AVIF one as image/avif, which no earlier render
-# gives both. It is the one answer judged (compressed text and the build file
-# cache are not), so without it a reload that never took effect would pass as
-# one that did. With no media file to ask for, said so and not judged.
+# current render and not an earlier one: without it a reload that never took
+# effect would pass as one that did.
 judge_current_render() {
-    local path address code type cache served expected
-    path="${MEDIA_PATH:-$(media_probe_path)}"
-    if [[ -z "${path}" ]]; then
-        item WARN "https:${PUBLIC_HOSTNAMES[0]}:media" "no post media file is deployed to ask for — that Nginx serves the current render is not proved by its media cache"
-        return 0
-    fi
+    local address
 
     for address in "${PROBE_ADDRESSES[@]}"; do
-        IFS='|' read -r code type cache <<<"$(media_probe "${address}" "${path}" "${PUBLIC_TRUST}")"
-        if media_answer_is_current "${path}" "${code}" "${type}" "${cache}"; then
-            served="with Cache-Control: ${MEDIA_CACHE_CONTROL}"
-            [[ "${path}" != *.avif ]] || served="${served} as ${MEDIA_AVIF_TYPE}"
-            item PASS "https:${PUBLIC_HOSTNAMES[0]}@${address}:media" "${path} is HTTP 200 ${served} — the current render is served"
+        if [[ "$(render_probe "${address}" "${PUBLIC_TRUST}")" == current ]]; then
+            item PASS "https:${PUBLIC_HOSTNAMES[0]}@${address}:render" "${RENDER_PROOF_PATH} is HTTP ${RENDER_PROOF_CODE} — the current render is served"
         else
-            served="with Cache-Control '${cache}'"
-            expected="${MEDIA_CACHE_CONTROL}"
-            if [[ "${path}" == *.avif ]]; then
-                served="${served} as '${type}'"
-                expected="${expected} as ${MEDIA_AVIF_TYPE}"
-            fi
-            item FAIL "https:${PUBLIC_HOSTNAMES[0]}@${address}:media" "${path} answered HTTP ${code} ${served}, not ${expected} — Nginx does not serve the current render"
+            item FAIL "https:${PUBLIC_HOSTNAMES[0]}@${address}:render" "${RENDER_PROOF_PATH} is not HTTP ${RENDER_PROOF_CODE} — Nginx does not serve the current render"
         fi
     done
 }
@@ -1419,10 +1391,10 @@ restore_https_state() {
         if ! wait_for_state "${PREVIOUS_STATE}"; then
             printf 'restore: %s does not answer as %s again\n' "${PUBLIC_HOSTNAMES[0]}" "${PREVIOUS_STATE}" >&2
             ok=false
-        elif [[ "$(media_answers)" != "${BEFORE_MEDIA}" ]]; then
-            # Both renders of a live site are public-active: only post media
+        elif [[ "$(render_answers)" != "${BEFORE_RENDER}" ]]; then
+            # Both renders of a live site are public-active: only this answer
             # tells which one Nginx serves.
-            printf 'restore: post media does not answer as before this run — Nginx may still serve the render this run wrote\n' >&2
+            printf 'restore: %s does not answer as before this run — Nginx may still serve the render this run wrote\n' "${RENDER_PROOF_PATH}" >&2
             ok=false
         fi
     fi
@@ -1453,11 +1425,9 @@ transition() {
     local from="$1" to="$2" count_before after
 
     PREVIOUS_STATE="${from}"
-    # Post media as a refresh's proof judged it, or as it answers now: one
-    # file for the whole run, so a return from the change is held to answers
-    # of the same file.
-    [[ -n "${MEDIA_PATH}" ]] || MEDIA_PATH="$(media_probe_path)"
-    [[ -n "${BEFORE_MEDIA}" ]] || BEFORE_MEDIA="$(media_answers)"
+    # Which render Nginx serves, as a refresh's proof judged it or as it
+    # answers now: what a return from the change is held to.
+    [[ -n "${BEFORE_RENDER}" ]] || BEFORE_RENDER="$(render_answers)"
     BEFORE_ROUTES="$(https_routes)"
     BEFORE_PROBES="$(probe_unchanged_names)"
     BEFORE_HTTPS="$(probe_https_others)"

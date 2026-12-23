@@ -50,7 +50,8 @@
 #     unchanged — and prepare-public-http then refuses the site; a second apply
 #     is a no-op; the renewal hook reloads Nginx for a renewed tits.guru, which
 #     is then served, and does nothing for mx1.tits.guru; GO LIVE is refused for
-#     a planned target; the public-active render passes nginx -t; a live site
+#     a planned target; the public-active render passes nginx -t, and is told
+#     from an earlier one by the live updates' address; a live site
 #     serving an untrusted or an expired certificate, with the two registries
 #     disagreeing on its lifecycle, is closed by --deactivate all the same, and
 #     --verify still reports the certificate; a failed nginx -t or reload puts
@@ -681,6 +682,7 @@ run_public_https activate --confirm-public
 result_is "HTTPS: GO LIVE is refused for a planned target" 1 '.status == "fail" and .state == "tls-ready" and (.changed | not)'
 
 # The public-active render is valid Nginx: checked in place, without a reload.
+# render_public_active [RENDER] — RENDER names an earlier one.
 cp -p "${PUBLIC_FILE}" "${WORK}/tls-ready-render"
 render_public_active() {
     (
@@ -689,7 +691,7 @@ render_public_active() {
         TARGET_ID="${TARGET}"; MODE=check
         load_target >/dev/null
         load_https_target
-        render_https_site public-active
+        render_https_site public-active "$@"
     ) >"${PUBLIC_FILE}"
 }
 render_public_active
@@ -698,7 +700,29 @@ if grep -q 'fastcgi_pass unix:' "${PUBLIC_FILE}" && nginx -t >/dev/null 2>&1; th
 else
     fail "HTTPS: the public-active render fails nginx -t: $(nginx -t 2>&1 | head -1)"
 fi
+
+# What proves a refresh, asked of a real Nginx: the current render answers a
+# plain request to the live updates' address 426 itself, and passes a page's
+# WebSocket on (nothing listens for it here, so 502); an earlier render hands
+# the address to the application (no release is deployed here, so 404).
+live_address() {
+    curl --silent --globoff --noproxy '*' --http1.1 --max-time 5 --insecure --resolve "${PUBLIC_HOST}:443:$1" \
+        -o /dev/null -w '%{http_code}' "${@:2}" "https://${PUBLIC_HOST}/live/app/which-render" 2>/dev/null || true
+}
+"${WORK}/bin/systemctl" reload nginx
+sleep 1
+for address in 127.0.0.1 '[::1]'; do
+    expect "HTTPS: the current render answers the live updates' address itself on ${address}" "$(live_address "${address}")" 426
+    expect "HTTPS: and passes a page's WebSocket on from ${address}" "$(live_address "${address}" -H 'Connection: Upgrade' -H 'Upgrade: websocket')" 502
+done
+render_public_active no-live-updates
+"${WORK}/bin/systemctl" reload nginx
+sleep 1
+expect "HTTPS: an earlier render hands the live updates' address to the application" "$(live_address 127.0.0.1)" 404
 cp -p "${WORK}/tls-ready-render" "${PUBLIC_FILE}"
+"${WORK}/bin/systemctl" reload nginx
+sleep 1
+master_kept "HTTPS live updates' address"
 
 # Closing a live site in an emergency: the public-active render loaded, as GO
 # LIVE leaves it (no PHP-FPM answers behind it here, and closing never asks),
