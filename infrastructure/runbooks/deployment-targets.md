@@ -552,7 +552,9 @@ string or a float is rejected) of at least 1. `backup.minimum_retained_backups`
 is required on every target and must be a strict JSON integer of at least
 **2**: age-based backup retention must never be able to reduce the backup
 count below this minimum, so a registry that even permits fewer than two
-retained backups is invalid.
+retained backups is invalid. `backup.offsite_monthly_months` may be left out: an
+integer of at least 1, for how many months back the first offsite backup of each
+is kept — see [`backups.md`](backups.md).
 
 Beyond per-field rules, validation rejects collisions across targets on every
 value where sharing would be actively unsafe:

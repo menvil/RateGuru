@@ -1365,6 +1365,22 @@ it('takes one media and one static hostname, neither of them a target’s public
     'false' => ['.targets["staging-main"].NAME = false', 'NAME must be one bare hostname'],
 ])->with(['media_hostname', 'static_hostname']);
 
+it('takes for how many months a target keeps a monthly backup, or none', function (string $mutation, ?string $refusal) {
+    [$exit, $output] = validateMutatedRegistry($mutation);
+
+    $refusal === null
+        ? expect($exit)->toBe(0, $output)
+        : expect($exit)->not->toBe(0)->and($output)->toContain($refusal);
+})->with([
+    'none' => ['del(.targets["staging-main"].backup.offsite_monthly_months)', null],
+    'three months' => ['.targets["staging-main"].backup.offsite_monthly_months = 3', null],
+    'one month' => ['.targets["staging-main"].backup.offsite_monthly_months = 1', null],
+    'half a month' => ['.targets["staging-main"].backup.offsite_monthly_months = 0.5', '.backup.offsite_monthly_months must be a positive integer'],
+    'no months' => ['.targets["staging-main"].backup.offsite_monthly_months = 0', '.backup.offsite_monthly_months must be a positive integer'],
+    'months in words' => ['.targets["staging-main"].backup.offsite_monthly_months = "3"', '.backup.offsite_monthly_months must be a positive integer'],
+    'null months' => ['.targets["staging-main"].backup.offsite_monthly_months = null', '.backup.offsite_monthly_months must be a positive integer'],
+]);
+
 it('rejects secret-like property names at any depth', function () {
     $cases = [
         '.targets["staging-main"].password = "x"',

@@ -592,6 +592,8 @@ it('confines every restore concern in the shared library to its own sections', f
     // own section does not fail, it just stops guarding.
     $formatStart = mb_strpos($common, '# --- backup format contract (begin) ---');
     $formatEnd = mb_strpos($common, '# --- backup format contract (end) ---');
+    $propertiesStart = mb_strpos($common, '# --- registry properties (begin) ---');
+    $propertiesEnd = mb_strpos($common, '# --- registry properties (end) ---');
     $gatesStart = mb_strpos($common, '# --- registry lifecycle gates (begin) ---');
     $gatesEnd = mb_strpos($common, '# --- registry lifecycle gates (end) ---');
     $lockStart = mb_strpos($common, '# --- host infrastructure lock (begin) ---');
@@ -604,6 +606,8 @@ it('confines every restore concern in the shared library to its own sections', f
 
     expect($formatStart)->not->toBeFalse('the backup format contract section is missing from common');
     expect($formatEnd)->toBeGreaterThan($formatStart);
+    expect($propertiesStart)->not->toBeFalse('the registry properties section is missing from common');
+    expect($propertiesEnd)->toBeGreaterThan($propertiesStart);
     expect($gatesStart)->not->toBeFalse('the registry lifecycle gates section is missing from common');
     expect($gatesEnd)->toBeGreaterThan($gatesStart);
     expect($gatesStart)->toBeGreaterThan($formatEnd);
@@ -619,6 +623,11 @@ it('confines every restore concern in the shared library to its own sections', f
 
     $formatSection = mb_substr($common, $formatStart, $formatEnd - $formatStart);
     $restoreSections = mb_substr($common, $guardStart, $end - $guardStart);
+
+    // What each target's registry entry says, one function a property. A new
+    // property needs a new line here and nowhere else, and like a gate it only
+    // reads: what may be in it is pinned below.
+    $propertiesSection = mb_substr($common, $propertiesStart, $propertiesEnd - $propertiesStart);
 
     // The fourth delimited section, and the reason it exists: `common` is
     // where lifecycle becomes permission, so a new lifecycle gate has to be
@@ -667,6 +676,7 @@ it('confines every restore concern in the shared library to its own sections', f
         expect(
             str_contains($formatSection, $line)
             || str_contains($restoreSections, $line)
+            || str_contains($propertiesSection, $line)
             || str_contains($gatesSection, $line)
             || str_contains($lockSection, $line)
             || str_contains($contractSection, $line)
@@ -696,6 +706,13 @@ it('confines every restore concern in the shared library to its own sections', f
         ->not->toContain('jq -')
         ->not->toContain('curl')
         ->not->toContain('setfacl');
+
+    // A property is read, and nothing else is done with it here.
+    expect(executableSourceLines($propertiesSection))
+        ->not->toMatch('/^\s*(rm|mv|cp|install|touch|mkdir|chmod|chown|setfacl|psql|systemctl|rclone)\s/m')
+        // Nor written anywhere, quoted or not.
+        ->not->toContain('>')
+        ->not->toContain('curl');
 
     // And what it IS: every gate in it resolves the target through the same
     // accessors and refuses through the same fail().

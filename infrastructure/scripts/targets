@@ -108,6 +108,12 @@ OPTIONAL_STRINGS=(
     .static_hostname
 )
 
+OPTIONAL_POSITIVE_INTEGERS=(
+    # For how many months back the first offsite backup of each month outlives
+    # the daily ones. Left out, none does.
+    .backup.offsite_monthly_months
+)
+
 REQUIRED_POSITIVE_INTEGERS=(
     .release_retention
     .backup.local_retention_days
@@ -377,14 +383,16 @@ def file_host_sites: .nginx.site_name | strings | . + "-media", . + "-static";
     # One try per property: a target that is not an object, or a nested object
     # that is a scalar, must fail that property alone — exactly what a failing
     # per-property jq process did — and never abort the whole snapshot.
-    for path in "${REQUIRED_STRINGS[@]}" "${OPTIONAL_STRINGS[@]}" "${REQUIRED_POSITIVE_INTEGERS[@]}" "${REQUIRED_MINIMUM_COUNTS[@]}"; do
+    for path in "${REQUIRED_STRINGS[@]}" "${OPTIONAL_STRINGS[@]}" "${REQUIRED_POSITIVE_INTEGERS[@]}" "${OPTIONAL_POSITIVE_INTEGERS[@]}" "${REQUIRED_MINIMUM_COUNTS[@]}"; do
         SNAPSHOT_PROGRAM+="(try [ (\$t | ${path}) ] catch null) as \$w | rec(\$pk + \"${path}\"; (\$w | class)), rec(\$wk + \"${path}\"; (\$w | value)), "
     done
 
     # Whether an optional property is there at all: null and false are not a
-    # string left out, they are a value that is not one.
-    for path in "${OPTIONAL_STRINGS[@]}"; do
-        SNAPSHOT_PROGRAM+="rec(\$pk + \"${path} there\"; (try (\$t | has(\"${path#.}\")) catch false | tostring)), "
+    # value left out, they are a value that is not one.
+    local parent
+    for path in "${OPTIONAL_STRINGS[@]}" "${OPTIONAL_POSITIVE_INTEGERS[@]}"; do
+        parent="${path%.*}"
+        SNAPSHOT_PROGRAM+="rec(\$pk + \"${path} there\"; (try (\$t | ${parent:-.} | has(\"${path##*.}\")) catch false | tostring)), "
     done
 
     SNAPSHOT_PROGRAM+='empty ),
@@ -682,6 +690,17 @@ validate_target() {
 
         if ! is_positive_integer "${value}"; then
             problem "${target_id}: ${path} must be a positive integer, got ${value}"
+        fi
+    done
+
+    for path in "${OPTIONAL_POSITIVE_INTEGERS[@]}"; do
+        local value there
+        snapshot_get there "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}${path} there"
+        snapshot_get class "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}${path}"
+        snapshot_get value "W${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}${path}"
+
+        if [[ "${there}" == true ]] && { [[ "${class}" != "i" ]] || ! is_positive_integer "${value}"; }; then
+            problem "${target_id}: ${path} must be a positive integer, or left out (got '${value}')"
         fi
     done
 

@@ -183,6 +183,8 @@ infrastructure, and moves out once a second project exists.
   [`runbooks/file-hosts.md`](runbooks/file-hosts.md);
 - going on when the service a site keeps its media at fails — see
   [`runbooks/media-stores.md`](runbooks/media-stores.md);
+- moving a domain's DNS to another provider, and proving the copy first — see
+  [`runbooks/dns-move.md`](runbooks/dns-move.md);
 - the live-updates service: Laravel Reverb, one for the host, in an application
   of its own (`live-updates/`) — see
   [`runbooks/live-updates.md`](runbooks/live-updates.md);
