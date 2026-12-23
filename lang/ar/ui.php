@@ -228,6 +228,7 @@ return [
         'title' => 'الإشعارات',
         'empty' => 'لا توجد إشعارات بعد',
         'mark_as_read' => 'وضع علامة كمقروء',
+        'mark_all_as_read' => 'وضع علامة على الكل كمقروء',
         'fallback_message' => 'إشعار',
 
         // Keyed by the notification's own `type`, so the renderer
@@ -236,11 +237,16 @@ return [
         // username inside right-to-left text, instead of after it.
         'messages' => [
             'post_approved' => 'تمت الموافقة على منشورك',
+            'post_rejected' => 'لم تتم الموافقة على منشورك «:title»',
             'video_post_published' => 'الفيديو جاهز وتم نشر منشورك',
             'video_post_pending' => 'الفيديو جاهز ومنشورك بانتظار المراجعة',
             'video_post_failed' => 'تعذّرت معالجة الفيديو. يُرجى رفع ملف آخر.',
-            'post_commented' => "علّق \u{200E}@:username على منشورك",
-            'followed_author_posted' => "نشر \u{200E}@:username :title",
+            'post_commented' => 'علّق :name على منشورك',
+            'post_commented_by_many' => 'علّق :name و:count آخر على منشورك|علّق :name و:count شخص آخر على منشورك|علّق :name و:count شخصان آخران على منشورك|علّق :name و:count أشخاص آخرون على منشورك|علّق :name و:count شخصًا آخر على منشورك|علّق :name و:count شخص آخر على منشورك',
+            'comment_replied' => 'ردّ :name على تعليقك',
+            'comment_replied_by_many' => 'ردّ :name و:count آخر على تعليقك|ردّ :name و:count شخص آخر على تعليقك|ردّ :name و:count شخصان آخران على تعليقك|ردّ :name و:count أشخاص آخرون على تعليقك|ردّ :name و:count شخصًا آخر على تعليقك|ردّ :name و:count شخص آخر على تعليقك',
+            'discussion_replied' => 'ردّ :name في نقاش شاركت فيه',
+            'followed_author_posted' => 'نشر :name :title',
         ],
     ],
     'theme' => 'المظهر',

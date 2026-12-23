@@ -220,17 +220,23 @@ return [
         'title' => 'Ilmoitukset',
         'empty' => 'Ei vielä ilmoituksia',
         'mark_as_read' => 'Merkitse luetuksi',
+        'mark_all_as_read' => 'Merkitse kaikki luetuiksi',
         'fallback_message' => 'Ilmoitus',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Julkaisusi hyväksyttiin',
+            'post_rejected' => 'Julkaisuasi ”:title” ei hyväksytty',
             'video_post_published' => 'Videosi on valmis ja julkaisusi on julkaistu',
             'video_post_pending' => 'Videosi on valmis ja julkaisusi odottaa moderointia',
             'video_post_failed' => 'Videotasi ei voitu käsitellä. Lataa toinen tiedosto.',
-            'post_commented' => '@:username kommentoi julkaisuasi',
-            'followed_author_posted' => '@:username julkaisi: :title',
+            'post_commented' => ':name kommentoi julkaisuasi',
+            'post_commented_by_many' => ':name ja :count muu kommentoivat julkaisuasi|:name ja :count muuta kommentoivat julkaisuasi',
+            'comment_replied' => ':name vastasi kommenttiisi',
+            'comment_replied_by_many' => ':name ja :count muu vastasivat kommenttiisi|:name ja :count muuta vastasivat kommenttiisi',
+            'discussion_replied' => ':name vastasi keskustelussa, johon osallistut',
+            'followed_author_posted' => ':name julkaisi: :title',
         ],
     ],
     'theme' => 'Teema',

@@ -141,7 +141,7 @@ it('renders comment item component with body', function () {
         ->toContain('Looks delicious.');
 });
 
-it('renders comment author name and username', function () {
+it('names the comment\'s author by the name they show, their profile a link away', function () {
     $user = User::factory()->make([
         'name' => 'Ivan',
         'username' => 'ivan',
@@ -155,8 +155,9 @@ it('renders comment author name and username', function () {
     ]);
 
     expect($html)
-        ->toContain('Ivan')
-        ->toContain('@ivan');
+        ->toContain('<bdi>Ivan</bdi>')
+        ->toContain('href="'.route('profile.show', 'ivan').'"')
+        ->not->toContain('@ivan');
 });
 
 it('does not break when user relation is missing', function () {

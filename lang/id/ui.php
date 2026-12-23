@@ -220,17 +220,23 @@ return [
         'title' => 'Notifikasi',
         'empty' => 'Belum ada notifikasi',
         'mark_as_read' => 'Tandai sudah dibaca',
+        'mark_all_as_read' => 'Tandai semua sudah dibaca',
         'fallback_message' => 'Notifikasi',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Postingan Anda telah disetujui',
+            'post_rejected' => 'Postingan Anda “:title” tidak disetujui',
             'video_post_published' => 'Video Anda sudah siap dan postingan Anda telah dipublikasikan',
             'video_post_pending' => 'Video Anda sudah siap dan postingan Anda menunggu moderasi',
             'video_post_failed' => 'Video Anda tidak dapat diproses. Unggah file lain.',
-            'post_commented' => '@:username mengomentari postingan Anda',
-            'followed_author_posted' => '@:username memposting :title',
+            'post_commented' => ':name mengomentari postingan Anda',
+            'post_commented_by_many' => ':name dan :count orang lainnya mengomentari postingan Anda',
+            'comment_replied' => ':name membalas komentar Anda',
+            'comment_replied_by_many' => ':name dan :count orang lainnya membalas komentar Anda',
+            'discussion_replied' => ':name membalas dalam diskusi yang Anda ikuti',
+            'followed_author_posted' => ':name memposting :title',
         ],
     ],
     'theme' => 'Tema',

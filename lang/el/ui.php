@@ -220,17 +220,23 @@ return [
         'title' => 'Ειδοποιήσεις',
         'empty' => 'Δεν υπάρχουν ακόμη ειδοποιήσεις',
         'mark_as_read' => 'Σήμανση ως αναγνωσμένο',
+        'mark_all_as_read' => 'Σήμανση όλων ως αναγνωσμένα',
         'fallback_message' => 'Ειδοποίηση',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Η ανάρτησή σας εγκρίθηκε',
+            'post_rejected' => 'Η ανάρτησή σας «:title» δεν εγκρίθηκε',
             'video_post_published' => 'Το βίντεό σας είναι έτοιμο και η ανάρτηση δημοσιεύτηκε',
             'video_post_pending' => 'Το βίντεό σας είναι έτοιμο και η ανάρτηση περιμένει έλεγχο',
             'video_post_failed' => 'Δεν ήταν δυνατή η επεξεργασία του βίντεό σας. Ανεβάστε άλλο αρχείο.',
-            'post_commented' => '@:username σχολίασε την ανάρτησή σας',
-            'followed_author_posted' => '@:username δημοσίευσε: :title',
+            'post_commented' => ':name σχολίασε την ανάρτησή σας',
+            'post_commented_by_many' => ':name και :count ακόμη σχολίασαν την ανάρτησή σας|:name και :count ακόμη σχολίασαν την ανάρτησή σας',
+            'comment_replied' => ':name απάντησε στο σχόλιό σας',
+            'comment_replied_by_many' => ':name και :count ακόμη απάντησαν στο σχόλιό σας|:name και :count ακόμη απάντησαν στο σχόλιό σας',
+            'discussion_replied' => ':name απάντησε σε συζήτηση στην οποία συμμετέχετε',
+            'followed_author_posted' => ':name δημοσίευσε: :title',
         ],
     ],
     'theme' => 'Θέμα',

@@ -220,17 +220,23 @@ return [
         'title' => 'Pemberitahuan',
         'empty' => 'Belum ada pemberitahuan',
         'mark_as_read' => 'Tandakan sebagai dibaca',
+        'mark_all_as_read' => 'Tandakan semua sebagai dibaca',
         'fallback_message' => 'Pemberitahuan',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Siaran anda telah diluluskan',
+            'post_rejected' => 'Siaran anda “:title” tidak diluluskan',
             'video_post_published' => 'Video anda sudah sedia dan siaran anda telah diterbitkan',
             'video_post_pending' => 'Video anda sudah sedia dan siaran anda menunggu penyederhanaan',
             'video_post_failed' => 'Video anda tidak dapat diproses. Sila muat naik fail lain.',
-            'post_commented' => '@:username mengulas siaran anda',
-            'followed_author_posted' => '@:username menyiarkan :title',
+            'post_commented' => ':name mengulas siaran anda',
+            'post_commented_by_many' => ':name dan :count orang lain mengulas siaran anda',
+            'comment_replied' => ':name membalas komen anda',
+            'comment_replied_by_many' => ':name dan :count orang lain membalas komen anda',
+            'discussion_replied' => ':name membalas dalam perbincangan yang anda sertai',
+            'followed_author_posted' => ':name menyiarkan :title',
         ],
     ],
     'theme' => 'Tema',

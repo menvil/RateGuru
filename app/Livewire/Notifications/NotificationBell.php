@@ -2,16 +2,12 @@
 
 namespace App\Livewire\Notifications;
 
-use App\Actions\Engagement\TellMedalSummariesAction;
-use App\Actions\Notifications\TellUnreadNoticesAction;
+use App\Actions\Notifications\ReadNoticesAction;
 use App\Models\User;
-use App\Notifications\MedalsSummaryNotification;
-use App\Notifications\SiteTextReviewNotice;
 use App\Queries\Notifications\BellNoticesQuery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\DatabaseNotification;
-use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -20,8 +16,6 @@ use Livewire\Component;
  */
 final class NotificationBell extends Component
 {
-    private const SHOWN = 10;
-
     /**
      * Whether the list is drawn. The header's bell, on every member's page,
      * starts with it not yet loaded (`:list-shown="false"`): the badge counts,
@@ -56,41 +50,30 @@ final class NotificationBell extends Component
         // a tie in time, so the same ones are shown on every render.
         $user = auth()->user();
         $bell = app(BellNoticesQuery::class);
-        $unread = $bell->shown($user->unreadNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN)->get();
-        $notices = $unread->count() >= self::SHOWN
-            ? $unread
-            : $unread->concat($bell->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN - $unread->count())->get());
+        $unread = $bell->newestUnread($user);
 
-        // A summary of medals leads to where the member's medals are now: their profile under the name they have today,
-        // not the one they had when it was written.
-        return $notices->each(function (DatabaseNotification $notice) use ($user): void {
-            if ($notice->type === MedalsSummaryNotification::class) {
-                $notice->data = [...$notice->data, 'url' => TellMedalSummariesAction::medalsUrl($user)];
-            }
-        });
+        return $unread->count() >= BellNoticesQuery::LISTED
+            ? $unread
+            : $unread->concat($bell->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(BellNoticesQuery::LISTED - $unread->count())->get());
     }
 
-    public function markAsRead(string $notificationId): void
+    /** @param  string|null  $asShown  the notice as the page showed it (BellNoticesQuery::stamp()) */
+    public function markAsRead(string $notificationId, ?string $asShown = null): void
     {
-        if (! auth()->check() || ! Str::isUuid($notificationId)) {
-            return;
+        $member = auth()->user();
+
+        if ($member instanceof User) {
+            app(ReadNoticesAction::class)->one($member, $notificationId, $asShown);
         }
+    }
 
-        // Only what this bell shows: a Translation notice is read in the admin panel, never here.
-        $notification = auth()->user()
-            ->notifications()
-            ->whereKey($notificationId)
-            ->where('type', '!=', SiteTextReviewNotice::class)
-            ->first();
+    public function markAllAsRead(): void
+    {
+        $member = auth()->user();
 
-        if ($notification === null) {
-            return;
+        if ($member instanceof User) {
+            app(ReadNoticesAction::class)->all($member);
         }
-
-        $notification->markAsRead();
-
-        // The member's other pages follow.
-        app(TellUnreadNoticesAction::class)->afterwards((int) auth()->id());
     }
 
     /** A notice read elsewhere — a moment showing it — draws the bell again, its count with it. */
@@ -103,11 +86,9 @@ final class NotificationBell extends Component
         $counted = $member instanceof User ? app(BellNoticesQuery::class)->unreadNow($member) : ['unread' => 0, 'at' => 0];
         $this->unread = $counted['unread'];
 
-        // The unread ones come first, the newest of them before the others.
-        $newest = $this->notifications->first();
-
         return view('livewire.notifications.notification-bell', [
-            'newest' => $newest?->read_at === null ? $newest?->id : null,
+            'newest' => BellNoticesQuery::stampOfAll($this->notifications->whereNull('read_at')),
+            'member' => $member,
             'countedAt' => $counted['at'],
         ]);
     }

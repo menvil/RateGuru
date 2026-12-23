@@ -220,17 +220,23 @@ return [
         'title' => 'შეტყობინებები',
         'empty' => 'შეტყობინებები ჯერ არ არის',
         'mark_as_read' => 'წაკითხულად მონიშვნა',
+        'mark_all_as_read' => 'ყველას წაკითხულად მონიშვნა',
         'fallback_message' => 'შეტყობინება',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'თქვენი პოსტი დამტკიცდა',
+            'post_rejected' => 'თქვენი პოსტი „:title“ არ დამტკიცდა',
             'video_post_published' => 'თქვენი ვიდეო მზადაა და პოსტი გამოქვეყნდა',
             'video_post_pending' => 'თქვენი ვიდეო მზადაა და პოსტი მოდერაციას ელოდება',
             'video_post_failed' => 'თქვენი ვიდეოს დამუშავება ვერ მოხერხდა. ატვირთეთ სხვა ფაილი.',
-            'post_commented' => 'მომხმარებელმა @:username დააკომენტარა თქვენი პოსტი',
-            'followed_author_posted' => 'მომხმარებელმა @:username გამოაქვეყნა პოსტი „:title“',
+            'post_commented' => 'მომხმარებელმა :name დააკომენტარა თქვენი პოსტი',
+            'post_commented_by_many' => 'ახალი კომენტარები თქვენს პოსტზე: :name და კიდევ :count',
+            'comment_replied' => 'მომხმარებელმა :name უპასუხა თქვენს კომენტარს',
+            'comment_replied_by_many' => 'ახალი პასუხები თქვენს კომენტარზე: :name და კიდევ :count',
+            'discussion_replied' => 'მომხმარებელმა :name უპასუხა დისკუსიაში, რომელშიც მონაწილეობთ',
+            'followed_author_posted' => 'მომხმარებელმა :name გამოაქვეყნა პოსტი „:title“',
         ],
     ],
     'theme' => 'თემა',

@@ -4,6 +4,7 @@ namespace App\Services\Notifications;
 
 use App\Models\Concerns\LocksUsersInOrder;
 use App\Models\User;
+use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
 
@@ -32,12 +33,67 @@ final class LifecycleSafeDatabaseNotifier
 {
     use LocksUsersInOrder;
 
+    /** The most people one notice of many keeps in mind: what it says of more stays at this number. */
+    private const int MOST_TOGETHER = 500;
+
+    /** How many of a recipient's notices of one post or discussion are read again: more than fit into one second. */
+    private const int NEWEST = 10;
+
     /**
      * @param  callable(User $freshIdentitySource): Notification  $notification
      */
     public function send(int $recipientId, int $identitySourceId, callable $notification): bool
     {
-        return DB::transaction(function () use ($recipientId, $identitySourceId, $notification): bool {
+        return $this->underLock($recipientId, $identitySourceId, function (User $recipient, User $identitySource) use ($notification): void {
+            $recipient->notify($notification($identitySource));
+        });
+    }
+
+    /**
+     * The same, as one unread notice for everything that belongs together — the comments on one post — however many
+     * people it comes from: the notice not read yet gives way to the new one, which says how many others are in it.
+     * It keeps the id, so a page that lists the one before still opens and marks it.
+     *
+     * The recipient is told of a comment once, and of none once told of a later one there: two at the same moment, or a
+     * job that runs again, may come in any order, and the notice leads to the newest.
+     *
+     * The notification puts the key, the comment and the others into its payload (`together`, `comment_id`, `others`),
+     * which is where they are read from the next time.
+     *
+     * @param  callable(User $freshIdentitySource, list<int> $others): Notification  $notification
+     */
+    public function sendTogether(int $recipientId, int $identitySourceId, string $together, int $commentId, callable $notification): bool
+    {
+        return $this->underLock($recipientId, $identitySourceId, function (User $recipient, User $identitySource) use ($together, $commentId, $notification): void {
+            $unread = $recipient->unreadNotifications()->where('data->together', $together)->first();
+            // The newest say which comment was told of last, those read since among them.
+            $told = $recipient->notifications()->where('data->together', $together)
+                ->reorder()->latest()->orderByDesc('id')->limit(self::NEWEST)->get();
+
+            if ($told->concat([$unread])->filter()->contains(fn (DatabaseNotification $notice): bool => ($notice->data['comment_id'] ?? 0) >= $commentId)) {
+                return;
+            }
+
+            $people = $unread === null ? [] : [...($unread->data['others'] ?? []), $unread->data['actor_id'] ?? null];
+            $others = array_values(array_unique(array_filter($people, fn (mixed $id): bool => is_int($id) && $id !== $identitySource->id)));
+
+            $new = $notification($identitySource, array_slice($others, -self::MOST_TOGETHER));
+
+            if ($unread !== null) {
+                $unread->delete();
+                $new->id = (string) $unread->id;
+            }
+
+            $recipient->notify($new);
+        });
+    }
+
+    /**
+     * @param  callable(User $recipient, User $identitySource): void  $tell
+     */
+    private function underLock(int $recipientId, int $identitySourceId, callable $tell): bool
+    {
+        return DB::transaction(function () use ($recipientId, $identitySourceId, $tell): bool {
             $locked = $this->lockUsersInOrder($recipientId, $identitySourceId);
 
             $recipient = $locked->get($recipientId);
@@ -51,7 +107,7 @@ final class LifecycleSafeDatabaseNotifier
                 return false;
             }
 
-            $recipient->notify($notification($identitySource));
+            $tell($recipient, $identitySource);
 
             return true;
         });

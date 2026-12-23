@@ -16,7 +16,8 @@ use Illuminate\Support\HtmlString;
  *
  * Three payload shapes exist and all three have to render:
  *
- *   1. `message_key` + `message_params` — everything written from now on;
+ *   1. `message_key` + `message_params` — everything written from now on —
+ *      and `message_count` where the sentence has plural forms;
  *   2. `message` — rows written before that, kept readable rather than
  *      rewritten, because a backfill can be wrong and a fallback cannot;
  *   3. neither — a payload from a notification type nobody anticipated.
@@ -29,13 +30,11 @@ use Illuminate\Support\HtmlString;
 final class NotificationMessage
 {
     /**
-     * The parameters that carry text people wrote — a post's title — read
-     * their own way inside the sentence in the bell (see html()). The @name
-     * is not among them: the translations put a left-to-right mark before
-     * "@:username" so the "@" stays in front of the name, and an isolate
-     * around the name alone would cut the "@" off it.
+     * The parameters that carry text people wrote — a post's title, a
+     * member's name — read their own way inside the sentence in the bell
+     * (see html()).
      */
-    private const WRITTEN_PARAMETERS = ['title'];
+    private const WRITTEN_PARAMETERS = ['title', 'name'];
 
     public static function for(DatabaseNotification $notification): string
     {
@@ -45,9 +44,9 @@ final class NotificationMessage
         $key = $data['message_key'] ?? null;
 
         if (is_string($key) && $key !== '') {
-            $params = $data['message_params'] ?? [];
+            $count = self::count($data);
 
-            return __($key, is_array($params) ? $params : []);
+            return $count === null ? __($key, self::params($data)) : trans_choice($key, $count, self::params($data));
         }
 
         $legacy = $data['message'] ?? null;
@@ -60,8 +59,8 @@ final class NotificationMessage
     }
 
     /**
-     * The same text as for(), as the bell draws it: a post's title put into
-     * the sentence sits in a <bdi>, so an English title keeps its punctuation
+     * The same text as for(), as the bell draws it: a post's title or a name
+     * put into the sentence sits in a <bdi>, so an English title keeps its punctuation
      * at its end in an Arabic sentence and an Arabic title in an English one.
      */
     public static function html(DatabaseNotification $notification): HtmlString
@@ -75,9 +74,45 @@ final class NotificationMessage
             return new HtmlString(e(self::for($notification)));
         }
 
-        $params = is_array($data['message_params'] ?? null) ? $data['message_params'] : [];
+        $params = self::params($data);
         $written = array_intersect_key($params, array_flip(self::WRITTEN_PARAMETERS));
 
-        return IsolatedTranslation::line($key, array_map(strval(...), $written), array_diff_key($params, $written));
+        $written = array_map(strval(...), $written);
+        $others = array_diff_key($params, $written);
+        $count = self::count($data);
+
+        return $count === null
+            ? IsolatedTranslation::line($key, $written, $others)
+            : IsolatedTranslation::choice($key, $count, $written, $others);
+    }
+
+    /**
+     * The number the sentence's plural form is chosen by, or null for a sentence without one.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private static function count(array $data): ?int
+    {
+        return isset($data['message_count']) ? (int) $data['message_count'] : null;
+    }
+
+    /**
+     * What the sentence names, as the row has it. One written before members
+     * were named by the name they show has their username, and keeps it: the
+     * name beside it in the row is the account's own, which a member may never
+     * have shown on the site.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private static function params(array $data): array
+    {
+        $params = is_array($data['message_params'] ?? null) ? $data['message_params'] : [];
+
+        if (array_key_exists('username', $params)) {
+            $params['name'] ??= (string) $params['username'];
+        }
+
+        return $params;
     }
 }

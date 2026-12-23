@@ -2,7 +2,10 @@
 
 use App\Livewire\Notifications\NotificationBell;
 use App\Models\User;
+use App\Notifications\SiteTextReviewNotice;
+use App\Queries\Notifications\BellNoticesQuery;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Str;
 use Livewire\Livewire;
 
 it('can render notification bell for authenticated user', function () {
@@ -207,6 +210,127 @@ it('shows the same notifications on every render when many share a moment', func
 
     // The ten with the highest ids, highest first: the tie in time broken by id.
     expect($shown)->toBe($user->notifications()->reorder()->orderByDesc('id')->limit(10)->pluck('id')->all());
+});
+
+it('marks every unread notification as read at once, those past the listed ones among them, and nobody else\'s', function () {
+    $user = User::factory()->create();
+    $other = User::factory()->create();
+
+    foreach (range(1, 12) as $i) {
+        $user->notify(new TestDatabaseNotification(['message' => "Unread {$i}"]));
+    }
+
+    $other->notify(new TestDatabaseNotification(['message' => 'Not theirs']));
+    // A notice about the administration's own work is read in the admin panel alone.
+    $user->notifications()->create(['id' => (string) Str::uuid(), 'type' => SiteTextReviewNotice::class, 'data' => []]);
+
+    Livewire::actingAs($user)
+        ->test(NotificationBell::class)
+        ->assertSeeHtml('data-testid="mark-all-notifications-read"')
+        ->call('markAllAsRead')
+        ->assertSet('unread', 0)
+        ->assertDontSeeHtml('data-testid="mark-notification-read"');
+
+    expect($user->unreadNotifications()->pluck('type')->all())->toBe([SiteTextReviewNotice::class])
+        ->and($other->unreadNotifications()->count())->toBe(1);
+});
+
+it('offers to read all of them only while there is something unread', function () {
+    $user = User::factory()->create();
+    $user->notify(new TestDatabaseNotification(['message' => 'Read']));
+    $user->unreadNotifications->markAsRead();
+
+    $button = function () use ($user): string {
+        preg_match('/<button[^>]*data-testid="mark-all-notifications-read"[^>]*>/', str_replace('$wire.unread > 0', '$wire.unread', Livewire::actingAs($user)->test(NotificationBell::class)->html()), $found);
+
+        return $found[0];
+    };
+
+    expect($button())->toContain('x-show="$wire.unread"')->toContain('display: none');
+
+    $user->notify(new TestDatabaseNotification(['message' => 'New']));
+
+    expect($button())->toContain('x-show="$wire.unread"')->not->toContain('display: none');
+});
+
+it('leaves a notification unread that says more by now than the page showed, and shows what it says', function () {
+    $user = User::factory()->create();
+    $user->notify(new TestDatabaseNotification(['message' => 'Ann commented']));
+    $notice = $user->notifications()->sole();
+    $shown = BellNoticesQuery::stamp($notice);
+    $bell = Livewire::actingAs($user)->test(NotificationBell::class)
+        ->assertSeeHtml("markAsRead('{$notice->id}', '{$shown}')");
+
+    $notice->forceFill(['data' => ['message' => 'Bob and 1 other commented']])->save();
+
+    $bell->call('markAsRead', $notice->id, $shown)->assertSee('Bob and 1 other commented');
+    expect($notice->fresh()->read_at)->toBeNull();
+
+    $bell->call('markAsRead', $notice->id, BellNoticesQuery::stamp($notice->fresh()));
+    expect($notice->fresh()->read_at)->not->toBeNull();
+});
+
+it('reads a notification by opening it, and leads on to where it goes', function () {
+    $user = User::factory()->create();
+    $user->notify(new TestDatabaseNotification(['message' => 'Look here', 'url' => url('/posts/1').'#comment-7']));
+    $notice = $user->notifications()->sole();
+
+    Livewire::actingAs($user)->test(NotificationBell::class)->assertSeeHtml('href="'.route('notifications.open', $notice->id).'"');
+
+    $this->actingAs($user)->get(route('notifications.open', $notice->id))->assertRedirect(url('/posts/1').'#comment-7');
+    expect($notice->fresh()->read_at)->not->toBeNull();
+
+    // Read, it leads there by itself.
+    Livewire::actingAs($user)->test(NotificationBell::class)->assertSeeHtml('href="'.url('/posts/1').'#comment-7"');
+});
+
+it('opens no notification of somebody else, and leads home from one that is gone or leads nowhere', function (Closure $notice) {
+    $user = User::factory()->create();
+    $id = $notice($user);
+
+    $this->actingAs($user)->get(route('notifications.open', $id))->assertRedirect(route('feed'));
+})->with([
+    'somebody else\'s' => [function (User $user): string {
+        $owner = User::factory()->create();
+        $owner->notify(new TestDatabaseNotification(['message' => 'Private', 'url' => url('/posts/1')]));
+
+        return $owner->notifications()->sole()->id;
+    }],
+    'gone' => [fn (User $user): string => (string) Str::uuid()],
+    'leading nowhere' => [function (User $user): string {
+        $user->notify(new TestDatabaseNotification(['message' => 'Your video could not be processed', 'url' => '#']));
+
+        return $user->notifications()->sole()->id;
+    }],
+]);
+
+it('leaves somebody else\'s notification unread when it is opened, and asks a guest to sign in', function () {
+    $owner = User::factory()->create();
+    $owner->notify(new TestDatabaseNotification(['message' => 'Private', 'url' => url('/posts/1')]));
+    $address = route('notifications.open', $owner->notifications()->sole()->id);
+
+    $this->get($address)->assertRedirect(route('login'));
+    $this->actingAs(User::factory()->create())->get($address);
+
+    expect($owner->unreadNotifications()->count())->toBe(1);
+});
+
+it('says "just now" of a notification that has only just come, in the reader\'s language', function (string $locale, string $expected) {
+    $this->freezeSecond();
+    app()->setLocale($locale);
+    $user = User::factory()->create(['locale' => $locale]);
+    $user->notify(new TestDatabaseNotification(['message' => 'Your video is ready']));
+
+    Livewire::actingAs($user)->test(NotificationBell::class)->assertSee($expected);
+})->with([['en', 'just now'], ['ru', 'только что'], ['cnr', 'upravo sada']]);
+
+it('draws a notification that leads nowhere as words, with no link', function () {
+    $user = User::factory()->create();
+    $user->notify(new TestDatabaseNotification(['message' => 'Your video could not be processed', 'url' => '#']));
+
+    Livewire::actingAs($user)->test(NotificationBell::class)
+        ->assertSee('Your video could not be processed')
+        ->assertDontSeeHtml('data-testid="notification-link"');
 });
 
 final class TestDatabaseNotification extends Notification

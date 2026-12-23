@@ -220,17 +220,23 @@ return [
         'title' => 'การแจ้งเตือน',
         'empty' => 'ยังไม่มีการแจ้งเตือน',
         'mark_as_read' => 'ทำเครื่องหมายว่าอ่านแล้ว',
+        'mark_all_as_read' => 'ทำเครื่องหมายว่าอ่านแล้วทั้งหมด',
         'fallback_message' => 'การแจ้งเตือน',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'โพสต์ของคุณได้รับการอนุมัติแล้ว',
+            'post_rejected' => 'โพสต์ “:title” ของคุณไม่ได้รับการอนุมัติ',
             'video_post_published' => 'วิดีโอของคุณพร้อมแล้วและโพสต์ถูกเผยแพร่แล้ว',
             'video_post_pending' => 'วิดีโอของคุณพร้อมแล้วและโพสต์กำลังรอการตรวจสอบ',
             'video_post_failed' => 'ไม่สามารถประมวลผลวิดีโอของคุณได้ โปรดอัปโหลดไฟล์อื่น',
-            'post_commented' => '@:username แสดงความคิดเห็นในโพสต์ของคุณ',
-            'followed_author_posted' => '@:username โพสต์ “:title”',
+            'post_commented' => ':name แสดงความคิดเห็นในโพสต์ของคุณ',
+            'post_commented_by_many' => ':name และอีก :count คน แสดงความคิดเห็นในโพสต์ของคุณ',
+            'comment_replied' => ':name ตอบกลับความคิดเห็นของคุณ',
+            'comment_replied_by_many' => ':name และอีก :count คน ตอบกลับความคิดเห็นของคุณ',
+            'discussion_replied' => ':name ตอบกลับในการสนทนาที่คุณมีส่วนร่วม',
+            'followed_author_posted' => ':name โพสต์ “:title”',
         ],
     ],
     'theme' => 'ธีม',

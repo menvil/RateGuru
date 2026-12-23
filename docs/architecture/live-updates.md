@@ -1,7 +1,8 @@
 # Live updates
 
 A signed-in member's open page is told of something the moment it happens,
-with no reload. Today that is one thing: a new notice on the bell. It is
+with no reload. Today that is one thing: a new notice on the bell
+(`docs/architecture/notifications.md`). It is
 switched on in Project settings → Features (`live_updates`), and off on every
 installation until then.
 
@@ -37,7 +38,10 @@ that is down costs a member nothing but the moment.
 A notice read — in the bell, or by the moment that shows it — goes the same
 way, so the member's other pages follow.
 
-**The message is the count and when it was counted, and nothing else.** Two
+**The message is the count, when it was counted and which notice is the
+newest, and nothing else.** The newest is a mark that changes also when that
+notice says more than before, the count staying: an open list is then drawn
+again. Two
 messages, or a message and an answer of the site, may arrive in either order:
 the page keeps the one counted last. The moment is taken before the count, so
 whatever had happened by then is in it. The words of a notice depend on

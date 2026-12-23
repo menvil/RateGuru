@@ -220,17 +220,23 @@ return [
         'title' => 'Notificări',
         'empty' => 'Nicio notificare încă',
         'mark_as_read' => 'Marchează ca citită',
+        'mark_all_as_read' => 'Marchează-le pe toate ca citite',
         'fallback_message' => 'Notificare',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Postarea dumneavoastră a fost aprobată',
+            'post_rejected' => 'Postarea dumneavoastră „:title” nu a fost aprobată',
             'video_post_published' => 'Videoclipul e gata, iar postarea a fost publicată',
             'video_post_pending' => 'Videoclipul e gata, iar postarea așteaptă moderarea',
             'video_post_failed' => 'Videoclipul nu a putut fi procesat. Încărcați alt fișier.',
-            'post_commented' => '@:username a comentat la postarea dumneavoastră',
-            'followed_author_posted' => '@:username a publicat :title',
+            'post_commented' => ':name a comentat la postarea dumneavoastră',
+            'post_commented_by_many' => ':name și încă :count persoană au comentat la postarea dumneavoastră|:name și încă :count persoane au comentat la postarea dumneavoastră|:name și încă :count de persoane au comentat la postarea dumneavoastră',
+            'comment_replied' => ':name a răspuns la comentariul dumneavoastră',
+            'comment_replied_by_many' => ':name și încă :count persoană au răspuns la comentariul dumneavoastră|:name și încă :count persoane au răspuns la comentariul dumneavoastră|:name și încă :count de persoane au răspuns la comentariul dumneavoastră',
+            'discussion_replied' => ':name a răspuns într-o discuție la care participați',
+            'followed_author_posted' => ':name a publicat :title',
         ],
     ],
     'theme' => 'Temă',

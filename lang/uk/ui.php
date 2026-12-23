@@ -220,17 +220,23 @@ return [
         'title' => 'Сповіщення',
         'empty' => 'Сповіщень ще немає',
         'mark_as_read' => 'Позначити як прочитане',
+        'mark_all_as_read' => 'Позначити все як прочитане',
         'fallback_message' => 'Сповіщення',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Ваш допис схвалено',
+            'post_rejected' => 'Ваш допис «:title» не схвалено',
             'video_post_published' => 'Відео готове, допис опубліковано',
             'video_post_pending' => 'Відео готове, допис чекає на модерацію',
             'video_post_failed' => 'Не вдалося обробити відео. Завантажте інший файл.',
-            'post_commented' => 'Новий коментар від @:username до вашого допису',
-            'followed_author_posted' => 'Новий допис від @:username: :title',
+            'post_commented' => 'Новий коментар від :name до вашого допису',
+            'post_commented_by_many' => 'Нові коментарі до вашого допису: :name і ще :count|Нові коментарі до вашого допису: :name і ще :count|Нові коментарі до вашого допису: :name і ще :count',
+            'comment_replied' => 'Нова відповідь від :name на ваш коментар',
+            'comment_replied_by_many' => 'Нові відповіді на ваш коментар: :name і ще :count|Нові відповіді на ваш коментар: :name і ще :count|Нові відповіді на ваш коментар: :name і ще :count',
+            'discussion_replied' => 'Нова відповідь від :name в обговоренні, де ви берете участь',
+            'followed_author_posted' => 'Новий допис від :name: :title',
         ],
     ],
     'theme' => 'Тема',

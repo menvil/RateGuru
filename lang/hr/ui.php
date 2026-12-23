@@ -220,17 +220,23 @@ return [
         'title' => 'Obavijesti',
         'empty' => 'Još nema obavijesti',
         'mark_as_read' => 'Označi kao pročitano',
+        'mark_all_as_read' => 'Označi sve kao pročitano',
         'fallback_message' => 'Obavijest',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Vaša je objava odobrena',
+            'post_rejected' => 'Vaša objava „:title“ nije odobrena',
             'video_post_published' => 'Vaš je video spreman i objava je objavljena',
             'video_post_pending' => 'Vaš je video spreman i objava čeka moderiranje',
             'video_post_failed' => 'Vaš video nije moguće obraditi. Prenesite drugu datoteku.',
-            'post_commented' => 'Novi komentar na vašoj objavi od @:username',
-            'followed_author_posted' => 'Nova objava od @:username: :title',
+            'post_commented' => 'Novi komentar na vašoj objavi od :name',
+            'post_commented_by_many' => 'Novi komentari na vašoj objavi: :name i još :count|Novi komentari na vašoj objavi: :name i još :count|Novi komentari na vašoj objavi: :name i još :count',
+            'comment_replied' => 'Novi odgovor od :name na vaš komentar',
+            'comment_replied_by_many' => 'Novi odgovori na vaš komentar: :name i još :count|Novi odgovori na vaš komentar: :name i još :count|Novi odgovori na vaš komentar: :name i još :count',
+            'discussion_replied' => 'Novi odgovor od :name u raspravi u kojoj sudjelujete',
+            'followed_author_posted' => 'Nova objava od :name: :title',
         ],
     ],
     'theme' => 'Tema',

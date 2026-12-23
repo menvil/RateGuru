@@ -220,17 +220,23 @@ return [
         'title' => 'Bildirimler',
         'empty' => 'Henüz bildirim yok',
         'mark_as_read' => 'Okundu olarak işaretle',
+        'mark_all_as_read' => 'Tümünü okundu olarak işaretle',
         'fallback_message' => 'Bildirim',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Gönderiniz onaylandı',
+            'post_rejected' => '“:title” gönderiniz onaylanmadı',
             'video_post_published' => 'Videonuz hazır ve gönderiniz yayınlandı',
             'video_post_pending' => 'Videonuz hazır ve gönderiniz moderasyonu bekliyor',
             'video_post_failed' => 'Videonuz işlenemedi. Lütfen başka bir dosya yükleyin.',
-            'post_commented' => '@:username gönderinize yorum yaptı',
-            'followed_author_posted' => '@:username yeni bir gönderi paylaştı: :title',
+            'post_commented' => ':name gönderinize yorum yaptı',
+            'post_commented_by_many' => ':name ve :count kişi daha gönderinize yorum yaptı',
+            'comment_replied' => ':name yorumunuza yanıt verdi',
+            'comment_replied_by_many' => ':name ve :count kişi daha yorumunuza yanıt verdi',
+            'discussion_replied' => ':name katıldığınız bir tartışmada yanıt yazdı',
+            'followed_author_posted' => ':name yeni bir gönderi paylaştı: :title',
         ],
     ],
     'theme' => 'Tema',

@@ -36,10 +36,10 @@ final class FollowedAuthorPostedNotification extends Notification
             'post_id' => $this->post->id,
             'post_title' => $this->post->title,
             'author_id' => $this->author->id,
-            'author_name' => $this->author->name,
+            'author_name' => $this->author->resolved_display_name,
             'author_username' => $this->author->username,
             'message_key' => 'ui.notifications.messages.followed_author_posted',
-            'message_params' => ['username' => $this->author->username, 'title' => $this->post->title],
+            'message_params' => ['name' => $this->author->resolved_display_name, 'title' => $this->post->title],
             'url' => $this->postUrl(),
         ];
     }

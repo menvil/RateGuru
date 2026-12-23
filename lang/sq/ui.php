@@ -220,17 +220,23 @@ return [
         'title' => 'Njoftimet',
         'empty' => 'Ende nuk ka njoftime',
         'mark_as_read' => 'Shëno si të lexuar',
+        'mark_all_as_read' => 'Shëno të gjitha si të lexuara',
         'fallback_message' => 'Njoftim',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Postimi juaj u miratua',
+            'post_rejected' => 'Postimi juaj „:title“ nuk u miratua',
             'video_post_published' => 'Videoja juaj është gati dhe postimi u publikua',
             'video_post_pending' => 'Videoja juaj është gati dhe postimi pret moderimin',
             'video_post_failed' => 'Videoja juaj nuk u përpunua dot. Ngarkoni një skedar tjetër.',
-            'post_commented' => '@:username komentoi postimin tuaj',
-            'followed_author_posted' => '@:username publikoi :title',
+            'post_commented' => ':name komentoi postimin tuaj',
+            'post_commented_by_many' => ':name dhe :count tjetër komentuan postimin tuaj|:name dhe :count të tjerë komentuan postimin tuaj',
+            'comment_replied' => ':name iu përgjigj komentit tuaj',
+            'comment_replied_by_many' => ':name dhe :count tjetër iu përgjigjën komentit tuaj|:name dhe :count të tjerë iu përgjigjën komentit tuaj',
+            'discussion_replied' => ':name u përgjigj në një diskutim ku merrni pjesë',
+            'followed_author_posted' => ':name publikoi :title',
         ],
     ],
     'theme' => 'Tema',

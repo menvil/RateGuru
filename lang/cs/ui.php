@@ -220,17 +220,23 @@ return [
         'title' => 'Oznámení',
         'empty' => 'Zatím žádná oznámení',
         'mark_as_read' => 'Označit jako přečtené',
+        'mark_all_as_read' => 'Označit vše jako přečtené',
         'fallback_message' => 'Oznámení',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Váš příspěvek byl schválen',
+            'post_rejected' => 'Váš příspěvek „:title“ nebyl schválen',
             'video_post_published' => 'Vaše video je připravené a příspěvek je zveřejněný',
             'video_post_pending' => 'Vaše video je připravené a příspěvek čeká na schválení moderátorem',
             'video_post_failed' => 'Vaše video se nepodařilo zpracovat. Nahrajte prosím jiný soubor.',
-            'post_commented' => 'Nový komentář od @:username k vašemu příspěvku',
-            'followed_author_posted' => 'Nový příspěvek od @:username: :title',
+            'post_commented' => 'Nový komentář od :name k vašemu příspěvku',
+            'post_commented_by_many' => 'Nové komentáře k vašemu příspěvku: :name a :count další|Nové komentáře k vašemu příspěvku: :name a :count další|Nové komentáře k vašemu příspěvku: :name a :count dalších',
+            'comment_replied' => 'Nová odpověď od :name na váš komentář',
+            'comment_replied_by_many' => 'Nové odpovědi na váš komentář: :name a :count další|Nové odpovědi na váš komentář: :name a :count další|Nové odpovědi na váš komentář: :name a :count dalších',
+            'discussion_replied' => 'Nová odpověď od :name v diskuzi, které se účastníte',
+            'followed_author_posted' => 'Nový příspěvek od :name: :title',
         ],
     ],
     'theme' => 'Motiv',

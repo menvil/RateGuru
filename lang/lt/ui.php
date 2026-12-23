@@ -222,17 +222,23 @@ return [
         'title' => 'Pranešimai',
         'empty' => 'Pranešimų dar nėra',
         'mark_as_read' => 'Pažymėti kaip skaitytą',
+        'mark_all_as_read' => 'Pažymėti visus kaip skaitytus',
         'fallback_message' => 'Pranešimas',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Jūsų įrašas patvirtintas',
+            'post_rejected' => 'Jūsų įrašas „:title“ nepatvirtintas',
             'video_post_published' => 'Jūsų vaizdo įrašas paruoštas, o įrašas paskelbtas',
             'video_post_pending' => 'Jūsų vaizdo įrašas paruoštas, o įrašas laukia moderavimo',
             'video_post_failed' => 'Jūsų vaizdo įrašo nepavyko apdoroti. Įkelkite kitą failą.',
-            'post_commented' => '@:username pakomentavo jūsų įrašą',
-            'followed_author_posted' => '@:username paskelbė įrašą „:title“',
+            'post_commented' => ':name pakomentavo jūsų įrašą',
+            'post_commented_by_many' => ':name ir dar :count pakomentavo jūsų įrašą|:name ir dar :count pakomentavo jūsų įrašą|:name ir dar :count pakomentavo jūsų įrašą',
+            'comment_replied' => ':name atsakė į jūsų komentarą',
+            'comment_replied_by_many' => ':name ir dar :count atsakė į jūsų komentarą|:name ir dar :count atsakė į jūsų komentarą|:name ir dar :count atsakė į jūsų komentarą',
+            'discussion_replied' => ':name atsakė diskusijoje, kurioje dalyvaujate',
+            'followed_author_posted' => ':name paskelbė įrašą „:title“',
         ],
     ],
     'theme' => 'Tema',

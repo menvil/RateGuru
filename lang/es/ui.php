@@ -220,17 +220,23 @@ return [
         'title' => 'Notificaciones',
         'empty' => 'Aún no hay notificaciones',
         'mark_as_read' => 'Marcar como leída',
+        'mark_all_as_read' => 'Marcar todas como leídas',
         'fallback_message' => 'Notificación',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Su publicación ha sido aprobada',
+            'post_rejected' => 'Su publicación «:title» no ha sido aprobada',
             'video_post_published' => 'Su vídeo está listo y su publicación ya se ve en el sitio',
             'video_post_pending' => 'Su vídeo está listo y su publicación espera la moderación',
             'video_post_failed' => 'No se pudo procesar su vídeo. Suba otro archivo.',
-            'post_commented' => '@:username comentó su publicación',
-            'followed_author_posted' => '@:username publicó :title',
+            'post_commented' => ':name comentó su publicación',
+            'post_commented_by_many' => ':name y :count persona más comentaron su publicación|:name y :count personas más comentaron su publicación',
+            'comment_replied' => ':name respondió a su comentario',
+            'comment_replied_by_many' => ':name y :count persona más respondieron a su comentario|:name y :count personas más respondieron a su comentario',
+            'discussion_replied' => ':name respondió en una conversación en la que usted participa',
+            'followed_author_posted' => ':name publicó :title',
         ],
     ],
     'theme' => 'Tema',

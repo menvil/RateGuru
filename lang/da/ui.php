@@ -220,17 +220,23 @@ return [
         'title' => 'Notifikationer',
         'empty' => 'Ingen notifikationer endnu',
         'mark_as_read' => 'Markér som læst',
+        'mark_all_as_read' => 'Markér alle som læst',
         'fallback_message' => 'Notifikation',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Dit opslag er blevet godkendt',
+            'post_rejected' => 'Dit opslag „:title“ er ikke blevet godkendt',
             'video_post_published' => 'Din video er klar, og dit opslag er offentliggjort',
             'video_post_pending' => 'Din video er klar, og dit opslag venter på moderering',
             'video_post_failed' => 'Din video kunne ikke behandles. Upload en anden fil.',
-            'post_commented' => '@:username har kommenteret dit opslag',
-            'followed_author_posted' => '@:username har udgivet :title',
+            'post_commented' => ':name har kommenteret dit opslag',
+            'post_commented_by_many' => ':name og :count anden har kommenteret dit opslag|:name og :count andre har kommenteret dit opslag',
+            'comment_replied' => ':name har svaret på din kommentar',
+            'comment_replied_by_many' => ':name og :count anden har svaret på din kommentar|:name og :count andre har svaret på din kommentar',
+            'discussion_replied' => ':name har svaret i en diskussion, du deltager i',
+            'followed_author_posted' => ':name har udgivet :title',
         ],
     ],
     'theme' => 'Tema',

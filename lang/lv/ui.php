@@ -223,17 +223,23 @@ return [
         'title' => 'Paziņojumi',
         'empty' => 'Vēl nav paziņojumu',
         'mark_as_read' => 'Atzīmēt kā izlasītu',
+        'mark_all_as_read' => 'Atzīmēt visus kā izlasītus',
         'fallback_message' => 'Paziņojums',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Jūsu ieraksts tika apstiprināts',
+            'post_rejected' => 'Jūsu ieraksts „:title” netika apstiprināts',
             'video_post_published' => 'Jūsu video ir gatavs, un ieraksts ir publicēts',
             'video_post_pending' => 'Jūsu video ir gatavs, un ieraksts gaida moderēšanu',
             'video_post_failed' => 'Jūsu video neizdevās apstrādāt. Augšupielādējiet citu failu.',
-            'post_commented' => '@:username komentēja jūsu ierakstu',
-            'followed_author_posted' => '@:username publicēja ierakstu „:title”',
+            'post_commented' => ':name komentēja jūsu ierakstu',
+            'post_commented_by_many' => ':name un vēl :count komentēja jūsu ierakstu|:name un vēl :count komentēja jūsu ierakstu|:name un vēl :count komentēja jūsu ierakstu',
+            'comment_replied' => ':name atbildēja uz jūsu komentāru',
+            'comment_replied_by_many' => ':name un vēl :count atbildēja uz jūsu komentāru|:name un vēl :count atbildēja uz jūsu komentāru|:name un vēl :count atbildēja uz jūsu komentāru',
+            'discussion_replied' => ':name atbildēja diskusijā, kurā piedalāties',
+            'followed_author_posted' => ':name publicēja ierakstu „:title”',
         ],
     ],
     'theme' => 'Motīvs',

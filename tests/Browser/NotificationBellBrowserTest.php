@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use Illuminate\Support\Str;
 
 use function Pest\Laravel\actingAs;
 
@@ -28,4 +29,40 @@ it('closes the notifications on a click elsewhere and says whether they are open
     $page->click('[data-testid="feed-content-shell"]');
     waitForScript($page, $shown, false);
     $page->assertAttribute($bell, 'aria-expanded', 'false');
+});
+
+it('reads every notification at once, the badge gone with them', function () {
+    $member = User::factory()->create();
+    foreach (['Somebody commented', 'Somebody replied'] as $says) {
+        $member->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'told', 'data' => ['message' => $says, 'url' => '/']]);
+    }
+    actingAs($member);
+
+    $page = visit(route('feed'))->resize(390, 844)->assertSeeIn('@notification-unread-count', '2');
+
+    openNotificationBell($page)
+        ->assertSeeIn('@notification-item', 'Somebody replied')
+        ->click('@mark-all-notifications-read')
+        ->assertMissing('@mark-all-notifications-read')
+        ->assertMissing('@notification-unread-count')
+        ->assertMissing('@mark-notification-read');
+
+    expect($member->unreadNotifications()->count())->toBe(0);
+});
+
+it('says how long ago by the time the list is opened, however long the page has been open', function () {
+    $member = User::factory()->create();
+    // Between two whole minutes, so the seconds the test takes change neither.
+    $member->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'told', 'data' => ['message' => 'Your video is ready', 'url' => '/'], 'created_at' => now()->subSeconds(330)]);
+    actingAs($member);
+
+    $page = visit(route('feed'));
+    openNotificationBell($page)->assertSeeIn('@notification-item', '5 minutes ago');
+    $page->click('[data-testid="feed-content-shell"]')->assertMissing('@notifications-dropdown');
+
+    // Ten minutes later, by the clocks of both.
+    $this->travel(10)->minutes();
+    $page->script('() => { const now = Date.now; Date.now = () => now() + 600000; return true; }');
+
+    openNotificationBell($page)->assertSeeIn('@notification-item', '15 minutes ago');
 });

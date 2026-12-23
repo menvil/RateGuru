@@ -220,17 +220,23 @@ return [
         'title' => '通知',
         'empty' => '通知はまだありません',
         'mark_as_read' => '既読にする',
+        'mark_all_as_read' => 'すべて既読にする',
         'fallback_message' => '通知',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'あなたの投稿が承認されました',
+            'post_rejected' => 'あなたの投稿「:title」は承認されませんでした',
             'video_post_published' => '動画の準備ができ、投稿が公開されました',
             'video_post_pending' => '動画の準備ができ、投稿は審査待ちです',
             'video_post_failed' => '動画を処理できませんでした。別のファイルをアップロードしてください。',
-            'post_commented' => '@:username さんがあなたの投稿にコメントしました',
-            'followed_author_posted' => '@:username さんが「:title」を投稿しました',
+            'post_commented' => ':name さんがあなたの投稿にコメントしました',
+            'post_commented_by_many' => ':name さんほか :count 人があなたの投稿にコメントしました',
+            'comment_replied' => ':name さんがあなたのコメントに返信しました',
+            'comment_replied_by_many' => ':name さんほか :count 人があなたのコメントに返信しました',
+            'discussion_replied' => 'あなたが参加しているスレッドに :name さんが返信しました',
+            'followed_author_posted' => ':name さんが「:title」を投稿しました',
         ],
     ],
     'theme' => 'テーマ',

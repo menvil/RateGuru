@@ -220,17 +220,23 @@ return [
         'title' => 'सूचनाएँ',
         'empty' => 'अभी तक कोई सूचना नहीं',
         'mark_as_read' => 'पढ़ा हुआ मार्क करें',
+        'mark_all_as_read' => 'सभी को पढ़ा हुआ मार्क करें',
         'fallback_message' => 'सूचना',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'आपकी पोस्ट स्वीकार कर ली गई',
+            'post_rejected' => 'आपकी पोस्ट ":title" स्वीकार नहीं की गई',
             'video_post_published' => 'आपका वीडियो तैयार है और पोस्ट प्रकाशित हो गई है',
             'video_post_pending' => 'आपका वीडियो तैयार है और पोस्ट मॉडरेशन की प्रतीक्षा में है',
             'video_post_failed' => 'आपका वीडियो प्रोसेस नहीं हो सका। कृपया कोई दूसरी फ़ाइल अपलोड करें।',
-            'post_commented' => '@:username ने आपकी पोस्ट पर कमेंट किया',
-            'followed_author_posted' => '@:username ने नई पोस्ट प्रकाशित की: :title',
+            'post_commented' => ':name ने आपकी पोस्ट पर कमेंट किया',
+            'post_commented_by_many' => ':name और :count अन्य ने आपकी पोस्ट पर कमेंट किया|:name और :count अन्य ने आपकी पोस्ट पर कमेंट किया',
+            'comment_replied' => ':name ने आपके कमेंट का जवाब दिया',
+            'comment_replied_by_many' => ':name और :count अन्य ने आपके कमेंट का जवाब दिया|:name और :count अन्य ने आपके कमेंट का जवाब दिया',
+            'discussion_replied' => ':name ने उस चर्चा में जवाब दिया जिसमें आप शामिल हैं',
+            'followed_author_posted' => ':name ने नई पोस्ट प्रकाशित की: :title',
         ],
     ],
     'theme' => 'थीम',

@@ -220,17 +220,23 @@ return [
         'title' => 'Teavitused',
         'empty' => 'Teavitusi veel pole',
         'mark_as_read' => 'Märgi loetuks',
+        'mark_all_as_read' => 'Märgi kõik loetuks',
         'fallback_message' => 'Teavitus',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Teie postitus kinnitati',
+            'post_rejected' => 'Teie postitust „:title“ ei kinnitatud',
             'video_post_published' => 'Teie video on valmis ja postitus on avaldatud',
             'video_post_pending' => 'Teie video on valmis ja postitus ootab modereerimist',
             'video_post_failed' => 'Teie videot ei õnnestunud töödelda. Laadige üles mõni teine fail.',
-            'post_commented' => '@:username kommenteeris teie postitust',
-            'followed_author_posted' => '@:username avaldas postituse „:title“',
+            'post_commented' => ':name kommenteeris teie postitust',
+            'post_commented_by_many' => ':name ja veel :count kommenteerisid teie postitust|:name ja veel :count kommenteerisid teie postitust',
+            'comment_replied' => ':name vastas teie kommentaarile',
+            'comment_replied_by_many' => ':name ja veel :count vastasid teie kommentaarile|:name ja veel :count vastasid teie kommentaarile',
+            'discussion_replied' => ':name vastas arutelus, milles osalete',
+            'followed_author_posted' => ':name avaldas postituse „:title“',
         ],
     ],
     'theme' => 'Teema',

@@ -15,7 +15,7 @@ use function Pest\Laravel\actingAs;
 it('brings a reader’s comment to the post’s author, whose notification leads back to it', function () {
     $author = User::factory()->create();
     $post = Post::factory()->published()->for($author)->create(['title' => 'Sourdough, day three']);
-    $reader = User::factory()->create(['username' => 'crumb_fan']);
+    $reader = User::factory()->create(['display_name' => 'Crumb Fan']);
 
     actingAs($reader);
 
@@ -30,10 +30,13 @@ it('brings a reader’s comment to the post’s author, whose notification leads
         ->assertSeeIn('@notification-unread-count', '1');
 
     openNotificationBell($page)
-        ->assertSeeIn('@notification-item', '@crumb_fan commented on your post')
+        ->assertSeeIn('@notification-item', 'Crumb Fan commented on your post')
         ->click('[data-testid="notification-item"] a')
         ->assertPathIs(route('posts.show', $post, absolute: false))
-        ->assertSeeIn('@comment-item', 'That crumb looks perfect.');
+        ->assertFragmentIs('comment-'.$post->comments()->sole()->id)
+        ->assertSeeIn('@comment-item', 'That crumb looks perfect.')
+        // Opened, it is read.
+        ->assertMissing('@notification-unread-count');
 });
 
 it('keeps a reply in place under a comment its writer deleted, behind a tombstone', function () {
@@ -52,7 +55,14 @@ it('keeps a reply in place under a comment its writer deleted, behind a tombston
 
     actingAs($reader);
 
-    $page = visit(route('posts.show', $post));
+    // Told of the reply, and led to it.
+    $page = visit(route('feed'))->assertSeeIn('@notification-unread-count', '1');
+    openNotificationBell($page)
+        ->assertSeeIn('@notification-item', $author->resolved_display_name.' replied to your comment')
+        ->click('[data-testid="notification-item"] a')
+        ->assertPathIs(route('posts.show', $post, absolute: false))
+        ->assertFragmentIs('comment-'.$comment->replies()->sole()->id)
+        ->assertSeeIn('@comment-replies', 'Tried it, works great.');
 
     // Deleting asks through the browser's own confirm(), which a test cannot
     // answer; what is under test is what happens once the person agrees.

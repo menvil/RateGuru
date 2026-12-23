@@ -220,17 +220,23 @@ return [
         'title' => 'Powiadomienia',
         'empty' => 'Brak powiadomień',
         'mark_as_read' => 'Oznacz jako przeczytane',
+        'mark_all_as_read' => 'Oznacz wszystkie jako przeczytane',
         'fallback_message' => 'Powiadomienie',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Twój post został zatwierdzony',
+            'post_rejected' => 'Twój post „:title” nie został zatwierdzony',
             'video_post_published' => 'Twoje wideo jest gotowe, a post został opublikowany',
             'video_post_pending' => 'Twoje wideo jest gotowe, a post czeka na moderację',
             'video_post_failed' => 'Nie udało się przetworzyć Twojego wideo. Prześlij inny plik.',
-            'post_commented' => 'Nowy komentarz od @:username pod Twoim postem',
-            'followed_author_posted' => 'Nowy post od @:username: :title',
+            'post_commented' => 'Nowy komentarz od :name pod Twoim postem',
+            'post_commented_by_many' => 'Nowe komentarze pod Twoim postem: :name i :count inna osoba|Nowe komentarze pod Twoim postem: :name i :count inne osoby|Nowe komentarze pod Twoim postem: :name i :count innych osób',
+            'comment_replied' => 'Nowa odpowiedź od :name na Twój komentarz',
+            'comment_replied_by_many' => 'Nowe odpowiedzi na Twój komentarz: :name i :count inna osoba|Nowe odpowiedzi na Twój komentarz: :name i :count inne osoby|Nowe odpowiedzi na Twój komentarz: :name i :count innych osób',
+            'discussion_replied' => 'Nowa odpowiedź od :name w dyskusji z Twoim udziałem',
+            'followed_author_posted' => 'Nowy post od :name: :title',
         ],
     ],
     'theme' => 'Motyw',

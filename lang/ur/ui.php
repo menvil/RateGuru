@@ -224,6 +224,7 @@ return [
         'title' => 'اطلاعات',
         'empty' => 'ابھی کوئی اطلاع نہیں',
         'mark_as_read' => 'پڑھا ہوا نشان زد کریں',
+        'mark_all_as_read' => 'سب کو پڑھا ہوا نشان زد کریں',
         'fallback_message' => 'اطلاع',
 
         // Keyed by the notification's own `type`, so the renderer
@@ -234,11 +235,16 @@ return [
         // sentence's direction and is drawn after the name, as "name@".
         'messages' => [
             'post_approved' => 'آپ کی پوسٹ منظور ہو گئی',
+            'post_rejected' => 'آپ کی پوسٹ ":title" منظور نہیں ہوئی',
             'video_post_published' => 'آپ کی ویڈیو تیار ہے اور پوسٹ شائع ہو گئی ہے',
             'video_post_pending' => 'آپ کی ویڈیو تیار ہے اور پوسٹ جائزے کی منتظر ہے',
             'video_post_failed' => 'آپ کی ویڈیو پروسیس نہیں ہو سکی۔ براہ کرم کوئی اور فائل اپ لوڈ کریں۔',
-            'post_commented' => "\u{200E}@:username نے آپ کی پوسٹ پر تبصرہ کیا",
-            'followed_author_posted' => "\u{200E}@:username نے پوسٹ کی: :title",
+            'post_commented' => ':name نے آپ کی پوسٹ پر تبصرہ کیا',
+            'post_commented_by_many' => ':name اور :count دیگر نے آپ کی پوسٹ پر تبصرہ کیا|:name اور :count دیگر نے آپ کی پوسٹ پر تبصرہ کیا',
+            'comment_replied' => ':name نے آپ کے تبصرے کا جواب دیا',
+            'comment_replied_by_many' => ':name اور :count دیگر نے آپ کے تبصرے کا جواب دیا|:name اور :count دیگر نے آپ کے تبصرے کا جواب دیا',
+            'discussion_replied' => ':name نے اس گفتگو میں جواب دیا جس میں آپ شامل ہیں',
+            'followed_author_posted' => ':name نے پوسٹ کی: :title',
         ],
     ],
     'theme' => 'تھیم',
