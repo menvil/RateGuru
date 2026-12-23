@@ -1,0 +1,19 @@
+tests/Browser/AdminUsersBrowserTest.php
+  s_7f3b20ddfe5511::t_77a5744e4f0e20 127-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "72cb9c5514b7ecdfd06e2aa82a86bddc6e67806c",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
