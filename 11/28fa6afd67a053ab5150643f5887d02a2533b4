@@ -1,0 +1,25 @@
+app/Queries/Analytics/RegistrationFunnelQuery.php
+  s_7f3b20ddfe5511::t_70717cef9efc4b 171-175
+app/Support/Analytics/RegistrationFunnel.php
+  s_7f3b20ddfe5511::t_6bf29d6addd101 23-46
+app/Queries/Analytics/AnalyticsCellsQuery.php
+  s_7f3b20ddfe5511::t_748f247383ef28 294,297
+  s_7f3b20ddfe5511::t_e79ad0b535e236 49-50
+  s_7f3b20ddfe5511::t_594b1a0b1662f9 260-263,271
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1128fa6afd67a053ab5150643f5887d02a2533b4",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
