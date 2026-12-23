@@ -17,6 +17,9 @@ final class S3InMemory
     /** @var array<string, string> "bucket/path" => contents */
     public array $files = [];
 
+    /** @var array<string, string> "bucket/path" => when it was stored, ISO 8601; long ago for one not named here */
+    public array $storedAt = [];
+
     /** @var list<RequestInterface> */
     public array $requests = [];
 
@@ -81,7 +84,11 @@ final class S3InMemory
     {
         parse_str($query, $asked);
         $found = array_filter($this->in($bucket), fn (string $path): bool => str_starts_with($path, (string) ($asked['prefix'] ?? '')));
-        $xml = implode('', array_map(fn (string $path): string => "<Contents><Key>{$path}</Key><LastModified>2026-06-01T10:00:00.000Z</LastModified><Size>".strlen($this->files["{$bucket}/{$path}"]).'</Size></Contents>', $found));
+        $xml = implode('', array_map(function (string $path) use ($bucket): string {
+            $key = "{$bucket}/{$path}";
+
+            return "<Contents><Key>{$path}</Key><LastModified>".($this->storedAt[$key] ?? '2026-06-01T10:00:00.000Z').'</LastModified><Size>'.strlen($this->files[$key]).'</Size></Contents>';
+        }, $found));
 
         return Create::promiseFor(new Response(200, [], "<?xml version=\"1.0\"?><ListBucketResult><IsTruncated>false</IsTruncated>{$xml}</ListBucketResult>"));
     }

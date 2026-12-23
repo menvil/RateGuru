@@ -365,8 +365,10 @@ Two commands, neither of which changes what visitors see:
    `--compare`). `media:copy-to server` copies back. Nothing is written over at
    either end, and nothing deleted where it copies from. At the store it copies
    to, what was hidden, erased or purged since it was copied is taken away: it
-   would be open to everybody again. More than a few hundred such files, and
-   than one in twenty, stop it instead. A file is held to its row's length and
+   would be open to everybody again. Not what was stored there within the hour:
+   its row may be about to name it. More than a few hundred such files, and than
+   one in twenty, are told of instead, and `--take-away-all` takes them once
+   somebody has looked. A file is held to its row's length and
    fingerprint: a damaged one, or another under the same name, is told of and
    left. Stopped at its time, it is run again and goes on.
 

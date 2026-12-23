@@ -51,29 +51,42 @@ final readonly class MediaStoreCopier
     ) {}
 
     /**
-     * @param  float  $seconds  no file is begun after so many, counted from the first: listing a large store takes its
-     *                          own time, and a run that only ever listed would never end
+     * @param  float  $seconds  no file is begun after so many, counted from the first one to go: listing a large store
+     *                          and passing by what it has take their own time, and a run that did no more would never end
      * @param  (Closure(MediaLocation, ?Throwable): void)|null  $told  after each file: what became of it
+     * @param  bool  $takeAll  whether whoever asks has looked at what is left over there, and all of it may go
      */
-    public function copy(MediaStoreProvider $from, MediaStoreProvider $to, float $seconds, ?Closure $told = null): MediaCopyOutcome
+    public function copy(MediaStoreProvider $from, MediaStoreProvider $to, float $seconds, ?Closure $told = null, bool $takeAll = false): MediaCopyOutcome
     {
+        // As they are now: a run through several stores takes its time, and the site may have moved meanwhile.
+        app(ProjectSettingsManager::class)->flush();
         $there = $this->contents->of($to);
         [$source, $target] = [$this->placesOf($from), $this->placesOf($to)];
         $inUse = $this->isInUse($to);
-        $removed = $inUse ? $this->closeAgain($there) : $this->takeAway($to, $target, $there);
-        [$copied, $failed, $inARow, $until] = [0, 0, 0, microtime(true) + $seconds];
+        [$removed, $notRemoved] = [0, null];
+
+        try {
+            $removed = $inUse ? $this->closeAgain($there) : $this->takeAway($to, $target, $there, $takeAll);
+        } catch (Throwable $exception) {
+            // Told of, and no reason for what is missing there to stay missing.
+            $notRemoved = $exception->getMessage();
+        }
+
+        [$copied, $failed, $inARow, $until] = [0, 0, 0, null];
 
         foreach (MediaFiles::all() as $file) {
             $isPublic = $this->disks->isPublic($file->location->disk);
             [$place, $path] = [$isPublic ? 'public' : 'private', $file->location->path];
-            $bytes = $there[$place][$path] ?? null;
+            [$bytes] = $there[$place][$path] ?? [null];
 
             if ($bytes !== null && ($file->bytes === null || $bytes === $file->bytes)) {
                 continue;
             }
 
-            if (microtime(true) >= $until) {
-                return new MediaCopyOutcome($copied, $failed, $removed, finished: false);
+            $until ??= microtime(true) + $seconds;
+
+            if ($copied + $failed > 0 && microtime(true) >= $until) {
+                return new MediaCopyOutcome($copied, $failed, $removed, finished: false, notRemoved: $notRemoved);
             }
 
             try {
@@ -85,9 +98,10 @@ final readonly class MediaStoreCopier
                     continue;
                 }
 
-                if ($inUse && $isPublic && ! $this->isStillNamed($file->location)) {
-                    // Hidden while it was being copied: nobody may open it.
-                    $target[$place]->delete($path);
+                if ($isPublic && ! $this->isStillNamed($file->location)) {
+                    // Hidden or erased while it was being copied: nobody may open it, there or in the CDN.
+                    self::deleteFrom($target[$place], $path);
+                    $this->cdn->forget([$path]);
 
                     continue;
                 }
@@ -100,26 +114,26 @@ final readonly class MediaStoreCopier
                 $told !== null && $told($file->location, $exception);
 
                 if ($inARow >= self::FAILURES_IN_A_ROW) {
-                    return new MediaCopyOutcome($copied, $failed, $removed, finished: false);
+                    return new MediaCopyOutcome($copied, $failed, $removed, finished: false, notRemoved: $notRemoved);
                 }
             }
         }
 
-        if ($inUse) {
+        if ($inUse && $failed === 0) {
             $this->names->ofStragglers();
         }
 
-        return new MediaCopyOutcome($copied, $failed, $removed, finished: true);
+        return new MediaCopyOutcome($copied, $failed, $removed, finished: true, notRemoved: $notRemoved);
     }
 
     /**
-     * What no row names, at a store the site does not keep its media at: only
-     * a copy is there, so nothing can be on its way.
+     * What no row names, at a store the site does not keep its media at. Not
+     * what was stored there lately: the site may have been there a moment ago.
      *
      * @param  array{public: Filesystem, private: Filesystem}  $target
-     * @param  array{public: array<string, int>, private: array<string, int>}  $there
+     * @param  array{public: array<string, array{int, int}>, private: array<string, array{int, int}>}  $there
      */
-    private function takeAway(MediaStoreProvider $to, array $target, array $there): int
+    private function takeAway(MediaStoreProvider $to, array $target, array $there, bool $takeAll): int
     {
         $all = count($there['public']) + count($there['private']);
 
@@ -127,25 +141,33 @@ final readonly class MediaStoreCopier
             unset($there[$this->disks->isPublic($file->location->disk) ? 'public' : 'private'][$file->location->path]);
         }
 
-        [$public, $private] = [array_map(strval(...), array_keys($there['public'])), array_map(strval(...), array_keys($there['private']))];
+        [$public, $private] = array_map(fn (string $place): array => array_map(strval(...), array_keys(array_filter($there[$place], fn (array $file): bool => MediaStoreContents::hasSettled($file[1])))), ['public', 'private']);
         $count = count($public) + count($private);
 
-        if ($count > max(self::REMOVED_AT_ONCE, intdiv($all, 20))) {
-            throw new RuntimeException("{$to->label()} has {$count} files the site has no more, too many to take away unasked. Look at what they are first.");
+        if (! $takeAll && $count > max(self::REMOVED_AT_ONCE, intdiv($all, 20))) {
+            throw new RuntimeException("{$to->label()} has {$count} files the site has no more, too many to take away unasked. Look at what they are; media:copy-to with --take-away-all then takes them.");
         }
 
-        foreach (['public' => $public, 'private' => $private] as $place => $paths) {
-            foreach ($paths as $path) {
-                if (! $target[$place]->delete($path)) {
-                    throw new RuntimeException("A copy of what the site has no more could not be taken away: {$path}.");
+        try {
+            foreach (['public' => $public, 'private' => $private] as $place => $paths) {
+                foreach ($paths as $path) {
+                    self::deleteFrom($target[$place], $path);
                 }
             }
+        } finally {
+            // The media address may lead there already, its CDN with a copy of its own. Of what is gone too, should one
+            // not go: the next run no longer finds it to ask for.
+            $this->cdn->forget($public);
         }
 
-        // The media address may lead there already, its CDN with a copy of its own.
-        $this->cdn->forget($public);
-
         return $count;
+    }
+
+    private static function deleteFrom(Filesystem $disk, string $path): void
+    {
+        if (! $disk->delete($path)) {
+            throw new RuntimeException("A copy of what the site has no more could not be taken away: {$path}.");
+        }
     }
 
     /**
@@ -154,7 +176,7 @@ final readonly class MediaStoreCopier
      * open copy of what is hidden, and what was erased, each by what hides or
      * erases it anyway, under the picture's own lock.
      *
-     * @param  array{public: array<string, int>, private: array<string, int>}  $there
+     * @param  array{public: array<string, array{int, int}>, private: array<string, array{int, int}>}  $there
      */
     private function closeAgain(array $there): int
     {
@@ -189,7 +211,8 @@ final readonly class MediaStoreCopier
     {
         $names = $this->disks->namesOf($file->disk);
 
-        return MediaAsset::withTrashed()->whereIn('disk', $names)->where('path', $file->path)->exists()
+        // An erased asset's row stays, with the path its file had.
+        return MediaAsset::withTrashed()->whereIn('disk', $names)->where('path', $file->path)->whereNull('metadata->files_removed_at')->exists()
             || MediaVariant::query()->whereIn('disk', $names)->where('path', $file->path)->exists();
     }
 
@@ -223,6 +246,11 @@ final readonly class MediaStoreCopier
             }
 
             fclose($kept);
+            clearstatcache(true, $local);
+
+            if ($file->bytes !== null && filesize($local) !== $file->bytes) {
+                throw new UnfitMediaFileException('The file is not the one its row knows: it is '.filesize($local)." bytes long, not {$file->bytes}.");
+            }
 
             if ($file->sha256 !== null && hash_file('sha256', $local) !== $file->sha256) {
                 throw new UnfitMediaFileException('The file is not the one its row knows: its fingerprint is another.');

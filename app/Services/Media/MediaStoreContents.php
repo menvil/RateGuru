@@ -17,11 +17,24 @@ final readonly class MediaStoreContents
 {
     private const string DIRECTORY = 'media';
 
+    /** Stored this lately, a file may be ahead of its row: an upload, or a picture whose hiding is just moving it. */
+    private const int SETTLES_IN_SECONDS = 3600;
+
     public function __construct(
         private MediaDisks $disks,
     ) {}
 
-    /** @return array{public: array<string, int>, private: array<string, int>} a file's path => its length */
+    /**
+     * Whether a file that no row names may be judged left over. A job that
+     * read the settings before the site moved goes on storing where the site
+     * was then, and names what it stored only when it has it all.
+     */
+    public static function hasSettled(int $storedAt): bool
+    {
+        return $storedAt <= now()->getTimestamp() - self::SETTLES_IN_SECONDS;
+    }
+
+    /** @return array{public: array<string, array{int, int}>, private: array<string, array{int, int}>} a file's path => its length and when it was stored */
     public function of(MediaStoreProvider $provider): array
     {
         return [
@@ -30,7 +43,7 @@ final readonly class MediaStoreContents
         ];
     }
 
-    /** @return array<string, int> */
+    /** @return array<string, array{int, int}> */
     private function in(MediaStoreProvider $provider, MediaVisibility $visibility): array
     {
         $disk = $this->disks->at($provider, $visibility);
@@ -43,7 +56,7 @@ final readonly class MediaStoreContents
 
         foreach ($disk->getDriver()->listContents(self::DIRECTORY, true) as $item) {
             if ($item instanceof FileAttributes) {
-                $files[$item->path()] = (int) ($item->fileSize() ?? $disk->size($item->path()));
+                $files[$item->path()] = [(int) ($item->fileSize() ?? $disk->size($item->path())), (int) ($item->lastModified() ?? $disk->lastModified($item->path()))];
             }
         }
 

@@ -2,6 +2,7 @@
 
 use App\Actions\Media\ChooseMediaStoreAction;
 use App\Actions\Media\SaveMediaStoreAction;
+use App\Actions\Settings\SaveProjectSettingsAction;
 use App\Enums\MediaStoreProvider;
 use App\Enums\PostStatus;
 use App\Exceptions\Media\CannotManageMediaStoreException;
@@ -181,4 +182,25 @@ it('keeps the zone and the token, and the address, for as long as the site keeps
         ->assertHasErrors(['data.media_url' => 'required'])
         ->assertSee('they are served from this address alone');
     expect(ProjectSettings::query()->sole()->media_url)->toBe('https://media.example.com');
+});
+
+it('comes back for a size made after the erasure was recorded, should Cloudflare not answer the first time', function () {
+    Exceptions::fake();
+    $asset = hiddenPostsPictureAtR2($this->admin, $this->cloud);
+    $size = $asset->variants->sole();
+    $erasure = MediaErasure::query()->create(['media_asset_id' => $asset->id, 'files' => [['disk' => $asset->disk, 'path' => $asset->path]], 'requested_at' => now()]);
+    $this->cloudflareSays = ['success' => false, 'errors' => [['message' => 'Rate limited']]];
+    expect(app(MediaEraser::class)->finish($erasure))->toBeFalse();
+
+    $this->cloudflareSays = ['success' => true];
+    expect(app(MediaEraser::class)->finish($erasure))->toBeTrue()
+        ->and(collect(Http::recorded(fn (HttpRequest $request): bool => str_contains($request->url(), 'purge_cache'))->last()[0]['files']))->toContain("https://media.example.com/{$size->path}");
+});
+
+it('keeps the address a store’s pictures come from, whatever a page read before the move says', function () {
+    connectR2($this->admin);
+    keepMediaAt(MediaStoreProvider::CloudflareR2);
+
+    expect(fn () => app(SaveProjectSettingsAction::class)->handle(['media_url' => null]))->toThrow(InvalidArgumentException::class, 'cannot be taken out')
+        ->and(ProjectSettings::query()->sole()->media_url)->toBe('https://media.example.com');
 });

@@ -110,11 +110,12 @@ final readonly class MediaEraser
 
             if ($asset !== null) {
                 array_push($open, ...$this->directory->clearEverywhere($asset));
-                $asset->variants()->delete();
             }
 
             // Not finished until the CDN has forgotten it: whoever has the address could still open it.
             $this->cdn->forget($open);
+            // Last: until then they say which files to come back to.
+            $asset?->variants()->delete();
             $erasure->forceFill(['finished_at' => now()])->save();
 
             return true;

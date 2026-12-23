@@ -22,6 +22,7 @@ final class MediaStoreCopyCommand extends Command
         {store : Where to: server, r2, bunny or b2}
         {--from= : Where from, when it is the store the site keeps its media at already: brings what was stored at the one before}
         {--compare : Only say what is missing there}
+        {--take-away-all : Take away everything there the site has no more, however much it is}
         {--seconds=3000 : No file is started after this many seconds; the next run goes on}';
 
     protected $description = 'Copy every media file a store does not have yet to it.';
@@ -36,8 +37,16 @@ final class MediaStoreCopyCommand extends Command
             return self::INVALID;
         }
 
+        $named = $this->option('from');
+
+        if ($named !== null && MediaStoreProvider::tryFrom((string) $named) === null) {
+            $this->error('No such store to copy from. Name one of: server, r2, bunny, b2.');
+
+            return self::INVALID;
+        }
+
         if (! $this->option('compare')) {
-            $from = MediaStoreProvider::tryFrom((string) $this->option('from')) ?? $settings->current()->mediaStore() ?? MediaStoreProvider::Server;
+            $from = MediaStoreProvider::tryFrom((string) $named) ?? $settings->current()->mediaStore() ?? MediaStoreProvider::Server;
 
             if ($from === $store) {
                 $this->error("The site keeps its media at {$store->label()} already. Name where to copy from with --from.");
@@ -50,7 +59,7 @@ final class MediaStoreCopyCommand extends Command
                     if ($problem !== null) {
                         $this->warn("{$file->disk}:{$file->path}: {$problem->getMessage()}");
                     }
-                });
+                }, (bool) $this->option('take-away-all'));
             } catch (RuntimeException $exception) {
                 $this->error($exception->getMessage());
 
@@ -58,6 +67,10 @@ final class MediaStoreCopyCommand extends Command
             }
 
             $this->info("Copied {$outcome->copied} files to {$store->label()}; {$outcome->failed} would not go; {$outcome->removed} the site has no more were taken away.".($outcome->finished ? '' : ' Stopped before the last one: run it again.'));
+
+            if ($outcome->notRemoved !== null) {
+                $this->error($outcome->notRemoved);
+            }
         }
 
         $left = $comparison->with($store);

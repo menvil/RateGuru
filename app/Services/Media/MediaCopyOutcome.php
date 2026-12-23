@@ -11,5 +11,7 @@ final readonly class MediaCopyOutcome
         public int $removed,
         /** Whether it got to the last file, rather than to its time or to a store that does not answer. */
         public bool $finished,
+        /** Why what the site has no more could not be taken away, though the rest was copied; null when it was. */
+        public ?string $notRemoved = null,
     ) {}
 }

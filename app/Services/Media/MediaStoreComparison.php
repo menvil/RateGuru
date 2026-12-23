@@ -25,7 +25,7 @@ final readonly class MediaStoreComparison
         foreach (MediaFiles::all() as $file) {
             $files++;
             $place = $this->disks->isPublic($file->location->disk) ? 'public' : 'private';
-            $bytes = $there[$place][$file->location->path] ?? null;
+            [$bytes] = $there[$place][$file->location->path] ?? [null];
             unset($extra[$place][$file->location->path]);
 
             if ($bytes === null) {
@@ -37,6 +37,8 @@ final readonly class MediaStoreComparison
             }
         }
 
-        return new MediaStoreDifference($files, $missing, $different, count($extra['public']) + count($extra['private']), $first);
+        $leftOver = array_filter([...array_values($extra['public']), ...array_values($extra['private'])], fn (array $file): bool => MediaStoreContents::hasSettled($file[1]));
+
+        return new MediaStoreDifference($files, $missing, $different, count($leftOver), $first);
     }
 }

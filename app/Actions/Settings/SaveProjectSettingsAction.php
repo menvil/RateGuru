@@ -3,6 +3,7 @@
 namespace App\Actions\Settings;
 
 use App\Actions\Users\ForgetKeptIpAddressesAction;
+use App\Enums\MediaStoreProvider;
 use App\Models\ProjectSettings;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Translations\TranslatableField;
@@ -79,6 +80,11 @@ final class SaveProjectSettingsAction
             if (is_array($settings['guest_votes'] ?? null)) {
                 // And a guest votes setting, the same way.
                 $settings['guest_votes'] = array_merge(is_array($row->guest_votes) ? $row->guest_votes : [], $settings['guest_votes']);
+            }
+
+            if (array_key_exists('media_url', $settings) && $settings['media_url'] === null && ! in_array($row->media_store, [null, MediaStoreProvider::Server->value], true)) {
+                // The page read the settings before the site moved to a cloud store, whose pictures have no other address.
+                throw new InvalidArgumentException('The media address cannot be taken out while the site keeps its media at a cloud store.');
             }
 
             $row->fill($settings)->save();

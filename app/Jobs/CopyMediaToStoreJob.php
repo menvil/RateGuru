@@ -66,13 +66,14 @@ final class CopyMediaToStoreJob implements RunsOnMediaQueue, ShouldQueue
             return;
         }
 
-        if ($outcome->finished && ! $this->isLastLook && $settings->current()->mediaStore() === $copy->target) {
+        // To the store the site keeps its media at, whatever became of the first look: nothing else brings what is there.
+        if (! $this->isLastLook && $settings->current()->mediaStore() === $copy->target) {
             self::dispatch($this->copyId, true)->delay(now()->addMinutes(self::LOOKS_AGAIN_AFTER_MINUTES));
 
             return;
         }
 
-        $copy->update(['failed' => $outcome->failed, 'finished_at' => now(), 'worked_at' => now(), ...($outcome->failed === 0 ? ['problem' => null] : [])]);
+        $copy->update(['failed' => $outcome->failed, 'finished_at' => now(), 'worked_at' => now(), ...($outcome->notRemoved !== null || $outcome->failed === 0 ? ['problem' => $outcome->notRemoved] : [])]);
     }
 
     public function failed(?Throwable $exception): void

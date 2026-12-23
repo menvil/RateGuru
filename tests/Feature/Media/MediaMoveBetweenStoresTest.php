@@ -21,6 +21,7 @@ use App\Services\Media\MediaEraser;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaRowNames;
 use App\Services\Media\MediaStoreComparison;
+use App\Services\Media\MediaStoreCopier;
 use App\Support\Media\MediaQueue;
 use App\Support\Settings\ProjectSettingsManager;
 use GuzzleHttp\Promise\PromiseInterface;
@@ -191,9 +192,49 @@ it('takes away nothing when it would be too much', function () {
         $this->cloud->files["rg-media/media/post-images/{$number}.jpg"] = 'x';
     }
 
+    $picture = uploadedPicture($this->admin);
+
     $this->artisan('media:copy-to', ['store' => 'r2'])->expectsOutputToContain('has 201 files the site has no more, too many to take away unasked')->assertFailed();
-    expect($this->cloud->files)->toHaveCount(201);
+    // What is missing there comes all the same.
+    expect($this->cloud->files)->toHaveCount(202)->toHaveKey("rg-media/{$picture->path}");
+
+    $this->artisan('media:copy-to', ['store' => 'r2', '--take-away-all' => true])->assertSuccessful();
+    expect($this->cloud->in('rg-media'))->toBe([$picture->path]);
 });
+
+it('takes nothing for left over that was stored within the hour: its row may be about to name it', function () {
+    connectR2($this->admin);
+    $this->cloud->files = ['rg-private/media/withdrawn/media/post-images/moving.jpg' => 'x', 'rg-private/media/withdrawn/media/post-images/left.jpg' => 'x'];
+    $this->cloud->storedAt = ['rg-private/media/withdrawn/media/post-images/moving.jpg' => now()->subMinutes(50)->toIso8601ZuluString('millisecond')];
+
+    $this->artisan('media:copy-to', ['store' => 'r2'])->expectsOutputToContain('1 the site has no more were taken away')->assertSuccessful();
+    expect($this->cloud->in('rg-private'))->toBe(['media/withdrawn/media/post-images/moving.jpg']);
+
+    $this->travel(11)->minutes();
+    $this->artisan('media:copy-to', ['store' => 'r2'])->assertSuccessful();
+    expect($this->cloud->in('rg-private'))->toBe([]);
+});
+
+it('leaves no copy of a picture hidden or erased while it was being copied', function (string $what) {
+    keepMediaAt(null);
+    connectR2($this->admin);
+    $picture = uploadedPicture($this->admin);
+    Post::factory()->create(['image_asset_id' => $picture->id, 'status' => PostStatus::Hidden]);
+    $this->cloud->onPut = function (string $key) use ($picture, $what): ?PromiseInterface {
+        if ($key === "rg-media/{$picture->path}") {
+            $what === 'hidden'
+                ? app(MediaLifecycleService::class)->withdraw($picture)
+                : app(MediaEraser::class)->finish(DB::transaction(fn () => app(MediaEraser::class)->record($picture, null)));
+        }
+
+        return null;
+    };
+
+    $this->artisan('media:copy-to', ['store' => 'r2']);
+
+    expect($this->cloud->in('rg-media'))->toBe([]);
+    Http::assertSent(fn (HttpRequest $request): bool => str_contains($request->url(), 'purge_cache') && in_array("https://media.example.com/{$picture->path}", $request['files'], true));
+})->with(['hidden', 'erased']);
 
 /** The media address, answering from a store's open place. */
 function mediaAddressLeadsTo(S3InMemory $cloud, string $bucket, array $headers = ['Access-Control-Allow-Origin' => '*']): void
@@ -413,8 +454,49 @@ it('looks once more, after the longest job, for what came to the store before', 
     $this->actingAs($this->admin);
     Livewire::test(MediaStores::class)->assertSee('Bringing what was stored at This server while the site was moving');
 
+    // And however badly the first look went: nothing else brings what is there.
+    Queue::fake();
+    $this->cloud->isDown = true;
+    expect(fn () => app()->call([new CopyMediaToStoreJob($copy->id), 'handle']))->toThrow(Exception::class);
+    $this->cloud->isDown = false;
+    Storage::disk('public')->deleteDirectory('media');
+    unset($this->cloud->files[array_key_first($this->cloud->files)]);
+    app()->call([new CopyMediaToStoreJob($copy->id), 'handle']);
+    Queue::assertPushed(CopyMediaToStoreJob::class, 1);
+
     app()->call([new CopyMediaToStoreJob($copy->id, isLastLook: true), 'handle']);
     expect($copy->fresh()->finished_at)->not->toBeNull();
     Livewire::test(MediaStores::class)->assertSee('Copy the rest')->call('copyTo', 'r2')->assertDispatched('rg-admin-toast', tone: 'success');
     expect(MediaStoreCopy::latestTo(MediaStoreProvider::CloudflareR2)->source)->toBe(MediaStoreProvider::Server);
+});
+
+it('counts its time from the first file to go, and gets somewhere however little of it there is', function () {
+    connectR2($this->admin);
+    [uploadedPicture($this->admin), uploadedPicture($this->admin), uploadedPicture($this->admin)];
+    $copier = app(MediaStoreCopier::class);
+
+    foreach ([1, 2, 3] as $there) {
+        $outcome = $copier->copy(MediaStoreProvider::Server, MediaStoreProvider::CloudflareR2, 0);
+        expect($outcome->copied)->toBe(1)->and($this->cloud->in('rg-media'))->toHaveCount($there);
+    }
+
+    expect($outcome->finished)->toBeTrue();
+});
+
+it('copies no file shorter than its row says, though it knows no fingerprint', function () {
+    connectR2($this->admin);
+    $picture = uploadedPicture($this->admin);
+    $picture->update(['checksum_sha256' => null]);
+    Storage::disk('public')->put($picture->path, substr((string) Storage::disk('public')->get($picture->path), 0, 90));
+
+    $this->artisan('media:copy-to', ['store' => 'r2'])->expectsOutputToContain('it is 90 bytes long')->assertFailed();
+    expect($this->cloud->in('rg-media'))->toBe([]);
+});
+
+it('takes no store it does not know to copy from', function () {
+    connectR2($this->admin);
+    uploadedPicture($this->admin);
+
+    $this->artisan('media:copy-to', ['store' => 'r2', '--from' => 'r22'])->expectsOutputToContain('No such store to copy from')->assertFailed();
+    expect($this->cloud->in('rg-media'))->toBe([]);
 });
