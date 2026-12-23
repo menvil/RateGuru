@@ -231,13 +231,15 @@ rule_problem() {
 # the newest first: that is how B2 lists them.
 read_versions() {
     local place="$1" bucket_id="$2" file="$3" prefix="$4" name="" id=""
-    local -a from=()
+    local -a from=() begins=()
+    # Backblaze takes no empty one.
+    [[ -z "${prefix}" ]] || begins=(--data-urlencode "prefix=${prefix}")
     : >"${file}"
 
     while true; do
         ask "for the files of the ${place} bucket" "$(secret_line header "Authorization: ${TOKEN}")" "${API_URL}/b2api/v4/b2_list_file_versions" \
             --data-urlencode "bucketId=${bucket_id}" --data-urlencode "maxFileCount=${PAGE_SIZE}" \
-            --data-urlencode "prefix=${prefix}" ${from[@]+"${from[@]}"}
+            ${begins[@]+"${begins[@]}"} ${from[@]+"${from[@]}"}
 
         jq -r '
             .files[] | select(.action == "upload" or .action == "hide")
