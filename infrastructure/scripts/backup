@@ -35,6 +35,7 @@ BACKUP_BASE_DEFAULT="/home/www/rateguru/backups"
 RUN_ROOT_DEFAULT="/home/www/rateguru/run"
 SYSTEM_ROOT_DEFAULT="/"
 PG_DUMP_BIN_DEFAULT="/usr/bin/pg_dump"
+PSQL_BIN_DEFAULT="/usr/bin/psql"
 PHP_BIN_DEFAULT="/usr/bin/php8.5"
 # The installed external-material installer. Its --capture mode is how a
 # backup gains the recovery material a clean-host recovery needs, from the one
@@ -47,6 +48,7 @@ BACKUP_BASE="${BACKUP_BASE_DEFAULT}"
 RUN_ROOT="${RUN_ROOT_DEFAULT}"
 SYSTEM_ROOT="${SYSTEM_ROOT_DEFAULT}"
 PG_DUMP_BIN="${PG_DUMP_BIN_DEFAULT}"
+PSQL_BIN="${PSQL_BIN_DEFAULT}"
 PHP_BIN="${PHP_BIN_DEFAULT}"
 
 if rateguru_test_overrides_allowed; then
@@ -64,6 +66,10 @@ if rateguru_test_overrides_allowed; then
 
     if [[ -n "${RATEGURU_PG_DUMP_BIN:-}" ]]; then
         PG_DUMP_BIN="${RATEGURU_PG_DUMP_BIN}"
+    fi
+
+    if [[ -n "${RATEGURU_PSQL_BIN:-}" ]]; then
+        PSQL_BIN="${RATEGURU_PSQL_BIN}"
     fi
 
     if [[ -n "${RATEGURU_PHP_BIN:-}" ]]; then
@@ -328,7 +334,9 @@ build_recovery_material_archive() {
 # manifest_schema_version 4: recovery-material.tar.gz holds the target's
 # recovery scope — the host scope, plus the DKIM key of a target whose mail is
 # signed — and the manifest records dkim_public_key_sha256, the fingerprint of
-# that key's public half, or null when the archive carries none. Backward
+# that key's public half, or null when the archive carries none. `media` is
+# in-archive or in-copies: whether storage-app.tar.gz holds the pictures and
+# video; a manifest without it is of an archive that does. Backward
 # compatible on the READ side with schema 3 (the same eight files, a host-scope
 # archive, no fingerprint), schema 2 (the same fields, seven files, no
 # recovery material) and schema 1 (no manifest_schema_version/selector/
@@ -360,6 +368,7 @@ build_manifest() {
         --arg php_version "${php_version}" \
         --argjson manifest_schema_version "${BACKUP_MANIFEST_SCHEMA_CURRENT}" \
         --arg dkim_public_key_sha256 "${DKIM_PUBLIC_KEY_SHA256}" \
+        --arg media "${BACKUP_MEDIA}" \
         '{
             manifest_schema_version: $manifest_schema_version,
             project: $project,
@@ -373,9 +382,31 @@ build_manifest() {
             release: $release,
             postgres_version: $postgres_version,
             php_version: $php_version,
+            media: $media,
             dkim_public_key_sha256: (if $dkim_public_key_sha256 == "" then null else $dkim_public_key_sha256 end)
         }' \
         > "${TEMP_ROOT}/manifest.json"
+}
+
+# --- pictures and video ----------------------------------------------------
+
+# find_where_media_is — sets BACKUP_MEDIA: in-copies when the site keeps its
+# pictures and video at a cloud store, with whole copies of them elsewhere, this
+# host's own among them; in-archive when this host has the only ones. The site
+# is asked itself, so moving it, or moving it back, changes the next archive
+# with nothing here to switch. Whatever it does not answer, a release from
+# before there were stores included, is in-archive.
+find_where_media_is() {
+    local store
+    BACKUP_MEDIA=in-archive
+
+    store="$(runuser -u postgres -- "${PSQL_BIN}" --no-psqlrc --tuples-only --no-align \
+        --dbname "${DATABASE_NAME}" \
+        --command 'SELECT media_store FROM project_settings ORDER BY id LIMIT 1' 2>/dev/null)" || return 0
+
+    case "${store}" in
+        r2|bunny|b2) BACKUP_MEDIA=in-copies ;;
+    esac
 }
 
 # --- backup pipeline ------------------------------------------------------
@@ -436,11 +467,22 @@ perform_backup() {
             "${DATABASE_NAME}" \
         > "${TEMP_ROOT}/database.dump"
 
-    log "Backing up application storage"
+    find_where_media_is
+
+    # Of what is kept elsewhere the archive has the directories, empty, and the
+    # manifest says so.
+    local -a left_out=()
+    if [[ "${BACKUP_MEDIA}" == in-copies ]]; then
+        log "Backing up application storage, without the pictures and video: the site keeps them at a cloud store"
+        left_out=(--exclude='app/public/media/?*' --exclude='app/private/media/?*')
+    else
+        log "Backing up application storage"
+    fi
 
     tar \
         -C "${TARGET_ROOT}/shared/storage" \
         -czf "${TEMP_ROOT}/storage-app.tar.gz" \
+        "${left_out[@]}" \
         app
 
     log "Backing up environment configuration"

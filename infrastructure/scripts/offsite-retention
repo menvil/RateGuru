@@ -117,6 +117,7 @@ resolve_offsite_retention_subject() {
     BACKUP_NAMESPACE="$(target_backup_namespace "${TARGET_ID}")"
     OFFSITE_RETENTION_DAYS="$(target_offsite_backup_retention "${TARGET_ID}")"
     MINIMUM_RETAINED_BACKUPS="$(target_minimum_retained_backups "${TARGET_ID}")"
+    OFFSITE_MONTHLY_MONTHS="$(target_offsite_monthly_months "${TARGET_ID}")"
     LABEL="${TARGET_ID}"
 }
 
@@ -155,12 +156,27 @@ for name in sorted(set(names)):
     )
 }
 
+# remote_backup_is_whole NAME — whether every file of a backup is there. An
+# upload that broke off is never gone on with, and kept for its month it would
+# outlive the whole ones after it. Asked by name alone: offsite-restore-test is
+# what reads one.
+remote_backup_is_whole() {
+    local listed file
+    listed="$("${RCLONE_BIN}" --config "${RCLONE_CONFIG}" lsf "${REMOTE_ROOT}/$1" --files-only)" \
+        || fail "could not list ${REMOTE_ROOT}/$1"
+
+    for file in "${BACKUP_CHECKSUMMED_FILES_SCHEMA3[@]}" SHA256SUMS; do
+        grep -Fxq -- "${file}" <<<"${listed}" || return 1
+    done
+}
+
 # Classifies every entry in BACKUPS (already populated by list_remote_backups)
 # against CUTOFF_EPOCH, populating DELETE_CANDIDATES and logging a KEEP line
 # for everything protected. The newest MINIMUM_RETAINED_BACKUPS entries are
 # ALWAYS protected regardless of age — the minimum count has priority over
 # the age cutoff, so age-based retention can never reduce the remote backup
-# count below the configured floor. Deterministic: BACKUPS is already sorted
+# count below the configured floor. The first whole backup of each of the last
+# OFFSITE_MONTHLY_MONTHS months is protected too. Deterministic: BACKUPS is already sorted
 # ascending by list_remote_backups, so the same input always produces the
 # same protected set and the same DELETE_CANDIDATES order. Dry-run and
 # --apply share exactly this computation.
@@ -210,12 +226,26 @@ compute_candidates() {
     local protected_from=$(( total - MINIMUM_RETAINED_BACKUPS ))
     (( protected_from < 0 )) && protected_from=0
 
-    local i
+    # Counted from the middle of this month: "3 months ago" of its 31st may be
+    # a day that month never had.
+    local oldest_month=999999
+    if (( OFFSITE_MONTHLY_MONTHS > 0 )); then
+        oldest_month="$(date -u -d "$(date -u +%Y-%m-15) ${OFFSITE_MONTHLY_MONTHS} months ago" +%Y%m)"
+    fi
+
+    local i month kept_month=""
     for (( i = 0; i < total; i++ )); do
         backup="${validated[i]}"
+        month="${backup:0:6}"
 
         if (( i >= protected_from )); then
             log "KEEP minimum: ${backup}"
+            continue
+        fi
+
+        if (( 10#${month} >= 10#${oldest_month} )) && [[ "${month}" != "${kept_month}" ]] && remote_backup_is_whole "${backup}"; then
+            log "KEEP monthly: ${backup}"
+            kept_month="${month}"
             continue
         fi
 
@@ -337,6 +367,7 @@ perform_offsite_retention() {
     log "Target:            ${TARGET_ID}"
     log "Environment class: ${ENVIRONMENT_CLASS}"
     log "Retention:         ${OFFSITE_RETENTION_DAYS} days"
+    (( OFFSITE_MONTHLY_MONTHS == 0 )) || log "Monthly:           the first of each of the last ${OFFSITE_MONTHLY_MONTHS} months"
     log "Mode:              $([[ "${APPLY}" == true ]] && printf apply || printf dry-run)"
 
     CUTOFF_EPOCH="$(

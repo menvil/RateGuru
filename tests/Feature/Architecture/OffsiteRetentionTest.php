@@ -255,7 +255,7 @@ function offsiteRetentionOpsPatchedScript(string $scratch): string
 /**
  * @return array{0: string, 1: string} [registryPath, targetsCliPath]
  */
-function offsiteRetentionOpsParityRegistry(string $scratch, string $backupNamespace = 'parity', int $offsiteRetentionDays = 17, int $minimumRetainedBackups = 2): array
+function offsiteRetentionOpsParityRegistry(string $scratch, string $backupNamespace = 'parity', int $offsiteRetentionDays = 17, int $minimumRetainedBackups = 2, array $backup = []): array
 {
     $account = trim((string) shell_exec('id -un'));
     $group = trim((string) shell_exec('id -gn'));
@@ -303,7 +303,7 @@ function offsiteRetentionOpsParityRegistry(string $scratch, string $backupNamesp
                 'database' => ['name' => 'parity_db', 'application_role' => 'parity_app'],
                 'health' => ['url' => 'http://127.0.0.1/', 'host_header' => 'parity.internal'],
                 'public_hostnames' => ['parity.example'],
-                'backup' => ['namespace' => $backupNamespace, 'local_retention_days' => 14, 'offsite_retention_days' => $offsiteRetentionDays, 'minimum_retained_backups' => $minimumRetainedBackups],
+                'backup' => ['namespace' => $backupNamespace, 'local_retention_days' => 14, 'offsite_retention_days' => $offsiteRetentionDays, 'minimum_retained_backups' => $minimumRetainedBackups, ...$backup],
                 'php_fpm' => ['pool' => 'parity-pool', 'socket' => '/run/php/parity.sock'],
                 'supervisor' => ['program' => 'parity-queue', 'queue' => 'parity'],
                 'scheduler' => ['name' => 'parity-scheduler'],
@@ -727,6 +727,46 @@ it('protects the newest two backups as the minimum, keeps recent backups beyond 
         // Dry-run: nothing actually removed.
         expect(is_dir("{$bucketRoot}/rateguru/staging/{$tsOld1}"))->toBeTrue();
         expect(is_dir("{$bucketRoot}/rateguru/staging/{$tsOld2}"))->toBeTrue();
+    } finally {
+        offsiteRetentionOpsCleanup($scratch);
+    }
+});
+
+it('keeps the first whole backup of each of the last months a target names, beside the daily ones', function () {
+    $scratch = offsiteRetentionOpsScratchDir();
+
+    try {
+        $bucketRoot = $scratch.'/bucket';
+        mkdir($bucketRoot, 0o755, true);
+        $month = fn (int $back, int $day): string => now()->utc()->startOfMonth()->subMonthsNoOverflow($back)->addDays($day - 1)->format('Ymd').'-030000';
+        $kept = [$month(3, 2), $month(2, 1)];
+        // The upload of the first one of that month broke off: kept, it would outlive the whole ones after it.
+        $expired = [$month(5, 1), $month(4, 1), $brokenOff = $month(3, 1), $month(3, 3), $month(3, 28), $month(2, 2)];
+        $newest = [offsiteRetentionOpsTimestampDaysAgo(1), offsiteRetentionOpsTimestampDaysAgo(0)];
+
+        foreach ([...$kept, ...$expired, ...$newest] as $timestamp) {
+            $directory = offsiteRetentionOpsBuildRemoteBackup($bucketRoot, 'parity', $timestamp);
+
+            foreach (['database.dump', 'storage-app.tar.gz', 'environment.env', 'release.json', 'server-configuration.tar.gz', 'recovery-material.tar.gz', 'manifest.json', 'SHA256SUMS'] as $number => $file) {
+                $timestamp === $brokenOff && $number > 2 ?: file_put_contents("{$directory}/{$file}", 'x');
+            }
+        }
+
+        [$registryPath, $targetsPath] = offsiteRetentionOpsParityRegistry($scratch, 'parity', 17, 2, ['offsite_monthly_months' => 3]);
+        [$exit, $output] = offsiteRetentionOpsRunHarness(
+            $scratch,
+            "parse_offsite_retention_args --target parity-target\nresolve_offsite_retention_subject\nperform_offsite_retention",
+            offsiteRetentionOpsBaseEnv($scratch, ['RATEGURU_RCLONE_BUCKET' => $bucketRoot, 'RATEGURU_TARGET_REGISTRY_FILE' => $registryPath, 'RATEGURU_TARGETS_CLI' => $targetsPath]),
+        );
+
+        expect($exit)->toBe(0, $output);
+        foreach ($kept as $timestamp) {
+            expect($output)->toContain("KEEP monthly: {$timestamp}");
+        }
+        foreach ($expired as $timestamp) {
+            expect($output)->toMatch("/WOULD DELETE: .*{$timestamp}/");
+        }
+        expect(substr_count($output, 'KEEP monthly'))->toBe(2);
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }

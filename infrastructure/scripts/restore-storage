@@ -32,7 +32,11 @@
 # path, no `..` component, nothing outside app/, and nothing but directories
 # and regular files — no symlink, hardlink, device, FIFO or socket), and runs
 # with --no-same-owner --no-same-permissions so no uid, gid or mode from
-# inside the archive is ever trusted. Ownership is then assigned from the
+# inside the archive is ever trusted. An archive whose manifest says that the
+# pictures and video are in the site's copies (`media: in-copies`) holds none:
+# the live tree's own stay, linked into the staged one rather than copied, so
+# they are there whichever of the two trees is live in the end. Ownership is
+# assigned from the
 # target registry: the web group reaches exactly the two directories Nginx
 # needs (the traverse-only `app` doorway and published media under
 # `app/public`), and private application storage goes back into the target's
@@ -227,6 +231,37 @@ normalize_storage_ownership() {
     fi
 }
 
+# carry_live_media — the pictures and video the archive left out, as they are in
+# the live tree. Once the target is stopped, so nothing is stored in the tree
+# that goes away after they are linked; and after the rest has its owners and
+# modes, since these files are the live tree's still.
+carry_live_media() {
+    local media place live staged
+
+    media="$(jq -r '.media // "in-archive"' "${SELECTED_BACKUP_DIR}/manifest.json")" \
+        || fail "could not read from the backup manifest whether the archive holds the pictures and video"
+    [[ "${media}" == in-copies ]] || return 0
+
+    for place in public private; do
+        live="${LIVE_APP}/${place}/media"
+        staged="${STAGED_APP}/${place}/media"
+
+        if [[ ! -d "${live}" ]] || [[ -L "${live}" ]]; then
+            log "WARNING: neither the backup nor this host has ${place} media: the site fills its copy here again from the store it keeps them at"
+            continue
+        fi
+
+        # The archive has no directory for a kind the target had none of then.
+        [[ -d "${staged}" ]] || mkdir -p -- "${staged}"
+        cp -al -- "${live}/." "${staged}/" \
+            || fail "could not link the live ${place} media into the staged storage tree"
+        log "${LABEL} the backup holds no ${place} media: the live tree's own stays"
+    done
+
+    # The live tree is the application's to write: no link of its may be followed later.
+    restore_assert_extracted_tree_safe "${STAGED_APP}"
+}
+
 # --- stage ----------------------------------------------------------------------------
 #
 # Extraction creates a root-only directory before it can know whether the
@@ -342,6 +377,8 @@ perform_activate() {
         || fail "pre-restore storage tree already exists: ${PRE_RESTORE_APP}"
 
     log "${LABEL} activating restored storage tree"
+
+    carry_live_media
 
     # -T on both renames: without it, a directory that unexpectedly exists at
     # the destination would silently receive the source as a CHILD instead of

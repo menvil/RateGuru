@@ -364,6 +364,90 @@ it('swaps the staged tree in with two renames and retains the previous tree', fu
     }
 });
 
+/** A backup of a site that keeps its media at a cloud store: their directories are in its archive, empty, but for a kind it had none of. */
+function backupWithoutMedia(): array
+{
+    return [
+        'manifest' => backupManifestFixture(['media' => 'in-copies']),
+        'archive_builder' => fn (string $stage) => mkdir($stage.'/app/public/media', 0o755, true),
+    ];
+}
+
+it('keeps the live tree’s own pictures and video when the backup left them out, whichever tree is live in the end', function (bool $isCompensated) {
+    $scratch = restoreScratchDir();
+
+    try {
+        $operation = restoreStorageFixture($scratch, ['backup' => backupWithoutMedia()]);
+        $workspace = $scratch.'/run/restores/parity-target/'.$operation;
+        $storage = restoreStorageRoot($scratch);
+        mkdir($storage.'/app/public/media/post-images', 0o750, true);
+        file_put_contents($storage.'/app/public/media/post-images/cat.jpg', 'a cat');
+        expect(restoreStorageRun($scratch, $operation, 'stage')['exit'])->toBe(0);
+
+        // Stored after the staging, while the site was still up; and of a kind the archive has no directory for.
+        mkdir($storage.'/app/private/media/originals', 0o750, true);
+        file_put_contents($storage.'/app/private/media/originals/clip.mov', 'a clip');
+        $inode = fileinode($storage.'/app/public/media/post-images/cat.jpg');
+
+        setRestoreOperationPhase($workspace, 'database-activated');
+        $result = restoreStorageRun($scratch, $operation, 'activate');
+        expect($result['exit'])->toBe(0, $result['output'])
+            // Linked, not copied: a site's whole media takes neither the time nor the room.
+            ->and(fileinode($storage.'/app/public/media/post-images/cat.jpg'))->toBe($inode)
+            ->and(fileperms($storage.'/app/private/media') & 0o777)->toBe(fileperms($storage.'/.pre-restore-app-'.$operation.'/private/media') & 0o777);
+
+        if ($isCompensated) {
+            setRestoreOperationPhase($workspace, 'storage-activated');
+            expect(restoreStorageRun($scratch, $operation, 'compensate')['exit'])->toBe(0);
+        } else {
+            setRestoreOperationPhase($workspace, 'verified');
+            expect(restoreStorageRun($scratch, $operation, 'commit')['exit'])->toBe(0);
+        }
+
+        clearstatcache();
+        expect(is_file($storage.'/app/'.($isCompensated ? 'live-marker.txt' : 'restored-marker.txt')))->toBeTrue()
+            ->and(file_get_contents($storage.'/app/public/media/post-images/cat.jpg'))->toBe('a cat')
+            ->and(file_get_contents($storage.'/app/private/media/originals/clip.mov'))->toBe('a clip');
+    } finally {
+        removeScratchDir($scratch);
+    }
+})->with(['restored' => false, 'taken back' => true]);
+
+it('swaps nothing in when a link is found among the live tree’s media', function () {
+    $scratch = restoreScratchDir();
+
+    try {
+        $operation = restoreStorageFixture($scratch, ['backup' => backupWithoutMedia()]);
+        $storage = restoreStorageRoot($scratch);
+        mkdir($storage.'/app/public/media', 0o750, true);
+        symlink('/etc/passwd', $storage.'/app/public/media/cat.jpg');
+        expect(restoreStorageRun($scratch, $operation, 'stage')['exit'])->toBe(0);
+        setRestoreOperationPhase($scratch.'/run/restores/parity-target/'.$operation, 'database-activated');
+
+        expect(restoreStorageRun($scratch, $operation, 'activate')['exit'])->not->toBe(0)
+            ->and(is_file($storage.'/app/live-marker.txt'))->toBeTrue()
+            ->and(file_exists($storage.'/.pre-restore-app-'.$operation))->toBeFalse();
+    } finally {
+        removeScratchDir($scratch);
+    }
+});
+
+it('says so when neither the backup nor the host has the pictures and video', function () {
+    $scratch = restoreScratchDir();
+
+    try {
+        $operation = restoreStorageFixture($scratch, ['backup' => backupWithoutMedia()]);
+        expect(restoreStorageRun($scratch, $operation, 'stage')['exit'])->toBe(0);
+        setRestoreOperationPhase($scratch.'/run/restores/parity-target/'.$operation, 'database-activated');
+
+        $result = restoreStorageRun($scratch, $operation, 'activate');
+        expect($result['exit'])->toBe(0, $result['output'])
+            ->and($result['output'])->toContain('neither the backup nor this host has public media');
+    } finally {
+        removeScratchDir($scratch);
+    }
+});
+
 // =============================================================================
 // Compensation
 // =============================================================================

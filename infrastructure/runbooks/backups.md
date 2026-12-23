@@ -19,7 +19,9 @@ Three independent retention policies exist, each with its own semantics:
 3. **Offsite (B2) backup retention** (`offsite-retention`, registry fields
    `offsite_retention_days` + `minimum_retained_backups`) — the same
    age-window-plus-minimum-count model over the remote namespace, with a
-   longer window than local. `staging-main` keeps 14 days, minimum 2.
+   longer window than local. `staging-main` keeps 14 days, minimum 2. With
+   `offsite_monthly_months` set, the first whole backup of each of that many
+   months back is kept as well (`KEEP monthly: ...`); left out, none is.
 
 The minimum count exists so that age-based deletion alone can never leave a
 namespace with fewer than two backups — a paused cron, a long outage, or a
@@ -58,6 +60,35 @@ and the restore primitives before a single checksum path is followed.
 `SHA256SUMS` is held to the same rule: it names exactly the checksummed files
 of the schema, once each, as bare names, checked before `sha256sum --check`
 runs.
+
+**Pictures and video** are in `storage-app.tar.gz` while this host has the only
+ones. Once the site keeps them at a cloud store it has whole copies of them at
+every other connected one and on this host (`docs/architecture/media.md`,
+"Copies"), and an archive of them every night would be the same files again. So
+`backup` asks the site's database where they are kept. For a cloud store the
+archive has their directories, empty, and the manifest says `media: in-copies`;
+for this host, and for a site that does not answer, it has them. Nothing is
+switched here: moving the site, or moving it back, changes the next archive.
+
+A restore of such a backup keeps the live tree's own media, linked into the
+restored tree once the target is stopped. On a new host there are none, and the
+restore says so: the site fills its copy there again from the store it keeps
+them at, whose keys are in the database. That starts by itself the night after;
+to start it at once, on the host:
+
+```bash
+cd /home/www/rateguru/TARGET_ROOT/current
+sudo -u RUNTIME_USER HOME=/tmp php artisan media:mirror --whole --seconds=20000
+```
+
+**On a host that only rehearses a recovery** the restored site has the real
+store's keys, and would write to it and take away from its copies what it does
+not know of. Disconnect the copies in Settings → Media first, or rehearse with
+staging.
+
+On the day a site moves, take one last full backup by hand before the choice in
+Settings → Media, and one after it, which also proves itself by a restore into a
+scratch database: `sudo /home/www/rateguru/bin/backup-cycle --target TARGET`.
 
 A backup is written only for a **deployed** target: `current/release.json`
 must name a well-formed release and a full 40-character `source_sha`, or
