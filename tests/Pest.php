@@ -199,6 +199,7 @@ use App\Support\Seo\AdultContent;
 use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\StudioAi\StudioClock;
 use App\Support\StudioAi\StudioSampleFile;
@@ -228,6 +229,7 @@ use GuzzleHttp\Middleware as GuzzleMiddleware;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Events\QueryExecuted;
@@ -16198,7 +16200,9 @@ function saveStudioVotes(User $admin, StudioPlan $plan, array $votes): SavedStud
 }
 
 /**
- * An active rating question with active options of its own, two unless said.
+ * An active rating question with active options of its own, two unless said,
+ * listed in the order they are shown: the factory's random sort order would
+ * put them any way round on a page that lists them.
  *
  * @return array{0: RatingGroup, 1: list<RatingOption>}
  */
@@ -16206,7 +16210,7 @@ function votableRatingQuestion(int $options = 2): array
 {
     $group = RatingGroup::factory()->create();
 
-    return [$group, RatingOption::factory()->count($options)->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
+    return [$group, RatingOption::factory()->count($options)->sequence(fn (Sequence $sequence): array => ['sort_order' => $sequence->index])->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
 }
 
 /**
@@ -16281,6 +16285,25 @@ function postedComment(Post $post, string $at, ?User $by = null, ?Comment $answe
 }
 
 /**
+ * A runaway thread under the post: as many comments as the screens draw
+ * (StudioBoostThread::MOST_SHOWN), all by one Persona, one a minute from that
+ * moment on — so every comment written before it is past the latest drawn.
+ */
+function runawayThread(Post $post, string $from = '2026-12-01 01:00:00'): void
+{
+    $writer = User::factory()->persona()->create();
+
+    Comment::query()->insert(array_map(fn (int $minute): array => [
+        'post_id' => $post->id,
+        'user_id' => $writer->id,
+        'body' => 'Comment '.$minute,
+        'status' => CommentStatus::Visible->value,
+        'created_at' => CarbonImmutable::parse($from)->addMinutes($minute),
+        'updated_at' => CarbonImmutable::parse($from)->addMinutes($minute),
+    ], range(1, StudioBoostThread::MOST_SHOWN)));
+}
+
+/**
  * The Draft of comments for this post (a boost), the analysis of its media
  * finished unless told otherwise.
  *
@@ -16295,6 +16318,21 @@ function studioBoostOf(Post $post, array $attributes = [], bool $analysed = true
     }
 
     return $plan->fresh();
+}
+
+/**
+ * A boost of this post approved with these votes, as an editor hands them
+ * in, waiting to be cast — starting ten minutes after the post was
+ * published, as the boosts the tests prepare beside it do.
+ *
+ * @param  list<array<string, mixed>>  $votes
+ */
+function approvedBoostOf(User $admin, Post $post, array $votes): StudioPlan
+{
+    $boost = studioBoostOf($post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse($post->published_at)->addMinutes(10)]);
+    saveStudioVotes($admin, $boost, array_map(studioVote(...), $votes));
+
+    return approveStudioPlan($admin, $boost);
 }
 
 // =============================================================================

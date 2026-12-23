@@ -4,6 +4,7 @@ use App\Actions\Rating\ArchiveRatingOptionAction;
 use App\Actions\Rating\DeleteRatingOptionAction;
 use App\Enums\StudioActionType;
 use App\Enums\VoteType;
+use App\Models\Comment;
 use App\Models\RatingOption;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
@@ -16,10 +17,11 @@ use Illuminate\Support\Facades\Schema;
 
 /**
  * The votes a Draft prepares, as rows of their own: one Persona's intention
- * to vote on the post, on one prepared comment or for one rating option —
- * never a real vote, never a post's or a comment's id. The database holds
- * each kind to its own fields, one vote per Persona and target whichever way
- * it goes, and takes a vote away only with its plan or its comment.
+ * to vote on the post, on one prepared comment — or one already under a
+ * boost's post — or for one rating option — never a real vote, never a
+ * post's id. The database holds each kind to its own fields, one vote per
+ * Persona and target whichever way it goes, and takes a vote away only with
+ * its plan or its comment.
  */
 beforeEach(function () {
     $this->plan = StudioPlan::factory()->create();
@@ -43,6 +45,7 @@ function rawStudioVote(array $fields = []): array
         'type' => 'vote_post',
         'vote_type' => 'up',
         'discussion_node_id' => null,
+        'comment_id' => null,
         'rating_group_id' => null,
         'rating_option_id' => null,
         'target_key' => 'post',
@@ -66,9 +69,9 @@ function studioVoteRowTaken(array $row): bool
     return true;
 }
 
-it('has the columns its contract names, and no post or comment of the site', function () {
+it('has the columns its contract names, and no post of the site', function () {
     expect(Schema::getColumnListing('studio_plan_votes'))->toEqualCanonicalizing([
-        'id', 'studio_plan_id', 'persona_user_id', 'type', 'vote_type', 'discussion_node_id',
+        'id', 'studio_plan_id', 'persona_user_id', 'type', 'vote_type', 'discussion_node_id', 'comment_id',
         'rating_group_id', 'rating_option_id', 'target_key', 'offset_seconds', 'sort_order',
         'created_at', 'updated_at',
     ]);
@@ -258,4 +261,76 @@ it('rolls back and runs again: the table goes and comes back, the plans and thei
     expect(Schema::hasTable('studio_plan_votes'))->toBeTrue()
         ->and(Schema::hasIndex('studio_plan_discussion_nodes', 'studio_discussion_nodes_id_plan_unique'))->toBeTrue()
         ->and(Schema::getColumnListing('studio_plan_votes'))->toContain('target_key');
+});
+
+it('keys a vote on a comment already under a boost\'s post by that comment, one per Persona, and relates it', function () {
+    $comment = Comment::factory()->create();
+    $vote = StudioPlanVote::factory()->onPosted($comment, $this->plan)->create(['persona_user_id' => $this->persona->id, 'target_key' => 'post']);
+
+    expect($vote->fresh())
+        ->target_key->toBe("posted:{$comment->id}")
+        ->discussion_node_id->toBeNull()
+        ->and($vote->fresh()->comment->is($comment))->toBeTrue()
+        ->and(StudioPlanVote::targetKeyFor(StudioActionType::VoteComment, null, null, $comment->id))->toBe("posted:{$comment->id}")
+        ->and(fn () => DB::transaction(fn () => StudioPlanVote::factory()->down()->onPosted($comment, $this->plan)->create(['persona_user_id' => $this->persona->id])))
+        ->toThrow(QueryException::class);
+
+    // Another comment already there, or the same one by another Persona, is another vote.
+    StudioPlanVote::factory()->onPosted(Comment::factory()->create(), $this->plan)->create(['persona_user_id' => $this->persona->id]);
+    StudioPlanVote::factory()->onPosted($comment, $this->plan)->create();
+
+    expect(StudioPlanVote::query()->count())->toBe(3);
+});
+
+it('holds a vote on a comment already there to its own shape: that comment, its key, and no other target', function () {
+    $comment = Comment::factory()->create()->id;
+    $posted = ['type' => 'vote_comment', 'comment_id' => $comment, 'target_key' => "posted:{$comment}"];
+
+    expect(studioVoteRowTaken(rawStudioVote($posted)))->toBeTrue()
+        // Both a comment of the plan's own and one already there.
+        ->and(studioVoteRowTaken(rawStudioVote([...$posted, 'discussion_node_id' => $this->node->id, 'persona_user_id' => User::factory()->persona()->create()->id])))->toBeFalse()
+        // Keyed as a comment of the plan's own, or as the post.
+        ->and(studioVoteRowTaken(rawStudioVote([...$posted, 'target_key' => "comment:{$comment}", 'persona_user_id' => User::factory()->persona()->create()->id])))->toBeFalse()
+        ->and(studioVoteRowTaken(rawStudioVote([...$posted, 'target_key' => 'post', 'persona_user_id' => User::factory()->persona()->create()->id])))->toBeFalse()
+        // A vote on the post, or a rating vote, naming one.
+        ->and(studioVoteRowTaken(rawStudioVote(['comment_id' => $comment, 'persona_user_id' => User::factory()->persona()->create()->id])))->toBeFalse()
+        ->and(studioVoteRowTaken(rawStudioVote(['type' => 'vote_rating', 'vote_type' => null, 'comment_id' => $comment, 'rating_group_id' => $this->group->id, 'rating_option_id' => $this->option->id, 'target_key' => "rating:{$this->group->id}"])))->toBeFalse()
+        // A comment that is not there.
+        ->and(studioVoteRowTaken(rawStudioVote([...$posted, 'comment_id' => 2_000_000_000, 'target_key' => 'posted:2000000000', 'persona_user_id' => User::factory()->persona()->create()->id])))->toBeFalse();
+});
+
+it('goes with the comment already there it is on once that comment is purged, every other vote kept — and stays through a hide or a delete', function () {
+    $comment = Comment::factory()->create();
+    $kept = Comment::factory()->create();
+    $onIt = StudioPlanVote::factory()->onPosted($comment, $this->plan)->create();
+    $onKept = StudioPlanVote::factory()->onPosted($kept, $this->plan)->create();
+    $onPost = StudioPlanVote::factory()->for($this->plan, 'plan')->create();
+
+    // Deleted by its author, or hidden: the comment is still there, and so is the vote.
+    $comment->delete();
+    expect(StudioPlanVote::query()->whereKey($onIt->id)->exists())->toBeTrue();
+
+    $comment->forceDelete();
+
+    expect(StudioPlanVote::query()->orderBy('id')->pluck('id')->all())->toBe([$onKept->id, $onPost->id]);
+});
+
+it('rolls the comment already there back and adds it again: a vote on one goes, every other stays', function () {
+    $comment = Comment::factory()->create();
+    $posted = StudioPlanVote::factory()->onPosted($comment, $this->plan)->create();
+    $onNode = StudioPlanVote::factory()->onComment($this->node)->create();
+    $path = 'database/migrations/2026_12_22_100000_add_comment_to_studio_plan_votes_table.php';
+
+    $this->artisan('migrate:rollback', ['--path' => $path, '--force' => true])->assertSuccessful();
+
+    expect(Schema::hasColumn('studio_plan_votes', 'comment_id'))->toBeFalse()
+        ->and(DB::table('studio_plan_votes')->pluck('id')->all())->toBe([$onNode->id])
+        // The earlier shape holds again: a vote on a comment of the plan's own is taken.
+        ->and(studioVoteRowTaken(array_diff_key(rawStudioVote(['type' => 'vote_comment', 'discussion_node_id' => $this->node->id, 'target_key' => "comment:{$this->node->id}", 'persona_user_id' => User::factory()->persona()->create()->id]), ['comment_id' => true])))->toBeTrue();
+
+    $this->artisan('migrate', ['--force' => true])->assertSuccessful();
+
+    expect(Schema::hasColumn('studio_plan_votes', 'comment_id'))->toBeTrue()
+        ->and(StudioPlanVote::query()->whereKey($posted->id)->exists())->toBeFalse()
+        ->and(StudioPlanVote::factory()->onPosted($comment, $this->plan)->create()->target_key)->toBe("posted:{$comment->id}");
 });

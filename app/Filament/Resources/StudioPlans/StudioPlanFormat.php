@@ -2,6 +2,7 @@
 
 namespace App\Filament\Resources\StudioPlans;
 
+use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
 use App\Enums\UserRole;
@@ -41,6 +42,32 @@ final class StudioPlanFormat
         $title = trim((string) $plan->title);
 
         return $title !== '' ? $title : 'Untitled draft #'.$plan->id;
+    }
+
+    /**
+     * What a plan publishes, as its chip and the filters by it say: a post
+     * of its own, or comments for a post already on the site.
+     */
+    public static function kind(StudioPlanKind $kind): string
+    {
+        return match ($kind) {
+            StudioPlanKind::Publication => 'New post',
+            StudioPlanKind::Boost => 'Comments for a post',
+        };
+    }
+
+    /**
+     * The kinds a list can be narrowed to, as a filter offers them: every
+     * kind first, under the name given.
+     *
+     * @return list<array{value: string, label: string, trigger?: string}>
+     */
+    public static function kindOptions(string $every): array
+    {
+        return [
+            ['value' => '', 'label' => $every, 'trigger' => 'All'],
+            ...array_map(fn (StudioPlanKind $kind): array => ['value' => $kind->value, 'label' => self::kind($kind)], StudioPlanKind::cases()),
+        ];
     }
 
     /**

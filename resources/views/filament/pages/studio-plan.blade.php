@@ -12,7 +12,13 @@
      * changes is left; moving between steps is never a change, and neither
      * is the photo, which is saved the moment it is chosen. Leaving the
      * Discussion step with its comment votes not saved asks first whether to
-     * save or discard them, and goes on once that is done. An editor drawn
+     * save or discard them, and goes on once that is done; so does leaving
+     * the post's votes, the Post step's Votes tab.
+     *
+     * A boost (`$target`) has no post of its own: its Post step's first tab,
+     * Post, shows the post it targets as it is now, read only, and its Votes
+     * tab is the same post votes editor, on that post; then Discussion and
+     * Publication, under the card of its post. An editor drawn
      * before somebody else's save, of a plan deleted meanwhile or of one past
      * its Draft holds Save back and says so. Once a photo has made a new
      * publication's Draft, the top bar's Create draft becomes Save draft.
@@ -37,7 +43,7 @@
     $title = $creating ? 'New publication' : ($plan['title'] ?? 'Publication');
     $stepKeys = array_column($steps, 'key');
     // Leaving the Discussion step with comment votes not saved asks first (StudioPlanDiscussionVotesEditor).
-    // Leaving the Post step with a post votes change not saved asks first too (StudioPlanPostVotesEditor): Continue from its texts and Back from its votes stay on the step, and Back goes nowhere from its first tab.
+    // Leaving the Post step with a post votes change not saved asks first too (StudioPlanPostVotesEditor): Continue from its first tab and Back from its votes stay on the step, and Back goes nowhere from its first tab.
     $leavesPost = fn (string $to): string => match ($to) {
         'next' => "\$wire.postTab === 'votes'",
         'previous', 'post' => 'false',
@@ -45,8 +51,10 @@
     };
     $leave = fn (string $to, string $go): string => ($to !== 'discussion' ? "\$wire.step === 'discussion' && \$store.rgCommentVotes?.unsaved ? \$dispatch('".\App\Livewire\Admin\StudioPlanDiscussionVotesEditor::LEAVE_EVENT."', { step: '{$to}' }) : " : '')
         ."(\$wire.step === 'post' && \$store.rgPostVotes?.unsaved && ({$leavesPost($to)}) ? \$dispatch('".\App\Livewire\Admin\StudioPlanPostVotesEditor::LEAVE_EVENT."', { step: '{$to}' }) : \$wire.{$go})";
-    // The first place is the Post step's first tab: Back from its Votes goes to it.
+    // The first place is the Post step's first tab — Back from its Votes goes to it — a boost's as a publication's.
     $first = $step === $stepKeys[0] && $postTab === 'texts';
+    // The post votes editor is on screen on the Post step's Votes tab.
+    $votesShown = $step === 'post' && $postTab === 'votes';
     $last = $step === end($stepKeys);
 @endphp
 
@@ -137,7 +145,7 @@
             <h2 id="rg-admin-studio-step-title" class="rg-admin-sr-only">Step {{ $stepNumber }} of {{ $stepCount }}: {{ $stepLabel }}</h2>
             @if ($step === 'post')
                 <x-admin.ui.tabs label="Post" :active="$postTab" class="rg-admin-studio__post-tabs" :items="[
-                    ['id' => 'texts', 'label' => 'Media & texts', 'attributes' => ['wire:click' => 'showPostTab(\'texts\')']],
+                    ['id' => 'texts', 'label' => ($target ?? null) !== null ? 'Post' : 'Media & texts', 'attributes' => ['wire:click' => 'showPostTab(\'texts\')']],
                     ['id' => 'votes', 'label' => 'Votes', 'attributes' => ['wire:click' => 'showPostTab(\'votes\')']],
                 ]" />
             @endif
@@ -149,11 +157,14 @@
                 <div class="rg-admin-studio__post-texts" @if ($step !== 'post' || $postTab !== 'texts') hidden @endif>
                     @include('filament.pages.studio-plan.post')
                 </div>
-                {{-- Always drawn, hidden but on the Post step's Votes tab: its settings and its draw live as long as the page. --}}
-                <div class="rg-admin-studio__votes-step" @if ($step !== 'post' || $postTab !== 'votes') hidden @endif>
-                    @include('filament.pages.studio-plan.votes')
-                </div>
+            @elseif ($step === 'post' && $postTab === 'texts')
+                {{-- A boost's Post tab: the post it targets as it is now, read only, so drawn only while on screen. --}}
+                @include('filament.pages.studio-plan.target-post')
             @endif
+            {{-- Always drawn, hidden but on the Post step's Votes tab: its settings and its draw live as long as the page. --}}
+            <div class="rg-admin-studio__votes-step" @if (! $votesShown) hidden @endif>
+                @include('filament.pages.studio-plan.votes')
+            </div>
             {{-- Always drawn, hidden on the other steps: its settings, and a generation it waits for, live as long as the page. --}}
             <div class="rg-admin-studio__discussion-step" @if ($step !== 'discussion') hidden @endif>
                 @include('filament.pages.studio-plan.discussion')
