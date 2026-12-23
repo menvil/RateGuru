@@ -144,6 +144,8 @@ it('tells nothing while live updates are off, nor of a notice the site’s bell 
         }
     });
     event(new NotificationSent($this->member, (new ReflectionClass(SiteTextReviewNotice::class))->newInstanceWithoutConstructor(), 'database'));
+    workIsOver();
+    expect($this->sent)->toHaveCount(0);
 
     // Switched off, whether before the notice or while it waited for the end of the work.
     $this->member->notify(new LiveTestNotification);

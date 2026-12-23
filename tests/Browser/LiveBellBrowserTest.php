@@ -93,6 +93,21 @@ function countChecks(mixed $page): string
     return 'window.checksAsked';
 }
 
+/** Counts, from now on, what the page opens or sends that starts with this. The expression that reads the number. */
+function countOf(mixed $page, string $what, string $address): string
+{
+    $page->script("() => {
+        const real = window.{$what};
+        window.counted = { ...window.counted, {$what}: 0 };
+        window.{$what} = new Proxy(real, {
+            construct: (target, args) => (window.counted.{$what} += String(args[0]).includes('{$address}') ? 1 : 0, new target(...args)),
+            apply: (target, self, args) => (window.counted.{$what} += String(args[0]?.url ?? args[0]).includes('{$address}') ? 1 : 0, target.apply(window, args)),
+        });
+    }");
+
+    return "window.counted.{$what}";
+}
+
 /** Waits until this many of the site's pages are connected, by the service's own count. */
 function waitForConnections(int $connections): void
 {
@@ -157,12 +172,14 @@ it('keeps its one connection from page to page, and lets it go once nobody looks
     $this->service = startLiveService($this->port, $this->scratch);
     $page = openPageWithBell(route('feed'));
     waitForConnections(1);
+    $opened = countOf($page, 'WebSocket', '/app/');
 
     $page->script("Livewire.navigate('".route('profile.edit')."')");
     waitForScript($page, "location.pathname === '".parse_url(route('profile.edit'), PHP_URL_PATH)."' && document.querySelector('".LIVE_BADGE."') !== null");
     waitForConnections(1);
     noticeArrives($this->member, 'On the second page');
     waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '1');
+    $page->assertScript($opened, 0);
 
     // Back: the page as it was left, with the count of now.
     $page->script('history.back()');
@@ -177,6 +194,46 @@ it('keeps its one connection from page to page, and lets it go once nobody looks
     $look(away: false);
     waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '2');
     waitForConnections(1);
+});
+
+it('knows a notice that came while the next page was on its way', function () {
+    $this->service = startLiveService($this->port, $this->scratch);
+    $page = openPageWithBell(route('feed'));
+    waitForConnections(1);
+    $path = parse_url(route('profile.edit'), PHP_URL_PATH);
+
+    // The next page is drawn, its count with it, and held back on its way.
+    $page->script("() => {
+        const send = window.fetch;
+        window.fetch = async (address, ...rest) => {
+            const answer = await send(address, ...rest);
+            if (String(address?.url ?? address).endsWith('{$path}')) {
+                await new Promise((arrive) => { window.pageArrives = arrive; });
+            }
+
+            return answer;
+        };
+        Livewire.navigate('".route('profile.edit')."');
+    }");
+    waitForScript($page, "typeof window.pageArrives === 'function'");
+    noticeArrives($this->member, 'Meanwhile');
+    waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '1');
+
+    $page->script('window.pageArrives()');
+    waitForScript($page, "location.pathname === '{$path}' && document.querySelector('".LIVE_BADGE."')?.textContent", '1');
+});
+
+it('asks at a time of its own after a service that stopped left every page at once', function () {
+    config(['live_updates.page.spread' => 600]);
+    $this->service = startLiveService($this->port, $this->scratch);
+    $page = openPageWithBell(route('feed'));
+    waitForConnections(1);
+    $asked = countChecks($page);
+    $page->script('Math.random = () => 0.5');
+
+    $this->service->stop(1);
+    proveNothingHappensFor($page, 2.5, 'a check of the count as soon as the service is given up, a second after it stopped');
+    $page->assertScript($asked, 0);
 });
 
 it('asks the site by itself while the service is down, and is told again once it is back', function () {
@@ -234,6 +291,12 @@ it('makes sure now and then of what it was not told, though it is connected', fu
     $this->member->notify(new NoticeWhileThePageIsOpen('And one more'));
     waitForScript($page, "document.querySelector('[data-testid=\"notifications-dropdown\"]').innerText.includes('And one more')");
     $page->assertScript("document.querySelector('".LIVE_BADGE."').textContent", '1');
+
+    // Without news the open list is let be, whoever has left it open: drawing it would count as their visit.
+    $drawn = countOf($page, 'fetch', '/update');
+    $before = $page->script($asked);
+    waitForScript($page, "{$asked} > {$before} + 2");
+    $page->assertScript($drawn, 0);
     expect(app(LiveUpdatesProbe::class)->read()->connections)->toBe(1);
 });
 

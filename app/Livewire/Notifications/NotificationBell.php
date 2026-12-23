@@ -97,8 +97,15 @@ final class NotificationBell extends Component
     public function render(): View
     {
         $member = auth()->user();
-        $this->unread = $member instanceof User ? app(BellNoticesQuery::class)->unreadCount($member) : 0;
+        $counted = $member instanceof User ? app(BellNoticesQuery::class)->unreadNow($member) : ['unread' => 0, 'at' => 0];
+        $this->unread = $counted['unread'];
 
-        return view('livewire.notifications.notification-bell');
+        // The unread ones come first, the newest of them before the others.
+        $newest = $this->getNotificationsProperty()->first();
+
+        return view('livewire.notifications.notification-bell', [
+            'countedAt' => $counted['at'],
+            'newest' => $newest?->read_at === null ? $newest?->id : null,
+        ]);
     }
 }

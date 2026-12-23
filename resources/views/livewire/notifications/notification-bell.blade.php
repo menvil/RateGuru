@@ -1,10 +1,29 @@
 <div>
     @if(auth()->check())
         <div
-            {{-- A live update turns the badge (resources/js/live-updates.js); the list follows at once while it is read, and else when it is next opened. After the page made sure by itself, the same number may stand for other notices. --}}
-            x-data="{ open: false, stale: false }"
-            @rg-unread-notices.window="const news = $event.detail.checked || $event.detail.unread !== $wire.unread; $wire.unread = $event.detail.unread; stale = ! open && (stale || news); if (open && news) $wire.$refresh()"
+            {{-- A live update turns the badge (resources/js/live-updates.js); the list follows at once while it is read, and else when it is next opened or looked at. Never without news: drawing it is a request, and a request is the member's visit. --}}
+            x-data="{
+                open: false,
+                stale: false,
+                told({ unread, newest }) {
+                    const listed = this.$root.dataset.newest;
+                    this.stale ||= unread !== this.$wire.unread || (newest ?? listed) !== listed;
+                    this.$wire.unread = unread;
+                    this.follow();
+                },
+                follow() {
+                    if (this.open && this.stale && ! document.hidden) {
+                        this.stale = false;
+                        this.$wire.$refresh();
+                    }
+                },
+            }"
+            @rg-unread-notices.window="told($event.detail)"
+            @visibilitychange.document="follow()"
             data-testid="notification-bell"
+            data-unread="{{ $unread }}"
+            data-newest="{{ $newest }}"
+            data-counted-at="{{ $countedAt }}"
             class="relative inline-flex items-center"
             @keydown.escape.window="open = false"
             @close-notification-menu.window="open = false"
@@ -15,7 +34,7 @@
                 aria-label="{{ __('ui.notifications.title') }}"
                 aria-controls="notifications-dropdown"
                 :aria-expanded="open"
-                @click="$dispatch('close-header-user-menu'); open = ! open; if (open) { if (! $wire.listShown) { $wire.showList() } else if (stale) { $wire.$refresh() } stale = false }"
+                @click="$dispatch('close-header-user-menu'); open = ! open; if (open && ! $wire.listShown) { stale = false; $wire.showList() } else { follow() }"
                 class="relative grid size-9 cursor-pointer place-items-center rounded-rgControl border border-rg-border bg-rg-card text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
             >
                 <x-ui.icon name="bell" class="size-4" data-testid="notification-bell-icon" />

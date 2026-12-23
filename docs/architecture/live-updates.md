@@ -67,7 +67,11 @@ must not wait out a thousand timeouts.
   somebody looks at it. That finds what no message told: one lost while the
   site had stopped publishing, or a notice taken away — an expired reminder, a
   medal taken back — which is not worth a message of its own.
-- **Not listening for 10 seconds,** it asks every 30 seconds instead.
+- **Not listening for 10 seconds,** it asks every 30 seconds instead. It starts
+  up to 15 seconds later than that, each page at a time of its own: a service
+  that stops leaves every open page at the same moment.
+- **On the way to another page,** a notice may arrive after that page was drawn.
+  The bell says when its number was counted, and the later one is shown.
 - **Nobody looks at it for 5 minutes:** it lets the connection go, and takes
   it up again when somebody does. It also lets go on the way to another page,
   which keeps the browser's Back and Forward instant.
@@ -77,7 +81,10 @@ must not wait out a thousand timeouts.
   asks for nothing more. The answer names whose count it is.
 
 Neither request counts as a visit of the member: the page asks by itself, and
-they may be away from it.
+they may be away from it. Drawing the bell's open list again is a request like
+any other and does count, so it happens only for news — another number, or
+another newest notice, which `GET /live/unread` names — and only while the page
+is looked at.
 
 ## Keys
 

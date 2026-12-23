@@ -21,29 +21,45 @@ let checks = null;
 let again = null;
 let leaving = null;
 let unsure = false;
-let broughtBack = false;
 
 /** The page that is in now, the first one or one wire:navigate brought: the same member's keeps the connection. */
 export function pageIn() {
     const named = document.querySelector('meta[name="rg-live-updates"]')?.content;
     const next = named ? JSON.parse(named) : null;
+    const same = next?.channel === settings?.channel;
 
-    if (echo !== null && next?.channel === settings?.channel) {
-        // A page brought back as it was left shows the count of then; a new one has the site's own.
-        if (broughtBack && unread !== null) {
-            setTimeout(show);
-        }
+    if (! same) {
+        unread = null;
+        shown = 0;
+    }
 
+    drawn();
+
+    if (echo !== null && same) {
         return;
     }
 
     leave();
     settings = next;
-    unread = null;
-    shown = 0;
 
     if (settings !== null && ! document.hidden) {
         connect();
+    }
+}
+
+/**
+ * The bell of the page that is in now says when its number was counted. A later one may be known by then: the page was
+ * on its way while the site told of a notice, or was brought back as it had been left.
+ */
+function drawn() {
+    const bell = document.querySelector('[data-counted-at]')?.dataset;
+    const at = Number(bell?.countedAt ?? 0);
+
+    if (at > shown) {
+        unread = Number(bell.unread);
+        shown = at;
+    } else if (unread !== null) {
+        setTimeout(show);
     }
 }
 
@@ -116,10 +132,11 @@ function changed(status) {
 
     if (late === null) {
         stopChecking();
+        // A service that stops leaves every open page at the same moment: each asks at a time of its own.
         late = setTimeout(() => {
             check();
             checks = setInterval(check, settings.check_every * 1000);
-        }, settings.late_after * 1000);
+        }, (settings.late_after + Math.random() * settings.spread) * 1000);
     }
 
     // The service closed the door, and the client does not knock again by itself.
@@ -182,7 +199,7 @@ async function check() {
         return;
     }
 
-    tell(answer, true);
+    tell(answer);
 }
 
 /** This page asks for nothing more. */
@@ -224,24 +241,20 @@ async function ask(path, form = null) {
 }
 
 /** A count of the site's, unless a later one is shown already. */
-function tell(count, checked = false) {
+function tell(count) {
     if (count.at < shown) {
         return;
     }
 
     unread = count.unread;
     shown = count.at;
-    show(checked);
+    show(count.newest);
 }
 
-/** Checked: the page asked by itself, so what it was not told of may be behind the number. */
-function show(checked = false) {
-    window.dispatchEvent(new CustomEvent('rg-unread-notices', { detail: { unread, checked } }));
+/** The newest notice not read, where the site named it: the same number may stand for other notices. */
+function show(newest) {
+    window.dispatchEvent(new CustomEvent('rg-unread-notices', { detail: { unread, newest } }));
 }
-
-document.addEventListener('livewire:navigate', (event) => {
-    broughtBack = event.detail?.cached === true;
-});
 
 document.addEventListener('visibilitychange', () => {
     clearTimeout(leaving);
