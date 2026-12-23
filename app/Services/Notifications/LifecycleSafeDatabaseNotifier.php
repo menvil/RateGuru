@@ -36,6 +36,9 @@ final class LifecycleSafeDatabaseNotifier
     /** The most people one notice of many keeps in mind: what it says of more stays at this number. */
     private const int MOST_TOGETHER = 500;
 
+    /** How many of a recipient's notices of one post or discussion are read again: more than fit into one second. */
+    private const int NEWEST = 10;
+
     /**
      * @param  callable(User $freshIdentitySource): Notification  $notification
      */
@@ -62,7 +65,9 @@ final class LifecycleSafeDatabaseNotifier
     public function sendTogether(int $recipientId, int $identitySourceId, string $together, int $commentId, callable $notification): bool
     {
         return $this->underLock($recipientId, $identitySourceId, function (User $recipient, User $identitySource) use ($together, $commentId, $notification): void {
-            $told = $recipient->notifications()->where('data->together', $together)->get();
+            // The newest say it all: the one not read yet is the last written, and none before it tells of a later comment.
+            $told = $recipient->notifications()->where('data->together', $together)
+                ->reorder()->latest()->orderByDesc('id')->limit(self::NEWEST)->get();
 
             if ($told->contains(fn (DatabaseNotification $notice): bool => ($notice->data['comment_id'] ?? 0) >= $commentId)) {
                 return;
