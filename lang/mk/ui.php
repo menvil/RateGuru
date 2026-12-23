@@ -220,17 +220,23 @@ return [
         'title' => 'Известувања',
         'empty' => 'Сè уште нема известувања',
         'mark_as_read' => 'Означи како прочитано',
+        'mark_all_as_read' => 'Означи ги сите како прочитани',
         'fallback_message' => 'Известување',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Вашата објава е одобрена',
+            'post_rejected' => 'Вашата објава „:title“ не е одобрена',
             'video_post_published' => 'Вашето видео е подготвено и објавата е објавена',
             'video_post_pending' => 'Вашето видео е подготвено и објавата чека модерација',
             'video_post_failed' => 'Вашето видео не можеше да се обработи. Прикачете друга датотека.',
-            'post_commented' => '@:username ја коментираше вашата објава',
-            'followed_author_posted' => '@:username објави :title',
+            'post_commented' => ':name ја коментираше вашата објава',
+            'post_commented_by_many' => ':name и уште :count ја коментираа вашата објава|:name и уште :count ја коментираа вашата објава',
+            'comment_replied' => ':name одговори на вашиот коментар',
+            'comment_replied_by_many' => ':name и уште :count одговорија на вашиот коментар|:name и уште :count одговорија на вашиот коментар',
+            'discussion_replied' => ':name одговори во дискусија во која учествувате',
+            'followed_author_posted' => ':name објави :title',
         ],
     ],
     'theme' => 'Тема',

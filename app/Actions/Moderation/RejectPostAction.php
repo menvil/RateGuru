@@ -9,7 +9,9 @@ use App\Enums\PostStatus;
 use App\Exceptions\Moderation\CannotModeratePostException;
 use App\Models\Post;
 use App\Models\User;
+use App\Notifications\PostRejectedNotification;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 final class RejectPostAction
 {
@@ -56,6 +58,15 @@ final class RejectPostAction
 
             $post->setRawAttributes($locked->getAttributes(), true);
         });
+
+        if ($post->user_id !== $moderator->id) {
+            try {
+                $post->user?->notify(new PostRejectedNotification($post));
+            } catch (Throwable $exception) {
+                // The post is rejected all the same.
+                report($exception);
+            }
+        }
 
         $this->reconcilePictureAfterCommit($post);
     }

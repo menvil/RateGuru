@@ -13,6 +13,7 @@ use App\Notifications\VideoPostProcessedNotification;
 use App\Services\Media\Classification\QueueMediaClassification;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\VideoAssetProcessor;
+use Illuminate\Notifications\ChannelManager;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -35,6 +36,19 @@ it('publishes a trusted, confirmed author\'s video post once its media is ready,
         ->and($post->published_at)->not->toBeNull();
     Queue::assertPushed(NotifyFollowersAboutNewPostJob::class, fn (NotifyFollowersAboutNewPostJob $job): bool => $job->postId === $post->id);
     Notification::assertSentTo($author, VideoPostProcessedNotification::class, fn (VideoPostProcessedNotification $notification): bool => $notification->toArray($author)['type'] === 'video_post_published');
+});
+
+it('dates the notice by when the video was ready, not by when it was sent in', function () {
+    Notification::swap(new ChannelManager(app()));
+    $this->freezeSecond();
+    $author = User::factory()->create();
+    [$post, $asset] = draftVideoPost($author, MediaStatus::Ready);
+
+    $this->travel(3)->minutes();
+    app(FinalizePostMediaAction::class)->ready($asset);
+
+    expect($author->notifications()->sole()->created_at->equalTo(now()))->toBeTrue()
+        ->and($post->fresh()->published_at->equalTo(now()))->toBeTrue();
 });
 
 it('sends anyone else\'s video post to moderation, under the rule every new post follows', function () {

@@ -220,17 +220,23 @@ return [
         'title' => 'Varsler',
         'empty' => 'Ingen varsler ennå',
         'mark_as_read' => 'Merk som lest',
+        'mark_all_as_read' => 'Merk alle som lest',
         'fallback_message' => 'Varsel',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Innlegget ditt ble godkjent',
+            'post_rejected' => 'Innlegget ditt «:title» ble ikke godkjent',
             'video_post_published' => 'Videoen din er klar, og innlegget ditt er publisert',
             'video_post_pending' => 'Videoen din er klar, og innlegget ditt venter på moderering',
             'video_post_failed' => 'Videoen din kunne ikke behandles. Last opp en annen fil.',
-            'post_commented' => '@:username kommenterte innlegget ditt',
-            'followed_author_posted' => '@:username publiserte :title',
+            'post_commented' => ':name kommenterte innlegget ditt',
+            'post_commented_by_many' => ':name og :count annen kommenterte innlegget ditt|:name og :count andre kommenterte innlegget ditt',
+            'comment_replied' => ':name svarte på kommentaren din',
+            'comment_replied_by_many' => ':name og :count annen svarte på kommentaren din|:name og :count andre svarte på kommentaren din',
+            'discussion_replied' => ':name svarte i en diskusjon du deltar i',
+            'followed_author_posted' => ':name publiserte :title',
         ],
     ],
     'theme' => 'Tema',

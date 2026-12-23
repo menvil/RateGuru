@@ -223,6 +223,7 @@ return [
         'title' => 'התראות',
         'empty' => 'עדיין אין התראות',
         'mark_as_read' => 'סימון כנקרא',
+        'mark_all_as_read' => 'סימון הכול כנקרא',
         'fallback_message' => 'התראה',
 
         // Keyed by the notification's own `type`, so the renderer
@@ -233,11 +234,16 @@ return [
         // on the far side and the mention reads "username@".
         'messages' => [
             'post_approved' => 'הפוסט שלך אושר',
+            'post_rejected' => 'הפוסט שלך ":title" לא אושר',
             'video_post_published' => 'הווידאו שלך מוכן והפוסט פורסם',
             'video_post_pending' => 'הווידאו שלך מוכן והפוסט ממתין לאישור',
             'video_post_failed' => 'לא ניתן היה לעבד את הווידאו שלך. העלה קובץ אחר.',
-            'post_commented' => "תגובה חדשה לפוסט שלך מאת \u{200E}@:username",
-            'followed_author_posted' => "פוסט חדש מאת \u{200E}@:username: :title",
+            'post_commented' => 'תגובה חדשה לפוסט שלך מאת :name',
+            'post_commented_by_many' => 'תגובות חדשות לפוסט שלך: :name ועוד :count|תגובות חדשות לפוסט שלך: :name ועוד :count',
+            'comment_replied' => 'תשובה חדשה מאת :name לתגובה שלך',
+            'comment_replied_by_many' => 'תשובות חדשות לתגובה שלך: :name ועוד :count|תשובות חדשות לתגובה שלך: :name ועוד :count',
+            'discussion_replied' => 'תשובה חדשה מאת :name בדיון שהשתתפת בו',
+            'followed_author_posted' => 'פוסט חדש מאת :name: :title',
         ],
     ],
     'theme' => 'ערכת נושא',

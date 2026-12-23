@@ -32,12 +32,53 @@ final class LifecycleSafeDatabaseNotifier
 {
     use LocksUsersInOrder;
 
+    /** The most people one notice of many keeps in mind: what it says of more stays at this number. */
+    private const int MOST_TOGETHER = 500;
+
     /**
      * @param  callable(User $freshIdentitySource): Notification  $notification
      */
     public function send(int $recipientId, int $identitySourceId, callable $notification): bool
     {
-        return DB::transaction(function () use ($recipientId, $identitySourceId, $notification): bool {
+        return $this->underLock($recipientId, $identitySourceId, function (User $recipient, User $identitySource) use ($notification): void {
+            $recipient->notify($notification($identitySource));
+        });
+    }
+
+    /**
+     * The same, as one unread notice for everything that belongs together — the comments on one post — however many
+     * people it comes from: the notice not read yet gives way to the new one, which says how many others are in it.
+     * It keeps the id, so a page that lists the one before still opens and marks it.
+     *
+     * The notification puts the key and the others into its payload (`together`, `others`), which is where they are
+     * read from the next time.
+     *
+     * @param  callable(User $freshIdentitySource, list<int> $others): Notification  $notification
+     */
+    public function sendTogether(int $recipientId, int $identitySourceId, string $together, callable $notification): bool
+    {
+        return $this->underLock($recipientId, $identitySourceId, function (User $recipient, User $identitySource) use ($together, $notification): void {
+            $unread = $recipient->unreadNotifications()->where('data->together', $together)->first();
+            $people = $unread === null ? [] : [...($unread->data['others'] ?? []), $unread->data['actor_id'] ?? null];
+            $others = array_values(array_unique(array_filter($people, fn (mixed $id): bool => is_int($id) && $id !== $identitySource->id)));
+
+            $new = $notification($identitySource, array_slice($others, -self::MOST_TOGETHER));
+
+            if ($unread !== null) {
+                $unread->delete();
+                $new->id = (string) $unread->id;
+            }
+
+            $recipient->notify($new);
+        });
+    }
+
+    /**
+     * @param  callable(User $recipient, User $identitySource): void  $tell
+     */
+    private function underLock(int $recipientId, int $identitySourceId, callable $tell): bool
+    {
+        return DB::transaction(function () use ($recipientId, $identitySourceId, $tell): bool {
             $locked = $this->lockUsersInOrder($recipientId, $identitySourceId);
 
             $recipient = $locked->get($recipientId);
@@ -51,7 +92,7 @@ final class LifecycleSafeDatabaseNotifier
                 return false;
             }
 
-            $recipient->notify($notification($identitySource));
+            $tell($recipient, $identitySource);
 
             return true;
         });

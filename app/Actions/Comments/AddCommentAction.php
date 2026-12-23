@@ -7,6 +7,7 @@ use App\Actions\Languages\QueueLanguageCheckAction;
 use App\Enums\CommentStatus;
 use App\Exceptions\Abuse\RateLimitExceededException;
 use App\Exceptions\Comments\CannotCommentException;
+use App\Jobs\TellOfReplyJob;
 use App\Models\Comment;
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\Post;
@@ -155,17 +156,31 @@ final class AddCommentAction
             return $comment;
         });
 
-        if ($post->user_id !== $user->id) {
+        if ($parent !== null) {
+            try {
+                // In the background, once everything around this is committed: it locks the rows of everyone it tells.
+                TellOfReplyJob::dispatch((int) $comment->id)->afterCommit();
+            } catch (Throwable $exception) {
+                report($exception);
+            }
+        }
+
+        // An author whose own comment was answered under their own post is told of the reply, and of nothing more.
+        $toldOfTheReply = $parent !== null && (int) $parent->user_id === (int) $post->user_id;
+
+        if ($post->user_id !== $user->id && ! $toldOfTheReply) {
             try {
                 // Identity-bearing DB notification: serialized against
                 // anonymization, constructed from the FRESH locked actor.
-                $this->safeNotifier->send(
+                $this->safeNotifier->sendTogether(
                     recipientId: (int) $post->user_id,
                     identitySourceId: (int) $user->id,
-                    notification: fn (User $freshActor) => new PostCommentedNotification(
+                    together: PostCommentedNotification::together($post),
+                    notification: fn (User $freshActor, array $others) => new PostCommentedNotification(
                         post: $post,
                         comment: $comment,
                         actor: $freshActor,
+                        others: $others,
                     ),
                 );
             } catch (Throwable $exception) {

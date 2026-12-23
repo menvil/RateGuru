@@ -36,7 +36,7 @@
             <p class="min-w-0">
                 @if($comment->user?->public_username)
                     <a href="{{ route('profile.show', $comment->user->public_username) }}" wire:navigate class="font-semibold text-rg-text hover:underline focus-visible:outline-none">
-                        <bdi>{{ '@'.$comment->user->public_username }}</bdi>
+                        <bdi>{{ $comment->user->resolved_display_name }}</bdi>
                     </a>
                     <x-user.level :user="$comment->user" />
                 @else

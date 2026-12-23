@@ -220,17 +220,23 @@ return [
         'title' => 'Benachrichtigungen',
         'empty' => 'Noch keine Benachrichtigungen',
         'mark_as_read' => 'Als gelesen markieren',
+        'mark_all_as_read' => 'Alle als gelesen markieren',
         'fallback_message' => 'Benachrichtigung',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Ihr Beitrag wurde freigegeben',
+            'post_rejected' => 'Ihr Beitrag „:title“ wurde nicht freigegeben',
             'video_post_published' => 'Ihr Video ist fertig und Ihr Beitrag ist veröffentlicht',
             'video_post_pending' => 'Ihr Video ist fertig und Ihr Beitrag wartet auf die Moderation',
             'video_post_failed' => 'Ihr Video konnte nicht verarbeitet werden. Bitte laden Sie eine andere Datei hoch.',
-            'post_commented' => '@:username hat Ihren Beitrag kommentiert',
-            'followed_author_posted' => '@:username hat :title veröffentlicht',
+            'post_commented' => ':name hat Ihren Beitrag kommentiert',
+            'post_commented_by_many' => ':name und :count weitere Person haben Ihren Beitrag kommentiert|:name und :count weitere Personen haben Ihren Beitrag kommentiert',
+            'comment_replied' => ':name hat auf Ihren Kommentar geantwortet',
+            'comment_replied_by_many' => ':name und :count weitere Person haben auf Ihren Kommentar geantwortet|:name und :count weitere Personen haben auf Ihren Kommentar geantwortet',
+            'discussion_replied' => ':name hat in einer Diskussion geantwortet, an der Sie teilnehmen',
+            'followed_author_posted' => ':name hat :title veröffentlicht',
         ],
     ],
     'theme' => 'Design',

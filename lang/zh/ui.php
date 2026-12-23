@@ -220,17 +220,23 @@ return [
         'title' => '通知',
         'empty' => '暂无通知',
         'mark_as_read' => '标记为已读',
+        'mark_all_as_read' => '全部标记为已读',
         'fallback_message' => '通知',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => '您的帖子已通过审核',
+            'post_rejected' => '您的帖子“:title”未通过审核',
             'video_post_published' => '您的视频已就绪，帖子已发布',
             'video_post_pending' => '您的视频已就绪，帖子正在等待审核',
             'video_post_failed' => '无法处理您的视频，请上传其他文件。',
-            'post_commented' => '@:username 评论了您的帖子',
-            'followed_author_posted' => '@:username 发布了“:title”',
+            'post_commented' => ':name 评论了您的帖子',
+            'post_commented_by_many' => ':name 和另外 :count 人 评论了您的帖子',
+            'comment_replied' => ':name 回复了您的评论',
+            'comment_replied_by_many' => ':name 和另外 :count 人 回复了您的评论',
+            'discussion_replied' => ':name 在您参与的讨论中回复了',
+            'followed_author_posted' => ':name 发布了“:title”',
         ],
     ],
     'theme' => '主题',

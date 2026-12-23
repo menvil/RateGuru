@@ -71,7 +71,7 @@ it('tells a member’s pages the new count once the work is over, and nothing of
 
     // Two notices of one piece of work are one message.
     expect(toldToPages($this->sent))->toBe([
-        ['channels' => ['private-'.app(LiveUpdates::class)->channelOf($this->member)], 'name' => 'unread-notices', 'data' => ['unread' => 2, 'at' => (int) now()->getPreciseTimestamp()]],
+        ['channels' => ['private-'.app(LiveUpdates::class)->channelOf($this->member)], 'name' => 'unread-notices', 'data' => ['unread' => 2, 'at' => (int) now()->getPreciseTimestamp(), 'newest' => app(BellNoticesQuery::class)->newestUnread($this->member)]],
     ]);
 
     // To the host's own service, signed with this site's keys.

@@ -544,8 +544,8 @@ Living sanctions (Limited/Banned/Shadowbanned) keep every intended
 private/security operation, including saved posts; only Deleted is
 barred.
 
-Identity-bearing database notifications (PostCommented, PostApproved,
-FollowedAuthorPosted) are serialized against anonymization through
+Identity-bearing database notifications (PostCommented, CommentReplied,
+PostApproved, FollowedAuthorPosted) are serialized against anonymization through
 `LifecycleSafeDatabaseNotifier`: recipient and identity source are locked
 in the deterministic ascending-id pair order, the payload is built only
 from the fresh locked identity source, and the row is persisted under

@@ -220,17 +220,23 @@ return [
         'title' => 'Értesítések',
         'empty' => 'Még nincsenek értesítések',
         'mark_as_read' => 'Megjelölés olvasottként',
+        'mark_all_as_read' => 'Összes megjelölése olvasottként',
         'fallback_message' => 'Értesítés',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'A bejegyzését jóváhagyták',
+            'post_rejected' => 'Az Ön „:title” című bejegyzését nem hagyták jóvá',
             'video_post_published' => 'A videója elkészült, a bejegyzése megjelent',
             'video_post_pending' => 'A videója elkészült, a bejegyzése moderálásra vár',
             'video_post_failed' => 'A videóját nem sikerült feldolgozni. Töltsön fel egy másik fájlt.',
-            'post_commented' => '@:username hozzászólt az Ön bejegyzéséhez',
-            'followed_author_posted' => '@:username új bejegyzést tett közzé: :title',
+            'post_commented' => ':name hozzászólt az Ön bejegyzéséhez',
+            'post_commented_by_many' => ':name és még :count személy hozzászólt az Ön bejegyzéséhez|:name és még :count személy hozzászólt az Ön bejegyzéséhez',
+            'comment_replied' => ':name válaszolt az Ön hozzászólására',
+            'comment_replied_by_many' => ':name és még :count személy válaszolt az Ön hozzászólására|:name és még :count személy válaszolt az Ön hozzászólására',
+            'discussion_replied' => ':name válaszolt egy beszélgetésben, amelyben Ön is részt vesz',
+            'followed_author_posted' => ':name új bejegyzést tett közzé: :title',
         ],
     ],
     'theme' => 'Téma',

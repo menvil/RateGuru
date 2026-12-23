@@ -589,7 +589,7 @@ it('leads a notification into the edition of its recipient\'s language, whicheve
     // Sent from a page of another edition, as a comment posted there sends it.
     app(LanguagePrefix::class)->within($this->saved, fn () => $post->user->notify(new PostCommentedNotification($post, $comment, $actor)));
 
-    expect($post->user->notifications()->sole()->data['url'] ?? null)->toBe($expected($this, $post));
+    expect($post->user->notifications()->sole()->data['url'] ?? null)->toBe($expected($this, $post).'#comment-'.$comment->id);
 })->with([
     'a recipient whose language has an edition' => [fn ($test) => User::factory()->create(['locale' => $test->edition]), fn ($test, Post $post) => url("/{$test->edition}/posts/{$post->id}")],
     'an English recipient' => [fn ($test) => User::factory()->create(['locale' => 'en']), fn ($test, Post $post) => url("/posts/{$post->id}")],
@@ -602,9 +602,10 @@ it('leads every notification to the plain addresses while the switch is off', fu
     $post = Post::factory()->published()->create(['user_id' => $recipient->id]);
     $actor = User::factory()->create();
 
-    $post->user->notify(new PostCommentedNotification($post, Comment::factory()->create(['post_id' => $post->id, 'user_id' => $actor->id]), $actor));
+    $comment = Comment::factory()->create(['post_id' => $post->id, 'user_id' => $actor->id]);
+    $post->user->notify(new PostCommentedNotification($post, $comment, $actor));
 
-    expect($recipient->notifications()->sole()->data['url'] ?? null)->toBe(url("/posts/{$post->id}"));
+    expect($recipient->notifications()->sole()->data['url'] ?? null)->toBe(url("/posts/{$post->id}").'#comment-'.$comment->id);
 });
 
 it('sends a mail whose links lead into the edition of its recipient\'s language, the signed confirmation link plain', function () {

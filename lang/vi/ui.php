@@ -220,17 +220,23 @@ return [
         'title' => 'Thông báo',
         'empty' => 'Chưa có thông báo nào',
         'mark_as_read' => 'Đánh dấu đã đọc',
+        'mark_all_as_read' => 'Đánh dấu đã đọc tất cả',
         'fallback_message' => 'Thông báo',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Bài đăng của bạn đã được duyệt',
+            'post_rejected' => 'Bài đăng “:title” của bạn không được duyệt',
             'video_post_published' => 'Video của bạn đã sẵn sàng và bài đăng đã được xuất bản',
             'video_post_pending' => 'Video của bạn đã sẵn sàng và bài đăng đang chờ kiểm duyệt',
             'video_post_failed' => 'Không thể xử lý video của bạn. Vui lòng tải lên tệp khác.',
-            'post_commented' => '@:username đã bình luận về bài đăng của bạn',
-            'followed_author_posted' => '@:username đã đăng “:title”',
+            'post_commented' => ':name đã bình luận về bài đăng của bạn',
+            'post_commented_by_many' => ':name và :count người khác đã bình luận về bài đăng của bạn',
+            'comment_replied' => ':name đã trả lời bình luận của bạn',
+            'comment_replied_by_many' => ':name và :count người khác đã trả lời bình luận của bạn',
+            'discussion_replied' => ':name đã trả lời trong cuộc thảo luận mà bạn tham gia',
+            'followed_author_posted' => ':name đã đăng “:title”',
         ],
     ],
     'theme' => 'Giao diện',

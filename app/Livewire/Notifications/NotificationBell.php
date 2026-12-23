@@ -2,16 +2,12 @@
 
 namespace App\Livewire\Notifications;
 
-use App\Actions\Engagement\TellMedalSummariesAction;
-use App\Actions\Notifications\TellUnreadNoticesAction;
+use App\Actions\Notifications\ReadNoticesAction;
 use App\Models\User;
-use App\Notifications\MedalsSummaryNotification;
-use App\Notifications\SiteTextReviewNotice;
 use App\Queries\Notifications\BellNoticesQuery;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Notifications\DatabaseNotification;
-use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
@@ -57,40 +53,28 @@ final class NotificationBell extends Component
         $user = auth()->user();
         $bell = app(BellNoticesQuery::class);
         $unread = $bell->shown($user->unreadNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN)->get();
-        $notices = $unread->count() >= self::SHOWN
+
+        return $unread->count() >= self::SHOWN
             ? $unread
             : $unread->concat($bell->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN - $unread->count())->get());
-
-        // A summary of medals leads to where the member's medals are now: their profile under the name they have today,
-        // not the one they had when it was written.
-        return $notices->each(function (DatabaseNotification $notice) use ($user): void {
-            if ($notice->type === MedalsSummaryNotification::class) {
-                $notice->data = [...$notice->data, 'url' => TellMedalSummariesAction::medalsUrl($user)];
-            }
-        });
     }
 
     public function markAsRead(string $notificationId): void
     {
-        if (! auth()->check() || ! Str::isUuid($notificationId)) {
-            return;
+        $member = auth()->user();
+
+        if ($member instanceof User) {
+            app(ReadNoticesAction::class)->one($member, $notificationId);
         }
+    }
 
-        // Only what this bell shows: a Translation notice is read in the admin panel, never here.
-        $notification = auth()->user()
-            ->notifications()
-            ->whereKey($notificationId)
-            ->where('type', '!=', SiteTextReviewNotice::class)
-            ->first();
+    public function markAllAsRead(): void
+    {
+        $member = auth()->user();
 
-        if ($notification === null) {
-            return;
+        if ($member instanceof User) {
+            app(ReadNoticesAction::class)->all($member);
         }
-
-        $notification->markAsRead();
-
-        // The member's other pages follow.
-        app(TellUnreadNoticesAction::class)->afterwards((int) auth()->id());
     }
 
     /** A notice read elsewhere — a moment showing it — draws the bell again, its count with it. */
@@ -107,7 +91,8 @@ final class NotificationBell extends Component
         $newest = $this->notifications->first();
 
         return view('livewire.notifications.notification-bell', [
-            'newest' => $newest?->read_at === null ? $newest?->id : null,
+            'newest' => $newest !== null && $newest->read_at === null ? BellNoticesQuery::stamp($newest) : null,
+            'member' => $member,
             'countedAt' => $counted['at'],
         ]);
     }

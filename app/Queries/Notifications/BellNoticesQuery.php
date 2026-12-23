@@ -2,6 +2,7 @@
 
 namespace App\Queries\Notifications;
 
+use App\Actions\Engagement\TellMedalSummariesAction;
 use App\Models\User;
 use App\Notifications\ChallengeCompletedNotification;
 use App\Notifications\ChallengePrizeGivenNotification;
@@ -15,6 +16,7 @@ use App\Notifications\StreakAtRiskNotification;
 use App\Notifications\TitleUnlockedNotification;
 use App\Support\Engagement\EngagementOnSite;
 use Illuminate\Database\Eloquent\Relations\Relation;
+use Illuminate\Notifications\DatabaseNotification;
 
 /**
  * The notices the site's bell shows, and how many of them a member has not read: one answer for the bell on the page
@@ -67,11 +69,31 @@ final readonly class BellNoticesQuery
     }
 
     /**
-     * The newest notice the member has not read, or an empty string: the same number of them may stand for others than
-     * an open list shows, one read elsewhere and another arrived.
+     * What the newest notice the member has not read is, or an empty string: the same number of them may stand for
+     * others than an open list shows, one read elsewhere and another arrived, or one that says more by now.
      */
     public function newestUnread(User $member): string
     {
-        return (string) $this->shown($member->unreadNotifications())->orderByDesc('id')->value('id');
+        $newest = $this->shown($member->unreadNotifications())->latest()->orderByDesc('id')->first();
+
+        return $newest instanceof DatabaseNotification ? self::stamp($newest) : '';
+    }
+
+    /** A notice as it stands: another value once it says something else, and never what it says. */
+    public static function stamp(DatabaseNotification $notice): string
+    {
+        return $notice->id.'.'.hash('xxh32', (string) $notice->getRawOriginal('data'));
+    }
+
+    /** Where a notice leads, or null for one that leads nowhere. */
+    public static function address(DatabaseNotification $notice, User $member): ?string
+    {
+        // A summary of medals leads to where the member's medals are now: their profile under the name they have today,
+        // not the one they had when it was written.
+        $address = $notice->type === MedalsSummaryNotification::class
+            ? TellMedalSummariesAction::medalsUrl($member)
+            : ($notice->data['url'] ?? null);
+
+        return is_string($address) && ! in_array($address, ['', '#'], true) ? $address : null;
     }
 }

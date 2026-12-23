@@ -220,17 +220,23 @@ return [
         'title' => 'নোটিফিকেশন',
         'empty' => 'এখনো কোনো নোটিফিকেশন নেই',
         'mark_as_read' => 'পড়া হয়েছে হিসেবে চিহ্নিত করুন',
+        'mark_all_as_read' => 'সব পড়া হয়েছে হিসেবে চিহ্নিত করুন',
         'fallback_message' => 'নোটিফিকেশন',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'আপনার পোস্ট অনুমোদিত হয়েছে',
+            'post_rejected' => 'আপনার পোস্ট ":title" অনুমোদিত হয়নি',
             'video_post_published' => 'আপনার ভিডিও প্রস্তুত, পোস্ট প্রকাশিত হয়েছে',
             'video_post_pending' => 'আপনার ভিডিও প্রস্তুত, পোস্ট মডারেশনের অপেক্ষায়',
             'video_post_failed' => 'আপনার ভিডিও প্রসেস করা যায়নি। অন্য একটি ফাইল আপলোড করুন।',
-            'post_commented' => '@:username আপনার পোস্টে মন্তব্য করেছেন',
-            'followed_author_posted' => '@:username পোস্ট করেছেন: :title',
+            'post_commented' => ':name আপনার পোস্টে মন্তব্য করেছেন',
+            'post_commented_by_many' => ':name এবং আরও :count জন আপনার পোস্টে মন্তব্য করেছেন|:name এবং আরও :count জন আপনার পোস্টে মন্তব্য করেছেন',
+            'comment_replied' => ':name আপনার মন্তব্যের উত্তর দিয়েছেন',
+            'comment_replied_by_many' => ':name এবং আরও :count জন আপনার মন্তব্যের উত্তর দিয়েছেন|:name এবং আরও :count জন আপনার মন্তব্যের উত্তর দিয়েছেন',
+            'discussion_replied' => 'আপনি যে আলোচনায় অংশ নিয়েছেন, সেখানে :name উত্তর দিয়েছেন',
+            'followed_author_posted' => ':name পোস্ট করেছেন: :title',
         ],
     ],
     'theme' => 'থিম',

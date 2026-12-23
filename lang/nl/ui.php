@@ -220,17 +220,23 @@ return [
         'title' => 'Meldingen',
         'empty' => 'Nog geen meldingen',
         'mark_as_read' => 'Markeren als gelezen',
+        'mark_all_as_read' => 'Alles markeren als gelezen',
         'fallback_message' => 'Melding',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Uw bericht is goedgekeurd',
+            'post_rejected' => 'Uw bericht “:title” is niet goedgekeurd',
             'video_post_published' => 'Uw video is klaar en uw bericht is gepubliceerd',
             'video_post_pending' => 'Uw video is klaar en uw bericht wacht op moderatie',
             'video_post_failed' => 'Uw video kon niet worden verwerkt. Upload een ander bestand.',
-            'post_commented' => '@:username heeft op uw bericht gereageerd',
-            'followed_author_posted' => '@:username heeft :title geplaatst',
+            'post_commented' => ':name heeft op uw bericht gereageerd',
+            'post_commented_by_many' => ':name en :count ander hebben op uw bericht gereageerd|:name en :count anderen hebben op uw bericht gereageerd',
+            'comment_replied' => ':name heeft op uw reactie geantwoord',
+            'comment_replied_by_many' => ':name en :count ander hebben op uw reactie geantwoord|:name en :count anderen hebben op uw reactie geantwoord',
+            'discussion_replied' => ':name heeft geantwoord in een discussie waaraan u deelneemt',
+            'followed_author_posted' => ':name heeft :title geplaatst',
         ],
     ],
     'theme' => 'Thema',

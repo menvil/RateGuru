@@ -220,17 +220,23 @@ return [
         'title' => 'Notiser',
         'empty' => 'Inga notiser ännu',
         'mark_as_read' => 'Markera som läst',
+        'mark_all_as_read' => 'Markera alla som lästa',
         'fallback_message' => 'Notis',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Ditt inlägg har godkänts',
+            'post_rejected' => 'Ditt inlägg ”:title” har inte godkänts',
             'video_post_published' => 'Din video är klar och ditt inlägg är publicerat',
             'video_post_pending' => 'Din video är klar och ditt inlägg väntar på granskning',
             'video_post_failed' => 'Din video kunde inte bearbetas. Ladda upp en annan fil.',
-            'post_commented' => '@:username kommenterade ditt inlägg',
-            'followed_author_posted' => '@:username publicerade :title',
+            'post_commented' => ':name kommenterade ditt inlägg',
+            'post_commented_by_many' => ':name och :count till kommenterade ditt inlägg|:name och :count till kommenterade ditt inlägg',
+            'comment_replied' => ':name svarade på din kommentar',
+            'comment_replied_by_many' => ':name och :count till svarade på din kommentar|:name och :count till svarade på din kommentar',
+            'discussion_replied' => ':name svarade i en diskussion som du deltar i',
+            'followed_author_posted' => ':name publicerade :title',
         ],
     ],
     'theme' => 'Tema',

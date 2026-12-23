@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Actions\Notifications;
+
+use App\Models\User;
+use App\Notifications\SiteTextReviewNotice;
+use App\Queries\Notifications\BellNoticesQuery;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Str;
+
+/** What a member has read of their bell. The bell of their other open pages follows. */
+final readonly class ReadNoticesAction
+{
+    public function __construct(
+        private BellNoticesQuery $notices,
+        private TellUnreadNoticesAction $bell,
+    ) {}
+
+    /** The notice, read by now, or null when the member has none such. */
+    public function one(User $member, string $noticeId): ?DatabaseNotification
+    {
+        if (! Str::isUuid($noticeId)) {
+            return null;
+        }
+
+        // Only what the site's bell shows: a Translation notice is read in the admin panel, never here.
+        $notice = $member->notifications()
+            ->whereKey($noticeId)
+            ->where('type', '!=', SiteTextReviewNotice::class)
+            ->first();
+
+        if ($notice instanceof DatabaseNotification && $notice->read_at === null) {
+            $notice->markAsRead();
+            $this->bell->afterwards((int) $member->id);
+        }
+
+        return $notice;
+    }
+
+    /** Every notice the bell counts, those past the ones it lists among them. */
+    public function all(User $member): void
+    {
+        $this->notices->shown($member->unreadNotifications())->update(['read_at' => now()]);
+        $this->bell->afterwards((int) $member->id);
+    }
+}

@@ -220,17 +220,23 @@ return [
         'title' => 'Obvestila',
         'empty' => 'Še ni obvestil',
         'mark_as_read' => 'Označi kot prebrano',
+        'mark_all_as_read' => 'Označi vse kot prebrano',
         'fallback_message' => 'Obvestilo',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Vaša objava je bila odobrena',
+            'post_rejected' => 'Vaša objava „:title“ ni bila odobrena',
             'video_post_published' => 'Vaš video je pripravljen in objava je objavljena',
             'video_post_pending' => 'Vaš video je pripravljen in objava čaka na moderiranje',
             'video_post_failed' => 'Vašega videa ni bilo mogoče obdelati. Naložite drugo datoteko.',
-            'post_commented' => 'Nov komentar uporabnika @:username na vaši objavi',
-            'followed_author_posted' => 'Nova objava uporabnika @:username: „:title“',
+            'post_commented' => 'Nov komentar uporabnika :name na vaši objavi',
+            'post_commented_by_many' => 'Novi komentarji na vaši objavi: :name in še :count|Novi komentarji na vaši objavi: :name in še :count|Novi komentarji na vaši objavi: :name in še :count|Novi komentarji na vaši objavi: :name in še :count',
+            'comment_replied' => 'Nov odgovor uporabnika :name na vaš komentar',
+            'comment_replied_by_many' => 'Novi odgovori na vaš komentar: :name in še :count|Novi odgovori na vaš komentar: :name in še :count|Novi odgovori na vaš komentar: :name in še :count|Novi odgovori na vaš komentar: :name in še :count',
+            'discussion_replied' => 'Nov odgovor uporabnika :name v razpravi, v kateri sodelujete',
+            'followed_author_posted' => 'Nova objava uporabnika :name: „:title“',
         ],
     ],
     'theme' => 'Tema',

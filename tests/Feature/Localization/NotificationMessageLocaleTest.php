@@ -27,41 +27,75 @@ it('renders a stored key in the reader language', function (string $locale, stri
     $message = NotificationMessage::for(notificationWith([
         'type' => 'post_commented',
         'message_key' => 'ui.notifications.messages.post_commented',
-        'message_params' => ['username' => 'kate'],
+        'message_params' => ['name' => 'Kate Moss'],
     ]));
 
     expect($message)->toBe($expected);
 })->with([
-    ['en', '@kate commented on your post'],
-    ['ru', '@kate прокомментировал ваш пост'],
-    ['bg', '@kate коментира вашия пост'],
+    ['en', 'Kate Moss commented on your post'],
+    ['ru', 'Kate Moss прокомментировал ваш пост'],
+    ['bg', 'Kate Moss коментира вашия пост'],
 ]);
 
 it('renders a stored row with the catalog of the running release', function () {
     // The row keeps the key and its parameters; the sentence is the catalog's,
     // so a release that rewords it rewords every existing notification too.
-    app('translator')->addLines(['ui.notifications.messages.post_commented' => '@:username left a comment'], 'en');
+    app('translator')->addLines(['ui.notifications.messages.post_commented' => ':name left a comment'], 'en');
     app()->setLocale('en');
 
     expect(NotificationMessage::for(notificationWith([
         'type' => 'post_commented',
         'message_key' => 'ui.notifications.messages.post_commented',
-        'message_params' => ['username' => 'kate'],
-    ])))->toBe('@kate left a comment');
+        'message_params' => ['name' => 'Kate Moss'],
+    ])))->toBe('Kate Moss left a comment');
 });
+
+it('names a member by name in a row written with their username, and by the username where it has nothing else', function (array $snapshot, string $expected) {
+    expect(NotificationMessage::for(notificationWith([
+        'message_key' => 'ui.notifications.messages.post_commented',
+        'message_params' => ['username' => 'kate'],
+        ...$snapshot,
+    ])))->toBe($expected);
+})->with([
+    'who commented' => [['actor_name' => 'Kate Moss', 'actor_username' => 'kate'], 'Kate Moss commented on your post'],
+    'who posted' => [['author_name' => 'Kate Moss'], 'Kate Moss commented on your post'],
+    'a name left empty' => [['actor_name' => ''], 'kate commented on your post'],
+    'the username alone' => [[], 'kate commented on your post'],
+]);
+
+it('says how many others in the form the number takes in the reader\'s language', function (string $locale, int $others, string $expected) {
+    app()->setLocale($locale);
+
+    $notice = notificationWith([
+        'message_key' => 'ui.notifications.messages.post_commented_by_many',
+        'message_count' => $others,
+        'message_params' => ['name' => 'Kate Moss'],
+    ]);
+
+    expect(NotificationMessage::for($notice))->toBe($expected)
+        // The bell keeps the name apart, to read its own way.
+        ->and((string) NotificationMessage::html($notice))->toBe(str_replace('Kate Moss', '<bdi>Kate Moss</bdi>', $expected));
+})->with([
+    ['en', 1, 'Kate Moss and 1 other commented on your post'],
+    ['en', 4, 'Kate Moss and 4 others commented on your post'],
+    ['ru', 4, 'Kate Moss и ещё 4 прокомментировали ваш пост'],
+    ['pl', 1, 'Nowe komentarze pod Twoim postem: Kate Moss i 1 inna osoba'],
+    ['pl', 3, 'Nowe komentarze pod Twoim postem: Kate Moss i 3 inne osoby'],
+    ['pl', 5, 'Nowe komentarze pod Twoim postem: Kate Moss i 5 innych osób'],
+]);
 
 it('substitutes every parameter a message declares', function () {
     app()->setLocale('ru');
 
     expect(NotificationMessage::for(notificationWith([
         'message_key' => 'ui.notifications.messages.followed_author_posted',
-        'message_params' => ['username' => 'kate', 'title' => 'Закат'],
-    ])))->toBe('@kate опубликовал Закат')
+        'message_params' => ['name' => 'Kate Moss', 'title' => 'Закат'],
+    ])))->toBe('Kate Moss опубликовал Закат')
         // A dropped :placeholder in a translation is the classic way this
         // breaks, and it shows up as the raw token surviving the render.
         ->and(NotificationMessage::for(notificationWith([
             'message_key' => 'ui.notifications.messages.followed_author_posted',
-            'message_params' => ['username' => 'kate', 'title' => 'Закат'],
+            'message_params' => ['name' => 'Kate Moss', 'title' => 'Закат'],
         ])))->not->toContain(':');
 });
 
@@ -152,7 +186,7 @@ it('rebuilds keys from structured fields, not from English prose', function () {
         ->and($data['message'])->toBe('@kate posted Sunset');
 
     app()->setLocale('ru');
-    expect(NotificationMessage::for(notificationWith($data)))->toBe('@kate опубликовал Sunset');
+    expect(NotificationMessage::for(notificationWith($data)))->toBe('kate опубликовал Sunset');
 });
 
 it('is idempotent', function () {

@@ -220,17 +220,23 @@ return [
         'title' => 'Tilkynningar',
         'empty' => 'Engar tilkynningar enn',
         'mark_as_read' => 'Merkja sem lesið',
+        'mark_all_as_read' => 'Merkja allt sem lesið',
         'fallback_message' => 'Tilkynning',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Færslan þín var samþykkt',
+            'post_rejected' => 'Færslan þín „:title“ var ekki samþykkt',
             'video_post_published' => 'Myndbandið þitt er tilbúið og færslan hefur verið birt',
             'video_post_pending' => 'Myndbandið þitt er tilbúið og færslan bíður yfirferðar',
             'video_post_failed' => 'Ekki tókst að vinna úr myndbandinu þínu. Hladdu upp annarri skrá.',
-            'post_commented' => '@:username skrifaði athugasemd við færsluna þína',
-            'followed_author_posted' => '@:username birti „:title“',
+            'post_commented' => ':name skrifaði athugasemd við færsluna þína',
+            'post_commented_by_many' => ':name og :count til viðbótar skrifuðu athugasemdir við færsluna þína|:name og :count til viðbótar skrifuðu athugasemdir við færsluna þína',
+            'comment_replied' => ':name svaraði athugasemdinni þinni',
+            'comment_replied_by_many' => ':name og :count til viðbótar svöruðu athugasemdinni þinni|:name og :count til viðbótar svöruðu athugasemdinni þinni',
+            'discussion_replied' => ':name svaraði í umræðu sem þú tekur þátt í',
+            'followed_author_posted' => ':name birti „:title“',
         ],
     ],
     'theme' => 'Þema',

@@ -220,17 +220,23 @@ return [
         'title' => 'Notifications',
         'empty' => 'No notifications yet',
         'mark_as_read' => 'Mark as read',
+        'mark_all_as_read' => 'Mark all as read',
         'fallback_message' => 'Notification',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Your post was approved',
+            'post_rejected' => 'Your post “:title” was not approved',
             'video_post_published' => 'Your video is ready and your post is published',
             'video_post_pending' => 'Your video is ready and your post is waiting for moderation',
             'video_post_failed' => 'Your video could not be processed. Please upload a different file.',
-            'post_commented' => '@:username commented on your post',
-            'followed_author_posted' => '@:username posted :title',
+            'post_commented' => ':name commented on your post',
+            'post_commented_by_many' => ':name and :count other commented on your post|:name and :count others commented on your post',
+            'comment_replied' => ':name replied to your comment',
+            'comment_replied_by_many' => ':name and :count other replied to your comment|:name and :count others replied to your comment',
+            'discussion_replied' => ':name replied in a discussion you joined',
+            'followed_author_posted' => ':name posted :title',
         ],
     ],
     'theme' => 'Theme',

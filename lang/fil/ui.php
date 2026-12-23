@@ -220,17 +220,23 @@ return [
         'title' => 'Mga notification',
         'empty' => 'Wala pang mga notification',
         'mark_as_read' => 'Markahan bilang nabasa na',
+        'mark_all_as_read' => 'Markahan ang lahat bilang nabasa na',
         'fallback_message' => 'Notification',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Naaprubahan ang iyong post',
+            'post_rejected' => 'Hindi naaprubahan ang iyong post na “:title”',
             'video_post_published' => 'Handa na ang iyong video at na-publish na ang iyong post',
             'video_post_pending' => 'Handa na ang iyong video at naghihintay ng moderation ang iyong post',
             'video_post_failed' => 'Hindi ma-proseso ang iyong video. Mag-upload ng ibang file.',
-            'post_commented' => 'Nagkomento si @:username sa iyong post',
-            'followed_author_posted' => 'Nag-post si @:username ng :title',
+            'post_commented' => 'Nagkomento si :name sa iyong post',
+            'post_commented_by_many' => 'Nagkomento sina :name at :count pa sa iyong post|Nagkomento sina :name at :count pa sa iyong post',
+            'comment_replied' => 'Tumugon si :name sa iyong komento',
+            'comment_replied_by_many' => 'Tumugon sina :name at :count pa sa iyong komento|Tumugon sina :name at :count pa sa iyong komento',
+            'discussion_replied' => 'Tumugon si :name sa usapang sinalihan mo',
+            'followed_author_posted' => 'Nag-post si :name ng :title',
         ],
     ],
     'theme' => 'Tema',

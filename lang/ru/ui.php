@@ -224,17 +224,23 @@ return [
         'title' => 'Уведомления',
         'empty' => 'Пока нет уведомлений',
         'mark_as_read' => 'Отметить как прочитанное',
+        'mark_all_as_read' => 'Прочитать всё',
         'fallback_message' => 'Уведомление',
 
         // Keyed by the notification's own `type`, so the renderer
         // builds the key from the payload rather than knowing each one.
         'messages' => [
             'post_approved' => 'Ваш пост одобрен',
+            'post_rejected' => 'Ваш пост «:title» не одобрен',
             'video_post_published' => 'Видео готово, пост опубликован',
             'video_post_pending' => 'Видео готово, пост ждёт модерации',
             'video_post_failed' => 'Не удалось обработать видео. Загрузите другой файл.',
-            'post_commented' => '@:username прокомментировал ваш пост',
-            'followed_author_posted' => '@:username опубликовал :title',
+            'post_commented' => ':name прокомментировал ваш пост',
+            'post_commented_by_many' => ':name и ещё :count прокомментировали ваш пост|:name и ещё :count прокомментировали ваш пост|:name и ещё :count прокомментировали ваш пост',
+            'comment_replied' => ':name ответил на ваш комментарий',
+            'comment_replied_by_many' => ':name и ещё :count ответили на ваш комментарий|:name и ещё :count ответили на ваш комментарий|:name и ещё :count ответили на ваш комментарий',
+            'discussion_replied' => ':name ответил в обсуждении, где вы участвуете',
+            'followed_author_posted' => ':name опубликовал :title',
         ],
     ],
     'theme' => 'Тема',

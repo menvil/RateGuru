@@ -296,9 +296,11 @@ it('leads a summary in the bell to the member’s medals under the name they hav
     app(TellMedalSummariesAction::class)->handle(CarbonImmutable::now());
     $this->member->forceFill(['username' => 'renamed_guru'])->save();
 
-    $notices = Livewire::actingAs($this->member->fresh())->test(NotificationBell::class)->instance()->notifications;
+    $address = route('profile.show', ['username' => 'renamed_guru', 'tab' => 'medals']);
+    $this->actingAs($this->member->fresh())->get(route('notifications.open', $this->member->notifications()->sole()->id))->assertRedirect($address);
 
-    expect($notices->sole()->data['url'])->toBe(route('profile.show', ['username' => 'renamed_guru', 'tab' => 'medals']));
+    // Read by now, the bell itself names the address.
+    Livewire::actingAs($this->member->fresh())->test(NotificationBell::class)->assertSeeHtml('href="'.e($address).'"');
 });
 
 it('counts the medals of a summary, not their tiers, and says every summary not read in one moment', function () {

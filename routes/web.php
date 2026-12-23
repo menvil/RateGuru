@@ -9,6 +9,7 @@ use App\Http\Controllers\LiveUpdates\AuthorizeLiveChannelController;
 use App\Http\Controllers\LiveUpdates\UnreadNoticesController;
 use App\Http\Controllers\Locale\ChangeLocaleController;
 use App\Http\Controllers\Moderation\WithdrawnMediaController;
+use App\Http\Controllers\Notifications\OpenNoticeController;
 use App\Http\Controllers\Privacy\MeasurementChoiceController;
 use App\Http\Controllers\Profile\ConnectedAccountController;
 use App\Http\Controllers\Profile\MemberTimezoneController;
@@ -101,6 +102,8 @@ Route::post('/push/asks', RecordPushAskController::class)->middleware('throttle:
 Route::group($languagePrefix, function (): void {
     Route::get('/notifications', NotificationSettingsPage::class)->name('push.settings');
 });
+// A notice opened from the bell: read, and on to where it leads.
+Route::get('/notifications/{notice}/open', OpenNoticeController::class)->whereUuid('notice')->middleware('auth')->name('notifications.open');
 
 Route::middleware(RequireSignInWhileGuestViewingIsOff::class)->group(function () use ($languagePrefix) {
     Route::group($languagePrefix, function (): void {

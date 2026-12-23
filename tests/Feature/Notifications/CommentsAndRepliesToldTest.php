@@ -1,0 +1,203 @@
+<?php
+
+use App\Actions\Comments\AddCommentAction;
+use App\Actions\Comments\DeleteCommentAction;
+use App\Actions\Notifications\TellOfReplyAction;
+use App\Actions\Profile\AnonymizeUserAccountAction;
+use App\Jobs\TellOfReplyJob;
+use App\Livewire\Notifications\NotificationBell;
+use App\Models\Comment;
+use App\Models\Post;
+use App\Models\User;
+use App\Notifications\CommentRepliedNotification;
+use App\Notifications\PostCommentedNotification;
+use App\Queries\Notifications\BellNoticesQuery;
+use App\Support\Notifications\NotificationMessage;
+use Illuminate\Contracts\Notifications\Dispatcher;
+use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\Queue;
+use Livewire\Livewire;
+
+/*
+ * Who is told of a comment and of a reply, and that whatever belongs together and is not read yet is one notice.
+ */
+
+/** @return array<int, string> what the member's bell says, the newest first */
+function bellSays(User $member): array
+{
+    return $member->notifications()->reorder()->latest()->orderByDesc('id')->get()
+        ->map(fn (DatabaseNotification $notice): string => NotificationMessage::for($notice))
+        ->all();
+}
+
+function says(User $member, Post $post, string $body = 'Nice', ?Comment $under = null): Comment
+{
+    return app(AddCommentAction::class)->handle($member, $post, $body, $under);
+}
+
+beforeEach(function () {
+    app()->setLocale('en');
+    [$this->author, $this->ann, $this->bob, $this->cid] = collect(['Paula', 'Ann', 'Bob', 'Cid'])
+        ->map(fn (string $name): User => User::factory()->create(['display_name' => $name]))->all();
+    $this->post = Post::factory()->published()->for($this->author)->create();
+});
+
+it('keeps the comments on one post not read yet in one notice, naming the last and counting the others', function () {
+    says($this->ann, $this->post);
+    expect(bellSays($this->author))->toBe(['Ann commented on your post']);
+    $id = $this->author->notifications()->sole()->id;
+
+    // The same person again is still one person.
+    says($this->ann, $this->post);
+    expect(bellSays($this->author))->toBe(['Ann commented on your post']);
+
+    $this->travel(5)->minutes();
+    says($this->bob, $this->post);
+    $last = says($this->cid, $this->post);
+
+    $notice = $this->author->notifications()->sole();
+    expect(bellSays($this->author))->toBe(['Cid and 2 others commented on your post'])
+        // An open page still lists the notice by the id it had: it opens and marks this one.
+        ->and($notice->id)->toBe($id)
+        ->and($notice->created_at->toDateTimeString())->toBe(now()->toDateTimeString())
+        ->and($notice->data['url'])->toBe(route('posts.show', $this->post).'#comment-'.$last->id);
+});
+
+it('starts a new notice once the one before is read, and one of its own for another post', function () {
+    says($this->ann, $this->post);
+    $this->author->unreadNotifications->markAsRead();
+    $this->travel(1)->minutes();
+    says($this->bob, $this->post);
+    $this->travel(1)->minutes();
+    says($this->ann, Post::factory()->published()->for($this->author)->create());
+
+    expect(bellSays($this->author))->toBe(['Ann commented on your post', 'Bob commented on your post', 'Ann commented on your post'])
+        ->and($this->author->unreadNotifications()->count())->toBe(2);
+});
+
+it('lets an open bell know that its newest notice says more by now', function () {
+    says($this->ann, $this->post);
+    $before = app(BellNoticesQuery::class)->newestUnread($this->author);
+    says($this->bob, $this->post);
+
+    expect(app(BellNoticesQuery::class)->newestUnread($this->author))->not->toBe($before)
+        ->and(Livewire::actingAs($this->author)->test(NotificationBell::class)->assertSet('unread', 1)->html())
+        ->toContain('data-newest="'.app(BellNoticesQuery::class)->newestUnread($this->author).'"');
+});
+
+it('tells the author of a comment that it was answered, its replies not read yet in one notice, each led to', function () {
+    $comment = says($this->ann, $this->post);
+    $reply = says($this->bob, $this->post, 'Really?', $comment);
+
+    expect(bellSays($this->ann))->toBe(['Bob replied to your comment'])
+        ->and($this->ann->notifications()->sole()->data['url'])->toBe(route('posts.show', $this->post).'#comment-'.$reply->id);
+
+    says($this->cid, $this->post, 'Really.', $comment);
+    expect(bellSays($this->ann))->toBe(['Cid and 1 other replied to your comment']);
+});
+
+it('tells everyone who replied before that the discussion goes on, in one notice, and nobody of their own reply', function () {
+    $comment = says($this->ann, $this->post);
+    says($this->bob, $this->post, 'One', $comment);
+    says($this->cid, $this->post, 'Two', $comment);
+    says($this->ann, $this->post, 'Three', $comment);
+
+    expect(bellSays($this->bob))->toBe(['Ann replied in a discussion you joined'])
+        ->and(bellSays($this->cid))->toBe(['Ann replied in a discussion you joined'])
+        // Answering under their own comment, they are told of the others alone.
+        ->and(bellSays($this->ann))->toBe(['Cid and 1 other replied to your comment']);
+});
+
+it('tells the post\'s author once of a reply: as an answer to their own comment, or as a comment on their post', function () {
+    $own = says($this->author, $this->post);
+    says($this->ann, $this->post, 'To the author', $own);
+    expect(bellSays($this->author))->toBe(['Ann replied to your comment']);
+
+    // One who replied before under another's comment, and owns the post.
+    $this->author->notifications()->delete();
+    $other = says($this->ann, $this->post);
+    says($this->author, $this->post, 'Mine', $other);
+    $this->author->notifications()->delete();
+    says($this->bob, $this->post, 'And mine', $other);
+
+    expect(bellSays($this->author))->toBe(['Bob commented on your post']);
+});
+
+it('tells nobody of a reply gone before they were told, nor on a post no longer published', function (Closure $gone) {
+    Queue::fake([TellOfReplyJob::class]);
+    $comment = says($this->ann, $this->post);
+    $reply = says($this->bob, $this->post, 'Hm', $comment);
+    $gone($this, $reply);
+
+    app()->call([new TellOfReplyJob($reply->id), 'handle']);
+
+    expect($this->ann->notifications()->count())->toBe(0);
+    Queue::assertPushed(TellOfReplyJob::class, fn (TellOfReplyJob $job): bool => $job->commentId === $reply->id);
+})->with([
+    'deleted' => [fn ($test, Comment $reply) => app(DeleteCommentAction::class)->handle($test->bob, $reply)],
+    'the comment it answers deleted' => [fn ($test, Comment $reply) => app(DeleteCommentAction::class)->handle($test->ann, $reply->parent)],
+    'the post hidden' => [fn ($test) => Post::query()->whereKey($test->post->id)->update(['status' => 'hidden'])],
+]);
+
+it('tells nobody of the same reply twice, nor of an earlier one after a later one', function () {
+    Queue::fake([TellOfReplyJob::class]);
+    $comment = says($this->ann, $this->post);
+    $first = says($this->bob, $this->post, 'First', $comment);
+    $second = says($this->cid, $this->post, 'Second', $comment);
+    $tell = fn (Comment $reply) => app(TellOfReplyAction::class)->handle($reply->fresh());
+
+    $tell($second);
+    $tell($second);
+    $tell($first);
+
+    expect(bellSays($this->ann))->toBe(['Cid replied to your comment'])
+        ->and(bellSays($this->bob))->toBe(['Cid replied in a discussion you joined']);
+
+    // Read meanwhile, and the job given out once more.
+    $this->ann->unreadNotifications->markAsRead();
+    $tell($second);
+    expect($this->ann->notifications()->count())->toBe(1);
+});
+
+it('tells everyone else when one cannot be told, and fails for the queue to try again', function () {
+    Queue::fake([TellOfReplyJob::class]);
+    $comment = says($this->ann, $this->post);
+    says($this->bob, $this->post, 'One', $comment);
+    $reply = says($this->cid, $this->post, 'Two', $comment);
+    $real = app(Dispatcher::class);
+
+    app()->instance(Dispatcher::class, new class($real, $this->ann->id) implements Dispatcher
+    {
+        public function __construct(private readonly Dispatcher $real, private readonly int $refused) {}
+
+        public function send($notifiables, $notification): void
+        {
+            throw_if($notifiables->id === $this->refused, new RuntimeException('Not written.'));
+            $this->real->send($notifiables, $notification);
+        }
+
+        public function sendNow($notifiables, $notification, ?array $channels = null): void
+        {
+            $this->send($notifiables, $notification);
+        }
+    });
+
+    expect(fn () => app(TellOfReplyAction::class)->handle($reply))->toThrow(RuntimeException::class, 'Not written.')
+        ->and(bellSays($this->bob))->toBe(['Cid replied in a discussion you joined'])
+        ->and($this->ann->notifications()->count())->toBe(0);
+
+    app()->instance(Dispatcher::class, $real);
+    app(TellOfReplyAction::class)->handle($reply);
+
+    expect(bellSays($this->ann))->toBe(['Cid replied to your comment'])
+        ->and($this->bob->notifications()->count())->toBe(1);
+});
+
+it('names a deleted account in no notice', function () {
+    $comment = says($this->ann, $this->post);
+    says($this->bob, $this->post, 'Hello', $comment);
+    app(AnonymizeUserAccountAction::class)->execute($this->bob);
+
+    expect(DatabaseNotification::query()->whereIn('type', [PostCommentedNotification::class, CommentRepliedNotification::class])->get()
+        ->filter(fn (DatabaseNotification $notice): bool => str_contains((string) json_encode($notice->data), 'Bob')))->toBeEmpty();
+});
