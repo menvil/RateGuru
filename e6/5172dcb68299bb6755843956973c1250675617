@@ -1,0 +1,32 @@
+.github/workflows/ci.yml
+  s_4b9dc6ab6b25d3::t_15ccf6ca5ae6b8 1241-1247
+tests/Support/real-live-updates/scenario.sh
+  s_4b9dc6ab6b25d3::t_15ccf6ca5ae6b8 29-31,41-52
+tests/Feature/Architecture/InstallLiveUpdatesTest.php
+  s_4b9dc6ab6b25d3::t_d7c9ad3d021972 598-599,603-606,608-609,611-617
+  s_4b9dc6ab6b25d3::t_f78c53b9a1a614 632-633
+  s_4b9dc6ab6b25d3::t_15ccf6ca5ae6b8 6-7,22,29-31,40-43,60-64,96,498-593
+infrastructure/runbooks/live-updates.md
+  s_4b9dc6ab6b25d3::t_fdd93dd3936ae2 102-112
+  s_4b9dc6ab6b25d3::t_77378ff6c91013 48-59,63,66
+  s_4b9dc6ab6b25d3::t_111d1fbba0b9b8 60-62,64-65
+infrastructure/scripts/install-live-updates
+  s_4b9dc6ab6b25d3::t_c926f898db9fcb 37-45,103,123-129,381-424,431-436,449-450,457-462,468-475,547-548,751
+  s_4b9dc6ab6b25d3::t_15ccf6ca5ae6b8 425-430,437-448,451-456,463-467
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e65172dcb68299bb6755843956973c1250675617",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
