@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Праћење је искључено.',
     'notifications' => [
         'followed_author_posted' => ':author има нову објаву: :title',
-        'preference_label' => 'Обавести ме када аутори које пратим објаве нешто ново',
-        'preference_description' => 'Обавештења у апликацији када неко кога пратите нешто објави.',
     ],
 ];

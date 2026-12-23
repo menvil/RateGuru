@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'A követés funkció ki van kapcsolva.',
     'notifications' => [
         'followed_author_posted' => ':author új bejegyzést tett közzé: :title',
-        'preference_label' => 'Értesítést kérek, ha az általam követett szerzők új bejegyzést tesznek közzé',
-        'preference_description' => 'Értesítést kap az alkalmazáson belül, ha valaki, akit követ, új bejegyzést tesz közzé.',
     ],
 ];

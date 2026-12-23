@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Sekošanas funkcija ir izslēgta.',
     'notifications' => [
         'followed_author_posted' => ':author publicēja jaunu ierakstu: :title',
-        'preference_label' => 'Paziņot man, kad autori, kuriem sekoju, publicē jaunus ierakstus',
-        'preference_description' => 'Saņemiet paziņojumus vietnē, kad kāds, kam sekojat, publicē jaunu ierakstu.',
     ],
 ];

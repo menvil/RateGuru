@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\NoticeKind;
 use App\Models\Comment;
 use App\Models\Post;
 use App\Models\User;
@@ -34,7 +35,7 @@ final class PostCommentedNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return NoticeKind::PostComments->channelsTo($notifiable);
     }
 
     /**

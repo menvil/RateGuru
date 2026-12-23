@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'La fonctionnalité d\'abonnement est désactivée.',
     'notifications' => [
         'followed_author_posted' => ':author a publié une nouvelle publication : :title',
-        'preference_label' => 'Me notifier lorsque les auteurs que je suis mettent en ligne de nouvelles publications',
-        'preference_description' => 'Recevez des notifications dans l\'application lorsqu\'une personne que vous suivez met en ligne une nouvelle publication.',
     ],
 ];

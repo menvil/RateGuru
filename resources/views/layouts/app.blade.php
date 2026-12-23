@@ -272,7 +272,6 @@
                                     </a>
                                     @endif
 
-                                    @if(\App\Models\PushSetting::offeredTo(auth()->user()))
                                     <a
                                         href="{{ route('push.settings') }}"
                                         data-testid="nav-push-settings"
@@ -280,7 +279,6 @@
                                     >
                                         {{ __('push.menu') }}
                                     </a>
-                                    @endif
 
                                     <a
                                         href="{{ route('posts.recently-deleted') }}"

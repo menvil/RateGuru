@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'La función de seguir está desactivada.',
     'notifications' => [
         'followed_author_posted' => 'Nueva publicación de :author: :title',
-        'preference_label' => 'Notificarme sobre las nuevas publicaciones de los autores que sigo',
-        'preference_description' => 'Reciba notificaciones en la aplicación cuando alguien a quien sigue publique algo nuevo.',
     ],
 ];

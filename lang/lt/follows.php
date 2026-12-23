@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Sekimo funkcija išjungta.',
     'notifications' => [
         'followed_author_posted' => ':author paskelbė naują įrašą: :title',
-        'preference_label' => 'Pranešti, kai mano sekami autoriai paskelbia naujų įrašų',
-        'preference_description' => 'Gaukite pranešimus svetainėje, kai kas nors, ką sekate, paskelbia naują įrašą.',
     ],
 ];

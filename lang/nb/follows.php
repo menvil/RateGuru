@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Funksjonen for å følge er deaktivert.',
     'notifications' => [
         'followed_author_posted' => ':author har publisert et nytt innlegg: :title',
-        'preference_label' => 'Varsle meg når forfattere jeg følger, publiserer nye innlegg',
-        'preference_description' => 'Motta varsler i appen når noen du følger, publiserer et nytt innlegg.',
     ],
 ];

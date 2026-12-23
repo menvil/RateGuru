@@ -5,6 +5,7 @@ namespace App\Actions\Comments;
 use App\Actions\Comments\Concerns\RefreshesPostCommentsCount;
 use App\Actions\Languages\QueueLanguageCheckAction;
 use App\Enums\CommentStatus;
+use App\Enums\NoticeKind;
 use App\Exceptions\Abuse\RateLimitExceededException;
 use App\Exceptions\Comments\CannotCommentException;
 use App\Jobs\TellOfReplyJob;
@@ -165,8 +166,10 @@ final class AddCommentAction
             }
         }
 
-        // An author whose own comment was answered under their own post is told of the reply, and of nothing more.
-        $toldOfTheReply = $parent !== null && (int) $parent->user_id === (int) $post->user_id;
+        // An author whose own comment was answered under their own post is told of the reply, and of nothing more —
+        // unless they switched replies off, and it is a comment on their post like any other.
+        $toldOfTheReply = $parent !== null && (int) $parent->user_id === (int) $post->user_id
+            && ($post->user?->wantsNotice(NoticeKind::CommentReplies) ?? false);
 
         if ($post->user_id !== $user->id && ! $toldOfTheReply) {
             try {

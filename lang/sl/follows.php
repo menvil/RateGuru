@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Funkcija sledenja je izklopljena.',
     'notifications' => [
         'followed_author_posted' => 'Nova objava avtorja :author: „:title“',
-        'preference_label' => 'Obvesti me, ko avtorji, ki jim sledim, objavijo kaj novega',
-        'preference_description' => 'Prejemajte obvestila v aplikaciji, ko nekdo, ki mu sledite, objavi kaj novega.',
     ],
 ];

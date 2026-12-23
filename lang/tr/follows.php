@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Takip özelliği devre dışı.',
     'notifications' => [
         'followed_author_posted' => ':author yeni bir gönderi yayınladı: :title',
-        'preference_label' => 'Takip ettiğim yazarlar yeni gönderi yayınladığında bana bildir',
-        'preference_description' => 'Takip ettiğiniz biri yeni bir gönderi yayınladığında uygulama içi bildirim alın.',
     ],
 ];

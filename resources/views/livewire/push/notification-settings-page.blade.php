@@ -1,5 +1,6 @@
 {{--
-    Notifications: what this device gets. The browser's own state decides
+    Notifications: what a member's bell tells them, then what this device
+    gets. The browser's own state decides
     what shows first — notifications this browser can't receive, an iPhone
     outside its Home Screen app, notifications blocked, off, or on — and
     resources/js/push.js tells the page which subscription is this
@@ -13,9 +14,27 @@
     x-on:push-settings-saved.window="saved()"
 >
     <h1 class="text-xl font-bold text-rg-text">{{ __('push.settings.title') }}</h1>
+
+    @unless ($guest)
+        <div class="mt-6 rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6">
+            <livewire:notifications.notice-choices />
+        </div>
+    @endunless
+
+    {{-- A member's page has the bell's choices whatever pushes do; a guest's has nothing else. --}}
+    <div
+        data-testid="push-settings-device"
+        @class([
+            'mt-6 rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6' => ! $guest,
+            'hidden' => ! $guest && ! $available && $subscription === null,
+        ])
+    >
+    @unless ($guest)
+        <h2 class="text-base font-semibold text-rg-text">{{ __('ui.notifications.choices.device_heading') }}</h2>
+    @endunless
     <p class="mt-1 text-sm text-rg-muted">{{ __('push.settings.lead') }}</p>
 
-    <div class="mt-6 space-y-4">
+    <div @class(['space-y-4', 'mt-4' => ! $guest, 'mt-6' => $guest])>
         @if ($available)
             <p class="text-sm text-rg-text2" x-cloak x-show="state === 'unsupported'">{{ __('push.settings.unsupported') }}</p>
             <p class="text-sm text-rg-text2" x-cloak x-show="state === 'home-screen'">{{ __('push.settings.ios_home_screen') }}</p>
@@ -36,7 +55,7 @@
                     {{ $resting ? __('push.settings.paused_until', ['date' => $subscription->paused_until->timezone($subscription->timezone)->translatedFormat('j M')]) : __($subscription->installed_app ? 'push.settings.on_app' : 'push.settings.on') }}
                 </p>
 
-                <h2 class="text-base font-semibold text-rg-text">{{ __('push.settings.kinds_heading') }}</h2>
+                <{{ $guest ? 'h2' : 'h3' }} class="text-base font-semibold text-rg-text">{{ __('push.settings.kinds_heading') }}</{{ $guest ? 'h2' : 'h3' }}>
                 <ul class="space-y-3">
                     @foreach ($kinds as $kind)
                         <li class="flex items-start gap-3" wire:key="push-kind-{{ $kind->value }}">
@@ -72,6 +91,7 @@
         @endif
 
         <p class="text-sm text-rg-muted" role="status" x-cloak x-show="state !== 'on' && message !== ''" x-text="message"></p>
+    </div>
     </div>
 </div>
 

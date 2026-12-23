@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Функцію підписок вимкнено.',
     'notifications' => [
         'followed_author_posted' => 'Новий допис від :author: :title',
-        'preference_label' => 'Сповіщати мене, коли автори з моїх підписок публікують нові дописи',
-        'preference_description' => 'Отримувати сповіщення в застосунку, коли хтось із ваших підписок публікує новий допис.',
     ],
 ];

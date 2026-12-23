@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Функция подписок отключена.',
     'notifications' => [
         'followed_author_posted' => 'Новый пост от :author: :title',
-        'preference_label' => 'Уведомлять меня о новых постах авторов из моих подписок',
-        'preference_description' => 'Получать уведомления в приложении, когда автор, на которого вы подписаны, публикует новый пост.',
     ],
 ];

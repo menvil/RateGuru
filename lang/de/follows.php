@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Die Folgen-Funktion ist deaktiviert.',
     'notifications' => [
         'followed_author_posted' => ':author hat einen neuen Beitrag veröffentlicht: :title',
-        'preference_label' => 'Benachrichtigen, wenn Autoren, denen ich folge, neue Beiträge veröffentlichen',
-        'preference_description' => 'In-App-Benachrichtigungen erhalten, wenn jemand, dem Sie folgen, einen neuen Beitrag veröffentlicht.',
     ],
 ];

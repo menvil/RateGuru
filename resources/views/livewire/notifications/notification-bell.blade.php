@@ -129,6 +129,12 @@
                     @endforelse
                     @endunless
                 </div>
+
+                <a
+                    href="{{ route('push.settings') }}"
+                    data-testid="notification-settings-link"
+                    class="block border-t border-rg-border px-4 py-2.5 text-xs font-semibold text-rg-muted transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rg-accent"
+                >{{ __('ui.notifications.choices.open') }}</a>
             </div>
         </div>
     @endif

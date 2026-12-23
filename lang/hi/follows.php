@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'फ़ॉलो करने की सुविधा बंद है।',
     'notifications' => [
         'followed_author_posted' => ':author ने नई पोस्ट प्रकाशित की: :title',
-        'preference_label' => 'जब मेरे फ़ॉलो किए गए लेखक नई पोस्ट प्रकाशित करें, तो मुझे सूचना दें',
-        'preference_description' => 'जब आपका फ़ॉलो किया हुआ कोई व्यक्ति नई पोस्ट प्रकाशित करे, तो ऐप में सूचना पाएँ।',
     ],
 ];

@@ -3,6 +3,7 @@
 namespace App\Actions\Notifications;
 
 use App\Enums\CommentStatus;
+use App\Enums\NoticeKind;
 use App\Models\Comment;
 use App\Models\Post;
 use App\Models\User;
@@ -14,7 +15,7 @@ use Throwable;
 /**
  * Tells of a new reply: the author of the comment it is under, and everyone who replied there before. Never the replier,
  * and never the post's author as one who replied before — of every comment on their post they are told already
- * (AddCommentAction).
+ * (AddCommentAction), unless they switched that off.
  */
 final readonly class TellOfReplyAction
 {
@@ -73,12 +74,13 @@ final readonly class TellOfReplyAction
     {
         $author = (int) $comment->user_id;
         $replier = (int) $reply->user_id;
+        $postsAuthor = $post->user?->wantsNotice(NoticeKind::PostComments) ? (int) $post->user_id : $replier;
 
         return Comment::query()
             ->where('parent_id', $comment->id)
             ->where('status', CommentStatus::Visible)
             ->where('id', '<', $reply->id)
-            ->whereNotIn('user_id', array_unique([$replier, $author, (int) $post->user_id]))
+            ->whereNotIn('user_id', array_unique([$replier, $author, $postsAuthor]))
             ->distinct()
             ->orderBy('user_id')
             ->pluck('user_id')

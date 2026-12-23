@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Naka-disable ang feature na pagsunod.',
     'notifications' => [
         'followed_author_posted' => 'Nag-publish si :author ng bagong post: :title',
-        'preference_label' => 'Abisuhan ako kapag nag-publish ng bagong post ang mga may-akdang sinusundan ko',
-        'preference_description' => 'Makatanggap ng mga in-app na notification kapag nag-publish ng bagong post ang isang taong sinusundan mo.',
     ],
 ];

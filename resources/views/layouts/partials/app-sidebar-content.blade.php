@@ -75,7 +75,8 @@
     <a href="{{ route('pages.terms') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.terms') }}</a>
     <a href="{{ route('pages.privacy') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.privacy') }}</a>
     <a href="{{ route('pages.cookies') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.cookies') }}</a>
-    @if(\App\Models\PushSetting::offeredTo(auth()->user()))
+    {{-- A member chooses there what their bell tells them; a guest, only what this device gets. --}}
+    @if(auth()->check() || \App\Models\PushSetting::offeredTo(null))
         <a href="{{ route('push.settings') }}" data-testid="sidebar-push-settings" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('push.menu') }}</a>
     @endif
     <a href="{{ route('pages.guidelines') }}" class="transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">{{ __('ui.nav.guidelines') }}</a>

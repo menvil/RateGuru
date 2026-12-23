@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Funksioni i ndjekjes është çaktivizuar.',
     'notifications' => [
         'followed_author_posted' => ':author publikoi një postim të ri: :title',
-        'preference_label' => 'Më njofto kur autorët që ndjek publikojnë postime të reja',
-        'preference_description' => 'Merrni njoftime në aplikacion kur dikush që ndiqni publikon një postim të ri.',
     ],
 ];

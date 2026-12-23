@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\NoticeKind;
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Notifications\Notification;
@@ -23,7 +24,7 @@ final class FollowedAuthorPostedNotification extends Notification
      */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        return NoticeKind::FollowedPosts->channelsTo($notifiable);
     }
 
     /**
