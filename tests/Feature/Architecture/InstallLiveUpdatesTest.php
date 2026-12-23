@@ -525,6 +525,7 @@ it('raises what one Nginx worker holds, so that open pages never turn the visito
 
     // Only the lower of the two is raised.
     file_put_contents($this->host['root'].'/etc/nginx/nginx.conf', str_replace('65536', '1024', $further));
+    expect(liveUpdatesRun($this->host, 'check')[1])->toContain('a worker may open 1024 files')->not->toContain('a worker holds');
     expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(0)
         ->and(liveUpdatesNginx($this->host))->toBe([str_replace('65536', '8192', $further), 2]);
 
@@ -579,7 +580,7 @@ it('says so where it cannot tell what an Nginx worker holds, and changes nothing
         ->and(is_file($file) ? file_get_contents($file) : null)->toBe($conf)
         ->and(is_file($this->host['scratch'].'/nginx.log'))->toBeFalse();
 })->with([
-    'the number in a file of its own' => [str_replace("\tworker_connections 768;\n", "\tinclude events.conf;\n", LIVE_UPDATES_NGINX_CONF), 1, 'set worker_connections to 4096 and worker_rlimit_nofile to 8192 by hand'],
+    'the number in a file of its own' => [str_replace("\tworker_connections 768;\n", "\tinclude events.conf;\n", LIVE_UPDATES_NGINX_CONF), 1, 'hold both on lines of their own: worker_connections 4096; and worker_rlimit_nofile 8192;'],
     'the number twice' => [LIVE_UPDATES_NGINX_CONF."worker_connections 1024;\n", 1, 'is not laid out as Ubuntu lays it out'],
     'no Nginx' => [null, 0, 'no page reaches the service through this host'],
 ]);

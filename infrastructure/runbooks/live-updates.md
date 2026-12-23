@@ -107,8 +107,9 @@ visitor of every site. So the installer raises `worker_connections` to 4096 and
 `worker_rlimit_nofile` to 8192 in `/etc/nginx/nginx.conf`, where they are lower,
 and reloads Nginx. With them one worker carried 900 pages and the visitors as
 well. It changes nothing else in that file. One that is not laid out as Ubuntu
-lays it out is left alone, and the run fails until somebody sets the two
-numbers.
+lays it out is left alone, and the run fails until it is: a file and not a
+link, with one `events` block, and both numbers on lines of their own in the
+file itself rather than in one it includes.
 
 ## By hand, on the host
 

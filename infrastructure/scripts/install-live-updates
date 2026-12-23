@@ -460,6 +460,8 @@ make_room_at_nginx() {
 
 # report_nginx DRIFT_STATUS
 report_nginx() {
+    local connections files
+
     if nginx_reload_owed; then
         item "$1" nginx "an --apply was cut off before it had reloaded Nginx — --apply reloads it"
         return 0
@@ -467,9 +469,16 @@ report_nginx() {
 
     case "$(nginx_room)" in
         enough) item PASS nginx "a worker holds $(nginx_number worker_connections) connections" ;;
-        short) item "$1" nginx "a worker holds $(nginx_number worker_connections) connections: a few hundred open pages would fill one, and it would turn every visitor away — --apply raises it to ${NGINX_WORKER_CONNECTIONS}" ;;
+        short)
+            connections="$(nginx_number worker_connections)"
+            files="$(nginx_number worker_rlimit_nofile)"
+            (( connections >= NGINX_WORKER_CONNECTIONS )) \
+                || item "$1" nginx "a worker holds ${connections} connections: a few hundred open pages would fill one, and it would turn every visitor away — --apply raises it to ${NGINX_WORKER_CONNECTIONS}"
+            (( ${files:-0} >= NGINX_WORKER_FILES )) \
+                || item "$1" nginx "a worker may open ${files:-only the default number of} files, and every connection is one — --apply raises it to ${NGINX_WORKER_FILES}"
+            ;;
         absent) item WARN nginx "no ${NGINX_CONF}: no page reaches the service through this host" ;;
-        *) item FAIL nginx "${NGINX_CONF} is not laid out as Ubuntu lays it out: set worker_connections to ${NGINX_WORKER_CONNECTIONS} and worker_rlimit_nofile to ${NGINX_WORKER_FILES} by hand" ;;
+        *) item FAIL nginx "${NGINX_CONF} is not laid out as Ubuntu lays it out, so it is left alone. It must be a file, not a link, with one events block, and hold both on lines of their own: worker_connections ${NGINX_WORKER_CONNECTIONS}; and worker_rlimit_nofile ${NGINX_WORKER_FILES};" ;;
     esac
 }
 
