@@ -295,8 +295,7 @@ it('interrupts and proves the absence of a scheduler that cron started after the
         // ...then actually looked for it, rather than assuming the cron move
         // was enough.
         $pgrep = File::get($scratch.'/pgrep.log');
-        expect($pgrep)->toContain('artisan schedule:run');
-        expect(substr_count($pgrep, 'artisan schedule:run'))->toBe(3, 'the hold must spend its whole observation budget');
+        expect(substr_count($pgrep, "artisan'? schedule:(run|finish)"))->toBe(6, 'the hold must spend its whole observation budget, before and after ending what runs in the background');
 
         // And it says out loud that the hold is not proven, rather than
         // reporting a clean-looking held target with a writer still running.

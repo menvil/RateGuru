@@ -8006,7 +8006,24 @@ BASH);
 #!/usr/bin/env bash
 set -uo pipefail
 printf '%s\n' "pgrep $*" >> "${RGTEST_PGREP_LOG}"
+# RGTEST_BACKGROUND_TASK: two the schedule left running, each in its shell, until
+# the first is ended; the other is at schedule:finish by itself.
+if [[ -n "${RGTEST_BACKGROUND_TASK:-}" && ! -e "${RGTEST_PGREP_LOG}.ended" ]]; then
+    case "$3 $4 ${5:-}${6:-}" in
+        "-f artisan'? schedule:"*) printf '4321\n4322\n'; exit 0 ;;
+        '-P 4321,4322 ') printf '5001\n5002\n'; exit 0 ;;
+        '-P 4321,4322 -fschedule:finish') [[ "${RGTEST_BACKGROUND_TASK}" == unknown ]] && exit 3; echo 5002; exit 0 ;;
+    esac
+fi
 exit "${RGTEST_PGREP_EXIT:-1}"
+BASH);
+
+    writeExecutable($scratch.'/bin/kill', <<<'BASH'
+#!/usr/bin/env bash
+set -uo pipefail
+printf '%s\n' "kill $*" >> "${RGTEST_PGREP_LOG}"
+[[ "$*" == '-TERM 5001' ]] || exit 1
+[[ "${RGTEST_BACKGROUND_TASK:-}" == stubborn ]] || touch "${RGTEST_PGREP_LOG}.ended"
 BASH);
 
     file_put_contents($scratch.'/supervisor-state', "RUNNING\n");
@@ -8323,6 +8340,7 @@ function targetRuntimeEnv(string $scratch): array
         'RGTEST_HEALTH_CHECK_LOG' => $scratch.'/health-check.log',
         'RGTEST_PGREP_LOG' => $scratch.'/pgrep.log',
         'RATEGURU_RESTORE_PGREP_BIN' => $scratch.'/bin/pgrep',
+        'RATEGURU_RESTORE_KILL_BIN' => $scratch.'/bin/kill',
         'RATEGURU_RESTORE_SUPERVISORCTL_BIN' => $scratch.'/bin/supervisorctl',
         'RATEGURU_RESTORE_BACKUP_BIN' => $scratch.'/bin/backup-stub',
         'RATEGURU_RESTORE_RESTORE_TEST_BIN' => $scratch.'/bin/restore-test-stub',
