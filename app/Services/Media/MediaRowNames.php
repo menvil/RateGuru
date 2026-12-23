@@ -92,14 +92,19 @@ final readonly class MediaRowNames
         }
 
         MediaAsset::withTrashed()->where('media_type', '!=', MediaType::Image)->when($savedBefore, fn (Builder $rows) => $rows->where('updated_at', '<=', $savedBefore))->select(['id', 'metadata'])->lazyById(500)
-            ->each(fn (MediaAsset $asset) => MediaAssetMetadata::change((int) $asset->id, function (array $metadata) use ($names): ?array {
-                $to = $names[$metadata['original']['disk'] ?? ''] ?? null;
+            // Told nothing: each() stops at the first false, which is what change() answers for one with nothing to rename.
+            ->each(function (MediaAsset $asset) use ($names): void {
+                MediaAssetMetadata::change((int) $asset->id, function (array $metadata) use ($names): ?array {
+                    $to = $names[$metadata['original']['disk'] ?? ''] ?? null;
 
-                return $to === null ? null : [...$metadata, 'original' => [...$metadata['original'], 'disk' => $to]];
-            }));
+                    return $to === null ? null : [...$metadata, 'original' => [...$metadata['original'], 'disk' => $to]];
+                });
+            });
 
         MediaErasure::query()->whereNull('finished_at')->lazyById(100)
-            ->each(fn (MediaErasure $erasure) => $erasure->update(['files' => array_map(fn (array $file): array => [...$file, 'disk' => $names[$file['disk']] ?? $file['disk']], $erasure->files)]));
+            ->each(function (MediaErasure $erasure) use ($names): void {
+                $erasure->update(['files' => array_map(fn (array $file): array => [...$file, 'disk' => $names[$file['disk']] ?? $file['disk']], $erasure->files)]);
+            });
     }
 
     /** @param  list<string>  $names */
