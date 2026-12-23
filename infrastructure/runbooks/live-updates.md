@@ -33,12 +33,16 @@ Deploying a site neither replaces nor restarts the service.
 Prepare Host replaces the service only when its code, its settings or a site's
 keys have changed. A replacement restarts it: every open connection drops, and
 the pages come back by themselves within seconds. If the new build does not
-answer, the one before it goes back and the run fails with the service's last
-words.
+answer, or the run breaks off, the one before it goes back; the run then fails
+with the service's last words and says whether the earlier one answers again. A
+run that had no chance to go back is finished by the next Prepare Host.
 
 Staging and production share the service, and each Prepare Host installs the
 build of its own branch: `develop` for staging, `main` for production. Until a
 release brings `main` up to date, preparing production puts the earlier build
+back. The same goes for staging's Nginx file, which every Prepare Host installs
+from its own branch: with a `main` from before the service, staging's pages lose
+the way to it and ask the site instead. **Prepare staging host** brings both
 back.
 
 ## What the run says
@@ -85,6 +89,8 @@ sudo infrastructure/scripts/install-live-updates --check
 sudo infrastructure/scripts/install-live-updates --apply
 sudo infrastructure/scripts/install-live-updates --verify
 ```
+
+One `--apply` runs at a time: while Prepare Host is at it, this one is refused.
 
 What it has been doing: `journalctl -u rateguru-live-updates`. A restart:
 `systemctl restart rateguru-live-updates`.

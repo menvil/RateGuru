@@ -160,6 +160,9 @@ server {
         proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection "upgrade";
+        # The site's password and cookies are no business of the service.
+        proxy_set_header Authorization "";
+        proxy_set_header Cookie "";
 
         # Reverb and the page call each other at least once a minute.
         proxy_read_timeout 150s;

@@ -37,7 +37,11 @@
 # The service is restarted only when one of these changed, or when it does not
 # answer. A restart drops every connection; the pages come back by themselves.
 # What is new is then asked, with each site's own keys. If it does not answer,
-# what was there before goes back and is started again.
+# or the run ends anywhere before that, what was there before goes back, and
+# the run says whether it answers again. A run that is cut off with no chance
+# to do so leaves /opt/rateguru-live-updates/unfinished behind: the process may
+# then still be the earlier one, so a verification fails until an --apply has
+# restarted it.
 #
 # NO BUILD IS NOT A FAILURE. A checkout without one — a runner that could not
 # reach the package registry, a verification, which builds nothing — keeps
@@ -47,7 +51,8 @@
 # Host-wide. prepare-host runs it last, once the target's environment file is
 # in place, and holds the host's infrastructure lock around it; a recovery
 # preparation does not run it, as no site needs it to work. A site that has
-# no environment file yet is left out until it does.
+# no environment file yet is left out until it does. An --apply holds a lock of
+# its own as well, so one run by hand and one of Prepare Host cannot mix.
 #
 # Each mode but --build-id ends with one line, LIVE-UPDATES followed by on or
 # off, and why. See infrastructure/runbooks/live-updates.md.
@@ -85,6 +90,7 @@ TARGETS_BIN="$(gated_default RATEGURU_LIVEUPDATES_TARGETS_BIN "${SCRIPT_DIR}/tar
 PHP_BIN="$(gated_default RATEGURU_LIVEUPDATES_PHP_BIN /usr/bin/php8.5)"
 SYSTEMCTL_BIN="$(gated_default RATEGURU_LIVEUPDATES_SYSTEMCTL_BIN systemctl)"
 JOURNALCTL_BIN="$(gated_default RATEGURU_LIVEUPDATES_JOURNALCTL_BIN journalctl)"
+FLOCK_BIN="$(gated_default RATEGURU_LIVEUPDATES_FLOCK_BIN flock)"
 
 # How long the service is given to answer after a start.
 ANSWER_WAIT_SECONDS="$(gated_default RATEGURU_LIVEUPDATES_ANSWER_WAIT 20)"
@@ -96,6 +102,8 @@ SITES_FILE="${SITES_DIR}/sites.json"
 CODE_ROOT="/opt/rateguru-live-updates"
 BUILDS_DIR="${CODE_ROOT}/builds"
 CURRENT_LINK="${CODE_ROOT}/current"
+UNFINISHED_MARK="${CODE_ROOT}/unfinished"
+LOCK_FILE="/run/rateguru-live-updates-install.lock"
 
 # PHP's stream_select() watches descriptors below 1024, and going past them
 # stops the process for every site. The rest is for what the sites publish and
@@ -150,15 +158,30 @@ require_root() {
 
 require_tools() {
     local tool
-    for tool in jq cmp stat tar sha256sum readlink install "${PHP_BIN}" "${SYSTEMCTL_BIN}"; do
+    for tool in jq cmp stat tar sha256sum readlink install "${PHP_BIN}" "${SYSTEMCTL_BIN}" "${FLOCK_BIN}"; do
         command -v "${tool}" >/dev/null 2>&1 || fail "required tool not found: ${tool}"
     done
 }
 
 WORK_DIR=""
 
+# cleanup — however the run ends: what it left half done is put back first.
 cleanup() {
+    set +e
+    trap '' HUP INT TERM PIPE
+
+    [[ "${UNFINISHED}" != true ]] || put_back
+    # Those a read-only run finds belong to an --apply that is still going.
+    [[ "${MODE}" != apply ]] || rm -f -- "$(physical "${SITES_FILE}").before" "$(physical "${UNIT_FILE}").before"
     [[ -z "${WORK_DIR}" ]] || rm -rf -- "${WORK_DIR}"
+}
+
+# claim — one --apply at a time, from before the first look at what is here.
+claim() {
+    local lock
+    exec {lock}>>"$(physical "${LOCK_FILE}")" || fail "could not open ${LOCK_FILE}"
+    "${FLOCK_BIN}" -n "${lock}" \
+        || fail "another --apply of the live-updates service is running (${LOCK_FILE}) — nothing was changed"
 }
 
 # --- The build ------------------------------------------------------------------
@@ -316,10 +339,10 @@ service_is_active() {
 OPEN_CONNECTIONS=""
 NO_ANSWER=""
 
-# service_answers — each site's own keys are taken by the running process,
-# which also says how many connections the site has open.
+# service_answers [SITES] — each site's own keys are taken by the running
+# process, which also says how many connections the site has open.
 service_answers() {
-    if OPEN_CONNECTIONS="$("${PHP_BIN}" "${SOURCE_DIR}/host/ask-sites.php" "${WORK_DIR}/sites.json" 2>"${WORK_DIR}/no-answer")"; then
+    if OPEN_CONNECTIONS="$("${PHP_BIN}" "${SOURCE_DIR}/host/ask-sites.php" "${1:-${WORK_DIR}/sites.json}" 2>"${WORK_DIR}/no-answer")"; then
         NO_ANSWER=""
         return 0
     fi
@@ -328,10 +351,11 @@ service_answers() {
     return 1
 }
 
+# wait_for_answer [SITES]
 wait_for_answer() {
     local deadline=$(( SECONDS + ANSWER_WAIT_SECONDS ))
 
-    until service_is_active && service_answers; do
+    until service_is_active && service_answers "$@"; do
         (( SECONDS < deadline )) || return 1
         sleep 0.5
     done
@@ -391,6 +415,10 @@ report() {
         item "${drift}" boot "does not start with the host"
     fi
 
+    if [[ -e "$(physical "${UNFINISHED_MARK}")" ]]; then
+        item "${drift}" run "an --apply was cut off, so the service may still be the one from before it — --apply restarts it"
+    fi
+
     if ! service_is_active; then
         item "${drift}" service "not running"
     elif service_answers; then
@@ -414,6 +442,25 @@ report() {
 # --- Apply ------------------------------------------------------------------------
 
 CHANGED=false
+UNFINISHED=false       # something is changed and not yet seen to work
+RESTARTED=false
+RESTART_OWED=false     # an earlier run was cut off before its restart
+
+# begin — before the first change: from here to finish, the end of the run is
+# a return to what was here.
+begin() {
+    [[ "${UNFINISHED}" != true ]] || return 0
+
+    : > "$(physical "${UNFINISHED_MARK}")"
+    UNFINISHED=true
+}
+
+# finish — it works. Cut off between the two lines, a run leaves a restart too
+# many behind, never a working service taken back.
+finish() {
+    UNFINISHED=false
+    rm -f -- "$(physical "${UNFINISHED_MARK}")"
+}
 
 # install_build — unpacked beside the others and moved into place whole.
 install_build() {
@@ -422,7 +469,7 @@ install_build() {
     [[ "${BUNDLED}" == true && "${INSTALLED_BUILD}" != "${SOURCE_BUILD}" ]] || return 0
 
     builds="$(physical "${BUILDS_DIR}")"
-    install -d -m 0755 "$(physical "${CODE_ROOT}")" "${builds}"
+    install -d -m 0755 "${builds}"
     new="$(mktemp -d "${builds}/.new-XXXXXX")"
 
     action "installing build ${SOURCE_BUILD} into ${BUILDS_DIR}/${SOURCE_BUILD}"
@@ -433,6 +480,7 @@ install_build() {
     fi
 
     chmod 0755 "${new}"
+    begin
     rm -rf -- "${builds:?}/${SOURCE_BUILD}"
     mv -- "${new}" "${builds}/${SOURCE_BUILD}"
     use_build "${SOURCE_BUILD}"
@@ -445,11 +493,13 @@ use_build() {
     ln -sfn "builds/$1" "$(physical "${CURRENT_LINK}")"
 }
 
-# keep LOGICAL — the file as it is now, for a return to it.
+# keep LOGICAL — a copy beside the file as it is now, so that going back to it
+# is a rename and needs no room on the disk.
 keep() {
     local path
     path="$(physical "$1")"
-    [[ ! -e "${path}" ]] || cp -p -- "${path}" "${WORK_DIR}/before-${1##*/}"
+    rm -f -- "${path}.before"
+    [[ ! -e "${path}" ]] || cp -p -- "${path}" "${path}.before"
 }
 
 # replace SOURCE LOGICAL MODE — written beside the file, then moved over it.
@@ -460,38 +510,56 @@ replace() {
     ! installed_as "$1" "$2" "$3" || return 0
 
     action "writing $2"
+    begin
     install -m "$3" "$1" "${path}.new"
     mv -f -- "${path}.new" "${path}"
     CHANGED=true
 }
 
-# put_back — what was there before this run, started again if it was running.
+# put_back — what was there before this run, and whether it answers again. A
+# service this run has not restarted has been running on all along.
 put_back() {
-    local logical path
+    local logical path sites whole=true
 
-    printf 'The service does not answer (%s): what was here before goes back.\n' "${NO_ANSWER:-not running}" >&2
-    "${JOURNALCTL_BIN}" --unit "${UNIT_NAME}" --no-pager --lines=25 --output=cat 2>/dev/null | cut -c1-400 >&2 || true
+    printf 'What was here before goes back.\n' >&2
+    sites="$(physical "${SITES_FILE}")"
 
     # Whatever became of the new one, it does not go on running.
-    "${SYSTEMCTL_BIN}" stop "${UNIT_NAME}" >/dev/null 2>&1 || true
+    [[ "${RESTARTED}" != true ]] || "${SYSTEMCTL_BIN}" stop "${UNIT_NAME}" >/dev/null 2>&1
 
     if [[ -n "${INSTALLED_BUILD}" ]]; then
-        use_build "${INSTALLED_BUILD}"
+        use_build "${INSTALLED_BUILD}" || whole=false
     else
-        rm -f -- "$(physical "${CURRENT_LINK}")"
+        rm -f -- "$(physical "${CURRENT_LINK}")" || whole=false
     fi
 
     for logical in "${SITES_FILE}" "${UNIT_FILE}"; do
         path="$(physical "${logical}")"
-        if [[ -e "${WORK_DIR}/before-${logical##*/}" ]]; then
-            cp -p -- "${WORK_DIR}/before-${logical##*/}" "${path}"
+        rm -f -- "${path}.new"
+        if [[ -e "${path}.before" ]]; then
+            mv -f -- "${path}.before" "${path}" || whole=false
         else
-            rm -f -- "${path}"
+            rm -f -- "${path}" || whole=false
         fi
     done
 
-    "${SYSTEMCTL_BIN}" daemon-reload || true
-    [[ "${WAS_ACTIVE}" != true ]] || "${SYSTEMCTL_BIN}" restart "${UNIT_NAME}" || true
+    "${SYSTEMCTL_BIN}" daemon-reload || whole=false
+
+    if [[ "${WAS_ACTIVE}" == true ]]; then
+        [[ "${RESTARTED}" != true ]] || "${SYSTEMCTL_BIN}" restart "${UNIT_NAME}"
+        if wait_for_answer "${sites}"; then
+            printf 'The earlier service answers its sites again.\n' >&2
+        else
+            printf 'The earlier service does not answer either (%s): the pages ask their sites until it does.\n' "${NO_ANSWER:-not running}" >&2
+            whole=false
+        fi
+    fi
+
+    if [[ "${whole}" == true ]] && [[ "${RESTART_OWED}" != true || "${RESTARTED}" == true ]]; then
+        finish
+    else
+        printf 'The live-updates service needs another --apply: %s stays until one succeeds.\n' "${UNFINISHED_MARK}" >&2
+    fi
 }
 
 # take_out — the service off, with the secrets of the sites it answered. The
@@ -500,13 +568,17 @@ take_out() {
     action "no site to answer any more: taking ${UNIT_NAME} out"
     "${SYSTEMCTL_BIN}" disable --now "${UNIT_NAME}" \
         || fail "${UNIT_NAME} could not be stopped — it still answers the sites it had"
-    rm -f -- "$(physical "${UNIT_FILE}")" "$(physical "${SITES_FILE}")"
+    rm -f -- "$(physical "${UNIT_FILE}")" "$(physical "${SITES_FILE}")" "$(physical "${UNFINISHED_MARK}")"
     "${SYSTEMCTL_BIN}" daemon-reload
 }
 
-# prune_builds — this build and the one it replaced stay.
+# prune_builds — after a replacement, this build and the one it replaced stay.
+# A run that replaced none cannot tell which one that was, and leaves them.
 prune_builds() {
     local path name
+
+    [[ "${BUNDLED}" == true && "${INSTALLED_BUILD}" != "${SOURCE_BUILD}" ]] || return 0
+
     for path in "$(physical "${BUILDS_DIR}")"/* "$(physical "${BUILDS_DIR}")"/.new-*; do
         name="${path##*/}"
         [[ -d "${path}" && "${name}" != "${SOURCE_BUILD}" && "${name}" != "${INSTALLED_BUILD}" ]] || continue
@@ -530,9 +602,16 @@ run_apply() {
 
     ! service_is_active || WAS_ACTIVE=true
 
+    install -d -m 0755 "$(physical "${CODE_ROOT}")"
     install -d -m 0700 "$(physical "${SITES_DIR}")"
     keep "${SITES_FILE}"
     keep "${UNIT_FILE}"
+
+    # The process may have been started before what is here now was put here.
+    if [[ -e "$(physical "${UNFINISHED_MARK}")" ]]; then
+        CHANGED=true
+        RESTART_OWED=true
+    fi
 
     install_build
     replace "${WORK_DIR}/sites.json" "${SITES_FILE}" 600
@@ -540,12 +619,16 @@ run_apply() {
 
     if [[ "${CHANGED}" == true ]] || ! service_is_active || ! service_answers; then
         action "restarting ${UNIT_NAME}"
+        begin
+        RESTARTED=true
         if ! "${SYSTEMCTL_BIN}" daemon-reload \
             || ! "${SYSTEMCTL_BIN}" restart "${UNIT_NAME}" \
             || ! wait_for_answer; then
-            put_back
+            printf 'The service does not answer (%s). Its last words:\n' "${NO_ANSWER:-not running}" >&2
+            "${JOURNALCTL_BIN}" --unit "${UNIT_NAME}" --no-pager --lines=25 --output=cat 2>/dev/null | cut -c1-400 >&2 || true
             fail "${UNIT_NAME} did not come up as this checkout makes it — its last words are above"
         fi
+        finish
     fi
 
     service_is_enabled || { action "enabling ${UNIT_NAME}"; "${SYSTEMCTL_BIN}" enable --quiet "${UNIT_NAME}"; }
@@ -568,6 +651,8 @@ main() {
 
     require_root
     require_tools
+
+    [[ "${MODE}" != apply ]] || claim
 
     WORK_DIR="$(mktemp -d)"
     trap cleanup EXIT
