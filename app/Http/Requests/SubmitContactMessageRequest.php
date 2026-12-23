@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Actions\Auth\ScreenRegistrationAction;
+use App\Support\Auth\RegistrationFormStamp;
+use App\Support\Auth\TurnstileVerifier;
 use Closure;
 use Illuminate\Foundation\Http\FormRequest;
 use Symfony\Component\Mime\Address;
@@ -29,6 +32,10 @@ final class SubmitContactMessageRequest extends FormRequest
             }],
             'subject' => ['required', 'string', 'max:160', 'not_regex:/[\r\n]/'],
             'message' => ['required', 'string', 'max:5000'],
+            // Carried for ScreenContactMessageAction, which decides what they mean.
+            ScreenRegistrationAction::HONEYPOT_FIELD => ['sometimes', 'nullable'],
+            RegistrationFormStamp::FIELD => ['sometimes', 'nullable'],
+            TurnstileVerifier::FIELD => ['sometimes', 'nullable'],
         ];
     }
 }

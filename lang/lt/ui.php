@@ -66,6 +66,8 @@ return [
         'submit' => 'Siųsti žinutę',
         'sent' => 'Jūsų žinutė išsiųsta administracijai.',
         'undeliverable' => 'Šiuo metu jūsų žinutės pristatyti nepavyko, nes šioje svetainėje nenustatytas kontaktinis adresas. Bandykite dar kartą vėliau.',
+        'refused' => 'Nepavyko patvirtinti, kad žinutę išsiuntė žmogus. Bandykite dar kartą.',
+        'check_not_loaded' => 'Saugumo patikra neįsikėlė. Įjunkite „JavaScript“ arba iš naujo įkelkite puslapį, kad išsiųstumėte žinutę.',
     ],
     'post' => [
         'upload' => 'Įkelti įrašą',

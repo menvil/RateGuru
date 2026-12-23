@@ -17,7 +17,7 @@ function googleSignInPagesMigration(): object
 /** A page as the repository ships it now, with its Google line as it was shipped before. */
 function pageBeforeGoogleSignIn(string $page): string
 {
-    $content = (string) config("static-pages.defaults.{$page}.en.content");
+    $content = (string) pageBeforeContactFormBotCheck($page);
 
     return match ($page) {
         'privacy' => (string) preg_replace('/(- \*\*Sign-in providers\.\*\* Google and Facebook, when you choose to sign in with them\.).*/', '$1', $content),
@@ -37,15 +37,15 @@ it('names Google’s own sign-in on both pages, dropping their content’s trans
     googleSignInPagesMigration()->up();
 
     expect(ProjectSettings::query()->sole()->static_pages)->toBe([
-        'privacy' => ['en' => ['title' => 'Privacy', 'content' => config('static-pages.defaults.privacy.en.content')], 'de' => ['title' => 'Datenschutz']],
-        'cookies' => ['en' => ['title' => 'Cookies', 'content' => config('static-pages.defaults.cookies.en.content')], 'de' => ['title' => 'Cookies']],
+        'privacy' => ['en' => ['title' => 'Privacy', 'content' => pageBeforeContactFormBotCheck('privacy')], 'de' => ['title' => 'Datenschutz']],
+        'cookies' => ['en' => ['title' => 'Cookies', 'content' => pageBeforeContactFormBotCheck('cookies')], 'de' => ['title' => 'Cookies']],
     ]);
 });
 
 it('leaves a page that says it already, or that the project rewrote without the line, and changes only the other', function () {
     ProjectSettings::factory()->create(['static_pages' => [
         'privacy' => ['en' => ['title' => 'Privacy', 'content' => 'Our own policy.'], 'de' => ['title' => 'Datenschutz', 'content' => 'Übersetzt.']],
-        'cookies' => ['en' => ['title' => 'Cookies', 'content' => config('static-pages.defaults.cookies.en.content')], 'de' => ['title' => 'Cookies', 'content' => 'Übersetzt.']],
+        'cookies' => ['en' => ['title' => 'Cookies', 'content' => pageBeforeContactFormBotCheck('cookies')], 'de' => ['title' => 'Cookies', 'content' => 'Übersetzt.']],
     ]]);
 
     googleSignInPagesMigration()->up();

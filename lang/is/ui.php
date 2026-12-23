@@ -66,6 +66,8 @@ return [
         'submit' => 'Senda skilaboð',
         'sent' => 'Skilaboðin þín hafa verið send til umsjónaraðila.',
         'undeliverable' => 'Ekki tókst að koma skilaboðunum þínum til skila núna, því ekkert netfang fyrir fyrirspurnir hefur verið stillt fyrir þennan vef. Reyndu aftur síðar.',
+        'refused' => 'Við gátum ekki staðfest að manneskja hefði sent skilaboðin. Reyndu aftur.',
+        'check_not_loaded' => 'Öryggisathugunin hlóðst ekki. Kveiktu á JavaScript eða endurhlaðaðu síðuna til að senda skilaboðin.',
     ],
     'post' => [
         'upload' => 'Hlaða upp færslu',

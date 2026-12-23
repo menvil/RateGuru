@@ -66,6 +66,8 @@ return [
         'submit' => 'Lähetä viesti',
         'sent' => 'Viestisi on lähetetty ylläpidolle.',
         'undeliverable' => 'Viestiäsi ei voitu toimittaa juuri nyt, koska sivustolle ei ole määritetty yhteysosoitetta. Yritä myöhemmin uudelleen.',
+        'refused' => 'Emme voineet varmistaa, että viestin lähetti ihminen. Yritä uudelleen.',
+        'check_not_loaded' => 'Turvatarkistus ei latautunut. Ota JavaScript käyttöön tai lataa sivu uudelleen, niin voit lähettää viestin.',
     ],
     'post' => [
         'upload' => 'Lisää julkaisu',

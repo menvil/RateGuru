@@ -66,6 +66,8 @@ return [
         'submit' => 'Nachricht senden',
         'sent' => 'Deine Nachricht wurde an die Administration gesendet.',
         'undeliverable' => 'Deine Nachricht konnte nicht zugestellt werden, weil für diese Seite keine Kontaktadresse konfiguriert ist. Bitte versuche es später erneut.',
+        'refused' => 'Wir konnten nicht bestätigen, dass die Nachricht von einem Menschen kommt. Versuche es noch einmal.',
+        'check_not_loaded' => 'Die Sicherheitsprüfung wurde nicht geladen. Aktiviere JavaScript oder lade die Seite neu, um die Nachricht zu senden.',
     ],
     'post' => [
         'upload' => 'Beitrag hochladen',

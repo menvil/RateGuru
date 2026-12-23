@@ -66,6 +66,8 @@ return [
         'submit' => 'Nosūtīt ziņu',
         'sent' => 'Jūsu ziņa ir nosūtīta administrācijai.',
         'undeliverable' => 'Jūsu ziņu pašlaik nevar nogādāt, jo šai vietnei nav iestatīta saziņas adrese. Lūdzu, mēģiniet vēlreiz vēlāk.',
+        'refused' => 'Neizdevās pārliecināties, ka ziņu nosūtīja cilvēks. Mēģiniet vēlreiz.',
+        'check_not_loaded' => 'Drošības pārbaude netika ielādēta. Ieslēdziet JavaScript vai pārlādējiet lapu, lai nosūtītu ziņu.',
     ],
     'post' => [
         'upload' => 'Augšupielādēt ierakstu',
