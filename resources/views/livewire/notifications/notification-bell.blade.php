@@ -3,7 +3,7 @@
         <div
             {{-- A live update turns the badge (resources/js/live-updates.js); the list follows at once while it is read, and else when it is next opened. After the page made sure by itself, the same number may stand for other notices. --}}
             x-data="{ open: false, stale: false }"
-            @rg-unread-notices.window="const turned = $event.detail.unread !== $wire.unread; $wire.unread = $event.detail.unread; stale = ! open && (stale || turned || $event.detail.checked); if (open && turned) $wire.$refresh()"
+            @rg-unread-notices.window="const news = $event.detail.checked || $event.detail.unread !== $wire.unread; $wire.unread = $event.detail.unread; stale = ! open && (stale || news); if (open && news) $wire.$refresh()"
             data-testid="notification-bell"
             class="relative inline-flex items-center"
             @keydown.escape.window="open = false"

@@ -206,6 +206,12 @@ it('makes sure now and then of what it was not told, though it is connected', fu
     waitForScript($page, "{$asked} > {$before} + 1");
     $page->click('[data-testid="notification-bell"] > button');
     waitForScript($page, "document.querySelector('[data-testid=\"notifications-dropdown\"]').innerText.includes('The other one')");
+
+    // The same while the list is being read.
+    $this->member->unreadNotifications()->update(['read_at' => now()]);
+    $this->member->notify(new NoticeWhileThePageIsOpen('And one more'));
+    waitForScript($page, "document.querySelector('[data-testid=\"notifications-dropdown\"]').innerText.includes('And one more')");
+    $page->assertScript("document.querySelector('".LIVE_BADGE."').textContent", '1');
     expect(app(LiveUpdatesProbe::class)->read()->connections)->toBe(1);
 });
 
