@@ -7,7 +7,7 @@ use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaUrlResolver;
-use App\Support\Media\MediaAddress;
+use App\Support\Settings\HostAddress;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Request;
@@ -148,7 +148,7 @@ it('saves the other settings, and an emptied address, without asking the saved o
 });
 
 it('takes https and a host, and nothing more', function (string $typed, ?string $kept) {
-    expect(MediaAddress::normalise($typed))->toBe($kept);
+    expect(HostAddress::normalise($typed))->toBe($kept);
 })->with([
     ['https://media.example.com', 'https://media.example.com'],
     ['https://media.rateguru.staging.example.co/', 'https://media.rateguru.staging.example.co'],

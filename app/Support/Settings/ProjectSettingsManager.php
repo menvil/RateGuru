@@ -97,6 +97,8 @@ class ProjectSettingsManager
         // address until an administrator names another.
         'media_url' => null,
         'media_store' => null,
+        // Where the pages' scripts, styles and fonts are served from (docs/architecture/static-files.md).
+        'static_url' => null,
     ];
 
     private ?ResolvedProjectSettings $resolved = null;

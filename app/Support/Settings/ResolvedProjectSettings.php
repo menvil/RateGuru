@@ -195,7 +195,18 @@ class ResolvedProjectSettings
      */
     public function mediaUrl(): ?string
     {
-        $url = $this->data['media_url'] ?? null;
+        return $this->address('media_url');
+    }
+
+    /** The address the pages' scripts, styles and fonts are served from, as `https://static.example.com`; null for the site's own. */
+    public function staticUrl(): ?string
+    {
+        return $this->address('static_url');
+    }
+
+    private function address(string $setting): ?string
+    {
+        $url = $this->data[$setting] ?? null;
 
         return is_string($url) && $url !== '' ? $url : null;
     }

@@ -184,6 +184,8 @@ it('refuses what a script sends, keeping what was typed, and writes down why wit
     'the field people never see' => [fn (): array => contactMessage([ScreenRegistrationAction::HONEYPOT_FIELD => 'https://example.test']), 'honeypot'],
     'without opening the page' => [fn (): array => [...contactMessage(), RegistrationFormStamp::FIELD => null], 'no_form_stamp'],
     'sooner than anybody types' => [function (): array {
+        // A second that passes while the page is drawn would make the form old enough.
+        test()->freezeSecond();
         $form = contactMessage();
         test()->travel(-9)->seconds();
 

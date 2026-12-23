@@ -25,7 +25,7 @@ at the store that failed and nowhere else. The site can go on without it (step
 2. **The certificate**, when this host takes over: run Prepare Host for the
    target. While the address led elsewhere the host could not renew its own, and
    it asks for one as soon as the name leads here
-   ([`media-host.md`](media-host.md)).
+   ([`file-hosts.md`](file-hosts.md)).
 3. **Settings → Media → Keep media there**, at the next place. It is refused
    until the address leads there and gives the site's files, so after the first
    two. If the last uploads are not at the next place and the one that failed no
