@@ -15,6 +15,9 @@ use Illuminate\Support\Str;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
+/**
+ * @property-read Collection<int, DatabaseNotification> $notifications
+ */
 final class NotificationBell extends Component
 {
     private const SHOWN = 10;
@@ -101,11 +104,11 @@ final class NotificationBell extends Component
         $this->unread = $counted['unread'];
 
         // The unread ones come first, the newest of them before the others.
-        $newest = $this->getNotificationsProperty()->first();
+        $newest = $this->notifications->first();
 
         return view('livewire.notifications.notification-bell', [
-            'countedAt' => $counted['at'],
             'newest' => $newest?->read_at === null ? $newest?->id : null,
+            'countedAt' => $counted['at'],
         ]);
     }
 }

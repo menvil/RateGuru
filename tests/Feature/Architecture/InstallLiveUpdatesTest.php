@@ -478,7 +478,7 @@ it('reads an APP_KEY as the site does, and leaves out a site whose key it cannot
 
     [$exit, $output] = liveUpdatesRun($this->host, 'apply');
     expect($exit)->toBe(0, $output)->and(file_get_contents($file) === $sites)->toBe($read)
-        ->and(str_contains($output, 'left out — staging-main: the APP_KEY in /home/www/rateguru/staging/shared/.env is not one as'))->toBe(! $read)
+        ->and(str_contains($output, 'left out — staging-main: the APP_KEY in /home/www/rateguru/staging/shared/.env is not written out plainly'))->toBe(! $read)
         ->and($output)->not->toContain('c3RhZ2luZw');
 
     // The site's own reader makes the same of the line.
@@ -488,7 +488,7 @@ it('reads an APP_KEY as the site does, and leaves out a site whose key it cannot
     'a comment after it' => ['APP_KEY=base64:c3RhZ2luZw== # of staging', true],
     'quotes, and a comment after them' => ['APP_KEY="base64:c3RhZ2luZw==" # of staging', true],
     'single quotes' => ["APP_KEY='base64:c3RhZ2luZw=='", true],
-    'no key at all' => ['APP_KEY=base64:', false],
+    'a reference to another' => ['APP_KEY="base64:${SECRET}"', false],
 ]);
 
 it('changes nothing while another --apply is running, and can still be asked', function () {

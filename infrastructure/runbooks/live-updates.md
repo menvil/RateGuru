@@ -106,11 +106,10 @@ after another nearly all of them land on the same worker. Ubuntu gives a worker
 visitor of every site. So the installer raises `worker_connections` to 4096 and
 `worker_rlimit_nofile` to 8192 in `/etc/nginx/nginx.conf`, where they are lower,
 reloads Nginx, and waits until it has started workers on them. With them one
-worker carried 900 pages and the visitors as
-well. It changes nothing else in that file. One that is not laid out as Ubuntu
-lays it out is left alone, and the run fails until it is: a file and not a
-link, with one `events` block, and both numbers on lines of their own in the
-file itself rather than in one it includes.
+worker carried 900 pages and the visitors as well. It changes nothing else in
+that file. One that is not laid out as Ubuntu lays it out is left alone, and the
+run fails until it is: a file and not a link, with one `events` block, and both
+numbers on lines of their own in the file itself rather than in one it includes.
 
 ## By hand, on the host
 

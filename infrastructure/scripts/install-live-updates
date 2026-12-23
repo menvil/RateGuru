@@ -325,9 +325,10 @@ load_sites() {
             continue
         fi
 
-        # Read otherwise than the site reads it, a key would open nothing, and the service would still answer here.
-        if [[ ! "${app_key}" =~ ^base64:[A-Za-z0-9+/]+=*$ ]]; then
-            SITES_LEFT_OUT+=("${target_id}: the APP_KEY in ${root}/shared/.env is not one as php artisan key:generate writes it")
+        # A reference or an escape is for the site to work out. Taken as it stands here, the key would open nothing
+        # for the site, and the service would still answer this run.
+        if [[ ! "${app_key}" =~ ^[A-Za-z0-9+/=:._-]+$ ]]; then
+            SITES_LEFT_OUT+=("${target_id}: the APP_KEY in ${root}/shared/.env is not written out plainly, as php artisan key:generate does it")
             continue
         fi
 
