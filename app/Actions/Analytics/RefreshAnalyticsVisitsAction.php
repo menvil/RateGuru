@@ -34,7 +34,10 @@ use Carbon\CarbonImmutable;
  *     the registration steps a funnel reads (analytics_funnel_cells); once
  *     the cells are filled, until every day has the steps — the days written
  *     before them have none — every day's cells are written again, the
- *     earliest first, and then the registration funnel reads them;
+ *     earliest first, and then the registration funnel reads them; and so
+ *     again from the first day whenever a run of a release that writes no
+ *     steps (a code-only rollback) brought the rows up to date since the
+ *     last run here;
  *  5. likewise the sums of each day's games' visits (analytics_game_days),
  *     on every engine, until every day has them — then they count as filled,
  *     and a game's figures read them;
@@ -76,7 +79,16 @@ final class RefreshAnalyticsVisitsAction
         }
 
         $state = AnalyticsRollupState::current();
-        $state->forceFill(['refreshed_at' => $now])->save();
+        // A run of a release that writes no registration steps — a code-only rollback — brought the rows up to date
+        // after the last run that does, and may have written days' cells without them: every day is written again
+        // before the funnel reads them. Each run here stamps both moments as one, so the next run finds them equal.
+        $stepsLeftBehind = $state->funnel_refreshed_at === null
+            || ($state->refreshed_at !== null && $state->funnel_refreshed_at->lessThan($state->refreshed_at));
+        $state->forceFill([
+            'refreshed_at' => $now,
+            'funnel_refreshed_at' => $now,
+            ...($stepsLeftBehind ? ['funnel_cells_through' => null, 'funnel_cells_filled_at' => null] : []),
+        ])->save();
 
         foreach ($this->rollup->dirtyDays(self::DIRTY_DAYS) as $day => $token) {
             if (microtime(true) >= $deadline) {

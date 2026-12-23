@@ -7,6 +7,8 @@ use App\Models\AnalyticsFunnelCell;
 use App\Models\AnalyticsLandingPostCell;
 use App\Models\AnalyticsPid;
 use App\Models\AnalyticsRollupState;
+use App\Models\AnalyticsVisit;
+use App\Models\TrafficVisit;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Queries\Analytics\RegistrationFunnelQuery;
 use App\Support\Analytics\AnalyticsCellLevel;
@@ -26,7 +28,9 @@ use Illuminate\Support\Facades\DB;
  * posts landed on that fits them reads them and no row; one that doesn't, a
  * period cut short and the cells not read for the funnel read the rows. The
  * days written before the steps were kept get them on the refresh, the
- * funnel reading the rows meanwhile. The figures themselves are compared
+ * funnel reading the rows meanwhile — and so do every day's once a release
+ * that writes no steps has brought the rows up to date, after a code-only
+ * rollback. The figures themselves are compared
  * with the rows' in tests/Feature/Queries/RegistrationFunnelQueryTest.php.
  */
 
@@ -202,4 +206,77 @@ it('counts the registration steps filled with the cells while they were as far a
 
     expect(AnalyticsRollupState::current())->cells_filled_at->not->toBeNull()->funnel_cells_filled_at->not->toBeNull()->funnel_cells_through->toBe('2026-11-19')
         ->and(AnalyticsFunnelCell::query()->where('network_day', '2026-11-14')->exists())->toBeTrue();
+});
+
+it('reads the rows the moment a release that writes no registration steps brings the rows up to date, and the cells again once the next run here has written every day again', function () {
+    registrationFunnelFixture();
+    fillAnalyticsRollup();
+    $week = analyticsFilter('7d');
+
+    expect(app(AnalyticsRollupGate::class)->readsFunnelCells())->toBeTrue()
+        ->and(app(RegistrationFunnelQuery::class)->landingPosts($week, 12))->toBe([42 => 1]);
+
+    // A minute on, the release before runs, as after a code-only rollback. Its purge lets go of the post bob's session landed on
+    // and its refresh writes his row and his day's cells again — those without the people the funnel counts — and takes back
+    // ann's sign-up of the 14th on her row; the funnel's own cells it leaves as they were. It stamps only its own moment.
+    $this->travel(1)->minutes();
+    $bob = TrafficVisit::query()->where('visitor_hash', hash('sha256', 'bob'))->sole();
+    $bob->forceFill(['landing_post_id' => null])->save();
+    AnalyticsVisit::query()->whereKey($bob->id)->update(['landing_post_id' => null]);
+    $ann = TrafficVisit::query()->where('visitor_hash', hash('sha256', 'ann'))->where('network_day', '2026-11-14')->sole();
+    $ann->forceFill(['signup_at' => null, 'signup_submitted_at' => null])->save();
+    AnalyticsVisit::query()->whereKey($ann->id)->update(['signed_up' => false, 'signup_at' => null, 'signup_submitted' => false]);
+    AnalyticsCell::query()->where('network_day', '2026-11-15')->update(['landed' => null]);
+    AnalyticsRollupState::query()->whereKey(AnalyticsRollupState::ID)->update(['refreshed_at' => now()]);
+
+    $readsRows = fn (Closure $call): bool => in_array('analytics_visits', analyticsTablesRead($call), true);
+    $funnel = fn (): string => serialize(app(RegistrationFunnelQuery::class)->read($week, FunnelLanding::any()));
+
+    app()->forgetScopedInstances();
+    expect(app(AnalyticsRollupGate::class)->readsFunnelCells())->toBeFalse()
+        ->and($readsRows(fn () => app(RegistrationFunnelQuery::class)->read($week, FunnelLanding::any())))->toBeTrue()
+        ->and($readsRows(fn () => app(RegistrationFunnelQuery::class)->landingPosts($week, 12)))->toBeTrue()
+        ->and(app(RegistrationFunnelQuery::class)->landingPosts($week, 12))->toBe([]);
+
+    $fromRows = $funnel();
+
+    // The next run here finds the moments apart: it writes every day again, the funnel cells and the posts landed on with them.
+    app(RefreshAnalyticsVisitsAction::class)->handle(microtime(true) + 30);
+    app()->forgetScopedInstances();
+    $state = AnalyticsRollupState::current();
+
+    expect($state->funnel_refreshed_at?->toDateTimeString())->toBe($state->refreshed_at?->toDateTimeString())
+        ->and($state->funnel_cells_filled_at?->toDateTimeString())->toBe('2026-11-18 12:01:00')
+        ->and(app(AnalyticsRollupGate::class)->readsFunnelCells())->toBeTrue()
+        ->and($readsRows(fn () => app(RegistrationFunnelQuery::class)->read($week, FunnelLanding::any())))->toBeFalse()
+        ->and($funnel())->toBe($fromRows)
+        ->and(app(RegistrationFunnelQuery::class)->landingPosts($week, 12))->toBe([])
+        ->and(AnalyticsLandingPostCell::query()->where('landing_post_id', 42)->exists())->toBeFalse();
+});
+
+it('writes the registration steps of every day once on the first deploy, and never again while the runs are its own', function () {
+    registrationFunnelFixture();
+    fillAnalyticsRollup();
+    $refresh = app(RefreshAnalyticsVisitsAction::class);
+
+    // As the first deploy finds them: the cells filled, the steps neither written nor stamped.
+    AnalyticsRollupState::query()->whereKey(AnalyticsRollupState::ID)->update(['funnel_cells_through' => null, 'funnel_cells_filled_at' => null, 'funnel_refreshed_at' => null]);
+    $refresh->handle(microtime(true) + 30);
+    $filled = AnalyticsRollupState::current()->funnel_cells_filled_at?->toDateTimeString();
+
+    expect($filled)->toBe('2026-11-18 12:00:00');
+
+    // Two more runs, a minute apart: the moments agree, so no day is written again for the steps.
+    foreach ([1, 2] as $minute) {
+        $this->travel(1)->minutes();
+        $refresh->handle(microtime(true) + 30);
+        $state = AnalyticsRollupState::current();
+
+        expect($state->funnel_cells_filled_at?->toDateTimeString())->toBe($filled, "run {$minute} wrote every day again")
+            ->and($state->funnel_refreshed_at?->toDateTimeString())->toBe(now()->toDateTimeString())
+            ->and($state->refreshed_at?->toDateTimeString())->toBe(now()->toDateTimeString());
+    }
+
+    app()->forgetScopedInstances();
+    expect(app(AnalyticsRollupGate::class)->readsFunnelCells())->toBeTrue();
 });

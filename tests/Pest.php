@@ -17653,9 +17653,10 @@ function fillAnalyticsRollup(): void
         'cells_filled_at' => $cells ? now() : null,
         'funnel_cells_through' => $cells && $days !== [] ? end($days) : null,
         'funnel_cells_filled_at' => $cells ? now() : null,
+        'funnel_refreshed_at' => now(),
         'game_days_through' => $days === [] ? null : end($days),
         'game_days_filled_at' => now(),
-    ]], ['id'], ['filled_through', 'filled_at', 'refreshed_at', 'cells_through', 'cells_filled_at', 'funnel_cells_through', 'funnel_cells_filled_at', 'game_days_through', 'game_days_filled_at']);
+    ]], ['id'], ['filled_through', 'filled_at', 'refreshed_at', 'cells_through', 'cells_filled_at', 'funnel_cells_through', 'funnel_cells_filled_at', 'funnel_refreshed_at', 'game_days_through', 'game_days_filled_at']);
     fillGameCells();
     app()->forgetScopedInstances();
 }

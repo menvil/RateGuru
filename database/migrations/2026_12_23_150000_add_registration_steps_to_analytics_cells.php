@@ -61,17 +61,21 @@ return new class extends Migration
         // How far the registration steps are in the cells: the days written
         // before them have none, so the refresh writes every day's cells
         // again, the earliest first, and the funnel reads the rows until it
-        // has (RefreshAnalyticsVisitsAction).
+        // has (RefreshAnalyticsVisitsAction). And the last run of a refresh
+        // that writes them — the moment it brought the rows up to date
+        // (refreshed_at) — so a run of a release that doesn't, left behind
+        // by refreshed_at, is told apart.
         Schema::table('analytics_rollup_states', function (Blueprint $table) {
             $table->char('funnel_cells_through', 10)->nullable();
             $table->dateTime('funnel_cells_filled_at')->nullable();
+            $table->dateTime('funnel_refreshed_at')->nullable();
         });
     }
 
     public function down(): void
     {
         Schema::table('analytics_rollup_states', function (Blueprint $table) {
-            $table->dropColumn(['funnel_cells_through', 'funnel_cells_filled_at']);
+            $table->dropColumn(['funnel_cells_through', 'funnel_cells_filled_at', 'funnel_refreshed_at']);
         });
 
         Schema::dropIfExists('analytics_landing_post_cells');

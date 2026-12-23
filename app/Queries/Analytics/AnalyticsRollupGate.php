@@ -23,8 +23,10 @@ use Illuminate\Database\Query\JoinClause;
  * while the rows are read, and while the setting allows it
  * (analytics.rollup.cells). Without them every figure is the same, read from
  * the rows. A registration funnel reads them only once every day's cells
- * were written with its steps too (funnel_cells_filled_at), and while the
- * setting allows it (analytics.rollup.funnel_cells).
+ * were written with its steps too (funnel_cells_filled_at), while the last
+ * run to bring the rows up to date was one that writes the steps
+ * (funnel_refreshed_at, no older than refreshed_at), and while the setting
+ * allows it (analytics.rollup.funnel_cells).
  *
  * And whether a game's figures read the sums of its days
  * (analytics_game_days): every engine, once they were filled as far back as
@@ -105,9 +107,14 @@ final class AnalyticsRollupGate
             return $this->readsFunnelCells;
         }
 
+        // Only while the last run to bring the rows up to date wrote the steps too: one of a release that doesn't may have written days without them.
         return $this->readsFunnelCells = (bool) config('analytics.rollup.funnel_cells')
             && $this->readsCells()
-            && AnalyticsRollupState::query()->whereKey(AnalyticsRollupState::ID)->whereNotNull('funnel_cells_filled_at')->exists();
+            && AnalyticsRollupState::query()
+                ->whereKey(AnalyticsRollupState::ID)
+                ->whereNotNull('funnel_cells_filled_at')
+                ->whereColumn('funnel_refreshed_at', '>=', 'refreshed_at')
+                ->exists();
     }
 
     public function readsGameDays(): bool
