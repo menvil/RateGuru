@@ -17,8 +17,10 @@ use App\Services\Notifications\LifecycleSafeDatabaseNotifier;
 use App\Support\Notifications\NotificationMessage;
 use Illuminate\Contracts\Notifications\Dispatcher;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\Events\TransactionCommitted;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -115,17 +117,26 @@ it('finds the notice not read yet among many read ones of the same second', func
 it('reads a notice under the lock it is replaced under', function () {
     says($this->ann, $this->post);
     $asked = [];
-    DB::listen(function (QueryExecuted $query) use (&$asked): void {
-        $asked[] = $query->sql;
+    $around = DB::transactionLevel();
+    // Each query, and how deep in transactions of the action's own it was asked: a commit in between lets the lock go.
+    DB::listen(function (QueryExecuted $query) use (&$asked, $around): void {
+        $asked[] = $query->sql.' #'.(DB::transactionLevel() - $around);
+    });
+    $commits = 0;
+    Event::listen(TransactionCommitted::class, function () use (&$commits, &$asked): void {
+        $asked[] = 'commit';
+        $commits++;
     });
 
     app(ReadNoticesAction::class)->one($this->author, $this->author->notifications()->sole()->id);
 
-    $locked = array_find_key($asked, fn (string $sql): bool => str_contains($sql, 'for update') && str_contains($sql, 'users'));
-    $updated = array_find_key($asked, fn (string $sql): bool => str_starts_with($sql, 'update') && str_contains($sql, 'notifications'));
+    $locked = array_find_key($asked, fn (string $sql): bool => str_contains($sql, 'users') && str_ends_with($sql, 'for update #1'));
+    $updated = array_find_key($asked, fn (string $sql): bool => str_starts_with($sql, 'update') && str_contains($sql, 'notifications') && str_ends_with($sql, '#1'));
 
     expect($locked)->not->toBeNull()
         ->and($updated)->toBeGreaterThan($locked)
+        ->and(array_slice($asked, $locked, $updated - $locked))->not->toContain('commit')
+        ->and($commits)->toBe(1)
         ->and($this->author->unreadNotifications()->count())->toBe(0);
 })->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite locks no rows.');
 
