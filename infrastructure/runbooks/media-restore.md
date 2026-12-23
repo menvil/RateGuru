@@ -56,7 +56,8 @@ looks as far as thirty (`--hours 720`).
    ([`recover-host.md`](recover-host.md)), and go on there.
 4. **The database**, when they changed it as well: the **Restore** workflow of
    the target ([`github-restore.md`](github-restore.md)), from the last backup
-   before the moment. Whatever media it brings, the files of step 6 go over it.
+   before the moment. If they hid the backups too, bring that one back first
+   ([`backups.md`](backups.md), "What the server cannot destroy"). Whatever media it brings, the files of step 6 go over it.
    Its own time is then the moment for the files too: what was hidden between
    the two would be missing from what the older database names. When the
    database is as it was, leave it: it knows of everything since.
@@ -212,7 +213,7 @@ Once the copy at Backblaze has every file: an empty bucket is an alarm.
    ```bash
    b2 account authorize
    b2 key create --bucket OPEN_BUCKET --bucket CLOSED_BUCKET \
-     media-watch listBuckets,listFiles
+     --bucket rateguru-database-backups media-watch listBuckets,listFiles
    b2 account clear
    ```
 
@@ -225,6 +226,9 @@ Once the copy at Backblaze has every file: an empty bucket is an alarm.
    - Secrets: `MEDIA_WATCH_KEY_ID`, `MEDIA_WATCH_KEY`, `MEDIA_WATCH_OPEN_BUCKET`
      and `MEDIA_WATCH_CLOSED_BUCKET`. The buckets' names as well: the repository
      is public, and a run's log prints what is a variable.
+   - One more secret, `MEDIA_WATCH_BACKUP_BUCKET`, for the bucket of the nightly
+     backups: it is looked over as well
+     ([`backups.md`](backups.md), "What the server cannot destroy").
    - Variables: none.
 3. **Run it once by hand**: Actions → **Watch the media copy** → Run workflow,
    from `develop`. It prints a line for each bucket.

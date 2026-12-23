@@ -17,7 +17,7 @@ use Symfony\Component\Yaml\Yaml;
 /**
  * @param  list<array{0: string, 1: string, 2: float, 3?: string}>  $open  name, upload or hide, hours ago, contents
  * @param  list<array{0: string, 1: string, 2: float, 3?: string}>  $closed
- * @param  array{key?: string, page?: int, rules?: list<array<string, mixed>>, capabilities?: list<string>, buckets?: list<string>, arguments?: list<string>, hashes?: bool}  $options
+ * @param  array{key?: string, page?: int, backups?: list<array{0: string, 1: string, 2: float, 3?: string}>, rules?: list<array<string, mixed>>, capabilities?: list<string>, buckets?: list<string>, arguments?: list<string>, hashes?: bool}  $options
  * @return array{exit: int, output: string, asked: string}
  */
 function watchMediaCopy(array $open, array $closed = [], array $options = []): array
@@ -30,8 +30,8 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
         'allowed' => ['capabilities' => $options['capabilities'] ?? ['listBuckets', 'listFiles']],
     ]]]);
 
-    foreach (['site-media' => $open, 'site-private' => $closed] as $bucket => $versions) {
-        $answer("bucket-{$bucket}", ['buckets' => in_array($bucket, $options['buckets'] ?? ['site-media', 'site-private'], true) ? [[
+    foreach (['site-media' => $open, 'site-private' => $closed, 'site-backups' => $options['backups'] ?? []] as $bucket => $versions) {
+        $answer("bucket-{$bucket}", ['buckets' => in_array($bucket, $options['buckets'] ?? ['site-media', 'site-private', 'site-backups'], true) ? [[
             'bucketId' => "id-{$bucket}",
             'bucketName' => $bucket,
             'lifecycleRules' => $options['rules'] ?? [['fileNamePrefix' => '', 'daysFromHidingToDeleting' => 7, 'daysFromUploadingToHiding' => null]],
@@ -81,7 +81,7 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
         SH);
     chmod($root.'/bin/curl', 0o755);
 
-    $process = new Process([base_path('infrastructure/scripts/watch-media-copy'), '--open', 'site-media', '--closed', 'site-private', ...$options['arguments'] ?? []], env: [
+    $process = new Process([base_path('infrastructure/scripts/watch-media-copy'), '--open', 'site-media', '--closed', 'site-private', ...isset($options['backups']) ? ['--backups', 'site-backups'] : [], ...$options['arguments'] ?? []], env: [
         'B2' => $root.'/b2',
         'MEDIA_WATCH_KEY_ID' => 'key-id',
         'MEDIA_WATCH_KEY' => $options['key'] ?? 'the\\se"cret',
@@ -204,6 +204,29 @@ it('says when it began, by the hour and as the moment to go back to', function (
         ->and($result['output'])->toMatch('/^  '.preg_quote(gmdate('Y-m-d H:00', copyWatchedAt() - 20 * 3600), '/').' +1 +0$/m');
 });
 
+it('looks over the nightly backups as well, whose clean-up hides a set for each site', function () {
+    $set = fn (int $day, string $action, float $hoursAgo): array => array_map(
+        fn (int $file): array => ["rateguru/staging/202611{$day}-023005/{$file}", $action, $hoursAgo],
+        range(1, 8),
+    );
+    $sets = array_merge(...array_map(fn (int $day): array => $set($day, 'upload', 720), range(10, 29)));
+    $hidden = fn (int $count): array => ['backups' => [...$sets, ...array_merge(...array_map(fn (int $day): array => $set($day, 'hide', 5), range(10, 9 + $count)))]];
+
+    $night = watchMediaCopy(copiedPictures(20), options: $hidden(5));
+    expect($night['exit'])->toBe(0, $night['output'])->and($night['output'])->toContain('backups: 160 files, 40 hidden');
+
+    $more = watchMediaCopy(copiedPictures(20), options: $hidden(6));
+    expect($more['exit'])->toBe(1)->and($more['output'])->toContain("ALARM: 48 of the 160 files of the backups bucket were hidden in 24 hours: more than a night's clean-up hides")
+        ->toContain('What the server cannot destroy')->toContain('Just before it began: ');
+
+    $none = watchMediaCopy(copiedPictures(20), options: ['backups' => []]);
+    expect($none['exit'])->toBe(1)->and($none['output'])->toContain('ALARM: the backups bucket has no files');
+
+    // Its files lie elsewhere than the pictures, so its rule is another's.
+    $rule = watchMediaCopy(copiedPictures(20), options: [...$hidden(0), 'rules' => [['fileNamePrefix' => 'media/', 'daysFromHidingToDeleting' => 7, 'daysFromUploadingToHiding' => null]]]);
+    expect($rule['exit'])->toBe(1)->and($rule['output'])->toContain('ALARM: the backups bucket keeps what is hidden for good')->not->toContain('the open bucket keeps');
+});
+
 it('takes a file hidden twice for gone since the first time', function () {
     $twice = fn (float $first): array => watchMediaCopy([...copiedPictures(20), ...hiddenPictures(20, $first), ...hiddenPictures(20, 2)]);
 
@@ -252,16 +275,16 @@ it('runs every three hours from develop, with a key that can only list and nothi
         ->and(array_map(fn (array $step): string => withoutPinnedSha($step['uses'] ?? 'run'), $job['steps']))->toBe(['actions/checkout@<sha>', 'run'])
         ->and($job['steps'][0]['with'])->toBe(['ref' => 'develop', 'fetch-depth' => 1, 'persist-credentials' => false]);
 
-    // Secrets all four: the log of a public repository prints a step's variables.
+    // Secrets all of them: the log of a public repository prints a step's variables.
     preg_match_all('/(?:secrets|vars)\.([A-Z_]+)/', $source, $values);
-    expect(array_values(array_unique($values[0])))->toBe(['secrets.MEDIA_WATCH_KEY_ID', 'secrets.MEDIA_WATCH_KEY', 'secrets.MEDIA_WATCH_OPEN_BUCKET', 'secrets.MEDIA_WATCH_CLOSED_BUCKET']);
+    expect(array_values(array_unique($values[0])))->toBe(['secrets.MEDIA_WATCH_KEY_ID', 'secrets.MEDIA_WATCH_KEY', 'secrets.MEDIA_WATCH_OPEN_BUCKET', 'secrets.MEDIA_WATCH_CLOSED_BUCKET', 'secrets.MEDIA_WATCH_BACKUP_BUCKET']);
 });
 
 it('says so where the watch is not set up, and fails where it is half set up', function (array $values, int $exit, string $said) {
     $step = Yaml::parseFile(base_path('.github/workflows/watch-media-copy.yml'))['jobs']['staging']['steps'][1];
     $summary = tempnam(sys_get_temp_dir(), 'watch-summary-');
     $process = new Process(['bash', '-c', $step['run']], base_path(), [
-        'MEDIA_WATCH_KEY_ID' => '', 'MEDIA_WATCH_KEY' => '', 'OPEN_BUCKET' => '', 'CLOSED_BUCKET' => '', ...$values, 'GITHUB_STEP_SUMMARY' => $summary,
+        'MEDIA_WATCH_KEY_ID' => '', 'MEDIA_WATCH_KEY' => '', 'OPEN_BUCKET' => '', 'CLOSED_BUCKET' => '', 'BACKUP_BUCKET' => '', ...$values, 'GITHUB_STEP_SUMMARY' => $summary,
     ]);
     $process->run();
     unlink($summary);
@@ -270,5 +293,6 @@ it('says so where the watch is not set up, and fails where it is half set up', f
 })->with([
     'nothing' => [[], 0, '::notice title=Not watched::'],
     'no key' => [['OPEN_BUCKET' => 'site-media', 'CLOSED_BUCKET' => 'site-private'], 1, 'is half set up'],
+    'the backups alone' => [['BACKUP_BUCKET' => 'site-backups'], 0, '::notice title=Not watched::'],
     'no bucket' => [['MEDIA_WATCH_KEY_ID' => 'id', 'MEDIA_WATCH_KEY' => 'key', 'OPEN_BUCKET' => 'site-media'], 1, 'is half set up'],
 ]);

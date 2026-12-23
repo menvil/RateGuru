@@ -380,12 +380,12 @@ Every remote root and lock filename is built from the target's own
 ### Retention: side-effect-free dry-run, target-specific retention days
 
 `offsite-retention`'s default mode is a dry-run that lists remote backups and
-prints `WOULD DELETE` lines. It never calls `rclone purge` in dry-run mode —
+prints `WOULD DELETE` lines. It never calls `rclone delete` in dry-run mode —
 this is a genuine code-path guarantee, not a reliance on `rclone`'s own
 dry-run flag. Only `--apply` performs real deletion, and even then: the
 candidate set is listed once for a preview, the lock is acquired, the remote
 is listed *again* under the lock, and only backups present in that
-re-listing are purged — so a backup uploaded between the preview and the
+re-listing are deleted — so a backup uploaded between the preview and the
 locked listing is never deleted.
 
 The retention window is read from the target's own `offsite_retention_days`
@@ -397,6 +397,75 @@ minimum are kept while inside the window (`KEEP recent: ...`) and become
 candidates only once past it. Dry-run and `--apply` share the single
 candidate computation — dry-run prints `WOULD DELETE`, apply prints `DELETE`
 from its own locked, authoritative recomputation.
+
+### What the server cannot destroy
+
+A deletion only hides a file at Backblaze; the bucket's lifecycle rule destroys
+it seven days later. So the key on the host needs no right to destroy anything
+(`deleteFiles`), and whoever takes the host can hide every backup and take none
+away for good. That holds once three things are so:
+
+1. **The rule.** The bucket `rateguru-database-backups` → Lifecycle Settings →
+   *Keep prior versions for this number of days*: 7.
+2. **The host's `offsite-retention` hides.** Prepare Host of either target
+   installs it. Not before: the earlier one destroys, and with the key below it
+   would fail every night.
+3. **The key.** On your own computer:
+
+   ```bash
+   b2 account authorize
+   b2 key create --bucket rateguru-database-backups \
+     rateguru-backups-host listBuckets,listFiles,readFiles,writeFiles
+   b2 account clear
+   ```
+
+   The panel cannot make such a key: there whatever writes can delete. On the
+   host, as root, put its two values in the place of the old ones and take the
+   line `hard_delete` out:
+
+   ```bash
+   nano /root/.config/rclone/rclone.conf
+   ```
+
+   Then prove it. The second command has to be refused (`401`), the third one has
+   to pass:
+
+   ```bash
+   B=rateguru-b2:rateguru-database-backups/key-check
+   echo check | rclone rcat "$B/one.txt"
+   rclone delete --b2-hard-delete "$B"
+   rclone delete "$B"
+   ```
+
+   After a night in which both sites' backups went through, delete the old key at
+   Backblaze. Not while a GitHub Environment still has it in
+   `RECOVERY_RCLONE_CONFIG` or `PREPARE_RCLONE_CONFIG`: give those the new one
+   first, or one that only reads.
+
+**Seven days are worth something only when somebody notices.** The watch over the
+media copy looks over this bucket too once its key was made for it and
+`MEDIA_WATCH_BACKUP_BUCKET` is set
+([`media-restore.md`](media-restore.md), "Setting the watch up"). More than five
+backups hidden in a day is an alarm: a night hides one for each site.
+
+**When they were hidden**, first stop the clock: Lifecycle Settings → *Keep all
+versions of the file*, and delete the host's key. Then, on your own computer or a
+clean host, never on the one they had, with a new key of the same kind, bring the
+backup that is needed back as it was at a moment before, and store it again:
+
+```bash
+export RCLONE_CONFIG_BACK_TYPE=b2 RCLONE_CONFIG_BACK_ACCOUNT=KEY_ID RCLONE_CONFIG_BACK_KEY=KEY
+B=back:rateguru-database-backups/rateguru/NAMESPACE
+
+rclone lsf --dirs-only --b2-version-at 2026-12-23T05:22:49Z "$B"
+rclone copy --b2-version-at 2026-12-23T05:22:49Z "$B/NAME" ./NAME
+rclone copy ./NAME "$B/NAME"
+```
+
+It is in its place again, and everything reads it from there as ever: the
+**Restore** workflow, and the recovery onto a new host
+([`recover-host.md`](recover-host.md)). Delete `./NAME` afterwards, it holds the
+site's `.env`. Put the rule back to 7 days when all is well.
 
 ### Manifest validation reuses the same strict schema contract
 
@@ -456,7 +525,7 @@ the cycle's own exit code is the failing child's exit code, unmodified.
 deletes old remote backups — only ever runs after local backup, local
 restore-test, and the offsite upload have all already succeeded. If any of
 those three fails, retention is never reached, so old B2 backups are never
-purged on the strength of a local backup or upload that did not actually
+deleted on the strength of a local backup or upload that did not actually
 happen. `offsite-restore-test` always runs after retention: if retention
 succeeds but the offsite restore-test then fails, the cycle is still recorded
 as failed — the retention deletion itself is **not** rolled back; this is a

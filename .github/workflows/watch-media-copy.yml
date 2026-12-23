@@ -10,7 +10,10 @@ name: Watch the media copy
 # the schedule below, and the run says what was hidden, since when, and which
 # runbook to open (infrastructure/runbooks/media-restore.md).
 #
-# It holds one key, made for this: it lists the names of the two buckets' files
+# With a fourth name it asks the same of the bucket of the nightly backups
+# (infrastructure/runbooks/backups.md, "What the server cannot destroy").
+#
+# It holds one key, made for this: it lists the names of those buckets' files
 # and can neither read one nor change anything. The key and the buckets' names
 # are secrets of an Environment of their own, so a run that nobody started never
 # holds what reaches a host, and the log of a public repository, which prints a
@@ -122,6 +125,7 @@ jobs:
           MEDIA_WATCH_KEY: ${{ secrets.MEDIA_WATCH_KEY }}
           OPEN_BUCKET: ${{ secrets.MEDIA_WATCH_OPEN_BUCKET }}
           CLOSED_BUCKET: ${{ secrets.MEDIA_WATCH_CLOSED_BUCKET }}
+          BACKUP_BUCKET: ${{ secrets.MEDIA_WATCH_BACKUP_BUCKET }}
         run: |
           set -Eeuo pipefail
 
@@ -135,8 +139,15 @@ jobs:
             exit 1
           fi
 
+          buckets=(--open "${OPEN_BUCKET}" --closed "${CLOSED_BUCKET}")
+          if [[ -n "${BACKUP_BUCKET}" ]]; then
+            buckets+=(--backups "${BACKUP_BUCKET}")
+          else
+            echo "::notice title=Backups not watched::The staging-media-watch Environment has no MEDIA_WATCH_BACKUP_BUCKET, so nobody watches the backups at Backblaze (infrastructure/runbooks/backups.md)."
+          fi
+
           status=0
-          said="$(infrastructure/scripts/watch-media-copy --open "${OPEN_BUCKET}" --closed "${CLOSED_BUCKET}" 2>&1)" || status=$?
+          said="$(infrastructure/scripts/watch-media-copy "${buckets[@]}" 2>&1)" || status=$?
           printf '%s\n' "${said}"
           { echo '## staging: the media copy at Backblaze'; echo; echo '```'; printf '%s\n' "${said}"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
           exit "${status}"

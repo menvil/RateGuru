@@ -3,7 +3,7 @@
 # watch-media-copy — whether somebody is emptying a site's copy of its media at
 # Backblaze B2, asked from outside the site's own server.
 #
-#   watch-media-copy --open BUCKET --closed BUCKET [--hours HOURS]
+#   watch-media-copy --open BUCKET --closed BUCKET [--backups BUCKET] [--hours HOURS]
 #
 # The site's key can hide a file there and cannot destroy one: B2 does that
 # itself, days after the file was hidden (docs/architecture/media.md,
@@ -20,14 +20,18 @@
 #     long as it was, of which B2 knows no checksum, as of a large video, may be
 #     either: it counts with the hidden ones.
 #
+# --backups adds the bucket of the nightly backups, whose key on the host can only
+# hide as well (infrastructure/runbooks/backups.md). There a night's clean-up
+# hides one set of eight files for each site, so more than five sets are too many.
+#
 # It then says when that began, as the moment restore-media-copy is given. It
 # fails as well when it cannot tell: the key is refused, a bucket is not there,
-# the open one is empty, or its lifecycle rule destroys what is hidden sooner
+# the open one or the backups' is empty, or its lifecycle rule destroys what is hidden sooner
 # than in a week, or never, or hides files by itself.
 #
 # The key comes from the environment, never from an argument:
 # MEDIA_WATCH_KEY_ID and MEDIA_WATCH_KEY. It needs listBuckets and listFiles on
-# the two buckets and nothing else, so it can neither read a picture nor change
+# those buckets and nothing else, so it can neither read a picture nor change
 # anything.
 #
 # Read-only. It runs from a checkout (.github/workflows/watch-media-copy.yml),
@@ -61,6 +65,8 @@ HIDDEN_FILES=300
 HIDDEN_PERCENT=2
 # Of a bucket too small for that: half of it, if it has this many files at all.
 SMALL_BUCKET_FILES=10
+# And of the backups: five sets of eight files.
+HIDDEN_BACKUP_FILES=40
 
 # How long what is hidden has to be kept.
 KEPT_DAYS=7
@@ -76,13 +82,14 @@ fail() {
 usage() {
     cat <<'USAGE'
 Usage:
-  watch-media-copy --open BUCKET --closed BUCKET [--hours HOURS]
+  watch-media-copy --open BUCKET --closed BUCKET [--backups BUCKET] [--hours HOURS]
 
 Fails when unusually many files of a site's copy of its media at Backblaze B2
 were hidden, or any was written over, in the last 24 hours. Read-only.
 
   --open    the bucket with the copy of what everybody may see
   --closed  the bucket with the copy of what is hidden
+  --backups the bucket of the nightly backups, when it is watched as well
   --hours   how far back to look, 1 to 720; 24 without it
 
 The key is read from MEDIA_WATCH_KEY_ID and MEDIA_WATCH_KEY.
@@ -91,16 +98,18 @@ USAGE
 
 OPEN_BUCKET=""
 CLOSED_BUCKET=""
+BACKUP_BUCKET=""
 HOURS=24
 
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --open|--closed|--hours)
+            --open|--closed|--backups|--hours)
                 [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || { usage >&2; fail "$1 needs a value"; }
                 case "$1" in
                     --open) OPEN_BUCKET="$2" ;;
                     --closed) CLOSED_BUCKET="$2" ;;
+                    --backups) BACKUP_BUCKET="$2" ;;
                     --hours) HOURS="$2" ;;
                 esac
                 shift 2
@@ -112,6 +121,7 @@ parse_args() {
 
     [[ -n "${OPEN_BUCKET}" && -n "${CLOSED_BUCKET}" ]] || { usage >&2; fail "--open and --closed are required"; }
     [[ "${OPEN_BUCKET}" != "${CLOSED_BUCKET}" ]] || fail "--open and --closed are the same bucket"
+    [[ "${BACKUP_BUCKET}" != "${OPEN_BUCKET}" && "${BACKUP_BUCKET}" != "${CLOSED_BUCKET}" ]] || fail "the backups are in a bucket of their own"
     if [[ ! "${HOURS}" =~ ^[1-9][0-9]{0,2}$ ]] || (( HOURS > 720 )); then
         fail "--hours is a whole number from 1 to 720"
     fi
@@ -181,16 +191,17 @@ find_bucket() {
     [[ -n "${BUCKET_ID}" ]] || fail "the ${1} bucket is not there, or the key was not made for it"
 }
 
-# rule_problem — what is wrong with the bucket's lifecycle rules: what is hidden
-# goes too soon or never, or they hide by themselves. Nothing when all is well.
+# rule_problem DIRECTORY — what is wrong with the bucket's lifecycle rules: what is hidden
+# goes too soon or never, or they hide by themselves. Nothing when all is well with
+# what is in the directory.
 rule_problem() {
-    jq -r --argjson kept "${KEPT_DAYS}" '
+    jq -r --argjson kept "${KEPT_DAYS}" --arg directory "$1/" '
         [.buckets[0].lifecycleRules[]?
             | if .daysFromUploadingToHiding != null then "hides every file \(.daysFromUploadingToHiding) days after it was stored"
               elif .daysFromHidingToDeleting != null and .daysFromHidingToDeleting < $kept then "destroys what is hidden after \(.daysFromHidingToDeleting) days, not \($kept)"
               else empty end][0]
-        // if any(.buckets[0].lifecycleRules[]?; .daysFromHidingToDeleting != null and ((.fileNamePrefix // "") as $of | "media/" | startswith($of))) then empty
-           else "keeps what is hidden for good, and what a member deleted has to go in the end" end' "${ANSWER}"
+        // if any(.buckets[0].lifecycleRules[]?; .daysFromHidingToDeleting != null and ((.fileNamePrefix // "") as $of | $directory | startswith($of))) then empty
+           else "keeps what is hidden for good, and what was deleted has to go in the end" end' "${ANSWER}"
 }
 
 # read_versions PLACE BUCKET_ID FILE — every version of every file, one a line:
@@ -258,9 +269,10 @@ judge() {
     ' "$1"
 }
 
-# too_many HIDDEN FILES
+# too_many PLACE HIDDEN FILES
 too_many() {
-    local hidden="$1" files="$2" allowed=$(( $2 * HIDDEN_PERCENT / 100 ))
+    local hidden="$2" files="$3" allowed=$(( $3 * HIDDEN_PERCENT / 100 ))
+    [[ "$1" != backups ]] || { (( hidden > HIDDEN_BACKUP_FILES )); return; }
     (( allowed > HIDDEN_FILES )) || allowed="${HIDDEN_FILES}"
 
     (( hidden > allowed )) || (( files >= SMALL_BUCKET_FILES && hidden * 2 > files ))
@@ -299,7 +311,7 @@ print_hours() {
 main() {
     parse_args "$@"
 
-    local scratch since place bucket files hidden written unsure problem problems=()
+    local scratch since place bucket files hidden written unsure problem problems=() places=(open closed) directory usual
     scratch="$(mktemp -d)"
     # shellcheck disable=SC2064
     trap "rm -rf -- '${scratch}'" EXIT
@@ -308,11 +320,18 @@ main() {
 
     authorize
 
-    for place in open closed; do
-        [[ "${place}" == open ]] && bucket="${OPEN_BUCKET}" || bucket="${CLOSED_BUCKET}"
+    [[ -z "${BACKUP_BUCKET}" ]] || places+=(backups)
+
+    for place in "${places[@]}"; do
+        directory=media usual="a day of the site hides"
+        case "${place}" in
+            open) bucket="${OPEN_BUCKET}" ;;
+            closed) bucket="${CLOSED_BUCKET}" ;;
+            backups) bucket="${BACKUP_BUCKET}" directory=rateguru usual="a night's clean-up hides" ;;
+        esac
 
         find_bucket "${place}" "${bucket}"
-        problem="$(rule_problem)"
+        problem="$(rule_problem "${directory}")"
         [[ -z "${problem}" ]] || problems+=("the ${place} bucket ${problem}: see its lifecycle settings at Backblaze")
 
         read_versions "${place}" "${BUCKET_ID}" "${scratch}/versions"
@@ -325,12 +344,13 @@ main() {
 
         printf '%s: %d files, %d hidden and %d written over in the last %d hours\n' "${place}" "${files}" "${hidden}" "${written}" "${HOURS}"
 
-        (( written == 0 )) || problems+=("${written} files of the ${place} bucket were written over with other ones: the site never does that")
+        (( written == 0 )) || problems+=("${written} files of the ${place} bucket were written over with other ones: nothing of ours does that")
         if (( unsure > 0 )); then
             printf '%s: %d more were stored again under their names, and Backblaze knows no checksum to compare them by\n' "${place}" "${unsure}"
             hidden=$(( hidden + unsure ))
         fi
-        ! too_many "${hidden}" "${files}" || problems+=("${hidden} of the ${files} files of the ${place} bucket were hidden in ${HOURS} hours: more than a day of the site hides")
+        ! too_many "${place}" "${hidden}" "${files}" || problems+=("${hidden} of the ${files} files of the ${place} bucket were hidden in ${HOURS} hours: more than ${usual}")
+        [[ "${place}" != backups ]] || (( files > 0 )) || problems+=("the backups bucket has no files: somebody with more than the host's key has emptied it")
         [[ "${place}" != open ]] || (( files > 0 )) || problems+=("the open bucket has no files: the site has not filled its copy yet, or somebody with more than the site's key has emptied it")
     done
 
@@ -345,7 +365,7 @@ main() {
 
     printf '\n'
     printf 'ALARM: %s\n' "${problems[@]}" >&2
-    printf 'What to do: infrastructure/runbooks/media-restore.md. Hidden files are kept for %d days.\n' "${KEPT_DAYS}" >&2
+    printf 'What to do: infrastructure/runbooks/media-restore.md, and for the backups backups.md, "What the server cannot destroy". Hidden files are kept for %d days.\n' "${KEPT_DAYS}" >&2
     return 1
 }
 
