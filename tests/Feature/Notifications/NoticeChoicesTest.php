@@ -31,7 +31,7 @@ function switchOff(User $member, NoticeKind ...$kinds): User
 }
 
 /** @return array<string, int> how many notices of each type the member has */
-function noticesOf(User $member): array
+function noticesWrittenTo(User $member): array
 {
     return $member->notifications()->reorder()->pluck('type')->countBy()->sortKeys()->all();
 }
@@ -124,7 +124,7 @@ it('writes no notice of what was switched off, and leaves the one not read yet a
     $says($bob, $comment);
 
     expect($author->notifications()->sole()->data)->toBe($before->data)
-        ->and(noticesOf($ann))->toBe([]);
+        ->and(noticesWrittenTo($ann))->toBe([]);
 });
 
 it('tells a post\'s author of a discussion under their post by the choice that is on', function (array $off, array $expected) {
@@ -139,7 +139,7 @@ it('tells a post\'s author of a discussion under their post by the choice that i
     $says($bob, $anns);
     $says($bob, $says($author));
 
-    expect(noticesOf($author))->toBe($expected);
+    expect(noticesWrittenTo($author))->toBe($expected);
 })->with([
     'both on: comments on the post, and the answer to their own' => [[], [CommentRepliedNotification::class => 1, PostCommentedNotification::class => 1]],
     'comments off: as one who wrote there, and the answer' => [[NoticeKind::PostComments], [CommentRepliedNotification::class => 2]],
@@ -152,10 +152,10 @@ it('says nothing of levels and tasks once switched off, except of a prize that w
 
     $member->notify(new LevelReachedNotification(3));
     $member->notify(new ChallengeCompletedNotification(1, EngagementChallengeEntry::MISSED));
-    expect(noticesOf($member))->toBe([]);
+    expect(noticesWrittenTo($member))->toBe([]);
 
     $member->notify(new ChallengeCompletedNotification(1, EngagementChallengeEntry::IN_REVIEW));
-    expect(noticesOf($member))->toBe([ChallengeCompletedNotification::class => 1]);
+    expect(noticesWrittenTo($member))->toBe([ChallengeCompletedNotification::class => 1]);
 });
 
 it('forgets the choices of a deleted account', function () {
