@@ -48,6 +48,7 @@ final class VideoAssetProcessor
         private readonly VideoProbe $probe,
         private readonly VideoTranscoder $transcoder,
         private readonly MediaStorage $storage,
+        private readonly MediaDisks $disks,
         private readonly MediaVariantWriter $writer,
         private readonly MediaVariantSpecificationRegistry $registry,
         private readonly ImageOrientationClassifier $orientation,
@@ -184,13 +185,13 @@ final class VideoAssetProcessor
         $sha256 = hash_file('sha256', $master) ?: throw new RuntimeException('The video made could not be read.');
         $before = new MediaLocation($asset->disk, $asset->path);
         $location = new MediaLocation(
-            (string) config('media.disks.public'),
+            $this->disks->public(),
             rtrim((string) config('media.directories.post_videos'), '/').'/'
                 .($asset->created_at ?? now())->format('Y/m').'/'
                 .pathinfo($original->path, PATHINFO_FILENAME).'/'.MediaAssetDirectory::masterName($sha256),
         );
 
-        if ($before == $location) {
+        if ($this->disks->isOneFile($before, $location)) {
             // A retry that made the same master puts it where it is: unknown until all of it is there again.
             $asset->forceFill(['checksum_sha256' => null])->save();
         }
@@ -222,7 +223,7 @@ final class VideoAssetProcessor
             throw $exception;
         }
 
-        if ($before != $location && $before != $original) {
+        if (! $this->disks->isOneFile($before, $location) && ! $this->disks->isOneFile($before, $original)) {
             try {
                 $this->storage->deleteIfExists($before);
             } catch (Throwable $exception) {
@@ -240,7 +241,7 @@ final class VideoAssetProcessor
     private function takeBack(MediaAsset $asset, MediaLocation $master): void
     {
         try {
-            if (! MediaAsset::withTrashed()->whereKey($asset->id)->where('disk', $master->disk)->where('path', $master->path)->exists()) {
+            if (! MediaAsset::withTrashed()->whereKey($asset->id)->whereIn('disk', $this->disks->namesOf($master->disk))->where('path', $master->path)->exists()) {
                 $this->storage->deleteIfExists($master);
             }
         } catch (Throwable $exception) {

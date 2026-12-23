@@ -19,12 +19,13 @@ final readonly class MediaAssetDirectory
 
     public function __construct(
         private MediaStorage $storage,
+        private MediaDisks $disks,
     ) {}
 
     /** Deletes what is in it on the public disk: nothing of an asset that was hidden belongs there. */
     public function clearPublic(MediaAsset $asset): void
     {
-        $this->clear($asset, (string) config('media.disks.public'), self::of(self::publicPath($asset)));
+        $this->clear($asset, $this->disks->publicBeside($asset->disk), self::of(self::publicPath($asset)));
     }
 
     /** Deletes all that is in it, wherever a moderator's hiding may have put it. */
@@ -37,9 +38,10 @@ final readonly class MediaAssetDirectory
         // A video's master stored before masters were in the directory is beside it, under the directory's name.
         $files = [...$this->storage->allFiles($disk, $directory), "{$directory}.mp4"];
         // Named by another asset: not this one's to delete, however it came to be here.
+        $names = $this->disks->namesOf($disk);
         $others = [
-            ...MediaVariant::query()->where('disk', $disk)->whereIn('path', $files)->where('media_asset_id', '!=', $asset->id)->pluck('path'),
-            ...MediaAsset::withTrashed()->where('disk', $disk)->whereIn('path', $files)->whereKeyNot($asset->id)->pluck('path'),
+            ...MediaVariant::query()->whereIn('disk', $names)->whereIn('path', $files)->where('media_asset_id', '!=', $asset->id)->pluck('path'),
+            ...MediaAsset::withTrashed()->whereIn('disk', $names)->whereIn('path', $files)->whereKeyNot($asset->id)->pluck('path'),
         ];
 
         foreach (array_diff($files, $others) as $path) {
@@ -50,7 +52,7 @@ final readonly class MediaAssetDirectory
     public function clearEverywhere(MediaAsset $asset): void
     {
         $this->clearPublic($asset);
-        $this->clear($asset, (string) config('media.disks.private'), self::of(MediaLifecycleService::WITHDRAWN_DIRECTORY.'/'.self::publicPath($asset)));
+        $this->clear($asset, $this->disks->privateBeside($asset->disk), self::of(MediaLifecycleService::WITHDRAWN_DIRECTORY.'/'.self::publicPath($asset)));
     }
 
     /** What a video's master is called in the directory it shares with what is made of it. */

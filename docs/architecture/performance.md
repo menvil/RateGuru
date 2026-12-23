@@ -303,7 +303,8 @@ header's copies start shut and are filled the first time they are opened:
   count of posts — until the header's Upload opens it (`upload-modal-opened`).
 - **The bell** (`NotificationBell`, `:list-shown="false"`) counts the unread
   for its badge, and asks for its list the first time it is opened
-  (`showList`).
+  (`showList`). A notice that comes later turns the badge with no request
+  (`docs/architecture/live-updates.md`).
 
 A form or bell drawn anywhere else is drawn whole, as before. On a member's
 feed of 12 posts this took 4 queries — the all-tags count among them — and
