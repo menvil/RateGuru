@@ -33,8 +33,8 @@ before the change.
    ```
 
    It asks each provider's own server, not the public ones, so it works before
-   anything has changed. Go on only when it ends with `0 different` and says
-   nothing of DNSSEC.
+   anything has changed. Go on only when it exits with 0: every answer the same,
+   no `NOWHERE` and nothing of DNSSEC.
 4. **The name servers**, at the registrar. The registry tells of the change
    within the hour for most names; until a resolver has asked again it goes on
    with the old ones, which answer the same.
@@ -57,7 +57,9 @@ name neither provider has an address for is told of as `NOWHERE`: nobody can ope
 it.
 
 On the day the media moves to a bucket, its record is deleted and the bucket's
-own domain attached at once.
+own domain attached at once. If the domain cannot be attached, put the record
+back as it was: the pictures are still where it leads, and until somebody does,
+they are gone for every visitor whose resolver has asked again.
 
 ## What it does not see
 
