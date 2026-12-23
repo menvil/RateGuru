@@ -16615,9 +16615,10 @@ function screenedSignUp(array $overrides = [], string $page = '/register'): arra
     ], $overrides);
 }
 
-/** Every cloud store the test connects, kept in one S3InMemory instead of over the network. */
+/** Every cloud store the test connects, kept in one S3InMemory instead of over the network; Cloudflare's cache forgets whatever it is asked to. */
 function cloudServiceInMemory(): S3InMemory
 {
+    Http::fake(['api.cloudflare.com/*' => Http::response(['success' => true])]);
     $cloud = new S3InMemory;
     app()->instance(MediaStoreDisks::class, new class(app(FilesystemManager::class), $cloud) extends MediaStoreDisks
     {
@@ -16638,7 +16639,7 @@ function cloudServiceInMemory(): S3InMemory
 /** A Cloudflare R2 connection as an administrator types it. */
 function r2Draft(string ...$changes): MediaStoreDraft
 {
-    return new MediaStoreDraft(...['endpoint' => S3InMemory::R2_ENDPOINT, 'publicBucket' => 'rg-media', 'privateBucket' => 'rg-private', 'publicKey' => 'key-id', 'privateKey' => 'key-id', 'publicSecret' => 'the-secret', 'privateSecret' => 'the-secret', ...$changes]);
+    return new MediaStoreDraft(...['endpoint' => S3InMemory::R2_ENDPOINT, 'publicBucket' => 'rg-media', 'privateBucket' => 'rg-private', 'publicKey' => 'key-id', 'privateKey' => 'key-id', 'publicSecret' => 'the-secret', 'privateSecret' => 'the-secret', 'cdnZone' => str_repeat('0a', 16), 'cdnToken' => 'cache-token', ...$changes]);
 }
 
 /** Connects it, asked without a key and refusing, as a closed bucket does. */

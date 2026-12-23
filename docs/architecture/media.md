@@ -327,16 +327,19 @@ is reached by its name and its own password, so its two places have a key each.
 While the site keeps its media at a service, its keys can be replaced and
 nothing else, and it cannot be disconnected.
 
-Connecting a service moves no file and changes no page. Before a site keeps its
-media at one, two things that this server's own disk never needed have to be
-done where files are deleted:
+Connecting a service moves no file and changes no page.
 
-- **A CDN keeps what it was asked for.** A file deleted from a bucket goes on
-  answering at the media address from Cloudflare's or Bunny's cache, for up to
-  the week its `Cache-Control` gives. Hiding and erasing have to purge its
-  addresses.
-- **Backblaze B2 keeps earlier versions.** A deletion there hides the file and
-  leaves its bytes, until whoever deletes copies for good deletes every version.
+**A CDN keeps what it was asked for.** A file deleted from a bucket goes on
+answering at the media address from Cloudflare's cache, for up to the week its
+`Cache-Control` gives. So whatever hides, erases or purges a picture then asks
+Cloudflare to forget its addresses (`MediaCdn`), and is not done until it has:
+hiding is tried again by its job and the daily sweep, erasing by
+`media:finish-erasures`. The zone and a token that may do nothing but that are
+part of the R2 connection, and the site keeps its media there only with them.
+Bunny's cache is not asked, and the administration says so before it is chosen.
+
+**Backblaze B2 keeps earlier versions.** A deletion there hides the file and
+leaves its bytes, until whoever deletes copies for good deletes every version.
 
 ### Moving between stores
 

@@ -44,8 +44,14 @@ final class ChooseMediaStoreAction
             throw CannotManageMediaStoreException::becauseOf("The site keeps its media at {$to->label()} already.");
         }
 
-        if ($to !== MediaStoreProvider::Server && ! MediaStore::query()->where('provider', $to)->exists()) {
+        $store = MediaStore::query()->where('provider', $to)->first();
+
+        if ($to !== MediaStoreProvider::Server && $store === null) {
             throw CannotManageMediaStoreException::becauseOf("{$to->label()} is not connected.");
+        }
+
+        if ($to->hasACdnThatForgets() && ! isset($store?->readableCredentials()['cdn'])) {
+            throw CannotManageMediaStoreException::becauseOf('Edit the connection first and add the zone and the token that clear Cloudflare’s cache: without them a hidden picture stays open at its address for up to a week.');
         }
 
         $address = $this->settings->current()->mediaUrl()

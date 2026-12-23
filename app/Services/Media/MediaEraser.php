@@ -26,6 +26,7 @@ final readonly class MediaEraser
     public function __construct(
         private MediaStorage $storage,
         private MediaAssetDirectory $directory,
+        private MediaCdn $cdn,
         private MediaDisks $disks,
     ) {}
 
@@ -95,15 +96,23 @@ final readonly class MediaEraser
             // A size written since brought a fingerprint of its own, which goes with its row below.
             self::remember($erasure);
 
+            $open = [];
+
             foreach ([...$erasure->locations(), ...($asset === null ? [] : $this->filesOf($asset))] as $location) {
                 $this->storage->deleteIfExists($location);
+
+                if ($this->disks->isPublic($location->disk)) {
+                    $open[] = $location->path;
+                }
             }
 
             if ($asset !== null) {
-                $this->directory->clearEverywhere($asset);
+                array_push($open, ...$this->directory->clearEverywhere($asset));
                 $asset->variants()->delete();
             }
 
+            // Not finished until the CDN has forgotten it: whoever has the address could still open it.
+            $this->cdn->forget($open);
             $erasure->forceFill(['finished_at' => now()])->save();
 
             return true;

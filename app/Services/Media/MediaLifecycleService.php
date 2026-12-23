@@ -15,6 +15,7 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -51,6 +52,7 @@ final class MediaLifecycleService
         private readonly MediaStorage $storage,
         private readonly MediaAssetDirectory $directory,
         private readonly MediaDisks $disks,
+        private readonly MediaCdn $cdn,
     ) {}
 
     /**
@@ -195,7 +197,7 @@ final class MediaLifecycleService
             try {
                 $this->storage->deleteIfExists(new MediaLocation($fresh->disk, $fresh->path));
                 // And what no row names any more, once a file of it was made again.
-                $this->directory->clearEverywhere($fresh);
+                $this->cdn->forget([...$this->openPaths($fresh), ...$this->directory->clearEverywhere($fresh)]);
             } catch (Throwable $exception) {
                 Log::error('MediaLifecycleService: master file delete failed.', [
                     'media_asset_id' => $fresh->id,
@@ -471,21 +473,25 @@ final class MediaLifecycleService
      * Deletes the public copies a withdrawal could not, of a picture whose
      * rows already name the private copies: each withdrawn file's public
      * place is its path under the withdrawn directory, on the public disk.
-     * With them goes what no row names any more (MediaAssetDirectory).
+     * With them goes what no row names any more (MediaAssetDirectory), and
+     * then the CDN is asked to forget them all.
      * Whether every one is gone.
      */
     private function deletePublicLeftovers(MediaAsset $asset): bool
     {
         $prefix = self::WITHDRAWN_DIRECTORY.'/';
         $deleted = true;
+        $closed = [];
 
         foreach ([$asset, ...$asset->variants] as $row) {
             if (! str_starts_with((string) $row->path, $prefix)) {
                 continue;
             }
 
+            $closed[] = $open = substr((string) $row->path, strlen($prefix));
+
             try {
-                $this->storage->deleteIfExists(new MediaLocation($this->disks->publicBeside($row->disk), substr((string) $row->path, strlen($prefix))));
+                $this->storage->deleteIfExists(new MediaLocation($this->disks->publicBeside($row->disk), $open));
             } catch (Throwable $exception) {
                 report($exception);
                 $deleted = false;
@@ -493,13 +499,20 @@ final class MediaLifecycleService
         }
 
         try {
-            $this->directory->clearPublic($asset);
+            // The CDN last: asked before a file is gone, it could keep it again.
+            $this->cdn->forget([...$closed, ...$this->directory->clearPublic($asset)]);
         } catch (Throwable $exception) {
             report($exception);
             $deleted = false;
         }
 
         return $deleted;
+    }
+
+    /** @return list<string> where the asset's own files and sizes are while nothing hides them */
+    private function openPaths(MediaAsset $asset): array
+    {
+        return array_map(fn (MediaAsset|MediaVariant $row): string => Str::after((string) $row->path, self::WITHDRAWN_DIRECTORY.'/'), [$asset, ...$asset->variants]);
     }
 
     /**

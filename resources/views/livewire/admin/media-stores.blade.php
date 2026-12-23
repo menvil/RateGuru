@@ -103,6 +103,11 @@
                     <x-admin.ui.text-field label="Key" id="rg-admin-media-store-key" :value="$form['key']" hint="One that can read and write in these two places and nowhere else." :error="$error('key')" spellcheck="false" wire:model="form.key" />
                     <x-admin.ui.text-field label="Secret" type="password" id="rg-admin-media-store-secret" :hint="$kept" :error="$error('public_secret')" autocomplete="new-password" wire:model="form.public_secret" />
                 @endif
+
+                @if ($service->hasACdnThatForgets())
+                    <x-admin.ui.text-field label="Zone ID" id="rg-admin-media-store-zone" :value="$form['cdn_zone']" hint="Of the media address’s domain. With the token below, a picture that is hidden or erased leaves Cloudflare’s cache at once." :error="$error('cdn_zone')" :required="false" spellcheck="false" wire:model="form.cdn_zone" />
+                    <x-admin.ui.text-field label="Cache token" type="password" id="rg-admin-media-store-cache-token" hint="{{ $form['cdn_zone'] !== '' && $kept !== null ? $kept : 'An API token with one permission, Zone → Cache Purge, for that domain alone. Needed before the site keeps its media here.' }}" :error="$error('cdn_token')" :required="false" autocomplete="new-password" wire:model="form.cdn_token" />
+                @endif
             </form>
 
             <x-slot:footer>
@@ -116,6 +121,9 @@
     @if ($to !== null)
         <x-admin.ui.confirm-dialog id="rg-admin-media-store-choose" title="Keep pictures and video at {{ $to->label() }}?" x-on:dismiss="$wire.close()">
             Everything uploaded from now on goes there, and every picture on the site comes from there. First it is asked whether it has every file, and whether the media address leads to it: without either, nothing changes. This can take a minute.
+            @if ($to !== \App\Enums\MediaStoreProvider::Server && ! $to->hasACdnThatForgets())
+                A CDN in front of it is not asked to forget a hidden or erased picture: it can stay open at its address for up to a week.
+            @endif
             @if ($problem !== null)
                 <x-slot:details><x-admin.ui.inline-notice tone="danger" data-testid="media-store-problem">{{ $problem }}</x-admin.ui.inline-notice></x-slot:details>
             @endif

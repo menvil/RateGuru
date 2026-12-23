@@ -80,6 +80,8 @@ final class MediaStores extends Component
             'key' => $keys === null || $service->hasAKeyForEachPlace() ? '' : $keys['public']['key'],
             'public_secret' => '',
             'private_secret' => '',
+            'cdn_zone' => $keys['cdn']['zone'] ?? '',
+            'cdn_token' => '',
         ];
         $this->resetValidation();
     }
@@ -102,8 +104,11 @@ final class MediaStores extends Component
             'form.key' => $each ? ['nullable'] : ['required', 'string', 'max:255'],
             'form.public_secret' => $secret,
             'form.private_secret' => $each ? $secret : ['nullable'],
+            'form.cdn_zone' => ['nullable', 'string', 'regex:/^[0-9a-f]{32}$/D'],
+            'form.cdn_token' => ['nullable', 'string', 'max:255'],
         ], [
             'form.endpoint.required' => 'Enter the endpoint.',
+            'form.cdn_zone.regex' => 'Copy it from the domain’s Overview page at Cloudflare: 32 letters and digits.',
             'form.*.regex' => 'Letters, digits, dots and hyphens, from 3 to 63 of them.',
             'form.public_bucket.required' => "Enter the {$service->placeName()}’s name.",
             'form.private_bucket.required' => "Enter the {$service->placeName()}’s name.",
@@ -121,6 +126,8 @@ final class MediaStores extends Component
                 privateKey: $each ? $form['private_bucket'] : $form['key'],
                 publicSecret: (string) $form['public_secret'],
                 privateSecret: (string) ($each ? $form['private_secret'] : $form['public_secret']),
+                cdnZone: (string) ($form['cdn_zone'] ?? ''),
+                cdnToken: (string) ($form['cdn_token'] ?? ''),
             ), $this->lockVersion);
         } catch (CannotManageMediaStoreException $exception) {
             $this->problem = $exception->getMessage();

@@ -7,6 +7,7 @@ use App\Exceptions\Media\CannotManageMediaStoreException;
 use App\Models\Concerns\LocksActorForWrite;
 use App\Models\MediaStore;
 use App\Models\User;
+use App\Services\Media\MediaCdn;
 use App\Services\Media\MediaStoreProbe;
 use App\Support\Media\MediaStoreDraft;
 use App\Support\Settings\ProjectSettingsManager;
@@ -99,8 +100,36 @@ final class SaveMediaStoreAction
             'endpoint' => $provider->endpoint($draft->endpoint) ?? throw CannotManageMediaStoreException::becauseOf("This is not an endpoint of {$provider->label()}."),
             'public_bucket' => trim($draft->publicBucket),
             'private_bucket' => trim($draft->privateBucket),
-            'credentials' => ['public' => $public, 'private' => $private],
+            'credentials' => ['public' => $public, 'private' => $private, ...$this->cdn($provider, $draft, $kept)],
         ]);
+    }
+
+    /**
+     * Whose cache forgets a hidden picture. Left out until it is typed: files can be copied to the store before, but the
+     * site keeps its media there only with it (ChooseMediaStoreAction).
+     *
+     * @param  array{cdn?: array{zone: string, token: string}, ...}|null  $kept
+     * @return array{cdn?: array{zone: string, token: string}}
+     */
+    private function cdn(MediaStoreProvider $provider, MediaStoreDraft $draft, ?array $kept): array
+    {
+        $cdn = ['zone' => trim($draft->cdnZone), 'token' => trim($draft->cdnToken) ?: ($kept['cdn']['token'] ?? '')];
+
+        if (! $provider->hasACdnThatForgets() || $cdn['zone'] === '') {
+            return [];
+        }
+
+        if ($cdn['token'] === '') {
+            throw CannotManageMediaStoreException::becauseOf('Enter the token that clears the cache.');
+        }
+
+        // An address of the zone's own, whether or not anything is there: a wrong zone, or a token that may not, is told now.
+        $address = $this->settings->current()->mediaUrl();
+        $problem = $address === null ? null : MediaCdn::problemForgetting(["{$address}/media/connection-check.txt"], $cdn['zone'], $cdn['token']);
+
+        return $problem === null
+            ? ['cdn' => $cdn]
+            : throw CannotManageMediaStoreException::becauseOf("Cloudflare’s cache for {$address}: {$problem}");
     }
 
     private function allowed(User $admin): User
