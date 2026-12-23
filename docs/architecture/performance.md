@@ -321,8 +321,10 @@ moment it was opened.
   oldest first as before, and a "Show N more replies" for the rest. They are
   read for every thread on the page in one query, each numbered within its
   thread by a `ROW_NUMBER()` window (`reply_position`); how many each has in
-  all is counted with the threads themselves (`visible_replies_count`), so
-  neither grows with the number of threads. Only visible replies are read and
+  all is counted by a window beside it in the same read
+  (`visible_replies_count`), so neither grows with the number of threads, and
+  a reply hidden between two reads cannot leave a button with nothing behind
+  it. Only visible replies are read and
   counted: a hidden or author-deleted one is neither shown nor waiting.
 - **One thread at a time.** Its button asks for that thread whole
   (`CommentsSection::showAllReplies()`, kept in `wholeThreads`), and the

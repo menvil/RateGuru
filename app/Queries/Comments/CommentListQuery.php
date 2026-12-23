@@ -6,7 +6,6 @@ use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Enums\CommentStatus;
 use App\Models\Comment;
 use App\Models\Post;
-use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -30,7 +29,7 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
      * Each comes with the first FIRST_REPLIES of its replies (`replies`), every one of them for a thread asked for
      * whole ($wholeThreads, ids of top-level comments), and any reply among $keptReplies besides — the viewer's own
      * just posted, or the one a link points at, which would otherwise be past the first few. How many replies each
-     * has in all is `visible_replies_count`, counted in the same query as the comments; each loaded reply carries
+     * has in all is `visible_replies_count`, counted in the same read as its replies; each loaded reply carries
      * its place among them (`reply_position`, from 1), which is where the thread's "Show more replies" goes.
      *
      * @param  list<int>  $wholeThreads
@@ -48,7 +47,6 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
     ): Collection {
         $roots = $this->inOrder($this->renderableTopLevelForPost($postId), $sort, $viewerLanguage, $viewerId)
             ->with('user.avatarAsset.variants')
-            ->withCount(self::visibleRepliesCount())
             ->withAuthorLevels()
             // However many a caller asks for, a page of a thread is bounded,
             // and so are the replies each root brings with it.
@@ -90,7 +88,6 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
     {
         $root = $this->renderableTopLevelForPost($postId)
             ->whereKey($rootId)
-            ->withCount(self::visibleRepliesCount())
             ->first();
 
         if ($root !== null) {
@@ -98,20 +95,6 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
         }
 
         return $root;
-    }
-
-    /**
-     * A root's replies as it counts them (`visible_replies_count`). The replies relation carries Comment's own
-     * SoftDeletes scope, so author-deleted replies are not counted; the status filter drops moderator-hidden ones —
-     * the same replies loadReplies() reads, so the count and the list never disagree.
-     *
-     * @return array<string, Closure(Builder<Comment>): void>
-     */
-    private static function visibleRepliesCount(): array
-    {
-        return ['replies as visible_replies_count' => static function (Builder $reply): void {
-            $reply->where('status', CommentStatus::Visible);
-        }];
     }
 
     /**
@@ -215,7 +198,8 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
 
     /**
      * The roots' replies in one query, whatever the number of roots: each
-     * numbered within its thread, oldest first, and kept while it is among
+     * numbered within its thread, oldest first, and counted with it
+     * (`visible_replies_count` on its root), and kept while it is among
      * its thread's first few, its thread is asked for whole, or it is one
      * asked for by id. Only surviving public replies are read — the
      * SoftDeletes scope drops author-deleted ones, the status filter
@@ -234,6 +218,7 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
         $numbered = Comment::query()
             ->select('comments.*')
             ->selectRaw('ROW_NUMBER() OVER (PARTITION BY comments.parent_id ORDER BY comments.created_at, comments.id) AS reply_position')
+            ->selectRaw('COUNT(*) OVER (PARTITION BY comments.parent_id) AS thread_replies')
             ->whereIn('parent_id', $roots->modelKeys())
             ->where('status', CommentStatus::Visible);
 
@@ -252,7 +237,15 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
             ->groupBy('parent_id');
 
         foreach ($roots as $root) {
-            $root->setRelation('replies', $replies->get($root->id) ?? new Collection);
+            $shown = $replies->get($root->id) ?? new Collection;
+            $root->setRelation('replies', $shown);
+            // Counted in the read the replies come from, so the count and the list never disagree: a reply hidden
+            // between two reads would leave a "Show 1 more reply" with nothing behind it. A thread with replies
+            // brings its first few, each carrying the count; one with none brings none.
+            $root->setRawAttributes([
+                ...$root->getAttributes(),
+                'visible_replies_count' => (int) ($shown->first()?->getAttribute('thread_replies') ?? 0),
+            ], sync: true);
         }
     }
 }
