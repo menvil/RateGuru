@@ -8,7 +8,7 @@ use App\Support\Posts\PostRetention;
 
 /*
  * Fail-closed retention resolution: a misconfigured
- * POST_AUTHOR_DELETE_RETENTION_DAYS must stop every retention computation
+ * posts.author_delete_retention_days must stop every retention computation
  * with an exception — it must never silently collapse to 0 and feed an
  * immediate destructive purge.
  */

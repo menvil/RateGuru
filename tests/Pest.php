@@ -8,6 +8,7 @@ use App\Actions\Games\ApplyGameTrafficAction;
 use App\Actions\Games\ChangeGameStatusAction;
 use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\PublishGameVersionAction;
+use App\Actions\Media\SaveMediaStoreAction;
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\PlanDailyPushesAction;
 use App\Actions\Push\SetPushModeAction;
@@ -46,8 +47,10 @@ use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameStatus;
 use App\Enums\GameVersionStatus;
+use App\Enums\MediaKind;
 use App\Enums\MediaResizeMode;
 use App\Enums\MediaStatus;
+use App\Enums\MediaStoreProvider;
 use App\Enums\MediaTool;
 use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
@@ -105,6 +108,7 @@ use App\Models\GameTrafficPeriod;
 use App\Models\GameVersion;
 use App\Models\GameVersionContentSet;
 use App\Models\MediaAsset;
+use App\Models\MediaStore;
 use App\Models\MediaVariant;
 use App\Models\PersonaProfile;
 use App\Models\Post;
@@ -156,6 +160,7 @@ use App\Services\Media\ImageVariantProcessor;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaReferenceChecker;
 use App\Services\Media\MediaStorage;
+use App\Services\Media\MediaStoreDisks;
 use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
@@ -193,6 +198,9 @@ use App\Support\LiveUpdates\LiveUpdates;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
+use App\Support\Media\ImageUploadStorer;
+use App\Support\Media\MediaAssetCreator;
+use App\Support\Media\MediaStoreDraft;
 use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
 use App\Support\Seo\AdultContent;
@@ -233,6 +241,8 @@ use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -276,6 +286,7 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
+use Tests\Fixtures\S3InMemory;
 use Tests\TestCase;
 
 /*
@@ -16602,6 +16613,54 @@ function screenedSignUp(array $overrides = [], string $page = '/register'): arra
         RegistrationFormStamp::FIELD => $stamp[1] ?? null,
         ScreenRegistrationAction::HONEYPOT_FIELD => '',
     ], $overrides);
+}
+
+/** Every cloud store the test connects, kept in one S3InMemory instead of over the network; Cloudflare's cache forgets whatever it is asked to. */
+function cloudServiceInMemory(): S3InMemory
+{
+    Http::fake(['api.cloudflare.com/*' => Http::response(['success' => true])]);
+    $cloud = new S3InMemory;
+    app()->instance(MediaStoreDisks::class, new class(app(FilesystemManager::class), $cloud) extends MediaStoreDisks
+    {
+        public function __construct(FilesystemManager $filesystem, private readonly S3InMemory $cloud)
+        {
+            parent::__construct($filesystem);
+        }
+
+        public function open(MediaStore $store, MediaVisibility $visibility, array $options = []): FilesystemAdapter
+        {
+            return parent::open($store, $visibility, [...$options, 'http_handler' => $this->cloud]);
+        }
+    });
+
+    return $cloud;
+}
+
+/** A Cloudflare R2 connection as an administrator types it. */
+function r2Draft(string ...$changes): MediaStoreDraft
+{
+    return new MediaStoreDraft(...['endpoint' => S3InMemory::R2_ENDPOINT, 'publicBucket' => 'rg-media', 'privateBucket' => 'rg-private', 'publicKey' => 'key-id', 'privateKey' => 'key-id', 'publicSecret' => 'the-secret', 'privateSecret' => 'the-secret', 'cdnZone' => str_repeat('0a', 16), 'cdnToken' => 'cache-token', ...$changes]);
+}
+
+/** Connects it, asked without a key and refusing, as a closed bucket does. */
+function connectR2(User $admin): MediaStore
+{
+    return app(SaveMediaStoreAction::class)->handle($admin, MediaStoreProvider::CloudflareR2, r2Draft(), 0);
+}
+
+/** The site keeps its media there from now on, as the next request finds it. */
+function keepMediaAt(?MediaStoreProvider $provider): void
+{
+    app(ProjectSettingsManager::class)->lockedRow()->forceFill(['media_store' => $provider?->value, 'media_url' => 'https://media.example.com'])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** A picture an upload stored, with its row. */
+function uploadedPicture(User $owner): MediaAsset
+{
+    $stored = app(ImageUploadStorer::class)->store(UploadedFile::fake()->image('cat.jpg', 900, 700), MediaStoreRequest::forPostImage($owner->id));
+
+    return app(MediaAssetCreator::class)->create($stored, MediaKind::PostImage, $owner);
 }
 
 /** The security channel, swapped for a handler the test can read. */

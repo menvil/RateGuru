@@ -327,16 +327,113 @@ is reached by its name and its own password, so its two places have a key each.
 While the site keeps its media at a service, its keys can be replaced and
 nothing else, and it cannot be disconnected.
 
-Connecting a service moves no file and changes no page. Nothing in the
-administration chooses a store yet. Before it may, two things that this server's
-own disk never needed have to be done where files are deleted:
+Connecting a service moves no file and changes no page.
 
-- **A CDN keeps what it was asked for.** A file deleted from a bucket goes on
-  answering at the media address from Cloudflare's or Bunny's cache, for up to
-  the week its `Cache-Control` gives. Hiding and erasing have to purge its
-  addresses.
-- **Backblaze B2 keeps earlier versions.** A deletion there hides the file and
-  leaves its bytes, until whoever deletes copies for good deletes every version.
+**A CDN keeps what it was asked for.** A file deleted from a bucket goes on
+answering at the media address from Cloudflare's cache, for up to the week its
+`Cache-Control` gives. So whatever hides, erases or purges a picture then asks
+Cloudflare to forget its addresses (`MediaCdn`), and is not done until it has:
+hiding is tried again by its job and the daily sweep, erasing by
+`media:finish-erasures`. Each address is named twice, since Cloudflare keeps
+apart what a page of the site read of a picture to share it. The zone and a
+token that may do nothing but that are part of the R2 connection. The site
+keeps its media there only with them, and while it does neither they nor the
+media address can be taken out. Before the site has moved Cloudflare is asked
+all the same, because the address may lead to it already, but nothing waits for
+its answer. Bunny's cache is not asked, and the administration says so before
+it is chosen.
+
+### Moving between stores
+
+Two commands, neither of which changes what visitors see:
+
+1. `media:name-by-store` has every row name the site's store instead of this
+   server's disks (`MediaRowNames`). The store it names is this server, so no
+   file moves; `--back` undoes it. It is what makes every later move a choice
+   rather than a rewriting of rows.
+2. `media:copy-to <store>` copies every file the rows name that the store does
+   not have (`MediaStoreCopier`), from the store the site keeps them at now, and
+   then says what is still missing (`MediaStoreComparison`; alone with
+   `--compare`). `media:copy-to server` copies back. Nothing is written over at
+   either end, and nothing deleted where it copies from. At the store it copies
+   to, what was hidden, erased or purged since it was copied is taken away: it
+   would be open to everybody again. Not what was stored there within the hour:
+   its row may be about to name it. More than a few hundred such files, and than
+   one in twenty, are told of instead, and `--take-away-all` takes them once
+   somebody has looked. A file is held to its row's length and
+   fingerprint: a damaged one, or another under the same name, is told of and
+   left. Stopped at its time, it is run again and goes on.
+
+An administrator does both from Settings → Media. **Copy files there** copies in
+the background, two minutes at a time so that an uploaded video never waits long
+(`CopyMediaToStoreJob`, `media_store_copies`). **Keep media there** has the site
+keep its media at the store from then on (`ChooseMediaStoreAction`). It is
+refused while the store lacks a file or has one the site has no more, and while
+the media address leads elsewhere: a file put at the store has to come back from
+the address. What was uploaded between that question and the choice is copied
+right after, and once more twenty minutes later, when no job that began before
+the move can still be storing a file at the store before. **Copy the rest**, or
+`media:copy-to <store> --from=<the one before>`, does that again whenever asked.
+Rows that still name this server's disks by then are named by the store as their
+files arrive, and what was hidden or erased meanwhile is closed there. So a move
+is: copy, point the address's DNS record at the store, choose. For the few
+minutes between the last two a picture just uploaded may be missing for some
+visitors.
+
+A store is compared by listing it, a thousand files a request, against the
+length each row gives. A video's original has no length of its own in its row
+and is only looked for.
+
+### Copies
+
+Once a site has chosen a store, every other place it could keep its media at
+holds a whole copy: this server, where its files were, and each other store that
+is connected. Any of them can take the first one's place. Nothing switches it
+on: connecting a store does. A site that never chose one has no copies and none
+of this runs.
+
+- **What is stored** reaches the copies within minutes. `media:mirror` runs every
+  five and brings the files of the rows changed since its last run
+  (`MediaMirroring::follow()`). A store connected a moment ago is filled whole
+  first, in as many runs as it takes, and so is one whose place was changed.
+- **What is hidden, erased or purged** leaves every place in one go
+  (`MediaRemover`, over `MediaDisks::everyPlace()`): the store the site serves
+  from, then the CDN, then the copies. Before the site has chosen a store, from
+  the connected ones too: its files may be on their way there. A copy that does not answer never keeps
+  the picture open, but the hiding or erasing is not done until it has let the
+  file go too, and is tried again. A cloud copy that fails once is asked nothing
+  more that time.
+- **Once a night** `media:mirror --whole` compares each copy with every row,
+  brings what it lacks and takes away what the site has no more, held back by
+  the same brake as a copying by hand. Settings → Media shows how each stands,
+  and one that has not been whole for two days is told of by email, once a week
+  (`MediaCopyIncompleteNotification`). A file the site's own store has lost makes
+  no copy incomplete: that is `media:audit`'s to tell.
+
+A picture the site's own store has lost is read from a copy when it is hidden
+or put back. One found nowhere while a copy does not answer stays named where it
+is until that copy does, and the hiding is tried again: the copy may have the
+only one.
+
+A deleted file's address is known only while the file is there to be listed. So
+an address the CDN did not forget is asked for again in the background for a day
+(`ForgetMediaAddressesJob`), whatever becomes of the picture meanwhile.
+
+When the store the site is at does not answer at all, the site goes on from
+another as it moves between any two: neither the comparison nor the choice needs
+the one it leaves. What was uploaded in its last minutes may be missing at the
+next one. While it can still be copied the choice is refused; once the store it
+is at does not give it any more, the administrator is told how many files and
+may go on without them. The steps are in
+`infrastructure/runbooks/media-stores.md`.
+
+**Backblaze B2 lets nothing be destroyed from here.** Its key is made without
+the right to delete (`deleteFiles`), so a deletion only hides the file. B2 keeps
+what is hidden and deletes it by its own clock, by the bucket's lifecycle rule:
+`daysFromHidingToDeleting`, 7. So somebody who has taken this server can empty
+every place but that one, and there are seven days to notice. A picture its
+author deleted is therefore gone from everywhere about 28 days after that: 21 in
+which the post can come back, and these, which begin once B2 has been reached.
 
 `MediaPathGenerator` builds the collision-resistant object key a file is
 stored at (a fresh UUID, never the client-supplied filename) from a single
@@ -1359,9 +1456,10 @@ variant rows are moved to those copies in one transaction — the asset made
 public files deleted: a failure before the rows move takes the copies back.
 Nothing is soft-deleted or purged: the post still references its picture,
 and `media:audit` finds every file where its row says. The post's purge only
-releases the asset (`releaseUnreferenced()`, in the database alone);
-`media:purge` deletes its files from the private disk once the media grace
-period has passed, as for any released asset.
+releases the asset (`releaseUnreferenced()`, in the database alone). The files
+of a post its author deleted are deleted by `posts:purge` right after; those of
+a post a moderator removed by `media:purge` once the media grace period has
+passed, as for any released asset.
 
 A hidden post a moderator restores (`RestorePostAction`) gets its picture
 back: `MediaLifecycleService::reinstate()` does the reverse in the same

@@ -180,6 +180,8 @@ infrastructure, and moves out once a second project exists.
   [`runbooks/infrastructure-verification.md`](runbooks/infrastructure-verification.md);
 - the media host: a name of its own for a target's pictures and video — see
   [`runbooks/media-host.md`](runbooks/media-host.md);
+- going on when the service a site keeps its media at fails — see
+  [`runbooks/media-stores.md`](runbooks/media-stores.md);
 - the live-updates service: Laravel Reverb, one for the host, in an application
   of its own (`live-updates/`) — see
   [`runbooks/live-updates.md`](runbooks/live-updates.md);

@@ -93,23 +93,24 @@ one, the line says so.
 
 - **Posts** (`posts`): author, title, description, source URL, category, tags,
   ratings, language, content rating. Public once published. An author's
-  delete is purged after 30 days (`config/posts.php`); posts a moderator hid
+  delete is purged after 21 days (`config/posts.php`); posts a moderator hid
   are kept. Kept when the account is deleted.
 - **Media** (`media_assets`, `config/media.php`): owner, original filename,
   type, size, dimensions, checksum, import URL. Images are re-encoded and
   videos transcoded without metadata — EXIF and GPS removed
   (`docs/architecture/media.md`). Video originals deleted 7 days after
-  processing; released files 7 days after release.
+  processing; released files 7 days after release, those of a post its author
+  deleted with the post, after 21.
 - **Link imports** (`config/import.php`): the server fetches the URL a member
   pastes; the URL is kept with the post.
 - **Comments, votes, ratings, saves, follows**: comments public, an author's
-  delete purged after 30 days; votes and ratings kept (private unless made
+  delete purged after 21 days; votes and ratings kept (private unless made
   public); saves and follows deleted with the account.
 - **Notifications**: kept until the account is deleted — no purge.
 - **Reports** (reason and free-text message) and **moderation logs**: kept
   indefinitely, staff only. No dedicated DMCA flow: copyright is a report
-  reason. Once a moderator hides or rejects a post, its picture is queued to
-  leave the public disk as the decision commits
+  reason. Once a moderator hides or rejects a post, or its author deletes it, its
+  picture is queued to leave the public disk as the decision commits
   (`MediaLifecycleService::withdraw()`), kept privately — moderators still see
   it — until the post is restored or purged. Its public address answers until
   that job runs, while a video is still being processed, while another post
@@ -376,6 +377,3 @@ Still open:
 2. A lawyer's review of the pages, above all for visitors in the EU.
 3. What Cloudflare Turnstile sets in the browser is not visible in the code.
 4. Postfix log retention on the host is not known here.
-5. A post an author deleted, or a moderator only hid, keeps its files
-   reachable by their address until it is purged (30 days for an author's
-   delete); finalising the removal takes them off at once.

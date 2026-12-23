@@ -5,6 +5,7 @@ namespace App\Services\Media;
 use App\Enums\MediaType;
 use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
+use App\Support\SiteOrigin;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 
@@ -36,7 +37,7 @@ final readonly class MediaAddressProbe
         try {
             $response = Http::connectTimeout(5)->timeout(20)->withoutRedirecting()
                 // As a page of the site asks for a picture to share it: the answer has to let the page read it.
-                ->withHeaders(['Origin' => $this->siteOrigin()])
+                ->withHeaders(['Origin' => SiteOrigin::current()])
                 ->get("{$address}/{$picture->path}");
         } catch (ConnectionException) {
             return 'Nothing answers at this address over HTTPS. Check its DNS record and its certificate.';
@@ -55,7 +56,7 @@ final readonly class MediaAddressProbe
             return "The address gives {$picture->path} without saying it is a picture (Content-Type: {$response->header('Content-Type')}).";
         }
 
-        return in_array($response->header('Access-Control-Allow-Origin'), ['*', $this->siteOrigin()], true)
+        return in_array($response->header('Access-Control-Allow-Origin'), ['*', SiteOrigin::current()], true)
             ? null
             : 'The address does not let the site’s pages read its pictures, so sharing one would stop working: it has to send Access-Control-Allow-Origin: *.';
     }
@@ -80,13 +81,5 @@ final readonly class MediaAddressProbe
         }
 
         return null;
-    }
-
-    /** The site's scheme, host and port, as a browser names the page a request comes from. */
-    private function siteOrigin(): string
-    {
-        $url = parse_url((string) config('app.url'));
-
-        return ($url['scheme'] ?? 'https').'://'.($url['host'] ?? 'localhost').(isset($url['port']) ? ':'.$url['port'] : '');
     }
 }

@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\Crypt;
  * @property string $endpoint
  * @property string $public_bucket
  * @property string $private_bucket
- * @property array{public: array{key: string, secret: string}, private: array{key: string, secret: string}} $credentials
+ * @property array{public: array{key: string, secret: string}, private: array{key: string, secret: string}, cdn?: array{zone: string, token: string}} $credentials
  * @property CarbonImmutable $checked_at when a file was last written, read and deleted in both places
  * @property int|null $updated_by_user_id
  * @property int $lock_version
@@ -54,7 +54,7 @@ class MediaStore extends Model
      * without the application key they were encrypted with, and only typing
      * them again helps.
      *
-     * @return array{public: array{key: string, secret: string}, private: array{key: string, secret: string}}|null
+     * @return array{public: array{key: string, secret: string}, private: array{key: string, secret: string}, cdn?: array{zone: string, token: string}}|null
      */
     public function readableCredentials(): ?array
     {

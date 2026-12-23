@@ -228,6 +228,7 @@ it('keeps a shared media asset active when one referencing post is purged', func
 
 it('soft-deletes the final-reference asset without touching the physical file', function () {
     Storage::fake('public');
+    Storage::fake('local');
     Storage::disk('public')->put('posts/final.jpg', 'bytes');
 
     $asset = MediaAsset::factory()->postImage()->create(['disk' => 'public', 'path' => 'posts/final.jpg']);
@@ -240,8 +241,11 @@ it('soft-deletes the final-reference asset without touching the physical file', 
 
     expect(app(PostRetentionPurgeService::class)->purge($post->id))->toBe(PostPurgeOutcome::Purged);
 
-    expect(MediaAsset::withTrashed()->findOrFail($asset->id)->trashed())->toBeTrue()
-        ->and(Storage::disk('public')->exists('posts/final.jpg'))->toBeTrue();
+    // Closed since the author deleted the post, and still there: posts:purge deletes it once the row's purge is committed.
+    $released = MediaAsset::withTrashed()->findOrFail($asset->id);
+    expect($released->trashed())->toBeTrue()
+        ->and(Storage::disk($released->disk)->exists($released->path))->toBeTrue()
+        ->and(Storage::disk('public')->allFiles())->toBe([]);
 });
 
 it('keeps moderation logs after the purge', function () {

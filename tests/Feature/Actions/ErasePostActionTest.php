@@ -190,7 +190,8 @@ it('finishes later what could not be deleted at once, and writes no variant of i
     $asset = $post->imageAsset;
     $real = app(MediaStorage::class);
     $storage = Mockery::mock(MediaStorage::class);
-    $storage->shouldReceive('deleteIfExists')->once()->andThrow(new RuntimeException('no such disk'));
+    $storage->shouldReceive('deleteIfExists')->atLeast()->once()->andThrow(new RuntimeException('no such disk'));
+    $storage->shouldReceive('allFiles')->andReturn([]);
     app()->instance(MediaStorage::class, $storage);
 
     expect(erase($this->admin, $post))->toBeFalse()

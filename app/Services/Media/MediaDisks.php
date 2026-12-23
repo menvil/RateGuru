@@ -31,10 +31,17 @@ final class MediaDisks
 
     public const string PRIVATE = 'media-private';
 
-    /** The settings the store was last read for: another request or job has others, and may have another store. */
+    /** Between a disk's name and the store that holds a copy of it: `media-public@bunny`. */
+    private const string AT = '@';
+
+    /** How a copy is asked while the site waits: once, and not for long. What it does not answer is asked again later. */
+    private const array OF_A_COPY = ['retries' => 0, 'http' => ['connect_timeout' => 3, 'timeout' => 60]];
+
+    /** The settings the stores were last read for: another request or job has others, and may have other stores. */
     private ?ResolvedProjectSettings $readFor = null;
 
-    private ?MediaStore $store = null;
+    /** @var array<string, MediaStore> */
+    private array $connected = [];
 
     /** @var array<string, FilesystemAdapter> */
     private array $opened = [];
@@ -100,11 +107,39 @@ final class MediaDisks
         };
     }
 
+    /** @return array{string, string} this server's own disks, the public one first */
+    public function serversOwn(): array
+    {
+        return [$this->serversPublic(), $this->serversPrivate()];
+    }
+
+    /**
+     * A place of a store by its name, whether or not the site keeps its media
+     * there now: to copy files to it, and to see what it has.
+     */
+    public function at(MediaStoreProvider $provider, MediaVisibility $visibility): Filesystem
+    {
+        if ($provider === MediaStoreProvider::Server) {
+            return $this->filesystem->disk($visibility === MediaVisibility::Public ? $this->serversPublic() : $this->serversPrivate());
+        }
+
+        $store = MediaStore::query()->where('provider', $provider)->first()
+            ?? throw new RuntimeException("{$provider->label()} is not connected.");
+
+        return $this->stores->open($store, $visibility);
+    }
+
     /** Whether its files are at a cloud service: each question asked of it is a request over the network. */
     public function isInTheCloud(string $disk): bool
     {
         return in_array($disk, [self::PUBLIC, self::PRIVATE], true)
             && ! in_array($this->chosen(), [null, MediaStoreProvider::Server], true);
+    }
+
+    /** The same of a place everyPlace() names. */
+    public function isACloudPlace(string $disk): bool
+    {
+        return str_contains($disk, self::AT) || $this->isInTheCloud($disk);
     }
 
     /**
@@ -120,13 +155,18 @@ final class MediaDisks
     /** The disk itself. */
     public function filesystem(string $disk): Filesystem
     {
+        if (str_contains($disk, self::AT)) {
+            [$name, $provider] = explode(self::AT, $disk, 2);
+            $store = $this->connected()[$provider] ?? throw new RuntimeException("The copy at {$provider} is not connected.");
+
+            return $this->opened[$disk] ??= $this->stores->open($store, $name === self::PUBLIC ? MediaVisibility::Public : MediaVisibility::Private, self::OF_A_COPY);
+        }
+
         if (! $this->isInTheCloud($disk)) {
             return $this->filesystem->disk($this->configured($disk));
         }
 
-        $store = $this->store();
-
-        return $this->opened[$disk] ??= $this->stores->open($store, $disk === self::PUBLIC ? MediaVisibility::Public : MediaVisibility::Private);
+        return $this->opened($this->store(), $disk);
     }
 
     /**
@@ -144,23 +184,80 @@ final class MediaDisks
         return $this->isInTheCloud($chosen) ? [$server, $chosen] : [$server];
     }
 
-    /** The cloud store the site keeps its media at, read once a request or job. */
+    /**
+     * The stores that hold a copy of what the site keeps at its own: this
+     * server and every other one that is connected. None until the site has
+     * chosen a store.
+     *
+     * @return list<MediaStoreProvider>
+     */
+    public function copies(): array
+    {
+        return $this->chosen() === null ? [] : $this->others();
+    }
+
+    /**
+     * Every store beside the site's own that may have a file of it: the ones
+     * that hold copies, and before the site has chosen a store the connected
+     * ones, which its files are being copied to.
+     *
+     * @return list<MediaStoreProvider>
+     */
+    public function others(): array
+    {
+        $chosen = $this->chosen() ?? MediaStoreProvider::Server;
+
+        return array_values(array_filter(
+            [MediaStoreProvider::Server, ...MediaStoreProvider::services()],
+            fn (MediaStoreProvider $provider): bool => $provider !== $chosen && ($provider === MediaStoreProvider::Server || isset($this->connected()[$provider->value])),
+        ));
+    }
+
+    /**
+     * Every place the site may have its media at, as the names of its public and
+     * its closed disk: first the one rows mean, then each other store's. What hides
+     * or deletes a file goes through them all (MediaRemover). A cloud copy's
+     * name is known here alone: no row ever holds one.
+     *
+     * @return non-empty-list<array{string, string}>
+     */
+    public function everyPlace(): array
+    {
+        return [[$this->public(), $this->private()], ...array_map(
+            fn (MediaStoreProvider $provider): array => $provider === MediaStoreProvider::Server ? $this->serversOwn() : [self::PUBLIC.self::AT.$provider->value, self::PRIVATE.self::AT.$provider->value],
+            $this->others(),
+        )];
+    }
+
+    private function opened(MediaStore $store, string $disk): FilesystemAdapter
+    {
+        return $this->opened[$disk.self::AT.$store->provider->value] ??= $this->stores->open($store, $disk === self::PUBLIC ? MediaVisibility::Public : MediaVisibility::Private);
+    }
+
+    /** The cloud store the site keeps its media at. */
     private function store(): MediaStore
+    {
+        return $this->connected()[$this->chosen()->value ?? ''] ?? throw new RuntimeException('The store the site keeps its media at is not connected.');
+    }
+
+    /** @return array<string, MediaStore> every connected store by its provider, read once a request or job */
+    private function connected(): array
     {
         $settings = $this->settings();
 
-        if ($this->store === null || $this->readFor !== $settings) {
-            $store = MediaStore::query()->where('provider', $settings->mediaStore())->first()
-                ?? throw new RuntimeException('The store the site keeps its media at is not connected.');
+        if ($this->readFor !== $settings) {
+            $stores = MediaStore::query()->get()->keyBy(fn (MediaStore $store): string => $store->provider->value)->all();
+            $versions = fn (array $stores): array => array_map(fn (MediaStore $store): array => [$store->id, $store->lock_version], $stores);
 
-            if ($this->store === null || $this->store->isNot($store) || $this->store->lock_version !== $store->lock_version) {
+            // Connected anew: opened anew.
+            if ($versions($stores) !== $versions($this->connected)) {
                 $this->opened = [];
             }
 
-            [$this->readFor, $this->store] = [$settings, $store];
+            [$this->readFor, $this->connected] = [$settings, $stores];
         }
 
-        return $this->store;
+        return $this->connected;
     }
 
     /** The disk config/filesystems.php knows it by; at a cloud store it has no other name. */

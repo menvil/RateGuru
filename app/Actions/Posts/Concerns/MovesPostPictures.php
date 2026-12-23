@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Actions\Moderation\Concerns;
+namespace App\Actions\Posts\Concerns;
 
 use App\Jobs\ReconcilePostPictureJob;
 use App\Models\Post;
@@ -8,8 +8,9 @@ use Illuminate\Support\Facades\DB;
 use Throwable;
 
 /**
- * Takes a post's picture off the public disk when a moderator takes the post
- * out of view, and puts it back when the post returns
+ * Takes a post's picture off the public disk when the post leaves the site —
+ * a moderator took it out of view, or its author deleted it — and puts it back
+ * when the post returns
  * (ReconcilePostPictureJob: MediaLifecycleService::withdraw() and
  * reinstate()).
  *

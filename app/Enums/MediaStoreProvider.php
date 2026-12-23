@@ -48,6 +48,12 @@ enum MediaStoreProvider: string
         return $this === self::Bunny;
     }
 
+    /** Whether the site can ask the CDN in front of it to forget a file (App\Services\Media\MediaCdn). */
+    public function hasACdnThatForgets(): bool
+    {
+        return $this === self::CloudflareR2;
+    }
+
     public function exampleEndpoint(): string
     {
         return match ($this) {

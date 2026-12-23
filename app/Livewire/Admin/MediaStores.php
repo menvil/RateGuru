@@ -2,11 +2,15 @@
 
 namespace App\Livewire\Admin;
 
+use App\Actions\Media\ChooseMediaStoreAction;
 use App\Actions\Media\DisconnectMediaStoreAction;
 use App\Actions\Media\SaveMediaStoreAction;
+use App\Actions\Media\StartMediaCopyAction;
 use App\Enums\MediaStoreProvider;
 use App\Exceptions\Media\CannotManageMediaStoreException;
+use App\Models\MediaMirror;
 use App\Models\MediaStore;
+use App\Models\MediaStoreCopy;
 use App\Models\User;
 use App\Support\Media\MediaStoreDraft;
 use App\Support\Settings\ProjectSettingsManager;
@@ -18,9 +22,10 @@ use Livewire\Component;
 
 /**
  * Settings → Media's services: where the site can keep its pictures and
- * video, which of them are connected, and the drawer one is connected in. A
- * component of its own, since a connection is tried and kept at once, not
- * with the page's draft.
+ * video, which of them are connected, the drawer one is connected in, copying
+ * the files to one, how far that is, and having the site keep them there. A
+ * component of its own, since each is done at once, not with the page's
+ * draft.
  *
  * A secret is never read back: the drawer says one is saved, and a field left
  * empty keeps it. Every request asks again that the viewer may manage the
@@ -38,6 +43,10 @@ final class MediaStores extends Component
     #[Locked]
     public ?string $disconnecting = null;
 
+    /** The store asked about before the site keeps its media there. */
+    #[Locked]
+    public ?string $choosing = null;
+
     /** The version the open drawer was drawn from; 0 for a service not connected yet. */
     #[Locked]
     public int $lockVersion = 0;
@@ -51,6 +60,10 @@ final class MediaStores extends Component
 
     public ?string $problem = null;
 
+    /** How many files the next store lacks and the one before does not give: what is agreed to by going on. */
+    #[Locked]
+    public ?int $without = null;
+
     public function boot(): void
     {
         abort_unless(Gate::allows('manage-project-settings'), 403);
@@ -60,7 +73,7 @@ final class MediaStores extends Component
     {
         $service = $this->service($provider);
         $store = MediaStore::query()->where('provider', $service)->first();
-        [$this->editing, $this->disconnecting, $this->problem] = [$service->value, null, null];
+        [$this->editing, $this->disconnecting, $this->choosing, $this->problem, $this->without] = [$service->value, null, null, null, null];
         $this->lockVersion = $store->lock_version ?? 0;
         $keys = $store?->readableCredentials();
         $this->hasKeys = $keys !== null;
@@ -72,6 +85,8 @@ final class MediaStores extends Component
             'key' => $keys === null || $service->hasAKeyForEachPlace() ? '' : $keys['public']['key'],
             'public_secret' => '',
             'private_secret' => '',
+            'cdn_zone' => $keys['cdn']['zone'] ?? '',
+            'cdn_token' => '',
         ];
         $this->resetValidation();
     }
@@ -94,8 +109,11 @@ final class MediaStores extends Component
             'form.key' => $each ? ['nullable'] : ['required', 'string', 'max:255'],
             'form.public_secret' => $secret,
             'form.private_secret' => $each ? $secret : ['nullable'],
+            'form.cdn_zone' => ['nullable', 'string', 'regex:/^[0-9a-f]{32}$/D'],
+            'form.cdn_token' => ['nullable', 'string', 'max:255'],
         ], [
             'form.endpoint.required' => 'Enter the endpoint.',
+            'form.cdn_zone.regex' => 'Copy it from the domain’s Overview page at Cloudflare: 32 letters and digits.',
             'form.*.regex' => 'Letters, digits, dots and hyphens, from 3 to 63 of them.',
             'form.public_bucket.required' => "Enter the {$service->placeName()}’s name.",
             'form.private_bucket.required' => "Enter the {$service->placeName()}’s name.",
@@ -113,6 +131,8 @@ final class MediaStores extends Component
                 privateKey: $each ? $form['private_bucket'] : $form['key'],
                 publicSecret: (string) $form['public_secret'],
                 privateSecret: (string) ($each ? $form['private_secret'] : $form['public_secret']),
+                cdnZone: (string) ($form['cdn_zone'] ?? ''),
+                cdnToken: (string) ($form['cdn_token'] ?? ''),
             ), $this->lockVersion);
         } catch (CannotManageMediaStoreException $exception) {
             $this->problem = $exception->getMessage();
@@ -126,7 +146,7 @@ final class MediaStores extends Component
 
     public function close(): void
     {
-        $this->reset('editing', 'disconnecting', 'lockVersion', 'hasKeys', 'form', 'problem');
+        $this->reset('editing', 'disconnecting', 'choosing', 'lockVersion', 'hasKeys', 'form', 'problem', 'without');
         $this->resetValidation();
     }
 
@@ -152,18 +172,63 @@ final class MediaStores extends Component
         $this->dispatch('rg-admin-toast', message: "{$service->label()} is disconnected and its keys are forgotten.", tone: 'success');
     }
 
+    public function copyTo(string $provider, StartMediaCopyAction $action): void
+    {
+        $store = $this->store($provider);
+
+        try {
+            $action->handle($this->viewer(), $store);
+        } catch (CannotManageMediaStoreException $exception) {
+            $this->dispatch('rg-admin-toast', message: $exception->getMessage(), tone: 'error');
+
+            return;
+        }
+
+        $this->dispatch('rg-admin-toast', message: "Copying to {$store->label()} has begun. It goes on in the background: you can leave this page.", tone: 'success');
+    }
+
+    public function askToChoose(string $provider): void
+    {
+        $this->close();
+        $this->choosing = $this->store($provider)->value;
+    }
+
+    public function choose(ChooseMediaStoreAction $action): void
+    {
+        $store = $this->store((string) $this->choosing);
+        $this->problem = null;
+
+        try {
+            $action->handle($this->viewer(), $store, $this->without);
+        } catch (CannotManageMediaStoreException $exception) {
+            [$this->problem, $this->without] = [$exception->getMessage(), $exception->without];
+
+            return;
+        }
+
+        $this->close();
+        $this->dispatch('rg-admin-toast', message: "The site keeps its pictures and video at {$store->label()} from now on.", tone: 'success');
+    }
+
     public function render(ProjectSettingsManager $settings): View
     {
         $stores = MediaStore::query()->get()->keyBy(fn (MediaStore $store): string => $store->provider->value);
+        $mirrors = MediaMirror::query()->get()->keyBy(fn (MediaMirror $mirror): string => $mirror->provider->value);
         $chosen = $settings->current()->mediaStore() ?? MediaStoreProvider::Server;
 
+        $rows = array_map(fn (MediaStoreProvider $service): array => [
+            'service' => $service,
+            'store' => $stores->get($service->value),
+            'chosen' => $service === $chosen,
+            'copy' => MediaStoreCopy::latestTo($service),
+            'mirror' => $mirrors->get($service->value),
+        ], [MediaStoreProvider::Server, ...MediaStoreProvider::services()]);
+
         return view('livewire.admin.media-stores', [
-            'chosen' => $chosen,
-            'services' => array_map(fn (MediaStoreProvider $service): array => [
-                'service' => $service,
-                'store' => $stores->get($service->value),
-                'chosen' => $service === $chosen,
-            ], MediaStoreProvider::services()),
+            'rows' => $rows,
+            // Read again while a copying is on its way, and only then.
+            'copying' => array_filter($rows, fn (array $row): bool => $row['copy']?->isGoing() === true) !== [],
+            'to' => $this->choosing !== null ? $this->store($this->choosing) : null,
             'service' => $this->editing !== null ? $this->service($this->editing) : null,
             'leaving' => $this->disconnecting !== null ? $this->service($this->disconnecting) : null,
         ]);
@@ -175,6 +240,12 @@ final class MediaStores extends Component
         abort_unless($service !== null && in_array($service, MediaStoreProvider::services(), true), 404);
 
         return $service;
+    }
+
+    /** A connected service, or this server. */
+    private function store(string $provider): MediaStoreProvider
+    {
+        return $provider === MediaStoreProvider::Server->value ? MediaStoreProvider::Server : $this->service($provider);
     }
 
     private function viewer(): User
