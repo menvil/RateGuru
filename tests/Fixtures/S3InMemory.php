@@ -40,6 +40,9 @@ final class S3InMemory
     /** Asked before a file is stored; what it returns is the answer, unless null. */
     public ?Closure $onPut = null;
 
+    /** Told of each file deleted, once it is. */
+    public ?Closure $onDelete = null;
+
     /** @param  array<string, mixed>  $options */
     public function __invoke(RequestInterface $request, array $options): PromiseInterface
     {
@@ -80,6 +83,7 @@ final class S3InMemory
     private function deleted(string $key): PromiseInterface
     {
         unset($this->files[$key]);
+        $this->onDelete === null ?: ($this->onDelete)($key);
 
         return Create::promiseFor(new Response(204));
     }

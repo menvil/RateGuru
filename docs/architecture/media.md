@@ -417,8 +417,8 @@ the right to delete (`deleteFiles`), so a deletion only hides the file. B2 keeps
 what is hidden and deletes it by its own clock, by the bucket's lifecycle rule:
 `daysFromHidingToDeleting`, 7. So somebody who has taken this server can empty
 every place but that one, and there are seven days to notice. A picture its
-author deleted is therefore gone from everywhere 28 days after that: 21 in which
-the post can come back, and these.
+author deleted is therefore gone from everywhere about 28 days after that: 21 in
+which the post can come back, and these, which begin once B2 has been reached.
 
 `MediaPathGenerator` builds the collision-resistant object key a file is
 stored at (a fresh UUID, never the client-supplied filename) from a single

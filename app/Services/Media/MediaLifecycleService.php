@@ -388,7 +388,7 @@ final class MediaLifecycleService
 
             try {
                 foreach ($moves as [$from, $to]) {
-                    if (($found = $this->found($from)) !== null) {
+                    if (($found = $this->found($from, isSought: true)) !== null) {
                         $this->copy($found, $to, MediaVisibility::Public);
                         $copied[] = $to;
                     }
@@ -446,11 +446,15 @@ final class MediaLifecycleService
     /**
      * Where the file is: a store the site has just moved to may have it a
      * moment later than the one before, and one the site's store has lost may
-     * be at a copy. A copy that does not answer has nothing, then: it must not
-     * keep a picture open.
+     * be at a copy.
+     *
+     * @param  bool  $isSought  whether it has to be known where it is: a picture is put back with all its files or not
+     *                          yet. A copy that does not answer has nothing otherwise: it must not keep a picture open.
      */
-    private function found(MediaLocation $file): ?MediaLocation
+    private function found(MediaLocation $file, bool $isSought = false): ?MediaLocation
     {
+        $silent = null;
+
         foreach ($this->disks->everyPlace() as $number => $place) {
             $there = new MediaLocation($place[$this->disks->isPublic($file->disk) ? 0 : 1], $file->path);
 
@@ -463,8 +467,12 @@ final class MediaLifecycleService
                     throw $exception;
                 }
 
-                report($exception);
+                $silent = $exception;
             }
+        }
+
+        if ($silent !== null) {
+            $isSought ? throw $silent : report($silent);
         }
 
         return null;
@@ -571,7 +579,9 @@ final class MediaLifecycleService
         $seconds = (int) config('media.lifecycle.purge_lock.ttl_seconds');
         $disks = app(MediaDisks::class);
 
-        // A video and its renditions go to a cloud service and back over the network, one at a time.
-        return $store->lock("media-purge:{$assetId}", $disks->isInTheCloud($disks->public()) ? max($seconds, self::CLOUD_LOCK_SECONDS) : $seconds);
+        // A video and its renditions go to a cloud service and back over the network, one at a time; and are deleted there.
+        $isRemote = array_any($disks->everyPlace(), fn (array $place): bool => $disks->isACloudPlace($place[0]));
+
+        return $store->lock("media-purge:{$assetId}", $isRemote ? max($seconds, self::CLOUD_LOCK_SECONDS) : $seconds);
     }
 }

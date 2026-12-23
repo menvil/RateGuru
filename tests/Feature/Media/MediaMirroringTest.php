@@ -275,3 +275,41 @@ it('leaves a copy another run is at to that run', function () {
     expect($this->cloud->in('zone-media'))->toBe([])
         ->and(Storage::disk('public')->allFiles())->toHaveCount(1);
 });
+
+it('has Cloudflare forget what went, though something else of the picture would not', function () {
+    Exceptions::fake();
+    copiesAreKept($this->admin);
+    $picture = uploadedPicture($this->admin);
+    app(MediaVariantWriter::class)->write($picture, $this->cloud->files["rg-media/{$picture->path}"], variantSpec());
+    Post::factory()->create(['image_asset_id' => $picture->id, 'status' => PostStatus::Hidden]);
+    // The picture's own file is deleted, and its directory can no longer be listed.
+    $this->cloud->onDelete = function (string $key) use ($picture): void {
+        $key === "rg-media/{$picture->path}" && $this->cloud->silent = ['rg-media'];
+    };
+
+    expect(app(MediaLifecycleService::class)->withdraw($picture))->toBeFalse();
+    Http::assertSent(fn ($request): bool => str_contains($request->url(), 'purge_cache') && in_array("https://media.example.com/{$picture->path}", $request['files'], true));
+});
+
+it('puts a picture back with all its files, or not yet while a copy that may have one does not answer', function () {
+    Exceptions::fake();
+    copiesAreKept($this->admin);
+    $picture = uploadedPicture($this->admin);
+    $post = Post::factory()->create(['image_asset_id' => $picture->id, 'status' => PostStatus::Hidden]);
+    $media = app(MediaLifecycleService::class);
+    $media->withdraw($picture);
+    $this->artisan('media:mirror')->assertSuccessful();
+    $hidden = $picture->fresh()->path;
+    // The site's own store and this server have lost it: Bunny alone has it.
+    unset($this->cloud->files["rg-private/{$hidden}"]);
+    Storage::disk('local')->delete($hidden);
+    $post->update(['status' => PostStatus::Published]);
+
+    $this->cloud->silent = ['zone-media', 'zone-private'];
+    expect(fn () => $media->reinstate($picture))->toThrow(Exception::class)
+        ->and($picture->fresh()->path)->toBe($hidden);
+
+    $this->cloud->silent = [];
+    expect($media->reinstate($picture))->toBeTrue()
+        ->and($this->cloud->in('rg-media'))->toBe([$picture->path]);
+});

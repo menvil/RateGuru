@@ -53,14 +53,16 @@ final readonly class MediaRemover
             }
 
             if ($number === 0) {
-                // Not before the files are gone: it could keep one again.
-                $failure ??= $this->forgotten($open);
+                // Not before the files are gone: it could keep one again. And whatever would not go: the rest has.
+                $unforgotten = $this->forgotten($open);
+                $failure ??= $unforgotten;
             }
         }
 
         if ($copiesToo && in_array(MediaStoreProvider::CloudflareR2, $this->disks->copies(), true)) {
             // The media address leads to R2 for a while before the site keeps its media there, and may have given one meanwhile.
-            $failure ??= $this->forgotten($open);
+            $unforgotten = $this->forgotten($open);
+            $failure ??= $unforgotten;
         }
 
         if ($failure !== null) {

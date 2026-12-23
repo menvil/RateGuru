@@ -155,13 +155,17 @@ final readonly class MediaStoreCopier
                     continue;
                 }
 
-                $copied += (int) $this->copyFile($file, $source[$place], $target[$place], $isPublic, $to === MediaStoreProvider::Server);
+                $isNew = $this->copyFile($file, $source[$place], $target[$place], $isPublic, $to === MediaStoreProvider::Server);
 
                 // Hidden or erased while it was being copied: the copy was closed before this came.
                 if ($isPublic && ! $this->isStillNamed($file->location)) {
                     self::deleteFrom($target[$place], $file->location->path);
                     $this->cdn->forget([$file->location->path]);
+
+                    continue;
                 }
+
+                $copied += (int) $isNew;
             } catch (UnfitMediaFileException) {
                 $failed++;
             }
