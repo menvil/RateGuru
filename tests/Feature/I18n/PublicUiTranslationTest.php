@@ -82,7 +82,7 @@ it('translates, in every language, the lines these screens used to carry as Engl
     // What any other language can still get wrong is its own text: a line
     // left as the English it replaced, which the parity check cannot tell
     // from a translation. Every language, without a request each.
-    $lines = ['auth.login.remember', 'auth.login.forgot_password', 'auth.fields.password_confirmation', 'auth.forgot_password.action', 'profile.delete.title', 'profile.information.title', 'profile.password.update_title'];
+    $lines = ['auth.login.remember', 'auth.login.forgot_password', 'auth.fields.password_confirmation', 'auth.forgot_password.action', 'auth.forgot_password.not_arrived', 'auth.forgot_password.sent_again', 'profile.delete.title', 'profile.information.title', 'profile.password.update_title'];
 
     foreach (translatedLocales() as $locale) {
         foreach ($lines as $key) {
@@ -110,5 +110,10 @@ it('reports a password reset link in the visitor language', function (string $lo
     $this->withSession(['locale' => $locale])
         ->from(route('password.request'))
         ->post(route('password.email'), ['email' => "reader-{$locale}@example.test"])
-        ->assertSessionHas('status', __('passwords.sent', [], $locale));
+        ->assertRedirect(route('password.request'));
+
+    $this->withSession(['locale' => $locale])
+        ->get(route('password.request'))
+        ->assertSee(__('passwords.sent', [], $locale))
+        ->assertSee(__('auth.forgot_password.not_arrived', [], $locale));
 })->with(representativeLocales());

@@ -1715,6 +1715,11 @@ select:disabled {
         color: var(--rg-text-2);
     }
 
+    /* Focused by the screen itself where a step has no field (rgGameSignIn), never by Tab. */
+    .rg-game__signup-as:focus {
+        outline: none;
+    }
+
     .rg-game__signup-password-head {
         display: flex;
         align-items: baseline;

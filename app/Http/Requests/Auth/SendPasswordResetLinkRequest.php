@@ -5,6 +5,7 @@ namespace App\Http\Requests\Auth;
 use App\Enums\AuthModalMode;
 use App\Http\Requests\Auth\Concerns\CarriesAuthSurface;
 use App\Http\Requests\Auth\Concerns\NormalizesEmail;
+use App\Support\Auth\AuthSurfaceContext;
 use Illuminate\Foundation\Http\FormRequest;
 
 final class SendPasswordResetLinkRequest extends FormRequest
@@ -16,6 +17,7 @@ final class SendPasswordResetLinkRequest extends FormRequest
     {
         return [
             'email' => ['required', 'string', 'email', 'max:255'],
+            AuthSurfaceContext::RESEND_FIELD => ['sometimes', 'nullable', 'string'],
             ...$this->authSurfaceRules(),
         ];
     }

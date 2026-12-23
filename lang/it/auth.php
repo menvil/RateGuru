@@ -59,6 +59,8 @@ return [
         'title' => 'Reimposta password',
         'intro' => 'Inserisca il suo indirizzo e-mail e le invieremo un link per scegliere una nuova password.',
         'action' => 'Inviami un link via e-mail',
+        'not_arrived' => 'Se l’e-mail non arriva entro qualche minuto, controlli la cartella dello spam.',
+        'sent_again' => 'Abbiamo inviato di nuovo l’e-mail.',
     ],
 
     'reset_password' => [

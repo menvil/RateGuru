@@ -59,6 +59,8 @@ return [
         'title' => 'Rivendos fjalëkalimin',
         'intro' => 'Shkruani adresën tuaj të email-it dhe do t’ju dërgojmë një lidhje për të zgjedhur një fjalëkalim të ri.',
         'action' => 'Më dërgo një lidhje me email',
+        'not_arrived' => 'Nëse email-i nuk mbërrin brenda pak minutash, kontrolloni dosjen e postës së padëshiruar.',
+        'sent_again' => 'E dërguam sërish email-in.',
     ],
 
     'reset_password' => [

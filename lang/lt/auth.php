@@ -59,6 +59,8 @@ return [
         'title' => 'Slaptažodžio atkūrimas',
         'intro' => 'Įveskite savo el. pašto adresą ir atsiųsime nuorodą naujam slaptažodžiui nustatyti.',
         'action' => 'Atsiųsti nuorodą',
+        'not_arrived' => 'Jei laiškas neateina per kelias minutes, patikrinkite šlamšto aplanką.',
+        'sent_again' => 'Išsiuntėme laišką dar kartą.',
     ],
 
     'reset_password' => [

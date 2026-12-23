@@ -30,10 +30,66 @@ it('emails the link and comes back to the page with the modal saying so', functi
 
     expect($modal->getAttribute('data-auth-modal-open'))->toBe('true')
         ->and($modal->getAttribute('data-auth-modal-mode'))->toBe('forgot-password')
-        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-forgot-password-panel"]//*[@data-testid="auth-notice"])', $modal))
+        ->and($xpath->evaluate('string(.//*[@data-testid="auth-modal-forgot-password-panel"]//*[@data-testid="auth-modal-reset-link-sent"])', $modal))
         ->toContain(trans('passwords.sent'))
-        // The notice belongs to the reset-link state only.
-        ->and($xpath->query('.//*[@data-testid="auth-modal-sign-in-panel"]//*[@data-testid="auth-notice"]', $modal)->length)->toBe(0);
+        ->toContain('ivan@example.com')
+        ->toContain(trans('auth.forgot_password.not_arrived'))
+        // Said of the reset link alone: the sign-in screen beside it says nothing of it.
+        ->and($xpath->query('.//*[@data-testid="auth-modal-sign-in-panel"]//*[@data-testid="auth-modal-reset-link-sent"]', $modal)->length)->toBe(0)
+        // The form is kept behind it for Change, with the address to put right.
+        ->and($xpath->evaluate('string(.//input[@id="modal-forgot-password-email"]/@value)', $modal))->toBe('ivan@example.com');
+});
+
+it('comes back to the same screen when the link is asked for again too soon', function (array $surface, string $from, string $testId) {
+    Notification::fake();
+    User::factory()->create(['email' => 'ivan@example.com']);
+    $send = fn (array $extra = []) => $this->from($from)->post('/forgot-password', ['email' => 'ivan@example.com'] + $surface + $extra)->assertRedirect($from);
+
+    $send();
+    $send(['_auth_resend' => '1']);
+
+    $page = livewireDom($this->get($from)->assertOk()->getContent());
+    $screen = '//*[@data-testid="'.$testId.'-sent"]';
+
+    expect($page->evaluate("string({$screen})"))->toContain('ivan@example.com')
+        ->and($page->evaluate("string({$screen}//*[@data-testid=\"{$testId}-refused\"])"))->toContain(trans('passwords.throttled'));
+    Notification::assertCount(1);
+})->with([
+    'the dialog' => fn (): array => [authModalFields('forgot-password', '/?sort=top'), '/?sort=top', 'auth-modal-reset-link'],
+    'the page' => fn (): array => [[], '/forgot-password', 'reset-link'],
+]);
+
+it('says that a link asked for again was sent again, not the same as before', function (array $surface, string $from, string $testId) {
+    Notification::fake();
+    User::factory()->create(['email' => 'ivan@example.com']);
+    $send = fn (array $extra = []) => $this->from($from)->post('/forgot-password', ['email' => 'ivan@example.com'] + $surface + $extra)->assertRedirect($from);
+    $says = fn (): string => livewireDom($this->get($from)->assertOk()->getContent())->evaluate('string(//*[@data-testid="'.$testId.'-sent"]//*[@role="status"])');
+
+    $send();
+    expect($says())->toContain(trans('passwords.sent'));
+
+    $this->travel(2)->minutes();
+    $send(['_auth_resend' => '1']);
+
+    expect($says())->toContain(trans('auth.forgot_password.sent_again'))->not->toContain(trans('passwords.sent'));
+    Notification::assertCount(2);
+})->with([
+    'the dialog' => fn (): array => [authModalFields('forgot-password', '/?sort=top'), '/?sort=top', 'auth-modal-reset-link'],
+    'the page' => fn (): array => [[], '/forgot-password', 'reset-link'],
+]);
+
+it('shows the form, not the screen of a link sent, when the form itself was refused', function () {
+    Notification::fake();
+    User::factory()->create(['email' => 'ivan@example.com']);
+    $send = fn () => $this->from('/forgot-password')->post('/forgot-password', ['email' => 'ivan@example.com']);
+
+    $send();
+    $send();
+
+    $this->get('/forgot-password')->assertOk()
+        ->assertSee(trans('auth.forgot_password.intro'))
+        ->assertSee(trans('passwords.throttled'))
+        ->assertDontSee('data-testid="reset-link-sent"', false);
 });
 
 it('reopens the modal in the reset-link state when the address has no account', function () {
@@ -103,8 +159,15 @@ it('leaves the standalone page answering on the page itself', function () {
     $this->from('/forgot-password')
         ->post('/forgot-password', ['email' => 'ivan@example.com'])
         ->assertRedirect('/forgot-password')
-        ->assertSessionHas('status', trans('passwords.sent'))
         ->assertSessionMissing('auth_modal');
+
+    // Where it went, in place of the question for the email; the next visit asks again.
+    $this->get('/forgot-password')->assertOk()
+        ->assertSee('data-testid="reset-link-sent"', false)
+        ->assertSee(trans('passwords.sent'))
+        ->assertSeeInOrder(['data-testid="reset-link-email"', 'ivan@example.com'], false);
+    $this->get('/forgot-password')->assertOk()
+        ->assertDontSee('data-testid="reset-link-sent"', false);
 
     $this->from('/forgot-password')
         ->post('/forgot-password', ['email' => 'nobody@example.com'])

@@ -59,6 +59,8 @@ return [
         'title' => 'I-reset ang password',
         'intro' => 'Ilagay ang iyong email address at padadalhan ka namin ng link para pumili ng bagong password.',
         'action' => 'I-email sa akin ang link',
+        'not_arrived' => 'Kung hindi dumating ang email sa loob ng ilang minuto, tingnan ang iyong spam folder.',
+        'sent_again' => 'Ipinadala namin ulit ang email.',
     ],
 
     'reset_password' => [

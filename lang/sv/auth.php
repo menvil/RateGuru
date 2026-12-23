@@ -59,6 +59,8 @@ return [
         'title' => 'Återställ lösenord',
         'intro' => 'Ange din e-postadress så skickar vi en länk där du kan välja ett nytt lösenord.',
         'action' => 'Mejla mig en länk',
+        'not_arrived' => 'Om mejlet inte har kommit inom några minuter, titta i skräpposten.',
+        'sent_again' => 'Vi har skickat mejlet igen.',
     ],
 
     'reset_password' => [

@@ -59,6 +59,8 @@ return [
         'title' => 'Şifre sıfırlama',
         'intro' => 'E-posta adresinizi girin, size yeni bir şifre belirlemeniz için bağlantı gönderelim.',
         'action' => 'Bana bağlantı gönder',
+        'not_arrived' => 'E-posta birkaç dakika içinde gelmezse spam klasörünüze bakın.',
+        'sent_again' => 'E-postayı yeniden gönderdik.',
     ],
 
     'reset_password' => [

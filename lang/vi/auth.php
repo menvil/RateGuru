@@ -59,6 +59,8 @@ return [
         'title' => 'Đặt lại mật khẩu',
         'intro' => 'Nhập địa chỉ email của bạn, chúng tôi sẽ gửi liên kết để bạn chọn mật khẩu mới.',
         'action' => 'Gửi liên kết qua email cho tôi',
+        'not_arrived' => 'Nếu không nhận được email sau vài phút, hãy kiểm tra thư mục thư rác.',
+        'sent_again' => 'Chúng tôi đã gửi lại email.',
     ],
 
     'reset_password' => [

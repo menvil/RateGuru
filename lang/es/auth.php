@@ -59,6 +59,8 @@ return [
         'title' => 'Restablecer contraseña',
         'intro' => 'Escriba su correo electrónico y le enviaremos un enlace para elegir una contraseña nueva.',
         'action' => 'Enviarme un enlace por correo',
+        'not_arrived' => 'Si el correo no llega en unos minutos, revise la carpeta de spam.',
+        'sent_again' => 'Hemos enviado el correo de nuevo.',
     ],
 
     'reset_password' => [
