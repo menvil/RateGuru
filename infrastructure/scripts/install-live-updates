@@ -649,13 +649,14 @@ finish() {
 }
 
 # install_build — unpacked beside the others and moved into place whole. The
-# build the host has is put there again where its service does not answer: what
-# is wrong may be its files.
+# build the host has is put there again where its service does not answer the
+# sites it was given: what is wrong may be its files.
 install_build() {
     local builds new
 
     [[ "${BUNDLED}" == true ]] || return 0
-    if [[ "${INSTALLED_BUILD}" == "${SOURCE_BUILD}" ]] && service_is_active && service_answers; then
+    if [[ "$(readlink "$(physical "${CURRENT_LINK}")")" == "builds/${SOURCE_BUILD}" && "${INSTALLED_BUILD}" == "${SOURCE_BUILD}" ]] \
+        && service_is_active && service_answers "$(physical "${SITES_FILE}")"; then
         return 0
     fi
 

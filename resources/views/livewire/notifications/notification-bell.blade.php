@@ -5,9 +5,9 @@
             x-data="{
                 open: false,
                 stale: false,
-                told({ unread, newest }) {
+                told({ unread, newest, older }) {
                     const listed = this.$root.dataset.newest;
-                    this.stale ||= unread !== this.$wire.unread || (newest ?? listed) !== listed;
+                    this.stale ||= older || unread !== this.$wire.unread || (newest ?? listed) !== listed;
                     this.$wire.unread = unread;
                     this.follow();
                 },

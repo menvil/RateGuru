@@ -223,6 +223,29 @@ it('knows a notice that came while the next page was on its way', function () {
     waitForScript($page, "location.pathname === '{$path}' && document.querySelector('".LIVE_BADGE."')?.textContent", '1');
 });
 
+it('lists what is new on a page brought back as it was left, though the number is the same', function () {
+    $this->service = startLiveService($this->port, $this->scratch);
+    noticeArrives($this->member, 'The first one');
+    $page = openPageWithBell(route('feed'), unread: 1);
+    waitForConnections(1);
+    $listed = "document.querySelector('[data-testid=\"notifications-dropdown\"]').innerText";
+    $page->click('[data-testid="notification-bell"] > button');
+    waitForScript($page, "{$listed}.includes('The first one')");
+
+    $page->script("Livewire.navigate('".route('profile.edit')."')");
+    waitForScript($page, "location.pathname === '".parse_url(route('profile.edit'), PHP_URL_PATH)."' && document.querySelector('".LIVE_BADGE."') !== null");
+
+    // Read elsewhere, and another one arrived.
+    $this->member->unreadNotifications()->update(['read_at' => now()]);
+    noticeArrives($this->member, 'The other one');
+    waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '1');
+
+    $page->script('history.back()');
+    waitForScript($page, "location.pathname === '/' && document.querySelector('".LIVE_BADGE."')?.checkVisibility() && {$listed} !== undefined");
+    $page->script("Alpine.\$data(document.querySelector('[data-testid=\"notification-bell\"]')).open || document.querySelector('[data-testid=\"notification-bell\"] > button').click()");
+    waitForScript($page, "{$listed}.includes('The other one')");
+});
+
 it('asks at a time of its own after a service that stopped left every page at once', function () {
     config(['live_updates.page.spread' => 600]);
     $this->service = startLiveService($this->port, $this->scratch);

@@ -59,7 +59,7 @@ function drawn() {
         unread = Number(bell.unread);
         shown = at;
     } else if (unread !== null) {
-        setTimeout(show);
+        setTimeout(() => show({ older: true }));
     }
 }
 
@@ -248,12 +248,15 @@ function tell(count) {
 
     unread = count.unread;
     shown = count.at;
-    show(count.newest);
+    show({ newest: count.newest });
 }
 
-/** The newest notice not read, where the site named it: the same number may stand for other notices. */
-function show(newest) {
-    window.dispatchEvent(new CustomEvent('rg-unread-notices', { detail: { unread, newest } }));
+/**
+ * The same number may stand for other notices than the page lists: the site names the newest where it was asked, and a
+ * page older than the count cannot tell.
+ */
+function show({ newest, older = false }) {
+    window.dispatchEvent(new CustomEvent('rg-unread-notices', { detail: { unread, newest, older } }));
 }
 
 document.addEventListener('visibilitychange', () => {

@@ -42,8 +42,9 @@ passed "installed: $(grep '^LIVE-UPDATES' <<<"${output}")"
 
 # The workers of before finish what they hold and leave.
 for _ in $(seq 1 20); do
-    room=true
-    for worker in $(pgrep -P "${nginx_master}"); do
+    workers="$(pgrep -P "${nginx_master}" || true)"
+    [[ -n "${workers}" ]] && room=true || room=false
+    for worker in ${workers}; do
         [[ "$(nginx_files "${worker}")" == 8192 ]] || room=false
     done
     [[ "${room}" == false ]] || break

@@ -452,10 +452,37 @@ it('puts the build it has in place again when its files are damaged', function (
     [$exit, $output] = liveUpdatesRun($this->host, 'apply');
     expect($exit)->toBe(0, $output)->and(file_get_contents($artisan))->toBe($whole)->not->toBe('');
 
-    // One that answers is left as it is.
+    // One that answers the sites it was given is left as it is, though a site has another key now.
     file_put_contents($artisan, '');
+    file_put_contents($this->host['root'].'/home/www/rateguru/staging/shared/.env', "APP_KEY=base64:YW5vdGhlcg==\n");
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)->and(file_get_contents($artisan))->toBe('');
+});
+
+it('runs the build of before again when that one is asked for after an upgrade that was cut off', function () {
+    liveUpdatesBundle($this->host);
     liveUpdatesRun($this->host, 'apply');
-    expect(file_get_contents($artisan))->toBe('');
+    $before = liveUpdatesBuildId($this->host);
+    $current = $this->host['root'].'/opt/rateguru-live-updates/current';
+
+    // The code of another checkout, which is another build.
+    $upgrade = $this->host;
+    $upgrade['env']['RATEGURU_LIVEUPDATES_SOURCE_DIR'] = $other = $this->host['scratch'].'/other-checkout';
+    mkdir($other);
+    foreach (['host', 'config', 'bootstrap'] as $directory) {
+        File::copyDirectory(base_path('infrastructure/live-updates/'.$directory), $other.'/'.$directory);
+    }
+    file_put_contents($other.'/composer.lock', '{}');
+    liveUpdatesBundle($upgrade);
+    touch($this->host['scratch'].'/cut-off');
+    liveUpdatesRun($upgrade, 'apply');
+    expect(readlink($current))->toBe('builds/'.liveUpdatesBuildId($upgrade))->not->toBe('builds/'.$before);
+
+    liveUpdatesBundle($this->host);
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toContain("LIVE-UPDATES on — build {$before}")
+        ->and(readlink($current))->toBe('builds/'.$before);
 });
 
 it('starts the earlier service again though it was between two starts of its own', function () {

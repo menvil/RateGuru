@@ -936,6 +936,14 @@ it('tells a live site whose Nginx still serves the earlier render, and reloads i
     expect($exit)->toBe(1, $output);
     expect($output)->toContain('Nginx does not serve the current render')->not->toContain('DRIFT    file:');
 
+    // A reload that fails leaves the file it found: read again, it is the current render that answers.
+    publicHttpToggle($this->host, 'reload-fail-once');
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(1, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'fail', 'state' => 'public-active', 'rolled_back' => true]);
+
+    file_put_contents($this->host['state'].'/live-public', publicHttpsRender('public-active', 'no-live-updates'));
+    publicHttpResetLogs($this->host);
     [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
     expect($exit)->toBe(0, $output);
     expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'pass', 'state' => 'public-active', 'reloaded' => true]);

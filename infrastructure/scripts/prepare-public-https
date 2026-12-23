@@ -1427,7 +1427,12 @@ transition() {
     PREVIOUS_STATE="${from}"
     # Which render Nginx serves, as a refresh's proof judged it or as it
     # answers now: what a return from the change is held to.
-    [[ -n "${BEFORE_RENDER}" ]] || BEFORE_RENDER="$(render_answers)"
+    if [[ "${from}" == public-active && "$(site_render)" == current ]]; then
+        # The return reloads the file as it is, whichever render Nginx serves now.
+        BEFORE_RENDER="$(printf '%s|current\n' "${PROBE_ADDRESSES[@]}")"
+    elif [[ -z "${BEFORE_RENDER}" ]]; then
+        BEFORE_RENDER="$(render_answers)"
+    fi
     BEFORE_ROUTES="$(https_routes)"
     BEFORE_PROBES="$(probe_unchanged_names)"
     BEFORE_HTTPS="$(probe_https_others)"
