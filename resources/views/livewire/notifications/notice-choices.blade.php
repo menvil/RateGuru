@@ -1,6 +1,9 @@
 <section data-testid="notice-choices" class="space-y-4" aria-labelledby="notice-choices-heading">
     <div>
-        <h2 id="notice-choices-heading" class="text-base font-semibold text-rg-text">{{ __('ui.notifications.choices.heading') }}</h2>
+        <div class="flex items-baseline justify-between gap-3">
+            <h2 id="notice-choices-heading" class="text-base font-semibold text-rg-text">{{ __('ui.notifications.choices.heading') }}</h2>
+            <p class="text-sm text-rg-muted" role="status" data-testid="notice-choices-saved">@if ($saved){{ __('ui.actions.saved') }}@endif</p>
+        </div>
         <p class="mt-1 text-sm text-rg-muted">{{ __('ui.notifications.choices.lead') }}</p>
     </div>
 
@@ -18,7 +21,7 @@
                 />
                 <div class="min-w-0">
                     {{-- Each key written out whole, so the translation check finds it. --}}
-                    <label for="notice-kind-{{ $kind }}" class="cursor-pointer text-sm font-medium text-rg-text">{{ match ($kind) {
+                    <label for="notice-kind-{{ $kind }}" class="block cursor-pointer text-sm font-medium text-rg-text">{{ match ($kind) {
                         'post_comments' => __('ui.notifications.choices.post_comments'),
                         'comment_replies' => __('ui.notifications.choices.comment_replies'),
                         'discussion_replies' => __('ui.notifications.choices.discussion_replies'),
@@ -34,6 +37,4 @@
             </li>
         @endforeach
     </ul>
-
-    <p class="min-h-5 text-sm text-rg-muted" role="status" data-testid="notice-choices-saved">@if ($saved){{ __('ui.actions.saved') }}@endif</p>
 </section>

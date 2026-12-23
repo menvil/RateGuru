@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\NoticeKind;
 use App\Models\User;
 use Illuminate\Support\Str;
 
@@ -64,4 +65,21 @@ it('says how long ago by the time the list is opened, however long the page has 
     $page->script('() => { const now = Date.now; Date.now = () => now() + 600000; return true; }');
 
     openNotificationBell($page)->assertSeeIn('@notification-item', '10 minutes ago');
+});
+
+it('leads from the bell to what it tells, where a switch is kept as it is turned', function () {
+    $member = User::factory()->create();
+    actingAs($member);
+
+    $page = visit(route('feed'));
+    openNotificationBell($page)->click('@notification-settings-link')
+        ->assertPathIs(route('push.settings', absolute: false))
+        ->assertChecked('@notice-kind-votes')
+        ->click('label[for="notice-kind-votes"]')
+        ->assertSeeIn('@notice-choices-saved', 'Saved')
+        ->assertNotChecked('@notice-kind-votes');
+
+    expect($member->fresh()->wantsNotice(NoticeKind::Votes))->toBeFalse();
+
+    visit(route('push.settings'))->assertNotChecked('@notice-kind-votes')->assertChecked('@notice-kind-followers');
 });
