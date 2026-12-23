@@ -1,0 +1,9 @@
+infrastructure/runbooks/provision-target.md
+  s_c7e782fafc9782::t_7e404f5db55ee9 499-502
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "8968fa5523b332eced38de81ea22265a94bd5a0c",
+  "prompts": {}
+}
