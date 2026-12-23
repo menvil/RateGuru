@@ -156,17 +156,20 @@ final class AddCommentAction
             return $comment;
         });
 
+        $replyIsTold = false;
+
         if ($parent !== null) {
             try {
                 // In the background, once everything around this is committed: it locks the rows of everyone it tells.
                 TellOfReplyJob::dispatch((int) $comment->id)->afterCommit();
+                $replyIsTold = true;
             } catch (Throwable $exception) {
                 report($exception);
             }
         }
 
         // An author whose own comment was answered under their own post is told of the reply, and of nothing more.
-        $toldOfTheReply = $parent !== null && (int) $parent->user_id === (int) $post->user_id;
+        $toldOfTheReply = $replyIsTold && (int) $parent->user_id === (int) $post->user_id;
 
         if ($post->user_id !== $user->id && ! $toldOfTheReply) {
             try {

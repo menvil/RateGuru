@@ -65,15 +65,15 @@ final class LifecycleSafeDatabaseNotifier
     public function sendTogether(int $recipientId, int $identitySourceId, string $together, int $commentId, callable $notification): bool
     {
         return $this->underLock($recipientId, $identitySourceId, function (User $recipient, User $identitySource) use ($together, $commentId, $notification): void {
-            // The newest say it all: the one not read yet is the last written, and none before it tells of a later comment.
+            $unread = $recipient->unreadNotifications()->where('data->together', $together)->first();
+            // The newest say which comment was told of last, those read since among them.
             $told = $recipient->notifications()->where('data->together', $together)
                 ->reorder()->latest()->orderByDesc('id')->limit(self::NEWEST)->get();
 
-            if ($told->contains(fn (DatabaseNotification $notice): bool => ($notice->data['comment_id'] ?? 0) >= $commentId)) {
+            if ($told->concat([$unread])->filter()->contains(fn (DatabaseNotification $notice): bool => ($notice->data['comment_id'] ?? 0) >= $commentId)) {
                 return;
             }
 
-            $unread = $told->first(fn (DatabaseNotification $notice): bool => $notice->read_at === null);
             $people = $unread === null ? [] : [...($unread->data['others'] ?? []), $unread->data['actor_id'] ?? null];
             $others = array_values(array_unique(array_filter($people, fn (mixed $id): bool => is_int($id) && $id !== $identitySource->id)));
 

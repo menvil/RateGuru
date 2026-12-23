@@ -23,7 +23,7 @@ final class UnreadNoticesController extends Controller
 
         return response()->json([
             ...$notices->unreadNow($member),
-            'newest' => $notices->newestUnread($member),
+            'newest' => BellNoticesQuery::stampOfAll($notices->newestUnread($member)),
             'channel' => $live->channelOf($member),
         ]);
     }

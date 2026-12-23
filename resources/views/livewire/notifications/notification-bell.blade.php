@@ -77,7 +77,7 @@
                             x-show="$wire.unread > 0"
                             @style(['display: none' => $unread === 0])
                             data-testid="mark-all-notifications-read"
-                            class="cursor-pointer rounded-rgSm text-xs font-semibold text-rg-accent2 transition hover:text-rg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+                            class="rg-tap cursor-pointer rounded-rgSm text-xs font-semibold text-rg-accent2 transition hover:text-rg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                         >{{ __('ui.notifications.mark_all_as_read') }}</button>
                     @endif
                 </div>
