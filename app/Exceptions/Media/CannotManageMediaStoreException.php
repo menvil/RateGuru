@@ -31,7 +31,10 @@ final class CannotManageMediaStoreException extends DomainException
     /** What is missing at the next store cannot be had from the one before any more: the administrator may go on without it. */
     public static function becauseFilesCannotBeHad(int $count, string $label, string $before): self
     {
-        $exception = new self(trans_choice("{1} One file isn’t at {$label}, and {$before} doesn’t give it now.|[2,*] :count files aren’t at {$label}, and {$before} doesn’t give them now.", $count).' You can go on without: what is missing stays missing on the site until it answers again and you press Copy the rest.');
+        $said = $count === 1
+            ? "One file isn’t at {$label}, and {$before} doesn’t give it now."
+            : number_format($count)." files aren’t at {$label}, and {$before} doesn’t give them now.";
+        $exception = new self($said.' You can go on without: what is missing stays missing on the site until it answers again and you press Copy the rest.');
         $exception->without = $count;
 
         return $exception;

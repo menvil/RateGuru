@@ -144,7 +144,7 @@
             @endif
             <x-slot:actions>
                 <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>
-                <x-admin.ui.button variant="primary" wire:click="choose" wire:loading.attr="disabled" wire:target="choose">{{ $without === null ? 'Keep media there' : 'Keep media there without '.trans_choice('{1} that file|[2,*] those :count files', $without) }}</x-admin.ui.button>
+                <x-admin.ui.button variant="primary" wire:click="choose" wire:loading.attr="disabled" wire:target="choose">{{ $without === null ? 'Keep media there' : 'Keep media there without '.($without === 1 ? 'that file' : 'those '.number_format($without).' files') }}</x-admin.ui.button>
             </x-slot:actions>
         </x-admin.ui.confirm-dialog>
     @endif
