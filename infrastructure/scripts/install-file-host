@@ -235,6 +235,14 @@ render_site() {
         "    access_log /var/log/nginx/${SITE}-access.log;" \
         "    error_log /var/log/nginx/${SITE}-error.log;" \
         "" \
+        "    # The issuer's request for a renewal comes here where a CDN in front of the" \
+        "    # name sends everything on to HTTPS." \
+        "    location ^~ /${ACME_PATH}/ {" \
+        "        root ${ACME_WEBROOT};" \
+        "        default_type text/plain;" \
+        "        try_files \$uri =404;" \
+        "    }" \
+        "" \
         "    location / {" \
         "        return 404;" \
         "    }" \
@@ -390,7 +398,7 @@ leads_here() {
     mkdir -p "${directory}"
     printf '%s\n' "${token}" >"${directory}/${token}"
     chmod 0644 "${directory}/${token}"
-    answer="$("${CURL_BIN}" --silent --max-time 10 "http://${NAME}/${ACME_PATH}/${token}" 2>/dev/null)" || true
+    answer="$("${CURL_BIN}" --silent --location --max-redirs 3 --max-time 10 "http://${NAME}/${ACME_PATH}/${token}" 2>/dev/null)" || true
     rm -f "${directory}/${token}"
 
     [[ "${answer}" == "${token}" ]]
@@ -553,8 +561,10 @@ run_apply() {
 
     if WAITING="$(certificate_problem)" && ! obtain_certificate; then
         # A site naming a certificate that is not there fails nginx -t for
-        # every site of the host, at the next reload anyone makes.
-        if [[ "$(site_state)" != absent ]]; then
+        # every site of the host, at the next reload anyone makes. One whose
+        # certificate has expired does not, and a CDN in front of it may still
+        # be taking its files: it stays.
+        if [[ "$(site_state)" != absent ]] && ! certificate_files_there; then
             action "removing the ${HOST} host's site: it has no certificate to serve"
             change_site remove
         fi
@@ -613,9 +623,8 @@ run_report() {
             state_line "not as --apply leaves it"
         fi
     elif problem="$(certificate_problem)"; then
-        if [[ "${site}" != absent ]]; then
-            certificate_files_there || problem+=", and Nginx refuses its next reload over the site that names it"
-            item DRIFT "certificate" "${problem} — --apply gets another, or takes the site out"
+        if [[ "${site}" != absent ]] && ! certificate_files_there; then
+            item DRIFT "certificate" "${problem}, and Nginx refuses its next reload over the site that names it — --apply gets another, or takes the site out"
             state_line "not as --apply leaves it"
         elif waited_lately || ! resolves_here; then
             [[ ! -s "$(waiting_file)" ]] || problem="$(cat "$(waiting_file)")"

@@ -86,8 +86,13 @@ Both need the name to lead to this host. The run asks that first, with a file
 of its own in the webroot, so an issuer is never asked for a name that leads
 elsewhere — it counts its refusals.
 
-If the certificate expires while the name leads elsewhere, the next Prepare
-Host takes the site out rather than leave Nginx a certificate it cannot serve.
+If the certificate expires while the name leads elsewhere, the site stays, for a
+CDN that still takes its files, and Prepare Host reports it as waiting. Only a
+site whose certificate files are gone is taken out: Nginx refuses its whole
+configuration over one.
+
+Behind a CDN the renewal goes through it. The files of the challenge are served
+over HTTP and HTTPS alike, for one that sends every request on to HTTPS.
 
 ## By hand, on the host
 

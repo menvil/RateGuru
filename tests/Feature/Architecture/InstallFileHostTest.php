@@ -396,7 +396,7 @@ it('writes an edited site again, and says so before', function () {
         ->and((string) file_get_contents($host['fs'].MEDIA_HOST_SITE))->not->toContain('edited on the host');
 });
 
-it('renews a certificate that has expired or names another host, and takes the site out when it cannot', function (string $name, string $days, string $problem) {
+it('renews a certificate that has expired or names another host, and leaves the site for a CDN in front of it when it cannot', function (string $name, string $days, string $problem) {
     $host = fileHost();
     runFileHost($host, 'apply');
     (new Process([$host['state'].'/make-certificate', $name, $days, MEDIA_HOST_NAME], env: $host['env']))->mustRun();
@@ -413,7 +413,14 @@ it('renews a certificate that has expired or names another host, and takes the s
     [$exit, $output] = runFileHost($host, 'apply');
     expect($exit)->toBe(0, $output)
         ->and($output)->toContain('FILE-HOST media waiting')
-        ->and(is_link($host['fs'].MEDIA_HOST_LINK))->toBeFalse();
+        ->and(is_link($host['fs'].MEDIA_HOST_LINK))->toBeTrue();
+    [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
+    expect($verifyExit)->toBe(0, $verifyOutput)->and($verifyOutput)->toContain('FILE-HOST media waiting');
+
+    // Only one whose files are gone comes out: nginx -t would fail over it for every site of the host.
+    unlink($host['fs'].'/etc/letsencrypt/live/'.MEDIA_HOST_NAME.'/privkey.pem');
+    [$exit, $output] = runFileHost($host, 'apply');
+    expect($exit)->toBe(0, $output)->and(is_link($host['fs'].MEDIA_HOST_LINK))->toBeFalse();
 })->with([
     'another host’s' => ['media.example.test', '90', 'does not name '.MEDIA_HOST_NAME],
     'expired' => [MEDIA_HOST_NAME, '0', 'has expired'],

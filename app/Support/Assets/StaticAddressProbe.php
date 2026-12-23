@@ -2,15 +2,17 @@
 
 namespace App\Support\Assets;
 
+use App\Support\SiteOrigin;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Http;
 
 /**
  * Whether an address serves this release's scripts, styles and fonts: asked
- * for one of each, it must give that very file, and let a page of the site
- * use it. Every page moves to the address the moment it is saved, so a wrong
- * one would leave the whole site without its looks and its scripts.
+ * for the script and the style every page loads and for a font, it must give
+ * those very files, and let a page of the site use them. Every page moves to
+ * the address the moment it is saved, so a wrong one would leave the whole
+ * site without its looks and its scripts.
  */
 final class StaticAddressProbe
 {
@@ -28,7 +30,7 @@ final class StaticAddressProbe
             }
 
             try {
-                $response = Http::connectTimeout(5)->timeout(20)->withoutRedirecting()->withHeaders(['Origin' => (string) config('app.url')])->get("{$address}/{$path}");
+                $response = Http::connectTimeout(5)->timeout(20)->withoutRedirecting()->withHeaders(['Origin' => SiteOrigin::current()])->get("{$address}/{$path}");
             } catch (ConnectionException) {
                 return 'Nothing answers at this address over HTTPS. Check its DNS record and its certificate.';
             }
@@ -51,10 +53,16 @@ final class StaticAddressProbe
         return null;
     }
 
+    /**
+     * The one every page loads, as the manifest names it: another may be the
+     * same in the release before, and tell the two apart no better than a font.
+     */
     private function oneOf(string $kind): ?string
     {
-        $file = File::glob(public_path("build/assets/*.{$kind}"))[0] ?? null;
+        $manifest = File::exists(public_path('build/manifest.json')) ? File::json(public_path('build/manifest.json')) : [];
+        $entry = $manifest["resources/{$kind}/app.{$kind}"]['file'] ?? null;
+        $file = is_string($entry) ? public_path("build/{$entry}") : (File::glob(public_path("build/assets/*.{$kind}"))[0] ?? null);
 
-        return $file === null ? null : 'build/assets/'.basename($file);
+        return $file === null || ! File::exists($file) ? null : 'build/assets/'.basename($file);
     }
 }

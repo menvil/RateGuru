@@ -18,6 +18,8 @@ use Livewire\Livewire;
 /** public/ with one built file of each kind, and the manifest that names them. */
 beforeEach(function () {
     $this->public = makeScratchDir('built-files', ['', '/build/assets']);
+    // An older chunk the release before had as well: it would tell nothing.
+    file_put_contents($this->public.'/build/assets/a-chunk-0.js', 'unchanged()');
     $this->files = ['build/assets/app-1.js' => 'run()', 'build/assets/app-1.css' => 'body{}', 'build/assets/inter-1.woff2' => 'a font'];
 
     foreach ($this->files as $path => $contents) {
