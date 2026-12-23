@@ -552,7 +552,9 @@ string or a float is rejected) of at least 1. `backup.minimum_retained_backups`
 is required on every target and must be a strict JSON integer of at least
 **2**: age-based backup retention must never be able to reduce the backup
 count below this minimum, so a registry that even permits fewer than two
-retained backups is invalid.
+retained backups is invalid. `backup.offsite_monthly_months` may be left out: an
+integer of at least 1, for how many months back the first offsite backup of each
+is kept — see [`backups.md`](backups.md).
 
 Beyond per-field rules, validation rejects collisions across targets on every
 value where sharing would be actively unsafe:
@@ -566,12 +568,13 @@ value where sharing would be actively unsafe:
 - `supervisor.program`, `supervisor.queue`;
 - `scheduler.name`;
 - `nginx.site_name`, `nginx.internal_hostname`;
-- `public_hostnames` and `media_hostname` together, compared element-wise
-  across all targets rather than whole-array, so a single overlapping hostname
+- `public_hostnames`, `media_hostname` and `static_hostname` together, compared
+  element-wise across all targets rather than whole-array, so a single overlapping hostname
   is caught.
 
-`media_hostname` is the one property a target may leave out: the host name its
-pictures and video are served from ([`media-host.md`](media-host.md)).
+`media_hostname` and `static_hostname` are the two properties a target may leave
+out: the host names its pictures and video, and its built scripts, styles and
+fonts, are served from ([`file-hosts.md`](file-hosts.md)).
 
 Two targets sharing a socket or a queue name would silently cross-serve traffic
 and jobs; sharing an incoming directory would let one target's artifact be

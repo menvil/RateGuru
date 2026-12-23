@@ -287,7 +287,7 @@ never keeps the other settings from being saved.
 
 A page preconnects to the address, and the sitemap's kept files are kept per
 address. How this server's
-Nginx answers the host is `infrastructure/runbooks/media-host.md`.
+Nginx answers the host is `infrastructure/runbooks/file-hosts.md`.
 
 ### Stores
 

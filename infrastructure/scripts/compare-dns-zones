@@ -1,0 +1,242 @@
+#!/usr/bin/env bash
+#
+# compare-dns-zones — whether two DNS providers answer the same for a domain:
+# asked before the domain's name servers are changed from one to the other.
+#
+#   compare-dns-zones --from NAMESERVER --to NAMESERVER --target TARGET [--name NAME]...
+#   compare-dns-zones --from NAMESERVER --to NAMESERVER --domain DOMAIN [--name NAME]...
+#
+# A zone cannot be listed from outside, so it is asked name by name, each
+# provider's own server directly, for every type a site publishes. With
+# --target the names are the ones the repository knows the target to need: its
+# public, media and static host names, and what its mail is received, signed and
+# judged by. --name adds one more, relative to the domain or whole, and may be
+# a wildcard. A name nobody is told of here cannot be missed by it: compare the
+# number of records in both panels too.
+#
+# It also says whether the registry still holds a fingerprint of the domain's
+# DNSSEC key. While it does, the resolvers that check it refuse every answer of
+# a provider that signs with another key, so it is taken out first, at the
+# registrar, and has to have expired.
+#
+# Exit 0 only when every answer is the same and there is no such fingerprint.
+# Read-only: it asks public servers and changes nothing. Run it from a checkout,
+# anywhere; nothing of it is installed on a host.
+#
+# Test overrides: the RATEGURU_DNSZONES_* variables below are honoured only
+# alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
+
+set -Eeuo pipefail
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
+CONFIG_DIR="$(cd -- "${SCRIPT_DIR}/../config" >/dev/null 2>&1 && pwd -P)"
+
+gated_default() {
+    local var_name="$1" default_value="$2"
+
+    if [[ "${RATEGURU_ALLOW_TEST_OVERRIDES:-false}" == true ]] && [[ -n "${!var_name:-}" ]]; then
+        printf '%s\n' "${!var_name}"
+    else
+        printf '%s\n' "${default_value}"
+    fi
+}
+
+DIG_BIN="$(gated_default RATEGURU_DNSZONES_DIG_BIN dig)"
+TARGETS_BIN="$(gated_default RATEGURU_DNSZONES_TARGETS_BIN "${SCRIPT_DIR}/targets")"
+
+# Who is asked about the registry's own record: neither provider has it.
+PUBLIC_RESOLVER=1.1.1.1
+
+# What a site publishes. NS and SOA are each provider's own, and differ.
+TYPES=(A AAAA CNAME MX TXT CAA SRV)
+
+fail() {
+    printf 'ERROR: %s\n' "$*" >&2
+    exit 1
+}
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  compare-dns-zones --from NAMESERVER --to NAMESERVER --target TARGET [--name NAME]...
+  compare-dns-zones --from NAMESERVER --to NAMESERVER --domain DOMAIN [--name NAME]...
+
+Whether two DNS providers answer the same for a domain, before its name servers
+are changed from one to the other. Read-only.
+
+  --from    a name server of the provider the domain is at now
+  --to      a name server of the one it moves to
+  --target  the names a target of the registry needs: its hosts and its mail
+  --domain  a domain that is no target's, with its names given by --name
+  --name    one more name, "www" or "www.example.com"; "*.example.com" too
+USAGE
+}
+
+FROM=""
+TO=""
+TARGET_ID=""
+DOMAIN=""
+EXTRA_NAMES=()
+NAMES=()
+
+is_name() {
+    [[ "${#1}" -le 253 && "$1" =~ ^(\*\.)?([A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?\.)*[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?$ ]]
+}
+
+parse_args() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --from|--to|--target|--domain|--name)
+                [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || { usage >&2; fail "$1 needs a value"; }
+                [[ "$1" == --target ]] || is_name "${2%.}" || fail "not a DNS name: $2"
+                case "$1" in
+                    --from) FROM="${2%.}" ;;
+                    --to) TO="${2%.}" ;;
+                    --target) TARGET_ID="$2" ;;
+                    --domain) DOMAIN="${2%.}" ;;
+                    --name) EXTRA_NAMES+=("${2%.}") ;;
+                esac
+                shift 2
+                ;;
+            -h|--help) usage; exit 0 ;;
+            *) usage >&2; fail "unknown argument: $1" ;;
+        esac
+    done
+
+    [[ -n "${FROM}" && -n "${TO}" ]] || { usage >&2; fail "--from and --to are required"; }
+    [[ "${FROM}" != "${TO}" ]] || fail "--from and --to are the same server"
+    [[ -n "${TARGET_ID}" || -n "${DOMAIN}" ]] || { usage >&2; fail "--target or --domain is required"; }
+    [[ -z "${TARGET_ID}" || -z "${DOMAIN}" ]] || { usage >&2; fail "give --target or --domain, not both"; }
+    command -v "${DIG_BIN}" >/dev/null 2>&1 || fail "dig is required (Ubuntu: the bind9-dnsutils package)"
+}
+
+# names_of_target — what the repository knows the target to publish: its hosts
+# from the registry, its mail from the reviewed mail contracts.
+names_of_target() {
+    local target
+    target="$("${TARGETS_BIN}" show --target "${TARGET_ID}" --file "${CONFIG_DIR}/deployment-targets.json")" \
+        || fail "the target registry does not describe ${TARGET_ID}"
+
+    DOMAIN="$(jq -r --arg id "${TARGET_ID}" '.targets[$id].mail_domain // empty' "${CONFIG_DIR}/mail-routing.json")"
+    [[ -n "${DOMAIN}" ]] || DOMAIN="$(jq -r '.public_hostnames[0]' <<<"${target}")"
+
+    mapfile -t NAMES < <(
+        jq -r '.public_hostnames[], .media_hostname // empty, .static_hostname // empty' <<<"${target}"
+        jq -r --arg id "${TARGET_ID}" '.targets[$id] | .bounce_domain // empty, .reply_domain // empty' "${CONFIG_DIR}/mail-routing.json"
+        jq -r --arg id "${TARGET_ID}" --arg domain "${DOMAIN}" '.targets[$id].dkim.selector // empty | "\(.)._domainkey.\($domain)"' "${CONFIG_DIR}/mail-identity.json"
+        jq -r --arg id "${TARGET_ID}" '.targets[$id].mx_hostname // empty' "${CONFIG_DIR}/mail-inbound.json"
+        # Only the host that delivers has it, whoever's domain it is under.
+        jq -r '.direct.mta_hostname // empty' "${CONFIG_DIR}/mail-outbound.json"
+        printf '%s\n' "_dmarc.${DOMAIN}" "www.${DOMAIN}" "_mta-sts.${DOMAIN}" "mta-sts.${DOMAIN}" "_smtp._tls.${DOMAIN}"
+    )
+}
+
+# status_of OUTPUT — what a server said of the question: NOERROR, NXDOMAIN, or a
+# refusal, with which dig ends as well as with an answer.
+status_of() {
+    sed -nE 's/^;; ->>HEADER<<-.* status: ([A-Z]+),.*/\1/p' <<<"$1" | head -n 1
+}
+
+# records_of TYPE OUTPUT — the values alone, a record a line. A provider gives
+# records times of its own, writes a host's name in the letters it was typed in
+# and cuts a long text into pieces where it likes: none of that is a difference.
+# What a text says is.
+records_of() {
+    awk -v type="$1" '
+        /^;/ { next }
+        match($0, "^[^ \t]+[ \t]+[0-9]+[ \t]+IN[ \t]+" type "[ \t]+") {
+            value = substr($0, RLENGTH + 1)
+            if (type == "TXT") gsub(/"[ \t]+"/, "", value)
+            else if (type != "CAA") value = tolower(value)
+            print value
+        }' <<<"$2" | LC_ALL=C sort
+}
+
+# answer SERVER TYPE NAME — what a provider's own server says, sorted, one
+# record a line; "(no such name)" and "(nothing)" are answers too. Anything but
+# an authoritative answer is a failure: a resolver would repeat the provider the
+# domain is at now.
+answer() {
+    local server="$1" type="$2" name="$3" output status
+
+    output="$("${DIG_BIN}" "@${server}" +norecurse +time=5 +tries=2 +nocmd +noall +comments +answer "${type}" "${name}" 2>&1)" \
+        || fail "${server} did not answer for ${type} ${name}"
+    status="$(status_of "${output}")"
+
+    case "${status}" in
+        NOERROR|NXDOMAIN) ;;
+        *) fail "${server} answered ${status:-nothing readable} for ${type} ${name}: is it the zone's own server?" ;;
+    esac
+    grep -qE '^;; flags:[a-z ]* aa[ ;]' <<<"${output}" \
+        || fail "${server} is no authority for ${name}: name a server the provider gave for this domain"
+
+    if [[ "${status}" == NXDOMAIN ]]; then
+        printf '(no such name)\n'
+        return 0
+    fi
+
+    output="$(records_of "${type}" "${output}")"
+    printf '%s\n' "${output:-(nothing)}"
+}
+
+main() {
+    local name type before after differ=0 same=0 whole fingerprint
+    parse_args "$@"
+    [[ -z "${TARGET_ID}" ]] || names_of_target
+
+    # Before anything is compared with it: www.EXAMPLE.com is in example.com.
+    DOMAIN="${DOMAIN,,}"
+    NAMES+=("${DOMAIN}")
+    for name in "${EXTRA_NAMES[@],,}"; do
+        [[ "${name}" == "${DOMAIN}" || "${name}" == *."${DOMAIN}" ]] && whole="${name}" || whole="${name}.${DOMAIN}"
+        NAMES+=("${whole}")
+    done
+    mapfile -t NAMES < <(printf '%s\n' "${NAMES[@]}" | tr '[:upper:]' '[:lower:]' | LC_ALL=C sort -u)
+
+    printf '%s: %s against %s\n' "${DOMAIN}" "${FROM}" "${TO}"
+
+    for name in "${NAMES[@]}"; do
+        # A name outside the domain is another zone's, and does not move.
+        if [[ "${name}" != "${DOMAIN}" && "${name}" != *."${DOMAIN}" ]]; then
+            printf '  SKIP     %s is not in %s\n' "${name}" "${DOMAIN}"
+            continue
+        fi
+
+        for type in "${TYPES[@]}"; do
+            # A wildcard is asked for by a name nobody has.
+            before="$(answer "${FROM}" "${type}" "${name/#\*/no-such-host-$$}")" || exit 1
+            after="$(answer "${TO}" "${type}" "${name/#\*/no-such-host-$$}")" || exit 1
+            # No record of a type, and no record at all, serve a visitor the same nothing.
+            [[ "${before}" != "(no such name)" ]] || before="(nothing)"
+            [[ "${after}" != "(no such name)" ]] || after="(nothing)"
+
+            if [[ "${before}" != "${after}" ]]; then
+                differ=$((differ + 1))
+                printf '  DIFFERS  %s %s\n' "${name}" "${type}"
+                printf '             now:   %s\n' "${before//$'\n'/$'\n'                    }"
+                printf '             then:  %s\n' "${after//$'\n'/$'\n'                    }"
+            elif [[ "${before}" != "(nothing)" ]]; then
+                same=$((same + 1))
+                printf '  SAME     %s %s\n' "${name}" "${type}"
+            fi
+        done
+    done
+
+    fingerprint="$("${DIG_BIN}" "@${PUBLIC_RESOLVER}" +time=5 +tries=2 +nocmd +noall +comments +answer DS "${DOMAIN}" 2>&1)" \
+        || fail "${PUBLIC_RESOLVER} did not answer for DS ${DOMAIN}"
+    case "$(status_of "${fingerprint}")" in
+        NOERROR|NXDOMAIN) ;;
+        *) fail "${PUBLIC_RESOLVER} could not say whether the registry holds a key of ${DOMAIN}: whether DNSSEC is on is not known" ;;
+    esac
+    fingerprint="$(records_of DS "${fingerprint}")"
+    if [[ -n "${fingerprint}" ]]; then
+        printf '  DNSSEC   the registry holds a fingerprint of the key %s is signed with now: turn DNSSEC off at the registrar and wait until it has expired\n' "${DOMAIN}"
+    fi
+
+    (( same > 0 )) || fail "neither server has a single record of these names — nothing was compared"
+    printf '%d the same, %d different.\n' "${same}" "${differ}"
+
+    [[ "${differ}" == 0 && -z "${fingerprint}" ]]
+}
+
+main "$@"

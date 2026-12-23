@@ -977,6 +977,9 @@ function sourcedLibraryNames(): array
  * infrastructure/ tree to judge the pre-activation state with it, and both
  * compose mail-routing and mail-identity, which a host never has installed.
  *
+ * `compare-dns-zones` runs from a checkout, anywhere: it asks two DNS providers
+ * about a domain before its name servers change, and no host has a part in it.
+ *
  * So a script listed here must stay out of required-clis.txt and out of the
  * operational bundle, and the guards that inventory infrastructure/scripts/ know
  * to expect exactly that rather than reporting it as unclassified.
@@ -985,7 +988,7 @@ function sourcedLibraryNames(): array
  */
 function repositoryOnlyScriptNames(): array
 {
-    return ['activate-mail-inbound', 'activate-mail-outbound', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure'];
+    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure'];
 }
 
 /**
@@ -9540,6 +9543,37 @@ function visitAdminEditor(string $url, int $width = 1440, int $height = 900): mi
 }
 
 /**
+ * The statement, for a page's script, that the document is held still now:
+ * overflow hidden on the root or the body, however it got there.
+ */
+function adminPageScrollLocked(): string
+{
+    return "[document.documentElement, document.body].some((element) => getComputedStyle(element).overflowY === 'hidden')";
+}
+
+/**
+ * Asserts that a person can scroll this admin page now — once every dialog
+ * and drawer over it has gone — and leaves it scrolled back to the top.
+ *
+ * The page must be taller than the window, with no overflow hidden on the
+ * document, and End pressed on the page must move it down. The key is what
+ * proves it: a lock left on the document stops a person's scroll, by wheel or
+ * keyboard, where window.scrollTo() would still move the page.
+ */
+function assertAdminPageScrolls(mixed $page): void
+{
+    $page->script('window.scrollTo(0, 0); document.activeElement?.blur()');
+
+    expect($page->script('({ taller: document.documentElement.scrollHeight > document.documentElement.clientHeight, locked: '.adminPageScrollLocked().', overlays: document.querySelectorAll(".rg-admin-dialog-layer, .rg-admin-drawer-layer").length })'))
+        ->toBe(['taller' => true, 'locked' => false, 'overlays' => 0]);
+
+    // By its selector: a bare "body" would be looked for as text.
+    $page->keys('html > body', 'End');
+    waitForScript($page, 'window.scrollY > 0', true, 3.0);
+    $page->script('window.scrollTo(0, 0)');
+}
+
+/**
  * The button of a day in a date range field's calendar (x-admin.ui.date-range-field)
  * under the given selector, the calendar moved a month at a time until the
  * day is shown — as a phone's single month, or a day months away, needs.
@@ -11305,7 +11339,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'media-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -11553,7 +11587,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'media-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -11620,7 +11654,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
-        'RATEGURU_BOOTSTRAPSVC_MEDIA_HOST_INSTALLER_BIN' => $scratch.'/bin/media-host-installer',
+        'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
         'RATEGURU_BOOTSTRAPSVC_VERIFY_MAIL_CAPTURE_BIN' => $scratch.'/bin/verify-mail-capture',
@@ -13074,7 +13108,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'media-host-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -13082,6 +13116,8 @@ function bsvcWriteStubs(string $scratch): void
             #!/bin/bash
             me="$(basename "$0")"
             printf '%s %s\n' "${me}" "$*" >> "${STUB_LOG}/children.log"
+            # One toggle for each of the two hosts its --host names.
+            [[ "${me}" == file-host-installer && "$*" =~ --host\ (media|static) ]] && host="${BASH_REMATCH[1]}" && me="${me}-${host}"
             case "$*" in
                 # The closed allowlist question, answered the way the real
                 # installer answers it: staging-main records a deployment
@@ -13108,7 +13144,7 @@ function bsvcWriteStubs(string $scratch): void
                     fi
                     exit 0
                     ;;
-                # The narrow mode of the brotli installer and the media host's: the
+                # The narrow mode of the brotli installer and the file hosts': the
                 # latter has nothing to take out here. The former takes out a brotli the
                 # installed nginx would refuse — here, the module toggle the
                 # nginx stub fails its test on.
@@ -13125,11 +13161,11 @@ function bsvcWriteStubs(string $scratch): void
                         echo 'BROTLI not as this bundle leaves it — --apply makes it enabled'
                         exit 1
                     fi
-                    # The media host's, likewise.
-                    if [[ "${me}" == media-host-installer ]]; then
-                        [[ -e "${STUB_TOGGLES}/${me}-waiting" ]] && { echo 'MEDIA-HOST waiting — stub'; exit 0; }
-                        [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo 'MEDIA-HOST enabled — stub'; exit 0; }
-                        echo 'MEDIA-HOST not as --apply leaves it'
+                    # The file hosts', likewise.
+                    if [[ "${me}" == file-host-installer-* ]]; then
+                        [[ -e "${STUB_TOGGLES}/${me}-waiting" ]] && { echo "FILE-HOST ${host} waiting — stub"; exit 0; }
+                        [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo "FILE-HOST ${host} enabled — stub"; exit 0; }
+                        echo "FILE-HOST ${host} not as --apply leaves it"
                         exit 1
                     fi
                     [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && exit 0
@@ -13420,7 +13456,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'media-host-installer', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -13456,7 +13492,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
-        'RATEGURU_BOOTSTRAPSVC_MEDIA_HOST_INSTALLER_BIN' => $scratch.'/bin/media-host-installer',
+        'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
         'RATEGURU_BOOTSTRAPSVC_VERIFY_MAIL_CAPTURE_BIN' => $scratch.'/bin/verify-mail-capture',
@@ -18205,4 +18241,38 @@ final class SelectiveDeleteFailureStorage implements MediaStorage
     {
         return $this->real->lastModified($location);
     }
+}
+
+/**
+ * How many of these queries read the table — as a select's own table or a subquery's — whatever quotes the engine
+ * puts around its name: PostgreSQL's and SQLite's double quotes, MariaDB's backticks.
+ *
+ * @param  list<string>  $sql
+ */
+function readsOf(array $sql, string $table): int
+{
+    return count(array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*\bfrom\s*[`"]?'.preg_quote($table, '/').'[`"]?(?:[\s,)]|$)/is', $query) === 1));
+}
+
+/**
+ * The SQL a page's second drawing runs, in order: measured warm, as most pages are drawn — the menus' and the
+ * settings' caches filled by the first, and the settings read, since a picture's address comes from them.
+ *
+ * @return list<string>
+ */
+function warmPageSql(string $url, ?User $viewer = null): array
+{
+    if ($viewer !== null) {
+        test()->actingAs($viewer);
+    }
+
+    test()->get($url)->assertOk();
+    app(ProjectSettingsManager::class)->current();
+
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    test()->get($url)->assertOk();
+    DB::disableQueryLog();
+
+    return array_map(fn (array $query): string => $query['query'], DB::getQueryLog());
 }

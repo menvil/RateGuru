@@ -1,16 +1,16 @@
 <?php
 
-namespace App\Support\Media;
+namespace App\Support\Settings;
 
 /**
- * The media address as an administrator types it: https and a host, nothing
- * after it. Files are at `{address}/{path on the public disk}`, the same path
- * whichever service answers at the host, so the address holds no folder, port
- * or query of one service.
+ * A host the site's files are served from, as an administrator types it: https
+ * and a host, nothing after it. A file is at `{address}/{its path}`, the same
+ * path whichever service answers at the host, so the address holds no folder,
+ * port or query of one service.
  */
-final class MediaAddress
+final class HostAddress
 {
-    /** The longest address `project_settings.media_url` holds. */
+    /** The longest address `project_settings` holds. */
     private const LONGEST = 255;
 
     /** The address as it is kept, lower-case and without a slash at its end; null for anything else. */

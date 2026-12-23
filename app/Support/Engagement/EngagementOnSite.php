@@ -23,6 +23,17 @@ final readonly class EngagementOnSite
         return $this->settings->featureEnabled(self::FLAG);
     }
 
+    /**
+     * What drawing a member's level by their name reads of them (`x-user.level`): nothing while members do not see
+     * Engagement.
+     *
+     * @return list<string> relations of User
+     */
+    public function levelRelations(): array
+    {
+        return $this->isOn() ? ['engagementProfile', 'shownTitle'] : [];
+    }
+
     /** Whether a member's level is shown by their name: Engagement on, a member, and one who shows it. */
     public function showsLevelOf(?User $user): bool
     {

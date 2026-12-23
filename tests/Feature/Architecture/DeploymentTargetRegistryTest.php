@@ -1320,10 +1320,17 @@ it('rejects collision-sensitive values shared between targets', function () {
 
     preg_match_all("/^\s*'([^|]+)\|/m", $matches[1], $declared);
 
-    // The host names are covered separately below: a list, and a name a target may leave out.
-    expect(array_values(array_diff($declared[1], [...$fields, '.public_hostnames[]?, .media_hostname'])))
+    // The host names are covered separately below: a list, and two names a target may leave out. So are the sites named
+    // after a target's own.
+    expect(array_values(array_diff($declared[1], [...$fields, '.public_hostnames[]?, .media_hostname, .static_hostname', '.nginx.site_name, file_host_sites'])))
         ->toBe([], 'a collision field is declared in scripts/targets but untested here');
 });
+
+it('rejects a target whose own site is named as another’s media or static host is', function (string $name) {
+    [$exit, $output] = validateMutatedRegistry('.targets["tits-guru"].nginx.site_name = .targets["staging-main"].nginx.site_name + "-'.$name.'"');
+
+    expect($exit)->not->toBe(0)->and($output)->toContain("duplicate Nginx site name across targets: rateguru-staging-{$name}");
+})->with(['media', 'static']);
 
 it('rejects a single overlapping public hostname between targets', function () {
     // Element-wise, not whole-array: tits-guru keeps its own hostname and adds
@@ -1338,23 +1345,40 @@ it('rejects a single overlapping public hostname between targets', function () {
         ->toContain('rateguru.staging.myprojects.pp.ua');
 });
 
-it('takes one media hostname that is no target’s public hostname, or none', function (string $mutation, ?string $refusal) {
+it('takes one media and one static hostname, neither of them a target’s public hostname, or none', function (string $mutation, ?string $refusal, string $property) {
+    [$exit, $output] = validateMutatedRegistry(str_replace('NAME', $property, $mutation));
+
+    $refusal === null
+        ? expect($exit)->toBe(0, $output)
+        : expect($exit)->not->toBe(0)->and($output)->toContain(str_replace('NAME', $property, $refusal));
+})->with([
+    'none' => ['del(.targets["staging-main"].NAME)', null],
+    'one of each target’s own' => ['.targets["tits-guru"].NAME = "files.tits.guru"', null],
+    'the site’s own name' => ['.targets["tits-guru"].NAME = "tits.guru"', 'duplicate public, media or static hostname across targets: tits.guru'],
+    'another target’s' => ['.targets["tits-guru"].NAME = .targets["staging-main"].NAME', 'duplicate public, media or static hostname'],
+    'the target’s other one' => ['.targets["tits-guru"] += {"media_hostname": "files.tits.guru", "static_hostname": "files.tits.guru"}', 'duplicate public, media or static hostname across targets: files.tits.guru'],
+    'an address' => ['.targets["staging-main"].NAME = "https://files.example"', 'NAME must be one bare hostname'],
+    'a wildcard' => ['.targets["staging-main"].NAME = "*.example"', 'NAME must be one bare hostname'],
+    'an empty one' => ['.targets["staging-main"].NAME = ""', 'NAME must be one bare hostname'],
+    'a list' => ['.targets["staging-main"].NAME = ["files.example"]', 'NAME must be one bare hostname'],
+    'null' => ['.targets["staging-main"].NAME = null', 'NAME must be one bare hostname'],
+    'false' => ['.targets["staging-main"].NAME = false', 'NAME must be one bare hostname'],
+])->with(['media_hostname', 'static_hostname']);
+
+it('takes for how many months a target keeps a monthly backup, or none', function (string $mutation, ?string $refusal) {
     [$exit, $output] = validateMutatedRegistry($mutation);
 
     $refusal === null
         ? expect($exit)->toBe(0, $output)
         : expect($exit)->not->toBe(0)->and($output)->toContain($refusal);
 })->with([
-    'none' => ['del(.targets["staging-main"].media_hostname)', null],
-    'one of each target’s own' => ['.targets["tits-guru"].media_hostname = "media.tits.guru"', null],
-    'the site’s own name' => ['.targets["tits-guru"].media_hostname = "tits.guru"', 'duplicate public or media hostname across targets: tits.guru'],
-    'another target’s' => ['.targets["tits-guru"].media_hostname = .targets["staging-main"].media_hostname', 'duplicate public or media hostname'],
-    'an address' => ['.targets["staging-main"].media_hostname = "https://media.example"', 'media_hostname must be one bare hostname'],
-    'a wildcard' => ['.targets["staging-main"].media_hostname = "*.example"', 'media_hostname must be one bare hostname'],
-    'an empty one' => ['.targets["staging-main"].media_hostname = ""', 'media_hostname must be one bare hostname'],
-    'a list' => ['.targets["staging-main"].media_hostname = ["media.example"]', 'media_hostname must be one bare hostname'],
-    'null' => ['.targets["staging-main"].media_hostname = null', 'media_hostname must be one bare hostname'],
-    'false' => ['.targets["staging-main"].media_hostname = false', 'media_hostname must be one bare hostname'],
+    'none' => ['del(.targets["staging-main"].backup.offsite_monthly_months)', null],
+    'three months' => ['.targets["staging-main"].backup.offsite_monthly_months = 3', null],
+    'one month' => ['.targets["staging-main"].backup.offsite_monthly_months = 1', null],
+    'half a month' => ['.targets["staging-main"].backup.offsite_monthly_months = 0.5', '.backup.offsite_monthly_months must be a positive integer'],
+    'no months' => ['.targets["staging-main"].backup.offsite_monthly_months = 0', '.backup.offsite_monthly_months must be a positive integer'],
+    'months in words' => ['.targets["staging-main"].backup.offsite_monthly_months = "3"', '.backup.offsite_monthly_months must be a positive integer'],
+    'null months' => ['.targets["staging-main"].backup.offsite_monthly_months = null', '.backup.offsite_monthly_months must be a positive integer'],
 ]);
 
 it('rejects secret-like property names at any depth', function () {
