@@ -421,6 +421,18 @@ jobs:
       - name: Install PHP dependencies
         run: composer install --no-interaction --prefer-dist --no-progress
 
+      # The host's live-updates service, which the bell's tests start for
+      # themselves (tests/Browser/LiveBellBrowserTest.php): a small application
+      # of its own, with its own lock file.
+      - name: Cache the live-updates service
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: infrastructure/live-updates/vendor
+          key: live-updates-${{ runner.os }}-${{ hashFiles('infrastructure/live-updates/composer.lock') }}
+
+      - name: Install the live-updates service
+        run: composer install --working-dir=infrastructure/live-updates --no-dev --no-scripts --no-plugins --no-interaction --prefer-dist --no-progress
+
       - name: Setup Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:

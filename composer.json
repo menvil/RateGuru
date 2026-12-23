@@ -24,6 +24,7 @@
         "nikic/php-parser": "^5.9",
         "nitotm/efficient-language-detector": "^3.2",
         "propaganistas/laravel-disposable-email": "^3.0",
+        "pusher/pusher-php-server": "^7.3",
         "sentry/sentry-laravel": "^4.27"
     },
     "require-dev": {
