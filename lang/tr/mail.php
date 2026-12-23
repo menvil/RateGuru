@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => 'Merhaba!',
     'error_greeting' => 'Hay aksi!',
     'rights_reserved' => 'Tüm hakları saklıdır.',
-    'action_fallback' => '“:action” düğmesine tıklamakta sorun yaşıyorsanız aşağıdaki URL\'yi kopyalayıp web tarayıcınıza yapıştırın:',
+    'action_fallback' => '“:action” düğmesi çalışmıyorsa bu bağlantıyı tarayıcınıza kopyalayın:',
 
     'verify' => [
         'subject' => 'E-posta adresinizi doğrulayın',
         'line' => 'Hesabınızın kurulumunu tamamlamak için lütfen e-posta adresinizi doğrulayın.',
         'action' => 'E-posta adresini doğrula',
         'expires' => ':days gün içinde doğrulanmayan hesaplar silinir.',
-        'ignore' => 'Bir hesap oluşturmadıysanız başka bir işlem yapmanıza gerek yoktur.',
+        'ignore' => 'Hesap oluşturmadıysanız bir şey yapmanıza gerek yok.',
     ],
 
     'reset' => [
         'subject' => 'Şifrenizi sıfırlayın',
-        'line' => 'Hesabınız için bir şifre sıfırlama isteği aldığımız için bu e-postayı alıyorsunuz.',
+        'line' => 'Hesabınızın şifresini sıfırlama isteği aldık.',
         'action' => 'Şifreyi sıfırla',
         'expire' => 'Bu şifre sıfırlama bağlantısının süresi :count dakika içinde dolacak.',
-        'ignore' => 'Şifre sıfırlama isteğinde bulunmadıysanız başka bir işlem yapmanıza gerek yoktur.',
+        'ignore' => 'Bunu siz yapmadıysanız bir şey yapmanıza gerek yok.',
     ],
 
     'contact' => [
@@ -34,9 +34,9 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => ':site hediyen hazır',
-        'line' => 'Tebrikler: :challenge meydan okumasını tamamladın. İşte hediyen:',
-        'action' => 'Hediyeni gör',
+        'subject' => ':site hediyeniz hazır',
+        'line' => 'Tebrikler: :challenge meydan okumasını tamamladınız. İşte hediyeniz:',
+        'action' => 'Hediyenizi görün',
     ],
     'email_changed' => [
         'subject' => ':site e-posta adresiniz değiştirildi',

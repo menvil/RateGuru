@@ -8,9 +8,9 @@ return [
     'saved_posts' => 'Sačuvane objave',
     'page_title' => 'Sačuvane objave',
     'empty_title' => 'Još nema sačuvanih objava',
-    'empty_description' => 'Objave koje sačuvaš pojaviće se ovdje.',
-    'login_required' => 'Prijavi se da čuvaš objave.',
+    'empty_description' => 'Objave koje sačuvate pojaviće se ovdje.',
+    'login_required' => 'Prijavite se da biste čuvali objave.',
     'feature_disabled' => 'Čuvanje objava je isključeno.',
     'post_unavailable' => 'Ova objava nije dostupna.',
-    'no_connection' => 'Nema veze. Pokušaj ponovo.',
+    'no_connection' => 'Nema veze. Pokušajte ponovo.',
 ];

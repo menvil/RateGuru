@@ -53,5 +53,12 @@ return [
         'title' => 'タイトル',
         'url' => 'URL',
         'username' => 'ユーザー名',
+        'authorAnswers' => '回答',
+        'avatar' => 'アバター',
+        'importedImageUrl' => 'リンク',
+        'tag' => 'タグ',
+        'video' => '動画',
     ],
+    'file' => ':attributeにはファイルを指定してください。',
+    'mimetypes' => ':attributeには次の形式のファイルを指定してください：:values。',
 ];

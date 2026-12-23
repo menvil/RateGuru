@@ -22,7 +22,7 @@ return [
         'guest' => 'Valinnat koskevat tätä laitetta. Kirjaudu sisään, niin ne pysyvät samoina kaikilla laitteillasi ääniesi ja tulostesi lisäksi.',
         'saved' => 'Tallennettu.',
         'turned_off' => 'Ilmoitukset eivät ole käytössä tällä laitteella.',
-        'failed' => 'Jokin meni pieleen. Yritä uudelleen.',
+        'failed' => 'Jokin meni vikaan. Yritä uudelleen.',
     ],
     'ask' => [
         'game' => ['title' => 'Haluatko tietää, kun uusi kaksintaistelu alkaa?', 'body' => 'Saat myös tiedon, kun vastustaja on valmis uusintaotteluun. Enintään yksi ilmoitus päivässä, ei koskaan kuvia.'],

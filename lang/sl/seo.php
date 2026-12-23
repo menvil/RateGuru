@@ -5,11 +5,11 @@ return [
         'page_title' => 'Stran :page',
     ],
     'sfw_feed' => [
-        'title' => 'Varno za delo',
-        'description' => 'Objave na :site, ki so varne za delo.',
+        'title' => 'Primerno za službo',
+        'description' => 'Objave na :site, ki so primerne za službo.',
     ],
     'post' => [
-        'description' => ':title — oglej si to objavo in jo oceni na :site.',
+        'description' => ':title – oglejte si to objavo in jo ocenite na :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',
@@ -19,9 +19,9 @@ return [
         'about' => 'Kaj je :site in kako deluje.',
         'contact' => 'Kako stopiti v stik z ekipo :site.',
         'cookies' => 'Piškotki in shramba brskalnika, ki jih uporablja :site.',
-        'copyright' => 'Kako prijaviti vsebino na :site, ki krši tvoje avtorske pravice.',
+        'copyright' => 'Kako prijaviti vsebino na :site, ki krši vaše avtorske pravice.',
         'guidelines' => 'Pravila za objavljanje, glasovanje in komentiranje na :site.',
-        'privacy' => 'Kaj :site hrani o tebi, zakaj in kako dolgo.',
+        'privacy' => 'Kaj :site hrani o vas, zakaj in kako dolgo.',
         'terms' => 'Pogoji uporabe :site.',
     ],
 ];

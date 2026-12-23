@@ -14,6 +14,6 @@ return [
     'notifications' => [
         'followed_author_posted' => ':author publicerade ett nytt inlägg: :title',
         'preference_label' => 'Meddela mig när skribenter jag följer publicerar nya inlägg',
-        'preference_description' => 'Få aviseringar i appen när någon du följer publicerar ett nytt inlägg.',
+        'preference_description' => 'Få notiser i appen när någon du följer publicerar ett nytt inlägg.',
     ],
 ];

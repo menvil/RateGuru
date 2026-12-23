@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => 'Olá!',
     'error_greeting' => 'Ops!',
     'rights_reserved' => 'Todos os direitos reservados.',
-    'action_fallback' => 'Se você estiver com problemas para clicar no botão ":action", copie e cole a URL abaixo no seu navegador:',
+    'action_fallback' => 'Se o botão “:action” não funcionar, copie este link no seu navegador:',
 
     'verify' => [
         'subject' => 'Confirme seu endereço de e-mail',
         'line' => 'Confirme seu endereço de e-mail para concluir a configuração da sua conta.',
         'action' => 'Confirmar endereço de e-mail',
         'expires' => 'Uma conta que não for confirmada em até :days dias será excluída.',
-        'ignore' => 'Se você não criou uma conta, nenhuma ação adicional é necessária.',
+        'ignore' => 'Se você não criou uma conta, não precisa fazer nada.',
     ],
 
     'reset' => [
         'subject' => 'Redefina sua senha',
-        'line' => 'Você está recebendo este e-mail porque recebemos uma solicitação de redefinição de senha para sua conta.',
+        'line' => 'Recebemos um pedido para redefinir a senha da sua conta.',
         'action' => 'Redefinir senha',
         'expire' => 'Este link de redefinição de senha expirará em :count minutos.',
-        'ignore' => 'Se você não solicitou a redefinição de senha, nenhuma ação adicional é necessária.',
+        'ignore' => 'Se não foi você, não precisa fazer nada.',
     ],
 
     'contact' => [

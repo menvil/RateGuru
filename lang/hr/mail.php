@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'greeting' => 'Bok, :name!',
+    'greeting' => 'Pozdrav, :name!',
     'salutation' => 'Lijep pozdrav, :app',
-    'fallback_greeting' => 'Bok!',
+    'fallback_greeting' => 'Pozdrav!',
     'error_greeting' => 'Ups!',
     'rights_reserved' => 'Sva prava pridržana.',
-    'action_fallback' => 'Ako ne možeš kliknuti gumb „:action“, kopiraj donji URL i zalijepi ga u svoj web-preglednik:',
+    'action_fallback' => 'Ako gumb „:action“ ne radi, kopirajte ovu poveznicu u svoj preglednik:',
 
     'verify' => [
-        'subject' => 'Potvrdi svoju adresu e-pošte',
-        'line' => 'Potvrdi svoju adresu e-pošte kako bi dovršio postavljanje računa.',
+        'subject' => 'Potvrdite svoju adresu e-pošte',
+        'line' => 'Potvrdite svoju adresu e-pošte da dovršite izradu računa.',
         'action' => 'Potvrdi adresu e-pošte',
         'expires' => 'Račun koji nije potvrđen u roku od :days dana briše se.',
-        'ignore' => 'Ako nisi stvorio račun, ne trebaš ništa poduzeti.',
+        'ignore' => 'Ako niste izradili račun, ne trebate ništa učiniti.',
     ],
 
     'reset' => [
-        'subject' => 'Ponovno postavi lozinku',
-        'line' => 'Primaš ovu e-poruku jer smo zaprimili zahtjev za ponovno postavljanje lozinke za tvoj račun.',
-        'action' => 'Ponovno postavi lozinku',
-        'expire' => 'Ova poveznica za ponovno postavljanje lozinke istječe za :count min.',
-        'ignore' => 'Ako nisi zatražio ponovno postavljanje lozinke, ne trebaš ništa poduzeti.',
+        'subject' => 'Resetirajte svoju lozinku',
+        'line' => 'Primili smo zahtjev za resetiranje lozinke vašeg računa.',
+        'action' => 'Resetiraj lozinku',
+        'expire' => 'Ova poveznica za resetiranje lozinke istječe za :count min.',
+        'ignore' => 'Ako to niste bili vi, ne trebate ništa učiniti.',
     ],
 
     'contact' => [
@@ -36,27 +36,27 @@ return [
     'challenge_prize' => [
         'subject' => 'Vaš poklon s :site je spreman',
         'line' => 'Bravo: ispunili ste :challenge. Evo vašeg poklona:',
-        'action' => 'Pogledajte svoj poklon',
+        'action' => 'Pogledaj poklon',
     ],
     'email_changed' => [
-        'subject' => 'Tvoja adresa e-pošte na :site promijenjena je',
-        'line' => 'Adresa e-pošte tvog računa na :site promijenjena je u :email.',
-        'not_you' => 'Ako to nisi bio ti, prijavi se i odmah je vrati. Ako se ne možeš prijaviti, piši nam: :contact',
-        'action' => 'Otvori svoj profil',
+        'subject' => 'Vaša adresa e-pošte na :site promijenjena je',
+        'line' => 'Adresa e-pošte vašeg računa na :site promijenjena je u :email.',
+        'not_you' => 'Ako to niste bili vi, prijavite se i odmah je vratite. Ako se ne možete prijaviti, pišite nam: :contact',
+        'action' => 'Otvori profil',
     ],
 
     'social' => [
         'account' => 'Račun na usluzi :provider: :email',
         'action' => 'Pregledaj povezane račune',
         'connected' => [
-            'subject' => ':provider povezan je s tvojim računom',
-            'line' => 'Račun na usluzi :provider povezan je s tvojim :site računom. Sada se njime možeš prijaviti.',
-            'not_you' => 'Ako to nisi bio ti, otvori svoj profil i odmah ga odspoji.',
+            'subject' => ':provider povezan je s vašim računom',
+            'line' => 'Račun na usluzi :provider povezan je s vašim :site računom. Sada se njime možete prijaviti.',
+            'not_you' => 'Ako to niste bili vi, otvorite svoj profil i odmah ga odspojite.',
         ],
         'disconnected' => [
-            'subject' => ':provider odspojen je od tvojeg računa',
-            'line' => 'Račun na usluzi :provider odspojen je od tvojeg :site računa. Više se njime ne možeš prijaviti.',
-            'not_you' => 'Ako to nisi bio ti, prijavi se i provjeri povezane račune i svoju lozinku.',
+            'subject' => ':provider odspojen je od vašeg računa',
+            'line' => 'Račun na usluzi :provider odspojen je od vašeg :site računa. Više se njime ne možete prijaviti.',
+            'not_you' => 'Ako to niste bili vi, prijavite se i provjerite povezane račune i svoju lozinku.',
         ],
     ],
 ];

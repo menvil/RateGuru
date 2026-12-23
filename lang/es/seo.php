@@ -9,7 +9,7 @@ return [
         'description' => 'Publicaciones en :site aptas para el trabajo.',
     ],
     'post' => [
-        'description' => ':title: mira y valora esta publicación en :site.',
+        'description' => ':title: vea y valore esta publicación en :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',
@@ -19,9 +19,9 @@ return [
         'about' => 'Qué es :site y cómo funciona.',
         'contact' => 'Cómo contactar con el equipo de :site.',
         'cookies' => 'Las cookies y el almacenamiento del navegador que usa :site.',
-        'copyright' => 'Cómo denunciar contenido en :site que infringe tus derechos de autor.',
+        'copyright' => 'Cómo denunciar contenido en :site que infringe sus derechos de autor.',
         'guidelines' => 'Las normas para publicar, votar y comentar en :site.',
-        'privacy' => 'Qué guarda :site sobre ti, por qué y durante cuánto tiempo.',
+        'privacy' => 'Qué datos guarda :site sobre usted, por qué y durante cuánto tiempo.',
         'terms' => 'Las condiciones de uso de :site.',
     ],
 ];

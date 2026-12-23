@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Disse loginoplysninger matcher ikke vores registreringer.',
-    'password' => 'Den angivne adgangskode er forkert.',
-    'throttle' => 'For mange loginforsøg. Prøv igen om :seconds sekunder.',
+    'failed' => 'Forkert e-mailadresse eller adgangskode.',
+    'password' => 'Forkert adgangskode.',
+    'throttle' => 'For mange forsøg. Prøv igen om :seconds sekunder.',
     'username_unavailable' => 'Der kunne ikke oprettes et unikt brugernavn. Prøv et andet navn.',
-    'session_ended' => 'Din session er afsluttet, fordi loginoplysningerne for denne konto er blevet ændret. Log ind igen.',
+    'session_ended' => 'Du blev logget ud, fordi loginoplysningerne for denne konto er blevet ændret. Log ind igen.',
 
     'prompts' => [
         'no_account' => 'Har du ikke en konto?',
@@ -47,7 +47,7 @@ return [
 
         'change' => 'Skift',
 
-        'signs_in_with' => 'Denne e-mail logger ind med :provider.',
+        'signs_in_with' => 'Med denne e-mailadresse logger du ind via :provider.',
 
         'failed' => 'Vi kunne ikke tjekke denne e-mail. Prøv igen.',
 
@@ -57,8 +57,8 @@ return [
 
     'forgot_password' => [
         'title' => 'Nulstil adgangskode',
-        'intro' => 'Har du glemt din adgangskode? Intet problem. Oplys blot din e-mailadresse, så sender vi dig et link til nulstilling af adgangskoden, hvor du kan vælge en ny.',
-        'action' => 'Send link til nulstilling af adgangskode',
+        'intro' => 'Indtast din e-mailadresse, så sender vi dig et link, hvor du kan vælge en ny adgangskode.',
+        'action' => 'Send mig et link',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Dette er et sikret område af applikationen. Bekræft din adgangskode, før du fortsætter.',
+        'intro' => 'Bekræft din adgangskode for at fortsætte.',
         'action' => 'Bekræft',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'Af hensyn til din sikkerhed skal du bekræfte, at det er dig: log ind igen med en konto, der er forbundet med din profil.',
         'continue_with' => 'Fortsæt med :provider',
         'mismatch' => 'Den :provider-konto er ikke den, der er forbundet med din profil.',
-        'no_method' => 'Din konto har ingen adgangskode og intet login, der virker lige nu. Opret først en adgangskode — vi sender dig et link på e-mail.',
+        'no_method' => 'Din konto har hverken en adgangskode eller en anden loginmetode, der virker lige nu. Opret først en adgangskode – vi sender dig et link på e-mail.',
         'confirmed' => 'Bekræftet. Du kan fortsætte nu.',
     ],
 
     'verify_email' => [
-        'intro' => 'Tak, fordi du har oprettet en konto! Før du går i gang, vil du så bekræfte din e-mailadresse ved at klikke på linket, vi lige har sendt til dig? Hvis du ikke har modtaget e-mailen, sender vi gerne en ny.',
+        'intro' => 'Tak, fordi du har oprettet en konto! Åbn linket, vi har sendt til din e-mailadresse, for at bekræfte den. Hvis e-mailen ikke er kommet, kan vi sende en ny.',
         'link_sent' => 'Et nyt bekræftelseslink er blevet sendt til din nuværende e-mailadresse.',
-        'resend' => 'Send bekræftelsesmail igen',
+        'resend' => 'Send e-mailen igen',
         'confirmed' => 'Din e-mailadresse er bekræftet.',
         'link_expired' => 'Dette bekræftelseslink er udløbet. Bed om et nyt herunder.',
         'throttled' => 'Du kan bede om et nyt link om :minutes min.',
@@ -92,19 +92,19 @@ return [
         'continue_with' => 'Fortsæt med :provider',
         'age_terms' => 'Ved at fortsætte bekræfter du, at du er 18 år eller ældre og accepterer :terms og :privacy.',
         'unavailable' => 'Login med :provider er ikke tilgængeligt i øjeblikket.',
-        'unavailable_notice' => 'Login med :provider er slået fra. Hvis du tidligere loggede ind med :provider, så opret en adgangskode til din konto — vi sender dig et link på e-mail.',
+        'unavailable_notice' => 'Login med :provider er slået fra. Hvis du tidligere loggede ind med :provider, så opret en adgangskode til din konto – vi sender dig et link på e-mail.',
         'unavailable_set_password' => 'Opret en adgangskode',
         'cancelled' => 'Login med :provider blev annulleret. Prøv igen.',
         'failed' => 'Vi kunne ikke logge dig ind med :provider. Prøv igen.',
-        'expired' => 'Dit login med :provider udløb, før det blev gennemført. Start forfra.',
+        'expired' => 'Login med :provider tog for lang tid. Start forfra.',
         'email_missing' => 'Din :provider-konto delte ikke en e-mailadresse, så den kan ikke bruges til at logge ind.',
         'email_taken' => 'E-mailadressen for denne :provider-konto tilhører en anden :site-konto. Log ind på den konto for at forbinde :provider der.',
         'link_expired' => 'Sessionen for forbindelse af din konto er udløbet eller er blevet ændret. Start forbindelsen af kontoen forfra.',
         'already_signed_in' => 'Du er allerede logget ind. Hvis du også vil logge ind med :provider, så forbind det under Forbundne konti.',
         'already_linked' => 'Denne :provider-konto er allerede forbundet med en anden konto.',
         'provider_already_linked' => 'Din konto er allerede forbundet med en anden :provider-konto.',
-        'pending_link' => 'Der findes allerede en konto med denne e-mailadresse. Log ind, som du plejer — med din adgangskode eller med en anden social konto — så bliver din :provider-konto forbundet automatisk.',
-        'password_removed' => 'Din e-mail er bekræftet via :provider. En adgangskode, der var oprettet for denne e-mailadresse, er blevet fjernet — du kan oprette en ny på din profil.',
+        'pending_link' => 'Der findes allerede en konto med denne e-mailadresse. Log ind, som du plejer – med din adgangskode eller med en anden social konto – så bliver din :provider-konto forbundet automatisk.',
+        'password_removed' => 'Din e-mail er bekræftet via :provider. En adgangskode, der var oprettet for denne e-mailadresse, er blevet fjernet – du kan oprette en ny på din profil.',
         'address_unconfirmed' => 'Bekræft først din e-mailadresse, og forbind derefter :provider.',
     ],
 ];

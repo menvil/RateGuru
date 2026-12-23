@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => 'Halo!',
     'error_greeting' => 'Waduh!',
     'rights_reserved' => 'Hak cipta dilindungi undang-undang.',
-    'action_fallback' => 'Jika kamu kesulitan mengeklik tombol “:action”, salin dan tempel URL di bawah ini ke browsermu:',
+    'action_fallback' => 'Jika tombol “:action” tidak berfungsi, salin tautan ini ke browser Anda:',
 
     'verify' => [
-        'subject' => 'Konfirmasi alamat emailmu',
-        'line' => 'Konfirmasi alamat emailmu untuk menyelesaikan penyiapan akunmu.',
+        'subject' => 'Konfirmasi alamat email Anda',
+        'line' => 'Konfirmasi alamat email Anda untuk menyelesaikan penyiapan akun.',
         'action' => 'Konfirmasi alamat email',
         'expires' => 'Akun yang tidak dikonfirmasi dalam :days hari akan dihapus.',
-        'ignore' => 'Jika kamu tidak membuat akun, tidak ada tindakan lebih lanjut yang diperlukan.',
+        'ignore' => 'Jika Anda tidak membuat akun, Anda tidak perlu melakukan apa pun.',
     ],
 
     'reset' => [
-        'subject' => 'Atur ulang kata sandimu',
-        'line' => 'Kamu menerima email ini karena kami menerima permintaan atur ulang kata sandi untuk akunmu.',
+        'subject' => 'Atur ulang kata sandi Anda',
+        'line' => 'Kami menerima permintaan untuk mengatur ulang kata sandi akun Anda.',
         'action' => 'Atur ulang kata sandi',
         'expire' => 'Tautan atur ulang kata sandi ini akan kedaluwarsa dalam :count menit.',
-        'ignore' => 'Jika kamu tidak meminta atur ulang kata sandi, tidak ada tindakan lebih lanjut yang diperlukan.',
+        'ignore' => 'Jika ini bukan Anda, Anda tidak perlu melakukan apa pun.',
     ],
 
     'contact' => [
@@ -34,29 +34,29 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Hadiah utamamu dari :site sudah siap',
-        'line' => 'Kerja bagus: kamu menyelesaikan :challenge. Ini hadiah utamamu:',
-        'action' => 'Lihat hadiahmu',
+        'subject' => 'Hadiah utama Anda dari :site sudah siap',
+        'line' => 'Kerja bagus: Anda menyelesaikan :challenge. Ini hadiah utama Anda:',
+        'action' => 'Lihat hadiah Anda',
     ],
     'email_changed' => [
-        'subject' => 'Alamat emailmu di :site telah diubah',
-        'line' => 'Alamat email akun :site-mu telah diubah menjadi :email.',
-        'not_you' => 'Jika ini bukan kamu, masuk dan segera ubah kembali. Jika kamu tidak bisa masuk, tulis kepada kami: :contact',
-        'action' => 'Buka profilmu',
+        'subject' => 'Alamat email Anda di :site telah diubah',
+        'line' => 'Alamat email akun :site Anda telah diubah menjadi :email.',
+        'not_you' => 'Jika ini bukan Anda, masuk dan segera ubah kembali. Jika Anda tidak bisa masuk, hubungi kami: :contact',
+        'action' => 'Buka profil Anda',
     ],
 
     'social' => [
         'account' => 'Akun :provider: :email',
         'action' => 'Tinjau akun terhubung',
         'connected' => [
-            'subject' => ':provider telah terhubung ke akunmu',
-            'line' => 'Sebuah akun :provider telah terhubung ke akun :site kamu. Sekarang akun itu bisa dipakai untuk masuk.',
-            'not_you' => 'Jika ini bukan kamu, buka profilmu dan segera putuskan sambungannya.',
+            'subject' => ':provider telah terhubung ke akun Anda',
+            'line' => 'Sebuah akun :provider telah terhubung ke akun :site Anda. Sekarang akun itu bisa dipakai untuk masuk.',
+            'not_you' => 'Jika ini bukan Anda, buka profil Anda dan segera putuskan sambungannya.',
         ],
         'disconnected' => [
-            'subject' => ':provider telah diputuskan dari akunmu',
-            'line' => 'Sebuah akun :provider telah diputuskan dari akun :site kamu. Akun itu tidak bisa lagi dipakai untuk masuk.',
-            'not_you' => 'Jika ini bukan kamu, masuk lalu periksa akun terhubung dan kata sandimu.',
+            'subject' => ':provider telah diputuskan dari akun Anda',
+            'line' => 'Sebuah akun :provider telah diputuskan dari akun :site Anda. Akun itu tidak bisa lagi dipakai untuk masuk.',
+            'not_you' => 'Jika ini bukan Anda, masuk lalu periksa akun terhubung dan kata sandi Anda.',
         ],
     ],
 ];

@@ -53,5 +53,12 @@ return [
         'title' => 'τίτλος',
         'url' => 'URL',
         'username' => 'όνομα χρήστη',
+        'authorAnswers' => 'απάντηση',
+        'avatar' => 'εικόνα προφίλ',
+        'importedImageUrl' => 'σύνδεσμος',
+        'tag' => 'ετικέτα',
+        'video' => 'βίντεο',
     ],
+    'file' => 'Το πεδίο :attribute πρέπει να είναι αρχείο.',
+    'mimetypes' => 'Το πεδίο :attribute πρέπει να είναι αρχείο τύπου: :values.',
 ];

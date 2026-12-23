@@ -70,7 +70,7 @@ return [
         'recent' => 'Nedavno osvojili',
         'none_yet' => 'Još je nitko nije osvojio.',
         'next' => 'Vaša sljedeća postignuća',
-        'next_none' => 'Trenutačno nijedna medalja nije nadohvat.',
+        'next_none' => 'Trenutačno nijedna medalja nije nadohvat ruke.',
         'progress' => ':counted od :needed',
         'tier' => [
             1 => 'Bronca',
@@ -83,7 +83,7 @@ return [
     'moment' => [
         'title' => 'Nova razina!',
         'body' => 'Sada ste na razini :level · :name.',
-        'see_journey' => 'Pogledaj moj put',
+        'see_journey' => 'Moj put',
         'close' => 'Zatvori',
         'medal_title' => 'Nova medalja!',
         'medals_title' => 'Nove medalje!',
@@ -100,7 +100,7 @@ return [
         'days' => 'Dana za izvršenje nakon pridruživanja: :count',
         'open_for' => 'Otvoreno još :time',
         'time_left' => 'Preostalo vrijeme: :time',
-        'join' => 'Pridružite se',
+        'join' => 'Pridruži se',
         'rules' => 'Pravila',
         'accept' => 'Imam 18 ili više godina i prihvaćam pravila.',
         'close' => 'Zatvori',

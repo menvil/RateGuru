@@ -5,7 +5,7 @@ return [
     'required' => 'Feltet :attribute må fylles ut.',
     'string' => 'Feltet :attribute må være en tekst.',
     'max' => [
-        'array' => 'Feltet :attribute kan ikke ha mer enn :max elementer.',
+        'array' => 'Feltet :attribute kan ikke ha flere enn :max elementer.',
         'file' => 'Feltet :attribute kan ikke være større enn :max kilobyte.',
         'string' => 'Feltet :attribute kan ikke være lengre enn :max tegn.',
     ],
@@ -53,5 +53,12 @@ return [
         'title' => 'tittel',
         'url' => 'URL',
         'username' => 'brukernavn',
+        'authorAnswers' => 'svar',
+        'avatar' => 'profilbilde',
+        'importedImageUrl' => 'lenke',
+        'tag' => 'tagg',
+        'video' => 'video',
     ],
+    'file' => 'Feltet :attribute må være en fil.',
+    'mimetypes' => 'Feltet :attribute må være en fil av typen: :values.',
 ];

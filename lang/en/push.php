@@ -19,7 +19,7 @@ return [
         'pause' => 'Pause for 7 days',
         'resume' => 'Resume',
         'turn_off' => 'Turn off on this device',
-        'guest' => 'These choices belong to this device. Sign in to keep them on every device, along with your votes and results.',
+        'guest' => 'These choices belong to this device. Log in to keep them on every device, along with your votes and results.',
         'saved' => 'Saved.',
         'turned_off' => 'Notifications are off on this device.',
         'failed' => 'Something went wrong. Try again.',

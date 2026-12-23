@@ -6,7 +6,7 @@ return [
     'string' => 'Полето :attribute мора да биде текст.',
     'max' => [
         'array' => 'Полето :attribute не смее да има повеќе од :max ставки.',
-        'file' => 'Полето :attribute не смее да биде поголемо од :max килобајти.',
+        'file' => 'Датотеката во полето :attribute не смее да биде поголема од :max KB.',
         'string' => 'Полето :attribute не смее да има повеќе од :max знаци.',
     ],
     'min' => [
@@ -16,8 +16,8 @@ return [
     'unique' => 'Вредноста на полето :attribute е веќе зафатена.',
     'email' => 'Полето :attribute мора да биде валидна адреса на е-пошта.',
     'confirmed' => 'Потврдата на полето :attribute не се совпаѓа.',
-    'array' => 'Полето :attribute мора да биде низа.',
-    'boolean' => 'Полето :attribute мора да биде точно или неточно.',
+    'array' => 'Полето :attribute мора да биде листа.',
+    'boolean' => 'Полето :attribute мора да биде „да“ или „не“.',
     'current_password' => 'Лозинката е неточна.',
     'dimensions' => 'Сликата во полето :attribute има невалидни димензии.',
     'enum' => 'Избраната вредност за :attribute е невалидна.',
@@ -53,5 +53,12 @@ return [
         'title' => 'наслов',
         'url' => 'URL',
         'username' => 'корисничко име',
+        'authorAnswers' => 'одговор',
+        'avatar' => 'аватар',
+        'importedImageUrl' => 'линк',
+        'tag' => 'ознака',
+        'video' => 'видео',
     ],
+    'file' => 'Полето :attribute мора да биде датотека.',
+    'mimetypes' => 'Полето :attribute мора да биде датотека од тип: :values.',
 ];

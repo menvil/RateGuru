@@ -137,7 +137,7 @@ return [
         'duel_ladder_completed' => 'Kiipeä kaksintaistelutikkaiden huipulle',
         'day_active' => 'Osallistu eri päivinä',
         'medal_earned' => 'Ansaitse mitaleja',
-        'account_email_confirmed' => 'Vahvista sähköpostisi',
+        'account_email_confirmed' => 'Vahvista sähköpostiosoitteesi',
         'account_profile_completed' => 'Täydennä profiilisi',
         'streak_day' => 'Pidä putkesi käynnissä',
     ],

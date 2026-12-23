@@ -55,7 +55,7 @@ return [
         'locked_more' => 'Ikke nå?',
         'create_account' => 'Opprett konto',
         'result_signup_prompt' => 'Opprett en gratis konto for å se hele resultatet ditt.',
-        'result_not_now' => 'Ikke nå — vis resultatet mitt',
+        'result_not_now' => 'Ikke nå – vis resultatet mitt',
         'welcome_back' => 'Velkommen tilbake',
         'name_on_card' => 'Navnet ditt står nå på kortet: :name',
         'continue_with' => 'Fortsett med :provider',
@@ -67,7 +67,7 @@ return [
         'paused' => 'Dette spillet tar en pause. Kom tilbake snart.',
         'ended' => 'Dette spillet er avsluttet.',
         'image_missing' => 'Bildet er ikke tilgjengelig',
-        'preview_banner' => 'Forhåndsvisning — :source — ingenting blir registrert',
+        'preview_banner' => 'Forhåndsvisning – :source – ingenting blir registrert',
         'preview_draft' => 'utkast',
     ],
     'duel' => [

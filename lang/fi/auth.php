@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Antamasi tunnistetiedot eivät vastaa tietojamme.',
-    'password' => 'Antamasi salasana on virheellinen.',
-    'throttle' => 'Liian monta kirjautumisyritystä. Yritä uudelleen :seconds sekunnin kuluttua.',
+    'failed' => 'Väärä sähköpostiosoite tai salasana.',
+    'password' => 'Väärä salasana.',
+    'throttle' => 'Liian monta yritystä. Yritä uudelleen :seconds sekunnin kuluttua.',
     'username_unavailable' => 'Yksilöllistä käyttäjänimeä ei voitu luoda. Kokeile toista nimeä.',
-    'session_ended' => 'Istuntosi päättyi, koska tämän tilin kirjautumistiedot muuttuivat. Kirjaudu sisään uudelleen.',
+    'session_ended' => 'Sinut kirjattiin ulos, koska tämän tilin kirjautumistiedot muuttuivat. Kirjaudu sisään uudelleen.',
 
     'prompts' => [
         'no_account' => 'Eikö sinulla ole tiliä?',
@@ -47,7 +47,7 @@ return [
 
         'change' => 'Vaihda',
 
-        'signs_in_with' => 'Tällä sähköpostilla kirjaudutaan palvelun :provider kautta.',
+        'signs_in_with' => 'Tällä sähköpostiosoitteella kirjaudutaan :provider-tilillä.',
 
         'failed' => 'Sähköpostia ei voitu tarkistaa. Yritä uudelleen.',
 
@@ -57,8 +57,8 @@ return [
 
     'forgot_password' => [
         'title' => 'Salasanan palautus',
-        'intro' => 'Unohditko salasanasi? Ei hätää. Kerro meille sähköpostiosoitteesi, niin lähetämme sinulle linkin, jonka avulla voit valita uuden salasanan.',
-        'action' => 'Lähetä salasanan palautuslinkki',
+        'intro' => 'Anna sähköpostiosoitteesi, niin lähetämme sinulle linkin uuden salasanan valitsemiseen.',
+        'action' => 'Lähetä minulle linkki',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Tämä on sovelluksen suojattu alue. Vahvista salasanasi ennen kuin jatkat.',
+        'intro' => 'Vahvista salasanasi, niin pääset jatkamaan.',
         'action' => 'Vahvista',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'Turvallisuutesi vuoksi vahvista, että kyse on sinusta: kirjaudu uudelleen sisään profiiliisi yhdistetyllä tilillä.',
         'continue_with' => 'Jatka palvelulla :provider',
         'mismatch' => 'Tämä :provider-tili ei ole se, joka on yhdistetty profiiliisi.',
-        'no_method' => 'Tililläsi ei ole salasanaa eikä kirjautumistapaa, joka toimisi juuri nyt. Aseta ensin salasana – lähetämme sinulle linkin sähköpostitse.',
+        'no_method' => 'Tililläsi ei ole salasanaa eikä muuta kirjautumistapaa, joka toimisi juuri nyt. Aseta ensin salasana – lähetämme sinulle linkin sähköpostitse.',
         'confirmed' => 'Vahvistettu. Voit nyt jatkaa.',
     ],
 
     'verify_email' => [
-        'intro' => 'Kiitos rekisteröitymisestä! Ennen kuin aloitat, vahvistaisitko sähköpostiosoitteesi napsauttamalla linkkiä, jonka juuri lähetimme sinulle? Jos et saanut viestiä, lähetämme mielellämme uuden.',
+        'intro' => 'Kiitos rekisteröitymisestä! Vahvista sähköpostiosoitteesi avaamalla linkki, jonka lähetimme siihen. Jos viesti ei ole tullut perille, voimme lähettää uuden.',
         'link_sent' => 'Uusi vahvistuslinkki on lähetetty nykyiseen sähköpostiosoitteeseesi.',
-        'resend' => 'Lähetä vahvistusviesti uudelleen',
+        'resend' => 'Lähetä viesti uudelleen',
         'confirmed' => 'Sähköpostiosoitteesi on vahvistettu.',
         'link_expired' => 'Tämä vahvistuslinkki on vanhentunut. Pyydä uusi alta.',
         'throttled' => 'Voit pyytää uuden linkin :minutes min kuluttua.',
@@ -95,8 +95,8 @@ return [
         'unavailable_notice' => 'Kirjautuminen :provider-tilillä on poistettu käytöstä. Jos olet aiemmin kirjautunut :provider-tilillä, aseta tilillesi salasana – lähetämme sinulle linkin sähköpostitse.',
         'unavailable_set_password' => 'Aseta salasana',
         'cancelled' => 'Kirjautuminen :provider-tilillä peruutettiin. Yritä uudelleen.',
-        'failed' => 'Emme voineet kirjata sinua sisään :provider-tilillä. Yritä uudelleen.',
-        'expired' => 'Kirjautuminen :provider-tilillä vanheni ennen kuin se valmistui. Aloita alusta.',
+        'failed' => 'Kirjautuminen :provider-tilillä ei onnistunut. Yritä uudelleen.',
+        'expired' => 'Kirjautuminen :provider-tilillä kesti liian kauan. Aloita alusta.',
         'email_missing' => ':provider-tilisi ei jakanut sähköpostiosoitetta, joten sillä ei voi kirjautua.',
         'email_taken' => 'Tämän :provider-tilin sähköpostiosoite kuuluu toiseen :site-tiliin. Kirjaudu siihen tiliin ja yhdistä :provider-tili siellä.',
         'link_expired' => 'Tilin yhdistämisistunto vanheni tai muuttui. Aloita tilin yhdistäminen uudelleen.',

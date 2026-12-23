@@ -3,7 +3,7 @@
 return [
     'accepted' => 'Pole :attribute musí byť prijaté.',
     'required' => 'Pole :attribute je povinné.',
-    'string' => 'Pole :attribute musí byť reťazec.',
+    'string' => 'Pole :attribute musí byť text.',
     'max' => [
         'array' => 'Pole :attribute nesmie obsahovať viac ako :max položiek.',
         'file' => 'Súbor v poli :attribute nesmie byť väčší ako :max kB.',
@@ -36,7 +36,7 @@ return [
     'attributes' => [
         'bio' => 'o mne',
         'categoryId' => 'kategória',
-        'current_password' => 'súčasné heslo',
+        'current_password' => 'aktuálne heslo',
         'description' => 'popis',
         'display_name' => 'zobrazované meno',
         'email' => 'e-mail',
@@ -53,5 +53,12 @@ return [
         'title' => 'názov',
         'url' => 'URL',
         'username' => 'používateľské meno',
+        'authorAnswers' => 'odpoveď',
+        'avatar' => 'profilový obrázok',
+        'importedImageUrl' => 'odkaz',
+        'tag' => 'štítok',
+        'video' => 'video',
     ],
+    'file' => 'Pole :attribute musí byť súbor.',
+    'mimetypes' => 'Pole :attribute musí byť súbor typu: :values.',
 ];

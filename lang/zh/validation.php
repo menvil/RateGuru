@@ -53,5 +53,12 @@ return [
         'title' => '标题',
         'url' => '网址',
         'username' => '用户名',
+        'authorAnswers' => '答案',
+        'avatar' => '头像',
+        'importedImageUrl' => '链接',
+        'tag' => '标签',
+        'video' => '视频',
     ],
+    'file' => ':attribute 必须是文件。',
+    'mimetypes' => ':attribute 必须是以下类型的文件：:values。',
 ];

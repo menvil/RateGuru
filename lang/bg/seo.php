@@ -6,14 +6,14 @@ return [
     ],
     'sfw_feed' => [
         'title' => 'Безопасно за работа',
-        'description' => 'Публикации в :site, безопасни за работа.',
+        'description' => 'Постове в :site, безопасни за работа.',
     ],
     'post' => [
-        'description' => ':title — вижте и оценете тази публикация в :site.',
+        'description' => ':title — вижте и оценете този пост в :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',
-        'description' => 'Публикации на :name (@:username) в :site.',
+        'description' => 'Постове на :name (@:username) в :site.',
     ],
     'pages' => [
         'about' => 'Какво е :site и как работи.',

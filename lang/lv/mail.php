@@ -6,7 +6,7 @@ return [
     'fallback_greeting' => 'Sveiki!',
     'error_greeting' => 'Ak vai!',
     'rights_reserved' => 'Visas tiesības aizsargātas.',
-    'action_fallback' => 'Ja neizdodas noklikšķināt uz pogas „:action”, nokopējiet tālāk norādīto URL un ielīmējiet to savā tīmekļa pārlūkprogrammā:',
+    'action_fallback' => 'Ja poga „:action” nedarbojas, nokopējiet šo saiti pārlūkprogrammā:',
 
     'verify' => [
         'subject' => 'Apstipriniet savu e-pasta adresi',
@@ -18,10 +18,10 @@ return [
 
     'reset' => [
         'subject' => 'Paroles atiestatīšana',
-        'line' => 'Jūs saņemat šo e-pastu, jo saņēmām paroles atiestatīšanas pieprasījumu jūsu kontam.',
+        'line' => 'Mēs saņēmām pieprasījumu atiestatīt jūsu konta paroli.',
         'action' => 'Atiestatīt paroli',
         'expire' => 'Šī paroles atiestatīšanas saite zaudēs derīgumu pēc :count min.',
-        'ignore' => 'Ja paroles atiestatīšanu nepieprasījāt, nekas nav jādara.',
+        'ignore' => 'Ja tas nebijāt jūs, nekas nav jādara.',
     ],
 
     'contact' => [
@@ -34,8 +34,8 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Tavs laimests no :site ir gatavs',
-        'line' => 'Labi padarīts: tu izpildīji :challenge. Lūk, tavs laimests:',
+        'subject' => 'Jūsu laimests no :site ir gatavs',
+        'line' => 'Labi padarīts: jūs izpildījāt „:challenge”. Lūk, jūsu laimests:',
         'action' => 'Skatīt laimestu',
     ],
     'email_changed' => [

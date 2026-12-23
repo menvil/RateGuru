@@ -58,7 +58,7 @@ return [
         'result_not_now' => 'Ne dabar — rodyti mano rezultatą',
         'welcome_back' => 'Sveiki sugrįžę',
         'name_on_card' => 'Jūsų vardas dabar yra kortelėje: :name',
-        'continue_with' => 'Tęsti per :provider',
+        'continue_with' => 'Tęsti su :provider',
         'email_invalid' => 'Įveskite galiojantį el. pašto adresą.',
         'email_required' => 'Palikite savo el. pašto adresą, kad pamatytumėte rezultatą.',
         'end_title' => 'Ačiū, kad žaidėte',

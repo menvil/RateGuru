@@ -34,9 +34,9 @@ return [
     'information' => [
         'title' => 'Profiilin tiedot',
         'description' => 'Päivitä tilisi profiilitiedot ja sähköpostiosoite.',
-        'email_unverified' => 'Sähköpostiosoitettasi ei ole vahvistettu.',
+        'email_unverified' => 'Sähköpostiosoitettasi ei ole vielä vahvistettu.',
         'email_changed_meanwhile' => 'Sähköpostiosoitteesi vaihdettiin toisessa välilehdessä tai istunnossa. Lataa sivu uudelleen nähdäksesi sen ennen tallentamista.',
-        'resend_verification' => 'Lähetä vahvistusviesti uudelleen napsauttamalla tästä.',
+        'resend_verification' => 'Lähetä vahvistusviesti uudelleen.',
         'verification_sent' => 'Uusi vahvistuslinkki on lähetetty sähköpostiosoitteeseesi.',
     ],
 
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Poista tili',
-        'description' => 'Kun tilisi poistetaan, kaikki sen resurssit ja tiedot poistetaan pysyvästi. Lataa ennen tilin poistamista kaikki tiedot, jotka haluat säilyttää.',
+        'description' => 'Tilisi ja kaikki sen sisältö poistetaan pysyvästi. Lataa ensin talteen kaikki, minkä haluat säilyttää.',
         'action' => 'Poista tili',
-        'confirm_title' => 'Haluatko varmasti poistaa tilisi?',
-        'confirm_with_password' => 'Kun tilisi poistetaan, kaikki sen resurssit ja tiedot poistetaan pysyvästi. Vahvista tilisi pysyvä poistaminen antamalla salasanasi.',
-        'confirm_with_email' => 'Kun tilisi poistetaan, kaikki sen resurssit ja tiedot poistetaan pysyvästi. Tililläsi ei ole salasanaa, joten vahvista kirjoittamalla sähköpostiosoitteesi (:email).',
+        'confirm_title' => 'Poistetaanko tilisi?',
+        'confirm_with_password' => 'Tilisi ja kaikki sen sisältö poistetaan pysyvästi. Vahvista antamalla salasanasi.',
+        'confirm_with_email' => 'Tilisi ja kaikki sen sisältö poistetaan pysyvästi. Tililläsi ei ole salasanaa, joten vahvista kirjoittamalla sähköpostiosoitteesi (:email).',
         'email_mismatch' => 'Tämä ei ole tilisi sähköpostiosoite.',
     ],
 

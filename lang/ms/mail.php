@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => 'Helo!',
     'error_greeting' => 'Alamak!',
     'rights_reserved' => 'Hak cipta terpelihara.',
-    'action_fallback' => 'Jika anda menghadapi masalah mengklik butang “:action”, salin dan tampal URL di bawah ke dalam pelayar web anda:',
+    'action_fallback' => 'Jika butang “:action” tidak berfungsi, salin pautan ini ke dalam pelayar anda:',
 
     'verify' => [
         'subject' => 'Sahkan alamat e-mel anda',
         'line' => 'Sila sahkan alamat e-mel anda untuk melengkapkan persediaan akaun anda.',
         'action' => 'Sahkan alamat e-mel',
         'expires' => 'Akaun yang tidak disahkan dalam tempoh :days hari akan dipadamkan.',
-        'ignore' => 'Jika anda tidak mencipta akaun, tiada tindakan lanjut diperlukan.',
+        'ignore' => 'Jika anda tidak mencipta akaun, anda tidak perlu berbuat apa-apa.',
     ],
 
     'reset' => [
         'subject' => 'Tetapkan semula kata laluan anda',
-        'line' => 'Anda menerima e-mel ini kerana kami menerima permintaan tetapan semula kata laluan untuk akaun anda.',
+        'line' => 'Kami menerima permintaan untuk menetapkan semula kata laluan akaun anda.',
         'action' => 'Tetapkan semula kata laluan',
         'expire' => 'Pautan tetapan semula kata laluan ini akan tamat tempoh dalam :count minit.',
-        'ignore' => 'Jika anda tidak meminta tetapan semula kata laluan, tiada tindakan lanjut diperlukan.',
+        'ignore' => 'Jika ini bukan anda, anda tidak perlu berbuat apa-apa.',
     ],
 
     'contact' => [

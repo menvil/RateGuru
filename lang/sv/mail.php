@@ -6,7 +6,7 @@ return [
     'fallback_greeting' => 'Hej!',
     'error_greeting' => 'Hoppsan!',
     'rights_reserved' => 'Alla rättigheter förbehållna.',
-    'action_fallback' => 'Om knappen ”:action” inte fungerar kan du kopiera länken nedan och klistra in den i din webbläsare:',
+    'action_fallback' => 'Om knappen ”:action” inte fungerar kan du kopiera den här länken till din webbläsare:',
 
     'verify' => [
         'subject' => 'Bekräfta din e-postadress',
@@ -18,10 +18,10 @@ return [
 
     'reset' => [
         'subject' => 'Återställ ditt lösenord',
-        'line' => 'Du får det här mejlet eftersom vi har tagit emot en begäran om att återställa lösenordet för ditt konto.',
+        'line' => 'Vi har tagit emot en begäran om att återställa lösenordet för ditt konto.',
         'action' => 'Återställ lösenord',
         'expire' => 'Länken för att återställa lösenordet slutar gälla om :count minuter.',
-        'ignore' => 'Om du inte har begärt att återställa ditt lösenord behöver du inte göra något.',
+        'ignore' => 'Om det inte var du behöver du inte göra något.',
     ],
 
     'contact' => [

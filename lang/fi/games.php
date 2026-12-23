@@ -55,7 +55,7 @@ return [
         'locked_more' => 'Ei nyt?',
         'create_account' => 'Luo tili',
         'result_signup_prompt' => 'Luo ilmainen tili nähdäksesi koko tuloksesi.',
-        'result_not_now' => 'Ei nyt — näytä tulokseni',
+        'result_not_now' => 'Ei nyt – näytä tulokseni',
         'welcome_back' => 'Tervetuloa takaisin',
         'name_on_card' => 'Nimesi on nyt kortissa: :name',
         'continue_with' => 'Jatka palvelulla :provider',
@@ -67,7 +67,7 @@ return [
         'paused' => 'Tämä peli pitää taukoa. Palaa pian takaisin.',
         'ended' => 'Tämä peli on päättynyt.',
         'image_missing' => 'Kuva ei ole saatavilla',
-        'preview_banner' => 'Esikatselu — :source — mitään ei tallenneta',
+        'preview_banner' => 'Esikatselu – :source – mitään ei tallenneta',
         'preview_draft' => 'luonnos',
     ],
     'duel' => [

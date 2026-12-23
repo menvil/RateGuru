@@ -53,5 +53,12 @@ return [
         'title' => 'Titel',
         'url' => 'URL',
         'username' => 'Benutzername',
+        'authorAnswers' => 'Antwort',
+        'avatar' => 'Profilbild',
+        'importedImageUrl' => 'Link',
+        'tag' => 'Tag',
+        'video' => 'Video',
     ],
+    'file' => ':attribute muss eine Datei sein.',
+    'mimetypes' => ':attribute muss eine Datei vom Typ :values sein.',
 ];

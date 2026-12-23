@@ -6,7 +6,7 @@ return [
     'fallback_greeting' => 'Hei!',
     'error_greeting' => 'Oi da!',
     'rights_reserved' => 'Alle rettigheter forbeholdt.',
-    'action_fallback' => 'Hvis du har problemer med å klikke på knappen «:action», kopierer du URL-en nedenfor og limer den inn i nettleseren din:',
+    'action_fallback' => 'Hvis knappen «:action» ikke virker, kan du kopiere denne lenken inn i nettleseren:',
 
     'verify' => [
         'subject' => 'Bekreft e-postadressen din',
@@ -18,10 +18,10 @@ return [
 
     'reset' => [
         'subject' => 'Tilbakestill passordet ditt',
-        'line' => 'Du mottar denne e-posten fordi vi har fått en forespørsel om å tilbakestille passordet for kontoen din.',
+        'line' => 'Vi har fått en forespørsel om å tilbakestille passordet for kontoen din.',
         'action' => 'Tilbakestill passord',
         'expire' => 'Denne lenken for tilbakestilling av passord utløper om :count minutter.',
-        'ignore' => 'Hvis du ikke har bedt om å tilbakestille passordet, trenger du ikke gjøre noe.',
+        'ignore' => 'Hvis dette ikke var deg, trenger du ikke gjøre noe.',
     ],
 
     'contact' => [

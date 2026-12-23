@@ -1,16 +1,16 @@
 <?php
 
 return [
-    'failed' => 'Ovi podaci za prijavu ne odgovaraju našim zapisima.',
-    'password' => 'Unesena lozinka nije ispravna.',
-    'throttle' => 'Previše pokušaja prijave. Pokušaj ponovno za :seconds s.',
-    'username_unavailable' => 'Nije moguće stvoriti jedinstveno korisničko ime. Pokušaj s drugim imenom.',
-    'session_ended' => 'Tvoja je sesija završila jer su se podaci za prijavu u ovaj račun promijenili. Prijavi se ponovno.',
+    'failed' => 'Pogrešna adresa e-pošte ili lozinka.',
+    'password' => 'Pogrešna lozinka.',
+    'throttle' => 'Previše pokušaja. Pokušajte ponovno za :seconds s.',
+    'username_unavailable' => 'Nije moguće stvoriti jedinstveno korisničko ime. Pokušajte s drugim imenom.',
+    'session_ended' => 'Odjavljeni ste jer su se podaci za prijavu u ovaj račun promijenili. Prijavite se ponovno.',
 
     'prompts' => [
-        'no_account' => 'Nemaš račun?',
-        'have_account' => 'Već imaš račun?',
-        'remembered_password' => 'Sjećaš se lozinke?',
+        'no_account' => 'Nemate račun?',
+        'have_account' => 'Već imate račun?',
+        'remembered_password' => 'Sjetili ste se lozinke?',
     ],
 
     'fields' => [
@@ -18,21 +18,21 @@ return [
         'username' => 'Korisničko ime',
         'email' => 'E-pošta',
         'password' => 'Lozinka',
-        'password_confirmation' => 'Potvrdi lozinku',
+        'password_confirmation' => 'Potvrdite lozinku',
     ],
 
     'login' => [
         'title' => 'Prijava',
         'action' => 'Prijavi se',
         'remember' => 'Zapamti me',
-        'forgot_password' => 'Zaboravljena lozinka?',
+        'forgot_password' => 'Zaboravili ste lozinku?',
     ],
 
     'register' => [
         'title' => 'Registracija',
         'action' => 'Registriraj se',
-        'refused' => 'Nismo uspjeli dovršiti tvoju registraciju. Pokušaj ponovno kasnije.',
-        'javascript_required' => 'Sigurnosna provjera nije se učitala. Uključi JavaScript ili ponovno učitaj stranicu kako bi dovršio registraciju.',
+        'refused' => 'Registraciju nije bilo moguće dovršiti. Pokušajte ponovno kasnije.',
+        'javascript_required' => 'Sigurnosna provjera nije se učitala. Uključite JavaScript ili ponovno učitajte stranicu da dovršite registraciju.',
         'age_terms' => 'Imam 18 ili više godina i prihvaćam :terms i :privacy.',
         'age_terms_required' => 'Potvrdite da imate 18 ili više godina i da prihvaćate Uvjete korištenja i Pravila o privatnosti.',
         'terms_link' => 'Uvjete korištenja',
@@ -47,64 +47,64 @@ return [
 
         'change' => 'Promijeni',
 
-        'signs_in_with' => 'Ova se e-pošta prijavljuje putem :provider.',
+        'signs_in_with' => 'S ovom se e-poštom prijavljujete putem usluge :provider.',
 
-        'failed' => 'Nismo mogli provjeriti ovu e-poštu. Pokušaj ponovno.',
+        'failed' => 'Nismo mogli provjeriti ovu e-poštu. Pokušajte ponovno.',
 
-        'too_many' => 'Previše pokušaja. Pričekaj minutu i pokušaj ponovno.',
+        'too_many' => 'Previše pokušaja. Pričekajte minutu i pokušajte ponovno.',
 
     ],
 
     'forgot_password' => [
-        'title' => 'Obnova lozinke',
-        'intro' => 'Zaboravljena lozinka? Nema problema. Upiši svoju adresu e-pošte i poslat ćemo ti poveznicu za ponovno postavljanje lozinke kojom možeš odabrati novu.',
-        'action' => 'Pošalji poveznicu za ponovno postavljanje lozinke',
+        'title' => 'Resetiranje lozinke',
+        'intro' => 'Upišite svoju adresu e-pošte i poslat ćemo vam poveznicu za odabir nove lozinke.',
+        'action' => 'Pošalji mi poveznicu',
     ],
 
     'reset_password' => [
-        'action' => 'Ponovno postavi lozinku',
+        'action' => 'Resetiraj lozinku',
     ],
 
     'confirm_password' => [
-        'intro' => 'Ovo je zaštićeni dio aplikacije. Prije nastavka potvrdi svoju lozinku.',
+        'intro' => 'Za nastavak potvrdite lozinku.',
         'action' => 'Potvrdi',
     ],
 
     'confirm_identity' => [
-        'intro' => 'Radi tvoje sigurnosti potvrdi da si to ti: ponovno se prijavi računom povezanim s tvojim profilom.',
+        'intro' => 'Radi vaše sigurnosti potvrdite da ste to vi: ponovno se prijavite računom povezanim s vašim profilom.',
         'continue_with' => 'Nastavi putem usluge :provider',
-        'mismatch' => 'Taj :provider račun nije onaj koji je povezan s tvojim profilom.',
-        'no_method' => 'Tvoj račun nema lozinku ni prijavu koja trenutačno radi. Najprije postavi lozinku — poslat ćemo ti poveznicu e-poštom.',
-        'confirmed' => 'Potvrđeno. Sada možeš nastaviti.',
+        'mismatch' => 'Taj :provider račun nije onaj koji je povezan s vašim profilom.',
+        'no_method' => 'Vaš račun nema lozinku ni drugi način prijave koji trenutačno radi. Najprije postavite lozinku — poslat ćemo vam poveznicu e-poštom.',
+        'confirmed' => 'Potvrđeno. Sada možete nastaviti.',
     ],
 
     'verify_email' => [
-        'intro' => 'Hvala na registraciji! Prije početka potvrdi svoju adresu e-pošte klikom na poveznicu koju smo ti upravo poslali. Ako e-poruku nisi primio, rado ćemo ti poslati novu.',
-        'link_sent' => 'Nova poveznica za potvrdu poslana je na tvoju trenutačnu adresu e-pošte.',
-        'resend' => 'Ponovno pošalji e-poruku za potvrdu',
-        'confirmed' => 'Tvoja adresa e-pošte je potvrđena.',
-        'link_expired' => 'Ova poveznica za potvrdu je istekla. Zatraži novu u nastavku.',
-        'throttled' => 'Novu poveznicu možeš zatražiti za :minutes min.',
-        'notice_changed_address' => 'Potvrdi svoju novu adresu e-pošte, :email, kako bi mogao objavljivati, komentirati, glasati i pratiti druge. Ako nemaš poveznicu, zatraži novu.',
+        'intro' => 'Hvala na registraciji! Otvorite poveznicu koju smo poslali na vašu adresu e-pošte da je potvrdite. Ako e-poruka nije stigla, možemo poslati novu.',
+        'link_sent' => 'Nova poveznica za potvrdu poslana je na vašu trenutačnu adresu e-pošte.',
+        'resend' => 'Ponovno pošalji e-poruku',
+        'confirmed' => 'Vaša adresa e-pošte je potvrđena.',
+        'link_expired' => 'Ova poveznica za potvrdu je istekla. Zatražite novu u nastavku.',
+        'throttled' => 'Novu poveznicu možete zatražiti za :minutes min.',
+        'notice_changed_address' => 'Potvrdite svoju novu adresu e-pošte, :email, da biste mogli objavljivati, komentirati, glasati i pratiti druge. Ako nemate poveznicu, zatražite novu.',
     ],
 
     'social' => [
         'continue_with' => 'Nastavi putem usluge :provider',
         'age_terms' => 'Nastavkom potvrđujete da imate 18 ili više godina i da prihvaćate :terms i :privacy.',
         'unavailable' => 'Prijava putem usluge :provider trenutačno nije dostupna.',
-        'unavailable_notice' => 'Prijava putem usluge :provider isključena je. Ako si se prije prijavljivao putem usluge :provider, postavi lozinku za svoj račun — poslat ćemo ti poveznicu e-poštom.',
+        'unavailable_notice' => 'Prijava putem usluge :provider je isključena. Ako ste se dosad tako prijavljivali, postavite lozinku za svoj račun — poslat ćemo vam poveznicu e-poštom.',
         'unavailable_set_password' => 'Postavi lozinku',
-        'cancelled' => 'Prijava putem usluge :provider je otkazana. Pokušaj ponovno.',
-        'failed' => 'Nismo te uspjeli prijaviti putem usluge :provider. Pokušaj ponovno.',
-        'expired' => 'Prijava putem usluge :provider istekla je prije nego što je dovršena. Počni ispočetka.',
-        'email_missing' => 'Tvoj račun na usluzi :provider nije podijelio adresu e-pošte pa se ne može koristiti za prijavu.',
-        'email_taken' => 'Adresa e-pošte ovog računa na usluzi :provider pripada drugom :site računu. Prijavi se u taj račun i ondje poveži :provider.',
-        'link_expired' => 'Sesija povezivanja računa istekla je ili se promijenila. Ponovno započni povezivanje računa.',
-        'already_signed_in' => 'Već si prijavljen. Ako se želiš prijavljivati i putem usluge :provider, poveži je u odjeljku „Povezani računi“.',
+        'cancelled' => 'Prijava putem usluge :provider je otkazana. Pokušajte ponovno.',
+        'failed' => 'Prijava putem usluge :provider nije uspjela. Pokušajte ponovno.',
+        'expired' => 'Prijava putem usluge :provider trajala je predugo. Počnite ispočetka.',
+        'email_missing' => 'Vaš račun na usluzi :provider nije podijelio adresu e-pošte pa se ne može koristiti za prijavu.',
+        'email_taken' => 'Adresa e-pošte ovog računa na usluzi :provider pripada drugom :site računu. Prijavite se u taj račun i ondje povežite :provider.',
+        'link_expired' => 'Sesija povezivanja računa istekla je ili se promijenila. Ponovno započnite povezivanje računa.',
+        'already_signed_in' => 'Već ste prijavljeni. Ako se želite prijavljivati i putem usluge :provider, povežite je u odjeljku „Povezani računi“.',
         'already_linked' => 'Ovaj račun na usluzi :provider već je povezan s drugim računom.',
-        'provider_already_linked' => 'Tvoj je račun već povezan s drugim računom na usluzi :provider.',
-        'pending_link' => 'Za ovu adresu e-pošte već postoji račun. Prijavi se kao i prije — lozinkom ili drugim društvenim računom — i tvoj račun na usluzi :provider bit će automatski povezan.',
-        'password_removed' => 'Tvoja je adresa e-pošte potvrđena putem usluge :provider. Lozinka koja je bila postavljena za ovu adresu e-pošte uklonjena je — novu možeš postaviti u svom profilu.',
-        'address_unconfirmed' => 'Najprije potvrdi svoju adresu e-pošte, a zatim poveži :provider.',
+        'provider_already_linked' => 'Vaš je račun već povezan s drugim računom na usluzi :provider.',
+        'pending_link' => 'Za ovu adresu e-pošte već postoji račun. Prijavite se kao i prije — lozinkom ili drugim društvenim računom — i vaš račun na usluzi :provider bit će automatski povezan.',
+        'password_removed' => 'Vaša je adresa e-pošte potvrđena putem usluge :provider. Lozinka koja je bila postavljena za ovu adresu uklonjena je — novu možete postaviti u svom profilu.',
+        'address_unconfirmed' => 'Najprije potvrdite svoju adresu e-pošte, a zatim povežite :provider.',
     ],
 ];

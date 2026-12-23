@@ -53,5 +53,12 @@ return [
         'title' => 'заглавие',
         'url' => 'URL',
         'username' => 'потребителско име',
+        'authorAnswers' => 'отговор',
+        'avatar' => 'аватар',
+        'importedImageUrl' => 'линк',
+        'tag' => 'таг',
+        'video' => 'видео',
     ],
+    'file' => 'Полето :attribute трябва да бъде файл.',
+    'mimetypes' => 'Полето :attribute трябва да бъде файл от тип: :values.',
 ];

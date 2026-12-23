@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'greeting' => 'Szia, :name!',
+    'greeting' => 'Üdvözöljük, :name!',
     'salutation' => 'Üdvözlettel: :app',
-    'fallback_greeting' => 'Szia!',
+    'fallback_greeting' => 'Üdvözöljük!',
     'error_greeting' => 'Hoppá!',
     'rights_reserved' => 'Minden jog fenntartva.',
-    'action_fallback' => 'Ha a gomb („:action”) nem működik, másold ki az alábbi URL-t, és illeszd be a böngésződbe:',
+    'action_fallback' => 'Ha a(z) „:action” gomb nem működik, másolja ezt a linket a böngészőjébe:',
 
     'verify' => [
-        'subject' => 'Erősítsd meg az e-mail-címed',
-        'line' => 'Erősítsd meg az e-mail-címed, hogy befejezd a fiókod beállítását.',
+        'subject' => 'Erősítse meg az e-mail-címét',
+        'line' => 'Erősítse meg az e-mail-címét, hogy befejezze a fiókja beállítását.',
         'action' => 'E-mail-cím megerősítése',
         'expires' => 'Azt a fiókot, amelyet :days napon belül nem erősítenek meg, töröljük.',
-        'ignore' => 'Ha nem te hoztál létre fiókot, nincs további teendőd.',
+        'ignore' => 'Ha nem Ön hozott létre fiókot, nincs teendője.',
     ],
 
     'reset' => [
-        'subject' => 'Állítsd vissza a jelszavad',
-        'line' => 'Azért kaptad ezt az e-mailt, mert jelszó-visszaállítási kérelmet kaptunk a fiókodhoz.',
+        'subject' => 'Jelszó visszaállítása',
+        'line' => 'Kérést kaptunk a fiókja jelszavának visszaállítására.',
         'action' => 'Jelszó visszaállítása',
         'expire' => 'Ez a jelszó-visszaállító link :count perc múlva lejár.',
-        'ignore' => 'Ha nem te kérted a jelszó visszaállítását, nincs további teendőd.',
+        'ignore' => 'Ha nem Ön volt, nincs teendője.',
     ],
 
     'contact' => [
@@ -34,14 +34,14 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Elkészült a(z) :site nyereményed',
-        'line' => 'Szép munka: teljesítetted a(z) :challenge kihívást. Itt a nyereményed:',
+        'subject' => 'Elkészült az Ön nyereménye – :site',
+        'line' => 'Szép munka: teljesítette a(z) :challenge kihívást. Itt a nyereménye:',
         'action' => 'Nyeremény megtekintése',
     ],
     'email_changed' => [
-        'subject' => 'Megváltozott az e-mail-címed itt: :site',
-        'line' => 'A(z) :site fiókod e-mail-címe erre változott: :email.',
-        'not_you' => 'Ha nem te voltál, jelentkezz be, és azonnal változtasd vissza. Ha nem tudsz bejelentkezni, írj nekünk: :contact',
+        'subject' => 'Megváltozott az e-mail-címe itt: :site',
+        'line' => 'A :site-fiókja e-mail-címe erre változott: :email.',
+        'not_you' => 'Ha nem Ön volt, jelentkezzen be, és azonnal változtassa vissza. Ha nem tud bejelentkezni, írjon nekünk: :contact',
         'action' => 'Profil megnyitása',
     ],
 
@@ -49,14 +49,14 @@ return [
         'account' => ':provider-fiók: :email',
         'action' => 'Kapcsolt fiókok áttekintése',
         'connected' => [
-            'subject' => ':provider-fiók kapcsolódott a fiókodhoz',
-            'line' => 'Egy :provider-fiókot kapcsoltak a :site-fiókodhoz. Mostantól bejelentkezésre is használható.',
-            'not_you' => 'Ha nem te voltál, nyisd meg a profilodat, és azonnal bontsd a kapcsolatot.',
+            'subject' => ':provider-fiók kapcsolódott a fiókjához',
+            'line' => 'Egy :provider-fiókot kapcsoltak a :site-fiókjához. Mostantól bejelentkezésre is használható.',
+            'not_you' => 'Ha nem Ön volt, nyissa meg a profilját, és azonnal bontsa a kapcsolatot.',
         ],
         'disconnected' => [
-            'subject' => ':provider-fiók leválasztva a fiókodról',
-            'line' => 'Egy :provider-fiókot leválasztottak a :site-fiókodról. Bejelentkezésre már nem használható.',
-            'not_you' => 'Ha nem te voltál, jelentkezz be, és ellenőrizd a kapcsolt fiókjaidat és a jelszavadat.',
+            'subject' => ':provider-fiók leválasztva a fiókjáról',
+            'line' => 'Egy :provider-fiókot leválasztottak a :site-fiókjáról. Bejelentkezésre már nem használható.',
+            'not_you' => 'Ha nem Ön volt, jelentkezzen be, és ellenőrizze a kapcsolt fiókjait és a jelszavát.',
         ],
     ],
 ];

@@ -34,10 +34,10 @@ return [
     'information' => [
         'title' => 'Informações do perfil',
         'description' => 'Atualize as informações de perfil e o endereço de e-mail da sua conta.',
-        'email_unverified' => 'Seu endereço de e-mail não foi verificado.',
+        'email_unverified' => 'Seu endereço de e-mail ainda não foi confirmado.',
         'email_changed_meanwhile' => 'Seu endereço de e-mail foi alterado em outra aba ou sessão. Recarregue a página para vê-lo antes de salvar.',
-        'resend_verification' => 'Clique aqui para reenviar o e-mail de verificação.',
-        'verification_sent' => 'Um novo link de verificação foi enviado para o seu endereço de e-mail.',
+        'resend_verification' => 'Reenviar o e-mail de confirmação.',
+        'verification_sent' => 'Um novo link de confirmação foi enviado para o seu endereço de e-mail.',
     ],
 
     'password' => [
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Excluir conta',
-        'description' => 'Depois que sua conta for excluída, todos os seus recursos e dados serão excluídos permanentemente. Antes de excluir sua conta, baixe todos os dados ou informações que deseja manter.',
+        'description' => 'Sua conta e tudo o que há nela serão excluídos permanentemente. Antes, baixe o que você quiser guardar.',
         'action' => 'Excluir conta',
-        'confirm_title' => 'Tem certeza de que deseja excluir sua conta?',
-        'confirm_with_password' => 'Depois que sua conta for excluída, todos os seus recursos e dados serão excluídos permanentemente. Digite sua senha para confirmar que deseja excluir sua conta permanentemente.',
-        'confirm_with_email' => 'Depois que sua conta for excluída, todos os seus recursos e dados serão excluídos permanentemente. Sua conta não tem senha, então digite seu endereço de e-mail (:email) para confirmar.',
+        'confirm_title' => 'Excluir sua conta?',
+        'confirm_with_password' => 'Sua conta e tudo o que há nela serão excluídos permanentemente. Digite sua senha para confirmar.',
+        'confirm_with_email' => 'Sua conta e tudo o que há nela serão excluídos permanentemente. Sua conta não tem senha, então digite seu endereço de e-mail (:email) para confirmar.',
         'email_mismatch' => 'Este não é o endereço de e-mail da sua conta.',
     ],
 

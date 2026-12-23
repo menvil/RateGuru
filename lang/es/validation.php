@@ -3,7 +3,7 @@
 return [
     'accepted' => 'El campo :attribute debe ser aceptado.',
     'required' => 'El campo :attribute es obligatorio.',
-    'string' => 'El campo :attribute debe ser una cadena de texto.',
+    'string' => 'El campo :attribute debe ser un texto.',
     'max' => [
         'array' => 'El campo :attribute no debe tener más de :max elementos.',
         'file' => 'El campo :attribute no debe ser mayor que :max kilobytes.',
@@ -53,5 +53,12 @@ return [
         'title' => 'título',
         'url' => 'URL',
         'username' => 'nombre de usuario',
+        'authorAnswers' => 'respuesta',
+        'avatar' => 'avatar',
+        'importedImageUrl' => 'enlace',
+        'tag' => 'etiqueta',
+        'video' => 'vídeo',
     ],
+    'file' => 'El campo :attribute debe ser un archivo.',
+    'mimetypes' => 'El campo :attribute debe ser un archivo de tipo: :values.',
 ];

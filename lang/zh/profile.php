@@ -34,15 +34,15 @@ return [
     'information' => [
         'title' => '个人资料信息',
         'description' => '更新您账号的个人资料信息和电子邮箱地址。',
-        'email_unverified' => '您的电子邮箱地址尚未验证。',
-        'email_changed_meanwhile' => '您的电子邮箱地址已在另一个标签页或会话中更改。请先重新加载页面查看，再保存。',
-        'resend_verification' => '点击此处重新发送验证邮件。',
-        'verification_sent' => '新的验证链接已发送到您的电子邮箱地址。',
+        'email_unverified' => '您的电子邮箱地址尚未确认。',
+        'email_changed_meanwhile' => '您的电子邮箱地址已在另一个标签页或会话中更改。请先刷新页面查看，再保存。',
+        'resend_verification' => '重新发送确认邮件。',
+        'verification_sent' => '新的确认链接已发送到您的电子邮箱地址。',
     ],
 
     'password' => [
         'update_title' => '更新密码',
-        'update_description' => '请确保您的账号使用足够长的随机密码，以保障安全。',
+        'update_description' => '请使用足够长的随机密码，以保障账号安全。',
         'current' => '当前密码',
         'new' => '新密码',
         'set_title' => '设置密码',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => '删除账号',
-        'description' => '账号删除后，其所有资源和数据都将被永久删除。删除账号前，请下载您希望保留的任何数据或信息。',
+        'description' => '您的账号及其中的所有内容都将被永久删除。请先下载您想保留的内容。',
         'action' => '删除账号',
-        'confirm_title' => '确定要删除您的账号吗？',
-        'confirm_with_password' => '账号删除后，其所有资源和数据都将被永久删除。请输入密码，以确认您要永久删除账号。',
-        'confirm_with_email' => '账号删除后，其所有资源和数据都将被永久删除。您的账号没有密码，请输入您的电子邮箱地址（:email）进行确认。',
+        'confirm_title' => '要删除您的账号吗？',
+        'confirm_with_password' => '您的账号及其中的所有内容都将被永久删除。请输入密码进行确认。',
+        'confirm_with_email' => '您的账号及其中的所有内容都将被永久删除。您的账号没有密码，请输入您的电子邮箱地址（:email）进行确认。',
         'email_mismatch' => '这不是您账号的电子邮箱地址。',
     ],
 

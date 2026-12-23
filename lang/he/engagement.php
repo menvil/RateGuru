@@ -82,7 +82,7 @@ return [
     ],
     'moment' => [
         'title' => 'רמה חדשה!',
-        'body' => 'עכשיו את/ה ברמה :level · :name.',
+        'body' => 'הגעת לרמה :level · :name.',
         'see_journey' => 'לצפייה במסע שלי',
         'close' => 'סגירה',
         'medal_title' => 'מדליה חדשה!',
@@ -91,7 +91,7 @@ return [
     ],
     'settings' => [
         'show_level' => 'להציג את הרמה שלי',
-        'show_level_description' => 'הרמה שלך מוצגת לכולם ליד השם שלך. כשהאפשרות כבויה, רק את/ה רואה אותה.',
+        'show_level_description' => 'הרמה שלך מוצגת לכולם ליד השם שלך. כשהאפשרות כבויה, היא מוצגת רק לך.',
     ],
     'challenges' => [
         'title' => 'אתגרים',
@@ -137,7 +137,7 @@ return [
         'duel_ladder_completed' => 'טפסו לראש סולם הדו־קרבות',
         'day_active' => 'השתתפו בימים שונים',
         'medal_earned' => 'זכו במדליות',
-        'account_email_confirmed' => 'אשרו את האימייל',
+        'account_email_confirmed' => 'אמתו את כתובת האימייל',
         'account_profile_completed' => 'השלימו את הפרופיל',
         'streak_day' => 'שמרו על הרצף',
     ],
@@ -154,7 +154,7 @@ return [
         'players' => 'שחקנים: :count',
         'your_place' => 'המקום שלכם: :place',
         'standings' => 'דירוג',
-        'nobody' => 'אין עדיין אף אחד בטבלה הזו: שחקו ראשונים.',
+        'nobody' => 'אין עדיין אף אחד בטבלה הזו: שחקו ותהיו ראשונים.',
         'not_running' => 'הטבלה הזו לא פעילה כרגע.',
         'not_placed' => 'אתם עדיין לא בטבלה הזו: שחקו כדי להיכנס.',
         'earlier' => 'קודם',

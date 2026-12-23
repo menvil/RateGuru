@@ -32,7 +32,7 @@ return [
         'streak_acts' => [
             'vote' => 'undian',
             'comment' => 'komen',
-            'post' => 'hantaran',
+            'post' => 'siaran',
             'game' => 'permainan yang selesai',
             'duel' => 'duel yang selesai',
             'visit' => 'lawatan',
@@ -129,7 +129,7 @@ return [
         'comment_posted' => 'Komen pada siaran',
         'comment_replied' => 'Balas komen',
         'post_submitted' => 'Kongsi siaran',
-        'author_followed' => 'Ikuti pencipta',
+        'author_followed' => 'Ikuti pengarang',
         'game_completed' => 'Habiskan permainan',
         'game_perfect' => 'Habiskan permainan tanpa silap',
         'round_answered' => 'Jawab pusingan permainan',

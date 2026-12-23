@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Butiran log masuk ini tidak sepadan dengan rekod kami.',
-    'password' => 'Kata laluan yang diberikan tidak betul.',
-    'throttle' => 'Terlalu banyak percubaan log masuk. Sila cuba lagi dalam :seconds saat.',
+    'failed' => 'E-mel atau kata laluan salah.',
+    'password' => 'Kata laluan salah.',
+    'throttle' => 'Terlalu banyak percubaan. Sila cuba lagi dalam :seconds saat.',
     'username_unavailable' => 'Tidak dapat mencipta nama pengguna yang unik. Sila cuba nama lain.',
-    'session_ended' => 'Sesi anda telah tamat kerana butiran log masuk akaun ini telah berubah. Sila log masuk semula.',
+    'session_ended' => 'Anda telah dilog keluar kerana butiran log masuk akaun ini telah berubah. Sila log masuk semula.',
 
     'prompts' => [
         'no_account' => 'Belum ada akaun?',
@@ -51,14 +51,14 @@ return [
 
         'failed' => 'Kami tidak dapat menyemak e-mel ini. Cuba lagi.',
 
-        'too_many' => 'Terlalu banyak cubaan. Tunggu seminit dan cuba lagi.',
+        'too_many' => 'Terlalu banyak percubaan. Tunggu seminit dan cuba lagi.',
 
     ],
 
     'forgot_password' => [
         'title' => 'Tetapkan semula kata laluan',
-        'intro' => 'Lupa kata laluan? Tiada masalah. Beritahu kami alamat e-mel anda dan kami akan menghantar pautan tetapan semula kata laluan melalui e-mel supaya anda boleh memilih kata laluan baharu.',
-        'action' => 'Hantar pautan tetapan semula kata laluan',
+        'intro' => 'Masukkan alamat e-mel anda dan kami akan menghantar pautan untuk memilih kata laluan baharu.',
+        'action' => 'Hantar pautan kepada saya',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Ini ialah kawasan selamat aplikasi. Sila sahkan kata laluan anda sebelum meneruskan.',
+        'intro' => 'Sahkan kata laluan anda untuk meneruskan.',
         'action' => 'Sahkan',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'Demi keselamatan anda, sahkan bahawa ini memang anda: log masuk semula dengan akaun yang disambungkan ke profil anda.',
         'continue_with' => 'Teruskan dengan :provider',
         'mismatch' => 'Akaun :provider itu bukan akaun yang disambungkan ke profil anda.',
-        'no_method' => 'Akaun anda tiada kata laluan dan tiada cara log masuk yang berfungsi sekarang. Tetapkan kata laluan dahulu — kami akan menghantar pautan melalui e-mel.',
+        'no_method' => 'Akaun anda tiada kata laluan, dan tiada cara log masuk lain yang berfungsi sekarang. Tetapkan kata laluan dahulu — kami akan menghantar pautan melalui e-mel.',
         'confirmed' => 'Disahkan. Anda boleh teruskan sekarang.',
     ],
 
     'verify_email' => [
-        'intro' => 'Terima kasih kerana mendaftar! Sebelum bermula, bolehkah anda mengesahkan alamat e-mel anda dengan mengklik pautan yang baru kami hantar kepada anda? Jika anda tidak menerima e-mel itu, kami dengan senang hati akan menghantar yang lain.',
+        'intro' => 'Terima kasih kerana mendaftar! Buka pautan yang kami hantar ke alamat e-mel anda untuk mengesahkannya. Jika e-mel itu belum sampai, kami boleh menghantar satu lagi.',
         'link_sent' => 'Pautan pengesahan baharu telah dihantar ke alamat e-mel semasa anda.',
-        'resend' => 'Hantar semula e-mel pengesahan',
+        'resend' => 'Hantar semula e-mel',
         'confirmed' => 'Alamat e-mel anda telah disahkan.',
         'link_expired' => 'Pautan pengesahan ini telah tamat tempoh. Minta pautan baharu di bawah.',
         'throttled' => 'Anda boleh meminta pautan baharu dalam :minutes min.',
@@ -96,7 +96,7 @@ return [
         'unavailable_set_password' => 'Tetapkan kata laluan',
         'cancelled' => 'Log masuk dengan :provider telah dibatalkan. Sila cuba lagi.',
         'failed' => 'Kami tidak dapat melog masukkan anda dengan :provider. Sila cuba lagi.',
-        'expired' => 'Log masuk :provider anda tamat tempoh sebelum selesai. Sila mulakan semula.',
+        'expired' => 'Log masuk dengan :provider mengambil masa terlalu lama. Sila mulakan semula.',
         'email_missing' => 'Akaun :provider anda tidak berkongsi alamat e-mel, jadi ia tidak boleh digunakan untuk log masuk.',
         'email_taken' => 'Alamat e-mel akaun :provider ini milik akaun :site yang lain. Log masuk ke akaun tersebut untuk menyambungkan :provider di sana.',
         'link_expired' => 'Sesi penyambungan akaun anda telah tamat tempoh atau berubah. Sila mulakan semula penyambungan akaun.',

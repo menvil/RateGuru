@@ -5,7 +5,7 @@ return [
     'required' => 'حقل :attribute مطلوب.',
     'string' => 'يجب أن يكون حقل :attribute نصًا.',
     'max' => [
-        'array' => 'يجب ألا يتجاوز عدد عناصر حقل :attribute :max.',
+        'array' => 'يجب ألا يزيد عدد عناصر حقل :attribute على :max.',
         'file' => 'يجب ألا يتجاوز حجم حقل :attribute :max كيلوبايت.',
         'string' => 'يجب ألا يتجاوز عدد أحرف حقل :attribute :max.',
     ],
@@ -53,5 +53,12 @@ return [
         'title' => 'العنوان',
         'url' => 'الرابط',
         'username' => 'اسم المستخدم',
+        'authorAnswers' => 'الإجابة',
+        'avatar' => 'الصورة الرمزية',
+        'importedImageUrl' => 'الرابط',
+        'tag' => 'الوسم',
+        'video' => 'الفيديو',
     ],
+    'file' => 'يجب أن يكون حقل :attribute ملفًا.',
+    'mimetypes' => 'يجب أن يكون حقل :attribute ملفًا من نوع: :values.',
 ];

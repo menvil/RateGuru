@@ -2,7 +2,7 @@
 
 return [
     'follow' => 'फ़ॉलो करें',
-    'following' => 'फ़ॉलो कर रहे हैं',
+    'following' => 'फ़ॉलोइंग',
     'unfollow' => 'अनफ़ॉलो करें',
     'followers' => 'फ़ॉलोअर्स',
     'following_count' => 'फ़ॉलोइंग',

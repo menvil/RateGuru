@@ -3,7 +3,7 @@
 return [
     'accepted' => 'Pole :attribute musí být přijato.',
     'required' => 'Pole :attribute je povinné.',
-    'string' => 'Pole :attribute musí být řetězec.',
+    'string' => 'Pole :attribute musí být text.',
     'max' => [
         'array' => 'Pole :attribute nesmí obsahovat více než :max položek.',
         'file' => 'Pole :attribute nesmí být větší než :max kilobajtů.',
@@ -17,7 +17,7 @@ return [
     'email' => 'Pole :attribute musí být platná e-mailová adresa.',
     'confirmed' => 'Potvrzení pole :attribute se neshoduje.',
     'array' => 'Pole :attribute musí být seznam.',
-    'boolean' => 'Pole :attribute musí mít hodnotu pravda nebo nepravda.',
+    'boolean' => 'Pole :attribute musí mít hodnotu „ano“ nebo „ne“.',
     'current_password' => 'Heslo je nesprávné.',
     'dimensions' => 'Obrázek v poli :attribute má neplatné rozměry.',
     'enum' => 'Zvolená hodnota pole :attribute je neplatná.',
@@ -36,7 +36,7 @@ return [
     'attributes' => [
         'bio' => 'o mně',
         'categoryId' => 'kategorie',
-        'current_password' => 'současné heslo',
+        'current_password' => 'aktuální heslo',
         'description' => 'popis',
         'display_name' => 'zobrazované jméno',
         'email' => 'e-mail',
@@ -53,5 +53,12 @@ return [
         'title' => 'název',
         'url' => 'URL',
         'username' => 'uživatelské jméno',
+        'authorAnswers' => 'odpověď',
+        'avatar' => 'profilový obrázek',
+        'importedImageUrl' => 'odkaz',
+        'tag' => 'štítek',
+        'video' => 'video',
     ],
+    'file' => 'Pole :attribute musí být soubor.',
+    'mimetypes' => 'Pole :attribute musí být soubor typu: :values.',
 ];

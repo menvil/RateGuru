@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Bu bilgiler kayıtlarımızla eşleşmiyor.',
-    'password' => 'Girdiğiniz şifre yanlış.',
-    'throttle' => 'Çok fazla giriş denemesi yapıldı. Lütfen :seconds saniye sonra tekrar deneyin.',
+    'failed' => 'E-posta veya şifre yanlış.',
+    'password' => 'Şifre yanlış.',
+    'throttle' => 'Çok fazla deneme yapıldı. :seconds saniye sonra tekrar deneyin.',
     'username_unavailable' => 'Benzersiz bir kullanıcı adı oluşturulamadı. Lütfen farklı bir ad deneyin.',
-    'session_ended' => 'Bu hesabın giriş bilgileri değiştiği için oturumunuz sonlandırıldı. Lütfen tekrar giriş yapın.',
+    'session_ended' => 'Bu hesabın giriş bilgileri değiştiği için oturumunuz kapatıldı. Tekrar giriş yapın.',
 
     'prompts' => [
         'no_account' => 'Hesabınız yok mu?',
@@ -57,8 +57,8 @@ return [
 
     'forgot_password' => [
         'title' => 'Şifre sıfırlama',
-        'intro' => 'Şifrenizi mi unuttunuz? Sorun değil. E-posta adresinizi bize bildirin, size yeni bir şifre seçmenizi sağlayacak bir şifre sıfırlama bağlantısı gönderelim.',
-        'action' => 'Şifre sıfırlama bağlantısı gönder',
+        'intro' => 'E-posta adresinizi girin, size yeni bir şifre belirlemeniz için bağlantı gönderelim.',
+        'action' => 'Bana bağlantı gönder',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Burası uygulamanın güvenli bir alanıdır. Devam etmeden önce lütfen şifrenizi onaylayın.',
+        'intro' => 'Devam etmek için şifrenizi onaylayın.',
         'action' => 'Onayla',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'Güvenliğiniz için siz olduğunuzu doğrulayın: profilinize bağlı bir hesapla yeniden giriş yapın.',
         'continue_with' => ':provider ile devam et',
         'mismatch' => 'Bu :provider hesabı, profilinize bağlı olan hesap değil.',
-        'no_method' => 'Hesabınızın şifresi yok ve şu anda çalışan bir giriş yöntemi de yok. Önce bir şifre belirleyin — size e-postayla bir bağlantı göndereceğiz.',
+        'no_method' => 'Hesabınızın şifresi yok ve şu anda çalışan başka bir giriş yöntemi de yok. Önce bir şifre belirleyin — size e-postayla bir bağlantı göndereceğiz.',
         'confirmed' => 'Doğrulandı. Artık devam edebilirsiniz.',
     ],
 
     'verify_email' => [
-        'intro' => 'Kaydolduğunuz için teşekkürler! Başlamadan önce, size az önce e-postayla gönderdiğimiz bağlantıya tıklayarak e-posta adresinizi doğrular mısınız? E-postayı almadıysanız size memnuniyetle yenisini göndeririz.',
+        'intro' => 'Kaydolduğunuz için teşekkürler! E-posta adresinizi doğrulamak için size gönderdiğimiz bağlantıyı açın. E-posta gelmediyse yenisini gönderebiliriz.',
         'link_sent' => 'Mevcut e-posta adresinize yeni bir doğrulama bağlantısı gönderildi.',
-        'resend' => 'Doğrulama e-postasını yeniden gönder',
+        'resend' => 'E-postayı yeniden gönder',
         'confirmed' => 'E-posta adresiniz doğrulandı.',
         'link_expired' => 'Bu doğrulama bağlantısının süresi doldu. Aşağıdan yenisini isteyin.',
         'throttled' => ':minutes dk sonra yeni bir bağlantı isteyebilirsiniz.',
@@ -95,8 +95,8 @@ return [
         'unavailable_notice' => ':provider ile giriş kapatıldı. Daha önce :provider ile giriş yapıyorduysanız hesabınız için bir şifre belirleyin — size e-postayla bir bağlantı göndereceğiz.',
         'unavailable_set_password' => 'Şifre belirle',
         'cancelled' => ':provider ile giriş iptal edildi. Lütfen tekrar deneyin.',
-        'failed' => ':provider ile giriş yapmanızı sağlayamadık. Lütfen tekrar deneyin.',
-        'expired' => ':provider ile giriş işleminin süresi, işlem tamamlanmadan doldu. Lütfen baştan başlayın.',
+        'failed' => ':provider ile giriş yapılamadı. Tekrar deneyin.',
+        'expired' => ':provider ile giriş çok uzun sürdü. Baştan başlayın.',
         'email_missing' => ':provider hesabınız bir e-posta adresi paylaşmadı, bu nedenle giriş için kullanılamaz.',
         'email_taken' => 'Bu :provider hesabının e-posta adresi başka bir :site hesabına ait. :provider bağlantısını orada kurmak için o hesaba giriş yapın.',
         'link_expired' => 'Hesap bağlama oturumunuzun süresi doldu veya oturum değişti. Lütfen hesabı bağlamaya yeniden başlayın.',

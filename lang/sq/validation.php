@@ -53,5 +53,12 @@ return [
         'title' => 'titulli',
         'url' => 'URL-ja',
         'username' => 'emri i përdoruesit',
+        'authorAnswers' => 'përgjigjja',
+        'avatar' => 'avatari',
+        'importedImageUrl' => 'lidhja',
+        'tag' => 'etiketa',
+        'video' => 'videoja',
     ],
+    'file' => 'Fusha :attribute duhet të jetë një skedar.',
+    'mimetypes' => 'Fusha :attribute duhet të jetë një skedar i llojit: :values.',
 ];

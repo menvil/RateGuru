@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Påloggingsopplysningene stemmer ikke med våre registre.',
-    'password' => 'Passordet du oppga er feil.',
-    'throttle' => 'For mange påloggingsforsøk. Prøv igjen om :seconds sekunder.',
+    'failed' => 'Feil e-postadresse eller passord.',
+    'password' => 'Feil passord.',
+    'throttle' => 'For mange forsøk. Prøv igjen om :seconds sekunder.',
     'username_unavailable' => 'Kunne ikke opprette et unikt brukernavn. Prøv et annet navn.',
-    'session_ended' => 'Økten din er avsluttet fordi påloggingsopplysningene for denne kontoen er endret. Logg inn på nytt.',
+    'session_ended' => 'Du ble logget ut fordi innloggingsopplysningene for denne kontoen er endret. Logg inn på nytt.',
 
     'prompts' => [
         'no_account' => 'Har du ikke en konto?',
@@ -47,7 +47,7 @@ return [
 
         'change' => 'Endre',
 
-        'signs_in_with' => 'Denne e-postadressen logger inn med :provider.',
+        'signs_in_with' => 'Med denne e-postadressen logger du inn via :provider.',
 
         'failed' => 'Vi kunne ikke sjekke denne e-postadressen. Prøv igjen.',
 
@@ -57,8 +57,8 @@ return [
 
     'forgot_password' => [
         'title' => 'Tilbakestill passord',
-        'intro' => 'Glemt passordet? Ikke noe problem. Oppgi e-postadressen din, så sender vi deg en lenke der du kan velge et nytt passord.',
-        'action' => 'Send lenke for tilbakestilling av passord',
+        'intro' => 'Skriv inn e-postadressen din, så sender vi deg en lenke der du kan velge et nytt passord.',
+        'action' => 'Send meg en lenke på e-post',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Dette er et sikret område av applikasjonen. Bekreft passordet ditt før du fortsetter.',
+        'intro' => 'Bekreft passordet ditt for å fortsette.',
         'action' => 'Bekreft',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'Av hensyn til sikkerheten din må du bekrefte at det er deg: logg inn på nytt med en konto som er koblet til profilen din.',
         'continue_with' => 'Fortsett med :provider',
         'mismatch' => 'Den :provider-kontoen er ikke den som er koblet til profilen din.',
-        'no_method' => 'Kontoen din har verken passord eller en innlogging som virker akkurat nå. Opprett et passord først – vi sender deg en lenke på e-post.',
+        'no_method' => 'Kontoen din har verken passord eller en annen innloggingsmåte som virker akkurat nå. Opprett et passord først – vi sender deg en lenke på e-post.',
         'confirmed' => 'Bekreftet. Du kan fortsette nå.',
     ],
 
     'verify_email' => [
-        'intro' => 'Takk for at du registrerte deg! Før du begynner, kan du bekrefte e-postadressen din ved å klikke på lenken vi nettopp sendte deg? Hvis du ikke har mottatt e-posten, sender vi deg gjerne en ny.',
+        'intro' => 'Takk for at du registrerte deg! Åpne lenken vi sendte til e-postadressen din, for å bekrefte den. Hvis e-posten ikke har kommet, kan vi sende en ny.',
         'link_sent' => 'En ny bekreftelseslenke er sendt til den nåværende e-postadressen din.',
-        'resend' => 'Send bekreftelses-e-post på nytt',
+        'resend' => 'Send e-posten på nytt',
         'confirmed' => 'E-postadressen din er bekreftet.',
         'link_expired' => 'Denne bekreftelseslenken er utløpt. Be om en ny nedenfor.',
         'throttled' => 'Du kan be om en ny lenke om :minutes min.',
@@ -96,7 +96,7 @@ return [
         'unavailable_set_password' => 'Angi et passord',
         'cancelled' => 'Innloggingen med :provider ble avbrutt. Prøv igjen.',
         'failed' => 'Vi kunne ikke logge deg inn med :provider. Prøv igjen.',
-        'expired' => 'Innloggingen med :provider utløp før den var fullført. Start på nytt.',
+        'expired' => 'Innloggingen med :provider tok for lang tid. Start på nytt.',
         'email_missing' => ':provider-kontoen din delte ingen e-postadresse, så den kan ikke brukes til å logge inn.',
         'email_taken' => 'E-postadressen til denne :provider-kontoen tilhører en annen :site-konto. Logg inn på den kontoen for å koble til :provider der.',
         'link_expired' => 'Økten for kobling av kontoen utløp eller ble endret. Start koblingen av kontoen på nytt.',

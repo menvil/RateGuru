@@ -4,24 +4,24 @@ return [
     'greeting' => 'Hallo :name!',
     'salutation' => 'Viele Grüße, :app',
     'fallback_greeting' => 'Hallo!',
-    'error_greeting' => 'Hoppla!',
+    'error_greeting' => 'Ups!',
     'rights_reserved' => 'Alle Rechte vorbehalten.',
-    'action_fallback' => 'Falls der Button „:action“ nicht funktioniert, kopiere die folgende URL und füge sie in deinen Browser ein:',
+    'action_fallback' => 'Falls der Button „:action“ nicht funktioniert, kopieren Sie diesen Link in Ihren Browser:',
 
     'verify' => [
-        'subject' => 'Bestätige deine E-Mail-Adresse',
-        'line' => 'Bitte bestätige deine E-Mail-Adresse, um die Einrichtung deines Kontos abzuschließen.',
+        'subject' => 'Bestätigen Sie Ihre E-Mail-Adresse',
+        'line' => 'Bitte bestätigen Sie Ihre E-Mail-Adresse, um die Einrichtung Ihres Kontos abzuschließen.',
         'action' => 'E-Mail-Adresse bestätigen',
         'expires' => 'Ein Konto, das nicht innerhalb von :days Tagen bestätigt wird, wird gelöscht.',
-        'ignore' => 'Falls du kein Konto erstellt hast, musst du nichts weiter tun.',
+        'ignore' => 'Falls Sie kein Konto erstellt haben, müssen Sie nichts tun.',
     ],
 
     'reset' => [
-        'subject' => 'Setze dein Passwort zurück',
-        'line' => 'Du erhältst diese E-Mail, weil wir eine Anfrage zum Zurücksetzen des Passworts für dein Konto erhalten haben.',
+        'subject' => 'Setzen Sie Ihr Passwort zurück',
+        'line' => 'Wir haben eine Anfrage erhalten, das Passwort Ihres Kontos zurückzusetzen.',
         'action' => 'Passwort zurücksetzen',
         'expire' => 'Dieser Link zum Zurücksetzen des Passworts läuft in :count Minuten ab.',
-        'ignore' => 'Falls du das Zurücksetzen deines Passworts nicht angefordert hast, musst du nichts weiter tun.',
+        'ignore' => 'Falls Sie das nicht waren, müssen Sie nichts tun.',
     ],
 
     'contact' => [
@@ -34,14 +34,14 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Dein Preis von :site ist bereit',
-        'line' => 'Gut gemacht: Du hast :challenge geschafft. Hier ist dein Preis:',
+        'subject' => 'Ihr Preis von :site ist bereit',
+        'line' => 'Gut gemacht: Sie haben :challenge geschafft. Hier ist Ihr Preis:',
         'action' => 'Preis ansehen',
     ],
     'email_changed' => [
-        'subject' => 'Deine E-Mail-Adresse bei :site wurde geändert',
-        'line' => 'Die E-Mail-Adresse deines :site-Kontos wurde in :email geändert.',
-        'not_you' => 'Falls du das nicht warst, melde dich an und ändere sie sofort zurück. Falls du dich nicht anmelden kannst, schreib uns: :contact',
+        'subject' => 'Ihre E-Mail-Adresse bei :site wurde geändert',
+        'line' => 'Die E-Mail-Adresse Ihres :site-Kontos wurde in :email geändert.',
+        'not_you' => 'Falls Sie das nicht waren, melden Sie sich an und ändern Sie die Adresse sofort zurück. Falls Sie sich nicht anmelden können, schreiben Sie uns: :contact',
         'action' => 'Profil öffnen',
     ],
 
@@ -49,14 +49,14 @@ return [
         'account' => ':provider-Konto: :email',
         'action' => 'Verbundene Konten prüfen',
         'connected' => [
-            'subject' => ':provider wurde mit deinem Konto verbunden',
-            'line' => 'Ein :provider-Konto wurde mit deinem :site-Konto verbunden. Es kann jetzt zur Anmeldung verwendet werden.',
-            'not_you' => 'Falls du das nicht warst, öffne dein Profil und trenne die Verbindung sofort.',
+            'subject' => ':provider wurde mit Ihrem Konto verbunden',
+            'line' => 'Ein :provider-Konto wurde mit Ihrem :site-Konto verbunden. Es kann jetzt zur Anmeldung verwendet werden.',
+            'not_you' => 'Falls Sie das nicht waren, öffnen Sie Ihr Profil und trennen Sie die Verbindung sofort.',
         ],
         'disconnected' => [
-            'subject' => ':provider wurde von deinem Konto getrennt',
-            'line' => 'Ein :provider-Konto wurde von deinem :site-Konto getrennt. Es kann nicht mehr zur Anmeldung verwendet werden.',
-            'not_you' => 'Falls du das nicht warst, melde dich an und überprüfe deine verbundenen Konten und dein Passwort.',
+            'subject' => ':provider wurde von Ihrem Konto getrennt',
+            'line' => 'Ein :provider-Konto wurde von Ihrem :site-Konto getrennt. Es kann nicht mehr zur Anmeldung verwendet werden.',
+            'not_you' => 'Falls Sie das nicht waren, melden Sie sich an und prüfen Sie Ihre verbundenen Konten und Ihr Passwort.',
         ],
     ],
 ];

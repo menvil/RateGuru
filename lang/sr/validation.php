@@ -34,7 +34,7 @@ return [
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
     'attributes' => [
-        'bio' => 'о мени',
+        'bio' => 'биографија',
         'categoryId' => 'категорија',
         'current_password' => 'тренутна лозинка',
         'description' => 'опис',
@@ -53,5 +53,12 @@ return [
         'title' => 'наслов',
         'url' => 'URL',
         'username' => 'корисничко име',
+        'authorAnswers' => 'одговор',
+        'avatar' => 'аватар',
+        'importedImageUrl' => 'линк',
+        'tag' => 'ознака',
+        'video' => 'видео',
     ],
+    'file' => 'Поље :attribute мора бити датотека.',
+    'mimetypes' => 'Поље :attribute мора бити датотека типа: :values.',
 ];

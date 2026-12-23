@@ -19,9 +19,9 @@ return [
         'about' => ':site 是什么以及如何运作。',
         'contact' => '如何联系 :site 团队。',
         'cookies' => ':site 使用的 Cookie 和浏览器存储。',
-        'copyright' => '如何举报 :site 上侵犯你版权的内容。',
+        'copyright' => '如何举报 :site 上侵犯您版权的内容。',
         'guidelines' => '在 :site 上发帖、投票和评论的规则。',
-        'privacy' => ':site 保存了你的哪些信息、为什么以及保存多久。',
+        'privacy' => ':site 保存了您的哪些信息、为什么以及保存多久。',
         'terms' => ':site 的使用条款。',
     ],
 ];

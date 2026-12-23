@@ -6,7 +6,7 @@ return [
     'fallback_greeting' => 'Hej!',
     'error_greeting' => 'Hovsa!',
     'rights_reserved' => 'Alle rettigheder forbeholdes.',
-    'action_fallback' => 'Hvis du har problemer med at klikke på knappen „:action“, så kopiér URL’en herunder, og indsæt den i din webbrowser:',
+    'action_fallback' => 'Hvis knappen „:action“ ikke virker, så kopiér dette link til din browser:',
 
     'verify' => [
         'subject' => 'Bekræft din e-mailadresse',
@@ -18,10 +18,10 @@ return [
 
     'reset' => [
         'subject' => 'Nulstil din adgangskode',
-        'line' => 'Du modtager denne e-mail, fordi vi har modtaget en anmodning om nulstilling af adgangskoden til din konto.',
+        'line' => 'Vi har modtaget en anmodning om at nulstille adgangskoden til din konto.',
         'action' => 'Nulstil adgangskode',
         'expire' => 'Dette link til nulstilling af adgangskoden udløber om :count minutter.',
-        'ignore' => 'Hvis du ikke har bedt om at nulstille din adgangskode, behøver du ikke gøre noget.',
+        'ignore' => 'Hvis det ikke var dig, behøver du ikke gøre noget.',
     ],
 
     'contact' => [

@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'greeting' => 'Ahoj, :name!',
+    'greeting' => 'Dobrý deň, :name!',
     'salutation' => 'S pozdravom :app',
-    'fallback_greeting' => 'Ahoj!',
+    'fallback_greeting' => 'Dobrý deň!',
     'error_greeting' => 'Ups!',
     'rights_reserved' => 'Všetky práva vyhradené.',
-    'action_fallback' => 'Ak ti nefunguje tlačidlo „:action“, skopíruj nasledujúcu URL adresu a vlož ju do webového prehliadača:',
+    'action_fallback' => 'Ak tlačidlo „:action“ nefunguje, skopírujte tento odkaz do prehliadača:',
 
     'verify' => [
-        'subject' => 'Potvrď svoju e-mailovú adresu',
-        'line' => 'Potvrď svoju e-mailovú adresu a dokonči nastavenie účtu.',
+        'subject' => 'Potvrďte svoju e-mailovú adresu',
+        'line' => 'Potvrďte svoju e-mailovú adresu a dokončite nastavenie účtu.',
         'action' => 'Potvrdiť e-mailovú adresu',
         'expires' => 'Účet, ktorý nebude potvrdený do :days dní, bude odstránený.',
-        'ignore' => 'Ak o vytvorení účtu nič nevieš, nemusíš nič robiť.',
+        'ignore' => 'Ak ste si účet nevytvorili, nemusíte nič robiť.',
     ],
 
     'reset' => [
         'subject' => 'Obnovenie hesla',
-        'line' => 'Tento e-mail ti prišiel, pretože sme pre tvoj účet dostali žiadosť o obnovenie hesla.',
+        'line' => 'Dostali sme žiadosť o obnovenie hesla k vášmu účtu.',
         'action' => 'Obnoviť heslo',
         'expire' => 'Platnosť tohto odkazu na obnovenie hesla vyprší o :count min.',
-        'ignore' => 'Ak o obnovení hesla nič nevieš, nemusíš nič robiť.',
+        'ignore' => 'Ak ste to neboli vy, nemusíte nič robiť.',
     ],
 
     'contact' => [
@@ -39,9 +39,9 @@ return [
         'action' => 'Zobraziť výhru',
     ],
     'email_changed' => [
-        'subject' => 'Tvoja e-mailová adresa na :site bola zmenená',
-        'line' => 'E-mailová adresa tvojho účtu na :site bola zmenená na :email.',
-        'not_you' => 'Ak o tom nevieš, prihlás sa a hneď ju zmeň späť. Ak sa nemôžeš prihlásiť, napíš nám: :contact',
+        'subject' => 'Vaša e-mailová adresa na :site bola zmenená',
+        'line' => 'E-mailová adresa vášho účtu na :site bola zmenená na :email.',
+        'not_you' => 'Ak ste to neboli vy, prihláste sa a hneď ju zmeňte späť. Ak sa nemôžete prihlásiť, napíšte nám: :contact',
         'action' => 'Otvoriť profil',
     ],
 
@@ -49,14 +49,14 @@ return [
         'account' => 'Účet :provider: :email',
         'action' => 'Skontrolovať prepojené účty',
         'connected' => [
-            'subject' => 'Účet :provider bol prepojený s tvojím účtom',
-            'line' => 'Účet :provider bol prepojený s tvojím účtom :site. Odteraz ho môžeš použiť na prihlásenie.',
-            'not_you' => 'Ak o tom nevieš, otvor svoj profil a ihneď ho odpoj.',
+            'subject' => 'Účet :provider bol prepojený s vaším účtom',
+            'line' => 'Účet :provider bol prepojený s vaším účtom na :site. Odteraz ho môžete použiť na prihlásenie.',
+            'not_you' => 'Ak ste to neboli vy, otvorte svoj profil a hneď ho odpojte.',
         ],
         'disconnected' => [
-            'subject' => 'Účet :provider bol odpojený od tvojho účtu',
-            'line' => 'Účet :provider bol odpojený od tvojho účtu :site. Odteraz ho už nemožno použiť na prihlásenie.',
-            'not_you' => 'Ak o tom nevieš, prihlás sa a skontroluj svoje prepojené účty a heslo.',
+            'subject' => 'Účet :provider bol odpojený od vášho účtu',
+            'line' => 'Účet :provider bol odpojený od vášho účtu na :site. Odteraz ho už nemožno použiť na prihlásenie.',
+            'not_you' => 'Ak ste to neboli vy, prihláste sa a skontrolujte svoje prepojené účty a heslo.',
         ],
     ],
 ];

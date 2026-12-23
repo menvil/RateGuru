@@ -6,7 +6,7 @@ return [
     'unsave' => 'I-unsave',
     'save_post' => 'I-save ang post',
     'saved_posts' => 'Mga naka-save na post',
-    'page_title' => 'Mga Naka-save na Post',
+    'page_title' => 'Mga naka-save na post',
     'empty_title' => 'Wala pang naka-save na post',
     'empty_description' => 'Lalabas dito ang mga post na sine-save mo.',
     'login_required' => 'Mag-log in para mag-save ng mga post.',

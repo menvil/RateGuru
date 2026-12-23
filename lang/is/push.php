@@ -25,7 +25,7 @@ return [
         'failed' => 'Eitthvað fór úrskeiðis. Reyndu aftur.',
     ],
     'ask' => [
-        'game' => ['title' => 'Viltu vita þegar nýtt einvígi birtist?', 'body' => 'Og þegar keppinautur er tilbúinn í annað einvígi. Að hámarki ein tilkynning á dag, aldrei myndir.'],
+        'game' => ['title' => 'Viltu vita þegar nýtt einvígi birtist?', 'body' => 'Og þegar keppinautur er tilbúinn í endurleik. Að hámarki ein tilkynning á dag, aldrei myndir.'],
         'feed' => ['title' => 'Viltu fá áminningu þegar eitthvað nýtt gerist?', 'body' => 'Ný einvígi, endurleikir og atkvæðin þín sem hafa ekki verið talin enn. Að hámarki ein tilkynning á dag, aldrei myndir.'],
         'any' => ['title' => 'Viltu kveikja á tilkynningum?', 'body' => 'Ný einvígi, endurleikir og atkvæðin þín sem hafa ekki verið talin enn. Að hámarki ein tilkynning á dag.'],
         'ios' => ['title' => 'Fáðu ný einvígi í iPhone-símann þinn', 'body' => 'Á iPhone og iPad berast tilkynningar frá vefsíðunni sem þú bætir við heimaskjáinn. Það tekur tíu sekúndur.'],
@@ -51,7 +51,7 @@ return [
     'kinds' => [
         'overtaken' => ['title' => 'Stigatöflur', 'description' => 'Þegar einhver fer fram úr þér á stigatöflu.'],
         'new_duel' => ['title' => 'Ný einvígi', 'description' => 'Þegar nýtt einvígi er komið í loftið.'],
-        'rematch' => ['title' => 'Endureinvígi', 'description' => 'Þegar keppinautur sem þú tapaðir fyrir er tilbúinn í annað einvígi.'],
+        'rematch' => ['title' => 'Endurleikir', 'description' => 'Þegar keppinautur sem þú tapaðir fyrir er tilbúinn í endurleik.'],
         'votes_waiting' => ['title' => 'Atkvæði bíða', 'description' => 'Þegar gestaatkvæðin þín bíða enn eftir að tengjast aðgangi.'],
         'come_back' => ['title' => 'Nýtt efni', 'description' => 'Þegar þú hefur ekki kíkt við í nokkra daga.'],
         'top_of_day' => ['title' => 'Vinsælast í dag', 'description' => 'Færslurnar sem fengu flest atkvæði þann daginn.'],

@@ -12,8 +12,8 @@ return [
     'cannot_follow' => 'Сейчас вы не можете подписываться на авторов.',
     'feature_disabled' => 'Функция подписок отключена.',
     'notifications' => [
-        'followed_author_posted' => ':author опубликовал новый пост: :title',
-        'preference_label' => 'Уведомлять меня о новых постах авторов, на которых я подписан',
+        'followed_author_posted' => 'Новый пост от :author: :title',
+        'preference_label' => 'Уведомлять меня о новых постах авторов из моих подписок',
         'preference_description' => 'Получать уведомления в приложении, когда автор, на которого вы подписаны, публикует новый пост.',
     ],
 ];

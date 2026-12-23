@@ -2,26 +2,26 @@
 
 return [
     'feed' => [
-        'page_title' => 'Stranica :page',
+        'page_title' => 'Страница :page',
     ],
     'sfw_feed' => [
         'title' => 'Безбедно за посао',
         'description' => 'Објаве на :site које су безбедне за посао.',
     ],
     'post' => [
-        'description' => ':title — pogledaj i oceni ovu objavu na :site.',
+        'description' => ':title — погледајте и оцените ову објаву на :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',
-        'description' => 'Objave korisnika :name (@:username) na :site.',
+        'description' => 'Објаве корисника :name (@:username) на :site.',
     ],
     'pages' => [
-        'about' => 'Šta je :site i kako radi.',
-        'contact' => 'Kako kontaktirati tim :site.',
-        'cookies' => 'Kolačići i skladište pregledača koje :site koristi.',
-        'copyright' => 'Kako prijaviti sadržaj na :site koji krši tvoja autorska prava.',
-        'guidelines' => 'Pravila za objavljivanje, glasanje i komentarisanje na :site.',
-        'privacy' => 'Šta :site čuva o tebi, zašto i koliko dugo.',
-        'terms' => 'Uslovi korišćenja :site.',
+        'about' => 'Шта је :site и како ради.',
+        'contact' => 'Како контактирати тим :site.',
+        'cookies' => 'Колачићи и складиште прегледача које :site користи.',
+        'copyright' => 'Како пријавити садржај на :site који крши ваша ауторска права.',
+        'guidelines' => 'Правила за објављивање, гласање и коментарисање на :site.',
+        'privacy' => 'Шта :site чува о вама, зашто и колико дуго.',
+        'terms' => 'Услови коришћења :site.',
     ],
 ];

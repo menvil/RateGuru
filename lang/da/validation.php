@@ -53,5 +53,12 @@ return [
         'title' => 'titel',
         'url' => 'URL',
         'username' => 'brugernavn',
+        'authorAnswers' => 'svar',
+        'avatar' => 'profilbillede',
+        'importedImageUrl' => 'link',
+        'tag' => 'tag',
+        'video' => 'video',
     ],
+    'file' => 'Feltet :attribute skal være en fil.',
+    'mimetypes' => 'Feltet :attribute skal være en fil af typen: :values.',
 ];

@@ -9,7 +9,7 @@ return [
         'description' => 'Postări de pe :site sigure la locul de muncă.',
     ],
     'post' => [
-        'description' => ':title — vezi și evaluează această postare pe :site.',
+        'description' => ':title — vedeți și evaluați această postare pe :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',
@@ -17,11 +17,11 @@ return [
     ],
     'pages' => [
         'about' => 'Ce este :site și cum funcționează.',
-        'contact' => 'Cum iei legătura cu echipa :site.',
+        'contact' => 'Cum puteți contacta echipa :site.',
         'cookies' => 'Cookie-urile și stocarea browserului pe care le folosește :site.',
-        'copyright' => 'Cum raportezi conținut de pe :site care îți încalcă drepturile de autor.',
+        'copyright' => 'Cum puteți raporta conținut de pe :site care vă încalcă drepturile de autor.',
         'guidelines' => 'Regulile pentru postare, vot și comentarii pe :site.',
-        'privacy' => 'Ce păstrează :site despre tine, de ce și cât timp.',
+        'privacy' => 'Ce date păstrează :site despre dumneavoastră, de ce și cât timp.',
         'terms' => 'Condițiile de utilizare ale :site.',
     ],
 ];
