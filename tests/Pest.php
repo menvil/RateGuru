@@ -11305,7 +11305,7 @@ function provisionWriteStubs(string $scratch): void
     // both what was asked and what was never asked.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'media-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
     ] as $child) {
         provisionWriteStub($scratch.'/bin/'.$child, <<<'STUB'
@@ -11553,7 +11553,7 @@ function provisionFixture(string $scratch, array $options = []): array
     // operation did.
     foreach ([
         'runtime-installer', 'operations-installer', 'perimeter-installer',
-        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'media-host-installer', 'mail-capture-installer', 'verify-mail-capture',
+        'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer', 'verify-mail-capture',
         'nightwatch-installer',
     ] as $child) {
         touch($scratch.'/toggles/'.$child.'-compliant');
@@ -11620,7 +11620,7 @@ function provisionFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
-        'RATEGURU_BOOTSTRAPSVC_MEDIA_HOST_INSTALLER_BIN' => $scratch.'/bin/media-host-installer',
+        'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
         'RATEGURU_BOOTSTRAPSVC_VERIFY_MAIL_CAPTURE_BIN' => $scratch.'/bin/verify-mail-capture',
@@ -13074,7 +13074,7 @@ function bsvcWriteStubs(string $scratch): void
     // a running apply.
     foreach ([
         'runtime-installer', 'hostlayout-installer', 'operations-installer',
-        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'media-host-installer', 'mail-capture-installer',
+        'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer', 'mail-capture-installer',
         'verify-mail-capture', 'nightwatch-installer', 'mail-signing-installer',
         'mail-gateway-installer',
     ] as $child) {
@@ -13082,6 +13082,8 @@ function bsvcWriteStubs(string $scratch): void
             #!/bin/bash
             me="$(basename "$0")"
             printf '%s %s\n' "${me}" "$*" >> "${STUB_LOG}/children.log"
+            # One toggle for each of the two hosts its --host names.
+            [[ "${me}" == file-host-installer && "$*" =~ --host\ (media|static) ]] && host="${BASH_REMATCH[1]}" && me="${me}-${host}"
             case "$*" in
                 # The closed allowlist question, answered the way the real
                 # installer answers it: staging-main records a deployment
@@ -13108,7 +13110,7 @@ function bsvcWriteStubs(string $scratch): void
                     fi
                     exit 0
                     ;;
-                # The narrow mode of the brotli installer and the media host's: the
+                # The narrow mode of the brotli installer and the file hosts': the
                 # latter has nothing to take out here. The former takes out a brotli the
                 # installed nginx would refuse — here, the module toggle the
                 # nginx stub fails its test on.
@@ -13125,11 +13127,11 @@ function bsvcWriteStubs(string $scratch): void
                         echo 'BROTLI not as this bundle leaves it — --apply makes it enabled'
                         exit 1
                     fi
-                    # The media host's, likewise.
-                    if [[ "${me}" == media-host-installer ]]; then
-                        [[ -e "${STUB_TOGGLES}/${me}-waiting" ]] && { echo 'MEDIA-HOST waiting — stub'; exit 0; }
-                        [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo 'MEDIA-HOST enabled — stub'; exit 0; }
-                        echo 'MEDIA-HOST not as --apply leaves it'
+                    # The file hosts', likewise.
+                    if [[ "${me}" == file-host-installer-* ]]; then
+                        [[ -e "${STUB_TOGGLES}/${me}-waiting" ]] && { echo "FILE-HOST ${host} waiting — stub"; exit 0; }
+                        [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && { echo "FILE-HOST ${host} enabled — stub"; exit 0; }
+                        echo "FILE-HOST ${host} not as --apply leaves it"
                         exit 1
                     fi
                     [[ -e "${STUB_TOGGLES}/${me}-compliant" ]] && exit 0
@@ -13420,7 +13422,7 @@ function bsvcFixture(string $scratch, array $options = []): array
 
         foreach ([
             'runtime-installer', 'hostlayout-installer', 'operations-installer',
-            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'media-host-installer', 'verify-mail-capture',
+            'perimeter-installer', 'media-fetch-installer', 'nginx-brotli-installer', 'public-storage-installer', 'file-host-installer-media', 'file-host-installer-static', 'verify-mail-capture',
             'nightwatch-installer', 'mail-signing-installer', 'mail-gateway-installer',
         ] as $child) {
             touch($scratch.'/toggles/'.$child.'-compliant');
@@ -13456,7 +13458,7 @@ function bsvcFixture(string $scratch, array $options = []): array
         'RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN' => $scratch.'/bin/media-fetch-installer',
         'RATEGURU_BOOTSTRAPSVC_NGINX_BROTLI_INSTALLER_BIN' => $scratch.'/bin/nginx-brotli-installer',
         'RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN' => $scratch.'/bin/public-storage-installer',
-        'RATEGURU_BOOTSTRAPSVC_MEDIA_HOST_INSTALLER_BIN' => $scratch.'/bin/media-host-installer',
+        'RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN' => $scratch.'/bin/file-host-installer',
         'RATEGURU_BOOTSTRAPSVC_NIGHTWATCH_INSTALLER_BIN' => $scratch.'/bin/nightwatch-installer',
         'RATEGURU_BOOTSTRAPSVC_MAIL_CAPTURE_INSTALLER_BIN' => $scratch.'/bin/mail-capture-installer',
         'RATEGURU_BOOTSTRAPSVC_VERIFY_MAIL_CAPTURE_BIN' => $scratch.'/bin/verify-mail-capture',

@@ -178,8 +178,9 @@ infrastructure, and moves out once a second project exists.
   the two permanent operator commands **Verify staging infrastructure** and
   **Verify production infrastructure** — see
   [`runbooks/infrastructure-verification.md`](runbooks/infrastructure-verification.md);
-- the media host: a name of its own for a target's pictures and video — see
-  [`runbooks/media-host.md`](runbooks/media-host.md);
+- the file hosts: names of their own for a target's pictures and video, and for
+  its built scripts, styles and fonts — see
+  [`runbooks/file-hosts.md`](runbooks/file-hosts.md);
 - going on when the service a site keeps its media at fails — see
   [`runbooks/media-stores.md`](runbooks/media-stores.md);
 - the live-updates service: Laravel Reverb, one for the host, in an application

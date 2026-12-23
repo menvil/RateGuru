@@ -61,9 +61,10 @@ COLLISION_FIELDS=(
     '.nginx.internal_hostname|Nginx internal hostname'
     # Flattened across targets: two targets claiming the same public hostname
     # would collide in Nginx and in certificate issuance.
-    # The media host answers with a certificate and a site of its own, so it is
-    # counted with them: it may be no target's public hostname, its own included.
-    '.public_hostnames[]?, .media_hostname|public or media hostname'
+    # The media and the static host each answer with a certificate and a site of
+    # their own, so they are counted with them: neither may be the other, nor any
+    # target's public hostname, its own included.
+    '.public_hostnames[]?, .media_hostname, .static_hostname|public, media or static hostname'
     # Two targets declaring the same generated environment template would have
     # the renderer write one target's identity and environment class, then
     # overwrite it with the other's — last one wins, silently, and the target
@@ -98,9 +99,11 @@ REQUIRED_STRINGS=(
 
 # Properties a target may leave out; one that is there has to be a string.
 OPTIONAL_STRINGS=(
-    # The host name its pictures and video are served from, answered on this
-    # host by install-media-host. A target without it serves them from its site.
+    # The host names its pictures and video, and its built scripts, styles and
+    # fonts, are served from, answered on this host by install-file-host. A
+    # target without one serves those files from its site.
     .media_hostname
+    .static_hostname
 )
 
 REQUIRED_POSITIVE_INTEGERS=(
@@ -895,14 +898,16 @@ validate_target_network() {
         fi
     done
 
-    local media_there media_class media_hostname
-    snapshot_get media_there "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.media_hostname there"
-    snapshot_get media_class "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.media_hostname"
-    snapshot_get media_hostname "W${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.media_hostname"
+    local property there class file_hostname
+    for property in media_hostname static_hostname; do
+        snapshot_get there "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.${property} there"
+        snapshot_get class "P${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.${property}"
+        snapshot_get file_hostname "W${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}.${property}"
 
-    if [[ "${media_there}" == true ]] && { [[ "${media_class}" != "s" ]] || ! is_plain_hostname "${media_hostname}"; }; then
-        problem "${target_id}: media_hostname must be one bare hostname, or left out (got '${media_hostname}')"
-    fi
+        if [[ "${there}" == true ]] && { [[ "${class}" != "s" ]] || ! is_plain_hostname "${file_hostname}"; }; then
+            problem "${target_id}: ${property} must be one bare hostname, or left out (got '${file_hostname}')"
+        fi
+    done
 
     local hostnames_key="H${SNAPSHOT_SEP}${target_id}${SNAPSHOT_SEP}"
     local hostnames_type

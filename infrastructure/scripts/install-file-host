@@ -1,19 +1,24 @@
 #!/usr/bin/env bash
 #
-# install-media-host — the host name a target's pictures and video are served
-# from, answered by this host's Nginx: its certificate and its site.
+# install-file-host — a host name a target's files are served from, answered by
+# this host's Nginx: its certificate and its site.
 #
-# The name is the target's `media_hostname` in deployment-targets.json, and a
-# target without one has no media host at all. The site serves one folder, the
-# release's public media, at the paths the public disk keeps them under, and
-# nothing else: no application, no other file, no password — a browser does not
-# ask for one for a picture another page shows. Whether the application's pages
-# point at the name is the site's own setting (Settings → Media),
-# so installing the host changes nothing a visitor sees.
+# A target can have two, each named in deployment-targets.json:
+#
+#   --host media    `media_hostname`: its pictures and video — the release's
+#                   public media, at the paths the public disk keeps them under
+#   --host static   `static_hostname`: the scripts, styles and fonts its pages
+#                   load, which Vite names after their content
+#
+# and one without the name has no such host at all. A site serves that one
+# folder and nothing else: no application, no other file, no password — a
+# browser does not ask for one for a file another page shows. Whether the
+# application's pages point at the name is the site's own setting (Settings →
+# Media), so installing the host changes nothing a visitor sees.
 #
 # What it changes, and nothing else:
-#   /etc/nginx/sites-available/<site_name>-media   the site, and its
-#   /etc/nginx/sites-enabled/<site_name>-media     enabled link
+#   /etc/nginx/sites-available/<site_name>-<host>  the site, and its
+#   /etc/nginx/sites-enabled/<site_name>-<host>    enabled link
 #   /etc/letsencrypt                               a certificate named after the
 #                                                  host, by Certbot, over the
 #                                                  webroot port 80 already
@@ -34,7 +39,7 @@
 # Every change is put to nginx -t before Nginx is reloaded, and then to a real
 # request over the name; either refusing it puts back what was there.
 #
-# Modes, each for one --target and each as root:
+# Modes, each for one --host of one --target and each as root:
 #   --check          read-only: what --apply would do
 #   --apply          converge it
 #   --verify         read-only: is it as --apply leaves it
@@ -42,11 +47,11 @@
 #                    change nothing else: Nginx refuses its whole configuration
 #                    over one, so it has to come out before any site is tested
 #
-# Each but the last ends with one line, MEDIA-HOST followed by enabled, waiting
-# or off, and why. install-bootstrap-services runs --disable-unfit before it
+# Each but the last ends with one line, FILE-HOST and the host followed by
+# enabled, waiting or off, and why. install-bootstrap-services runs --disable-unfit before it
 # tests the sites of the targets it converges, and --apply after.
 #
-# Test overrides: the RATEGURU_MEDIAHOST_* variables below are honoured only
+# Test overrides: the RATEGURU_FILEHOST_* variables below are honoured only
 # alongside RATEGURU_ALLOW_TEST_OVERRIDES=true.
 
 set -Eeuo pipefail
@@ -68,23 +73,23 @@ gated_default() {
     fi
 }
 
-EFFECTIVE_UID="$(gated_default RATEGURU_MEDIAHOST_EUID "${EUID}")"
-FS_ROOT="$(gated_default RATEGURU_MEDIAHOST_FS_ROOT '')"
-SOURCE_REGISTRY="$(gated_default RATEGURU_MEDIAHOST_SOURCE_REGISTRY "${REPO_ROOT}/infrastructure/config/deployment-targets.json")"
-TARGETS_BIN="$(gated_default RATEGURU_MEDIAHOST_TARGETS_BIN "${SCRIPT_DIR}/targets")"
+EFFECTIVE_UID="$(gated_default RATEGURU_FILEHOST_EUID "${EUID}")"
+FS_ROOT="$(gated_default RATEGURU_FILEHOST_FS_ROOT '')"
+SOURCE_REGISTRY="$(gated_default RATEGURU_FILEHOST_SOURCE_REGISTRY "${REPO_ROOT}/infrastructure/config/deployment-targets.json")"
+TARGETS_BIN="$(gated_default RATEGURU_FILEHOST_TARGETS_BIN "${SCRIPT_DIR}/targets")"
 
-NGINX_BIN="$(gated_default RATEGURU_MEDIAHOST_NGINX_BIN nginx)"
-SYSTEMCTL_BIN="$(gated_default RATEGURU_MEDIAHOST_SYSTEMCTL_BIN systemctl)"
-CERTBOT_BIN="$(gated_default RATEGURU_MEDIAHOST_CERTBOT_BIN certbot)"
-CURL_BIN="$(gated_default RATEGURU_MEDIAHOST_CURL_BIN curl)"
-OPENSSL_BIN="$(gated_default RATEGURU_MEDIAHOST_OPENSSL_BIN openssl)"
+NGINX_BIN="$(gated_default RATEGURU_FILEHOST_NGINX_BIN nginx)"
+SYSTEMCTL_BIN="$(gated_default RATEGURU_FILEHOST_SYSTEMCTL_BIN systemctl)"
+CERTBOT_BIN="$(gated_default RATEGURU_FILEHOST_CERTBOT_BIN certbot)"
+CURL_BIN="$(gated_default RATEGURU_FILEHOST_CURL_BIN curl)"
+OPENSSL_BIN="$(gated_default RATEGURU_FILEHOST_OPENSSL_BIN openssl)"
 
-FILE_OWNER="$(gated_default RATEGURU_MEDIAHOST_FILE_OWNER root)"
-FILE_GROUP="$(gated_default RATEGURU_MEDIAHOST_FILE_GROUP root)"
+FILE_OWNER="$(gated_default RATEGURU_FILEHOST_FILE_OWNER root)"
+FILE_GROUP="$(gated_default RATEGURU_FILEHOST_FILE_GROUP root)"
 
 # How long a reload is given to answer the name: it returns once Nginx has
 # been told, before the new workers take over.
-ANSWER_WAIT_SECONDS="$(gated_default RATEGURU_MEDIAHOST_ANSWER_WAIT 10)"
+ANSWER_WAIT_SECONDS="$(gated_default RATEGURU_FILEHOST_ANSWER_WAIT 10)"
 
 # How long an --apply that ended waiting stands before --verify asks for
 # another: longer than the run it was part of takes to verify itself, and a few
@@ -94,16 +99,16 @@ RETRY_AFTER_MINUTES=15
 AVAILABLE_DIR="/etc/nginx/sites-available"
 ENABLED_DIR="/etc/nginx/sites-enabled"
 LETSENCRYPT="/etc/letsencrypt"
-# Why the last --apply of each target ended waiting: one file a target.
-STATE_DIR="/var/lib/rateguru-media-host"
 # What the host's default site on port 80 serves, and Certbot writes its
 # challenges into — the webroot every certificate of the host is issued over.
 ACME_WEBROOT="/var/www/html"
 ACME_PATH=".well-known/acme-challenge"
 
-# As every other site of the host gives post media: a week. The addresses are
-# deterministic and a regenerated size is written over the old one.
+# As every other site of the host gives each: post media a week, since its
+# addresses are deterministic and a regenerated size is written over the old
+# one; what Vite built for good, since a changed file has another name.
 MEDIA_CACHE_CONTROL="public, max-age=604800"
+STATIC_CACHE_CONTROL="public, max-age=31536000, immutable"
 
 # --- Output ---------------------------------------------------------------------
 
@@ -125,21 +130,22 @@ item() {
 }
 
 state_line() {
-    printf 'MEDIA-HOST %s\n' "$*"
+    printf 'FILE-HOST %s %s\n' "${HOST}" "$*"
 }
 
 usage() {
     cat <<'USAGE'
 Usage:
-  install-media-host --check  --target TARGET
-  install-media-host --apply  --target TARGET
-  install-media-host --verify --target TARGET
-  install-media-host --disable-unfit --target TARGET
+  install-file-host --check  --host media|static --target TARGET
+  install-file-host --apply  --host media|static --target TARGET
+  install-file-host --verify --host media|static --target TARGET
+  install-file-host --disable-unfit --host media|static --target TARGET
 
-The host name a target's pictures and video are served from (media_hostname in
-deployment-targets.json): its certificate, and the Nginx site that serves the
-target's public media and nothing else. A target whose name does not lead to
-this host yet waits, for a stated reason; a target without the name has none.
+A host name a target's files are served from: its certificate, and the Nginx
+site that serves them and nothing else. media is the target's pictures and
+video (media_hostname in deployment-targets.json), static its built scripts,
+styles and fonts (static_hostname). A target whose name does not lead to this
+host yet waits, for a stated reason; a target without the name has none.
 
 --disable-unfit takes out a site whose certificate files are gone, which Nginx
 would refuse its whole configuration over, and changes nothing else.
@@ -153,8 +159,14 @@ physical() {
 # --- The target -------------------------------------------------------------------
 
 TARGET_ID=""
-MEDIA_HOST=""
+# media or static, and what follows from it: the property that names it, what is
+# under it, and the folder it serves.
+HOST=""
+PROPERTY=""
+SERVED=""
+NAME=""
 SITE=""
+STATE_DIR=""
 APP_ROOT=""
 ENVIRONMENT_CLASS=""
 
@@ -173,10 +185,14 @@ load_target() {
         || fail "the target registry does not describe ${TARGET_ID} — nothing was changed"
 
     lifecycle="$(jq -r '.lifecycle' <<<"${target}")"
-    [[ "${lifecycle}" == active ]] || fail "target ${TARGET_ID} is ${lifecycle}, and only an active target has a media host"
+    [[ "${lifecycle}" == active ]] || fail "target ${TARGET_ID} is ${lifecycle}, and only an active target has a ${HOST} host"
 
-    MEDIA_HOST="$(jq -r '.media_hostname // empty' <<<"${target}")"
-    SITE="$(jq -r '.nginx.site_name' <<<"${target}")-media"
+    PROPERTY="${HOST}_hostname"
+    NAME="$(jq -r --arg property "${PROPERTY}" '.[$property] // empty' <<<"${target}")"
+    SITE="$(jq -r '.nginx.site_name' <<<"${target}")-${HOST}"
+    # Why the last --apply of each target ended waiting: one file a target.
+    STATE_DIR="/var/lib/rateguru-${HOST}-host"
+    [[ "${HOST}" == media ]] && SERVED=/media/ || SERVED=/build/assets/
     APP_ROOT="$(jq -r '.application_root' <<<"${target}")"
     ENVIRONMENT_CLASS="$(jq -r '.environment_class' <<<"${target}")"
 }
@@ -185,14 +201,14 @@ load_target() {
 
 render_site() {
     printf '%s\n' \
-        "# The media host of ${TARGET_ID}, rendered by install-media-host from" \
+        "# The ${HOST} host of ${TARGET_ID}, rendered by install-file-host from" \
         "# deployment-targets.json. Do not edit it on the host: --verify compares it" \
         "# with the render, and the next --apply writes it again." \
         "server {" \
         "    listen 80;" \
         "    listen [::]:80;" \
         "" \
-        "    server_name ${MEDIA_HOST};" \
+        "    server_name ${NAME};" \
         "" \
         "    location ^~ /${ACME_PATH}/ {" \
         "        root ${ACME_WEBROOT};" \
@@ -209,34 +225,43 @@ render_site() {
         "    listen 443 ssl http2;" \
         "    listen [::]:443 ssl http2;" \
         "" \
-        "    server_name ${MEDIA_HOST};" \
+        "    server_name ${NAME};" \
         "" \
-        "    ssl_certificate ${LETSENCRYPT}/live/${MEDIA_HOST}/fullchain.pem;" \
-        "    ssl_certificate_key ${LETSENCRYPT}/live/${MEDIA_HOST}/privkey.pem;" \
+        "    ssl_certificate ${LETSENCRYPT}/live/${NAME}/fullchain.pem;" \
+        "    ssl_certificate_key ${LETSENCRYPT}/live/${NAME}/privkey.pem;" \
         "    ssl_protocols TLSv1.2 TLSv1.3;" \
         "    ssl_prefer_server_ciphers off;" \
         "" \
         "    access_log /var/log/nginx/${SITE}-access.log;" \
         "    error_log /var/log/nginx/${SITE}-error.log;" \
         "" \
-        "    # The public disk, by the path the application's own site serves it from." \
-        "    root ${APP_ROOT}/current/public/storage;" \
-        "" \
         "    location / {" \
         "        return 404;" \
         "    }" \
+        ""
+
+    "render_${HOST}_files"
+    printf '}\n'
+}
+
+# Staging's pages are behind a password; its files are not, and no search engine
+# should list them.
+render_no_listing() {
+    [[ "${ENVIRONMENT_CLASS}" == production ]] || printf '%s\n' \
+        "        add_header X-Robots-Tag \"noindex\";"
+}
+
+render_media_files() {
+    printf '%s\n' \
+        "    # The public disk, by the path the application's own site serves it from." \
+        "    root ${APP_ROOT}/current/public/storage;" \
         "" \
-        "    location ^~ /media/ {" \
+        "    location ^~ ${SERVED} {" \
         "        add_header Cache-Control \"${MEDIA_CACHE_CONTROL}\";" \
         "        # A page of the site reads a picture's bytes to share it." \
         "        add_header Access-Control-Allow-Origin \"*\";" \
         "        add_header X-Content-Type-Options \"nosniff\";"
-
-    # Staging's pages are behind a password; its pictures are not, and no
-    # search engine should list them.
-    [[ "${ENVIRONMENT_CLASS}" == production ]] || printf '%s\n' \
-        "        add_header X-Robots-Tag \"noindex\";"
-
+    render_no_listing
     printf '%s\n' \
         "" \
         "        location ~ /\\. {" \
@@ -252,8 +277,36 @@ render_site() {
         "        }" \
         "" \
         "        try_files \$uri =404;" \
-        "    }" \
-        "}"
+        "    }"
+}
+
+render_static_files() {
+    printf '%s\n' \
+        "    # Scripts and styles shrink to a fifth or less; the fonts are compressed" \
+        "    # already." \
+        "    gzip on;" \
+        "    gzip_vary on;" \
+        "    gzip_comp_level 5;" \
+        "    gzip_min_length 1024;" \
+        "    gzip_types text/css text/javascript application/javascript application/json image/svg+xml;" \
+        "" \
+        "    root ${APP_ROOT}/current/public;" \
+        "" \
+        "    location ^~ ${SERVED} {" \
+        "        add_header Cache-Control \"${STATIC_CACHE_CONTROL}\";" \
+        "        # A browser runs a page's module script, and draws with its font, from" \
+        "        # another host only where that host lets it." \
+        "        add_header Access-Control-Allow-Origin \"*\";" \
+        "        add_header X-Content-Type-Options \"nosniff\";"
+    render_no_listing
+    printf '%s\n' \
+        "" \
+        "        location ~ /\\. {" \
+        "            deny all;" \
+        "        }" \
+        "" \
+        "        try_files \$uri =404;" \
+        "    }"
 }
 
 # site_state — current | different | absent: the installed file against the
@@ -265,7 +318,7 @@ site_state() {
 
     if [[ ! -e "${available}" && ! -L "${available}" && ! -e "${enabled}" && ! -L "${enabled}" ]]; then
         printf 'absent\n'
-    elif [[ -n "${MEDIA_HOST}" && -f "${available}" && ! -L "${available}" ]] \
+    elif [[ -n "${NAME}" && -f "${available}" && ! -L "${available}" ]] \
         && cmp -s "${available}" <(render_site) \
         && [[ "$(readlink "${enabled}" 2>/dev/null)" == "${AVAILABLE_DIR}/${SITE}" ]]; then
         printf 'current\n'
@@ -279,11 +332,11 @@ nginx_active() {
 }
 
 # answers — the site as Nginx serves it now, over the name and its
-# certificate, from this host whatever DNS says: a hidden file under /media/ is
-# refused with 403 there, and by no other site of the host.
+# certificate, from this host whatever DNS says: a hidden file in the folder it
+# serves is refused with 403 there, and by no other site of the host.
 answers() {
     [[ "$("${CURL_BIN}" --silent --output /dev/null --max-time 10 --write-out '%{http_code}' \
-        --resolve "${MEDIA_HOST}:443:127.0.0.1" "https://${MEDIA_HOST}/media/.answers" 2>/dev/null)" == 403 ]]
+        --resolve "${NAME}:443:127.0.0.1" "https://${NAME}${SERVED}.answers" 2>/dev/null)" == 403 ]]
 }
 
 # await_answer — the same, given the time a reload takes to be served.
@@ -300,7 +353,7 @@ await_answer() {
 
 certificate_files_there() {
     local live
-    live="$(physical "${LETSENCRYPT}/live/${MEDIA_HOST}")"
+    live="$(physical "${LETSENCRYPT}/live/${NAME}")"
     [[ -s "${live}/fullchain.pem" && -s "${live}/privkey.pem" ]]
 }
 
@@ -308,21 +361,21 @@ certificate_files_there() {
 # false, when it can.
 certificate_problem() {
     local live
-    live="$(physical "${LETSENCRYPT}/live/${MEDIA_HOST}")"
+    live="$(physical "${LETSENCRYPT}/live/${NAME}")"
 
     if ! certificate_files_there; then
-        printf 'no certificate for %s yet\n' "${MEDIA_HOST}"
+        printf 'no certificate for %s yet\n' "${NAME}"
     elif ! "${OPENSSL_BIN}" x509 -in "${live}/fullchain.pem" -noout -checkend 0 >/dev/null 2>&1; then
-        printf 'the certificate for %s has expired\n' "${MEDIA_HOST}"
-    elif ! "${OPENSSL_BIN}" x509 -in "${live}/fullchain.pem" -noout -checkhost "${MEDIA_HOST}" 2>/dev/null | grep -q 'does match'; then
-        printf 'the certificate at %s does not name %s\n' "${LETSENCRYPT}/live/${MEDIA_HOST}" "${MEDIA_HOST}"
+        printf 'the certificate for %s has expired\n' "${NAME}"
+    elif ! "${OPENSSL_BIN}" x509 -in "${live}/fullchain.pem" -noout -checkhost "${NAME}" 2>/dev/null | grep -q 'does match'; then
+        printf 'the certificate at %s does not name %s\n' "${LETSENCRYPT}/live/${NAME}" "${NAME}"
     else
         return 1
     fi
 }
 
 certificate_until() {
-    "${OPENSSL_BIN}" x509 -in "$(physical "${LETSENCRYPT}/live/${MEDIA_HOST}/fullchain.pem")" -noout -enddate 2>/dev/null | cut -d= -f2
+    "${OPENSSL_BIN}" x509 -in "$(physical "${LETSENCRYPT}/live/${NAME}/fullchain.pem")" -noout -enddate 2>/dev/null | cut -d= -f2
 }
 
 # leads_here — whether a request over the name reaches this host: a file put
@@ -331,13 +384,13 @@ certificate_until() {
 leads_here() {
     local directory token answer
     directory="$(physical "${ACME_WEBROOT}/${ACME_PATH}")"
-    token="rateguru-media-$$-${RANDOM}${RANDOM}"
+    token="rateguru-${HOST}-$$-${RANDOM}${RANDOM}"
 
     [[ -d "$(physical "${ACME_WEBROOT}")" ]] || return 1
     mkdir -p "${directory}"
     printf '%s\n' "${token}" >"${directory}/${token}"
     chmod 0644 "${directory}/${token}"
-    answer="$("${CURL_BIN}" --silent --max-time 10 "http://${MEDIA_HOST}/${ACME_PATH}/${token}" 2>/dev/null)" || true
+    answer="$("${CURL_BIN}" --silent --max-time 10 "http://${NAME}/${ACME_PATH}/${token}" 2>/dev/null)" || true
     rm -f "${directory}/${token}"
 
     [[ "${answer}" == "${token}" ]]
@@ -351,7 +404,7 @@ resolves_here() {
     own=" $(hostname -I 2>/dev/null) "
     while read -r address _; do
         [[ "${own}" != *" ${address} "* ]] || return 0
-    done < <(getent ahosts "${MEDIA_HOST}" 2>/dev/null)
+    done < <(getent ahosts "${NAME}" 2>/dev/null)
     return 1
 }
 
@@ -383,16 +436,16 @@ obtain_certificate() {
     fi
 
     if ! leads_here; then
-        WAITING="${MEDIA_HOST} does not lead to this host over port 80 — its DNS record is missing, or names another"
+        WAITING="${NAME} does not lead to this host over port 80 — its DNS record is missing, or names another"
         return 1
     fi
 
-    action "asking for a certificate for ${MEDIA_HOST}"
+    action "asking for a certificate for ${NAME}"
     if ! output="$("${CERTBOT_BIN}" certonly --non-interactive --webroot --webroot-path "${ACME_WEBROOT}" \
-        --cert-name "${MEDIA_HOST}" --domain "${MEDIA_HOST}" --key-type ecdsa \
+        --cert-name "${NAME}" --domain "${NAME}" --key-type ecdsa \
         --deploy-hook "systemctl reload nginx" 2>&1)"; then
         printf '%s\n' "${output}" >&2
-        WAITING="Certbot was refused a certificate for ${MEDIA_HOST} (its answer is above)"
+        WAITING="Certbot was refused a certificate for ${NAME} (its answer is above)"
         return 1
     fi
 
@@ -476,7 +529,7 @@ change_site() {
         "${SYSTEMCTL_BIN}" reload nginx || fail "Nginx could not be reloaded with the change to ${SITE}"
 
         if [[ "${wanted}" == install ]]; then
-            await_answer || fail "https://${MEDIA_HOST} does not answer from this host after the reload"
+            await_answer || fail "https://${NAME} does not answer from this host after the reload"
         fi
     fi
 
@@ -488,13 +541,13 @@ change_site() {
 run_apply() {
     load_target
 
-    if [[ -z "${MEDIA_HOST}" ]]; then
+    if [[ -z "${NAME}" ]]; then
         if [[ "$(site_state)" != absent ]]; then
-            action "removing the media host's site: ${TARGET_ID} names no media_hostname any more (its certificate is left to Certbot)"
+            action "removing the ${HOST} host's site: ${TARGET_ID} names no ${PROPERTY} any more (its certificate is left to Certbot)"
             change_site remove
         fi
         rm -f "$(waiting_file)"
-        state_line "off — ${TARGET_ID} has no media_hostname in the registry"
+        state_line "off — ${TARGET_ID} has no ${PROPERTY} in the registry"
         return 0
     fi
 
@@ -502,7 +555,7 @@ run_apply() {
         # A site naming a certificate that is not there fails nginx -t for
         # every site of the host, at the next reload anyone makes.
         if [[ "$(site_state)" != absent ]]; then
-            action "removing the media host's site: it has no certificate to serve"
+            action "removing the ${HOST} host's site: it has no certificate to serve"
             change_site remove
         fi
         mkdir -p "$(physical "${STATE_DIR}")"
@@ -512,18 +565,18 @@ run_apply() {
     fi
 
     if [[ "$(site_state)" != current ]]; then
-        action "installing the media host's site ${SITE}"
+        action "installing the ${HOST} host's site ${SITE}"
         change_site install
     elif nginx_active && ! answers; then
         # The files are right and Nginx does not run them: a reload was missed,
         # after a renewal or in a run cut short.
-        action "reloading Nginx: it does not serve the media host's site as it is installed"
+        action "reloading Nginx: it does not serve the ${HOST} host's site as it is installed"
         "${SYSTEMCTL_BIN}" reload nginx || fail "Nginx could not be reloaded"
-        await_answer || fail "https://${MEDIA_HOST} does not answer from this host, with its site installed and Nginx reloaded"
+        await_answer || fail "https://${NAME} does not answer from this host, with its site installed and Nginx reloaded"
     fi
     rm -f "$(waiting_file)"
 
-    state_line "enabled — https://${MEDIA_HOST}, certificate until $(certificate_until)"
+    state_line "enabled — https://${NAME}, certificate until $(certificate_until)"
 }
 
 run_disable_unfit() {
@@ -533,7 +586,7 @@ run_disable_unfit() {
     # As the installed site names them, whatever the registry says by now.
     while read -r file; do
         if [[ ! -s "$(physical "${file}")" ]]; then
-            action "removing the media host's site ${SITE}: ${file} is gone, and Nginx refuses every site over it"
+            action "removing the ${HOST} host's site ${SITE}: ${file} is gone, and Nginx refuses every site over it"
             # Untested on purpose: another site may be broken as well, and the
             # caller is about to repair it and test them all. What Nginx runs
             # now it goes on running until that reload.
@@ -548,15 +601,15 @@ run_disable_unfit() {
 run_report() {
     local site problem
     load_target
-    printf 'install-media-host --%s --target %s (read-only)\n' "${MODE}" "${TARGET_ID}"
+    printf 'install-file-host --%s --host %s --target %s (read-only)\n' "${MODE}" "${HOST}" "${TARGET_ID}"
     site="$(site_state)"
 
-    if [[ -z "${MEDIA_HOST}" ]]; then
+    if [[ -z "${NAME}" ]]; then
         if [[ "${site}" == absent ]]; then
-            item PASS "site" "none, and the registry names no media_hostname"
-            state_line "off — ${TARGET_ID} has no media_hostname in the registry"
+            item PASS "site" "none, and the registry names no ${PROPERTY}"
+            state_line "off — ${TARGET_ID} has no ${PROPERTY} in the registry"
         else
-            item DRIFT "site" "${SITE} is installed, and the registry names no media_hostname: --apply removes it"
+            item DRIFT "site" "${SITE} is installed, and the registry names no ${PROPERTY}: --apply removes it"
             state_line "not as --apply leaves it"
         fi
     elif problem="$(certificate_problem)"; then
@@ -573,13 +626,13 @@ run_report() {
             state_line "not as --apply leaves it"
         fi
     else
-        item PASS "certificate" "names ${MEDIA_HOST}, until $(certificate_until)"
+        item PASS "certificate" "names ${NAME}, until $(certificate_until)"
         if [[ "${site}" != current ]]; then
             item DRIFT "site" "${SITE} is ${site} — --apply installs it"
         elif ! nginx_active; then
             item DRIFT "answer" "Nginx is not running"
         elif ! answers; then
-            item DRIFT "answer" "https://${MEDIA_HOST} does not answer from this host with the media site"
+            item DRIFT "answer" "https://${NAME} does not answer from this host with the ${HOST} site"
         else
             item PASS "site" "${SITE} is the render, and answers over the name"
         fi
@@ -587,7 +640,7 @@ run_report() {
         if [[ "${FAILED}" == true ]]; then
             state_line "not as --apply leaves it"
         else
-            state_line "enabled — https://${MEDIA_HOST}"
+            state_line "enabled — https://${NAME}"
         fi
     fi
 
@@ -602,6 +655,12 @@ main() {
                 [[ -z "${MODE}" ]] || { usage >&2; fail "mode given more than once"; }
                 MODE="${1#--}"
                 shift
+                ;;
+            --host)
+                [[ -z "${HOST}" ]] || { usage >&2; fail "--host given more than once"; }
+                [[ "${2-}" == media || "${2-}" == static ]] || { usage >&2; fail "--host is media or static"; }
+                HOST="$2"
+                shift 2
                 ;;
             --target)
                 [[ -z "${TARGET_ID}" ]] || { usage >&2; fail "--target given more than once"; }
@@ -621,6 +680,7 @@ main() {
     done
 
     [[ -n "${MODE}" ]] || { usage >&2; fail "one of --check, --apply, --verify or --disable-unfit is required"; }
+    [[ -n "${HOST}" ]] || { usage >&2; fail "--host is required"; }
     [[ -n "${TARGET_ID}" ]] || { usage >&2; fail "--target is required"; }
 
     case "${MODE}" in

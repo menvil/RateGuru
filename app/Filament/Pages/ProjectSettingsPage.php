@@ -15,10 +15,11 @@ use App\Services\Media\MediaAddressLeads;
 use App\Services\Media\MediaAddressProbe;
 use App\Services\Media\MediaCdn;
 use App\Services\Settings\ProjectPresetStatusService;
+use App\Support\Assets\StaticAddressProbe;
 use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Import\BlockedImportDomains;
 use App\Support\Languages\LanguageRankingSettings;
-use App\Support\Media\MediaAddress;
+use App\Support\Settings\HostAddress;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\Translations\ProjectContentSection;
@@ -149,6 +150,9 @@ final class ProjectSettingsPage extends Page
 
     protected static ?int $navigationSort = 10;
 
+    /** The hosts the site's files are served from, each tried before it is saved, and what one looks like. */
+    private const array ADDRESSES = ['media_url' => 'https://media.example.com', 'static_url' => 'https://static.example.com'];
+
     /** The open tab, in the address so a link or a reload opens it. Typed loosely: anything else opens the first. */
     #[Url(except: 'identity')]
     public mixed $tab = 'identity';
@@ -230,7 +234,9 @@ final class ProjectSettingsPage extends Page
         // One domain a line, as the field shows them; saved as the list BlockedImportDomains reads.
         $data['blocked_import_domains'] = implode("\n", array_filter(is_array($stored['blocked_import_domains'] ?? null) ? $stored['blocked_import_domains'] : [], is_string(...)));
 
-        $data['media_url'] = is_string($stored['media_url'] ?? null) ? $stored['media_url'] : '';
+        foreach (self::ADDRESSES as $address => $example) {
+            $data[$address] = is_string($stored[$address] ?? null) ? $stored[$address] : '';
+        }
 
         $data['language_ranking'] = LanguageRankingSettings::fromArray(is_array($stored['language_ranking'] ?? null) ? $stored['language_ranking'] : [])->toArray();
 
@@ -386,15 +392,17 @@ final class ProjectSettingsPage extends Page
         $cloud = in_array($store = app(ProjectSettingsManager::class)->current()->mediaStore(), [null, MediaStoreProvider::Server], true) ? null : $store;
         $messages['data.media_url.required'] = "The site keeps its pictures and video at {$cloud?->label()}, and they are served from this address alone. Keep them on this server again first.";
         // An address already saved is not asked again: a service that is down now must not keep every other setting from being saved.
-        $rules['data.media_url'] = [$cloud === null ? 'nullable' : 'required', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail) use ($cloud): void {
-            $address = MediaAddress::normalise((string) $value);
+        foreach (self::ADDRESSES as $setting => $example) {
+            $rules["data.{$setting}"] = [$setting === 'media_url' && $cloud !== null ? 'required' : 'nullable', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail) use ($setting, $example, $cloud): void {
+                $address = HostAddress::normalise((string) $value);
 
-            if ($address === null) {
-                $fail('Enter https:// and a host with nothing after it, as https://media.example.com.');
-            } elseif ($address !== $this->saved['media_url'] && ($problem = app(MediaAddressProbe::class)->problem($address) ?? app(MediaCdn::class)->problem($address) ?? ($cloud === null ? null : app(MediaAddressLeads::class)->problem($cloud, $address))) !== null) {
-                $fail($problem);
-            }
-        }];
+                if ($address === null) {
+                    $fail("Enter https:// and a host with nothing after it, as {$example}.");
+                } elseif ($address !== $this->saved[$setting] && ($problem = $setting === 'media_url' ? self::mediaAddressProblem($address, $cloud) : app(StaticAddressProbe::class)->problem($address)) !== null) {
+                    $fail($problem);
+                }
+            }];
+        }
 
         // A page's title is application text (ui.page_titles): the page gives its content alone.
         [$limit] = $fields['static_pages']['content'];
@@ -433,7 +441,9 @@ final class ProjectSettingsPage extends Page
 
         $validated['content_studio_profile'] = trim((string) ($validated['content_studio_profile'] ?? ''));
 
-        $validated['media_url'] = (string) MediaAddress::normalise((string) ($validated['media_url'] ?? ''));
+        foreach (array_keys(self::ADDRESSES) as $address) {
+            $validated[$address] = (string) HostAddress::normalise((string) ($validated[$address] ?? ''));
+        }
 
         // Kept as typed until it is compared with what was read, so a list
         // that was not touched is not written back.
@@ -453,8 +463,8 @@ final class ProjectSettingsPage extends Page
             $changed['content_studio_profile'] = $changed['content_studio_profile'] !== '' ? $changed['content_studio_profile'] : null;
         }
 
-        if (array_key_exists('media_url', $changed)) {
-            $changed['media_url'] = $changed['media_url'] !== '' ? $changed['media_url'] : null;
+        foreach (array_intersect_key($changed, self::ADDRESSES) as $setting => $address) {
+            $changed[$setting] = $address !== '' ? $address : null;
         }
 
         if (array_key_exists('open_after', $changed['guest_votes'] ?? [])) {
@@ -500,6 +510,14 @@ final class ProjectSettingsPage extends Page
         }
 
         return $changed;
+    }
+
+    /** What keeps the address from being the one the site's pictures come from: at a cloud store, from no other place. */
+    private static function mediaAddressProblem(string $address, ?MediaStoreProvider $cloud): ?string
+    {
+        return app(MediaAddressProbe::class)->problem($address)
+            ?? app(MediaCdn::class)->problem($address)
+            ?? ($cloud === null ? null : app(MediaAddressLeads::class)->problem($cloud, $address));
     }
 
     /**

@@ -36,6 +36,7 @@ use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaToolRunner;
 use App\Services\Media\MediaUrlResolver;
 use App\Services\Media\ProcessMediaToolRunner;
+use App\Support\Assets\BuiltFiles;
 use App\Support\Auth\DisposableDomainList;
 use App\Support\Auth\RecordMemberPlaceOnSignIn;
 use App\Support\Auth\RememberSessionGenerationOnLogin;
@@ -103,6 +104,7 @@ use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
@@ -209,6 +211,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Read as each tag is made: the address is the site's setting, not the deployment's.
+        Vite::createAssetPathsUsing(fn (string $path, ?bool $secure = null): string => app(BuiltFiles::class)->url($path, $secure));
+        Vite::useStyleTagAttributes(fn (): array => app(BuiltFiles::class)->styleAttributes());
+
         // Stamps every signed-in session with its account's session
         // generation; EnsureSessionGenerationIsCurrent ends older ones.
         Event::listen(Login::class, RememberSessionGenerationOnLogin::class);

@@ -8,6 +8,10 @@
         @if (($mediaUrl = $projectSettings->mediaUrl()) !== null)
             <link rel="preconnect" href="{{ $mediaUrl }}">
         @endif
+        {{-- And so do its scripts, styles and fonts. --}}
+        @if (($builtFilesHost = app(\App\Support\Assets\BuiltFiles::class)->host()) !== null)
+            <link rel="preconnect" href="{{ $builtFilesHost }}" crossorigin>
+        @endif
         @auth
             {{-- The zone Engagement counts the member's days in; the page sends their browser's when it differs (resources/js/timezone.js). --}}
             <meta name="rg-timezone" content="{{ auth()->user()->timezone ?? '' }}">

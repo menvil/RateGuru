@@ -3,23 +3,31 @@
 use Symfony\Component\Process\Process;
 
 /**
- * install-media-host: the host name a target's pictures and video are served
- * from, answered by this host's Nginx.
+ * install-file-host: the host names a target's files are served from, answered
+ * by this host's Nginx — its pictures and video, and its built scripts, styles
+ * and fonts.
  *
  * Every test runs the REAL installer against a simulated host. Nginx,
  * systemctl, Certbot and curl are stand-ins: the nginx one fails its -t where
  * the real one would, at a site naming a certificate that is not there; the
  * curl one gives back what the name would, a file of the webroot while the
- * name leads here, and the media site's refusal of a hidden file once Nginx
- * has been reloaded with that site; hostname and getent say whether the name
- * resolves to an address of the host. The certificates are real, made by the
- * openssl the installer reads them with.
+ * name leads here, and a site's refusal of a hidden file once Nginx has been
+ * reloaded with that site; hostname and getent say whether the name resolves
+ * to an address of the host. The certificates are real, made by the openssl
+ * the installer reads them with.
+ *
+ * What the two hosts share — the certificate, the waiting, the putting back —
+ * is tried with the media host.
  */
 const MEDIA_HOST_NAME = 'media.rateguru.staging.myprojects.pp.ua';
 
 const MEDIA_HOST_SITE = '/etc/nginx/sites-available/rateguru-staging-media';
 
 const MEDIA_HOST_LINK = '/etc/nginx/sites-enabled/rateguru-staging-media';
+
+const STATIC_HOST_NAME = 'static.rateguru.staging.myprojects.pp.ua';
+
+const STATIC_HOST_SITE = '/etc/nginx/sites-available/rateguru-staging-static';
 
 /**
  * A host Nginx runs on, the name leading to it and Certbot having an account,
@@ -28,9 +36,9 @@ const MEDIA_HOST_LINK = '/etc/nginx/sites-enabled/rateguru-staging-media';
  * @param  array{dns?: bool, account?: bool, nginx?: bool, registry?: string}  $options
  * @return array{fs: string, state: string, log: string, env: array<string, string>}
  */
-function mediaHost(array $options = []): array
+function fileHost(array $options = []): array
 {
-    $root = makeScratchDir('media-host', [
+    $root = makeScratchDir('file-host', [
         '', '/fs/etc/nginx/sites-available', '/fs/etc/nginx/sites-enabled', '/fs/var/www/html', '/fs/etc/letsencrypt', '/bin', '/state', '/log',
     ]);
 
@@ -64,8 +72,10 @@ function mediaHost(array $options = []): array
             case "$1" in
                 is-active) [[ -f "$STATE/nginx-active" ]] ;;
                 reload) [[ -f "$STATE/reload-fails" ]] && exit 1
-                    rm -f "$STATE/serving"
-                    [[ -L "$FS/etc/nginx/sites-enabled/rateguru-staging-media" && ! -f "$STATE/never-answers" ]] && touch "$STATE/serving"
+                    for host in media static; do
+                        rm -f "$STATE/serving-$host"
+                        [[ -L "$FS/etc/nginx/sites-enabled/rateguru-staging-$host" && ! -f "$STATE/never-answers" ]] && touch "$STATE/serving-$host"
+                    done
                     exit 0 ;;
             esac
             SH,
@@ -90,7 +100,8 @@ function mediaHost(array $options = []): array
             case "$url" in
                 http://*/.well-known/acme-challenge/*) [[ -f "$STATE/leads-here" ]] || exit 6
                     cat "$FS/var/www/html/.well-known/acme-challenge/${url##*/}" ;;
-                https://*/media/.answers) [[ -f "$STATE/serving" ]] && echo -n 403 || echo -n 404 ;;
+                https://media.*/media/.answers) [[ -f "$STATE/serving-media" ]] && echo -n 403 || echo -n 404 ;;
+                https://static.*/build/assets/.answers) [[ -f "$STATE/serving-static" ]] && echo -n 403 || echo -n 404 ;;
                 *) exit 64 ;;
             esac
             SH,
@@ -124,55 +135,55 @@ function mediaHost(array $options = []): array
         'STATE' => $root.'/state',
         'LOG' => $root.'/log',
         'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
-        'RATEGURU_MEDIAHOST_EUID' => '0',
-        'RATEGURU_MEDIAHOST_FS_ROOT' => $root.'/fs',
-        'RATEGURU_MEDIAHOST_SOURCE_REGISTRY' => $options['registry'] ?? base_path('infrastructure/config/deployment-targets.json'),
-        'RATEGURU_MEDIAHOST_FILE_OWNER' => (string) posix_getuid(),
-        'RATEGURU_MEDIAHOST_FILE_GROUP' => (string) posix_getgid(),
-        'RATEGURU_MEDIAHOST_ANSWER_WAIT' => '1',
+        'RATEGURU_FILEHOST_EUID' => '0',
+        'RATEGURU_FILEHOST_FS_ROOT' => $root.'/fs',
+        'RATEGURU_FILEHOST_SOURCE_REGISTRY' => $options['registry'] ?? base_path('infrastructure/config/deployment-targets.json'),
+        'RATEGURU_FILEHOST_FILE_OWNER' => (string) posix_getuid(),
+        'RATEGURU_FILEHOST_FILE_GROUP' => (string) posix_getgid(),
+        'RATEGURU_FILEHOST_ANSWER_WAIT' => '1',
     ]];
 }
 
 /** @return array{0: int, 1: string} the exit code and everything it printed */
-function runMediaHost(array $host, string $mode, string $target = 'staging-main'): array
+function runFileHost(array $host, string $mode, string $target = 'staging-main', string $which = 'media'): array
 {
-    $process = new Process([base_path('infrastructure/scripts/install-media-host'), "--{$mode}", '--target', $target], env: $host['env']);
+    $process = new Process([base_path('infrastructure/scripts/install-file-host'), "--{$mode}", '--host', $which, '--target', $target], env: $host['env']);
     $process->run();
 
     return [$process->getExitCode(), $process->getOutput().$process->getErrorOutput()];
 }
 
-function mediaHostLog(array $host): string
+function fileHostLog(array $host): string
 {
     return is_file($host['log'].'/commands.log') ? (string) file_get_contents($host['log'].'/commands.log') : '';
 }
 
 it('gets a certificate for the name, installs its site, and changes nothing the second time', function () {
-    $host = mediaHost();
+    $host = fileHost();
 
-    [$exit, $output] = runMediaHost($host, 'apply');
+    [$exit, $output] = runFileHost($host, 'apply');
 
     expect($exit)->toBe(0, $output)
-        ->and($output)->toContain('MEDIA-HOST enabled — https://'.MEDIA_HOST_NAME.', certificate until ')
-        ->and(mediaHostLog($host))->toContain('certbot certonly --non-interactive --webroot --webroot-path /var/www/html --cert-name '.MEDIA_HOST_NAME.' --domain '.MEDIA_HOST_NAME)
+        ->and($output)->toContain('FILE-HOST media enabled — https://'.MEDIA_HOST_NAME.', certificate until ')
+        ->and(fileHostLog($host))->toContain('certbot certonly --non-interactive --webroot --webroot-path /var/www/html --cert-name '.MEDIA_HOST_NAME.' --domain '.MEDIA_HOST_NAME)
         ->and(readlink($host['fs'].MEDIA_HOST_LINK))->toBe(MEDIA_HOST_SITE)
         ->and(substr(sprintf('%o', fileperms($host['fs'].MEDIA_HOST_SITE)), -3))->toBe('644')
         // The proof that the name leads here is taken away again.
         ->and(glob($host['fs'].'/var/www/html/.well-known/acme-challenge/*'))->toBe([]);
 
-    [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
-    expect($verifyExit)->toBe(0, $verifyOutput)->and($verifyOutput)->toContain('MEDIA-HOST enabled');
+    [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
+    expect($verifyExit)->toBe(0, $verifyOutput)->and($verifyOutput)->toContain('FILE-HOST media enabled');
 
     file_put_contents($host['log'].'/commands.log', '');
-    [$againExit, $againOutput] = runMediaHost($host, 'apply');
+    [$againExit, $againOutput] = runFileHost($host, 'apply');
     expect($againExit)->toBe(0, $againOutput)
-        ->and($againOutput)->toContain('MEDIA-HOST enabled')->not->toContain('[apply]')
-        ->and(mediaHostLog($host))->not->toContain('reload')->not->toContain('certbot');
+        ->and($againOutput)->toContain('FILE-HOST media enabled')->not->toContain('[apply]')
+        ->and(fileHostLog($host))->not->toContain('reload')->not->toContain('certbot');
 });
 
 it('serves the public media alone, open to every page and to no search engine on staging', function () {
-    $host = mediaHost();
-    runMediaHost($host, 'apply');
+    $host = fileHost();
+    runFileHost($host, 'apply');
     $site = (string) file_get_contents($host['fs'].MEDIA_HOST_SITE);
 
     expect($site)
@@ -189,14 +200,52 @@ it('serves the public media alone, open to every page and to no search engine on
         ->not->toContain('default_server');
 });
 
+it('serves the built scripts, styles and fonts alone, for good and to every page', function () {
+    $host = fileHost();
+    runFileHost($host, 'apply');
+
+    [$exit, $output] = runFileHost($host, 'apply', which: 'static');
+    $site = (string) file_get_contents($host['fs'].STATIC_HOST_SITE);
+
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toContain('FILE-HOST static enabled — https://'.STATIC_HOST_NAME.', certificate until ')
+        ->and($site)
+        ->toContain('server_name '.STATIC_HOST_NAME.';')
+        ->toContain('root /home/www/rateguru/staging/current/public;')
+        ->toContain("    location / {\n        return 404;\n    }")
+        ->toContain('location ^~ /build/assets/ {')
+        ->toContain('add_header Cache-Control "public, max-age=31536000, immutable";')
+        ->toContain('add_header Access-Control-Allow-Origin "*";')
+        ->toContain('add_header X-Robots-Tag "noindex";')
+        ->toContain('gzip_types text/css text/javascript application/javascript')
+        ->not->toContain('/media/')
+        ->not->toContain('auth_basic')
+        ->not->toContain('fastcgi')
+        ->not->toContain('default_server');
+
+    // Each of the two is converged, waits and comes out by itself.
+    unlink($host['fs'].'/etc/letsencrypt/live/'.STATIC_HOST_NAME.'/privkey.pem');
+    runFileHost($host, 'disable-unfit');
+    expect(file_exists($host['fs'].STATIC_HOST_SITE))->toBeTrue();
+    runFileHost($host, 'disable-unfit', which: 'static');
+    expect(file_exists($host['fs'].STATIC_HOST_SITE))->toBeFalse()
+        ->and(runFileHost($host, 'verify')[0])->toBe(0);
+
+    unlink($host['state'].'/leads-here');
+    [, $output] = runFileHost($host, 'apply', which: 'static');
+    expect($output)->toContain('FILE-HOST static waiting — '.STATIC_HOST_NAME.' does not lead to this host')
+        ->and(array_map(basename(...), glob($host['fs'].'/var/lib/*/*')))->toBe(['staging-main.waiting'])
+        ->and(is_dir($host['fs'].'/var/lib/rateguru-static-host'))->toBeTrue();
+});
+
 it('lets search engines list a production target’s pictures', function () {
     $registry = buildMutatedRegistry('.targets["tits-guru"].media_hostname = "media.tits.guru"');
-    $host = mediaHost(['registry' => $registry]);
+    $host = fileHost(['registry' => $registry]);
 
     try {
         // The stand-in for a reloaded Nginx answers for staging's site alone.
         @unlink($host['state'].'/nginx-active');
-        [$exit, $output] = runMediaHost($host, 'apply', 'tits-guru');
+        [$exit, $output] = runFileHost($host, 'apply', 'tits-guru');
 
         expect($exit)->toBe(0, $output)
             ->and((string) file_get_contents($host['fs'].'/etc/nginx/sites-available/rateguru-tits-guru-media'))
@@ -209,21 +258,21 @@ it('lets search engines list a production target’s pictures', function () {
 });
 
 it('waits, for the reason it names, and installs nothing until it can have a certificate', function (array $options, ?string $toggle, string $reason) {
-    $host = mediaHost($options);
+    $host = fileHost($options);
     if ($toggle !== null) {
         touch($host['state'].'/'.$toggle);
     }
 
-    [$exit, $output] = runMediaHost($host, 'apply');
-    [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
+    [$exit, $output] = runFileHost($host, 'apply');
+    [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
 
     expect($exit)->toBe(0, $output)
-        ->and($output)->toContain('MEDIA-HOST waiting — '.$reason)
+        ->and($output)->toContain('FILE-HOST media waiting — '.$reason)
         ->and($verifyExit)->toBe(0, $verifyOutput)
-        ->and($verifyOutput)->toContain('MEDIA-HOST waiting — '.$reason)->toContain('  WARN     certificate')
+        ->and($verifyOutput)->toContain('FILE-HOST media waiting — '.$reason)->toContain('  WARN     certificate')
         ->and(file_exists($host['fs'].MEDIA_HOST_SITE))->toBeFalse()
-        ->and(mediaHostLog($host))->not->toMatch('/^systemctl reload/m');
-    $toggle === null && expect(mediaHostLog($host))->not->toContain('certbot');
+        ->and(fileHostLog($host))->not->toMatch('/^systemctl reload/m');
+    $toggle === null && expect(fileHostLog($host))->not->toContain('certbot');
 })->with([
     'the name leads elsewhere' => [['dns' => false], null, MEDIA_HOST_NAME.' does not lead to this host over port 80'],
     'no account' => [['account' => false], null, 'Certbot has no account on this host'],
@@ -231,43 +280,43 @@ it('waits, for the reason it names, and installs nothing until it can have a cer
 ]);
 
 it('fails --verify once the name leads here and the last try is not a recent one, so that its callers run --apply', function () {
-    $host = mediaHost(['dns' => false]);
+    $host = fileHost(['dns' => false]);
 
     // Never tried, and nothing to try yet.
-    expect(runMediaHost($host, 'verify')[0])->toBe(0);
+    expect(runFileHost($host, 'verify')[0])->toBe(0);
 
-    runMediaHost($host, 'apply');
+    runFileHost($host, 'apply');
     touch($host['state'].'/leads-here');
-    expect(runMediaHost($host, 'verify')[0])->toBe(0);
+    expect(runFileHost($host, 'verify')[0])->toBe(0);
 
     touch($host['fs'].'/var/lib/rateguru-media-host/staging-main.waiting', time() - 16 * 60);
-    [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
+    [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
     expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain('the name leads to this host: --apply asks for one');
 
-    [$exit, $output] = runMediaHost($host, 'apply');
+    [$exit, $output] = runFileHost($host, 'apply');
     expect($exit)->toBe(0, $output)
-        ->and($output)->toContain('MEDIA-HOST enabled')
+        ->and($output)->toContain('FILE-HOST media enabled')
         ->and(glob($host['fs'].'/var/lib/rateguru-media-host/*'))->toBe([]);
 });
 
 it('takes out a site whose certificate is gone before anyone tests the sites, and touches no other', function () {
-    $host = mediaHost();
-    runMediaHost($host, 'apply');
+    $host = fileHost();
+    runFileHost($host, 'apply');
     file_put_contents($host['log'].'/commands.log', '');
 
-    [$exit, $output] = runMediaHost($host, 'disable-unfit');
+    [$exit, $output] = runFileHost($host, 'disable-unfit');
     expect($exit)->toBe(0, $output)
         ->and($output)->toBe('')
-        ->and(mediaHostLog($host))->toBe('')
+        ->and(fileHostLog($host))->toBe('')
         ->and(is_link($host['fs'].MEDIA_HOST_LINK))->toBeTrue();
 
     unlink($host['fs'].'/etc/letsencrypt/live/'.MEDIA_HOST_NAME.'/privkey.pem');
-    [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
+    [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
     expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain('Nginx refuses its next reload');
 
     // Another site is broken too: its owner repairs it next, and could not with this one in the way.
     touch($host['state'].'/nginx-refuses');
-    [$exit, $output] = runMediaHost($host, 'disable-unfit');
+    [$exit, $output] = runFileHost($host, 'disable-unfit');
     expect($exit)->toBe(0, $output)
         ->and($output)->toContain('privkey.pem is gone')
         ->and(file_exists($host['fs'].MEDIA_HOST_SITE))->toBeFalse()
@@ -275,26 +324,26 @@ it('takes out a site whose certificate is gone before anyone tests the sites, an
 });
 
 it('reloads Nginx when it does not serve the site as it is installed', function () {
-    $host = mediaHost();
-    runMediaHost($host, 'apply');
-    unlink($host['state'].'/serving');
+    $host = fileHost();
+    runFileHost($host, 'apply');
+    unlink($host['state'].'/serving-media');
 
-    [$exit, $output] = runMediaHost($host, 'apply');
+    [$exit, $output] = runFileHost($host, 'apply');
     expect($exit)->toBe(0, $output)
-        ->and($output)->toContain('reloading Nginx')->toContain('MEDIA-HOST enabled')
-        ->and(runMediaHost($host, 'verify')[0])->toBe(0);
+        ->and($output)->toContain('reloading Nginx')->toContain('FILE-HOST media enabled')
+        ->and(runFileHost($host, 'verify')[0])->toBe(0);
 
-    unlink($host['state'].'/serving');
+    unlink($host['state'].'/serving-media');
     touch($host['state'].'/never-answers');
-    [$exit, $output] = runMediaHost($host, 'apply');
+    [$exit, $output] = runFileHost($host, 'apply');
     expect($exit)->toBe(1)->and($output)->toContain('does not answer from this host, with its site installed');
 });
 
 it('leaves a file it could not put back where it is', function (string $path, string $refusal) {
-    $host = mediaHost();
+    $host = fileHost();
     str_contains($path, 'available') ? symlink('/etc/hosts', $host['fs'].$path) : file_put_contents($host['fs'].$path, 'somebody’s');
 
-    [$exit, $output] = runMediaHost($host, 'apply');
+    [$exit, $output] = runFileHost($host, 'apply');
     expect($exit)->toBe(1)
         ->and($output)->toContain($refusal)
         ->and(str_contains($path, 'available') ? readlink($host['fs'].$path) : file_get_contents($host['fs'].$path))
@@ -305,10 +354,10 @@ it('leaves a file it could not put back where it is', function (string $path, st
 ]);
 
 it('puts back what was there when Nginx refuses the site, cannot be reloaded, or does not answer the name', function (string $toggle, string $refusal) {
-    $host = mediaHost();
+    $host = fileHost();
     touch($host['state'].'/'.$toggle);
 
-    [$exit, $output] = runMediaHost($host, 'apply');
+    [$exit, $output] = runFileHost($host, 'apply');
     expect($exit)->toBe(1)
         ->and($output)->toContain($refusal)
         ->and(file_exists($host['fs'].MEDIA_HOST_SITE))->toBeFalse()
@@ -316,12 +365,12 @@ it('puts back what was there when Nginx refuses the site, cannot be reloaded, or
 
     // And an installed site that is to be replaced comes back as it was.
     unlink($host['state'].'/'.$toggle);
-    runMediaHost($host, 'apply');
+    runFileHost($host, 'apply');
     file_put_contents($host['fs'].MEDIA_HOST_SITE, str_replace('604800', '60', (string) file_get_contents($host['fs'].MEDIA_HOST_SITE)));
     $edited = file_get_contents($host['fs'].MEDIA_HOST_SITE);
     touch($host['state'].'/'.$toggle);
 
-    [$exit] = runMediaHost($host, 'apply');
+    [$exit] = runFileHost($host, 'apply');
     expect($exit)->toBe(1)
         ->and(file_get_contents($host['fs'].MEDIA_HOST_SITE))->toBe($edited)
         ->and(readlink($host['fs'].MEDIA_HOST_LINK))->toBe(MEDIA_HOST_SITE)
@@ -333,37 +382,37 @@ it('puts back what was there when Nginx refuses the site, cannot be reloaded, or
 ]);
 
 it('writes an edited site again, and says so before', function () {
-    $host = mediaHost();
-    runMediaHost($host, 'apply');
+    $host = fileHost();
+    runFileHost($host, 'apply');
     file_put_contents($host['fs'].MEDIA_HOST_SITE, "\n# edited on the host\n", FILE_APPEND);
 
-    [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
-    [$checkExit, $checkOutput] = runMediaHost($host, 'check');
-    expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain('MEDIA-HOST not as --apply leaves it')
+    [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
+    [$checkExit, $checkOutput] = runFileHost($host, 'check');
+    expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain('FILE-HOST media not as --apply leaves it')
         ->and($checkExit)->toBe(0, $checkOutput)->and($checkOutput)->toContain('is different — --apply installs it');
 
-    [$exit, $output] = runMediaHost($host, 'apply');
+    [$exit, $output] = runFileHost($host, 'apply');
     expect($exit)->toBe(0, $output)
         ->and((string) file_get_contents($host['fs'].MEDIA_HOST_SITE))->not->toContain('edited on the host');
 });
 
 it('renews a certificate that has expired or names another host, and takes the site out when it cannot', function (string $name, string $days, string $problem) {
-    $host = mediaHost();
-    runMediaHost($host, 'apply');
+    $host = fileHost();
+    runFileHost($host, 'apply');
     (new Process([$host['state'].'/make-certificate', $name, $days, MEDIA_HOST_NAME], env: $host['env']))->mustRun();
 
-    [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
+    [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
     expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain($problem);
 
-    [$exit, $output] = runMediaHost($host, 'apply');
-    expect($exit)->toBe(0, $output)->and($output)->toContain('MEDIA-HOST enabled');
+    [$exit, $output] = runFileHost($host, 'apply');
+    expect($exit)->toBe(0, $output)->and($output)->toContain('FILE-HOST media enabled');
 
     (new Process([$host['state'].'/make-certificate', $name, $days, MEDIA_HOST_NAME], env: $host['env']))->mustRun();
     unlink($host['state'].'/leads-here');
 
-    [$exit, $output] = runMediaHost($host, 'apply');
+    [$exit, $output] = runFileHost($host, 'apply');
     expect($exit)->toBe(0, $output)
-        ->and($output)->toContain('MEDIA-HOST waiting')
+        ->and($output)->toContain('FILE-HOST media waiting')
         ->and(is_link($host['fs'].MEDIA_HOST_LINK))->toBeFalse();
 })->with([
     'another host’s' => ['media.example.test', '90', 'does not name '.MEDIA_HOST_NAME],
@@ -372,35 +421,38 @@ it('renews a certificate that has expired or names another host, and takes the s
 
 it('has nothing to do for a target without the name, and takes out the site of one that gave it up', function () {
     $registry = buildMutatedRegistry('del(.targets["staging-main"].media_hostname)');
-    $host = mediaHost();
-    runMediaHost($host, 'apply');
-    $host['env']['RATEGURU_MEDIAHOST_SOURCE_REGISTRY'] = $registry;
+    $host = fileHost();
+    runFileHost($host, 'apply');
+    $host['env']['RATEGURU_FILEHOST_SOURCE_REGISTRY'] = $registry;
 
     try {
-        [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
+        [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
         expect($verifyExit)->toBe(1)->and($verifyOutput)->toContain('--apply removes it');
 
-        [$exit, $output] = runMediaHost($host, 'apply');
+        [$exit, $output] = runFileHost($host, 'apply');
         expect($exit)->toBe(0, $output)
-            ->and($output)->toContain('MEDIA-HOST off — staging-main has no media_hostname')
+            ->and($output)->toContain('FILE-HOST media off — staging-main has no media_hostname')
             ->and(file_exists($host['fs'].MEDIA_HOST_SITE))->toBeFalse();
 
-        [$verifyExit, $verifyOutput] = runMediaHost($host, 'verify');
-        expect($verifyExit)->toBe(0, $verifyOutput)->and($verifyOutput)->toContain('MEDIA-HOST off');
+        [$verifyExit, $verifyOutput] = runFileHost($host, 'verify');
+        expect($verifyExit)->toBe(0, $verifyOutput)->and($verifyOutput)->toContain('FILE-HOST media off');
     } finally {
         @unlink($registry);
     }
 });
 
 it('refuses a run that is not root’s, an unknown target and a missing argument', function () {
-    $host = mediaHost();
-    $script = base_path('infrastructure/scripts/install-media-host');
+    $host = fileHost();
+    $script = base_path('infrastructure/scripts/install-file-host');
 
-    expect(runMediaHost($host, 'apply', 'nobody')[0])->toBe(1)
-        ->and(Process::fromShellCommandline($script.' --apply', env: $host['env'])->run())->toBe(1)
-        ->and(Process::fromShellCommandline($script.' --target staging-main', env: $host['env'])->run())->toBe(1);
+    expect(runFileHost($host, 'apply', 'nobody')[0])->toBe(1)
+        ->and(runFileHost($host, 'apply', which: 'pictures')[0])->toBe(1);
 
-    $host['env']['RATEGURU_MEDIAHOST_EUID'] = '1000';
-    [$exit, $output] = runMediaHost($host, 'verify');
+    foreach (['--apply --host media', '--host media --target staging-main', '--apply --target staging-main'] as $arguments) {
+        expect(Process::fromShellCommandline("{$script} {$arguments}", env: $host['env'])->run())->toBe(1, $arguments);
+    }
+
+    $host['env']['RATEGURU_FILEHOST_EUID'] = '1000';
+    [$exit, $output] = runFileHost($host, 'verify');
     expect($exit)->toBe(1)->and($output)->toContain('must run as root');
 });

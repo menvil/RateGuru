@@ -38,6 +38,7 @@ class ProjectSettings extends Model
         'content_studio_profile',
         'media_url',
         'media_store',
+        'static_url',
     ];
 
     protected $casts = [
