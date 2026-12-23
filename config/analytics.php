@@ -61,6 +61,7 @@ return [
     // recheck_days: how many days back from today the nightly run reads again.
     // period_hours: whether a traffic period's funnel takes the hours of assignments counted from their sums (analytics_period_hours); false reads every assignment.
     // game_cells: whether a game's visitors and the people behind its attempts are taken from the people of its days (analytics_game_cells) where the cells are read; false reads the events and attempts.
+    // funnel_cells: whether the registration funnel takes its people and their steps from the cells (analytics_cells, analytics_funnel_cells, analytics_landing_post_cells) where the cells are read; false reads the rows.
     'rollup' => [
         'read' => true,
         'cells' => true,
@@ -69,6 +70,7 @@ return [
         'recheck_days' => 60,
         'period_hours' => true,
         'game_cells' => true,
+        'funnel_cells' => true,
     ],
 
 ];

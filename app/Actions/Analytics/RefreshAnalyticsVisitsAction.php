@@ -30,7 +30,14 @@ use Carbon\CarbonImmutable;
  *     every day has them, the days without, the earliest first, from the
  *     first visit's to the last day of 1 — then the cells count as filled,
  *     and Analytics reads them; each day's cells are written again with its
- *     rows from then on (RefreshAnalyticsDayAction);
+ *     rows from then on (RefreshAnalyticsDayAction). Each day written carries
+ *     the registration steps a funnel reads (analytics_funnel_cells); once
+ *     the cells are filled, until every day has the steps — the days written
+ *     before them have none — every day's cells are written again, the
+ *     earliest first, and then the registration funnel reads them; and so
+ *     again from the first day whenever a run of a release that writes no
+ *     steps (a code-only rollback) brought the rows up to date since the
+ *     last run here;
  *  5. likewise the sums of each day's games' visits (analytics_game_days),
  *     on every engine, until every day has them — then they count as filled,
  *     and a game's figures read them;
@@ -72,7 +79,16 @@ final class RefreshAnalyticsVisitsAction
         }
 
         $state = AnalyticsRollupState::current();
-        $state->forceFill(['refreshed_at' => $now])->save();
+        // A run of a release that writes no registration steps — a code-only rollback — brought the rows up to date
+        // after the last run that does, and may have written days' cells without them: every day is written again
+        // before the funnel reads them. Each run here stamps both moments as one, so the next run finds them equal.
+        $stepsLeftBehind = $state->funnel_refreshed_at === null
+            || ($state->refreshed_at !== null && $state->funnel_refreshed_at->lessThan($state->refreshed_at));
+        $state->forceFill([
+            'refreshed_at' => $now,
+            'funnel_refreshed_at' => $now,
+            ...($stepsLeftBehind ? ['funnel_cells_through' => null, 'funnel_cells_filled_at' => null] : []),
+        ])->save();
 
         foreach ($this->rollup->dirtyDays(self::DIRTY_DAYS) as $day => $token) {
             if (microtime(true) >= $deadline) {
@@ -129,6 +145,8 @@ final class RefreshAnalyticsVisitsAction
         if ($state->filled_at !== null && $state->cells_filled_at === null && $this->gate->cellsKept()) {
             $last = $window[count($window) - 1];
             $day = $state->cells_through === null ? $this->visits->firstDay() : CarbonImmutable::parse($state->cells_through, 'UTC')->addDay()->toDateString();
+            // Every day this fill writes carries the registration steps: while they are as far as the cells, they go on with them.
+            $withSteps = $state->funnel_cells_filled_at === null && $state->funnel_cells_through === $state->cells_through;
 
             for (; $day !== null && $day <= $last; $day = CarbonImmutable::parse($day, 'UTC')->addDay()->toDateString()) {
                 if (microtime(true) >= $deadline) {
@@ -136,11 +154,29 @@ final class RefreshAnalyticsVisitsAction
                 }
 
                 $this->cells->handle($day);
-                $state->forceFill(['cells_through' => $day])->save();
+                $state->forceFill(['cells_through' => $day, ...($withSteps ? ['funnel_cells_through' => $day] : [])])->save();
             }
 
             if ($day === null || $day > $last) {
-                $state->forceFill(['cells_filled_at' => $now])->save();
+                $state->forceFill(['cells_filled_at' => $now, ...($withSteps ? ['funnel_cells_filled_at' => $now] : [])])->save();
+            }
+        }
+
+        if ($state->cells_filled_at !== null && $state->funnel_cells_filled_at === null && $this->gate->cellsKept()) {
+            $last = $window[count($window) - 1];
+            $day = $state->funnel_cells_through === null ? $this->visits->firstDay() : CarbonImmutable::parse($state->funnel_cells_through, 'UTC')->addDay()->toDateString();
+
+            for (; $day !== null && $day <= $last; $day = CarbonImmutable::parse($day, 'UTC')->addDay()->toDateString()) {
+                if (microtime(true) >= $deadline) {
+                    break;
+                }
+
+                $this->cells->handle($day);
+                $state->forceFill(['funnel_cells_through' => $day])->save();
+            }
+
+            if ($day === null || $day > $last) {
+                $state->forceFill(['funnel_cells_filled_at' => $now])->save();
             }
         }
 

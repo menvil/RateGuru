@@ -116,9 +116,10 @@ steps") are kept on its row from the deploy that added them on: a flag each —
 `auth_opened`, `register_form`, `social_started`, `signup_submitted`,
 `signup_refused` — what opened the dialog (`auth_trigger`), every reason a
 sign-up was refused (`signup_refusals`, a `SignupRefusal` bit each) and the
-post the session landed on (`landing_post_id`). They are on the rows only,
-read by the registration funnel; no cell counts them, and the figures every
-tab shares (`VisitorFigures`) leave them out.
+post the session landed on (`landing_post_id`). Only the registration funnel
+reads them — from the rows, or where the cells are kept from sets of its own
+beside them ("The cells of each day's people") — and the figures every tab
+shares (`VisitorFigures`) leave them out.
 
 ### Activity, activation and retention
 
@@ -390,6 +391,59 @@ credited visits (`RecordVisitPostAction`), and so does the purge of posts after
 read: the Overview of 30 days 5–6 seconds to about half a second, of 90 days 3
 to under 1, Site engagement of 30 days 3.5–7 to about a third of a second.
 
+The registration funnel (`RegistrationFunnelQuery`) reads the cells too, while
+`AnalyticsRollupGate::readsFunnelCells()` allows it
+(`analytics.rollup.funnel_cells`). Each cell keeps the people the funnel counts
+— its new visitors whose page ran, no crawler's (`landed`). What they did
+counts on every visit of the period, whatever the visit — another day's, a
+known one, one whose page never ran, one the filter leaves out, never a
+crawler's — so each day also keeps, apart from any level, the people of its
+visits no crawler made who took each step (`analytics_funnel_cells`: a set each
+of `auth_opened`, `register_form`, `signup_submitted`, `social_started`,
+`signed_up`, `account`, `activated`, `post_viewed`, `voted` and
+`signup_refused`) for the day whole; by what opened the dialog
+(`auth_trigger`) it keeps only who opened it, and by the mask of the reasons a
+sign-up was refused (`signup_refusals`) only who was refused — all the funnel
+reads there; and the people the funnel counts who landed on a post's
+own page, by device, landing and post (`analytics_landing_post_cells`), what
+no level is split by. A browser is given its number on the day a visit of it
+took such a step, its page run or not, so a sign-up sent the day before the
+landing is in that day's set. A period's people who landed are the union of
+its days' sets in the cells of the coarsest level holding every column the
+filter and the landing name — for one post, those of the post's own cells, the
+filter naming no more than the device and the landing — and a step's people
+the intersection of theirs with the union of the period's sets of each thing
+it asks for: started signing up is the dialog opened and, of the registration
+form's email sent and a provider gone on to, either (`rb_and`, `rb_or`). An
+opener's people are counted the same way; a reason's from the union of every
+mask holding its bit; the posts landed on most from the union of each post's
+cells. A filter or a landing neither holds — a source or a campaign with a
+landing, a country with a post — a period cut short, and the posts landed on
+from a source read the rows. The days written before the steps were kept have
+none of them:
+once the cells are filled the refresh writes every day's cells again, the
+earliest first, until each has them (`funnel_cells_through`,
+`funnel_cells_filled_at`), the funnel reading the rows meanwhile; while the
+cells are filled for the first time the steps go with them. A code-only
+rollback is survived the same way: every run here stamps the moment it
+brought the rows up to date twice, as `refreshed_at`, which every release's
+refresh stamps, and as `funnel_refreshed_at`. The release before stamps only
+the first, so from its first run the funnel reads the rows, and the next run
+here, finding the two apart, writes every day's cells again — the people who
+landed, which the release before left out, and the steps and the posts landed
+on, which it left stale or past their 90 days — before the funnel reads them.
+Measured on
+450,000 visits over 45 days (10,000 a day, 306,000 in the last 30), nothing
+kept from an earlier read: the funnel of 30 days 0.8 seconds to 8
+milliseconds, of all 45 days 1.1 seconds to 10, landed on a post or the feed
+0.4–0.5 seconds to 6–9 milliseconds, from one source 0.3 seconds to 14
+milliseconds, the posts landed on most 80 milliseconds to 4; a source with a
+post still reads the rows, 0.2–0.4 seconds. The sets take about 0.2 MB a day
+(for 46 days, 5.8 MB of people who landed in the cells, 0.7 MB of steps and
+2 MB of posts landed on); writing a day's cells again takes about a fifth of a
+second, a sixth of it the funnel's, and every day's cells were written again
+with the steps in one run of the refresh.
+
 #### The sums of a game's days
 
 A game's figures — its traffic by type, source, version and device, its
@@ -651,8 +705,14 @@ docs/architecture/http-and-database-boundaries.md and a behaviour test:
   from Analytics' own rows of the visits or from the visits themselves, and
   where they fit from the cells of each day's people (`rb_or_agg`);
 - `AnalyticsCellsQuery` — a day's cells, every level in one `GROUPING SETS`
-  pass, each step's people `rb_build_agg` of the browsers' numbers, for
-  `RefreshAnalyticsCellsAction` to insert;
+  pass, each step's people `rb_build_agg` of the browsers' numbers, and the
+  day's registration steps in another — the day whole, by opener and by the
+  reasons refused — for `RefreshAnalyticsCellsAction` to insert;
+- `RegistrationFunnelQuery` — the registration funnel: each person's steps
+  summed up first, then the people of each step (`SUM(CASE WHEN …)`), of each
+  opener and of each reason, from the rows; or, where the cells fit, the size
+  of the intersections and unions of the period's sets (`rb_and`, `rb_or`,
+  `rb_or_agg`, `rb_and_cardinality`);
 - `AnalyticsContentQuery` — the posts the period's visits opened, and the
   accounts whose session opened each first;
 - `TrafficSegmentsQuery` — a paid source's segments, each click's segment
@@ -878,6 +938,8 @@ action. A moderator sees neither.
 | A tab's figures and the filter options, for everyone who may open the page (cache) | 10 minutes (`analytics.read_cache_minutes`), or until Refresh, a segment saved, deleted or restored, or a tracking link saved |
 | The view each administrator last opened or chose — the period and the site's address (cache) | 24 hours from their latest (`analytics.read_ahead.idle_hours`) |
 | The accounts of each day by the post their session opened first (`analytics_first_post_cells`) | as the cells |
+| The people of each day's registration steps (`analytics_funnel_cells`) | as the cells; who viewed a post as long as the posts each visit opened, 90 days (`traffic.retention_days.visit_details`), the day then written again without them |
+| The people who landed on each post (`analytics_landing_post_cells`) | as the cells, but a post only while the visits keep the post their session landed on, 90 days (`traffic.retention_days.visit_details`): `traffic:purge-expired` then lets it go and marks the day, written again without it |
 | The hours of each period's assignments and their accounts (`analytics_period_hours`, `analytics_period_hour_accounts`) | as their assignments, kept for ever; an hour something of which is purged or removed is counted again |
 | The people of each game's days and the accounts their attempts signed in (`analytics_game_cells`) | as what they count: a day's visitors until its views go (`games:purge-expired`, 400 days), the day counted again without them; its attempts' people as long as the attempts; a count of an open day up to a moment until it is ten minutes older than the newest and not the one just before it |
 | A guest's number in a game's people (`analytics_game_pids`) | until no cell holds it, but the highest, which the next number counts on from (`games:purge-expired`) |

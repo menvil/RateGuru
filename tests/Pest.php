@@ -17638,9 +17638,10 @@ function fillAnalyticsRollup(): void
     }
 
     // The cells of each day's people were written with each day's rows
-    // where they are kept (PostgreSQL with the roaringbitmap extension):
-    // there they count as filled too, and a read that fits them takes them.
-    // So were the sums of each day's games' visits, on every engine.
+    // where they are kept (PostgreSQL with the roaringbitmap extension),
+    // the registration steps with them: there they count as filled too, and
+    // a read that fits them takes them. So were the sums of each day's
+    // games' visits, on every engine.
     $cells = app(AnalyticsRollupGate::class)->cellsKept();
 
     AnalyticsRollupState::query()->upsert([[
@@ -17650,9 +17651,12 @@ function fillAnalyticsRollup(): void
         'refreshed_at' => now(),
         'cells_through' => $cells && $days !== [] ? end($days) : null,
         'cells_filled_at' => $cells ? now() : null,
+        'funnel_cells_through' => $cells && $days !== [] ? end($days) : null,
+        'funnel_cells_filled_at' => $cells ? now() : null,
+        'funnel_refreshed_at' => now(),
         'game_days_through' => $days === [] ? null : end($days),
         'game_days_filled_at' => now(),
-    ]], ['id'], ['filled_through', 'filled_at', 'refreshed_at', 'cells_through', 'cells_filled_at', 'game_days_through', 'game_days_filled_at']);
+    ]], ['id'], ['filled_through', 'filled_at', 'refreshed_at', 'cells_through', 'cells_filled_at', 'funnel_cells_through', 'funnel_cells_filled_at', 'funnel_refreshed_at', 'game_days_through', 'game_days_filled_at']);
     fillGameCells();
     app()->forgetScopedInstances();
 }
@@ -17721,6 +17725,86 @@ function readBothWays(string $query): object
             return $fromVisits;
         }
     };
+}
+
+/**
+ * A query that reads nothing until Analytics' own rows of the visits are
+ * ready — the registration funnel — read from those rows filled just then
+ * (fillAnalyticsRollup()), and again, where the cells of each day's people
+ * are kept, with the funnel allowed to read them: that second read must take
+ * the path said — the cells and no row of the visits, or the rows and no cell
+ * — and return the same, in the same order, as the first, which is what the
+ * call returns. Where no cell is kept (SQLite, MariaDB) the rows alone are
+ * read. What the visits make of it is what each test expects.
+ *
+ * @template TQuery of object
+ *
+ * @param  class-string<TQuery>  $query
+ * @param  bool  $fromCells  whether the read fits the cells, or falls back to the rows
+ * @return TQuery
+ */
+function readRowsAndCells(string $query, bool $fromCells = true): object
+{
+    return new class($query, $fromCells)
+    {
+        /** @param  class-string  $query */
+        public function __construct(private readonly string $query, private readonly bool $fromCells) {}
+
+        /** @param  array<int, mixed>  $arguments */
+        public function __call(string $method, array $arguments): mixed
+        {
+            config(['analytics.rollup.read' => true, 'analytics.rollup.funnel_cells' => false]);
+            fillAnalyticsRollup();
+            $fromRows = app($this->query)->{$method}(...$arguments);
+
+            config(['analytics.rollup.funnel_cells' => true]);
+            app()->forgetScopedInstances();
+            $read = class_basename($this->query)."::{$method}()";
+
+            if (! app(AnalyticsRollupGate::class)->cellsKept()) {
+                return $fromRows;
+            }
+
+            expect(app(AnalyticsRollupGate::class)->readsFunnelCells())->toBeTrue("{$read}: the funnel may read the cells once they are filled");
+
+            $fromCells = null;
+            $tables = analyticsTablesRead(function () use ($method, $arguments, &$fromCells): void {
+                $fromCells = app($this->query)->{$method}(...$arguments);
+            });
+            $cells = array_values(array_intersect($tables, ['analytics_cells', 'analytics_funnel_cells', 'analytics_landing_post_cells']));
+            $rows = in_array('analytics_visits', $tables, true);
+
+            expect($this->fromCells ? ! $rows && $cells !== [] : $rows && $cells === [])->toBeTrue("{$read} reads ".($this->fromCells ? 'the cells and no row' : 'the rows and no cell').', not ['.implode(', ', $tables).']')
+                ->and(serialize($fromCells))->toBe(serialize($fromRows), "{$read} reads the cells of each day's people differently from Analytics' own rows");
+
+            return $fromRows;
+        }
+    };
+}
+
+/**
+ * Every table of Analytics' own (analytics_…) a call read, each once, in the
+ * order first read — what tells the cells of each day's people from the rows
+ * of the visits a read took. The gate decides afresh for the call.
+ *
+ * @return list<string>
+ */
+function analyticsTablesRead(Closure $call): array
+{
+    app()->forgetScopedInstances();
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+
+    try {
+        $call();
+    } finally {
+        $sql = collect(DB::getQueryLog())->pluck('query')->implode(' ');
+        DB::disableQueryLog();
+    }
+
+    preg_match_all('/"(analytics_[a-z_]+)"/', $sql, $tables);
+
+    return array_values(array_unique($tables[1]));
 }
 
 /** The visits given as one session: each sharing the first's entry, as a later visit of the session goes on from it. */
