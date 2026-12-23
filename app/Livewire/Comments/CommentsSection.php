@@ -39,7 +39,10 @@ final class CommentsSection extends Component
 
     public bool $showHeader = true;
 
-    /** Moves only by loadMore() and a new sort, never as the client sets it. */
+    /**
+     * Moves only by loadMore(), a new sort and a link to a thread further down (revealComment()), never as the
+     * client sets it.
+     */
     #[Locked]
     public int $visibleCount = 5;
 
@@ -77,6 +80,12 @@ final class CommentsSection extends Component
      * the one kept longest ago goes back behind its thread's button.
      */
     public const MOST_KEPT_REPLIES = 50;
+
+    /**
+     * The one thread showAllReplies() draws alone, for this request only: the viewer's votes are read for its
+     * replies, not for every comment on the page. Not part of the section's state.
+     */
+    private ?Comment $threadDrawnAlone = null;
 
     public ?int $replyingTo = null;
 
@@ -139,8 +148,8 @@ final class CommentsSection extends Component
     /**
      * The viewer's vote on every comment the thread shows, the replies it has
      * loaded included, read once for all of them. A reply a thread has not
-     * shown yet has its vote read with the rest once "Show more replies"
-     * loads it.
+     * shown yet has its vote read once "Show more replies" loads it, with
+     * that thread's alone.
      *
      * @return array<int, string>
      */
@@ -153,7 +162,8 @@ final class CommentsSection extends Component
             return [];
         }
 
-        $ids = $this->comments->flatMap(fn (Comment $comment): array => [$comment->id, ...$comment->replies->modelKeys()])->all();
+        $threads = $this->threadDrawnAlone !== null ? new Collection([$this->threadDrawnAlone]) : $this->comments;
+        $ids = $threads->flatMap(fn (Comment $comment): array => [$comment->id, ...$comment->replies->modelKeys()])->all();
 
         return CommentVote::query()
             ->where('user_id', $user->id)
@@ -209,14 +219,23 @@ final class CommentsSection extends Component
      * script to put into the thread's list (resources/js/comment-threads.js).
      * The section is not drawn again, so the answer carries one thread, not
      * every one on the page; the thread stays whole (`wholeThreads`) when the
-     * section is drawn again later. Empty for a thread the page does not list.
+     * section is drawn again later. Empty for a thread the list cannot show.
+     *
+     * Read on its own, not with the page: comments posted or voted on since the
+     * page was drawn move its threads, and the one whose button was pressed may
+     * no longer be among the first the page lists — its button still answers.
      */
     #[Renderless]
     public function showAllReplies(int $commentId): string
     {
-        // Only a thread the page lists: the list grows by what the page
-        // offers, not by any number a client sends.
-        $thread = $this->comments->find($commentId);
+        $query = app(CommentListQuery::class);
+
+        // Only a thread the list can show, no further down than the most it
+        // lists: the list grows by what the page offers, not by any number a
+        // client sends.
+        $thread = $query->placeOf($this->postId, $commentId, $this->commentSort, ...$this->languageFirst()) !== null
+            ? $query->wholeThread($this->postId, $commentId)
+            : null;
 
         if ($thread === null) {
             return '';
@@ -226,9 +245,7 @@ final class CommentsSection extends Component
             $this->wholeThreads = self::latest([...$this->wholeThreads, $commentId], self::MOST_WHOLE_THREADS);
         }
 
-        // In place of the few replies it came with, so the viewer's votes
-        // are read for every one of them.
-        app(CommentListQuery::class)->loadWholeThread($thread);
+        $this->threadDrawnAlone = $thread;
         unset($this->viewerVotes);
 
         return $this->drawnAsTheSection(view('livewire.comments.partials.replies', ['thread' => $thread, 'section' => $this]));
@@ -283,14 +300,14 @@ final class CommentsSection extends Component
 
         $rootId = $isReply ? (int) $linked->parent_id : $linked->id;
 
-        if (! in_array($rootId, $this->comments->modelKeys(), true)) {
-            $place = app(CommentListQuery::class)->placeOf($this->postId, $rootId, $this->commentSort, ...$this->languageFirst());
+        $place = app(CommentListQuery::class)->placeOf($this->postId, $rootId, $this->commentSort, ...$this->languageFirst());
 
-            if ($place === null) {
-                return;
-            }
+        if ($place === null) {
+            return;
+        }
 
-            $this->visibleCount = max($this->visibleCount, $place);
+        if ($place > $this->visibleCount) {
+            $this->visibleCount = $place;
 
             unset($this->comments);
         }

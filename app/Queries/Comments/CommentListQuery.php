@@ -6,6 +6,7 @@ use App\Contracts\Persistence\RawSqlPersistenceBoundary;
 use App\Enums\CommentStatus;
 use App\Models\Comment;
 use App\Models\Post;
+use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
@@ -47,13 +48,7 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
     ): Collection {
         $roots = $this->inOrder($this->renderableTopLevelForPost($postId), $sort, $viewerLanguage, $viewerId)
             ->with('user.avatarAsset.variants')
-            // The replies relation carries Comment's own SoftDeletes scope,
-            // so author-deleted replies are not counted; the status filter
-            // drops moderator-hidden ones — the same replies loadReplies()
-            // reads, so the count and the list never disagree.
-            ->withCount(['replies as visible_replies_count' => static function (Builder $reply): void {
-                $reply->where('status', CommentStatus::Visible);
-            }])
+            ->withCount(self::visibleRepliesCount())
             ->withAuthorLevels()
             // However many a caller asks for, a page of a thread is bounded,
             // and so are the replies each root brings with it.
@@ -84,12 +79,37 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
     }
 
     /**
-     * Every reply of one thread get() listed, in place of the few it came with: what its "Show more replies" brings,
-     * read as get() reads replies, so each carries its `reply_position` as it would there.
+     * One thread whole, alone: a renderable top-level comment of the post, its replies counted as get() counts them,
+     * with every reply, read as get() reads them, so each carries its `reply_position` as it would there. What its
+     * "Show more replies" brings, without the rest of the page. Null for one that is not a renderable top-level
+     * comment of the post.
      */
-    public function loadWholeThread(Comment $root): void
+    public function wholeThread(int $postId, int $rootId): ?Comment
     {
-        $this->loadReplies(new Collection([$root]), [$root->id], []);
+        $root = $this->renderableTopLevelForPost($postId)
+            ->whereKey($rootId)
+            ->withCount(self::visibleRepliesCount())
+            ->first();
+
+        if ($root !== null) {
+            $this->loadReplies(new Collection([$root]), [$root->id], []);
+        }
+
+        return $root;
+    }
+
+    /**
+     * A root's replies as it counts them (`visible_replies_count`). The replies relation carries Comment's own
+     * SoftDeletes scope, so author-deleted replies are not counted; the status filter drops moderator-hidden ones —
+     * the same replies loadReplies() reads, so the count and the list never disagree.
+     *
+     * @return array<string, Closure(Builder<Comment>): void>
+     */
+    private static function visibleRepliesCount(): array
+    {
+        return ['replies as visible_replies_count' => static function (Builder $reply): void {
+            $reply->where('status', CommentStatus::Visible);
+        }];
     }
 
     /**

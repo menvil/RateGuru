@@ -336,10 +336,17 @@ moment it was opened.
   so the list is what the section would have drawn. Every other thread, an
   open menu and a reply being written are not touched, and drawing the section
   again later (a new order, "View more", a reply posted) finds the thread
-  whole and every element where it would draw it. The viewer's votes are read
-  for the whole thread with it. The button leaves the page with its thread
-  whole, so the focus goes to the first reply it brought (each comment's
-  `article` takes the focus from script, `tabindex="-1"`).
+  whole and every element where it would draw it. The thread is read on its
+  own (`CommentListQuery::wholeThread()`), not with the page, and the viewer's
+  votes for its comments alone: the answer costs the same however many
+  threads the page lists. Any thread the section can list answers
+  (`placeOf()`), not only those among the first it lists now, as comments
+  posted or voted on since the page was drawn move threads down, and the
+  button the viewer sees must still answer. The button leaves the page with
+  its thread whole, so the focus goes to the first reply it brought (each
+  comment's `article` takes the focus from script, `tabindex="-1"`), unless
+  the viewer moved it elsewhere while the answer was on its way. A thread
+  whose every reply went meanwhile loses its list, as the section draws it.
 
   Of the other ways to draw one thread alone: a component per thread would
   not be drawn again with the section (Livewire keeps a child as it is), so a
@@ -362,7 +369,7 @@ moment it was opened.
   is its reply shown: the link shows nothing and scrolls nowhere.
 - **Both lists are bounded**, as every id in them is bound into the replies'
   query. A thread is shown whole only while it is among the threads the
-  section lists, a reply kept only while its thread is listed and the reply
+  section can list, a reply kept only while its thread is listed and the reply
   is not shown already; past `MOST_WHOLE_THREADS` (as many as the section
   lists, `MOST_ROOTS`) and `MOST_KEPT_REPLIES` (50) the entry added longest
   ago goes.

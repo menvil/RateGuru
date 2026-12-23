@@ -39,15 +39,32 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            const list = document.getElementById(`comment-replies-${Number(thread)}`);
+            // This section's list: the same post's comments can be on the page twice (the feed's panel beside the
+            // list, and its overlay on a narrow screen), each section with lists of the same ids.
+            const list = this.$root.querySelector(`#${CSS.escape(`comment-replies-${Number(thread)}`)}`);
 
             if (! html || ! list) {
                 return;
             }
 
+            // Only while the focus is where the button left it — on the button, or let fall to the page as it went:
+            // a viewer who went on to something else while the answer was on its way keeps their place.
+            const focused = document.activeElement;
+            const focusFollows = focused === null || focused === document.body || list.contains(focused);
+            const first = this.put(list, html);
+
+            // A thread whose every reply went meanwhile: no list, as the section draws it.
+            if (! list.querySelector(':scope > *')) {
+                list.remove();
+
+                return;
+            }
+
             // The button left with the answer, and the focus with it: whoever pressed it goes on from the first reply
             // it brought.
-            this.put(list, html)?.focus();
+            if (focusFollows) {
+                first?.focus();
+            }
         },
 
         // The answer into the list, keeping each reply already there where the answer has it, and taking away what

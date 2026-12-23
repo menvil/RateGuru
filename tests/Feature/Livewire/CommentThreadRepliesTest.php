@@ -51,7 +51,9 @@ it('answers its button with that thread\'s replies alone, in order, and draws no
     expect($positions)->not->toContain(false)
         ->and($positions)->toBe(collect($positions)->sort()->values()->all())
         // That thread alone: not the section, not its other thread, and no button, the thread being whole.
-        ->and($answer)->not->toContain('data-testid="comments-section"', 'Second number', 'data-testid="show-more-replies"')
+        ->and($answer)->not->toContain('data-testid="comments-section"')
+        ->and($answer)->not->toContain('Second number')
+        ->and($answer)->not->toContain('data-testid="show-more-replies"')
         // The section is not drawn again.
         ->and($section->effects)->not->toHaveKey('html');
 });
@@ -132,14 +134,73 @@ it('shows a thread whole under the tombstone of a comment its writer deleted', f
         ->and($html)->not->toContain('data-testid="show-more-replies"');
 });
 
-it('answers nothing for a thread the section does not list', function () {
+it('answers nothing, and keeps nothing whole, for what is no thread of the post the list can show', function () {
     $post = Post::factory()->published()->create();
-    [, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    [$root, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    [$elsewhere] = threadWithReplies(Post::factory()->published()->create(), CommentListQuery::FIRST_REPLIES + 2);
+    $hidden = Comment::factory()->for($post)->create(['status' => CommentStatus::Hidden]);
+
+    $section = Livewire::test(CommentsSection::class, ['postId' => $post->id]);
+
+    foreach ([$replies->first()->id, $elsewhere->id, $hidden->id, 999999] as $notAThread) {
+        expect(repliesAnswer($section->call('showAllReplies', $notAThread)))->toBe('');
+    }
+
+    $section->assertSet('wholeThreads', [])
+        ->call('showAllReplies', $root->id)
+        ->call('showAllReplies', $root->id)
+        ->assertSet('wholeThreads', [$root->id]);
+});
+
+it('answers a thread\'s button after comments posted since have moved it past the threads listed', function () {
+    $post = Post::factory()->published()->create();
+    [$root, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    foreach (range(1, 4) as $hoursAgo) {
+        Comment::factory()->for($post)->create(['created_at' => now()->subHours($hoursAgo)]);
+    }
 
     $section = Livewire::test(CommentsSection::class, ['postId' => $post->id])
-        ->call('showAllReplies', $replies->first()->id);
+        ->assertSee('Show 2 more replies');
 
-    expect(repliesAnswer($section))->toBe('');
+    // Someone else's comment, after the page was drawn: the thread is the sixth now, past the five listed.
+    Comment::factory()->for($post)->create();
+
+    $section->call('showAllReplies', $root->id)->assertSet('wholeThreads', [$root->id]);
+
+    expect(repliesAnswer($section))->toContain(...$replies->pluck('body')->all());
+});
+
+it('answers a thread\'s button without reading the other threads on the page, or the viewer\'s votes on them', function () {
+    $viewer = User::factory()->create();
+
+    /** @return array{comments: int, votes: list<int>} */
+    $answeredOn = function (int $threads) use ($viewer): array {
+        $post = Post::factory()->published()->create();
+        [$root, $replies] = threadWithReplies($post, 6);
+        foreach (range(2, $threads) as $thread) {
+            threadWithReplies($post, 6);
+        }
+
+        $section = Livewire::actingAs($viewer)->test(CommentsSection::class, ['postId' => $post->id]);
+        $read = ['comments' => 0, 'votes' => []];
+        DB::listen(function (QueryExecuted $query) use (&$read): void {
+            $sql = str_replace(['"', '`'], '', $query->sql);
+
+            match (true) {
+                str_contains($sql, 'from comment_votes') => $read['votes'] = array_map(intval(...), array_slice($query->bindings, 1)),
+                str_contains($sql, 'from comments') => $read['comments']++,
+                default => null,
+            };
+        });
+
+        $section->call('showAllReplies', $root->id);
+
+        expect($read['votes'])->toEqualCanonicalizing([$root->id, ...$replies->pluck('id')->all()]);
+
+        return ['comments' => $read['comments']];
+    };
+
+    expect($answeredOn(5))->toBe($answeredOn(2));
 });
 
 it('keeps the threads shown whole to a bounded list, the one opened longest ago going first', function () {

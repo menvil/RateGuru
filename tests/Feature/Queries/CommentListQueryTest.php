@@ -157,3 +157,57 @@ it('reads each thread\'s first replies in order, a whole thread, and a kept repl
         ->and($positions($list[$capped->id]))->toBe([1, 2, 3, 5])
         ->and($list->map(fn (Comment $root): int => (int) $root->getAttribute('visible_replies_count'))->all())->toBe([$whole->id => 6, $capped->id => 6]);
 });
+
+/*
+ * A thread on its own: where it comes in the list (placeOf()), for a link to it, and the whole of it
+ * (wholeThread()), for its "Show more replies".
+ */
+
+it('finds a top-level comment\'s place in the order the list is drawn in', function () {
+    $post = Post::factory()->published()->create();
+    $liked = Comment::factory()->for($post)->create(['language' => 'en', 'upvotes_count' => 9, 'created_at' => now()->subDay()]);
+    Comment::factory()->for($post)->create(['language' => 'en', 'created_at' => now()->subHour()]);
+    $russian = Comment::factory()->for($post)->create(['language' => 'ru', 'created_at' => now()]);
+    $query = app(CommentListQuery::class);
+
+    expect($query->placeOf($post->id, $liked->id, 'top'))->toBe(1)
+        ->and($query->placeOf($post->id, $liked->id, 'newest'))->toBe(3)
+        ->and($query->placeOf($post->id, $russian->id, 'top'))->toBe(2)
+        ->and($query->placeOf($post->id, $russian->id, 'top', 'ru'))->toBe(1)
+        ->and($query->placeOf($post->id, $liked->id, 'top', 'ru'))->toBe(2);
+});
+
+it('finds no place for a comment the list cannot show', function () {
+    $post = Post::factory()->published()->create();
+    $roots = Comment::factory()->for($post)->count(CommentListQuery::MOST_ROOTS + 1)
+        ->sequence(fn ($sequence): array => ['created_at' => now()->subMinutes($sequence->index)])
+        ->create(['status' => CommentStatus::Visible]);
+    $hidden = Comment::factory()->for($post)->create(['status' => CommentStatus::Hidden, 'created_at' => now()->addMinute()]);
+    $reply = Comment::factory()->for($post)->create(['parent_id' => $roots->first()->id]);
+    $elsewhere = Comment::factory()->for(Post::factory()->published())->create();
+    $query = app(CommentListQuery::class);
+
+    expect($query->placeOf($post->id, $roots[CommentListQuery::MOST_ROOTS - 1]->id, 'newest'))->toBe(CommentListQuery::MOST_ROOTS)
+        ->and($query->placeOf($post->id, $roots->last()->id, 'newest'))->toBeNull()
+        ->and($query->placeOf($post->id, $hidden->id, 'newest'))->toBeNull()
+        ->and($query->placeOf($post->id, $reply->id, 'newest'))->toBeNull()
+        ->and($query->placeOf($post->id, $elsewhere->id, 'newest'))->toBeNull();
+});
+
+it('reads one thread whole, counted as the list counts it, and nothing that is no thread of the post', function () {
+    $post = Post::factory()->published()->create();
+    [$root, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    $replies->last()->update(['status' => CommentStatus::Hidden]);
+    $hidden = Comment::factory()->for($post)->create(['status' => CommentStatus::Hidden]);
+    [$elsewhere] = threadWithReplies(Post::factory()->published()->create(), 1);
+    $query = app(CommentListQuery::class);
+
+    $thread = $query->wholeThread($post->id, $root->id);
+
+    expect($thread?->getAttribute('visible_replies_count'))->toBe(CommentListQuery::FIRST_REPLIES + 1)
+        ->and($thread?->replies->pluck('id')->all())->toBe($replies->take(CommentListQuery::FIRST_REPLIES + 1)->pluck('id')->all())
+        ->and($thread?->replies->pluck('reply_position')->map(fn ($position): int => (int) $position)->all())->toBe(range(1, CommentListQuery::FIRST_REPLIES + 1))
+        ->and($query->wholeThread($post->id, $replies->first()->id))->toBeNull()
+        ->and($query->wholeThread($post->id, $hidden->id))->toBeNull()
+        ->and($query->wholeThread($post->id, $elsewhere->id))->toBeNull();
+});
