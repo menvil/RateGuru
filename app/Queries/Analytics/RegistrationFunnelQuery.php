@@ -41,9 +41,6 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class RegistrationFunnelQuery implements RawSqlPersistenceBoundary
 {
-    /** @var list<string> what a person did, as a flag of each person's rows and a set of the funnel cells' */
-    private const array DID = ['auth_opened', 'register_form', 'signup_submitted', 'social_started', 'signed_up', 'account', 'activated', 'post_viewed', 'voted'];
-
     /** @var list<string> the columns the cells of the posts landed on are split by besides the post */
     private const array LANDING_POST_COLUMNS = ['device', 'landing_key'];
 
@@ -171,14 +168,11 @@ final class RegistrationFunnelQuery implements RawSqlPersistenceBoundary
             ->whereIn('visitor_key', $people)
             ->groupBy('visitor_key')
             ->select('visitor_key')
-            ->selectRaw(implode(', ', [
-                ...array_map(
-                    fn (string $flag): string => "MAX(CASE WHEN {$flag} THEN 1 ELSE 0 END) AS {$flag}",
-                    array_values(array_diff(self::DID, ['voted'])),
-                ),
-                // A vote on any visit: a guest's waiting for an account counts as a member's does (docs/architecture/guest-votes.md).
-                'MAX(CASE WHEN votes > 0 THEN 1 ELSE 0 END) AS voted',
-            ]), []);
+            ->selectRaw(implode(', ', array_map(
+                fn (string $did, array $test): string => 'MAX(CASE WHEN '.$test[0].' '.$test[1].' '.var_export($test[2], true).' THEN 1 ELSE 0 END) AS '.$did,
+                array_keys(RegistrationFunnel::DID),
+                RegistrationFunnel::DID,
+            )), []);
 
         $sums = array_map(
             fn (string $figure, array $did): string => 'SUM(CASE WHEN '.self::onRows($did).' THEN 1 ELSE 0 END) AS '.$figure,
@@ -203,7 +197,7 @@ final class RegistrationFunnelQuery implements RawSqlPersistenceBoundary
     private function readCells(AnalyticsFilter $filter, Builder $landed): RegistrationFunnel
     {
         $did = $this->ofDays(AnalyticsFunnelCell::query(), $filter, AnalyticsFunnelCell::DAY)
-            ->selectRaw(implode(', ', array_map(fn (string $step): string => 'COALESCE(rb_or_agg('.$step.'::roaringbitmap), '.self::NOBODY.') AS '.$step, self::DID)), []);
+            ->selectRaw(implode(', ', array_map(fn (string $step): string => 'COALESCE(rb_or_agg('.$step.'::roaringbitmap), '.self::NOBODY.') AS '.$step, array_keys(RegistrationFunnel::DID))), []);
 
         $sizes = array_map(
             fn (string $figure, array $did): string => 'rb_cardinality('.self::ofSets($did).') AS '.$figure,
@@ -453,7 +447,12 @@ final class RegistrationFunnelQuery implements RawSqlPersistenceBoundary
      */
     private function landed(AnalyticsFilter $filter, FunnelLanding $landing): Builder
     {
-        $rows = $this->period($filter)->where('opened', true)->where('known', false)->select('visitor_key');
+        $rows = $this->period($filter)->select('visitor_key');
+
+        // The period leaves a crawler's visits out already; LANDED names it again for the cells, to the same rows.
+        foreach (RegistrationFunnel::LANDED as $flag => $set) {
+            $rows->where($flag, $set);
+        }
 
         foreach ($filter->conditions() as [$column, $value]) {
             $value === null ? $rows->whereNull($column) : $rows->where($column, $value);

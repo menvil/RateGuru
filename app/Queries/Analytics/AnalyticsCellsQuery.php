@@ -7,6 +7,7 @@ use App\Models\AnalyticsFunnelCell;
 use App\Models\AnalyticsPid;
 use App\Models\AnalyticsVisit;
 use App\Support\Analytics\AnalyticsCellLevel;
+use App\Support\Analytics\RegistrationFunnel;
 use App\Support\Traffic\Reports\TrafficReportFilter;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -45,23 +46,8 @@ final class AnalyticsCellsQuery implements RawSqlPersistenceBoundary
         'post_voters' => 'v.opened AND v.post_voted',
     ];
 
-    /** @var array<string, bool> the visits a registration funnel counts its people by (RegistrationFunnelQuery), each flag of the row as it must be: the page ran, the browser new, no crawler's */
-    private const array LANDED = ['opened' => true, 'known' => false, 'crawler' => false];
-
-    /** @var array<string, array{0: string, 1: string, 2: bool|int}> each step a registration funnel counts, on a visit no crawler made, its page run or not: a column of its row compared with a constant */
-    private const array FUNNEL_STEPS = [
-        'auth_opened' => ['auth_opened', '=', true],
-        'register_form' => ['register_form', '=', true],
-        'signup_submitted' => ['signup_submitted', '=', true],
-        'social_started' => ['social_started', '=', true],
-        'signed_up' => ['signed_up', '=', true],
-        'account' => ['account', '=', true],
-        'activated' => ['activated', '=', true],
-        'post_viewed' => ['post_viewed', '=', true],
-        // A vote on any visit: a guest's waiting for an account counts as a member's does (docs/architecture/guest-votes.md).
-        'voted' => ['votes', '>', 0],
-        'signup_refused' => ['signup_refused', '=', true],
-    ];
+    /** @var array<string, array{0: string, 1: string, 2: bool|int}> each step a registration funnel counts (RegistrationFunnel::DID), and a sign-up refused, whose reasons it counts */
+    private const array FUNNEL_STEPS = [...RegistrationFunnel::DID, 'signup_refused' => ['signup_refused', '=', true]];
 
     /** @var array<string, int> the level of a funnel cell by the bits of GROUPING(auth_trigger, signup_refusals): a bit set is a column it is not split by */
     private const array FUNNEL_LEVELS = [AnalyticsFunnelCell::DAY => 3, AnalyticsFunnelCell::TRIGGER => 1, AnalyticsFunnelCell::REFUSALS => 2];
@@ -271,9 +257,10 @@ final class AnalyticsCellsQuery implements RawSqlPersistenceBoundary
     }
 
     /**
-     * The people a registration funnel counts (LANDED) whose session landed
-     * on a post's own page, by device, the session's landing and the post —
-     * what no level of the cells is split by (landingPostCellColumns()).
+     * The people a registration funnel counts (RegistrationFunnel::LANDED)
+     * whose session landed on a post's own page, by device, the session's
+     * landing and the post — what no level of the cells is split by
+     * (landingPostCellColumns()).
      *
      * @return Builder<AnalyticsVisit>
      */
@@ -281,7 +268,7 @@ final class AnalyticsCellsQuery implements RawSqlPersistenceBoundary
     {
         $landed = $this->ofDay($day);
 
-        foreach (self::LANDED as $flag => $set) {
+        foreach (RegistrationFunnel::LANDED as $flag => $set) {
             $landed->where('v.'.$flag, $set);
         }
 
@@ -304,10 +291,10 @@ final class AnalyticsCellsQuery implements RawSqlPersistenceBoundary
             ->where('v.arrived_at', '<', $window->arrivedBefore());
     }
 
-    /** @return array<string, string> each step's people of a cell (PEOPLE), and the people a registration funnel counts (LANDED), as the test of a visit */
+    /** @return array<string, string> each step's people of a cell (PEOPLE), and the people a registration funnel counts (RegistrationFunnel::LANDED), as the test of a visit */
     private static function people(): array
     {
-        $landed = array_map(fn (string $flag, bool $set): string => ($set ? '' : 'NOT ').'v.'.$flag, array_keys(self::LANDED), self::LANDED);
+        $landed = array_map(fn (string $flag, bool $set): string => ($set ? '' : 'NOT ').'v.'.$flag, array_keys(RegistrationFunnel::LANDED), RegistrationFunnel::LANDED);
 
         return [...self::PEOPLE, 'landed' => implode(' AND ', $landed)];
     }

@@ -34,6 +34,7 @@ return new class extends Migration
             $table->string('auth_trigger', 16)->nullable();
             $table->unsignedSmallInteger('signup_refusals')->nullable();
 
+            // Listed here, not read from RegistrationFunnel::DID: a migration keeps the schema it made, whatever that list says later.
             foreach (['auth_opened', 'register_form', 'signup_submitted', 'social_started', 'signed_up', 'account', 'activated', 'post_viewed', 'voted', 'signup_refused'] as $step) {
                 $table->binary($step)->nullable();
             }
