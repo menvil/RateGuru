@@ -120,6 +120,32 @@ it('counts what a person did on any visit of the period that no crawler made: a 
         ->and($funnel->refusals)->toBe([]);
 });
 
+it('leaves out the steps and the landings of the days just before and just after the period', function () {
+    // zed landed in the period. The day before its first day, back as a known browser, it opened the dialog for an upload, sent the
+    // form and was refused as screened; the day after its last — a source a day ahead — it confirmed, activated, voted, opened the
+    // dialog for a rating and was held back by a limit.
+    analyticsVisit('zed', ['landing_key' => 'feed']);
+    analyticsVisit('zed', ['network_day' => '2026-11-11', 'arrived_at' => '2026-11-11 10:00:00', 'known' => true, 'known_reason' => 'browser', 'auth_opened_at' => '2026-11-11 10:01:00', 'auth_trigger' => 'upload', 'register_form_at' => '2026-11-11 10:01:00', 'signup_submitted_at' => '2026-11-11 10:02:00', 'signup_at' => '2026-11-11 10:02:00', 'signup_refused_at' => '2026-11-11 10:02:00', 'signup_refusals' => 8]);
+    analyticsVisit('zed', ['network_day' => '2026-11-19', 'arrived_at' => '2026-11-18 11:00:00', 'known' => true, 'known_reason' => 'browser', 'account_at' => '2026-11-18 11:05:00', 'activated_at' => '2026-11-18 11:30:00', 'votes' => 2, 'auth_opened_at' => '2026-11-18 11:01:00', 'auth_trigger' => 'rating', 'signup_refused_at' => '2026-11-18 11:02:00', 'signup_refusals' => 16]);
+    // Landed only on those days, on posts of their own, having taken steps.
+    analyticsVisit('yan', ['network_day' => '2026-11-11', 'arrived_at' => '2026-11-11 10:00:00', 'landing_key' => 'posts.show', 'landing_post_id' => 46, 'auth_opened_at' => '2026-11-11 10:01:00', 'auth_trigger' => 'page', 'register_form_at' => '2026-11-11 10:01:00']);
+    analyticsVisit('xia', ['network_day' => '2026-11-19', 'arrived_at' => '2026-11-18 11:30:00', 'landing_key' => 'posts.show', 'landing_post_id' => 47, 'social_started_at' => '2026-11-18 11:31:00', 'signup_at' => '2026-11-18 11:32:00']);
+
+    $week = readRowsAndCells(RegistrationFunnelQuery::class);
+    $funnel = $week->read(analyticsFilter('7d'), FunnelLanding::any());
+
+    expect($funnel->people())->toBe([
+        'landed' => 6, 'opened' => 4, 'register_form' => 3, 'started' => 4, 'sent_email' => 3, 'started_social' => 1,
+        'signed_up' => 3, 'confirmed' => 2, 'activated' => 1,
+    ])
+        ->and($funnel->voted)->toBe(0)
+        ->and($funnel->triggers)->toBe(['game_form' => 1, 'header_login' => 1, 'header_signup' => 1, 'vote' => 1])
+        ->and($funnel->refusals)->toBe(['email_taken' => 1])
+        ->and($week->landingPosts(analyticsFilter('7d'), 12))->toBe([42 => 2])
+        ->and($week->read(analyticsFilter('7d'), FunnelLanding::post(46))->people()['landed'])->toBe(0)
+        ->and($week->read(analyticsFilter('7d'), FunnelLanding::post(47))->people()['landed'])->toBe(0);
+});
+
 it('counts the openers and the reasons of the people who landed only, each person under every one their visits met', function () {
     // Opened by a vote and refused for two reasons at once; back as a known browser, opened from the header and refused by the challenge.
     analyticsVisit('kim', ['landing_key' => 'feed', 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'vote', 'register_form_at' => '2026-11-15 10:01:00', 'signup_submitted_at' => '2026-11-15 10:02:00', 'signup_refused_at' => '2026-11-15 10:02:00', 'signup_refusals' => 3]);
