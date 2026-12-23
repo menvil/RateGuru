@@ -35,6 +35,8 @@ after it contradicts it, and the section references say where to read more.
   `~/.ssh/authorized_keys`.
 * That machine's `ssh-ed25519` host key, verified out of band, stored as
   `RECOVERY_KNOWN_HOSTS` (§C).
+* The day's cap on downloads at Backblaze (Caps & Alerts) above the size of the
+  backup: once it is reached every download is refused until midnight GMT.
 * **Install nothing else** — no packages, no `.env`, no TLS material, no rclone
   configuration (§A). Prepare Host installs the runtime and takes every piece
   of host material out of the backup itself.

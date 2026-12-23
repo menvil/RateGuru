@@ -45,6 +45,12 @@ looks as far as thirty (`--hours 720`).
 
 ## In this order
 
+Before anything is downloaded, look at **Caps & Alerts** at Backblaze. Once a
+day's cap on downloads is reached it refuses every one until midnight GMT
+(`403 download_cap_exceeded`), a restore like any other, while uploads and
+listings go on. It has to be above what comes back: all the pictures and the
+backup.
+
 1. **Stop the clock.** At Backblaze, for both buckets of the copy: Lifecycle
    Settings → *Keep all versions of the file*. From here on nothing is
    destroyed, however long the rest takes.
@@ -175,6 +181,15 @@ looks as far as thirty (`--hours 720`).
    ```bash
    chmod =2750 /home/www/rateguru/TARGET_ROOT/shared/storage/app/public/media
    ```
+   **When the store the site keeps its media at still answers**, and was only
+   emptied, nothing has to be switched: fill it from here, then the others from
+   it, and go on at step 10. The keys have to be new ones first (step 2), in
+   Settings → Media → *Edit*.
+
+   ```bash
+   sudo -u RUNTIME_USER HOME=/tmp php artisan media:copy-to r2 --from=server --seconds=20000
+   sudo -u RUNTIME_USER HOME=/tmp php artisan media:mirror --whole --seconds=20000
+   ```
 8. **Serve from this host.** The media address leads here, the certificate, and
    Settings → Media → *Keep media there* at **This server**: steps 1 to 3 of
    [`media-stores.md`](media-stores.md), "Going on without it". Then
@@ -259,6 +274,11 @@ thousand posts who left, looks the same to it. It goes on failing until those
 hours are a day old; compare what it says with what you know was done.
 
 ## The drill, on staging
+
+On 2026-12-23 it passed: 229 files, 245 MB, erased at every place and back byte
+for byte. The watch named the minute; the files were on the host in 51 seconds,
+at R2 in 102 more, at Bunny and Backblaze ten minutes later. It reached that
+day's cap on downloads at Backblaze.
 
 Before production's pictures move to a cloud store, and once a year. It proves that
 the way back works, not only that the files are there.
