@@ -16,17 +16,21 @@ use App\Enums\StudioPlanApprovalWarning;
 use App\Enums\StudioPlanKind;
 use App\Enums\StudioPlanPublicationMode;
 use App\Enums\StudioPlanStatus;
+use App\Enums\VoteType;
 use App\Exceptions\Studio\CannotApproveStudioPlanException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Exceptions\Studio\CannotOpenStudioBoostException;
 use App\Jobs\Studio\AnalyzeStudioPlanImageJob;
 use App\Models\Comment;
 use App\Models\Post;
+use App\Models\PostVote;
+use App\Models\RatingVote;
 use App\Models\StudioAction;
 use App\Models\StudioPlan;
 use App\Models\StudioPlanImageAnalysis;
 use App\Models\User;
 use App\Support\Studio\StudioPlanApprovalPreflight;
+use App\Support\Studio\StudioVoteValidationRules;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
@@ -37,7 +41,10 @@ use Illuminate\Validation\ValidationException;
  * Comments for a published post (a boost) as a Draft: opened from the post,
  * once for it whoever opens it; holding no post of its own; its comments
  * answering the post or a comment already under it, never before that
- * comment nor before the post; and approved into comment actions alone.
+ * comment nor before the post; its votes on the post and for its rating
+ * questions by no Persona that already cast them on the site, nor by the
+ * post's author, timed from its start; and approved into comment and vote
+ * actions that depend on none of the post's.
  */
 beforeEach(function () {
     Http::preventStrayRequests();
@@ -271,4 +278,130 @@ it('warns, never refusing, when another plan still writes on the post or a perso
 
     expect($preflight->warnings($boost->fresh()))->toBe([StudioPlanApprovalWarning::PostHasOpenPlan, StudioPlanApprovalWarning::PersonaAlreadyCommented])
         ->and($preflight->problems($boost->fresh()))->toBe([]);
+});
+
+it('finds a boost with votes alone ready, its votes on the post and for a rating question held as a publication\'s', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    [, $options] = votableRatingQuestion();
+    $boost = studioBoostOf($this->post);
+    $preflight = app(StudioPlanApprovalPreflight::class);
+
+    saveStudioVotes($this->admin, $boost, [
+        studioVote(['type' => 'vote_post', 'personaUserId' => $this->persona->id, 'voteType' => 'up', 'offsetSeconds' => 60]),
+        studioVote(['type' => 'vote_rating', 'personaUserId' => $this->persona->id, 'ratingOptionId' => $options[0]->id, 'offsetSeconds' => 120]),
+    ]);
+
+    expect($preflight->problems($boost->fresh()))->toBe([]);
+
+    // Held to the same checks: a restricted voter is still refused.
+    $this->persona->forceFill(['status' => 'limited'])->save();
+    expect($preflight->problems($boost->fresh()))->toBe([StudioPlanApprovalProblem::VotePersonaRestricted]);
+});
+
+it('refuses a boost\'s vote by a Persona that already voted on its post, or answered that question, on the site — and only for that target', function () {
+    [$group, $options] = votableRatingQuestion();
+    [$other, $otherOptions] = votableRatingQuestion();
+    $answered = User::factory()->persona()->create();
+    $boost = studioBoostOf($this->post);
+    $preflight = app(StudioPlanApprovalPreflight::class);
+    saveStudioVotes($this->admin, $boost, [
+        studioVote(['type' => 'vote_post', 'personaUserId' => $this->persona->id, 'voteType' => 'up', 'offsetSeconds' => 60]),
+        studioVote(['type' => 'vote_rating', 'personaUserId' => $answered->id, 'ratingOptionId' => $options[0]->id, 'offsetSeconds' => 120]),
+    ]);
+
+    // An answer to another question, or a vote by somebody who is no Persona, stands in the way of nothing.
+    RatingVote::factory()->for($answered)->for($this->post)->for($other, 'group')->for($otherOptions[0], 'option')->create();
+    PostVote::factory()->create(['post_id' => $this->post->id, 'user_id' => User::factory()->create()->id, 'type' => VoteType::Up]);
+    expect($preflight->problems($boost->fresh()))->toBe([]);
+
+    PostVote::factory()->create(['post_id' => $this->post->id, 'user_id' => $this->persona->id, 'type' => VoteType::Up]);
+    expect($preflight->problems($boost->fresh()))->toBe([StudioPlanApprovalProblem::VoteAlreadyCast])
+        ->and(StudioPlanApprovalProblem::VoteAlreadyCast->rejection())->toBe(StudioPlanApprovalRejection::InvalidVotes)
+        ->and(app(StudioVoteValidationRules::class)->readinessErrors($boost->fresh()))->toBe(['votes.0.personaUserId' => 'This persona already voted on the post on the site. Choose another one.']);
+
+    PostVote::query()->where('user_id', $this->persona->id)->delete();
+    RatingVote::factory()->for($answered)->for($this->post)->for($group, 'group')->for($options[1], 'option')->create();
+    expect($preflight->problems($boost->fresh()))->toBe([StudioPlanApprovalProblem::VoteAlreadyCast])
+        ->and(fn () => approveStudioPlan($this->admin, $boost))
+        ->toThrow(fn (CannotApproveStudioPlanException $refusal) => expect($refusal->rejection)->toBe(StudioPlanApprovalRejection::InvalidVotes));
+    expect(StudioAction::query()->exists())->toBeFalse();
+});
+
+it('never lets the author of a boost\'s post vote on it, a Persona whose post it is', function () {
+    $author = User::factory()->persona()->create();
+    $post = memberPublishedPost('2026-12-01 00:00:00', ['user_id' => $author->id]);
+    $boost = studioBoostOf($post);
+
+    expect($boost->postAuthorId())->toBe($author->id)
+        ->and(fn () => saveStudioVotes($this->admin, $boost, [studioVote(['type' => 'vote_post', 'personaUserId' => $author->id, 'voteType' => 'up', 'offsetSeconds' => 60])]))
+        ->toThrow(fn (ValidationException $refusal) => expect($refusal->errors())->toBe(['votes.0.personaUserId' => ['The post’s own author cannot vote on it. Choose another persona.']]));
+});
+
+it('times a boost\'s votes from its start, never before its post, and writes them depending on no action', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    [, $options] = votableRatingQuestion();
+    $boost = studioBoostOf($this->post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse('2026-12-01 06:00:00')]);
+    saveStudioVotes($this->admin, $boost, [
+        studioVote(['type' => 'vote_post', 'personaUserId' => $this->persona->id, 'voteType' => 'down', 'offsetSeconds' => 300]),
+        studioVote(['type' => 'vote_rating', 'personaUserId' => $this->persona->id, 'ratingOptionId' => $options[1]->id, 'offsetSeconds' => 420]),
+    ]);
+
+    // A start before the post would put its votes before it: refused, by the start.
+    $boost->forceFill(['publish_at' => CarbonImmutable::parse('2026-11-30 23:00:00')])->save();
+    expect(app(StudioPlanApprovalPreflight::class)->problems($boost->fresh()))->toBe([StudioPlanApprovalProblem::StartBeforePost]);
+    $boost->forceFill(['publish_at' => CarbonImmutable::parse('2026-12-01 06:00:00')])->save();
+
+    approveStudioPlan($this->admin, $boost->fresh());
+    $actions = StudioAction::query()->where('studio_plan_id', $boost->id)->orderBy('id')->get();
+
+    expect($actions->pluck('type')->all())->toBe([StudioActionType::VotePost, StudioActionType::VoteRating])
+        ->and($actions->pluck('parent_action_id')->all())->toBe([null, null])
+        ->and($actions->map(fn (StudioAction $action): string => $action->occurs_at->toDateTimeString())->all())->toBe(['2026-12-01 06:05:00', '2026-12-01 06:07:00'])
+        ->and($actions[0]->payload)->toMatchArray(['vote_type' => 'down'])
+        ->and($actions[1]->payload)->toMatchArray(['rating_group_id' => $options[1]->rating_group_id, 'rating_option_id' => $options[1]->id]);
+});
+
+it('times a boost started on approval from the approval itself', function () {
+    Carbon::setTestNow('2026-12-02 10:00:00');
+    $boost = studioBoostOf($this->post);
+    saveStudioVotes($this->admin, $boost, [studioVote(['type' => 'vote_post', 'personaUserId' => $this->persona->id, 'voteType' => 'up', 'offsetSeconds' => 900])]);
+
+    approveStudioPlan($this->admin, $boost);
+
+    expect(StudioAction::query()->where('studio_plan_id', $boost->id)->sole())
+        ->occurs_at->toDateTimeString()->toBe('2026-12-02 10:15:00')
+        ->run_after->toDateTimeString()->toBe('2026-12-02 10:15:00');
+});
+
+it('warns of no Persona answering in the branch of the comment on the post it wrote itself, but of one that comments there again or is to in another plan', function () {
+    $own = postedComment($this->post, '2026-12-01 00:30:00', $this->persona);
+    $boost = studioBoostOf($this->post);
+    saveStudioDiscussion($this->admin, $boost, [
+        discussionNode(['key' => 'a', 'replyToCommentId' => $own->id, 'personaUserId' => $this->persona->id, 'body' => 'Thank you!', 'offsetSeconds' => 3600]),
+    ]);
+    $preflight = app(StudioPlanApprovalPreflight::class);
+
+    expect($preflight->warnings($boost->fresh()))->toBe([]);
+
+    // Its reply under somebody else's comment is a comment there again.
+    saveStudioDiscussion($this->admin, $boost->fresh(), [
+        discussionNode(['key' => 'a', 'replyToCommentId' => $this->first->id, 'personaUserId' => $this->persona->id, 'body' => 'So calm, agreed.', 'offsetSeconds' => 3600]),
+    ]);
+
+    expect($preflight->warnings($boost->fresh()))->toBe([StudioPlanApprovalWarning::PersonaAlreadyCommented]);
+
+    // In its own branch again, while another plan of the post still has it write there.
+    saveStudioDiscussion($this->admin, $boost->fresh(), [
+        discussionNode(['key' => 'a', 'replyToCommentId' => $own->id, 'personaUserId' => $this->persona->id, 'body' => 'Thank you!', 'offsetSeconds' => 3600]),
+    ]);
+    $other = StudioPlan::factory()->boosting($this->post)->create(['status' => StudioPlanStatus::Approved]);
+    StudioAction::factory()->create([
+        'studio_plan_id' => $other->id,
+        'type' => StudioActionType::CreateComment,
+        'actor_user_id' => $this->persona->id,
+        'status' => StudioActionStatus::Pending,
+        'payload' => ['discussion_node_id' => 1, 'body' => 'Later.'],
+    ]);
+
+    expect($preflight->warnings($boost->fresh()))->toBe([StudioPlanApprovalWarning::PostHasOpenPlan, StudioPlanApprovalWarning::PersonaAlreadyCommented]);
 });

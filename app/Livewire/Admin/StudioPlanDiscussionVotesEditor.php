@@ -12,13 +12,18 @@ use App\Enums\StudioActionType;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
 use App\Filament\Resources\StudioPlans\Pages\EditStudioPlan;
 use App\Filament\Resources\StudioPlans\StudioPlanFormat;
+use App\Models\Comment;
 use App\Models\PersonaProfile;
+use App\Models\Post;
 use App\Models\StudioDiscussionNode;
 use App\Models\StudioPlan;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Support\Studio\BuildStudioDiscussionVotesData;
+use App\Support\Studio\StudioBoostCastVotes;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioPlanRefusal;
+use App\Support\Studio\StudioVoteSpread;
 use App\Support\Studio\StudioVoteValidationRules;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Collection;
@@ -75,6 +80,19 @@ use Livewire\Component;
  * before the comments changed are made again. Any other move is somebody
  * else's, and nothing here is written until Reload. Every request checks the
  * viewer may still manage plans.
+ *
+ * A boost (docs/architecture/studio-plans.md, "Comments for a published
+ * post") prepares votes the same way on the comments already under its post,
+ * a member's or a Persona's — each one the post shows and the plan did not
+ * write itself, keyed `p{comment}` wherever a comment of the plan's own is
+ * keyed by its id: its counts set by hand in its breakdown, its votes on the
+ * Timing and Voters tabs, from its own moment counted from the start, never
+ * by its writer nor by a Persona that voted on it on the site already. They
+ * take no part in Total up and Total down, shared out over the plan's own
+ * comments; Spread over the posted comments (spreadOnPosted()) sets them all
+ * at once instead: so many votes, so many of them up, over so long, drawn
+ * toward the comments that already score higher
+ * (BuildStudioDiscussionVotesData::spreadOverPosted()).
  */
 final class StudioPlanDiscussionVotesEditor extends Component
 {
@@ -83,6 +101,9 @@ final class StudioPlanDiscussionVotesEditor extends Component
 
     /** When a comment's votes come by default: five minutes after it, spread over six hours. */
     private const TIMING = [300, 21600];
+
+    /** Spread over the posted comments, as it starts: twenty votes, four in five up, over a day. */
+    private const POSTED_SPREAD = [20, 80, 86_400];
 
     /** How many voters a random draw starts with, at most. */
     private const DEFAULT_VOTERS = 20;
@@ -188,9 +209,10 @@ final class StudioPlanDiscussionVotesEditor extends Component
      * Each comment's votes: how many up and down, its priority for the
      * automatic share, and when, after the comment — spread from the first
      * moment over the spread, but a Persona's vote set to a moment of its own
-     * (`moments`, by Persona) then.
+     * (`moments`, by Persona) then. A comment of the plan's own by its id, one
+     * already under a boost's post by `p{comment}`.
      *
-     * @var array<int, array{up: int, down: int, priority: string, first: int, spread: int, moments: array<int, int>}>
+     * @var array<int|string, array{up: int, down: int, priority: string, first: int, spread: int, moments: array<int, int>}>
      */
     #[Locked]
     public array $targets = [];
@@ -227,9 +249,16 @@ final class StudioPlanDiscussionVotesEditor extends Component
     #[Locked]
     public string $savedFor = '';
 
-    /** The comment whose breakdown is open beside the discussion tree. */
+    /** The comment whose breakdown is open beside the discussion tree: its id, or `p{comment}` for one already under the post. */
     #[Locked]
-    public ?int $selected = null;
+    public int|string|null $selected = null;
+
+    /** Spread over the posted comments: how many votes, how many in a hundred up, and over how long from the start. */
+    public int $postedVotes = self::POSTED_SPREAD[0];
+
+    public int $postedUpPercent = self::POSTED_SPREAD[1];
+
+    public int $postedSpread = self::POSTED_SPREAD[2];
 
     /** Whether the votes as set here are not the saved ones: what is marked keeps them from being saved. */
     #[Locked]
@@ -239,7 +268,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
      * Each comment's votes as set here, for the discussion tree: how many up
      * and down, whether not saved yet, and what stands in the way.
      *
-     * @var array<int, array{up: int, down: int, changed: bool, problem: string|null}>
+     * @var array<int|string, array{up: int, down: int, changed: bool, problem: string|null}>
      */
     #[Locked]
     public array $summary = [];
@@ -307,7 +336,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
     {
         $this->totalUp = self::count($this->totalUp);
 
-        if ($this->targets !== []) {
+        if ($this->nodeTargets() !== []) {
             $this->adjust('up');
         }
 
@@ -319,7 +348,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
     {
         $this->totalDown = self::count($this->totalDown);
 
-        if ($this->targets !== []) {
+        if ($this->nodeTargets() !== []) {
             $this->adjust('down');
         }
 
@@ -327,14 +356,23 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $this->change();
     }
 
-    /** Up or Down of one comment, set by hand: the totals follow. */
+    /**
+     * Up or Down of one comment, set by hand: the totals follow — for a
+     * comment of the plan's own. A comment already under the post counts
+     * apart, so the totals stay as they are: with no comment of the plan's
+     * yet, what is asked of the comments to come (ASKED_SESSION).
+     */
     public function setVotes(mixed $node, mixed $way, mixed $count): void
     {
-        $node = (int) $node;
+        $node = self::targetKey($node);
 
-        if (isset($this->targets[$node]) && in_array($way, ['up', 'down'], true) && is_numeric($count)) {
+        if ($node !== null && isset($this->targets[$node]) && in_array($way, ['up', 'down'], true) && is_numeric($count)) {
             $this->targets[$node][$way] = self::count((int) $count);
-            $this->tally();
+
+            if (is_int($node)) {
+                $this->tally();
+            }
+
             $this->growVoters();
             $this->change();
         }
@@ -346,9 +384,9 @@ final class StudioPlanDiscussionVotesEditor extends Component
      */
     public function stepVotes(mixed $node, mixed $way, mixed $by): void
     {
-        $node = (int) $node;
+        $node = self::targetKey($node);
 
-        if (isset($this->targets[$node]) && in_array($way, ['up', 'down'], true) && in_array($by, [-1, 1], true)) {
+        if ($node !== null && isset($this->targets[$node]) && in_array($way, ['up', 'down'], true) && in_array($by, [-1, 1], true)) {
             $this->setVotes($node, $way, $this->targets[$node][$way] + $by);
         }
     }
@@ -356,9 +394,10 @@ final class StudioPlanDiscussionVotesEditor extends Component
     /** A comment's priority for the automatic share: low, normal or high. */
     public function setPriority(mixed $node, mixed $priority): void
     {
-        $node = (int) $node;
+        $node = self::targetKey($node);
 
-        if (isset($this->targets[$node]) && array_key_exists((string) $priority, StudioDiscussionVoteTargetSettings::WEIGHTS)) {
+        // A comment already under the post takes no share of the totals: it has no priority to set.
+        if (is_int($node) && isset($this->targets[$node]) && array_key_exists((string) $priority, StudioDiscussionVoteTargetSettings::WEIGHTS)) {
             $this->targets[$node]['priority'] = (string) $priority;
         }
     }
@@ -369,7 +408,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
      */
     public function distribute(): void
     {
-        if ($this->targets !== []) {
+        if ($this->nodeTargets() !== []) {
             $this->share('up');
             $this->share('down');
             $this->growVoters();
@@ -379,12 +418,16 @@ final class StudioPlanDiscussionVotesEditor extends Component
 
     /**
      * First vote after, and Spread over — after each comment — for one
-     * comment, or for every comment: their votes spread again, none keeping a
-     * moment of its own.
+     * comment, or for every comment of the plan's own: their votes spread
+     * again, none keeping a moment of its own. The comments already under the
+     * post keep theirs: each is timed in its breakdown, or all of them by
+     * Spread over the posted comments.
      */
     public function setTiming(mixed $field, mixed $seconds, mixed $node = null): void
     {
-        if (! is_numeric($seconds) || ! in_array($field, ['first', 'spread'], true) || ($node !== null && ! isset($this->targets[(int) $node]))) {
+        $key = $node !== null ? self::targetKey($node) : null;
+
+        if (! is_numeric($seconds) || ! in_array($field, ['first', 'spread'], true) || ($node !== null && ($key === null || ! isset($this->targets[$key])))) {
             return;
         }
 
@@ -393,7 +436,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $offered = array_keys($field === 'first' ? StudioPlanPostVotesEditor::FIRST_CHOICES : StudioPlanPostVotesEditor::SPREAD_CHOICES);
 
         if (in_array($seconds, [...$offered, ...$current], true)) {
-            foreach ($node !== null ? [(int) $node] : array_keys($this->targets) as $target) {
+            foreach ($key !== null ? [$key] : array_keys($this->nodeTargets()) as $target) {
                 $this->targets[$target][$field] = $seconds;
                 $this->targets[$target]['moments'] = [];
             }
@@ -414,32 +457,33 @@ final class StudioPlanDiscussionVotesEditor extends Component
     public function setMoment(mixed $node, mixed $persona, mixed $seconds): void
     {
         $plan = $this->writablePlan();
+        $node = self::targetKey($node);
 
-        if ($plan === null || ! is_numeric($node) || ! is_numeric($persona) || ! is_numeric($seconds) || ! isset($this->targets[(int) $node])) {
+        if ($plan === null || $node === null || ! is_numeric($persona) || ! is_numeric($seconds) || ! isset($this->targets[$node])) {
             return;
         }
 
-        [$node, $persona, $seconds] = [(int) $node, (int) $persona, (int) round((float) $seconds)];
-        $comment = StudioDiscussionNode::query()->where('studio_plan_id', $plan->id)->find($node);
+        [$persona, $seconds] = [(int) $persona, (int) round((float) $seconds)];
+        $anchor = $this->anchors($plan)[$node] ?? null;
         $shown = $this->drafted() ? ($this->preview ?? []) : self::commentVotesOf($plan);
 
-        if ($comment === null || ! in_array($persona, array_column(self::on($shown, $node), 'personaUserId'), true)) {
+        if ($anchor === null || ! in_array($persona, array_column(self::on($shown, $node), 'personaUserId'), true)) {
             return;
         }
 
-        if ($seconds < (int) $comment->offset_seconds) {
-            $this->toast('No vote can come before the comment it is on: '.$this->labelOf($node).' comes at +'.StudioPlanDiscussionEditor::relative((int) $comment->offset_seconds).'.');
+        if ($seconds < $anchor['offset']) {
+            $this->toast('No vote can come before the comment it is on: '.$anchor['label'].' comes at +'.StudioPlanDiscussionEditor::relative($anchor['offset']).'.');
 
             return;
         }
 
         if ($seconds > StudioVoteValidationRules::LATEST_OFFSET_SECONDS) {
-            $this->toast('A vote comes at most 30 days after the post.');
+            $this->toast('A vote comes at most 30 days after the '.($plan->isBoost() ? 'start.' : 'post.'));
 
             return;
         }
 
-        $this->targets[$node]['moments'][$persona] = $seconds - (int) $comment->offset_seconds;
+        $this->targets[$node]['moments'][$persona] = $seconds - $anchor['offset'];
         ksort($this->targets[$node]['moments']);
         $this->change();
     }
@@ -448,7 +492,59 @@ final class StudioPlanDiscussionVotesEditor extends Component
     #[On(self::SELECT_EVENT)]
     public function select(mixed $node): void
     {
-        $this->selected = is_numeric($node) && isset($this->targets[(int) $node]) && $this->selected !== (int) $node ? (int) $node : null;
+        $node = self::targetKey($node);
+        $this->selected = $node !== null && isset($this->targets[$node]) && $this->selected !== $node ? $node : null;
+    }
+
+    /**
+     * Spread over the posted comments: so many votes, so many in a hundred
+     * of them up, over so long from the start, drawn toward the comments
+     * that already score higher (BuildStudioDiscussionVotesData::spreadOverPosted())
+     * — a comment taking no more than can vote on it: of the Personas chosen
+     * by hand, while they are, or else of every active one. Every comment already
+     * under the post takes the counts drawn in place of its own, its votes
+     * coming over that time from its own moment; the plan's own comments keep
+     * theirs. A new draw each time it is asked.
+     */
+    public function spreadOnPosted(): void
+    {
+        $plan = $this->writablePlan();
+        $anchors = $plan !== null ? array_filter($this->anchors($plan), fn (array $anchor): bool => $anchor['posted']) : [];
+
+        if ($anchors === []) {
+            return;
+        }
+
+        $this->postedVotes = self::count($this->postedVotes);
+        $this->postedUpPercent = max(0, min(100, $this->postedUpPercent));
+
+        if (! array_key_exists($this->postedSpread, StudioPlanPostVotesEditor::SPREAD_CHOICES)) {
+            return;
+        }
+
+        // Who can vote on a comment: of the Personas chosen by hand, or else of every active one, all but who never votes on it.
+        $active = app(PersonasQuery::class)->activeIds();
+        $pool = $this->voterMode === 'manual' ? array_values(array_intersect($this->voterIds, $active)) : $active;
+        $spread = BuildStudioDiscussionVotesData::spreadOverPosted(
+            array_map(fn (array $anchor): int => $anchor['score'], $anchors),
+            array_map(fn (array $anchor): int => count(array_diff($pool, $anchor['leftOut'])), $anchors),
+            $this->postedVotes,
+            $this->postedUpPercent,
+            random_int(1, 2_147_483_647),
+        );
+
+        foreach ($spread as $key => $counts) {
+            $this->targets[$key] = [...$this->targets[$key] ?? self::emptyTarget(self::TIMING[0], self::TIMING[1]), ...$counts, 'first' => self::TIMING[0], 'spread' => $this->postedSpread, 'moments' => []];
+        }
+
+        $placed = array_sum(array_map(fn (array $counts): int => $counts['up'] + $counts['down'], $spread));
+
+        if ($placed < $this->postedVotes) {
+            $this->toast('Only '.$placed.' of the '.$this->postedVotes.' votes fit: no comment takes more votes than personas can vote on it.', 'warning');
+        }
+
+        $this->growVoters();
+        $this->change();
     }
 
     public function closeBreakdown(): void
@@ -528,7 +624,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
     #[On(self::LEAVE_EVENT)]
     public function askLeave(mixed $step): void
     {
-        if (! is_string($step) || ! in_array($step, ['next', 'previous', ...array_keys(EditStudioPlan::STEPS)], true)) {
+        if (! is_string($step) || ! in_array($step, ['next', 'previous', ...EditStudioPlan::stepKeys()], true)) {
             return;
         }
 
@@ -672,16 +768,25 @@ final class StudioPlanDiscussionVotesEditor extends Component
 
     public function render(): View
     {
+        $plan = $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
+        $nodes = $plan !== null ? $this->orderedNodes() : [];
+        // Every comment votes are prepared on: the plan's own, and a boost's comments already under its post. A save
+        // here writes votes only, so they are the same once it is made.
+        $anchors = $plan !== null ? $this->anchors($plan, $nodes) : [];
+
+        if ($plan !== null) {
+            $this->forgetVanished($anchors);
+            $this->adoptAppeared($anchors);
+        }
+
         if ($this->changed) {
-            $this->commit();
+            $this->commit($plan !== null ? $anchors : null);
         }
 
         $this->sync();
         $this->rememberAsked();
-        $plan = $this->planId !== 0 ? StudioPlan::query()->find($this->planId) : null;
-        $nodes = $plan !== null ? $this->orderedNodes() : [];
-        $rows = array_map(fn (StudioDiscussionNode $node): array => self::nodeRow($node), $nodes);
-        $labels = StudioPlanDiscussionEditor::labels(StudioPlanDiscussionEditor::ordered($rows));
+        $plan = $plan !== null ? StudioPlan::query()->find($this->planId) : null;
+        $labels = array_map(fn (array $anchor): string => $anchor['label'], $anchors);
         $saved = $plan !== null ? self::commentVotesOf($plan) : [];
         $drafted = $this->drafted();
         // The votes as they stand: the ones made of the settings while those are changed, the saved ones otherwise.
@@ -692,7 +797,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
             default => array_values(array_unique(array_column($saved, 'personaUserId'))),
         };
         $people = User::query()
-            ->whereKey(array_values(array_unique([...$voterIds, ...array_column($saved, 'personaUserId'), ...array_column($shown, 'personaUserId'), ...array_map(fn (StudioDiscussionNode $node): int => $node->persona_user_id, $nodes)])))
+            ->whereKey(array_values(array_unique([...$voterIds, ...array_column($saved, 'personaUserId'), ...array_column($shown, 'personaUserId'), ...array_column($anchors, 'writer')])))
             ->with('avatarAsset.variants')
             ->get()
             ->keyBy('id');
@@ -707,23 +812,39 @@ final class StudioPlanDiscussionVotesEditor extends Component
             $wrote[$node->persona_user_id][] = $labels[(int) $node->id] ?? '';
         }
 
-        $this->selected = $this->selected !== null && isset($this->targets[$this->selected]) ? $this->selected : null;
+        $this->selected = $this->selected !== null && isset($this->targets[$this->selected], $anchors[$this->selected]) ? $this->selected : null;
         $this->unsaved = $this->pending($saved);
-        $this->summary = $this->summaryOf($nodes, $saved, $eligible, $problems);
-        $chosenNode = collect($nodes)->first(fn (StudioDiscussionNode $node): bool => (int) $node->id === $this->selected);
-        $marked = array_map(fn (int $node): string => $labels[$node] ?? '', array_keys(array_filter($this->summary, fn (array $entry): bool => $entry['problem'] !== null)));
+        $this->summary = $this->summaryOf($anchors, $saved, $eligible, $problems);
+        $marked = array_map(fn (int|string $key): string => $labels[$key] ?? '', array_keys(array_filter($this->summary, fn (array $entry): bool => $entry['problem'] !== null)));
+        // What stands in the way of a save on a comment no longer drawn here, said all the same: never a save refused unsaid.
+        $stray = array_values(array_filter(
+            $this->getErrorBag()->toArray(),
+            fn (string $field): bool => preg_match('/^(?:targets|timing)\.(.+)$/', $field, $match) === 1 && ! isset($anchors[self::targetKey($match[1]) ?? '']),
+            ARRAY_FILTER_USE_KEY,
+        ));
+        $posted = array_filter($this->targets, is_string(...), ARRAY_FILTER_USE_KEY);
+        [$postedUp, $postedDown] = [array_sum(array_column($posted, 'up')), array_sum(array_column($posted, 'down'))];
+        $tallied = self::tallied($this->totalUp, $this->totalDown)
+            .($postedUp + $postedDown > 0 ? ' · +'.$postedUp.' / −'.$postedDown.' on comments already posted' : '');
         $this->status = match (true) {
+            $stray !== [] => 'comment votes: '.(string) ($stray[0][0] ?? 'not saved'),
             $this->unsaved && $marked !== [] => 'comment votes: fix what is marked on '.implode(', ', $marked),
-            $marked !== [] => self::tallied($this->totalUp, $this->totalDown).' · see what is marked on '.implode(', ', $marked),
-            default => self::tallied($this->totalUp, $this->totalDown),
+            $marked !== [] => $tallied.' · see what is marked on '.implode(', ', $marked),
+            default => $tallied,
         };
+        $nodeTargets = $this->nodeTargets();
 
         return view('livewire.admin.studio-plan-discussion-votes-editor', [
             'editable' => $this->writable(),
             'cap' => $cap,
             'voters' => $voters,
             'commentCount' => count($nodes),
-            'voted' => count(array_filter($this->targets, fn (array $target): bool => $target['up'] + $target['down'] > 0)),
+            'voted' => count(array_filter($nodeTargets, fn (array $target): bool => $target['up'] + $target['down'] > 0)),
+            // A boost's comments already under its post, and how many of them votes are prepared on.
+            'postedCount' => count($posted),
+            'postedVoted' => count(array_filter($posted, fn (array $target): bool => $target['up'] + $target['down'] > 0)),
+            'postedTotals' => [$postedUp, $postedDown],
+            'spreadChoices' => StudioPlanPostVotesEditor::SPREAD_CHOICES,
             'marked' => $marked,
             'listed' => $this->voterMode === 'manual' ? $this->personaList()->map(fn (User $persona): array => [
                 ...(StudioPlanFormat::author($persona) ?? []),
@@ -734,13 +855,13 @@ final class StudioPlanDiscussionVotesEditor extends Component
             'chosen' => array_map(fn (int $id): array => StudioPlanFormat::author($people->get($id)) ?? ['id' => $id, 'name' => 'Deleted user', 'username' => null, 'avatar' => null, 'initials' => '', 'status' => null, 'problem' => 'deleted'], $this->voterMode === 'manual' ? $this->voterIds : []),
             'voterTable' => $this->voterTable($shown, $voterIds, $people, $labels, $wrote),
             'chips' => [
-                'first' => self::chips(StudioPlanPostVotesEditor::FIRST_CHOICES, $this->targets !== [] ? array_values(array_unique(array_column($this->targets, 'first'))) : [$this->timingAsked['first']]),
-                'spread' => self::chips(StudioPlanPostVotesEditor::SPREAD_CHOICES, $this->targets !== [] ? array_values(array_unique(array_column($this->targets, 'spread'))) : [$this->timingAsked['spread']]),
+                'first' => self::chips(StudioPlanPostVotesEditor::FIRST_CHOICES, $nodeTargets !== [] ? array_values(array_unique(array_column($nodeTargets, 'first'))) : [$this->timingAsked['first']]),
+                'spread' => self::chips(StudioPlanPostVotesEditor::SPREAD_CHOICES, $nodeTargets !== [] ? array_values(array_unique(array_column($nodeTargets, 'spread'))) : [$this->timingAsked['spread']]),
             ],
-            'breakdown' => $chosenNode !== null ? $this->breakdown($chosenNode, $shown, $people, $labels, $nodes, $problems) : null,
-            'timing' => $this->timing($nodes, $shown, $saved, $people, $labels, $problems),
+            'breakdown' => $this->selected !== null ? $this->breakdown($anchors[$this->selected], $shown, $people, $anchors, $problems, $plan?->isBoost() === true) : null,
+            'timing' => $this->timing($anchors, $shown, $saved, $people, $problems, $plan?->isBoost() === true),
             'moving' => $plan !== null && ! $this->gone && ! $this->closed,
-            'changes' => $this->leaving !== null ? $this->changes($nodes, $saved, $labels) : [],
+            'changes' => $this->leaving !== null ? $this->changes($anchors, $saved) : [],
         ]);
     }
 
@@ -790,16 +911,18 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $this->treeFingerprint = self::treeOf($nodes);
         $this->targets = [];
 
-        foreach ($nodes as $node) {
-            $votes = array_values(array_filter($saved, fn (array $vote): bool => $vote['discussionNodeId'] === (int) $node->id));
+        // The plan's own comments, then — for a boost — those already under its post.
+        foreach ($this->anchors($plan, $nodes) as $key => $anchor) {
+            $votes = self::on($saved, $key);
             $up = count(array_filter($votes, fn (array $vote): bool => $vote['voteType'] === 'up'));
             // Each Persona's vote by its time after the comment, in the order they come.
-            $offsets = array_column(array_map(fn (array $vote): array => [(int) $vote['personaUserId'], (int) $vote['offsetSeconds'] - (int) $node->offset_seconds], $votes), 1, 0);
+            $offsets = array_column(array_map(fn (array $vote): array => [(int) $vote['personaUserId'], (int) $vote['offsetSeconds'] - $anchor['offset']], $votes), 1, 0);
             uksort($offsets, fn (int $a, int $b): int => [$offsets[$a], $a] <=> [$offsets[$b], $b]);
             $first = $offsets !== [] ? min($offsets) : self::TIMING[0];
             $spread = count($offsets) > 1 ? max($offsets) - min($offsets) : self::TIMING[1];
+            $laid = StudioVoteSpread::moments(count($offsets), $spread, BuildStudioDiscussionVotesData::spreadSalt($plan, $key));
 
-            $this->targets[(int) $node->id] = [
+            $this->targets[$key] = [
                 'up' => $up,
                 'down' => count($votes) - $up,
                 'priority' => 'normal',
@@ -808,15 +931,15 @@ final class StudioPlanDiscussionVotesEditor extends Component
                 // A vote away from its place in the spread came at a moment of its own.
                 'moments' => array_filter(
                     $offsets,
-                    fn (int $after, int $persona): bool => $after !== $first + (count($offsets) > 1 ? intdiv((int) array_search($persona, array_keys($offsets), true) * $spread, count($offsets) - 1) : 0),
+                    fn (int $after, int $persona): bool => $after !== $first + $laid[(int) array_search($persona, array_keys($offsets), true)],
                     ARRAY_FILTER_USE_BOTH,
                 ),
             ];
-            ksort($this->targets[(int) $node->id]['moments']);
+            ksort($this->targets[$key]['moments']);
         }
 
         $this->tally();
-        $voted = array_filter($this->targets, fn (array $target): bool => $target['up'] + $target['down'] > 0);
+        $voted = array_filter($this->nodeTargets(), fn (array $target): bool => $target['up'] + $target['down'] > 0);
 
         foreach (['first' => self::TIMING[0], 'spread' => self::TIMING[1]] as $field => $default) {
             $values = array_values(array_unique(array_column($voted, $field)));
@@ -834,7 +957,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
      */
     private function restoreAsked(): void
     {
-        $asked = $this->targets === [] ? session(self::ASKED_SESSION.'.'.$this->planId) : null;
+        $asked = $this->nodeTargets() === [] ? session(self::ASKED_SESSION.'.'.$this->planId) : null;
 
         if (! is_array($asked)) {
             return;
@@ -865,7 +988,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
 
         $key = self::ASKED_SESSION.'.'.$this->planId;
 
-        if ($this->targets !== [] || $this->totalUp + $this->totalDown === 0) {
+        if ($this->nodeTargets() !== [] || $this->totalUp + $this->totalDown === 0) {
             session()->forget($key);
 
             return;
@@ -909,8 +1032,8 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $kept = array_map(fn (StudioDiscussionNode $node): int => (int) $node->id, $this->orderedNodes());
 
         // The tree written anew as a whole, or written at last with totals asked of it already.
-        $anew = $this->targets !== [] && array_intersect_key($this->targets, array_flip($kept)) === [];
-        $first = $this->targets === [] && $this->totalUp + $this->totalDown > 0;
+        $anew = $this->nodeTargets() !== [] && array_intersect_key($this->nodeTargets(), array_flip($kept)) === [];
+        $first = $this->nodeTargets() === [] && $this->totalUp + $this->totalDown > 0;
 
         if ($kept !== [] && ($anew || $first)) {
             $this->carryOver($version);
@@ -925,10 +1048,11 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $targets = [];
 
         foreach ($nodes as $node) {
-            $targets[(int) $node->id] = $this->targets[(int) $node->id] ?? ['up' => 0, 'down' => 0, 'priority' => 'normal', 'first' => $this->timingAsked['first'], 'spread' => $this->timingAsked['spread'], 'moments' => []];
+            $targets[(int) $node->id] = $this->targets[(int) $node->id] ?? self::emptyTarget($this->timingAsked['first'], $this->timingAsked['spread']);
         }
 
-        $this->targets = $targets;
+        // The comments already under the post are no write of the discussion's: they stay as set.
+        $this->targets = $targets + array_filter($this->targets, is_string(...), ARRAY_FILTER_USE_KEY);
         $this->tally();
 
         if ($this->drafted()) {
@@ -947,7 +1071,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
     private function carryOver(int $version): void
     {
         [$mode, $ids, $count, $up, $down, $asked] = [$this->voterMode, $this->voterIds, $this->voterCount, $this->totalUp, $this->totalDown, $this->timingAsked];
-        $voted = array_filter($this->targets, fn (array $target): bool => $target['up'] + $target['down'] > 0) ?: $this->targets;
+        $voted = array_filter($this->nodeTargets(), fn (array $target): bool => $target['up'] + $target['down'] > 0) ?: $this->nodeTargets();
         $timing = $voted !== []
             ? ['first' => array_unique(array_column($voted, 'first')), 'spread' => array_unique(array_column($voted, 'spread'))]
             : ['first' => [$asked['first']], 'spread' => [$asked['spread']]];
@@ -956,7 +1080,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $this->lockVersion = $version;
         [$this->voterMode, $this->voterIds, $this->voterCount, $this->timingAsked] = [$mode, $ids, $count, $asked];
 
-        foreach (array_keys($this->targets) as $node) {
+        foreach (array_keys($this->nodeTargets()) as $node) {
             foreach ($timing as $field => $values) {
                 if (count($values) === 1) {
                     $this->targets[$node][$field] = (int) reset($values);
@@ -1058,19 +1182,19 @@ final class StudioPlanDiscussionVotesEditor extends Component
     private function tallyWay(string $way): void
     {
         if ($way === 'up') {
-            $this->totalUp = array_sum(array_column($this->targets, 'up'));
+            $this->totalUp = array_sum(array_column($this->nodeTargets(), 'up'));
 
             return;
         }
 
-        $this->totalDown = array_sum(array_column($this->targets, 'down'));
+        $this->totalDown = array_sum(array_column($this->nodeTargets(), 'down'));
     }
 
-    /** The totals as the comments' votes add up. */
+    /** The totals as the plan's own comments' votes add up: those already under the post count apart. */
     private function tally(): void
     {
-        $this->totalUp = array_sum(array_column($this->targets, 'up'));
-        $this->totalDown = array_sum(array_column($this->targets, 'down'));
+        $this->totalUp = array_sum(array_column($this->nodeTargets(), 'up'));
+        $this->totalDown = array_sum(array_column($this->nodeTargets(), 'down'));
     }
 
     /**
@@ -1168,10 +1292,18 @@ final class StudioPlanDiscussionVotesEditor extends Component
      * Saves the votes the settings make now, unless they are the saved ones
      * already. What can't be made is marked where it is, and nothing is saved
      * until it is fixed.
+     *
+     * @param  array<int|string, array<string, mixed>>|null  $anchors  the comments votes are prepared on (anchors()), when already read
      */
-    private function commit(): void
+    private function commit(?array $anchors = null): void
     {
         $this->changed = false;
+        $plan = $anchors === null && $this->writable() ? StudioPlan::query()->find($this->planId) : null;
+        $anchors ??= $plan !== null ? $this->anchors($plan) : null;
+
+        if ($anchors !== null) {
+            $this->forgetVanished($anchors);
+        }
 
         if (! $this->writable() || ! $this->drafted()) {
             return;
@@ -1192,6 +1324,95 @@ final class StudioPlanDiscussionVotesEditor extends Component
         }
 
         $this->write(array_map(fn (array $vote): StudioVoteData => new StudioVoteData(...$vote), $this->preview));
+    }
+
+    /**
+     * The comments already under the post it no longer shows — hidden or
+     * deleted since the editor read them — taken out of the settings: no
+     * vote on one could be cast, and while it stood every save would be
+     * refused. One given no votes goes unsaid, and the votes as saved are
+     * still the saved ones; one given votes takes them along, says so once,
+     * and the change is saved as any other is. Votes go only with a comment
+     * the post really stopped showing (stillShown()): one merely no longer
+     * drawn — past the latest StudioBoostThread::MOST_SHOWN, its votes not
+     * saved yet — keeps them, and is drawn again once they are saved
+     * (StudioBoostThread::shownFor()).
+     *
+     * @param  array<int|string, array<string, mixed>>  $anchors  the comments votes are prepared on now (anchors()), read from the plan as it is
+     */
+    private function forgetVanished(array $anchors): void
+    {
+        if (! $this->writable()) {
+            return;
+        }
+
+        $vanished = array_diff_key(array_filter($this->targets, is_string(...), ARRAY_FILTER_USE_KEY), $anchors);
+        $voted = array_keys(array_filter($vanished, fn (array $target): bool => $target['up'] + $target['down'] > 0));
+        $vanished = array_diff_key($vanished, array_flip($this->stillShown($voted)));
+
+        if ($vanished === []) {
+            return;
+        }
+
+        $wasSaved = $this->settingsKey() === $this->savedFor;
+        $this->targets = array_diff_key($this->targets, $vanished);
+        $this->selected = isset($vanished[$this->selected ?? '']) ? null : $this->selected;
+        $votes = array_sum(array_map(fn (array $target): int => $target['up'] + $target['down'], $vanished));
+
+        if ($votes === 0) {
+            $this->savedFor = $wasSaved ? $this->settingsKey() : $this->savedFor;
+
+            return;
+        }
+
+        $one = count($vanished) === 1;
+        $this->toast(($one ? 'A comment' : count($vanished).' comments').' already under the post '.($one ? 'is' : 'are').' no longer shown there: '
+            .($one ? 'its ' : 'their ').$votes.' prepared '.($votes === 1 ? 'vote is' : 'votes are').' taken away.', 'warning');
+        $this->change();
+    }
+
+    /**
+     * Of these comments already under a boost's post, by their keys
+     * (`p{comment}`), the ones a vote may still be on — the rule the votes
+     * are made by (StudioBoostThread::stillShown()), however many came since.
+     *
+     * @param  list<int|string>  $keys
+     * @return list<string>
+     */
+    private function stillShown(array $keys): array
+    {
+        $plan = $keys !== [] ? StudioPlan::query()->find($this->planId) : null;
+
+        return $plan === null ? [] : StudioBoostThread::stillShown($plan, array_map(fn (int|string $key): int => (int) substr((string) $key, 1), $keys))
+            ->keys()
+            ->map(fn (int $id): string => 'p'.$id)
+            ->all();
+    }
+
+    /**
+     * The comments already under the post it shows now that it did not when
+     * the editor read them — written since by a member, say — taken into the
+     * settings with no votes yet, so that each can be opened and given votes
+     * as the others are. Those already set keep their settings, and none
+     * given no votes is a change: the votes as saved are still the saved ones.
+     *
+     * @param  array<int|string, array<string, mixed>>  $anchors  the comments votes are prepared on now (anchors()), read from the plan as it is
+     */
+    private function adoptAppeared(array $anchors): void
+    {
+        $appeared = array_diff_key(array_filter($anchors, fn (array $anchor): bool => $anchor['posted']), $this->targets);
+
+        if ($appeared === []) {
+            return;
+        }
+
+        $wasSaved = $this->settingsKey() === $this->savedFor;
+
+        foreach (array_keys($appeared) as $key) {
+            $this->targets[$key] = self::emptyTarget(self::TIMING[0], self::TIMING[1]);
+        }
+
+        $this->savedFor = $wasSaved ? $this->settingsKey() : $this->savedFor;
     }
 
     /** The settings are the saved votes' now: the saved ones preferred again, as drawn. */
@@ -1216,7 +1437,15 @@ final class StudioPlanDiscussionVotesEditor extends Component
             return;
         }
 
-        $need = max([0, ...array_map(fn (array $target): int => $target['up'] + $target['down'], $this->targets)]);
+        $need = max([0, ...array_map(fn (array $target): int => $target['up'] + $target['down'], $this->nodeTargets())]);
+        $plan = array_filter($this->targets, is_string(...), ARRAY_FILTER_USE_KEY) !== [] ? StudioPlan::query()->find($this->planId) : null;
+
+        // A comment already under the post: none of its writer, nor the Personas that voted on it on the site.
+        foreach ($plan !== null ? $this->anchors($plan) : [] as $key => $anchor) {
+            if ($anchor['posted'] && isset($this->targets[$key])) {
+                $need = max($need, $this->targets[$key]['up'] + $this->targets[$key]['down'] + count($anchor['leftOut']) - 1);
+            }
+        }
 
         if ($need >= $this->voterCount) {
             $this->voterCount = max($this->voterCount, min($need + 1, count(app(PersonasQuery::class)->activeIds())));
@@ -1349,10 +1578,17 @@ final class StudioPlanDiscussionVotesEditor extends Component
     /** The settings as BuildStudioDiscussionVotesData takes them. */
     private function settings(): StudioDiscussionVotesSettings
     {
-        $targets = [];
+        [$targets, $posted] = [[], []];
 
         foreach ($this->targets as $node => $target) {
-            $targets[(int) $node] = new StudioDiscussionVoteTargetSettings((int) $node, $target['up'], $target['down'], $target['priority'], $target['first'], $target['spread'], $target['moments']);
+            if (is_string($node)) {
+                $comment = (int) substr($node, 1);
+                $posted[$comment] = new StudioDiscussionVoteTargetSettings(0, $target['up'], $target['down'], $target['priority'], $target['first'], $target['spread'], $target['moments'], commentId: $comment);
+
+                continue;
+            }
+
+            $targets[$node] = new StudioDiscussionVoteTargetSettings($node, $target['up'], $target['down'], $target['priority'], $target['first'], $target['spread'], $target['moments']);
         }
 
         return new StudioDiscussionVotesSettings(
@@ -1362,6 +1598,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
             targets: $targets,
             seed: $this->seed ?? 1,
             keepSaved: $this->keepSaved,
+            posted: $posted,
         );
     }
 
@@ -1456,7 +1693,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
      */
     private static function comparable(array $votes): array
     {
-        $rows = array_map(fn (array $vote): array => [(int) $vote['offsetSeconds'], (int) $vote['sortOrder'], $vote['id'], $vote['personaUserId'], $vote['voteType'], $vote['discussionNodeId']], $votes);
+        $rows = array_map(fn (array $vote): array => [(int) $vote['offsetSeconds'], (int) $vote['sortOrder'], $vote['id'], $vote['personaUserId'], $vote['voteType'], $vote['discussionNodeId'], $vote['commentId'] ?? null], $votes);
         sort($rows);
 
         return array_map(fn (array $row): array => [$row[0], ...array_slice($row, 2)], $rows);
@@ -1485,29 +1722,22 @@ final class StudioPlanDiscussionVotesEditor extends Component
      *
      * @param  list<array<string, mixed>>  $votes
      * @param  Collection<int, User>  $people
-     * @param  array<int, string>  $labels
-     * @param  list<StudioDiscussionNode>  $nodes
+     * @param  array<int|string, array<string, mixed>>  $anchors  the comments voted on, by key (anchors())
      * @param  array<int, string>  $problems
      * @return list<array<string, mixed>>
      */
-    private function rows(array $votes, Collection $people, array $labels, array $nodes, array $problems): array
+    private function rows(array $votes, Collection $people, array $anchors, array $problems): array
     {
-        $byId = [];
-
-        foreach ($nodes as $node) {
-            $byId[(int) $node->id] = $node;
-        }
-
-        return array_map(function (array $vote) use ($people, $labels, $byId, $problems): array {
-            $node = $byId[(int) $vote['discussionNodeId']] ?? null;
+        return array_map(function (array $vote) use ($people, $anchors, $problems): array {
+            $anchor = $anchors[self::voteKey($vote)] ?? null;
 
             return [
                 'persona' => StudioPlanFormat::author($people->get($vote['personaUserId'])),
-                'label' => $labels[(int) $vote['discussionNodeId']] ?? 'A deleted comment',
-                'body' => $node !== null ? Str::limit((string) $node->body, 60) : '',
+                'label' => $anchor['label'] ?? 'A deleted comment',
+                'body' => $anchor !== null ? Str::limit((string) $anchor['body'], 60) : '',
                 'vote' => $vote['voteType'],
                 'when' => '+'.StudioPlanDiscussionEditor::relative((int) $vote['offsetSeconds']),
-                'after' => $node !== null ? '+'.StudioPlanDiscussionEditor::relative((int) $vote['offsetSeconds'] - (int) $node->offset_seconds).' after it' : '',
+                'after' => $anchor !== null ? '+'.StudioPlanDiscussionEditor::relative((int) $vote['offsetSeconds'] - (int) $anchor['offset']).' after it' : '',
                 'offset' => (int) $vote['offsetSeconds'],
                 'problem' => $vote['id'] !== null ? ($problems[(int) $vote['id']] ?? null) : null,
             ];
@@ -1522,7 +1752,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
      * @param  list<array<string, mixed>>  $votes
      * @param  list<int>  $voterIds
      * @param  Collection<int, User>  $people
-     * @param  array<int, string>  $labels
+     * @param  array<int|string, string>  $labels
      * @param  array<int, list<string>>  $wrote
      * @return array<string, mixed>
      */
@@ -1531,7 +1761,7 @@ final class StudioPlanDiscussionVotesEditor extends Component
         $by = [];
 
         foreach ($votes as $vote) {
-            $by[$vote['personaUserId']][$vote['voteType']][] = $labels[(int) $vote['discussionNodeId']] ?? '?';
+            $by[$vote['personaUserId']][$vote['voteType']][] = $labels[self::voteKey($vote)] ?? '?';
         }
 
         foreach ($by as $id => $ways) {
@@ -1570,29 +1800,28 @@ final class StudioPlanDiscussionVotesEditor extends Component
      * its moment: how many up and down, whether that is not saved yet, and
      * what stands in the way of them.
      *
-     * @param  list<StudioDiscussionNode>  $nodes
+     * @param  array<int|string, array<string, mixed>>  $anchors  the comments votes are prepared on, by key (anchors())
      * @param  list<array<string, mixed>>  $saved
      * @param  list<int>  $eligible
      * @param  array<int, string>  $problems
-     * @return array<int, array{up: int, down: int, changed: bool, problem: string|null}>
+     * @return array<int|string, array{up: int, down: int, changed: bool, problem: string|null}>
      */
-    private function summaryOf(array $nodes, array $saved, array $eligible, array $problems): array
+    private function summaryOf(array $anchors, array $saved, array $eligible, array $problems): array
     {
         $summary = [];
 
-        foreach ($nodes as $node) {
-            $id = (int) $node->id;
-            $target = $this->targets[$id] ?? ['up' => 0, 'down' => 0, 'priority' => 'normal', 'first' => self::TIMING[0], 'spread' => self::TIMING[1], 'moments' => []];
-            $savedOn = self::on($saved, $id);
+        foreach ($anchors as $key => $anchor) {
+            $target = $this->targets[$key] ?? self::emptyTarget(self::TIMING[0], self::TIMING[1]);
+            $savedOn = self::on($saved, $key);
             $up = count(array_filter($savedOn, fn (array $vote): bool => $vote['voteType'] === 'up'));
 
-            $summary[$id] = [
+            $summary[$key] = [
                 'up' => $target['up'],
                 'down' => $target['down'],
                 'changed' => $this->unsaved && ($this->preview !== null
-                    ? self::moments(self::on($this->preview, $id)) !== self::moments($savedOn)
+                    ? self::moments(self::on($this->preview, $key)) !== self::moments($savedOn)
                     : [$target['up'], $target['down']] !== [$up, count($savedOn) - $up]),
-                'problem' => $this->problemOf($node, $target, $eligible, $problems, $savedOn),
+                'problem' => $this->problemOf($key, $anchor['leftOut'], $target, $eligible, $problems, $savedOn),
             ];
         }
 
@@ -1604,18 +1833,19 @@ final class StudioPlanDiscussionVotesEditor extends Component
      * that can't be made, the voters it is short, or what keeps a saved vote
      * on it from being cast.
      *
+     * @param  list<int>  $leftOut  who never votes on it: its writer, and for a comment already under the post who voted on it there
      * @param  array{up: int, down: int, priority: string, first: int, spread: int, moments: array<int, int>}  $target
      * @param  list<int>  $eligible
      * @param  array<int, string>  $problems
      * @param  list<array<string, mixed>>  $savedOn
      */
-    private function problemOf(StudioDiscussionNode $node, array $target, array $eligible, array $problems, array $savedOn): ?string
+    private function problemOf(int|string $key, array $leftOut, array $target, array $eligible, array $problems, array $savedOn): ?string
     {
         $errors = $this->getErrorBag();
-        $can = count(array_diff($eligible, [$node->persona_user_id]));
+        $can = count(array_diff($eligible, $leftOut));
         $short = $this->voterMode === 'manual' ? max(0, $target['up'] + $target['down'] - $can) : 0;
 
-        foreach (["targets.{$node->id}", "timing.{$node->id}"] as $field) {
+        foreach (["targets.{$key}", "timing.{$key}"] as $field) {
             if ($errors->has($field)) {
                 return $errors->first($field);
             }
@@ -1637,37 +1867,40 @@ final class StudioPlanDiscussionVotesEditor extends Component
     /**
      * The breakdown of the comment opened beside the tree: the comment, its
      * votes as set here — how many, its priority, when they come — and each
-     * vote as it stands: who casts it, which way, and when.
+     * vote as it stands: who casts it, which way, and when. A comment already
+     * under the post has no priority: it takes no share of the totals.
      *
+     * @param  array<string, mixed>  $anchor  the comment opened (anchors())
      * @param  list<array<string, mixed>>  $shown
      * @param  Collection<int, User>  $people
-     * @param  array<int, string>  $labels
-     * @param  list<StudioDiscussionNode>  $nodes
+     * @param  array<int|string, array<string, mixed>>  $anchors
      * @param  array<int, string>  $problems
      * @return array<string, mixed>
      */
-    private function breakdown(StudioDiscussionNode $node, array $shown, Collection $people, array $labels, array $nodes, array $problems): array
+    private function breakdown(array $anchor, array $shown, Collection $people, array $anchors, array $problems, bool $boost): array
     {
-        $id = (int) $node->id;
-        $target = $this->targets[$id];
+        $key = $anchor['key'];
+        $target = $this->targets[$key];
 
         return [
-            'id' => $id,
-            'label' => $labels[$id] ?? '',
-            'replyTo' => $node->parent_id !== null ? ($labels[(int) $node->parent_id] ?? null) : null,
-            'persona' => StudioPlanFormat::author($people->get($node->persona_user_id)),
-            'body' => Str::limit((string) $node->body, 180),
-            'at' => '+'.StudioPlanDiscussionEditor::relative((int) $node->offset_seconds),
+            'id' => $key,
+            'posted' => $anchor['posted'],
+            'label' => $anchor['label'],
+            'replyTo' => $anchor['parent'],
+            'persona' => StudioPlanFormat::author($people->get($anchor['writer'])),
+            'body' => Str::limit((string) $anchor['body'], 180),
+            'at' => '+'.StudioPlanDiscussionEditor::relative((int) $anchor['offset']),
+            'from' => $boost ? 'the start' : 'the post',
             ...$target,
             'chips' => [
                 'first' => self::chips(StudioPlanPostVotesEditor::FIRST_CHOICES, [$target['first']]),
                 'spread' => self::chips(StudioPlanPostVotesEditor::SPREAD_CHOICES, [$target['spread']]),
             ],
-            'window' => self::window((int) $node->offset_seconds, $target, self::on($shown, $id)),
-            'changed' => $this->summary[$id]['changed'] ?? false,
-            'problem' => $this->summary[$id]['problem'] ?? null,
+            'window' => self::window((int) $anchor['offset'], $target, self::on($shown, $key)),
+            'changed' => $this->summary[$key]['changed'] ?? false,
+            'problem' => $this->summary[$key]['problem'] ?? null,
             'waiting' => $this->drafted() && $this->preview === null,
-            'votes' => $this->rows(self::on($shown, $id), $people, $labels, $nodes, $problems),
+            'votes' => $this->rows(self::on($shown, $key), $people, $anchors, $problems),
         ];
     }
 
@@ -1676,92 +1909,83 @@ final class StudioPlanDiscussionVotesEditor extends Component
      * they come after the post — a comment before the votes at its moment —
      * each with who, what it comes after and when, and its moment to change:
      * a comment with its votes as set here, a vote with whether it is not
-     * saved and what keeps it from being cast.
+     * saved and what keeps it from being cast. A boost's comments already
+     * under its post are among them at their own moments — fixed, never
+     * moved here — with the votes prepared on them.
      *
-     * @param  list<StudioDiscussionNode>  $nodes
+     * @param  array<int|string, array<string, mixed>>  $anchors  the comments votes are prepared on, by key (anchors())
      * @param  list<array<string, mixed>>  $shown
      * @param  list<array<string, mixed>>  $saved
      * @param  Collection<int, User>  $people
-     * @param  array<int, string>  $labels
      * @param  array<int, string>  $problems
      * @return list<array<string, mixed>>
      */
-    private function timing(array $nodes, array $shown, array $saved, Collection $people, array $labels, array $problems): array
+    private function timing(array $anchors, array $shown, array $saved, Collection $people, array $problems, bool $boost): array
     {
-        $byId = [];
-
-        foreach ($nodes as $node) {
-            $byId[(int) $node->id] = $node;
-        }
-
-        $label = fn (int $node): string => $labels[$node] ?? '';
-        $kept = array_flip(array_map(fn (array $vote): string => implode('|', [$vote['personaUserId'], $vote['discussionNodeId'], $vote['voteType'], (int) $vote['offsetSeconds']]), $saved));
+        $kept = array_flip(array_map(fn (array $vote): string => implode('|', [$vote['personaUserId'], self::voteKey($vote), $vote['voteType'], (int) $vote['offsetSeconds']]), $saved));
         $rows = [];
 
-        foreach ($nodes as $node) {
-            $id = (int) $node->id;
-            $parent = $node->parent_id !== null ? ($byId[(int) $node->parent_id] ?? null) : null;
+        foreach ($anchors as $key => $anchor) {
+            $reply = $anchor['parent'] !== null;
 
             $rows[] = [
-                'kind' => $parent !== null ? 'reply' : 'comment',
-                'key' => 'node-'.$id,
-                'node' => $id,
+                'kind' => $reply ? 'reply' : 'comment',
+                'key' => 'node-'.$key,
+                'node' => $key,
+                'posted' => $anchor['posted'],
                 'persona' => null,
-                'action' => ($parent !== null ? 'Reply ' : 'Comment ').$label($id),
-                'who' => StudioPlanFormat::author($people->get($node->persona_user_id)),
-                'parent' => $parent !== null ? $label((int) $parent->id) : 'Post',
-                'seconds' => (int) $node->offset_seconds,
-                'after' => $parent !== null ? '+'.StudioPlanDiscussionEditor::relative((int) $node->offset_seconds - (int) $parent->offset_seconds) : null,
-                'dependency' => $parent !== null ? 'After '.$label((int) $parent->id).' at +'.StudioPlanDiscussionEditor::relative((int) $parent->offset_seconds) : 'After the post',
-                'votes' => [$this->summary[$id]['up'] ?? 0, $this->summary[$id]['down'] ?? 0],
-                'window' => self::window((int) $node->offset_seconds, $this->targets[$id] ?? ['up' => 0, 'down' => 0, 'priority' => 'normal', 'first' => self::TIMING[0], 'spread' => self::TIMING[1], 'moments' => []], self::on($shown, $id)),
+                'action' => ($anchor['posted'] ? ($reply ? 'Existing reply ' : 'Existing comment ') : ($reply ? 'Reply ' : 'Comment ')).$anchor['label'],
+                'who' => StudioPlanFormat::author($people->get($anchor['writer'])),
+                'parent' => $reply ? $anchor['parent'] : 'Post',
+                'seconds' => (int) $anchor['offset'],
+                'after' => $reply && $anchor['parentOffset'] !== null ? '+'.StudioPlanDiscussionEditor::relative(max(0, (int) $anchor['offset'] - (int) $anchor['parentOffset'])) : null,
+                'dependency' => match (true) {
+                    $anchor['posted'] => 'Already posted',
+                    $reply => 'After '.$anchor['parent'].' at +'.StudioPlanDiscussionEditor::relative((int) $anchor['parentOffset']),
+                    default => $boost ? 'After the start' : 'After the post',
+                },
+                'votes' => [$this->summary[$key]['up'] ?? 0, $this->summary[$key]['down'] ?? 0],
+                'window' => self::window((int) $anchor['offset'], $this->targets[$key] ?? self::emptyTarget(self::TIMING[0], self::TIMING[1]), self::on($shown, $key)),
                 'vote' => null,
-                'changed' => $this->summary[$id]['changed'] ?? false,
-                'problem' => $this->summary[$id]['problem'] ?? null,
+                'changed' => $this->summary[$key]['changed'] ?? false,
+                'problem' => $this->summary[$key]['problem'] ?? null,
                 'order' => 0,
             ];
         }
 
         foreach ($shown as $vote) {
-            $node = $byId[(int) $vote['discussionNodeId']] ?? null;
+            $key = self::voteKey($vote);
+            $anchor = $anchors[$key] ?? null;
 
-            if ($node === null) {
+            if ($anchor === null) {
                 continue;
             }
 
-            $on = $label((int) $node->id);
-
             $rows[] = [
                 'kind' => 'vote',
-                'key' => 'vote-'.$node->id.'-'.$vote['personaUserId'],
-                'node' => (int) $node->id,
+                'key' => 'vote-'.$key.'-'.$vote['personaUserId'],
+                'node' => $key,
+                'posted' => $anchor['posted'],
                 'persona' => (int) $vote['personaUserId'],
                 'action' => $vote['voteType'] === 'up' ? 'Vote up' : 'Vote down',
                 'who' => StudioPlanFormat::author($people->get($vote['personaUserId'])),
-                'parent' => $on,
+                'parent' => $anchor['label'],
                 'seconds' => (int) $vote['offsetSeconds'],
-                'after' => '+'.StudioPlanDiscussionEditor::relative((int) $vote['offsetSeconds'] - (int) $node->offset_seconds),
-                'dependency' => 'After '.$on.' at +'.StudioPlanDiscussionEditor::relative((int) $node->offset_seconds),
+                'after' => '+'.StudioPlanDiscussionEditor::relative((int) $vote['offsetSeconds'] - (int) $anchor['offset']),
+                'dependency' => 'After '.$anchor['label'].' at +'.StudioPlanDiscussionEditor::relative((int) $anchor['offset']),
                 'votes' => null,
                 'window' => null,
                 'vote' => $vote['voteType'],
-                'changed' => $this->unsaved && ! isset($kept[implode('|', [$vote['personaUserId'], $vote['discussionNodeId'], $vote['voteType'], (int) $vote['offsetSeconds']])]),
+                'changed' => $this->unsaved && ! isset($kept[implode('|', [$vote['personaUserId'], $key, $vote['voteType'], (int) $vote['offsetSeconds']])]),
                 'problem' => $vote['id'] !== null ? ($problems[(int) $vote['id']] ?? null) : null,
                 'order' => 1,
             ];
         }
 
+        // By moment; a comment of the plan's own before one already there at the same moment, which comes before the votes.
         usort($rows, fn (array $a, array $b): int => [$a['seconds'], $a['order']] <=> [$b['seconds'], $b['order']]);
 
         return $rows;
-    }
-
-    /** A comment's label in the tree, read when one action needs it. */
-    private function labelOf(int $node): string
-    {
-        $rows = array_map(fn (StudioDiscussionNode $node): array => self::nodeRow($node), $this->orderedNodes());
-
-        return StudioPlanDiscussionEditor::labels(StudioPlanDiscussionEditor::ordered($rows))[$node] ?? 'its comment';
     }
 
     /**
@@ -1769,29 +1993,28 @@ final class StudioPlanDiscussionVotesEditor extends Component
      * leaving: each changed comment's votes as set here and as saved, or what
      * stands in the way of saving them.
      *
-     * @param  list<StudioDiscussionNode>  $nodes
+     * @param  array<int|string, array<string, mixed>>  $anchors
      * @param  list<array<string, mixed>>  $saved
-     * @param  array<int, string>  $labels
      * @return list<array{label: string, text: string, problem: bool}>
      */
-    private function changes(array $nodes, array $saved, array $labels): array
+    private function changes(array $anchors, array $saved): array
     {
         $changes = [];
 
-        foreach ($nodes as $node) {
-            $entry = $this->summary[(int) $node->id] ?? null;
+        foreach ($anchors as $key => $anchor) {
+            $entry = $this->summary[$key] ?? null;
 
             if ($entry === null || (! $entry['changed'] && $entry['problem'] === null)) {
                 continue;
             }
 
-            $savedOn = self::on($saved, (int) $node->id);
+            $savedOn = self::on($saved, $key);
             $up = count(array_filter($savedOn, fn (array $vote): bool => $vote['voteType'] === 'up'));
             $now = '+'.$entry['up'].' / −'.$entry['down'];
             $was = '+'.$up.' / −'.(count($savedOn) - $up);
 
             $changes[] = [
-                'label' => $labels[(int) $node->id] ?? '',
+                'label' => $anchor['label'],
                 'text' => $entry['problem'] ?? ($now === $was ? $now.' · other voters or moments than saved' : $now.' · saved '.$was),
                 'problem' => $entry['problem'] !== null,
             ];
@@ -1801,14 +2024,136 @@ final class StudioPlanDiscussionVotesEditor extends Component
     }
 
     /**
-     * The votes on one comment.
+     * The votes on one comment: one of the plan's own by its id, one already
+     * under the post by `p{comment}`.
      *
      * @param  list<array<string, mixed>>  $votes
      * @return list<array<string, mixed>>
      */
-    private static function on(array $votes, int $node): array
+    private static function on(array $votes, int|string $node): array
     {
-        return array_values(array_filter($votes, fn (array $vote): bool => (int) $vote['discussionNodeId'] === $node));
+        return array_values(array_filter($votes, fn (array $vote): bool => self::voteKey($vote) === $node));
+    }
+
+    /**
+     * What a vote is on, as the targets key it: its comment's id, or
+     * `p{comment}` for one already under the post.
+     *
+     * @param  array<string, mixed>  $vote
+     */
+    private static function voteKey(array $vote): int|string
+    {
+        return ($vote['commentId'] ?? null) !== null ? 'p'.$vote['commentId'] : (int) $vote['discussionNodeId'];
+    }
+
+    /** A target as a request names it: a comment's id, or `p{comment}` for one already under the post; none for anything else. */
+    private static function targetKey(mixed $key): int|string|null
+    {
+        return match (true) {
+            is_int($key) && $key > 0 => $key,
+            is_string($key) && preg_match('/^[1-9]\d{0,18}$/', $key) === 1 => (int) $key,
+            is_string($key) && preg_match('/^p[1-9]\d{0,18}$/', $key) === 1 => $key,
+            default => null,
+        };
+    }
+
+    /**
+     * The plan's own comments' votes as set here: what the totals add up and
+     * share out.
+     *
+     * @return array<int, array{up: int, down: int, priority: string, first: int, spread: int, moments: array<int, int>}>
+     */
+    private function nodeTargets(): array
+    {
+        return array_filter($this->targets, is_int(...), ARRAY_FILTER_USE_KEY);
+    }
+
+    /** @return array{up: int, down: int, priority: string, first: int, spread: int, moments: array<int, int>} */
+    private static function emptyTarget(int $first, int $spread): array
+    {
+        return ['up' => 0, 'down' => 0, 'priority' => 'normal', 'first' => $first, 'spread' => $spread, 'moments' => []];
+    }
+
+    /**
+     * Every comment votes are prepared on here, by its key, in the order the
+     * tree draws them: the plan's own — C1, C2, … at their moments after the
+     * post — then, for a boost, each comment already under its post the post
+     * still shows and the plan did not write itself (StudioBoostThread::shownFor(),
+     * writtenBy()): the latest, and every one with votes prepared on it,
+     * however old — E1, E2, … as the tree names them (postedLabels()), at its
+     * own moment after the start, never before it
+     * (BuildStudioDiscussionVotesData::postedMoment()). Each with its writer,
+     * who never votes on it, the others who never do — a Persona that voted on
+     * a comment already there on the site, or that another approved or running
+     * plan of the post is still to vote on it with (StudioBoostCastVotes) —
+     * and that comment's score on the site now.
+     *
+     * @param  list<StudioDiscussionNode>|null  $nodes  the plan's comments in the tree's order, when already read
+     * @return array<int|string, array{key: int|string, posted: bool, label: string, writer: int, offset: int, body: string, parent: string|null, parentOffset: int|null, leftOut: list<int>, score: int}>
+     */
+    private function anchors(StudioPlan $plan, ?array $nodes = null): array
+    {
+        $nodes ??= $this->orderedNodes();
+        $labels = StudioPlanDiscussionEditor::labels(StudioPlanDiscussionEditor::ordered(array_map(fn (StudioDiscussionNode $node): array => self::nodeRow($node), $nodes)));
+        $byId = [];
+        $anchors = [];
+
+        foreach ($nodes as $node) {
+            $byId[(int) $node->id] = $node;
+        }
+
+        foreach ($nodes as $node) {
+            $parent = $node->parent_id !== null ? ($byId[(int) $node->parent_id] ?? null) : null;
+
+            $anchors[(int) $node->id] = [
+                'key' => (int) $node->id,
+                'posted' => false,
+                'label' => $labels[(int) $node->id] ?? '',
+                'writer' => (int) $node->persona_user_id,
+                'offset' => (int) $node->offset_seconds,
+                'body' => (string) $node->body,
+                'parent' => $parent !== null ? ($labels[(int) $parent->id] ?? '') : null,
+                'parentOffset' => $parent !== null ? (int) $parent->offset_seconds : null,
+                'leftOut' => [(int) $node->persona_user_id],
+                'score' => 0,
+            ];
+        }
+
+        $post = $plan->isBoost() && $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
+
+        if ($post === null || ! $post->canReceiveComments()) {
+            return $anchors;
+        }
+
+        $thread = StudioBoostThread::shownFor($post, $plan);
+        $written = StudioBoostThread::writtenBy($plan);
+        $names = $thread->postedLabels($written);
+        $voted = StudioBoostCastVotes::commentVoters($plan, withScheduled: true);
+        $scores = Comment::query()->whereKey(array_column($thread->comments, 'id'))->get(['id', 'upvotes_count', 'downvotes_count'])
+            ->mapWithKeys(fn (Comment $comment): array => [(int) $comment->id => (int) $comment->upvotes_count - (int) $comment->downvotes_count])->all();
+        $moments = array_column(array_map(fn (array $comment): array => [$comment['id'], BuildStudioDiscussionVotesData::postedMoment($plan, $comment['created_at'])], $thread->comments), 1, 0);
+
+        foreach ($thread->comments as $comment) {
+            if (isset($written[$comment['id']])) {
+                continue;
+            }
+
+            $anchors['p'.$comment['id']] = [
+                'key' => 'p'.$comment['id'],
+                'posted' => true,
+                'label' => $names[$comment['id']] ?? '',
+                'writer' => $comment['user_id'],
+                'offset' => $moments[$comment['id']],
+                'body' => $comment['body'],
+                // Under a comment already there, or under one the plan wrote: named, and timed, as its own.
+                'parent' => $comment['parent_id'] !== null ? ($names[$comment['parent_id']] ?? $anchors[$written[$comment['parent_id']] ?? 0]['label'] ?? null) : null,
+                'parentOffset' => $comment['parent_id'] !== null ? (isset($names[$comment['parent_id']]) ? ($moments[$comment['parent_id']] ?? null) : ($anchors[$written[$comment['parent_id']] ?? 0]['offset'] ?? null)) : null,
+                'leftOut' => array_values(array_unique([$comment['user_id'], ...$voted[$comment['id']] ?? []])),
+                'score' => $scores[$comment['id']] ?? 0,
+            ];
+        }
+
+        return $anchors;
     }
 
     /**

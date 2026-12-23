@@ -298,6 +298,24 @@ it('chooses a comment\'s priority from the keyboard, one tab stop for the group'
     waitForScript($page, "document.querySelector('{$checked}').textContent.trim() !== '{$before}' && document.activeElement === document.querySelector('{$checked}')");
 });
 
+it('chooses how long a boost spreads the posted comments\' votes over from the keyboard, one tab stop for the group', function () {
+    $post = memberPublishedPost();
+    postedComment($post, '2026-12-01 00:15:00', body: 'Such calm water here.');
+    $page = visitDiscussionVotes(studioBoostOf($post));
+
+    $group = '.rg-admin-studio__votes-chips[role=radiogroup][aria-label^="Spread the posted comments"]';
+    $checked = "{$group} [role=radio][aria-checked=true]";
+    waitForScript($page, "!! document.querySelector(`{$checked}`)");
+    $before = $page->script("document.querySelector(`{$checked}`).textContent.trim()");
+
+    expect($page->script("[...document.querySelectorAll(`{$group} [role=radio]`)].filter((radio) => radio.tabIndex === 0).length"))->toBe(1)
+        ->and($page->script("document.querySelector(`{$checked}`).tabIndex"))->toBe(0);
+
+    $page->keys($checked, 'ArrowRight');
+
+    waitForScript($page, "document.querySelector(`{$checked}`).textContent.trim() !== '{$before}' && document.activeElement === document.querySelector(`{$checked}`) && document.activeElement.tabIndex === 0");
+});
+
 it('leaves the priority as it was, and no error behind, when the request for another fails', function () {
     $page = visitDiscussionVotes($this->plan);
     $page->script("document.querySelector('.rg-admin-studio__node[data-node=\"C1\"] .rg-admin-studio__node-breakdown').click()");
