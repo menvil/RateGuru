@@ -402,9 +402,9 @@ visits no crawler made who took each step (`analytics_funnel_cells`: a set each
 of `auth_opened`, `register_form`, `signup_submitted`, `social_started`,
 `signed_up`, `account`, `activated`, `post_viewed`, `voted` and
 `signup_refused`) for the day whole; by what opened the dialog
-(`auth_trigger`) only who opened it, and by the mask of the reasons a sign-up
-was refused (`signup_refusals`) only who was refused, all those are read for;
-and the people the funnel counts who landed on a post's
+(`auth_trigger`) it keeps only who opened it, and by the mask of the reasons a
+sign-up was refused (`signup_refusals`) only who was refused — all the funnel
+reads there; and the people the funnel counts who landed on a post's
 own page, by device, landing and post (`analytics_landing_post_cells`), what
 no level is split by. A browser is given its number on the day a visit of it
 took such a step, its page run or not, so a sign-up sent the day before the
@@ -930,7 +930,8 @@ action. A moderator sees neither.
 | A tab's figures and the filter options, for everyone who may open the page (cache) | 10 minutes (`analytics.read_cache_minutes`), or until Refresh, a segment saved, deleted or restored, or a tracking link saved |
 | The view each administrator last opened or chose — the period and the site's address (cache) | 24 hours from their latest (`analytics.read_ahead.idle_hours`) |
 | The accounts of each day by the post their session opened first (`analytics_first_post_cells`) | as the cells |
-| The people of each day's registration steps and of each post landed on (`analytics_funnel_cells`, `analytics_landing_post_cells`) | as the cells |
+| The people of each day's registration steps (`analytics_funnel_cells`) | as the cells; who viewed a post as long as the posts each visit opened, 90 days (`traffic.retention_days.visit_details`), the day then written again without them |
+| The people who landed on each post (`analytics_landing_post_cells`) | as the cells, but a post only while the visits keep the post their session landed on, 90 days (`traffic.retention_days.visit_details`): `traffic:purge-expired` then lets it go and marks the day, written again without it |
 | The hours of each period's assignments and their accounts (`analytics_period_hours`, `analytics_period_hour_accounts`) | as their assignments, kept for ever; an hour something of which is purged or removed is counted again |
 | The people of each game's days and the accounts their attempts signed in (`analytics_game_cells`) | as what they count: a day's visitors until its views go (`games:purge-expired`, 400 days), the day counted again without them; its attempts' people as long as the attempts; a count of an open day up to a moment until it is ten minutes older than the newest and not the one just before it |
 | A guest's number in a game's people (`analytics_game_pids`) | until no cell holds it, but the highest, which the next number counts on from (`games:purge-expired`) |
