@@ -67,6 +67,9 @@
 - No default Laravel header in reference composition.
 - No amber RG logo block in reference composition.
 - No sky-blue focus rings.
+- No frame around a link, a button or a comment for someone who does not use the keyboard: focus frames show from
+  the first Tab until the next press of a pointer (`resources/js/keyboard-focus.js`, `app.css`, "Focus frames").
+  Fields keep theirs. A comment a link leads to is washed with the soft accent for three seconds instead.
 - No abstract purple image placeholder.
 - No generic SaaS card as product reference.
 - No random zinc/amber/rose classes in reusable components unless a deviation is documented here.

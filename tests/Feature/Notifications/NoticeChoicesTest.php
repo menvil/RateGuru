@@ -75,6 +75,16 @@ it('keeps a switch as it is turned, and says so', function () {
     expect($member->fresh()->notices_off)->toBeNull();
 });
 
+it('asks someone signed out meanwhile to sign in again, and brings them back', function () {
+    $member = User::factory()->create();
+    $page = Livewire::actingAs($member)->test(NoticeChoices::class);
+    auth()->logout();
+
+    $page->call('choose', 'votes', false)->assertRedirect(route('login'));
+    expect(session('url.intended'))->toBe(route('push.settings'))
+        ->and($member->fresh()->notices_off)->toBeNull();
+});
+
 it('offers what the site has: nothing of following or of levels while they are off', function (array $flags, array $absent) {
     ProjectSettings::factory()->create(['feature_flags' => $flags]);
     $page = Livewire::actingAs(User::factory()->create())->test(NoticeChoices::class);

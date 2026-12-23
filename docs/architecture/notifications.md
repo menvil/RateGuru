@@ -67,13 +67,19 @@ brought nothing says nothing.
   moment: upvotes of others for the member's posts and comments, and
   followers. A vote taken back and whatever a deleted post had are not.
   Downvotes are told to nobody.
-- **Once each.** The notice keeps up to which moment it counted (`until`) and
-  the member's own day (`day`); the next one starts there. Someone told
-  nothing lately is counted for two days back, so an evening the scheduler
-  missed loses nothing. Between two there are 18 hours at least, whatever the
-  days of someone who moves time zones say.
-- **Not read yet**, it gives way to the new one, which adds to its numbers and
-  says "While you were away: …", under the same id.
+- **By when it was written**, a vote's `updated_at`: a guest's vote keeps the
+  date it was cast (`created_at`) when an account takes it over days later, a
+  vote from Content Studio the date it was planned for, and an upvote made of
+  a downvote the downvote's.
+- **On one evening.** `users.activity_told_until` keeps up to which moment a
+  member's news was counted; the next evening goes on from there, so one the
+  scheduler missed loses nothing. The first counts three days back. Between
+  two there are 18 hours at least, whatever the days of someone who moves time
+  zones say. A vote taken back and given again after the evening is news
+  again.
+- **Not read yet**, it gives way to the new one, which counts both and says
+  "While you were away: …", under the same id. In one notice nobody is counted
+  twice.
 - It leads to the member's own profile, under the name they have now.
 
 ## Choices
@@ -100,8 +106,9 @@ for thousands at a time. Each notice asks in its `via()`
 (`NoticeKind::channelsTo()`), so nothing is written for one switched off; an
 unread one written before stays as it is. A post's author who switched one of
 two overlapping kinds off hears by the other: a reply to their own comment
-under their post is a comment on it once replies are off. What was switched
-off is not told later.
+under their post is a comment on it once replies are off. The evening's
+summary goes by the switches as they are that evening: what it leaves out is
+not told on a later one.
 
 Pushes to a browser have choices of their own, further down the same page.
 

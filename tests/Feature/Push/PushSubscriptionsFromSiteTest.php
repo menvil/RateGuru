@@ -196,6 +196,23 @@ it('lets a device turn notifications off while nobody new may subscribe', functi
     expect($device->refresh()->gone_at)->not->toBeNull();
 });
 
+it('hides a member\'s device from them while pushes are off, unless it came with notifications on: then it still says they were turned off', function () {
+    pushReady();
+    $sent = browserPushSubscription();
+    PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
+    PushSetting::query()->whereKey(1)->update(['mode' => PushMode::Off]);
+    $hidden = fn (string $html): bool => preg_match('/data-testid="push-settings-device"\s+class="[^"]*\bhidden\b/', $html) === 1;
+
+    $page = Livewire::actingAs(User::factory()->create())->test(NotificationSettingsPage::class);
+    expect($hidden($page->html()))->toBeTrue();
+
+    $page->call('identify', $sent);
+    expect($hidden($page->html()))->toBeFalse();
+
+    $page->call('turnOff');
+    expect($hidden($page->html()))->toBeFalse();
+});
+
 it('shows a guest this device\'s choices once the browser says which subscription is its own, and keeps them', function () {
     pushReady();
     $sent = browserPushSubscription();

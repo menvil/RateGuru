@@ -64,9 +64,8 @@
 
 - [x] `users.notify_followed_author_posts` column exists (boolean, default true)
 - [x] Cast as boolean in User model
-- [x] `NotificationPreferencesForm` Livewire component exists
-- [x] Integrated into profile/edit settings page
-- [x] `data-testid="notification-preference-followed-author-posts"` present
+- [x] A switch of its own on the Notifications page (`NoticeChoices`, `docs/architecture/notifications.md`)
+- [x] `data-testid="notice-kind-followed_posts"` present
 
 ## Notifications
 
@@ -112,7 +111,7 @@
 - [x] `PostAuthorFollowButtonTest` — post show integration
 - [x] `ProfileFollowCountsTest` — followers/following counts
 - [x] `FollowNotificationPreferenceTest` — default true, disable
-- [x] `NotificationPreferencesFormTest` — save preference
+- [x] `NoticeChoicesTest` — save preference
 - [x] `FollowedAuthorPostedNotificationTest` — payload, channel, url
 - [x] `NotifyFollowersAboutNewPostActionTest` — notify, preference, self, non-follower, pending
 - [x] `PreventDuplicateFollowedAuthorNotificationsTest` — dedup works

@@ -149,7 +149,8 @@ final class VotePostAction
                     'user_id' => $user->id,
                     'post_id' => $post->id,
                     'type' => $type,
-                    ...($createdAt !== null ? ['created_at' => $createdAt, 'updated_at' => $createdAt] : []),
+                    // Dated when it was cast; `updated_at` says when it was written, which the evening's summary goes by.
+                    ...($createdAt !== null ? ['created_at' => $createdAt] : []),
                 ]);
             }
 

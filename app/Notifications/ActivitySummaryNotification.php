@@ -13,15 +13,13 @@ final class ActivitySummaryNotification extends Notification
 {
     /**
      * @param  bool  $overDays  whether an earlier evening's, never read, is in it
-     * @param  CarbonImmutable  $until  what came by then is told
-     * @param  string  $day  the member's own day it is told on, Y-m-d
+     * @param  CarbonImmutable  $since  what came after then is in it
      */
     public function __construct(
         public readonly int $votes,
         public readonly int $followers,
         public readonly bool $overDays,
-        public readonly CarbonImmutable $until,
-        public readonly string $day,
+        public readonly CarbonImmutable $since,
     ) {}
 
     /** @return array<int, string> */
@@ -46,8 +44,7 @@ final class ActivitySummaryNotification extends Notification
             'type' => 'activity_summary',
             'votes' => $this->votes,
             'followers' => $this->followers,
-            'until' => $this->until->utc()->toIso8601String(),
-            'day' => $this->day,
+            'since' => $this->since->utc()->toIso8601String(),
             'message_key' => $line['key'],
             'message_params' => $line['params'] ?? [],
             ...(isset($line['count']) ? ['message_count' => $line['count']] : []),

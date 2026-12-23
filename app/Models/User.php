@@ -10,6 +10,7 @@ use App\Enums\UserStatus;
 use App\Support\Auth\EmailCanonicalizer;
 use App\Support\Locale\LocaleManager;
 use App\Support\Media\AvatarUrlResolver;
+use Carbon\CarbonImmutable;
 use Database\Factories\UserFactory;
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
@@ -55,6 +56,7 @@ use SensitiveParameter;
  * @property string|null $timezone
  * @property bool $show_level
  * @property list<string>|null $notices_off the kinds of notices switched off in the bell (NoticeKind); see wantsNotice()
+ * @property CarbonImmutable|null $activity_told_until up to which moment the evening's summary counted their votes and followers
  * @property int|null $shown_title_id
  * @property-read EngagementProfile|null $engagementProfile
  */
@@ -122,6 +124,7 @@ class User extends Authenticatable implements FilamentUser, HasLocalePreference,
             'trust_level' => 'integer',
             'notify_followed_author_posts' => 'boolean',
             'notices_off' => 'array',
+            'activity_told_until' => 'immutable_datetime',
             'rating_activity_visibility' => ProfileActivityVisibility::class,
             'show_level' => 'boolean',
         ];

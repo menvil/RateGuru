@@ -17,6 +17,9 @@ use Illuminate\Support\Collection;
  * What the evening's summary counts (TellActivitySummariesAction): the votes for a member's posts and comments, and
  * their new followers. As things are now — a vote taken back or turned into a downvote, a follower gone again and
  * whatever a deleted post had are not in it. Downvotes are told to nobody.
+ *
+ * A vote counts from when it was written, not from when it was cast: a guest's is dated days back once they have an
+ * account, and one turned from a downvote keeps the date of the downvote.
  */
 final class ActivitySummaryQuery
 {
@@ -30,8 +33,8 @@ final class ActivitySummaryQuery
         $soon = $since->utc();
 
         return collect()
-            ->concat(Post::query()->whereIn('id', PostVote::query()->select('post_id')->where('type', VoteType::Up)->where('created_at', '>', $soon))->distinct()->pluck('user_id'))
-            ->concat(Comment::query()->whereIn('id', CommentVote::query()->select('comment_id')->where('type', VoteType::Up)->where('created_at', '>', $soon))->distinct()->pluck('user_id'))
+            ->concat(Post::query()->whereIn('id', PostVote::query()->select('post_id')->where('type', VoteType::Up)->where('updated_at', '>', $soon))->distinct()->pluck('user_id'))
+            ->concat(Comment::query()->whereIn('id', CommentVote::query()->select('comment_id')->where('type', VoteType::Up)->where('updated_at', '>', $soon))->distinct()->pluck('user_id'))
             ->concat(Follow::query()->where('created_at', '>', $soon)->distinct()->pluck('author_id'))
             ->filter()
             ->map(fn (mixed $id): int => (int) $id)
@@ -42,7 +45,7 @@ final class ActivitySummaryQuery
     public function votes(User $member, CarbonImmutable $since, CarbonImmutable $until): int
     {
         $between = fn (Builder $votes): Builder => $votes->where('type', VoteType::Up)->where('user_id', '!=', $member->id)
-            ->where('created_at', '>', $since->utc())->where('created_at', '<=', $until->utc());
+            ->where('updated_at', '>', $since->utc())->where('updated_at', '<=', $until->utc());
 
         return $between(PostVote::query())->whereIn('post_id', Post::query()->select('id')->where('user_id', $member->id))->count()
             + $between(CommentVote::query())->whereIn('comment_id', Comment::query()->select('id')->where('user_id', $member->id))->count();

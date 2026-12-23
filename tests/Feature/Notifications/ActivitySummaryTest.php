@@ -1,6 +1,8 @@
 <?php
 
 use App\Actions\Notifications\TellActivitySummariesAction;
+use App\Actions\Votes\VoteCommentAction;
+use App\Actions\Votes\VotePostAction;
 use App\Enums\VoteType;
 use App\Livewire\Notifications\NotificationBell;
 use App\Models\Comment;
@@ -165,13 +167,66 @@ it('tells no Persona, whose bell nobody reads', function () {
         ->and($persona->notifications()->count())->toBe(0);
 });
 
-it('counts two days for someone whose evening the scheduler missed', function () {
+it('loses nothing of an evening the scheduler missed', function () {
     votesFor($this->post, 1);
-    $this->travelTo(CarbonImmutable::parse('2027-01-11 12:00:00', 'UTC'));
+    tellSummaries('2027-01-10 18:00:00');
+    $this->member->unreadNotifications->markAsRead();
+
+    foreach (['2027-01-10 18:00:00', '2027-01-10 19:00:00', '2027-01-11 12:00:00'] as $at) {
+        $this->travelTo(CarbonImmutable::parse($at, 'UTC'));
+        votesFor($this->post, 1);
+    }
+
+    // None ran on the 11th, and on the 12th only at the end of the evening.
+    expect(tellSummaries('2027-01-12 20:50:00'))->toBe(1)
+        ->and(summaries($this->member))->toBe(['3 upvotes', '1 upvote']);
+});
+
+it('counts a vote from when it was written: a guest\'s from when they have an account, an upvote from when it was made of a downvote', function () {
+    $comment = Comment::factory()->for($this->member)->for($this->post)->create();
+    [$guest, $fan] = User::factory()->count(2)->create();
+    votesFor($this->post, 1);
+    app(VoteCommentAction::class)->handle($fan, $comment, VoteType::Down);
+    tellSummaries('2027-01-10 18:00:00');
+    $this->member->unreadNotifications->markAsRead();
+
+    $this->travelTo(CarbonImmutable::parse('2027-01-11 10:00:00', 'UTC'));
+    app(VotePostAction::class)->castUnlessVoted($guest, $this->post, VoteType::Up, CarbonImmutable::parse('2027-01-05 10:00:00', 'UTC'));
+    app(VoteCommentAction::class)->handle($fan, $comment, VoteType::Up);
+
+    expect($guest->postVotes()->sole()->created_at->toDateTimeString())->toBe('2027-01-05 10:00:00')
+        ->and(tellSummaries('2027-01-11 18:00:00'))->toBe(1)
+        ->and(summaries($this->member))->toBe(['2 upvotes', '1 upvote']);
+});
+
+it('tells later nothing that came while it was switched off', function () {
+    $this->member->forceFill(['notices_off' => ['votes']])->save();
+    votesFor($this->post, 4);
+    expect(tellSummaries('2027-01-10 18:00:00'))->toBe(0);
+
+    $this->member->forceFill(['notices_off' => null])->save();
+    $this->travelTo(CarbonImmutable::parse('2027-01-11 09:00:00', 'UTC'));
     votesFor($this->post, 1);
 
     expect(tellSummaries('2027-01-11 18:00:00'))->toBe(1)
-        ->and(summaries($this->member))->toBe(['2 upvotes']);
+        ->and(summaries($this->member))->toBe(['1 upvote']);
+});
+
+it('counts nobody twice in one notice, nor what was taken back since', function () {
+    $fan = User::factory()->create();
+    votesFor($this->post, 1);
+    app(VotePostAction::class)->handle($fan, $this->post, VoteType::Up);
+    followersOf($this->member, 1);
+    tellSummaries('2027-01-10 18:00:00');
+
+    $this->travelTo(CarbonImmutable::parse('2027-01-11 10:00:00', 'UTC'));
+    // Taken back, and given again.
+    app(VotePostAction::class)->handle($fan, $this->post, VoteType::Up);
+    app(VotePostAction::class)->handle($fan, $this->post, VoteType::Up);
+    Follow::query()->delete();
+    tellSummaries('2027-01-11 18:00:00');
+
+    expect(summaries($this->member))->toBe(['While you were away: 2 upvotes']);
 });
 
 it('tells the others when one cannot be told', function () {

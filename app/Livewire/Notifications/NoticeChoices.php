@@ -25,18 +25,26 @@ final class NoticeChoices extends Component
         $chosen = is_string($kind) ? NoticeKind::tryFrom($kind) : null;
         $member = auth()->user();
 
-        if ($chosen !== null && is_bool($wanted) && $member instanceof User && in_array($chosen, $this->offered($member), true)) {
+        // Signed out since the page was opened: in again, and back here.
+        if (! $member instanceof User) {
+            redirect()->setIntendedUrl(route('push.settings'));
+            $this->redirectRoute('login');
+
+            return;
+        }
+
+        if ($chosen !== null && is_bool($wanted) && in_array($chosen, $this->offered($member), true)) {
             $this->saved = app(SetNoticeChoiceAction::class)->handle($member, $chosen, $wanted);
         }
     }
 
     public function render(): View
     {
-        /** @var User $member */
         $member = auth()->user();
+        $offered = $member instanceof User ? $this->offered($member) : [];
 
         return view('livewire.notifications.notice-choices', [
-            'kinds' => collect($this->offered($member))->mapWithKeys(fn (NoticeKind $kind): array => [$kind->value => $member->wantsNotice($kind)])->all(),
+            'kinds' => collect($offered)->mapWithKeys(fn (NoticeKind $kind): array => [$kind->value => $member?->wantsNotice($kind)])->all(),
         ]);
     }
 

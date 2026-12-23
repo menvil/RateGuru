@@ -26,7 +26,7 @@
         data-testid="push-settings-device"
         @class([
             'mt-6 rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6' => ! $guest,
-            'hidden' => ! $guest && ! $available && $subscription === null,
+            'hidden' => ! $guest && ! $available && ! $cameSubscribed,
         ])
     >
     @unless ($guest)

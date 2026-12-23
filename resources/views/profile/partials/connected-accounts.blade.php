@@ -37,7 +37,7 @@
         <p class="mt-4 text-sm text-rg-text2" data-testid="connected-accounts-confirm-first">
             {{ __('profile.connected.confirm_email_first') }}
 
-            <button form="send-verification" class="rounded-rgSm text-sm text-rg-accent underline hover:text-rg-text focus:outline-none focus:ring-2 focus:ring-rg-accent" data-testid="connected-accounts-resend">
+            <button form="send-verification" class="rounded-rgSm text-sm text-rg-accent underline hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent" data-testid="connected-accounts-resend">
                 {{ __('profile.information.resend_verification') }}
             </button>
         </p>

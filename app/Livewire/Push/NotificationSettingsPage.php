@@ -36,6 +36,10 @@ final class NotificationSettingsPage extends Component
     #[Locked]
     public ?int $subscriptionId = null;
 
+    /** Whether this browser came with a subscription: once it is turned off, the page still has where to say so. */
+    #[Locked]
+    public bool $cameSubscribed = false;
+
     /**
      * The browser's subscription, as resources/js/push.js reads it from the browser.
      *
@@ -50,6 +54,7 @@ final class NotificationSettingsPage extends Component
         $this->subscriptionId = $found?->id;
 
         if ($found !== null) {
+            $this->cameSubscribed = true;
             $browser = MeasurementChoice::isOff(request()) ? null : (new GameVisitorResolver(request()))->browserHash();
             app(MarkPushSubscriptionSeenAction::class)->handle($canonical, (string) $auth, $this->user(), app()->getLocale(), $browser, $standalone === true, $timezone);
             PushSessionSubscriptions::remember(request(), (int) $found->id);

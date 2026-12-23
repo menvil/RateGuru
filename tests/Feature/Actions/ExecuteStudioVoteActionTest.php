@@ -116,7 +116,6 @@ it('casts every vote of a historical plan as its Persona once what it is on is p
         $action = $actions[$key]->fresh();
 
         expect($vote->created_at->toDateTimeString())->toBe($at, $key)
-            ->and($vote->updated_at->toDateTimeString())->toBe($at, $key)
             ->and($action->result_type)->toBe((new $model)->getMorphClass())
             ->and($action->result_id)->toBe($vote->id)
             ->and($action->occurs_at->toDateTimeString())->toBe($at)

@@ -10,6 +10,7 @@
 //
 // A link to a comment the page was drawn without (`#comment-{id}`) asks the component for it (revealComment()): a
 // reply past the first few of its thread, or a thread past those listed. The fragment never reaches the server.
+// Whether asked for or there already, it is washed with colour for a moment, to be found at a glance (app.css).
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgCommentsSection', () => ({
@@ -22,15 +23,27 @@ document.addEventListener('alpine:init', () => {
             // In this section: the same post's comments can be on the page twice (the feed's panel beside the list,
             // and its overlay on a narrow screen), and the other may hold the comment this one was drawn without.
             const target = () => linked && this.$root.querySelector(`#${CSS.escape(`comment-${linked[1]}`)}`);
+            const wash = () => target()?.classList.add('rg-comment-arrived');
 
-            if (! linked || target()) {
+            if (! linked) {
+                return;
+            }
+
+            if (target()) {
+                wash();
+
                 return;
             }
 
             this.$wire.revealComment(Number(linked[1]))
                 // Only while the address still points at it: a viewer who followed another link meanwhile stays
                 // there.
-                .then(() => window.location.hash === linked[0] && target()?.scrollIntoView({ block: 'center' }))
+                .then(() => {
+                    if (window.location.hash === linked[0]) {
+                        target()?.scrollIntoView({ block: 'center' });
+                        wash();
+                    }
+                })
                 .catch(() => {});
         },
 

@@ -60,7 +60,8 @@ it('dates a new vote on a post, a comment or for a rating option as given, and a
         $votes = $model::query()->get()->keyBy('user_id');
 
         expect($votes[$dated->id]->created_at->toDateTimeString())->toBe('2025-06-10 10:01:00', $model)
-            ->and($votes[$dated->id]->updated_at->toDateTimeString())->toBe('2025-06-10 10:01:00', $model)
+            // When a vote was written stays its own: the evening's summary goes by it.
+            ->and($votes[$dated->id]->updated_at->toDateTimeString())->toBe($model === RatingVote::class ? '2025-06-10 10:01:00' : '2026-10-20 10:00:00', $model)
             ->and($votes[$plain->id]->created_at->toDateTimeString())->toBe('2026-10-20 10:00:00', $model)
             ->and($votes[$plain->id]->updated_at->toDateTimeString())->toBe('2026-10-20 10:00:00', $model);
     }
