@@ -440,9 +440,9 @@ away for good. That holds once three things are so:
 
    After a night in which both sites' backups went through, delete the old key at
    Backblaze. Not while a GitHub Environment still has it: give
-   `PREPARE_RCLONE_CONFIG` the new one first, since a new host makes its nightly
-   backups with it, and `RECOVERY_RCLONE_CONFIG` the new one or one that only
-   reads.
+   `PREPARE_RCLONE_CONFIG` and `RECOVERY_RCLONE_CONFIG`, in each that has them,
+   the new one first. Not one that only reads: a host that is prepared or
+   recovered with it makes its nightly backups with it from then on.
 
 **Seven days are worth something only when somebody notices.** Each site has a
 watcher on GitHub, **RateGuru watch: pictures and backups**: every three hours it
@@ -451,9 +451,10 @@ key and `BACKUP_BUCKET`
 ([`media-restore.md`](media-restore.md), "Setting the watch up"). The clean-up
 hides only what is older than the site's `offsite_retention_days`, so one file
 hidden more than a day sooner is an alarm. So is one stored again under its name,
-and a site without a backup of the last 36 hours:
-somebody has stopped them, or hides each new one. Deleting younger ones by hand
-sets it off as well; it goes quiet once that is a day old.
+and a site without a whole backup of the last 36 hours: somebody has stopped
+them, or hides each new one. Deleting younger ones by hand sets it off as well,
+and so does storing one again that was brought back; it goes quiet once that is a
+day old.
 
 **When they were hidden**, first stop the clock: Lifecycle Settings → *Keep all
 versions of the file*, and delete the host's key. Then, on your own computer or a

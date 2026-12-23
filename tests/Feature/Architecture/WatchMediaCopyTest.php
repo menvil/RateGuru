@@ -101,6 +101,12 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
     return ['exit' => (int) $process->getExitCode(), 'output' => $process->getOutput().$process->getErrorOutput(), 'asked' => $asked];
 }
 
+/** @return list<string> what a night's backup is made of */
+function backupFiles(): array
+{
+    return ['database.dump', 'storage-app.tar.gz', 'environment.env', 'release.json', 'server-configuration.tar.gz', 'recovery-material.tar.gz', 'manifest.json', 'SHA256SUMS'];
+}
+
 /** The moment the hours are counted back from: one for all, whatever the clock does meanwhile. */
 function copyWatchedAt(): int
 {
@@ -214,7 +220,7 @@ it('looks over the nightly backups as well: none may go before its time, and eac
     // A set of files a night for each site, by the day it was made: staging's are kept for 14 days, tits.guru's for longer.
     $backups = [];
     $set = function (string $site, int $day, string $action, float $hoursAgo) use (&$backups): void {
-        foreach (['database.dump', 'manifest.json'] as $file) {
+        foreach (backupFiles() as $file) {
             $backups[] = ["rateguru/{$site}/{$day}-nights-ago/{$file}", $action, $hoursAgo];
         }
     };
@@ -236,37 +242,51 @@ it('looks over the nightly backups as well: none may go before its time, and eac
         : expect($result['output'])->toContain("ALARM: {$alarm}")->toContain('What the server cannot destroy')->and(substr_count($result['output'], 'ALARM: '))->toBe(1);
 })->with([
     'an ordinary night' => [fn () => null, null],
-    'one of last week' => [fn (Closure $set) => $set('staging', 6, 'hide', 2), '2 files of the backups bucket were hidden before their time'],
-    'one that staging would be done with, of the other site' => [fn (Closure $set) => $set('tits-guru', 20, 'hide', 2), '2 files of the backups bucket were hidden before their time'],
+    'one of last week' => [fn (Closure $set) => $set('staging', 6, 'hide', 2), '8 files of the backups bucket were hidden before their time'],
+    'one that staging would be done with, of the other site' => [fn (Closure $set) => $set('tits-guru', 20, 'hide', 2), '8 files of the backups bucket were hidden before their time'],
     'the newest, before today' => [function (Closure $set, array &$backups): void {
         $backups = array_filter($backups, fn (array $file): bool => ! str_starts_with($file[0], 'rateguru/tits-guru/') || $file[2] > 40);
-    }, 'tits-guru has no backup of the last 36 hours'],
+    }, 'tits-guru has no whole backup of the last 36 hours'],
+    'the newest broken off on its way' => [function (Closure $set, array &$backups): void {
+        $backups = array_filter($backups, fn (array $file): bool => ! str_starts_with($file[0], 'rateguru/tits-guru/') || $file[2] > 40 || str_ends_with($file[0], '0-nights-ago/database.dump'));
+    }, 'tits-guru has no whole backup of the last 36 hours'],
+    'one stored again, the same' => [fn (Closure $set) => $set('staging', 3, 'upload', 2), '8 files of the backups bucket were stored again under their names'],
+    'one file of one' => [function (Closure $set, array &$backups): void {
+        $backups[] = ['rateguru/staging/3-nights-ago/database.dump', 'upload', 2];
+    }, '1 files of the backups bucket were stored again under their names'],
+    'one stored again after it was hidden' => [function (Closure $set): void {
+        $set('staging', 3, 'hide', 40);
+        $set('staging', 3, 'upload', 2);
+    }, '8 files of the backups bucket were stored again under their names'],
     'a site without any' => [function (Closure $set, array &$backups): void {
         $backups = array_filter($backups, fn (array $file): bool => ! str_starts_with($file[0], 'rateguru/staging/'));
-    }, 'staging has no backup of the last 36 hours'],
+    }, 'staging has no whole backup of the last 36 hours'],
 ]);
 
 it('looks at the backups of one site alone, when it is told which', function () {
-    $files = fn (string $site, string $action, float $hoursAgo): array => ["rateguru/{$site}/night/database.dump", $action, $hoursAgo];
+    $files = fn (string $site, string $action, float $hoursAgo): array => array_map(fn (string $file): array => ["rateguru/{$site}/night/{$file}", $action, $hoursAgo], backupFiles());
     // staging's is hidden long before its time; tits.guru's is as it should be.
-    $backups = [$files('staging', 'upload', 12), $files('staging', 'hide', 2), $files('tits-guru', 'upload', 12)];
+    $backups = [...$files('staging', 'upload', 12), ...$files('staging', 'hide', 2), ...$files('tits-guru', 'upload', 12)];
 
     $fine = watchMediaCopy([], options: ['backups' => $backups, 'site' => 'tits-guru']);
-    expect($fine['exit'])->toBe(0, $fine['output'])->and($fine['output'])->toContain('backups: 1 files, 0 hidden');
+    expect($fine['exit'])->toBe(0, $fine['output'])->and($fine['output'])->toContain('backups: 8 files, 0 hidden');
 
     $staging = watchMediaCopy([], options: ['backups' => $backups, 'site' => 'staging']);
-    expect($staging['exit'])->toBe(1)->and($staging['output'])->toContain('were hidden before their time')->toContain('staging has no backup of the last 36 hours')->not->toContain('tits-guru');
+    expect($staging['exit'])->toBe(1)->and($staging['output'])->toContain('were hidden before their time')->toContain('staging has no whole backup of the last 36 hours')->not->toContain('tits-guru');
 
     // One nobody keeps backups of is a mistake in the question, not a site that is fine.
     $nobody = watchMediaCopy([], options: ['backups' => $backups, 'site' => 'nobody']);
     expect($nobody['exit'])->toBe(1)->and($nobody['output'])->toContain('ERROR: how long the backups of nobody are kept could not be read');
 });
 
-it('takes a backup stored again for an alarm, though nothing tells whether as another', function () {
-    $night = array_map(fn (string $site): array => ["rateguru/{$site}/last-night/database.dump", 'upload', 12.0], ['staging', 'tits-guru']);
+it('takes for a backup what the backup format says one is made of', function () {
+    preg_match('/^BACKUP_FILES="([^"]+)"$/m', File::get(base_path('infrastructure/scripts/watch-media-copy')), $here);
+    $scratch = restoreScratchDir();
+    [$exit, $output] = commonFunctionHarness($scratch, 'backup_required_files_for_schema schema4');
+    removeScratchDir($scratch);
 
-    $result = watchMediaCopy([], options: ['hashes' => false, 'backups' => [...$night, ['rateguru/staging/last-night/database.dump', 'upload', 2.0]]]);
-    expect($result['exit'])->toBe(1)->and($result['output'])->toContain('ALARM: 1 files of the backups bucket were stored again under their names');
+    expect($exit)->toBe(0, $output)
+        ->and(explode(' ', $here[1]))->toEqualCanonicalizing(array_values(array_filter(explode("\n", $output))))->toEqualCanonicalizing(backupFiles());
 });
 
 it('does not pass over the backups when it cannot tell how long they are kept', function (?string $registry) {

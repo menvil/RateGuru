@@ -25,8 +25,9 @@
 # only hide as well (infrastructure/runbooks/backups.md). There the night's clean-up
 # hides what is older than the site's offsite_retention_days in the registry
 # beside this script, so one file hidden before that is not its doing and is
-# enough. So is a site without a backup of the last 36 hours: somebody has
-# stopped them, or hides each new one. --site looks at one of them alone, by the
+# enough. So is one stored again under its name, the same or not: a night's backup
+# has a name of its own. And so is a site without a whole backup of the last 36
+# hours: somebody has stopped them, or hides each new one. --site looks at one of them alone, by the
 # name its backups are kept under there.
 #
 # It then says when that began, as the moment restore-media-copy is given. It
@@ -74,6 +75,9 @@ HIDDEN_PERCENT=2
 SMALL_BUCKET_FILES=10
 # Between two nights' backups, with what the second may take.
 BACKUP_AGE_HOURS=36
+# What a backup is made of (the backup format contract in infrastructure/scripts/common):
+# one that broke off on its way there has fewer, and is none.
+BACKUP_FILES="database.dump storage-app.tar.gz environment.env release.json server-configuration.tar.gz recovery-material.tar.gz manifest.json SHA256SUMS"
 
 # How long what is hidden has to be kept.
 KEPT_DAYS=7
@@ -296,23 +300,34 @@ backup_terms() {
 }
 
 # judge_backups TERMS FILE SINCE_MS NOW_MS — the same for the backups' bucket: "early MS"
-# for a file hidden since before its site's term was over, and "none SITE" for
-# each site whose last backup is too long ago. A day less than the term, which is
-# counted from the hour the backup began.
+# for a file hidden since before its site's term was over, "again MS" for one
+# stored since under a name that was taken, and "none SITE" for each site whose
+# last whole backup is too long ago. A day less than the term, which is counted
+# from the hour the backup began.
 judge_backups() {
-    awk -F '\t' -v since="$3" -v now="$4" -v fresh="${BACKUP_AGE_HOURS}" '
-        function close_name(   first, site) {
+    awk -F '\t' -v since="$3" -v now="$4" -v fresh="${BACKUP_AGE_HOURS}" -v set="${BACKUP_FILES}" '
+        BEGIN { wanted = split(set, file, " "); for (i in file) is_file[file[i]] = 1 }
+        function close_name(   first, older, site, backup) {
             if (count == 0) return
-            split(name, part, "/"); site = part[2]
+            split(name, part, "/"); site = part[2]; backup = part[2] "/" part[3]
             for (first = 1; first <= count && action[first] != "upload"; first++);
-            if (first == 1 && at[1] + 0 > last[site] + 0) last[site] = at[1]
+            for (older = first + 1; older <= count && action[older] != "upload"; older++);
+            if (older <= count && at[first] + 0 >= since + 0) printf "again %s\n", at[first]
+            if (first == 1 && part[4] in is_file && name == "rateguru/" backup "/" part[4]) {
+                site_of[backup] = site; have[backup]++
+                if (at[1] + 0 > whole_at[backup] + 0) whole_at[backup] = at[1]
+            }
             if (first == 1 || first > count || at[first - 1] + 0 < since + 0) return
             if (!(site in term) || at[first - 1] - at[first] < (term[site] - 1) * 86400000) printf "early %s\n", at[first - 1]
         }
         NR == FNR { term[$2] = $3; next }
         $1 != name { close_name(); count = 0; name = $1 }
         { count++; action[count] = $2; at[count] = $3 }
-        END { close_name(); for (site in term) if (now - last[site] > fresh * 3600000) printf "none %s\n", site }
+        END {
+            close_name()
+            for (backup in have) if (have[backup] == wanted && whole_at[backup] + 0 > last[site_of[backup]] + 0) last[site_of[backup]] = whole_at[backup]
+            for (site in term) if (now - last[site] > fresh * 3600000) printf "none %s\n", site
+        }
     ' "$1" "$2"
 }
 
@@ -357,7 +372,7 @@ print_hours() {
 main() {
     parse_args "$@"
 
-    local scratch now since place bucket files hidden written unsure early site problem problems=() places=(open closed) directory prefix runbook="infrastructure/runbooks/media-restore.md"
+    local scratch now since place bucket files hidden written unsure early again site problem problems=() places=(open closed) directory prefix runbook="infrastructure/runbooks/media-restore.md"
     scratch="$(mktemp -d)"
     # shellcheck disable=SC2064
     trap "rm -rf -- '${scratch}'" EXIT
@@ -395,19 +410,19 @@ main() {
 
         printf '%s: %d files, %d hidden and %d written over in the last %d hours\n' "${place}" "${files}" "${hidden}" "${written}" "${HOURS}"
 
-        (( written == 0 )) || problems+=("${written} files of the ${place} bucket were written over with other ones: nothing of ours does that")
-        if (( unsure > 0 )); then
+        [[ "${place}" == backups ]] || (( written == 0 )) || problems+=("${written} files of the ${place} bucket were written over with other ones: nothing of ours does that")
+        if [[ "${place}" != backups ]] && (( unsure > 0 )); then
             printf '%s: %d more were stored again under their names, and Backblaze knows no checksum to compare them by\n' "${place}" "${unsure}"
             hidden=$(( hidden + unsure ))
         fi
         if [[ "${place}" == backups ]]; then
-            # A night's backup has a name of its own, and is stored once.
-            (( unsure == 0 )) || problems+=("${unsure} files of the ${place} bucket were stored again under their names: nothing of ours does that")
             judge_backups "${scratch}/terms" "${scratch}/versions" "${since}" "${now}" >"${scratch}/kept"
             early="$(grep -c '^early ' "${scratch}/kept" || true)"
+            again="$(grep -c '^again ' "${scratch}/kept" || true)"
+            (( again == 0 )) || problems+=("${again} files of the ${place} bucket were stored again under their names: nothing of ours does that")
             (( early == 0 )) || problems+=("${early} files of the ${place} bucket were hidden before their time: the night's clean-up does not do that")
             while read -r site; do
-                problems+=("${site} has no backup of the last ${BACKUP_AGE_HOURS} hours: they have stopped, or somebody hides each new one")
+                problems+=("${site} has no whole backup of the last ${BACKUP_AGE_HOURS} hours: they have stopped, or break off, or somebody hides each new one")
             done < <(sed -n 's/^none //p' "${scratch}/kept")
             continue
         fi
