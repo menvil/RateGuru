@@ -977,6 +977,9 @@ function sourcedLibraryNames(): array
  * infrastructure/ tree to judge the pre-activation state with it, and both
  * compose mail-routing and mail-identity, which a host never has installed.
  *
+ * `compare-dns-zones` runs from a checkout, anywhere: it asks two DNS providers
+ * about a domain before its name servers change, and no host has a part in it.
+ *
  * So a script listed here must stay out of required-clis.txt and out of the
  * operational bundle, and the guards that inventory infrastructure/scripts/ know
  * to expect exactly that rather than reporting it as unclassified.
@@ -985,7 +988,7 @@ function sourcedLibraryNames(): array
  */
 function repositoryOnlyScriptNames(): array
 {
-    return ['activate-mail-inbound', 'activate-mail-outbound', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure'];
+    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure'];
 }
 
 /**
@@ -9537,6 +9540,37 @@ function visitAdminEditor(string $url, int $width = 1440, int $height = 900): mi
     waitForScript($page, '!! window.Livewire && window.Livewire.all().length > 0');
 
     return $page;
+}
+
+/**
+ * The statement, for a page's script, that the document is held still now:
+ * overflow hidden on the root or the body, however it got there.
+ */
+function adminPageScrollLocked(): string
+{
+    return "[document.documentElement, document.body].some((element) => getComputedStyle(element).overflowY === 'hidden')";
+}
+
+/**
+ * Asserts that a person can scroll this admin page now — once every dialog
+ * and drawer over it has gone — and leaves it scrolled back to the top.
+ *
+ * The page must be taller than the window, with no overflow hidden on the
+ * document, and End pressed on the page must move it down. The key is what
+ * proves it: a lock left on the document stops a person's scroll, by wheel or
+ * keyboard, where window.scrollTo() would still move the page.
+ */
+function assertAdminPageScrolls(mixed $page): void
+{
+    $page->script('window.scrollTo(0, 0); document.activeElement?.blur()');
+
+    expect($page->script('({ taller: document.documentElement.scrollHeight > document.documentElement.clientHeight, locked: '.adminPageScrollLocked().', overlays: document.querySelectorAll(".rg-admin-dialog-layer, .rg-admin-drawer-layer").length })'))
+        ->toBe(['taller' => true, 'locked' => false, 'overlays' => 0]);
+
+    // By its selector: a bare "body" would be looked for as text.
+    $page->keys('html > body', 'End');
+    waitForScript($page, 'window.scrollY > 0', true, 3.0);
+    $page->script('window.scrollTo(0, 0)');
 }
 
 /**

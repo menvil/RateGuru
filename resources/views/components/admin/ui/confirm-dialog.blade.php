@@ -58,7 +58,7 @@
         aria-labelledby="{{ $id }}-title"
         aria-describedby="{{ $id }}-description"
         tabindex="-1"
-        x-trap.inert.noscroll="! closing"
+        x-trap.inert="! closing"
     >
         <div class="rg-admin-dialog__header">
             <span class="rg-admin-dialog__icon rg-admin-dialog__icon--{{ $tone }}">

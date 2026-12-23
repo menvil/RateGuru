@@ -3419,23 +3419,20 @@
     }
 
     /*
-     * The library's card lets its filter menus open past its edge — Intent
-     * lists seventeen values, more than a short list is tall — and rounds its
-     * first and last parts instead of clipping them; its rows still scroll
-     * sideways inside .rg-admin-table__scroll.
+     * The library's search and filters, in a bar of their own over the
+     * statistics and the table they narrow: the table's toolbar (TBL-02) on a
+     * card's surface, wrapping onto more lines on a narrow screen. Its filter
+     * menus open past its edge, over the statistics — Intent lists seventeen
+     * values, more than the bar is tall.
      */
-    .rg-admin-samples__table {
-        overflow: visible;
+    .rg-admin-samples__filters {
+        border: 1px solid var(--rg-admin-border-default);
+        border-radius: var(--rg-admin-radius-card);
+        background: var(--rg-admin-surface-card);
     }
 
-    .rg-admin-samples__table > :first-child {
-        border-top-left-radius: inherit;
-        border-top-right-radius: inherit;
-    }
-
-    .rg-admin-samples__table > :last-child {
-        border-bottom-left-radius: inherit;
-        border-bottom-right-radius: inherit;
+    .rg-admin-samples__filters > .rg-admin-toolbar {
+        border-bottom: 0;
     }
 
     .rg-admin-samples__file-icon {
@@ -4102,6 +4099,17 @@
         width: max-content;
         max-width: min(560px, calc(100vw - 2 * var(--rg-admin-space-4)));
         pointer-events: auto;
+    }
+
+    /*
+     * The page behind an open dialog, drawer or viewer: still while any of
+     * them holds the scroll lock (x-admin-scroll-lock, on x-admin.ui.overlay,
+     * which puts this class on the document), the scrollbar's room kept as
+     * padding so nothing shifts sideways.
+     */
+    .rg-admin-scroll-locked {
+        overflow: hidden;
+        padding-right: var(--rg-admin-scrollbar-width, 0px);
     }
 
     /* OVL-01 · Confirmation dialog: 520 wide, 11vh from the top, over the dialog scrim */

@@ -15,7 +15,7 @@
 
 <x-admin.ui.card
     title="Statistics"
-    :description="$removed ? 'For the removed samples the search and filters below show, kind by kind.' : 'For the samples the search and filters below show, kind by kind.'"
+    :description="$removed ? 'For the removed samples the search and filters above show, kind by kind.' : 'For the samples the search and filters above show, kind by kind.'"
     x-data="{ kind: {{ \Illuminate\Support\Js::from($panels->first()['kind']) }} }"
     wire:key="studio-samples-statistics-{{ implode('-', array_keys($choices)) }}"
     data-testid="studio-samples-statistics"
