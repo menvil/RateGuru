@@ -28,12 +28,13 @@ before the change.
    infrastructure/scripts/compare-dns-zones \
      --from ns10.uadns.com --to NAME.ns.cloudflare.com --domain myprojects.pp.ua \
      --name www --name mail --name ftp --name staging --name '*.staging' \
-     --name stg --name '*.stg'
+     --name stg --name '*.stg' --name rateguru.staging \
+     --name media.rateguru.staging --name static.rateguru.staging
    ```
 
    It asks each provider's own server, not the public ones, so it works before
-   anything has changed. Go on only when it ends with `0 different` and says
-   nothing of DNSSEC.
+   anything has changed. Go on only when it exits with 0: every answer the same,
+   no `NOWHERE` and nothing of DNSSEC.
 4. **The name servers**, at the registrar. The registry tells of the change
    within the hour for most names; until a resolver has asked again it goes on
    with the old ones, which answer the same.
@@ -42,17 +43,23 @@ before the change.
    changed at one is changed at the other; the comparison finds the ones that
    were not.
 
-## A name that only a wildcard answers
+## Names that only a wildcard answers
 
-A wildcard stops answering below any name that has a record. With
-`*.staging.example.com` alone, `app.staging.example.com` and
-`static.app.staging.example.com` both answer. Add a record for
-`media.app.staging.example.com`, as a bucket's own domain does, and by the
-standard (RFC 4592) neither does any more: the site is gone the moment its media
-moves. Providers differ in how far they follow it.
+A wildcard answers a name only while nothing on the way to it has a record
+(RFC 4592). With `*.staging.example.com` alone, `app.staging.example.com`,
+`media.app.staging.example.com` and `static.app.staging.example.com` all answer.
+Give any one of the three a record and the wildcard answers none of the others:
+one for the site takes its pictures away, one for the pictures takes the site.
 
-So before a name gets a record of its own, give one to the site it belongs to
-and to every other name beside it, with the address the wildcard gives now.
+So they get their records together, in one go: the site and every name under it,
+with the address the wildcard gives now. Name each of them to the comparison. A
+name neither provider has an address for is told of as `NOWHERE`: nobody can open
+it.
+
+On the day the media moves to a bucket, its record is deleted and the bucket's
+own domain attached at once. If the domain cannot be attached, put the record
+back as it was: the pictures are still where it leads, and until somebody does,
+they are gone for every visitor whose resolver has asked again.
 
 ## What it does not see
 

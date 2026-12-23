@@ -8,7 +8,8 @@ use Symfony\Component\Process\Process;
  *
  * The REAL script runs against a stand-in dig, which answers from a file of
  * each server's records as dig prints them: a zone's own server says so with
- * the aa flag, and a server that has no such zone refuses.
+ * the aa flag, and a server that has no such zone refuses. A wildcard answers as
+ * RFC 4592 has it: right below the nearest name that is there, and no further.
  */
 
 /**
@@ -35,9 +36,16 @@ function compareDnsZones(array $servers, array $arguments, array $options = []):
         [[ -f "$ZONES/$server" ]] || { echo ";; ->>HEADER<<- opcode: QUERY, status: REFUSED, id: 1"; echo ";; flags: qr rd; QUERY: 1, ANSWER: 0"; exit 0; }
         aa=aa; [[ "$server" == resolver.* ]] && aa=ra
         status=NXDOMAIN; answers=""
+        # is_there NAME: it has a record, or a name under it has.
+        is_there() { awk -v name="$1" '$1 == name || substr($1, length($1) - length(name)) == "." name { found = 1 } END { exit !found }' "$ZONES/$server"; }
+        owned="$name"
+        if ! is_there "$name"; then
+            nearest="$name"
+            while [[ "$nearest" == *.* ]] && ! is_there "$nearest"; do nearest="${nearest#*.}"; done
+            owned="*.$nearest"
+        fi
         while read -r owner kind value; do
-            pattern="$owner"
-            [[ "$name" == $pattern ]] || continue
+            [[ "$owner" == "$owned" ]] || continue
             status=NOERROR
             [[ "$kind" == "$type" ]] && answers+="$name. 3600 IN $kind $value"$'\n'
         done < "$ZONES/$server"
@@ -144,6 +152,24 @@ it('compares a domain that is no target’s by the names it is given, wildcards 
     unset($zone['*.staging.site.example A']);
     [$exit, $output] = compareDnsZones(['old.example' => [...$zone, '*.staging.site.example A' => ['192.0.2.7']], 'new.example' => $zone], [...TWO_PROVIDERS, ...$names]);
     expect($exit)->toBe(1)->and($output)->toContain('DIFFERS  *.staging.site.example A');
+});
+
+it('tells of a name it was given that neither has, which a record above it took from the wildcard', function () {
+    $zone = ['site.example A' => ['192.0.2.7'], '*.staging.site.example A' => ['192.0.2.7'], 'app.staging.site.example A' => ['192.0.2.7']];
+    $names = ['--domain', 'site.example', '--name', '*.staging', '--name', 'app.staging', '--name', 'media.app.staging', '--name', 'other.staging'];
+
+    [$exit, $output] = compareDnsZones(['old.example' => $zone, 'new.example' => $zone], [...TWO_PROVIDERS, ...$names]);
+    expect($exit)->toBe(1)->and($output)->toContain('NOWHERE  media.app.staging.site.example has no record at either (A AAAA')
+        ->toContain('4 the same, 0 different')->and(substr_count($output, 'NOWHERE'))->toBe(1);
+
+    // With no record of the site's own, the wildcard has them all.
+    unset($zone['app.staging.site.example A']);
+    [$exit, $output] = compareDnsZones(['old.example' => $zone, 'new.example' => $zone], [...TWO_PROVIDERS, ...$names]);
+    expect($exit)->toBe(0, $output)->and($output)->toContain('5 the same, 0 different');
+
+    // Not one the repository gives: a target may have no use for it.
+    [$exit, $output] = compareDnsZones(['old.example' => titsGuruZone(['_dmarc.tits.guru TXT' => []]), 'new.example' => titsGuruZone(['_dmarc.tits.guru TXT' => []])], [...TWO_PROVIDERS, '--target', 'tits-guru']);
+    expect($exit)->toBe(0, $output)->and($output)->not->toContain('NOWHERE');
 });
 
 it('does not pass a domain whose DNSSEC the registry still holds, though every record is the same', function () {
