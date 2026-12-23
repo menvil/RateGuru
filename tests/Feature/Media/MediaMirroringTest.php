@@ -348,6 +348,28 @@ it('waits with a file only a silent copy may have, and hides the rest of the pic
         ->and($this->cloud->in('zone-media'))->toBe([]);
 });
 
+it('opens again a size hidden without its picture, once the post is back', function () {
+    Exceptions::fake();
+    copiesAreKept($this->admin);
+    $picture = uploadedPicture($this->admin);
+    $size = app(MediaVariantWriter::class)->write($picture, $this->cloud->files["rg-media/{$picture->path}"], variantSpec());
+    $post = Post::factory()->create(['image_asset_id' => $picture->id, 'status' => PostStatus::Hidden]);
+    // The picture itself is lost, unless Bunny has it.
+    unset($this->cloud->files["rg-media/{$picture->path}"]);
+    $this->cloud->silent = ['zone-media', 'zone-private'];
+    expect(app(MediaLifecycleService::class)->withdraw($picture))->toBeFalse()
+        ->and([$picture->fresh()->disk, $size->fresh()->disk])->toBe(['media-public', 'media-private']);
+
+    $this->cloud->silent = [];
+    expect(app(MediaLifecycleService::class)->reinstate($picture->fresh()))->toBeFalse();
+    $post->update(['status' => PostStatus::Published]);
+
+    expect(app(MediaLifecycleService::class)->reinstate($picture->fresh()))->toBeTrue()
+        ->and($size->fresh()->only('disk', 'path'))->toBe(['disk' => 'media-public', 'path' => $size->path])
+        ->and($this->cloud->in('rg-media'))->toBe([$size->path])
+        ->and($this->cloud->in('rg-private'))->toBe([]);
+});
+
 it('goes on in minutes with a file the store would not take, though it is an old one', function () {
     copiesAreKept($this->admin);
     $old = uploadedPicture($this->admin);

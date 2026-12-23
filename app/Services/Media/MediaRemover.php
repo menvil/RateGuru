@@ -111,8 +111,22 @@ final readonly class MediaRemover
     /** @param  list<string>  $paths */
     private function deleteAll(string $disk, array $paths): void
     {
+        $failure = null;
+
         foreach ($paths as $path) {
-            $this->storage->deleteIfExists(new MediaLocation($disk, $path));
+            try {
+                $this->storage->deleteIfExists(new MediaLocation($disk, $path));
+            } catch (Throwable $exception) {
+                $failure ??= $exception;
+
+                if ($this->disks->isACloudPlace($disk)) {
+                    break;
+                }
+            }
+        }
+
+        if ($failure !== null) {
+            throw $failure;
         }
     }
 }

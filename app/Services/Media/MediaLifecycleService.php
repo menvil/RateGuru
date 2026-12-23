@@ -380,21 +380,22 @@ final class MediaLifecycleService
                 return false;
             }
 
-            if (! $this->disks->isPrivate($fresh->disk) || ! str_starts_with((string) $fresh->path, $prefix)) {
-                return $fresh->visibility === MediaVisibility::Public;
-            }
-
-            if (! $this->referenceChecker->isServedBeyondRemovedPosts($fresh)) {
-                return false;
-            }
-
-            // Each file: where it is, where it goes back to, and the row that names it.
+            // Each file: where it is, where it goes back to, and the row that names it. A size alone, where the picture
+            // itself was still waiting for a copy to answer.
             $moves = [];
 
             foreach ([$fresh, ...$fresh->variants] as $row) {
                 if ($this->disks->isPrivate($row->disk) && str_starts_with((string) $row->path, $prefix)) {
                     $moves[] = [new MediaLocation($row->disk, $row->path), new MediaLocation($this->disks->publicBeside($row->disk), substr((string) $row->path, strlen($prefix))), $row];
                 }
+            }
+
+            if ($moves === []) {
+                return $fresh->visibility === MediaVisibility::Public;
+            }
+
+            if (! $this->referenceChecker->isServedBeyondRemovedPosts($fresh)) {
+                return false;
             }
 
             $copied = [];

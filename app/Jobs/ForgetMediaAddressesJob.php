@@ -24,10 +24,13 @@ final class ForgetMediaAddressesJob implements ShouldQueue
     public int $timeout = 60;
 
     /** @param  list<string>  $paths */
-    public function __construct(public readonly array $paths) {}
+    public function __construct(
+        public readonly array $paths,
+        public readonly ?string $at,
+    ) {}
 
     public function handle(MediaCdn $cdn): void
     {
-        $cdn->forget($this->paths);
+        $cdn->forget($this->paths, $this->at);
     }
 }

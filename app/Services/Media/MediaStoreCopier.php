@@ -282,7 +282,11 @@ final readonly class MediaStoreCopier
             if ($isPublic && ! $this->isStillNamed($file->location)) {
                 $isHidden = true;
                 self::deleteFrom($to, $path);
-                $this->cdn->forgetOrLater([$path]);
+                $unforgotten = $this->cdn->forgetOrLater([$path]);
+
+                if ($unforgotten !== null) {
+                    throw $unforgotten;
+                }
             }
         }
 

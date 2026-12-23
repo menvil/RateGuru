@@ -19,6 +19,7 @@ use App\Services\Media\MediaCdn;
 use App\Services\Media\MediaEraser;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaVariantWriter;
+use App\Support\Settings\ProjectSettingsManager;
 use App\Support\SiteOrigin;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
@@ -140,8 +141,12 @@ it('asks Cloudflare again later when it did not forget what is gone already', fu
     // Until it does: the job fails with it, and is tried again.
     expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class, 'did not forget');
 
+    // Of the address it was open at, though the site has another by then.
+    app(ProjectSettingsManager::class)->lockedRow()->forceFill(['media_url' => 'https://pictures.example.com'])->save();
+    app(ProjectSettingsManager::class)->flush();
     $this->cloudflareSays = ['success' => true];
     app()->call([$job, 'handle']);
+    expect(forgottenAddresses())->not->toBe([])->each->toStartWith('https://media.example.com/');
 });
 
 it('forgets fifty addresses at a time, each once', function () {

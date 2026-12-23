@@ -37,13 +37,14 @@ final readonly class MediaCdn
 
     /**
      * @param  list<string>  $paths  public files' paths, whether or not it has them
+     * @param  string|null  $at  the address they were served from; the media address of now when null
      *
      * @throws RuntimeException when it could not be asked, or refused, while the site keeps its media behind it
      */
-    public function forget(array $paths): void
+    public function forget(array $paths, ?string $at = null): void
     {
         $settings = $this->settings->current();
-        $address = $settings->mediaUrl();
+        $address = $at ?? $settings->mediaUrl();
         $behindIt = $settings->mediaStore() === MediaStoreProvider::CloudflareR2;
         $cdn = $paths === [] || $address === null ? null : self::keptWith(MediaStore::query()->where('provider', MediaStoreProvider::CloudflareR2)->first());
 
@@ -83,8 +84,11 @@ final readonly class MediaCdn
 
             return null;
         } catch (Throwable $exception) {
+            // Of the address of now: by then it may be another, and this one still has them.
+            $at = $this->settings->current()->mediaUrl();
+
             foreach (array_chunk(array_values(array_unique($paths)), self::AT_ONCE) as $some) {
-                rescue(fn () => ForgetMediaAddressesJob::dispatch($some));
+                rescue(fn () => ForgetMediaAddressesJob::dispatch($some, $at));
             }
 
             return $exception;

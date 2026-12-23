@@ -69,12 +69,14 @@ final readonly class MediaStoreComparison
 
     private function answers(MediaStoreProvider $store): bool
     {
-        try {
-            $this->disks->at($store, MediaVisibility::Public)->exists('media/none');
+        return array_any([MediaVisibility::Public, MediaVisibility::Private], function (MediaVisibility $visibility) use ($store): bool {
+            try {
+                $this->disks->at($store, $visibility)->exists('media/none');
 
-            return true;
-        } catch (Throwable) {
-            return false;
-        }
+                return true;
+            } catch (Throwable) {
+                return false;
+            }
+        });
     }
 }
