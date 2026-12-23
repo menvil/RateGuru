@@ -311,8 +311,11 @@ Never a global service. `nginx`, PostgreSQL, Redis, the Supervisor daemon and
   ownership and mode recorded. The global cron daemon is never stopped, and no
   other project's cron file is touched. A `schedule:run` that already started
   is asked to stop with `artisan schedule:interrupt`, and the operation waits
-  (bounded) until no scheduler process for that runtime user remains — it
-  refuses to swap data underneath a writer.
+  (bounded) until no scheduler process for that runtime user remains. The tasks
+  the schedule runs in the background (`runInBackground()`) outlive
+  `schedule:run` and are waited for as well; one still running after a minute is
+  ended, and given another. If anything is left then, the operation refuses to
+  swap data underneath a writer.
 * **Database writers** — the connection barrier at activation is the last hard
   write barrier.
 
