@@ -34,6 +34,7 @@ recover-host
 recovery-host-preflight
 repair-target
 restore-database
+restore-media-copy
 restore-storage
 restore-target
 restore-test

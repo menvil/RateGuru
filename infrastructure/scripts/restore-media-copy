@@ -1,0 +1,380 @@
+#!/usr/bin/env bash
+#
+# restore-media-copy — a target's pictures and video back on this host, from
+# their copy at Backblaze B2, as that copy was at a given moment.
+#
+#   restore-media-copy --target TARGET --at MOMENT --check
+#   restore-media-copy --target TARGET --at MOMENT --apply
+#
+# For the day somebody has emptied the places a site keeps its media at. The
+# site's key can only hide a file at B2, which destroys it by itself days later
+# (docs/architecture/media.md, "Copies"), so until then the copy can be read as
+# it was before. MOMENT is in UTC, 2026-12-23T05:22:49Z; watch-media-copy says
+# which. The whole of it is infrastructure/runbooks/media-restore.md.
+#
+# As it was then: a file hidden before the moment stays gone, one hidden after
+# it is back, one written over after it is the earlier one, and one stored after
+# it is not brought. A file that is already here with the same length and, where
+# B2 knows it, the same SHA-1 is left alone; another one under its name is
+# replaced. Nothing is ever deleted here.
+#
+# --check says what --apply would bring, and changes nothing.
+#
+# What is asked of B2 needs a key of its own, never the site's: listBuckets,
+# listFiles and readFiles on the two buckets. It and their names are read from
+# /root/.config/rateguru/media-copy, four lines, a file of root's that nobody
+# else can read:
+#
+#   key_id=...
+#   key=...
+#   open_bucket=...
+#   closed_bucket=...
+#
+# or from MEDIA_COPY_KEY_ID, MEDIA_COPY_KEY, MEDIA_COPY_OPEN_BUCKET and
+# MEDIA_COPY_CLOSED_BUCKET, all four, when they are set. Never from an argument.
+#
+# The files are written by the target's own runtime user: whatever a link left
+# behind in its directories points at, root never writes through it, and what is
+# restored belongs to whom the site expects. That user can read the key while
+# this runs: make one that expires, once whoever was there is out.
+#
+# Run it as root, from an extracted bundle or a checkout; it uses the host's
+# installed `common` and registry.
+
+set -Eeuo pipefail
+umask 027
+
+# RATEGURU_COMMON_FILE is only honored alongside RATEGURU_ALLOW_TEST_OVERRIDES
+# =true — see the identical comment in infrastructure/scripts/backup.
+COMMON_FILE=/home/www/rateguru/bin/common
+
+if [[ "${RATEGURU_ALLOW_TEST_OVERRIDES:-false}" == true ]] \
+    && [[ -n "${RATEGURU_COMMON_FILE:-}" ]]
+then
+    COMMON_FILE="${RATEGURU_COMMON_FILE}"
+fi
+
+# shellcheck disable=SC1090
+source "${COMMON_FILE}"
+
+RUN_ROOT=/home/www/rateguru/run
+RCLONE_BIN=/usr/bin/rclone
+CREDENTIALS_FILE=/root/.config/rateguru/media-copy
+
+if rateguru_test_overrides_allowed; then
+    RUN_ROOT="${RATEGURU_RUN_ROOT:-${RUN_ROOT}}"
+    RCLONE_BIN="${RATEGURU_RCLONE_BIN:-${RCLONE_BIN}}"
+    CREDENTIALS_FILE="${RATEGURU_MEDIA_COPY_FILE:-${CREDENTIALS_FILE}}"
+fi
+
+# Every media path begins with it, in both places and in both buckets.
+MEDIA_DIRECTORY=media
+
+# How long B2 keeps what is hidden, by the buckets' lifecycle rule.
+KEPT_DAYS=7
+
+# What stays free on the disk: the database is on it too.
+SPARE_BYTES=$((2 * 1024 * 1024 * 1024))
+
+usage() {
+    cat <<'USAGE'
+Usage:
+  restore-media-copy --target TARGET --at MOMENT --check
+  restore-media-copy --target TARGET --at MOMENT --apply
+
+Brings a target's media back to this host from its copy at Backblaze B2, as the
+copy was at MOMENT (UTC, 2026-12-23T05:22:49Z). Never deletes anything here.
+
+  --check  say what would be brought, and change nothing
+  --apply  bring it
+
+The key and the names of the two buckets are read from
+/root/.config/rateguru/media-copy.
+USAGE
+}
+
+TARGET_ID=""
+MOMENT=""
+MODE=""
+
+parse_media_copy_args() {
+    while [[ $# -gt 0 ]]; do
+        case "$1" in
+            --target)
+                [[ -z "${TARGET_ID}" ]] || fail "--target given more than once"
+                require_flag_value "--target" "$#" "${2-}"
+                TARGET_ID="$2"
+                shift 2
+                ;;
+            --at)
+                [[ -z "${MOMENT}" ]] || fail "--at given more than once"
+                require_flag_value "--at" "$#" "${2-}"
+                MOMENT="$2"
+                shift 2
+                ;;
+            --check|--apply)
+                [[ -z "${MODE}" ]] || fail "give --check or --apply, not both"
+                MODE="${1#--}"
+                shift
+                ;;
+            --help|-h)
+                usage
+                exit 0
+                ;;
+            *)
+                fail "unknown argument: $1"
+                ;;
+        esac
+    done
+
+    [[ -n "${TARGET_ID}" ]] || fail "--target is required"
+    [[ -n "${MOMENT}" ]] || fail "--at is required"
+    [[ -n "${MODE}" ]] || fail "--check or --apply is required"
+}
+
+# --- What it works with ---------------------------------------------------------------
+
+assert_moment() {
+    local moment now
+    if [[ ! "${MOMENT}" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]] \
+        || ! moment="$(date -u -d "${MOMENT}" +%s 2>/dev/null)"
+    then
+        fail "--at is a moment in UTC, written like 2026-12-23T05:22:49Z: ${MOMENT}"
+    fi
+
+    now="$(date -u +%s)"
+    (( moment < now )) || fail "--at has not come yet: ${MOMENT}"
+
+    if (( now - moment > KEPT_DAYS * 86400 )); then
+        log "WARNING: ${MOMENT} is more than ${KEPT_DAYS} days ago: what was hidden or written over since then, and more than ${KEPT_DAYS} days ago, is destroyed at Backblaze already"
+    fi
+}
+
+resolve_media_copy_subject() {
+    require_active_target "${TARGET_ID}"
+
+    TARGET_ROOT="$(target_root "${TARGET_ID}")"
+    RUNTIME_USER="$(target_runtime_user "${TARGET_ID}")"
+    RUNTIME_GROUP="$(target_runtime_group "${TARGET_ID}")"
+    BACKUP_NAMESPACE="$(target_backup_namespace "${TARGET_ID}")"
+    APP_ROOT="${TARGET_ROOT}/shared/storage/app"
+
+    id -u "${RUNTIME_USER}" >/dev/null 2>&1 || fail "the target's runtime user does not exist on this host: ${RUNTIME_USER}"
+}
+
+read_media_copy_credentials() {
+    local name value owner mode
+
+    if [[ -n "${MEDIA_COPY_KEY_ID:-}${MEDIA_COPY_KEY:-}${MEDIA_COPY_OPEN_BUCKET:-}${MEDIA_COPY_CLOSED_BUCKET:-}" ]]; then
+        KEY_ID="${MEDIA_COPY_KEY_ID:-}"
+        KEY="${MEDIA_COPY_KEY:-}"
+        OPEN_BUCKET="${MEDIA_COPY_OPEN_BUCKET:-}"
+        CLOSED_BUCKET="${MEDIA_COPY_CLOSED_BUCKET:-}"
+        unset MEDIA_COPY_KEY_ID MEDIA_COPY_KEY
+    else
+        KEY_ID="" KEY="" OPEN_BUCKET="" CLOSED_BUCKET=""
+
+        [[ -f "${CREDENTIALS_FILE}" && ! -L "${CREDENTIALS_FILE}" ]] \
+            || fail "no key for the copy: write it to ${CREDENTIALS_FILE} (infrastructure/runbooks/media-restore.md)"
+        owner="$(stat -c '%u' "${CREDENTIALS_FILE}")"
+        mode="$(stat -c '%a' "${CREDENTIALS_FILE}")"
+        if [[ "${owner}" != "${EUID}" ]] || (( (8#${mode} & 8#077) != 0 )); then
+            fail "${CREDENTIALS_FILE} has to be root's own and closed to everybody else: chmod 600 it"
+        fi
+
+        # Data, never code: read a line at a time and nothing of it run.
+        while IFS='=' read -r name value || [[ -n "${name}" ]]; do
+            case "${name}" in
+                key_id) KEY_ID="${value}" ;;
+                key) KEY="${value}" ;;
+                open_bucket) OPEN_BUCKET="${value}" ;;
+                closed_bucket) CLOSED_BUCKET="${value}" ;;
+                ''|'#'*) ;;
+                *) fail "${CREDENTIALS_FILE} has a line it should not have" ;;
+            esac
+        done <"${CREDENTIALS_FILE}"
+    fi
+
+    [[ -n "${KEY_ID}" && -n "${KEY}" ]] || fail "the key for the copy is incomplete: key_id and key are both needed"
+    for value in "${OPEN_BUCKET}" "${CLOSED_BUCKET}"; do
+        [[ "${value}" =~ ^[A-Za-z0-9][A-Za-z0-9.-]{4,61}[A-Za-z0-9]$ ]] || fail "the names of the copy's two buckets are needed, open_bucket and closed_bucket"
+    done
+    [[ "${OPEN_BUCKET}" != "${CLOSED_BUCKET}" ]] || fail "open_bucket and closed_bucket are the same bucket"
+}
+
+# assert_real_directory PATH — a directory of its own and no link to another.
+assert_real_directory() {
+    [[ ! -L "$1" ]] || fail "$1 is a link: nothing is restored through it"
+    [[ -d "$1" ]] || fail "$1 is not a directory"
+}
+
+assert_places() {
+    local place link
+    for place in "${TARGET_ROOT}" "${TARGET_ROOT}/shared" "${TARGET_ROOT}/shared/storage" "${APP_ROOT}"; do
+        assert_real_directory "${place}"
+    done
+
+    for place in "${APP_ROOT}/public" "${APP_ROOT}/private"; do
+        [[ -e "${place}" || -L "${place}" ]] || continue
+        assert_real_directory "${place}"
+        [[ -e "${place}/${MEDIA_DIRECTORY}" || -L "${place}/${MEDIA_DIRECTORY}" ]] || continue
+        assert_real_directory "${place}/${MEDIA_DIRECTORY}"
+
+        link="$(find "${place}/${MEDIA_DIRECTORY}" -type l -print -quit)"
+        [[ -z "${link}" ]] || fail "the site makes no links among its media, and there is one: ${link}. Look at where it leads, and take it away first"
+    done
+}
+
+# --- rclone, as the target's runtime user ---------------------------------------------
+
+as_runtime_user() {
+    runuser -u "${RUNTIME_USER}" -- "$@"
+}
+
+# rclone_at ARGUMENT... — rclone on the copy as it was at the moment. The key is
+# in its environment, which runuser hands on: an argument would show in the list
+# of processes. It reads no configuration file, so not root's own remotes.
+rclone_at() {
+    RCLONE_CONFIG_MEDIACOPY_TYPE=b2 \
+    RCLONE_CONFIG_MEDIACOPY_ACCOUNT="${KEY_ID}" \
+    RCLONE_CONFIG_MEDIACOPY_KEY="${KEY}" \
+        as_runtime_user "${RCLONE_BIN}" --config= --b2-version-at "${MOMENT}" "$@"
+}
+
+# compare PLACE BUCKET DIRECTORY LIST — how the copy then and the directory now
+# differ: the paths that have to be brought into LIST, and their number into
+# ${TO_BRING} beside ${THERE}, all the files the copy had.
+compare() {
+    local place="$1" bucket="$2" directory="$3" list="$4" status=0
+
+    # Compared with an empty directory when there is none yet.
+    [[ -d "${directory}" ]] || directory="${EMPTY}"
+
+    rclone_at check "mediacopy:${bucket}/${MEDIA_DIRECTORY}" "${directory}" --one-way --combined - \
+        >"${WORK}/compared" 2>"${WORK}/said" || status=$?
+
+    # It ends with 1 for differences and for everything else, so what it says of
+    # each file decides: "=" the same, "+" not here, "*" another one, "!" unknown.
+    if (( status > 1 )) || grep -q '^! ' "${WORK}/compared" || { (( status == 1 )) && ! grep -q '^[+*] ' "${WORK}/compared"; }; then
+        tail -n 5 "${WORK}/said" >&2
+        fail "the ${place} copy could not be compared with what is here"
+    fi
+
+    sed -n 's/^[+*] //p' "${WORK}/compared" >"${list}"
+    THERE="$(grep -c '^[=+*] ' "${WORK}/compared" || true)"
+    TO_BRING="$(grep -c '' "${list}" || true)"
+}
+
+bytes_of() {
+    local bucket="$1" list="$2"
+    [[ -s "${list}" ]] || { printf '0\n'; return 0; }
+
+    rclone_at size --json --files-from-raw "${list}" "mediacopy:${bucket}/${MEDIA_DIRECTORY}" 2>"${WORK}/said" | jq -e -r '.bytes' \
+        || { tail -n 5 "${WORK}/said" >&2; fail "the size of what is to be brought could not be read"; }
+}
+
+take_locks() {
+    install -d -o root -g root -m 0700 "${RUN_ROOT}"
+    assert_no_operation_hold "${TARGET_ID}" "${RUN_ROOT}" "a restore of the media"
+    share_host_infrastructure_lock "restore-media-copy"
+
+    # The lock a restore of the target's data holds: that one swaps the whole
+    # storage tree under what is written here.
+    exec 201>"${RUN_ROOT}/restore-target-${BACKUP_NAMESPACE}.lock"
+    flock -n 201 || fail "a restore of ${TARGET_ID}'s data or media is running"
+}
+
+# make_directory PLACE — ${DIRECTORY}, when it went with the files. What is made
+# in it takes its group: www-data's in the open place, which is the one of the
+# directory above and lets Nginx read, and the site's own in the closed one.
+make_directory() {
+    local above="${DIRECTORY%/*}"
+    local -a group=()
+    [[ "$1" == open ]] || group=(-g "${RUNTIME_GROUP}")
+
+    [[ -d "${above}" ]] || as_runtime_user install -d -m 2750 ${group[@]+"${group[@]}"} "${above}"
+    as_runtime_user mkdir -p "${DIRECTORY}"
+}
+
+# choose PLACE — its ${BUCKET}, and its ${DIRECTORY} on this host.
+choose() {
+    if [[ "$1" == open ]]; then
+        BUCKET="${OPEN_BUCKET}"
+        DIRECTORY="${APP_ROOT}/public/${MEDIA_DIRECTORY}"
+    else
+        BUCKET="${CLOSED_BUCKET}"
+        DIRECTORY="${APP_ROOT}/private/${MEDIA_DIRECTORY}"
+    fi
+}
+
+perform_media_copy_restore() {
+    local place needed=0 free bytes total=0
+
+    WORK="$(mktemp -d)"
+    # shellcheck disable=SC2064
+    trap "rm -rf -- '${WORK}'" EXIT
+    # rclone runs as the runtime user, and reads these two.
+    chmod 0711 "${WORK}"
+    EMPTY="${WORK}/empty"
+    install -d -m 0755 "${EMPTY}"
+
+    for place in open closed; do
+        choose "${place}"
+
+        compare "${place}" "${BUCKET}" "${DIRECTORY}" "${WORK}/${place}"
+        chmod 0644 "${WORK}/${place}"
+        [[ "${place}" != open ]] || (( THERE > 0 )) || fail "the open copy had no files at ${MOMENT}: a wrong bucket, or a moment before it was filled"
+
+        bytes="$(bytes_of "${BUCKET}" "${WORK}/${place}")"
+        needed=$(( needed + bytes ))
+        total=$(( total + TO_BRING ))
+        log "${place}: ${THERE} files at ${MOMENT}, ${TO_BRING} of them to bring here, $(( bytes / 1048576 )) MB"
+    done
+
+    free="$(df --output=avail -B1 "${APP_ROOT}" | tail -n 1 | tr -d ' ')"
+    (( needed + SPARE_BYTES <= free )) \
+        || fail "$(( needed / 1048576 )) MB to bring, $(( free / 1048576 )) MB free, and $(( SPARE_BYTES / 1048576 )) MB of them have to stay free. Nothing was brought"
+
+    if [[ "${MODE}" == check ]]; then
+        log "nothing was changed: --apply brings them"
+        return 0
+    fi
+
+    if (( total == 0 )); then
+        log "everything is here already"
+        return 0
+    fi
+
+    for place in open closed; do
+        choose "${place}"
+        [[ -s "${WORK}/${place}" ]] || continue
+
+        make_directory "${place}"
+        rclone_at copy "mediacopy:${BUCKET}/${MEDIA_DIRECTORY}" "${DIRECTORY}" --checksum \
+            --transfers 32 --stats 30s --stats-one-line --log-level NOTICE --stats-log-level NOTICE \
+            || fail "not every file of the ${place} copy came: run it again, it goes on from here"
+
+        compare "${place}" "${BUCKET}" "${DIRECTORY}" "${WORK}/${place}"
+        (( TO_BRING == 0 )) || fail "${TO_BRING} files of the ${place} copy are still not here: run it again"
+        log "${place}: all ${THERE} files are here"
+    done
+
+    log "${TARGET_ID}'s media is on this host as it was at ${MOMENT}. Next: infrastructure/runbooks/media-restore.md, \"Whether everything is back\""
+}
+
+main() {
+    require_root
+    # The runtime user may not enter the directory this was started from.
+    cd /
+    parse_media_copy_args "$@"
+    assert_moment
+    resolve_media_copy_subject
+    read_media_copy_credentials
+    assert_places
+    [[ "${MODE}" == check ]] || take_locks
+    perform_media_copy_restore
+}
+
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+    main "$@"
+fi

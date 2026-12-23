@@ -265,6 +265,7 @@ it('pins the classification of every operational workflow literally', function (
         'recover-staging.yml' => 'develop',
         'rollback-staging.yml' => 'develop',
         'verify-staging-infrastructure.yml' => 'develop',
+        'watch-media-copy.yml' => 'develop',
     ]);
 
     // Every production workflow is named `*production*` or is one of the two
@@ -744,7 +745,10 @@ it('introduces no second GitHub Environment holding production credentials', fun
         ->values()
         ->all();
 
-    expect($environments)->toBe(['production-tits-guru', 'production-tits-guru-monitor', 'staging']);
+    // And staging's media watch has one of its own for the same reason: a key
+    // that lists the names of one copy's files, for a run nobody starts
+    // (WatchMediaCopyTest).
+    expect($environments)->toBe(['production-tits-guru', 'production-tits-guru-monitor', 'staging', 'staging-media-watch']);
 
     $monitorJobs = [];
     foreach (glob(base_path('.github/workflows/*.yml')) ?: [] as $path) {
@@ -840,7 +844,7 @@ it('uses a byte-identical gate in every gated staging workflow', function () {
         $gates[$file] = (string) data_get(controlPlaneWorkflow($file), 'jobs.validate-ref.steps.0.run');
     }
 
-    expect($gates)->toHaveCount(6);
+    expect($gates)->toHaveCount(7);
     expect(array_unique(array_values($gates)))
         ->toHaveCount(1, 'the develop-only gate has drifted between workflows: '.implode(', ', array_keys($gates)));
 });

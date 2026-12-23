@@ -980,6 +980,9 @@ function sourcedLibraryNames(): array
  * `compare-dns-zones` runs from a checkout, anywhere: it asks two DNS providers
  * about a domain before its name servers change, and no host has a part in it.
  *
+ * `watch-media-copy` asks Backblaze about a site's media copy from GitHub, and
+ * is of no use on the host it watches: whoever has taken that would stop it.
+ *
  * So a script listed here must stay out of required-clis.txt and out of the
  * operational bundle, and the guards that inventory infrastructure/scripts/ know
  * to expect exactly that rather than reporting it as unclassified.
@@ -988,7 +991,7 @@ function sourcedLibraryNames(): array
  */
 function repositoryOnlyScriptNames(): array
 {
-    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure'];
+    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure', 'watch-media-copy'];
 }
 
 /**
@@ -10660,6 +10663,8 @@ function trustedToolingRefs(): array
         'recover-staging.yml' => 'develop',
         'rollback-staging.yml' => 'develop',
         'verify-staging-infrastructure.yml' => 'develop',
+        // It reaches no host: a site's media copy at Backblaze, watched from outside.
+        'watch-media-copy.yml' => 'develop',
     ];
 }
 
