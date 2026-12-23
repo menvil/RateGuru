@@ -1185,6 +1185,34 @@ function normalizedFixture(string $bytes = 'normalized-jpeg-bytes'): NormalizedI
 }
 
 /**
+ * A top-level comment with as many replies, a minute apart, oldest first: a thread longer than the first replies a
+ * post shows of it (CommentListQuery::FIRST_REPLIES), for the tests of "Show more replies" and of a reply a link
+ * points at, in the component and in the browser.
+ *
+ * @return array{0: Comment, 1: Collection<int, Comment>}
+ */
+function threadWithReplies(Post $post, int $replies, string $label = 'Reply'): array
+{
+    $root = Comment::factory()->for($post)->create(['created_at' => now()->subDay()]);
+    $list = collect(range(1, $replies))->map(fn (int $n): Comment => Comment::factory()->for($post)->create([
+        'parent_id' => $root->id,
+        'body' => "{$label} number {$n}.",
+        'created_at' => now()->subHours(20)->addMinutes($n),
+    ]));
+
+    return [$root, $list];
+}
+
+/**
+ * What a section answered "Show more replies" with (CommentsSection::showAllReplies()): the thread's replies, drawn
+ * for the section's script to put into the page, not a new drawing of the section.
+ */
+function repliesAnswer(Testable $section): string
+{
+    return (string) ($section->effects['returns'][0] ?? '');
+}
+
+/**
  * Create two configurable Rating Groups used by feed filter tests.
  */
 function seedFeedFilterGroups(): void

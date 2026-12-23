@@ -142,6 +142,7 @@ return [
         'hide' => 'Piilota',
         'delete' => 'Poista',
         'view_more' => 'Näytä lisää kommentteja',
+        'show_more_replies' => 'Näytä :count vastaus lisää|Näytä :count vastausta lisää',
         'tombstone_deleted' => '[kommentti poistettu]',
         'tombstone_hidden' => '[moderaattori poisti kommentin]',
         'count' => ':count kommentti|:count kommenttia',

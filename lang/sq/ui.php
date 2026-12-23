@@ -142,6 +142,7 @@ return [
         'hide' => 'Fshih',
         'delete' => 'Fshi',
         'view_more' => 'Shiko më shumë komente',
+        'show_more_replies' => 'Shiko edhe :count përgjigje|Shiko edhe :count përgjigje',
         'tombstone_deleted' => '[komenti u fshi]',
         'tombstone_hidden' => '[komenti u hoq nga moderatori]',
         'count' => ':count koment|:count komente',

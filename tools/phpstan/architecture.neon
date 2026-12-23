@@ -7,8 +7,8 @@ parameters:
         rawSqlExceptions:
             -
                 class: App\Queries\Comments\CommentListQuery
-                methods: [orderByRaw]
-                reason: 'Comment ranking requires an arithmetic vote expression with deterministic secondary ordering; the viewer''s language goes first through one CASE of bound values (language, viewer).'
+                methods: [orderByRaw, selectRaw]
+                reason: 'Comment ranking requires an arithmetic vote expression with deterministic secondary ordering; the viewer''s language goes first through one CASE of bound values (language, viewer); each thread''s first replies are numbered by one ROW_NUMBER window over its parent, so every thread''s are read in one query.'
                 bindings: literal_only
                 behaviorTests: [tests/Feature/Queries/CommentListQueryTest.php]
                 status: approved

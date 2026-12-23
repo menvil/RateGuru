@@ -61,8 +61,10 @@ same message as before.
   public reply. Deleted parent + 1 live reply ⇒ 1 renderable root.
 
 The root query uses `withTrashed()` for exactly this one purpose; replies
-eager-load through the relation's normal SoftDeletes scope plus a Visible
-filter, so hidden/deleted replies never load. Sorting is unchanged:
+are read through the normal SoftDeletes scope plus a Visible filter, so
+hidden/deleted replies never load, and are never counted in a thread's
+`visible_replies_count` — what its "Show more replies" is worked out from
+(`docs/architecture/performance.md`, "Replies on demand"). Sorting is unchanged:
 tombstone roots keep their stored counters and thread position (`top`/`hot`
 still order by the root's own vote counters — no reply-aggregate ranking).
 While language ranking is on, the roots in the viewer's language and the

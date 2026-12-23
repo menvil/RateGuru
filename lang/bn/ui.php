@@ -142,6 +142,7 @@ return [
         'hide' => 'লুকান',
         'delete' => 'মুছুন',
         'view_more' => 'আরও মন্তব্য দেখুন',
+        'show_more_replies' => 'আরও :countটি উত্তর দেখুন|আরও :countটি উত্তর দেখুন',
         'tombstone_deleted' => '[মন্তব্য মুছে ফেলা হয়েছে]',
         'tombstone_hidden' => '[মন্তব্যটি মডারেটর সরিয়ে দিয়েছেন]',
         'count' => ':count মন্তব্য|:count মন্তব্য',

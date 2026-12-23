@@ -142,6 +142,7 @@ return [
         'hide' => 'Nascondi',
         'delete' => 'Elimina',
         'view_more' => 'Mostra altri commenti',
+        'show_more_replies' => 'Mostra ancora :count risposta|Mostra altre :count risposte',
         'tombstone_deleted' => '[commento eliminato]',
         'tombstone_hidden' => '[commento rimosso da un moderatore]',
         'count' => ':count commento|:count commenti',

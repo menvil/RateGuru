@@ -142,6 +142,7 @@ return [
         'hide' => 'Ausblenden',
         'delete' => 'Löschen',
         'view_more' => 'Weitere Kommentare anzeigen',
+        'show_more_replies' => 'Noch :count Antwort anzeigen|Noch :count Antworten anzeigen',
         'tombstone_deleted' => '[Kommentar gelöscht]',
         'tombstone_hidden' => '[Kommentar von einem Moderator entfernt]',
         'count' => ':count Kommentar|:count Kommentare',

@@ -142,6 +142,7 @@ return [
         'hide' => 'ซ่อน',
         'delete' => 'ลบ',
         'view_more' => 'ดูความคิดเห็นเพิ่มเติม',
+        'show_more_replies' => 'ดูอีก :count คำตอบ',
         'tombstone_deleted' => '[ความคิดเห็นถูกลบแล้ว]',
         'tombstone_hidden' => '[ความคิดเห็นถูกลบโดยผู้ดูแล]',
         'count' => ':count ความคิดเห็น',

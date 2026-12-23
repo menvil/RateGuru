@@ -142,6 +142,7 @@ return [
         'hide' => '隐藏',
         'delete' => '删除',
         'view_more' => '查看更多评论',
+        'show_more_replies' => '查看另外 :count 条回复',
         'tombstone_deleted' => '[评论已删除]',
         'tombstone_hidden' => '[评论已被版主移除]',
         'count' => ':count 条评论',

@@ -146,6 +146,7 @@ return [
         'hide' => 'چھپائیں',
         'delete' => 'حذف کریں',
         'view_more' => 'مزید تبصرے دیکھیں',
+        'show_more_replies' => ':count مزید جواب دیکھیں|:count مزید جوابات دیکھیں',
         'tombstone_deleted' => '[تبصرہ حذف کر دیا گیا]',
         'tombstone_hidden' => '[تبصرہ موڈریٹر نے ہٹا دیا]',
         'count' => ':count تبصرہ|:count تبصرے',

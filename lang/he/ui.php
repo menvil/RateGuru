@@ -145,6 +145,7 @@ return [
         'hide' => 'הסתרה',
         'delete' => 'מחיקה',
         'view_more' => 'הצגת תגובות נוספות',
+        'show_more_replies' => 'הצגת :count תשובה נוספת|הצגת :count תשובות נוספות',
         'tombstone_deleted' => '[התגובה נמחקה]',
         'tombstone_hidden' => '[התגובה הוסרה על ידי צוות הניהול]',
         'count' => ':count תגובה|:count תגובות',

@@ -142,6 +142,7 @@ return [
         'hide' => 'Скрий',
         'delete' => 'Изтрий',
         'view_more' => 'Виж още коментари',
+        'show_more_replies' => 'Виж още :count отговор|Виж още :count отговора',
         'tombstone_deleted' => '[коментарът е изтрит]',
         'tombstone_hidden' => '[коментарът е премахнат от модератор]',
         'count' => ':count коментар|:count коментара',

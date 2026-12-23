@@ -142,6 +142,7 @@ return [
         'hide' => 'Dölj',
         'delete' => 'Radera',
         'view_more' => 'Visa fler kommentarer',
+        'show_more_replies' => 'Visa :count svar till|Visa :count svar till',
         'tombstone_deleted' => '[kommentaren har raderats]',
         'tombstone_hidden' => '[kommentaren har tagits bort av en moderator]',
         'count' => ':count kommentar|:count kommentarer',
