@@ -40,7 +40,7 @@ it('draws a persona’s post card and comment exactly as a member’s', function
 
     expect($asPersona)->toBe($render())
         ->and($asPersona[0])->toContain('@velvet_footnote')
-        ->and($asPersona[1])->toContain('@velvet_footnote');
+        ->and($asPersona[1])->toContain(e($this->persona->resolved_display_name));
 });
 
 it('says nothing of a persona on the feed, the post’s page, its drawer or its profile', function (string $surface) {
