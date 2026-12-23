@@ -31,8 +31,9 @@
             <x-ui.icon name="mail" class="h-6 w-6" />
         </span>
 
-        {{-- Takes the focus as the first field of a form does, so it is read out; a text shows no ring. --}}
-        <p class="mt-4 text-sm font-semibold text-rg-text focus:outline-none" role="status" tabindex="-1" data-auth-initial-focus>
+        {{-- Takes the focus as the first field of a form does, by the dialog's script or on the page of its own by
+             itself, so it is read out; a text shows no ring. --}}
+        <p class="mt-4 text-sm font-semibold text-rg-text focus:outline-none" role="status" tabindex="-1" data-auth-initial-focus @unless($isModal) autofocus @endunless>
             {{ $again ? __('auth.forgot_password.sent_again') : __('passwords.sent') }}
         </p>
 

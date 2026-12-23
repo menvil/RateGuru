@@ -169,6 +169,18 @@ it('says where the reset link went instead of asking for the email again, and le
     waitForScript($page, 'document.activeElement.id', 'modal-forgot-password-email');
 });
 
+it('gives the focus on the page of its own to the words that the reset link was sent', function () {
+    Notification::fake();
+    User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    $page = visit(route('password.request'))->type('[data-testid="forgot-password-email"]', 'forgetful@rateguru.test');
+
+    submitAndWaitForNewPage($page, '[data-testid="forgot-password-submit"]')
+        ->assertVisible('[data-testid="reset-link-sent"]');
+
+    waitForScript($page, 'document.activeElement.textContent.trim()', __('passwords.sent'));
+});
+
 it('starts from the email again when opened anew after a wrong password, the refusal gone', function () {
     User::factory()->create(['email' => 'known@rateguru.test']);
 
