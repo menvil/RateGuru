@@ -81,6 +81,9 @@ it('adds exactly one restore action, two operator workflows and one server wrapp
         'verify-tits-guru-https.yml',
         'verify-tits-guru-inbound-smtp.yml',
         'verify-tits-guru-public-http.yml',
+        // The watch over the copy of the media that a restore of it is made
+        // from. It reaches no host. Guarded by WatchMediaCopyTest.
+        'watch-media-copy.yml',
     ]);
 
     $actions = collect(glob(base_path('.github/actions/*'), GLOB_ONLYDIR) ?: [])

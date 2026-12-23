@@ -980,6 +980,9 @@ function sourcedLibraryNames(): array
  * `compare-dns-zones` runs from a checkout, anywhere: it asks two DNS providers
  * about a domain before its name servers change, and no host has a part in it.
  *
+ * `watch-media-copy` asks Backblaze about a site's media copy from GitHub, and
+ * is of no use on the host it watches: whoever has taken that would stop it.
+ *
  * So a script listed here must stay out of required-clis.txt and out of the
  * operational bundle, and the guards that inventory infrastructure/scripts/ know
  * to expect exactly that rather than reporting it as unclassified.
@@ -988,7 +991,7 @@ function sourcedLibraryNames(): array
  */
 function repositoryOnlyScriptNames(): array
 {
-    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure'];
+    return ['activate-mail-inbound', 'activate-mail-outbound', 'compare-dns-zones', 'install-mail-inbound', 'install-mail-inbound-monitor', 'install-mail-inbound-tls', 'mail-identity', 'mail-inbound', 'mail-routing', 'prepare-public-http', 'prepare-public-https', 'release-recovered-outbound', 'render-environment-templates', 'send-mail-canary', 'verify-infrastructure', 'watch-media-copy'];
 }
 
 /**
@@ -8006,7 +8009,24 @@ BASH);
 #!/usr/bin/env bash
 set -uo pipefail
 printf '%s\n' "pgrep $*" >> "${RGTEST_PGREP_LOG}"
+# RGTEST_BACKGROUND_TASK: two the schedule left running, each in its shell, until
+# the first is ended; the other is at schedule:finish by itself.
+if [[ -n "${RGTEST_BACKGROUND_TASK:-}" && ! -e "${RGTEST_PGREP_LOG}.ended" ]]; then
+    case "$3 $4 ${5:-}${6:-}" in
+        "-f artisan'? schedule:"*) printf '4321\n4322\n'; exit 0 ;;
+        '-P 4321,4322 ') printf '5001\n5002\n'; exit 0 ;;
+        '-P 4321,4322 -fschedule:finish') [[ "${RGTEST_BACKGROUND_TASK}" == unknown ]] && exit 3; echo 5002; exit 0 ;;
+    esac
+fi
 exit "${RGTEST_PGREP_EXIT:-1}"
+BASH);
+
+    writeExecutable($scratch.'/bin/kill', <<<'BASH'
+#!/usr/bin/env bash
+set -uo pipefail
+printf '%s\n' "kill $*" >> "${RGTEST_PGREP_LOG}"
+[[ "$*" == '-TERM 5001' ]] || exit 1
+[[ "${RGTEST_BACKGROUND_TASK:-}" == stubborn ]] || touch "${RGTEST_PGREP_LOG}.ended"
 BASH);
 
     file_put_contents($scratch.'/supervisor-state', "RUNNING\n");
@@ -8323,6 +8343,7 @@ function targetRuntimeEnv(string $scratch): array
         'RGTEST_HEALTH_CHECK_LOG' => $scratch.'/health-check.log',
         'RGTEST_PGREP_LOG' => $scratch.'/pgrep.log',
         'RATEGURU_RESTORE_PGREP_BIN' => $scratch.'/bin/pgrep',
+        'RATEGURU_RESTORE_KILL_BIN' => $scratch.'/bin/kill',
         'RATEGURU_RESTORE_SUPERVISORCTL_BIN' => $scratch.'/bin/supervisorctl',
         'RATEGURU_RESTORE_BACKUP_BIN' => $scratch.'/bin/backup-stub',
         'RATEGURU_RESTORE_RESTORE_TEST_BIN' => $scratch.'/bin/restore-test-stub',
@@ -10642,6 +10663,8 @@ function trustedToolingRefs(): array
         'recover-staging.yml' => 'develop',
         'rollback-staging.yml' => 'develop',
         'verify-staging-infrastructure.yml' => 'develop',
+        // It reaches no host: a site's media copy at Backblaze, watched from outside.
+        'watch-media-copy.yml' => 'develop',
     ];
 }
 
