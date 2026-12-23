@@ -444,9 +444,10 @@ away for good. That holds once three things are so:
    backups with it, and `RECOVERY_RCLONE_CONFIG` the new one or one that only
    reads.
 
-**Seven days are worth something only when somebody notices.** A job of
-**RateGuru watch: pictures and backups** on GitHub, *Watch the nightly backups*,
-looks over this bucket every three hours once its key was made for it and `MEDIA_WATCH_BACKUP_BUCKET` is set
+**Seven days are worth something only when somebody notices.** Each site has a
+watcher on GitHub, **RateGuru watch: pictures and backups**: every three hours it
+looks over that site's backups in this bucket, once the site's Environment has the
+key and `BACKUP_BUCKET`
 ([`media-restore.md`](media-restore.md), "Setting the watch up"). The clean-up
 hides only what is older than the site's `offsite_retention_days`, so one file
 hidden more than a day sooner is an alarm. So is one stored again under its name,

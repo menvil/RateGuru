@@ -349,8 +349,16 @@ it('deploys nothing to production on a merge: only a v* tag reaches it, whatever
         $automatic[] = $file;
         $source = File::get($path);
 
+        // One names its Environments as it runs: each site's watcher, which holds a key that lists the names of files at
+        // Backblaze and is no way to production. That it can name no other is WatchMediaCopyTest's.
+        foreach ((array) controlPlaneWorkflow($file)['jobs'] as $name => $job) {
+            $environment = is_array($job['environment'] ?? null) ? $job['environment']['name'] : ($job['environment'] ?? '');
+
+            expect(str_starts_with($environment, 'production') || (str_contains($environment, '${{') && $file !== 'watch-media-copy.yml'))
+                ->toBeFalse("{$file} runs without an operator and must not reach production: {$name} takes {$environment}");
+        }
+
         foreach ([
-            'environment: production-tits-guru',
             'deployment-target: tits-guru',
             './.github/actions/deploy-rateguru',
             './.github/actions/prepare-rateguru-host',
@@ -745,10 +753,10 @@ it('introduces no second GitHub Environment holding production credentials', fun
         ->values()
         ->all();
 
-    // And staging's media watch has one of its own for the same reason: a key
-    // that lists the names of one copy's files, for a run nobody starts
-    // (WatchMediaCopyTest).
-    expect($environments)->toBe(['production-tits-guru', 'production-tits-guru-monitor', 'staging', 'staging-media-watch']);
+    // And each site's watcher has one of its own for the same reason: a key that
+    // lists the names of files at Backblaze, for a run nobody starts. They are
+    // named from the registry (WatchMediaCopyTest).
+    expect($environments)->toBe(['${{ matrix.environment }}', 'production-tits-guru', 'production-tits-guru-monitor', 'staging']);
 
     $monitorJobs = [];
     foreach (glob(base_path('.github/workflows/*.yml')) ?: [] as $path) {

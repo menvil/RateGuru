@@ -206,7 +206,8 @@ looks as far as thirty (`--hours 720`).
 
 ## Setting the watch up
 
-Once the copy at Backblaze has every file: an empty bucket is an alarm.
+The backups can be watched at once. The pictures once the copy at Backblaze has
+every file: an empty bucket is an alarm.
 
 1. **A key that lists names and nothing else**, on your own computer:
 
@@ -217,24 +218,28 @@ Once the copy at Backblaze has every file: an empty bucket is an alarm.
    b2 account clear
    ```
 
-   Not one made in Backblaze's panel: *Read Only* there can read the pictures.
-2. **A GitHub Environment** of its own, `staging-media-watch` for staging:
-   Settings → Environments. GitHub makes it, empty and open to every branch, the
-   first time the workflow runs: if it is not in the list, do step 3 once now and
-   again at the end. No required reviewers, or the run would wait for
-   one. Deployment branches and tags: the branch `develop`, and nothing else.
-   - Secrets: `MEDIA_WATCH_KEY_ID`, `MEDIA_WATCH_KEY`, `MEDIA_WATCH_OPEN_BUCKET`
-     and `MEDIA_WATCH_CLOSED_BUCKET`. The buckets' names as well: the repository
-     is public, and a run's log prints what is a variable.
-   - One more secret, `MEDIA_WATCH_BACKUP_BUCKET`, for the bucket of the nightly
-     backups, which a second job looks over
-     ([`backups.md`](backups.md), "What the server cannot destroy"). It needs
-     nothing of the media: with the key, it can be set at once. Before the
-     media's buckets are there, make the key without their two `--bucket`; one
-     for all three takes its place later.
-   - Variables: none.
-3. **Run it once by hand**: Actions → **RateGuru watch: pictures and backups** → Run workflow,
-   from `develop`. Its two jobs print a line for each bucket.
+   Not one made in Backblaze's panel: *Read Only* there can read the pictures. A
+   site whose pictures are not at Backblaze yet needs the third bucket alone; one
+   key for all three takes its place later.
+2. **Its keys**, in the site's watcher. The watch takes its sites from
+   `infrastructure/config/deployment-targets.json`: every active one is watched
+   from its first day, by a GitHub Environment named after it, `staging-watcher`,
+   `production-tits-guru-watcher` and so on. GitHub makes the Environment with the
+   first run, and that run fails and names the secrets it needs. Settings →
+   Environments → the watcher:
+
+   | Secret | |
+   |---|---|
+   | `B2_KEY_ID`, `B2_KEY` | the key of step 1 |
+   | `BACKUP_BUCKET` | `rateguru-database-backups` |
+   | `MEDIA_OPEN_BUCKET`, `MEDIA_CLOSED_BUCKET` | once the site's copy has every file; without the two the run says that its pictures are not watched, and passes |
+
+   Secrets all of them, the buckets' names as well: the repository is public, and a
+   run's log prints what is a variable. No required reviewers, or the run would
+   wait for one. Deployment branches and tags: the branch `develop`, and nothing
+   else.
+3. **Run it once by hand**: Actions → **RateGuru watch: pictures and backups** →
+   Run workflow, from `develop`. Each site has two jobs, *backups* and *pictures*.
 
 GitHub writes about a failed run to whoever last changed the schedule in the
 workflow file, and to nobody else, if *Actions* is set to *Email* in their
@@ -243,8 +248,8 @@ mail keeps the ones with `RateGuru watch` in the subject and puts the rest away;
 every watch has a name that begins so. GitHub also stops the schedules of a public
 repository in which nothing has happened for sixty days.
 
-Another target gets a job of its own beside staging's, with an Environment of
-its own.
+It looks for one thing alone, somebody taking the copies away, and is kept to
+that: whether a site is well is the site's own to check and to tell.
 
 **What it does not see.** Somebody who hides fewer than three hundred files a
 day: that is some thirty pictures, each up to ten files with its sizes and

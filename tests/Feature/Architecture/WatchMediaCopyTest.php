@@ -17,7 +17,7 @@ use Symfony\Component\Yaml\Yaml;
 /**
  * @param  list<array{0: string, 1: string, 2: float, 3?: string}>  $open  name, upload or hide, hours ago, contents
  * @param  list<array{0: string, 1: string, 2: float, 3?: string}>  $closed
- * @param  array{key?: string, page?: int, backups?: list<array{0: string, 1: string, 2: float, 3?: string}>, rules?: list<array<string, mixed>>, capabilities?: list<string>, buckets?: list<string>, arguments?: list<string>, hashes?: bool, registry?: string}  $options
+ * @param  array{key?: string, page?: int, backups?: list<array{0: string, 1: string, 2: float, 3?: string}>, rules?: list<array<string, mixed>>, capabilities?: list<string>, buckets?: list<string>, arguments?: list<string>, hashes?: bool, registry?: string, site?: string}  $options
  * @return array{exit: int, output: string, asked: string}
  */
 function watchMediaCopy(array $open, array $closed = [], array $options = []): array
@@ -46,6 +46,8 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
             'contentMd5' => null,
         ], $versions);
         usort($files, fn (array $a, array $b): int => [$a['fileName'], $b['uploadTimestamp']] <=> [$b['fileName'], $a['uploadTimestamp']]);
+        // Of the files, those whose name begins as it is asked for: only the backups are asked for by a site.
+        $files = array_values(array_filter($files, fn (array $file): bool => $bucket !== 'site-backups' || str_starts_with($file['fileName'], 'rateguru/'.(isset($options['site']) ? $options['site'].'/' : ''))));
         $pages = array_chunk($files, $options['page'] ?? 1000) ?: [[]];
 
         foreach ($pages as $number => $page) {
@@ -65,6 +67,7 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
                 bucketId=*) id="${1#*=}" ;;
                 startFileId=*) page="${1#*=}" ;;
                 startFileName=*) from="${1#*=}" ;;
+                prefix=*) prefix="${1#*=}" ;;
             esac
             shift
         done
@@ -74,6 +77,7 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
             https://api001.example/b2api/v4/b2_list_file_versions) want='header = "Authorization: the-token"'; file="$id-$page" ;;
             *) exit 6 ;;
         esac
+        [[ -z "$id" || "$prefix" == "$([[ "$id" == id-site-backups ]] && echo "$BACKUPS_OF")" ]] || { echo '{"code":"bad_request","message":"another prefix"}' > "$out"; echo -n 400; exit 0; }
         [[ "$secret" == "$want" ]] || { echo '{"code":"bad_auth_token","message":"Invalid key"}' > "$out"; echo -n 401; exit 0; }
         # The two go together: B2 takes no ID without the name it is of.
         if [[ "$page" != 0 && "$(jq -r '.files[0].fileName' "$B2/$file")" != "$from" ]]; then echo '{"code":"bad_request"}' > "$out"; echo -n 400; exit 0; fi
@@ -81,8 +85,9 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
         SH);
     chmod($root.'/bin/curl', 0o755);
 
-    $process = new Process([base_path('infrastructure/scripts/watch-media-copy'), ...isset($options['backups']) ? ['--backups', 'site-backups'] : ['--open', 'site-media', '--closed', 'site-private'], ...$options['arguments'] ?? []], env: [
+    $process = new Process([base_path('infrastructure/scripts/watch-media-copy'), ...isset($options['backups']) ? ['--backups', 'site-backups', ...isset($options['site']) ? ['--site', $options['site']] : []] : ['--open', 'site-media', '--closed', 'site-private'], ...$options['arguments'] ?? []], env: [
         'B2' => $root.'/b2',
+        'BACKUPS_OF' => 'rateguru/'.(isset($options['site']) ? $options['site'].'/' : ''),
         'MEDIA_WATCH_KEY_ID' => 'key-id',
         'MEDIA_WATCH_KEY' => $options['key'] ?? 'the\\se"cret',
         'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
@@ -241,6 +246,22 @@ it('looks over the nightly backups as well: none may go before its time, and eac
     }, 'staging has no backup of the last 36 hours'],
 ]);
 
+it('looks at the backups of one site alone, when it is told which', function () {
+    $files = fn (string $site, string $action, float $hoursAgo): array => ["rateguru/{$site}/night/database.dump", $action, $hoursAgo];
+    // staging's is hidden long before its time; tits.guru's is as it should be.
+    $backups = [$files('staging', 'upload', 12), $files('staging', 'hide', 2), $files('tits-guru', 'upload', 12)];
+
+    $fine = watchMediaCopy([], options: ['backups' => $backups, 'site' => 'tits-guru']);
+    expect($fine['exit'])->toBe(0, $fine['output'])->and($fine['output'])->toContain('backups: 1 files, 0 hidden');
+
+    $staging = watchMediaCopy([], options: ['backups' => $backups, 'site' => 'staging']);
+    expect($staging['exit'])->toBe(1)->and($staging['output'])->toContain('were hidden before their time')->toContain('staging has no backup of the last 36 hours')->not->toContain('tits-guru');
+
+    // One nobody keeps backups of is a mistake in the question, not a site that is fine.
+    $nobody = watchMediaCopy([], options: ['backups' => $backups, 'site' => 'nobody']);
+    expect($nobody['exit'])->toBe(1)->and($nobody['output'])->toContain('ERROR: how long the backups of nobody are kept could not be read');
+});
+
 it('takes a backup stored again for an alarm, though nothing tells whether as another', function () {
     $night = array_map(fn (string $site): array => ["rateguru/{$site}/last-night/database.dump", 'upload', 12.0], ['staging', 'tits-guru']);
 
@@ -255,7 +276,7 @@ it('does not pass over the backups when it cannot tell how long they are kept', 
     $result = watchMediaCopy([], options: ['backups' => copiedPictures(1), 'registry' => $file]);
     @unlink($file);
 
-    expect($result['exit'])->toBe(1)->and($result['output'])->toContain('ERROR: how long each site\'s backups are kept could not be read');
+    expect($result['exit'])->toBe(1)->and($result['output'])->toContain('ERROR: how long the backups of each site are kept could not be read');
 })->with(['no registry' => [null], 'no site in it' => ['{"targets":{}}'], 'a site without a term' => ['{"targets":{"a":{"lifecycle":"active","backup":{"namespace":"a"}}}}'], 'not JSON' => ['{']]);
 
 it('holds each bucket to a rule for the files it has', function () {
@@ -298,69 +319,132 @@ it('fails, and says why, when it cannot tell', function (array $options, array $
     'what is hidden never goes' => [['rules' => []], copiedPictures(3), 'ALARM: the open bucket keeps what is hidden for good'],
     'it goes elsewhere in the bucket alone' => [['rules' => [['fileNamePrefix' => 'other/', 'daysFromHidingToDeleting' => 7, 'daysFromUploadingToHiding' => null]]], copiedPictures(3), 'keeps what is hidden for good'],
     'the bucket hides by itself' => [['rules' => [['daysFromHidingToDeleting' => 7, 'daysFromUploadingToHiding' => 90]]], copiedPictures(3), 'hides every file 90 days after it was stored'],
+    'a site of the pictures' => [['arguments' => ['--site', 'staging']], copiedPictures(3), 'ERROR: --site is for --backups'],
     'both at once' => [['arguments' => ['--backups', 'site-backups']], copiedPictures(3), 'ERROR: --backups goes without --open and --closed'],
     'no hours' => [['arguments' => ['--hours', '0']], copiedPictures(3), 'ERROR: --hours is a whole number'],
 ]);
 
+/** The bash of one step of the watch's workflow. */
+function watchStep(string $job, string $name): string
+{
+    return collect(Yaml::parseFile(base_path('.github/workflows/watch-media-copy.yml'))['jobs'][$job]['steps'])->firstWhere('name', $name)['run'];
+}
+
+/**
+ * Runs it as GitHub does, in a checkout, and gives back what it handed on.
+ *
+ * @param  array<string, string>  $env
+ * @return array{exit: int, output: string, handed: string, summary: string}
+ */
+function runWatchStep(string $script, array $env = [], ?string $checkout = null): array
+{
+    [$handed, $summary] = [tempnam(sys_get_temp_dir(), 'watch-output-'), tempnam(sys_get_temp_dir(), 'watch-summary-')];
+    $process = new Process(['bash', '-c', $script], $checkout ?? base_path(), [...$env, 'GITHUB_OUTPUT' => $handed, 'GITHUB_STEP_SUMMARY' => $summary]);
+    $process->run();
+    $result = ['exit' => (int) $process->getExitCode(), 'output' => $process->getOutput().$process->getErrorOutput(), 'handed' => (string) file_get_contents($handed), 'summary' => (string) file_get_contents($summary)];
+    array_map(unlink(...), [$handed, $summary]);
+
+    return $result;
+}
+
 it('runs every three hours from develop, with a key that can only list and nothing else of the site', function () {
     $source = File::get(base_path('.github/workflows/watch-media-copy.yml'));
     $workflow = Yaml::parse($source);
+    ['sites' => $sites, 'watch' => $watch] = $workflow['jobs'];
 
     // The words the owner's mail tells an alarm of a watch from any other failed run by.
-    expect($workflow['name'])->toStartWith('RateGuru watch: ');
-    expect($workflow['on'])->toBe(['schedule' => [['cron' => '23 */3 * * *']], 'workflow_dispatch' => null])
+    expect($workflow['name'])->toStartWith('RateGuru watch: ')
+        ->and($workflow['on'])->toBe(['schedule' => [['cron' => '23 */3 * * *']], 'workflow_dispatch' => null])
         ->and($workflow['permissions'])->toBe(['contents' => 'read'])
-        // Told apart by these names, in GitHub's mail and by whoever reads its list of jobs.
-        ->and(array_map(fn (array $job): string => $job['name'], array_slice($workflow['jobs'], 1)))->toBe(['media' => 'Watch staging\'s media copy', 'backups' => 'Watch the nightly backups']);
+        ->and(array_keys($workflow['jobs']))->toBe(['validate-ref', 'sites', 'watch'])
+        ->and($sites['needs'])->toBe(['validate-ref'])->and($sites)->not->toHaveKey('environment')
+        ->and($watch['needs'])->toBe(['sites'])
+        ->and($watch['name'])->toBe('${{ matrix.label }}: ${{ matrix.what }}')
+        ->and($watch['environment'])->toBe('${{ matrix.environment }}')
+        // One site's alarm does not end the looking at another.
+        ->and($watch['strategy'])->toBe(['fail-fast' => false, 'matrix' => ['include' => '${{ fromJSON(needs.sites.outputs.watches) }}']]);
 
-    foreach (['media', 'backups'] as $name) {
-        $job = $workflow['jobs'][$name];
-
-        expect($job['needs'])->toBe(['validate-ref'])
-            ->and($job['environment'])->toBe('staging-media-watch')
-            ->and(array_map(fn (array $step): string => withoutPinnedSha($step['uses'] ?? 'run'), $job['steps']))->toBe(['actions/checkout@<sha>', 'run', 'run'])
-            ->and($job['steps'][0]['with'])->toBe(['ref' => 'develop', 'fetch-depth' => 1, 'persist-credentials' => false])
-            ->and($job['steps'][2]['if'])->toBe("steps.setup.outputs.watched == 'yes'")
-            // The key is given to the step that asks with it, and to nothing before.
-            ->and(json_encode([$job['env'] ?? null, $job['steps'][0], array_map(fn (string $value): bool => str_ends_with($value, "!= '' }}"), $job['steps'][1]['env'])]))->not->toContain('secrets.')->not->toContain('false,')
-            ->and($job['steps'][2]['env'])->toHaveKeys(['MEDIA_WATCH_KEY_ID', 'MEDIA_WATCH_KEY']);
+    foreach ([$sites, $watch] as $job) {
+        expect(withoutPinnedSha($job['steps'][0]['uses']))->toBe('actions/checkout@<sha>')
+            ->and($job['steps'][0]['with'])->toBe(['ref' => 'develop', 'fetch-depth' => 1, 'persist-credentials' => false]);
     }
 
+    // The key is given to the step that asks with it, and to nothing before.
+    expect($watch)->not->toHaveKey('env')
+        ->and(json_encode([$sites, $watch['steps'][0]]))->not->toContain('secrets.')
+        ->and(array_filter($watch['steps'][1]['env'], fn (string $value): bool => str_contains($value, 'secrets.')))->toHaveCount(4)->each->toEndWith("!= '' }}")
+        ->and($watch['steps'][2]['if'])->toBe("steps.setup.outputs.watched == 'yes'")
+        ->and($watch['steps'][2]['env'])->toHaveKeys(['MEDIA_WATCH_KEY_ID', 'MEDIA_WATCH_KEY']);
+
     // Secrets all of them: the log of a public repository prints a step's variables.
-    preg_match_all('/(?:secrets|vars)\.([A-Z_]+)/', $source, $values);
-    expect(array_values(array_unique($values[0])))->toEqualCanonicalizing(['secrets.MEDIA_WATCH_KEY_ID', 'secrets.MEDIA_WATCH_KEY', 'secrets.MEDIA_WATCH_OPEN_BUCKET', 'secrets.MEDIA_WATCH_CLOSED_BUCKET', 'secrets.MEDIA_WATCH_BACKUP_BUCKET']);
+    preg_match_all('/(?:secrets|vars)\.([A-Z0-9_]+)/', $source, $values);
+    expect(array_values(array_unique($values[0])))->toEqualCanonicalizing(['secrets.B2_KEY_ID', 'secrets.B2_KEY', 'secrets.MEDIA_OPEN_BUCKET', 'secrets.MEDIA_CLOSED_BUCKET', 'secrets.BACKUP_BUCKET']);
 });
 
-it('says so where a watch is not set up, and fails where it is half set up', function (string $job, array $has, int $exit, string $said, bool $watched = false) {
-    $step = Yaml::parseFile(base_path('.github/workflows/watch-media-copy.yml'))['jobs'][$job]['steps'][1];
-    $output = tempnam(sys_get_temp_dir(), 'watch-output-');
-    $process = new Process(['bash', '-c', $step['run']], base_path(), [...array_fill_keys(array_keys($step['env']), 'false'), ...array_fill_keys($has, 'true'), 'GITHUB_OUTPUT' => $output]);
-    $process->run();
-    $outputs = file_get_contents($output);
-    unlink($output);
+it('watches the active sites of the registry, a new one from its first day, each by an Environment of its own', function () {
+    $watches = function (?string $checkout = null): array {
+        $result = runWatchStep(watchStep('sites', 'Read them from the registry'), checkout: $checkout);
+        expect($result['exit'])->toBe(0, $result['output']);
 
-    expect($process->getExitCode())->toBe($exit)->and($process->getOutput().$process->getErrorOutput())->toContain($said)
-        ->and($outputs)->toBe($watched ? "watched=yes\n" : '');
+        return array_map(fn (array $watch): string => "{$watch['label']}: {$watch['what']} of {$watch['site']} by {$watch['environment']}", json_decode(substr($result['handed'], strlen('watches=')), true));
+    };
+
+    $today = [
+        'staging: backups of staging by staging-watcher',
+        'staging: pictures of staging by staging-watcher',
+        'tits.guru: backups of tits-guru by production-tits-guru-watcher',
+        'tits.guru: pictures of tits-guru by production-tits-guru-watcher',
+    ];
+    expect($watches())->toBe($today);
+
+    $root = makeScratchDir('watch-sites', ['', '/infrastructure', '/infrastructure/config']);
+    $registry = json_decode(File::get(base_path('infrastructure/config/deployment-targets.json')), true);
+    $new = ['environment_class' => 'production', 'public_hostnames' => ['food.guru'], 'backup' => ['namespace' => 'food-guru', 'offsite_retention_days' => 30]];
+    $write = fn (array $targets) => file_put_contents($root.'/infrastructure/config/deployment-targets.json', json_encode(['targets' => $targets]));
+
+    try {
+        $write([...$registry['targets'], 'food-guru' => [...$new, 'lifecycle' => 'planned']]);
+        expect($watches($root))->toBe($today);
+
+        $write([...$registry['targets'], 'food-guru' => [...$new, 'lifecycle' => 'active']]);
+        expect($watches($root))->toBe([...$today, 'food.guru: backups of food-guru by production-food-guru-watcher', 'food.guru: pictures of food-guru by production-food-guru-watcher']);
+
+        // Nobody to watch is a registry that was misread, not a quiet day.
+        $write([]);
+        expect(runWatchStep(watchStep('sites', 'Read them from the registry'), checkout: $root)['exit'])->not->toBe(0);
+    } finally {
+        removeScratchDir($root);
+    }
+});
+
+it('asks for the keys a site’s watcher lacks, and fails until it has them', function (string $what, array $has, ?string $lacks, bool $watched) {
+    $result = runWatchStep(watchStep('watch', 'See whether its keys are there'), [
+        'WHAT' => $what, 'WATCHER' => 'production-food-guru-watcher',
+        ...array_fill_keys(['HAS_KEY', 'HAS_BACKUP_BUCKET', 'HAS_OPEN_BUCKET', 'HAS_CLOSED_BUCKET'], 'false'), ...array_fill_keys($has, 'true'),
+    ]);
+
+    expect($result['exit'])->toBe($lacks === null ? 0 : 1, $result['output'])
+        ->and($result['handed'])->toBe($watched ? "watched=yes\n" : '');
+    $lacks === null || expect($result['output'])->toContain("::error title=Keys needed::Add these secrets to the Environment production-food-guru-watcher (Settings, Environments): {$lacks}. Until then nobody watches this site's {$what}.");
 })->with([
-    'nothing' => ['media', [], 0, '::notice title=Not watched::'],
-    'the key alone, before the pictures have moved' => ['media', ['HAS_KEY'], 0, '::notice title=Not watched::'],
-    'no key' => ['media', ['HAS_OPEN_BUCKET', 'HAS_CLOSED_BUCKET'], 1, 'is half set up'],
-    'no closed bucket' => ['media', ['HAS_KEY', 'HAS_OPEN_BUCKET'], 1, 'is half set up'],
-    'all of it' => ['media', ['HAS_KEY', 'HAS_OPEN_BUCKET', 'HAS_CLOSED_BUCKET'], 0, '', true],
-    'nothing of the backups' => ['backups', ['HAS_KEY'], 0, '::notice title=Not watched::'],
-    'the backups without a key' => ['backups', ['HAS_BACKUP_BUCKET'], 1, 'is half set up'],
-    'the backups' => ['backups', ['HAS_KEY', 'HAS_BACKUP_BUCKET'], 0, '', true],
+    'a new site' => ['backups', [], 'B2_KEY_ID B2_KEY BACKUP_BUCKET', false],
+    'the bucket alone' => ['backups', ['HAS_BACKUP_BUCKET'], 'B2_KEY_ID B2_KEY', false],
+    'the key alone' => ['backups', ['HAS_KEY'], 'BACKUP_BUCKET', false],
+    'the backups' => ['backups', ['HAS_KEY', 'HAS_BACKUP_BUCKET'], null, true],
+    'one bucket of the pictures' => ['pictures', ['HAS_KEY', 'HAS_OPEN_BUCKET'], 'MEDIA_CLOSED_BUCKET', false],
+    'the pictures without a key' => ['pictures', ['HAS_OPEN_BUCKET', 'HAS_CLOSED_BUCKET'], 'B2_KEY_ID B2_KEY', false],
+    'the pictures' => ['pictures', ['HAS_KEY', 'HAS_OPEN_BUCKET', 'HAS_CLOSED_BUCKET'], null, true],
+    // On the site's own server alone, as a site's are until they move: said, and no fault.
+    'pictures nobody has moved' => ['pictures', ['HAS_KEY', 'HAS_BACKUP_BUCKET'], null, false],
 ]);
 
-it('shows what the watch said, and fails with it', function (string $job, string $asked) {
-    $step = Yaml::parseFile(base_path('.github/workflows/watch-media-copy.yml'))['jobs'][$job]['steps'][2];
+it('shows what the watch said, and fails with it', function (string $what, string $asked) {
     $root = makeScratchDir('watch-step', ['', '/infrastructure', '/infrastructure/scripts']);
     writeExecutable($root.'/infrastructure/scripts/watch-media-copy', "#!/bin/bash\necho \"asked: \$*\"\necho 'ALARM: told' >&2\nexit 1\n");
 
-    $process = new Process(['bash', '-c', $step['run']], $root, ['OPEN_BUCKET' => 'site-media', 'CLOSED_BUCKET' => 'site-private', 'BACKUP_BUCKET' => 'site-backups', 'GITHUB_STEP_SUMMARY' => $root.'/summary']);
-    $process->run();
-    $summary = (string) @file_get_contents($root.'/summary');
+    $result = runWatchStep(watchStep('watch', 'Ask what was hidden'), ['WHAT' => $what, 'SITE' => 'tits-guru', 'LABEL' => 'tits.guru', 'OPEN_BUCKET' => 'site-media', 'CLOSED_BUCKET' => 'site-private', 'BACKUP_BUCKET' => 'site-backups'], $root);
     removeScratchDir($root);
 
-    expect($process->getExitCode())->toBe(1)->and($process->getOutput())->toContain("asked: {$asked}")->toContain('ALARM: told')->and($summary)->toContain('ALARM: told');
-})->with([['media', '--open site-media --closed site-private'], ['backups', '--backups site-backups']]);
+    expect($result['exit'])->toBe(1)->and($result['output'])->toContain("asked: {$asked}\n")->toContain('ALARM: told')
+        ->and($result['summary'])->toContain("## tits.guru: {$what} at Backblaze")->toContain('ALARM: told');
+})->with([['pictures', '--open site-media --closed site-private'], ['backups', '--backups site-backups --site tits-guru']]);
