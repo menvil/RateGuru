@@ -16,8 +16,6 @@ use Livewire\Component;
  */
 final class NotificationBell extends Component
 {
-    private const SHOWN = 10;
-
     /**
      * Whether the list is drawn. The header's bell, on every member's page,
      * starts with it not yet loaded (`:list-shown="false"`): the badge counts,
@@ -52,11 +50,11 @@ final class NotificationBell extends Component
         // a tie in time, so the same ones are shown on every render.
         $user = auth()->user();
         $bell = app(BellNoticesQuery::class);
-        $unread = $bell->shown($user->unreadNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN)->get();
+        $unread = $bell->newestUnread($user);
 
-        return $unread->count() >= self::SHOWN
+        return $unread->count() >= BellNoticesQuery::LISTED
             ? $unread
-            : $unread->concat($bell->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(self::SHOWN - $unread->count())->get());
+            : $unread->concat($bell->shown($user->readNotifications())->latest()->orderByDesc('id')->limit(BellNoticesQuery::LISTED - $unread->count())->get());
     }
 
     /** @param  string|null  $asShown  the notice as the page showed it (BellNoticesQuery::stamp()) */
@@ -88,11 +86,8 @@ final class NotificationBell extends Component
         $counted = $member instanceof User ? app(BellNoticesQuery::class)->unreadNow($member) : ['unread' => 0, 'at' => 0];
         $this->unread = $counted['unread'];
 
-        // The unread ones come first, the newest of them before the others.
-        $newest = $this->notifications->first();
-
         return view('livewire.notifications.notification-bell', [
-            'newest' => $newest !== null && $newest->read_at === null ? BellNoticesQuery::stamp($newest) : null,
+            'newest' => BellNoticesQuery::stampOfAll($this->notifications->whereNull('read_at')),
             'member' => $member,
             'countedAt' => $counted['at'],
         ]);

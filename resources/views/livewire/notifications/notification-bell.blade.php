@@ -77,7 +77,7 @@
                             x-show="$wire.unread > 0"
                             @style(['display: none' => $unread === 0])
                             data-testid="mark-all-notifications-read"
-                            class="cursor-pointer rounded-rgSm text-xs font-semibold text-rg-accent2 transition hover:text-rg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
+                            class="rg-tap cursor-pointer rounded-rgSm text-xs font-semibold text-rg-accent2 transition hover:text-rg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                         >{{ __('ui.notifications.mark_all_as_read') }}</button>
                     @endif
                 </div>
@@ -135,7 +135,7 @@
                     {{-- On that page itself the link only scrolls: the list goes out of its way. --}}
                     x-on:click="open = false"
                     data-testid="notification-settings-link"
-                    class="block border-t border-rg-border px-4 py-2.5 text-xs font-semibold text-rg-muted transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rg-accent"
+                    class="block border-t border-rg-border px-4 py-3 text-xs font-semibold text-rg-muted transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-rg-accent"
                 >{{ __('ui.notifications.choices.open') }}</a>
             </div>
         </div>

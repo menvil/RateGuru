@@ -16,6 +16,7 @@ use App\Notifications\SiteTextReviewNotice;
 use App\Notifications\StreakAtRiskNotification;
 use App\Notifications\TitleUnlockedNotification;
 use App\Support\Engagement\EngagementOnSite;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Notifications\DatabaseNotification;
 
@@ -37,6 +38,9 @@ final readonly class BellNoticesQuery
         ChallengePrizeRefusedNotification::class,
         TitleUnlockedNotification::class,
     ];
+
+    /** How many notices the bell lists. */
+    public const int LISTED = 10;
 
     public function __construct(private EngagementOnSite $engagement) {}
 
@@ -70,14 +74,25 @@ final readonly class BellNoticesQuery
     }
 
     /**
-     * What the newest notice the member has not read is, or an empty string: the same number of them may stand for
-     * others than an open list shows, one read elsewhere and another arrived, or one that says more by now.
+     * The notices a member has not read, as many as the bell lists, the newest first. The id breaks a tie in time, so
+     * the same ones are listed each time.
+     *
+     * @return Collection<int, DatabaseNotification>
      */
-    public function newestUnread(User $member): string
+    public function newestUnread(User $member): Collection
     {
-        $newest = $this->shown($member->unreadNotifications())->latest()->orderByDesc('id')->first();
+        return $this->shown($member->unreadNotifications())->latest()->orderByDesc('id')->limit(self::LISTED)->get();
+    }
 
-        return $newest instanceof DatabaseNotification ? self::stamp($newest) : '';
+    /**
+     * How those stand, or an empty string without any: the same number of them may stand for others than an open list
+     * shows, one read elsewhere and another arrived, or one that says more by now.
+     *
+     * @param  Collection<int, DatabaseNotification>  $unread
+     */
+    public static function stampOfAll(Collection $unread): string
+    {
+        return $unread->isEmpty() ? '' : hash('xxh32', $unread->map(self::stamp(...))->implode(' '));
     }
 
     /** A notice as it stands: another value once it says something else, and never what it says. */

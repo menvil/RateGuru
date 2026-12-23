@@ -2,6 +2,7 @@
 
 use App\Actions\Comments\AddCommentAction;
 use App\Actions\Comments\DeleteCommentAction;
+use App\Actions\Notifications\ReadNoticesAction;
 use App\Actions\Notifications\TellOfReplyAction;
 use App\Actions\Profile\AnonymizeUserAccountAction;
 use App\Jobs\TellOfReplyJob;
@@ -15,7 +16,9 @@ use App\Queries\Notifications\BellNoticesQuery;
 use App\Services\Notifications\LifecycleSafeDatabaseNotifier;
 use App\Support\Notifications\NotificationMessage;
 use Illuminate\Contracts\Notifications\Dispatcher;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Notifications\DatabaseNotification;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Livewire\Livewire;
 
@@ -76,14 +79,64 @@ it('starts a new notice once the one before is read, and one of its own for anot
         ->and($this->author->unreadNotifications()->count())->toBe(2);
 });
 
-it('lets an open bell know that its newest notice says more by now', function () {
+it('lets an open bell know that a notice it lists says more by now, whichever of the same second it is', function () {
+    $stamp = fn (): string => BellNoticesQuery::stampOfAll(app(BellNoticesQuery::class)->newestUnread($this->author));
+    $other = Post::factory()->published()->for($this->author)->create();
     says($this->ann, $this->post);
-    $before = app(BellNoticesQuery::class)->newestUnread($this->author);
+    says($this->ann, $other);
+    $before = $stamp();
+
+    // Of two written in one second, the one listed first is not always the one that changes.
+    foreach ([$this->post, $other] as $post) {
+        says($this->bob, $post);
+        expect($stamp())->not->toBe($before);
+        $before = $stamp();
+    }
+
+    expect(Livewire::actingAs($this->author)->test(NotificationBell::class)->assertSet('unread', 2)->html())
+        ->toContain('data-newest="'.$stamp().'"');
+});
+
+it('finds the notice not read yet among many read ones of the same second', function () {
+    says($this->ann, $this->post);
+    $unread = $this->author->notifications()->sole();
+
+    foreach (range(1, 12) as $n) {
+        $read = $unread->replicate()->forceFill(['id' => sprintf('ffffffff-0000-4000-8000-%012d', $n), 'read_at' => now(), 'data' => [...$unread->data, 'comment_id' => 0]]);
+        $read->save();
+    }
+
     says($this->bob, $this->post);
 
-    expect(app(BellNoticesQuery::class)->newestUnread($this->author))->not->toBe($before)
-        ->and(Livewire::actingAs($this->author)->test(NotificationBell::class)->assertSet('unread', 1)->html())
-        ->toContain('data-newest="'.app(BellNoticesQuery::class)->newestUnread($this->author).'"');
+    expect($this->author->unreadNotifications()->count())->toBe(1)
+        ->and($this->author->unreadNotifications()->sole()->id)->toBe($unread->id);
+});
+
+it('reads a notice under the lock it is replaced under', function () {
+    says($this->ann, $this->post);
+    $asked = [];
+    DB::listen(function (QueryExecuted $query) use (&$asked): void {
+        $asked[] = $query->sql;
+    });
+
+    app(ReadNoticesAction::class)->one($this->author, $this->author->notifications()->sole()->id);
+
+    $locked = array_find_key($asked, fn (string $sql): bool => str_contains($sql, 'for update') && str_contains($sql, 'users'));
+    $updated = array_find_key($asked, fn (string $sql): bool => str_starts_with($sql, 'update') && str_contains($sql, 'notifications'));
+
+    expect($locked)->not->toBeNull()
+        ->and($updated)->toBeGreaterThan($locked)
+        ->and($this->author->unreadNotifications()->count())->toBe(0);
+})->skip(fn (): bool => DB::getDriverName() === 'sqlite', 'SQLite locks no rows.');
+
+it('tells the post\'s author of the comment itself when no queue takes the reply to their own', function () {
+    $own = says($this->author, $this->post);
+    config(['queue.default' => 'none']);
+
+    says($this->ann, $this->post, 'An answer', $own);
+
+    expect(bellSays($this->author))->toHaveCount(1)
+        ->and($this->author->notifications()->sole()->type)->toBe(PostCommentedNotification::class);
 });
 
 it('tells the author of a comment that it was answered, its replies not read yet in one notice, each led to', function () {

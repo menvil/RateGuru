@@ -37,7 +37,7 @@ final readonly class TellUnreadNoticesAction
         $member = $this->live->isOn() ? User::query()->find($memberId) : null;
 
         if ($member instanceof User) {
-            $this->live->tellMember($member, self::EVENT, [...$this->notices->unreadNow($member), 'newest' => $this->notices->newestUnread($member)]);
+            $this->live->tellMember($member, self::EVENT, [...$this->notices->unreadNow($member), 'newest' => BellNoticesQuery::stampOfAll($this->notices->newestUnread($member))]);
         }
     }
 }

@@ -103,7 +103,7 @@ it('lets a member listen to their own channel and no other, and tells them the c
     $ask($own, 'not a socket')->assertUnprocessable();
 
     // Whose count it is, too: another account may have signed in since the page was opened.
-    getJson('/live/unread')->assertOk()->assertExactJson(['unread' => 1, 'newest' => BellNoticesQuery::stamp($member->notifications()->where('type', 'told')->sole()), 'at' => (int) now()->getPreciseTimestamp(), 'channel' => $channel($member)]);
+    getJson('/live/unread')->assertOk()->assertExactJson(['unread' => 1, 'newest' => BellNoticesQuery::stampOfAll($member->notifications()->where('type', 'told')->get()), 'at' => (int) now()->getPreciseTimestamp(), 'channel' => $channel($member)]);
 
     // Once the account's earlier sessions are ended, the channel they knew is nobody's.
     $member->forceFill(['session_generation' => SessionGeneration::next()])->save();
