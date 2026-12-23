@@ -13,10 +13,9 @@ name: Refresh tits.guru public site
 # for byte; validates with nginx -t and proves before the one reload that
 # every other site keeps its route; proves the application over HTTPS and
 # every other site after it; and any failure puts the earlier render back. A
-# return it cannot prove — post media must answer as before the run — says
-# CRITICAL instead. It runs only where post media can tell the two renders
-# apart. Run again, it changes nothing. Nothing here runs on a merge or a
-# schedule.
+# return it cannot prove says CRITICAL instead. Which render Nginx serves is
+# told by its answer to the live updates' address. Run again, it changes
+# nothing. Nothing here runs on a merge or a schedule.
 on:
   workflow_dispatch:
     inputs:

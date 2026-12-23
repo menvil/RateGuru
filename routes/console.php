@@ -291,5 +291,7 @@ Schedule::command('studio:prune-sample-files')->hourly()->withoutOverlapping();
 // process so that a restore waiting for schedule:run waits for it too, and
 // the minute's other tasks start before it rather than behind it.
 Schedule::command('posts:recalculate-hot-scores')->hourly()->withoutOverlapping(60)
-    // The posts on the first page of Hot for Engagement, read from the scores just recounted.
-    ->onSuccess(fn () => Artisan::call('engagement:record-hot-posts'));
+    // The posts on the first page of Hot for Engagement, read from the scores just recounted. After every recount,
+    // not only one that succeeded: the recount goes on past a post it cannot recalculate and then fails, so one post
+    // that always fails would otherwise stop every author hearing their post reached Hot.
+    ->after(fn () => Artisan::call('engagement:record-hot-posts'));

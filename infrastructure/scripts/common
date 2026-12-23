@@ -1113,6 +1113,31 @@ _target_property() {
     printf '%s\n' "${value}"
 }
 
+# --- registry properties (begin) -------------------------------------------
+#
+# One value of one target each: read from the validated registry, printed, or
+# refused. Nothing here decides or changes anything.
+
+# _optional_target_property ID JQ_PATH TYPE DEFAULT — the same, for a property a
+# target may leave out: DEFAULT is what leaving it out means. One that is there
+# is held to its type like any other.
+_optional_target_property() {
+    local target_id="$1" jq_path="$2" expected_type="$3" default_value="$4" is_there
+
+    validate_target_id "${target_id}"
+    target_registry_assert_usable
+    target_registry_assert_valid
+
+    is_there="$(jq -r --arg id "${target_id}" "(.targets[\$id] | ${jq_path}) != null" "$(target_registry_file)")" \
+        || fail "target ${target_id}: ${jq_path} could not be read"
+
+    if [[ "${is_there}" == false ]] && _target_present "${target_id}" "$(target_registry_file)"; then
+        printf '%s\n' "${default_value}"
+    else
+        _target_property "${target_id}" "${jq_path}" "${expected_type}"
+    fi
+}
+
 target_lifecycle()                { _target_property "${1-}" '.lifecycle' string; }
 target_environment_class()        { _target_property "${1-}" '.environment_class' string; }
 target_root()                     { _target_property "${1-}" '.application_root' string; }
@@ -1130,6 +1155,8 @@ target_backup_namespace()         { _target_property "${1-}" '.backup.namespace'
 target_local_backup_retention()   { _target_property "${1-}" '.backup.local_retention_days' number; }
 target_offsite_backup_retention() { _target_property "${1-}" '.backup.offsite_retention_days' number; }
 target_minimum_retained_backups() { _target_property "${1-}" '.backup.minimum_retained_backups' number; }
+# For how many months back the first offsite backup of each outlives the daily ones; 0 for none.
+target_offsite_monthly_months()   { _optional_target_property "${1-}" '.backup.offsite_monthly_months' number 0; }
 target_php_fpm_pool()             { _target_property "${1-}" '.php_fpm.pool' string; }
 target_php_fpm_socket()           { _target_property "${1-}" '.php_fpm.socket' string; }
 target_supervisor_program()       { _target_property "${1-}" '.supervisor.program' string; }
@@ -1144,6 +1171,8 @@ target_nginx_site_name()          { _target_property "${1-}" '.nginx.site_name' 
 # value whose jq type isn't "string", which _target_property already turns
 # into "target X is missing a valid .public_hostnames[0] (expected string)".
 target_primary_public_hostname()  { _target_property "${1-}" '.public_hostnames[0]' string; }
+
+# --- registry properties (end) ---------------------------------------------
 
 # The Supervisor program running this target's Laravel Nightwatch
 # agent, or a non-zero return when the target does not run one.

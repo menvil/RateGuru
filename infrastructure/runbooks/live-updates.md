@@ -45,6 +45,25 @@ from its own branch: with a `main` from before the service, staging's pages lose
 the way to it and ask the site instead. **Prepare staging host** brings both
 back.
 
+## The way to it, and switching it on
+
+A page reaches the service through its own site's Nginx. **Prepare staging
+host** installs staging's file. Production's is the live site's render, which
+only **Refresh tits.guru public site** changes
+([public-site.md](public-site.md)). So production takes these, in this order:
+
+1. The release: the application with live updates in it, and `main` with the
+   service and the render.
+2. **Prepare tits.guru host**: the service answers production's keys. Its last
+   line must be `LIVE-UPDATES on`, with `tits-guru` among the sites.
+3. **Refresh tits.guru public site**: `/live/app/` leads to the service.
+4. The switch, *Notifications appear as they happen* under Project settings →
+   Features. It is off until somebody turns it on, and turning it off again
+   takes the pages back to how they were.
+
+A step missed breaks nothing: with the switch on but no way to the service, a
+page asks the site every 30 seconds.
+
 ## What the run says
 
 The step ends with one line:
@@ -80,6 +99,18 @@ over the share is refused and asks the site instead.
 When production comes near its share at its busiest, the service has to change
 rather than the number.
 
+Nginx in front of it has a limit of its own, and one that would hurt more. An
+open page holds two connections of one Nginx worker, and while pages come one
+after another nearly all of them land on the same worker. Ubuntu gives a worker
+768: at about 380 open pages that worker is full, and Nginx turns away every
+visitor of every site. So the installer raises `worker_connections` to 4096 and
+`worker_rlimit_nofile` to 8192 in `/etc/nginx/nginx.conf`, where they are lower,
+reloads Nginx, and waits until it has started workers on them. With them one
+worker carried 900 pages and the visitors as well. It changes nothing else in
+that file. One that is not laid out as Ubuntu lays it out is left alone, and the
+run fails until it is: a file and not a link, with one `events` block, and both
+numbers on lines of their own in the file itself rather than in one it includes.
+
 ## By hand, on the host
 
 From an extracted bundle, as root:
@@ -91,6 +122,8 @@ sudo infrastructure/scripts/install-live-updates --verify
 ```
 
 One `--apply` runs at a time: while Prepare Host is at it, this one is refused.
+It may edit `nginx.conf`, so not while a public site is being opened, refreshed
+or closed: that run sees a file it did not write and stops.
 
 What it has been doing: `journalctl -u rateguru-live-updates`. A restart:
 `systemctl restart rateguru-live-updates`.

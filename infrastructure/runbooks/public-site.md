@@ -564,9 +564,12 @@ rule there, a `location ~ \.avif$` with an empty `types` block and
 `Cache-Control` of the media location still reaches it (a level with its own
 `add_header` would inherit none), and since the first nested location that
 matches wins, a hidden `.avif` still meets the dotfile rule. The staging vhost
-carries the same location. Nothing brings the live file there but the
-refresh: `--apply` is for a planned target, and `--activate` refuses a site that
-is already open.
+carries the same location. The last is the address of the
+[live updates](live-updates.md): the render before it (`no-live-updates`) hands
+`/live/app/` to the application, which knows no such page, so the pages ask the
+site from time to time instead of being told. Nothing brings the live file
+there but the refresh: `--apply` is for a planned target, and `--activate`
+refuses a site that is already open.
 
 The script keeps every earlier `public-active` render a live site may still
 hold, byte for byte, by name (`EARLIER_PUBLIC_ACTIVE_RENDERS`). A file that is
@@ -587,32 +590,17 @@ site after it), and any failure puts the earlier render back. With the current
 render already in place it is a no-op.
 
 A change to `public-active` — GO LIVE's too — is also proved by one answer
-only the current render gives. Compressed text and the build file cache tell
-the renders apart as well, but the proof reads only this one: a post media
-file, found under the deployed release's `public/storage/media` (an `.avif`
-one when there is one), must come back `200` with `Cache-Control: public,
-max-age=604800`, and an `.avif` one with `Content-Type: image/avif`. A reload the Nginx master did not take therefore fails, and
-the earlier render is put back. With no media file deployed — a site just
-opened — GO LIVE says so and does not judge it.
+only the current render gives: a plain request to `/live/app/which-render` is
+`426`. Nginx answers it itself, before anything is passed on, so it says
+nothing of Reverb and does not need it; under an earlier render the application
+answers, and it has no such page. A reload the Nginx master did not take
+therefore fails, and the earlier render is put back.
 
-`--refresh` goes further, because both renders of a live site are
-`public-active` and nothing else tells them apart. Before anything changes, it
-needs a post media file that answers `200`, but not as the current render
-serves it: from `no-media-locations`, without that `Cache-Control`; from
-`no-avif-type`, whose media has the week's cache already, an `.avif` file
-without `image/avif` (`application/octet-stream`). A site with no media file,
-or one whose media Nginx cannot read, is refused. A site holding
-`no-avif-type` with no `.avif` file deployed is not: refusing it would keep
-the live site on an earlier render, and every later render change behind it,
-for as long as the application writes no AVIF copy. Its refresh accepts any
-post media file answering `200` with the week's `Cache-Control`, which both
-renders give, as GO LIVE accepts a site with no media to ask for, and a WARN
-says the AVIF type — and any return after a failed refresh — stay unproven
-until an `.avif` file is deployed. That file, and its answers as judged then, are
-the run's baseline: the change asks the same file, and a return after a failed
-refresh must find it answering exactly as judged — code, `Content-Type` and
-`Cache-Control` — otherwise it says CRITICAL. A later look at post media is
-never the baseline, since it might answer the same in both renders.
+`--refresh` asks the same before anything changes, because both renders of a
+live site are `public-active` and nothing else tells them apart. A site that
+answers `426` already, though its file holds an earlier render, or that does
+not answer, is refused. Those answers are the run's baseline: a return after a
+failed refresh must find the same, otherwise it says CRITICAL.
 
 When the render changes again, the render it replaces gets a name in
 `EARLIER_PUBLIC_ACTIVE_RENDERS`, a branch in `render_https_site`, and a
@@ -620,15 +608,12 @@ fixture of its exact bytes in `tests/Fixtures/public-https/`. Otherwise the
 live site would read as foreign, and both the refresh and the close would
 refuse it. A name is dropped once no live site holds its render, and a render
 no live site ever held needs none: the render with post media but without
-compression or the build file cache was never written to a live site. That
-holds only while nothing writes it. The refresh and the compression reach main
-together, so no refresh runs from tooling that writes the render in between;
-and while main's tooling still writes it, neither Close nor GO LIVE runs, since
-reopening the site would write it too. Both of that render's answers to post
-media are the week's Cache-Control, so a name alone would not let the refresh
-prove a move away from it. `no-avif-type` has the same cache, which is why the
-proof reads an AVIF file's type as well: without it, the move from that render
-could not be proved either.
+compression or the build file cache was never written to a live site.
+
+The proof has to tell the current render from every earlier one. The next
+change gives a render whose `/live/app/` answers as today's does, so it needs a
+request of its own (`RENDER_PROOF_PATH`), one that only the new render answers
+that way.
 
 `tits-guru` is `active` in the repository (8.6.2), and in the host's own
 registry once **Prepare tits.guru host** has installed it. That does not open
@@ -760,6 +745,9 @@ Next:
     renewal of `mx1.tits.guru` that the hook ignores;
   - GO LIVE refused for a target still planned, and the `public-active`
     render passing `nginx -t`;
+  - the live updates' address answering `426` itself under the current render
+    and passing a WebSocket on, and an earlier render handing it to the
+    application;
   - a failed reload or `nginx -t` putting the previous state back;
   - `--rollback` to the exact `http-acme-ready`, keeping the certificate;
   - the same `tls-ready` and back with IPv6 disabled.

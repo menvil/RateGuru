@@ -53,11 +53,6 @@ final readonly class BellNoticesQuery
         return $this->engagement->isOn() ? $notices : $notices->whereNotIn('type', self::ENGAGEMENT);
     }
 
-    public function unreadCount(User $member): int
-    {
-        return $this->shown($member->unreadNotifications())->count();
-    }
-
     /**
      * The count as a page is told it, with the moment it was asked for, in microseconds: of two, the later one is right,
      * whichever arrives last. The moment comes before the count, so whatever happened by then is in it.
@@ -68,6 +63,15 @@ final readonly class BellNoticesQuery
     {
         $at = (int) now()->getPreciseTimestamp();
 
-        return ['unread' => $this->unreadCount($member), 'at' => $at];
+        return ['unread' => $this->shown($member->unreadNotifications())->count(), 'at' => $at];
+    }
+
+    /**
+     * The newest notice the member has not read, or an empty string: the same number of them may stand for others than
+     * an open list shows, one read elsewhere and another arrived.
+     */
+    public function newestUnread(User $member): string
+    {
+        return (string) $this->shown($member->unreadNotifications())->orderByDesc('id')->value('id');
     }
 }
