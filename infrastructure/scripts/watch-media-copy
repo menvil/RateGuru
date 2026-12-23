@@ -3,7 +3,8 @@
 # watch-media-copy — whether somebody is emptying a site's copy of its media at
 # Backblaze B2, asked from outside the site's own server.
 #
-#   watch-media-copy --open BUCKET --closed BUCKET [--backups BUCKET] [--hours HOURS]
+#   watch-media-copy --open BUCKET --closed BUCKET [--hours HOURS]
+#   watch-media-copy --backups BUCKET [--hours HOURS]
 #
 # The site's key can hide a file there and cannot destroy one: B2 does that
 # itself, days after the file was hidden (docs/architecture/media.md,
@@ -20,8 +21,8 @@
 #     long as it was, of which B2 knows no checksum, as of a large video, may be
 #     either: it counts with the hidden ones.
 #
-# --backups adds the bucket of the nightly backups, whose key on the host can only
-# hide as well (infrastructure/runbooks/backups.md). There the night's clean-up
+# --backups asks it of the bucket of the nightly backups, whose key on the host can
+# only hide as well (infrastructure/runbooks/backups.md). There the night's clean-up
 # hides what is older than the site's offsite_retention_days in the registry
 # beside this script, so one file hidden before that is not its doing and is
 # enough. So is a site without a backup of the last 36 hours: somebody has
@@ -87,14 +88,17 @@ fail() {
 usage() {
     cat <<'USAGE'
 Usage:
-  watch-media-copy --open BUCKET --closed BUCKET [--backups BUCKET] [--hours HOURS]
+  watch-media-copy --open BUCKET --closed BUCKET [--hours HOURS]
+  watch-media-copy --backups BUCKET [--hours HOURS]
 
 Fails when unusually many files of a site's copy of its media at Backblaze B2
-were hidden, or any was written over, in the last 24 hours. Read-only.
+were hidden, or any was written over, in the last 24 hours; of the nightly
+backups, when any was hidden before its time or a site has no fresh one.
+Read-only.
 
   --open    the bucket with the copy of what everybody may see
   --closed  the bucket with the copy of what is hidden
-  --backups the bucket of the nightly backups, when it is watched as well
+  --backups the bucket of the nightly backups
   --hours   how far back to look, 1 to 720; 24 without it
 
 The key is read from MEDIA_WATCH_KEY_ID and MEDIA_WATCH_KEY.
@@ -124,9 +128,12 @@ parse_args() {
         esac
     done
 
-    [[ -n "${OPEN_BUCKET}" && -n "${CLOSED_BUCKET}" ]] || { usage >&2; fail "--open and --closed are required"; }
-    [[ "${OPEN_BUCKET}" != "${CLOSED_BUCKET}" ]] || fail "--open and --closed are the same bucket"
-    [[ "${BACKUP_BUCKET}" != "${OPEN_BUCKET}" && "${BACKUP_BUCKET}" != "${CLOSED_BUCKET}" ]] || fail "the backups are in a bucket of their own"
+    if [[ -n "${BACKUP_BUCKET}" ]]; then
+        [[ -z "${OPEN_BUCKET}${CLOSED_BUCKET}" ]] || { usage >&2; fail "--backups goes without --open and --closed"; }
+    else
+        [[ -n "${OPEN_BUCKET}" && -n "${CLOSED_BUCKET}" ]] || { usage >&2; fail "--open and --closed are required, or --backups"; }
+        [[ "${OPEN_BUCKET}" != "${CLOSED_BUCKET}" ]] || fail "--open and --closed are the same bucket"
+    fi
     if [[ ! "${HOURS}" =~ ^[1-9][0-9]{0,2}$ ]] || (( HOURS > 720 )); then
         fail "--hours is a whole number from 1 to 720"
     fi
@@ -274,26 +281,32 @@ judge() {
     ' "$1"
 }
 
-# judge_backups FILE SINCE_MS NOW_MS — the same for the backups' bucket: "early MS"
+# backup_terms — for how many days each active site's backups are kept, "term SITE
+# DAYS" a line.
+backup_terms() {
+    jq -er '[.targets[] | select(.lifecycle == "active") | ["term", .backup.namespace, .backup.offsite_retention_days]]
+        | if length > 0 and all(.[]; (.[1] | type) == "string" and (.[2] | type) == "number") then .[] | @tsv else error("no site with a term") end' "${REGISTRY_FILE}" 2>/dev/null
+}
+
+# judge_backups TERMS FILE SINCE_MS NOW_MS — the same for the backups' bucket: "early MS"
 # for a file hidden since before its site's term was over, and "none SITE" for
 # each site whose last backup is too long ago. A day less than the term, which is
 # counted from the hour the backup began.
 judge_backups() {
-    { jq -r '.targets[] | select(.lifecycle == "active") | ["term", .backup.namespace, .backup.offsite_retention_days] | @tsv' "${REGISTRY_FILE}"; cat "$1"; } \
-        | awk -F '\t' -v since="$2" -v now="$3" -v fresh="${BACKUP_AGE_HOURS}" '
-            function close_name(   first, site) {
-                if (count == 0) return
-                split(name, part, "/"); site = part[2]
-                for (first = 1; first <= count && action[first] != "upload"; first++);
-                if (first == 1 && at[1] + 0 > last[site] + 0) last[site] = at[1]
-                if (first == 1 || first > count || at[first - 1] + 0 < since + 0) return
-                if (!(site in term) || at[first - 1] - at[first] < (term[site] - 1) * 86400000) printf "early %s\n", at[first - 1]
-            }
-            $1 == "term" && NF == 3 { term[$2] = $3; next }
-            $1 != name { close_name(); count = 0; name = $1 }
-            { count++; action[count] = $2; at[count] = $3 }
-            END { close_name(); for (site in term) if (now - last[site] > fresh * 3600000) printf "none %s\n", site }
-        '
+    awk -F '\t' -v since="$3" -v now="$4" -v fresh="${BACKUP_AGE_HOURS}" '
+        function close_name(   first, site) {
+            if (count == 0) return
+            split(name, part, "/"); site = part[2]
+            for (first = 1; first <= count && action[first] != "upload"; first++);
+            if (first == 1 && at[1] + 0 > last[site] + 0) last[site] = at[1]
+            if (first == 1 || first > count || at[first - 1] + 0 < since + 0) return
+            if (!(site in term) || at[first - 1] - at[first] < (term[site] - 1) * 86400000) printf "early %s\n", at[first - 1]
+        }
+        NR == FNR { term[$2] = $3; next }
+        $1 != name { close_name(); count = 0; name = $1 }
+        { count++; action[count] = $2; at[count] = $3 }
+        END { close_name(); for (site in term) if (now - last[site] > fresh * 3600000) printf "none %s\n", site }
+    ' "$1" "$2"
 }
 
 # too_many HIDDEN FILES
@@ -337,7 +350,7 @@ print_hours() {
 main() {
     parse_args "$@"
 
-    local scratch now since place bucket files hidden written unsure early site problem problems=() places=(open closed) directory
+    local scratch now since place bucket files hidden written unsure early site problem problems=() places=(open closed) directory runbook="infrastructure/runbooks/media-restore.md"
     scratch="$(mktemp -d)"
     # shellcheck disable=SC2064
     trap "rm -rf -- '${scratch}'" EXIT
@@ -347,7 +360,10 @@ main() {
 
     authorize
 
-    [[ -z "${BACKUP_BUCKET}" ]] || places+=(backups)
+    if [[ -n "${BACKUP_BUCKET}" ]]; then
+        places=(backups) runbook="infrastructure/runbooks/backups.md, \"What the server cannot destroy\""
+        backup_terms >"${scratch}/terms" || fail "how long each site's backups are kept could not be read from ${REGISTRY_FILE}"
+    fi
 
     for place in "${places[@]}"; do
         directory=media
@@ -377,7 +393,9 @@ main() {
             hidden=$(( hidden + unsure ))
         fi
         if [[ "${place}" == backups ]]; then
-            judge_backups "${scratch}/versions" "${since}" "${now}" >"${scratch}/kept"
+            # A night's backup has a name of its own, and is stored once.
+            (( unsure == 0 )) || problems+=("${unsure} files of the ${place} bucket were stored again under their names: nothing of ours does that")
+            judge_backups "${scratch}/terms" "${scratch}/versions" "${since}" "${now}" >"${scratch}/kept"
             early="$(grep -c '^early ' "${scratch}/kept" || true)"
             (( early == 0 )) || problems+=("${early} files of the ${place} bucket were hidden before their time: the night's clean-up does not do that")
             while read -r site; do
@@ -400,7 +418,7 @@ main() {
 
     printf '\n'
     printf 'ALARM: %s\n' "${problems[@]}" >&2
-    printf 'What to do: infrastructure/runbooks/media-restore.md, and for the backups backups.md, "What the server cannot destroy". Hidden files are kept for %d days.\n' "${KEPT_DAYS}" >&2
+    printf 'What to do: %s. Hidden files are kept for %d days.\n' "${runbook}" "${KEPT_DAYS}" >&2
     return 1
 }
 

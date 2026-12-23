@@ -1,4 +1,7 @@
-name: Watch the media copy
+# Every watch over the sites begins with these two words, and nothing else does:
+# whoever reads GitHub's mail keeps those by them and puts the other failed runs
+# away.
+name: "RateGuru watch: pictures and backups"
 
 # Whether somebody is emptying a site's copy of its pictures and video at
 # Backblaze B2: infrastructure/scripts/watch-media-copy, every three hours.
@@ -10,15 +13,16 @@ name: Watch the media copy
 # the schedule below, and the run says what was hidden, since when, and which
 # runbook to open (infrastructure/runbooks/media-restore.md).
 #
-# With a fourth name it asks the same of the bucket of the nightly backups
-# (infrastructure/runbooks/backups.md, "What the server cannot destroy").
+# It asks the same of the bucket of the nightly backups, staging's and
+# production's (infrastructure/runbooks/backups.md, "What the server cannot
+# destroy"). Each of the two is set up, and told of, by itself.
 #
 # It holds one key, made for this: it lists the names of those buckets' files
 # and can neither read one nor change anything. The key and the buckets' names
 # are secrets of an Environment of their own, so a run that nobody started never
 # holds what reaches a host, and the log of a public repository, which prints a
-# step's variables, does not name the buckets. An Environment without them is a site that is not watched, and
-# the run says so and passes.
+# step's variables, does not name the buckets. An Environment without them is a
+# site that is not watched, and the run says so and passes.
 on:
   schedule:
     - cron: '23 */3 * * *'
@@ -102,8 +106,10 @@ jobs:
 
           echo "Control plane: ${RUN_REF}"
   # --- develop-only control-plane gate (end) ---
-  staging:
-    name: Watch staging's copy
+  # Two jobs, so that the mail and the list of jobs say which of the two it is. A
+  # job whose second question was skipped is one that is not set up.
+  media:
+    name: Watch staging's media copy
     runs-on: ubuntu-24.04
 
     needs: [validate-ref]
@@ -118,36 +124,94 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
+      - name: See whether it is set up
+        id: setup
+        shell: bash
+        env:
+          HAS_KEY: ${{ secrets.MEDIA_WATCH_KEY_ID != '' && secrets.MEDIA_WATCH_KEY != '' }}
+          HAS_OPEN_BUCKET: ${{ secrets.MEDIA_WATCH_OPEN_BUCKET != '' }}
+          HAS_CLOSED_BUCKET: ${{ secrets.MEDIA_WATCH_CLOSED_BUCKET != '' }}
+        run: |
+          set -Eeuo pipefail
+
+          if [[ "${HAS_OPEN_BUCKET}${HAS_CLOSED_BUCKET}" == falsefalse ]]; then
+            echo "::notice title=Not watched::The staging-media-watch Environment has no buckets of the media, so nobody watches staging's media copy (infrastructure/runbooks/media-restore.md)."
+            exit 0
+          fi
+
+          if [[ "${HAS_KEY}${HAS_OPEN_BUCKET}${HAS_CLOSED_BUCKET}" != truetruetrue ]]; then
+            echo "The staging-media-watch Environment is half set up: it needs the secrets MEDIA_WATCH_KEY_ID, MEDIA_WATCH_KEY, MEDIA_WATCH_OPEN_BUCKET and MEDIA_WATCH_CLOSED_BUCKET." >&2
+            exit 1
+          fi
+
+          echo 'watched=yes' >> "${GITHUB_OUTPUT}"
+
       - name: Ask what was hidden or written over
+        if: steps.setup.outputs.watched == 'yes'
         shell: bash
         env:
           MEDIA_WATCH_KEY_ID: ${{ secrets.MEDIA_WATCH_KEY_ID }}
           MEDIA_WATCH_KEY: ${{ secrets.MEDIA_WATCH_KEY }}
           OPEN_BUCKET: ${{ secrets.MEDIA_WATCH_OPEN_BUCKET }}
           CLOSED_BUCKET: ${{ secrets.MEDIA_WATCH_CLOSED_BUCKET }}
+        run: |
+          set -Eeuo pipefail
+
+          status=0
+          said="$(infrastructure/scripts/watch-media-copy --open "${OPEN_BUCKET}" --closed "${CLOSED_BUCKET}" 2>&1)" || status=$?
+          printf '%s\n' "${said}"
+          { echo '## staging: the media copy at Backblaze'; echo; echo '```'; printf '%s\n' "${said}"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+          exit "${status}"
+
+  backups:
+    name: Watch the nightly backups
+    runs-on: ubuntu-24.04
+
+    needs: [validate-ref]
+    environment: staging-media-watch
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout trusted tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: develop
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: See whether it is set up
+        id: setup
+        shell: bash
+        env:
+          HAS_KEY: ${{ secrets.MEDIA_WATCH_KEY_ID != '' && secrets.MEDIA_WATCH_KEY != '' }}
+          HAS_BACKUP_BUCKET: ${{ secrets.MEDIA_WATCH_BACKUP_BUCKET != '' }}
+        run: |
+          set -Eeuo pipefail
+
+          if [[ "${HAS_BACKUP_BUCKET}" != true ]]; then
+            echo "::notice title=Not watched::The staging-media-watch Environment has no MEDIA_WATCH_BACKUP_BUCKET, so nobody watches the backups at Backblaze (infrastructure/runbooks/backups.md)."
+            exit 0
+          fi
+
+          if [[ "${HAS_KEY}" != true ]]; then
+            echo "The staging-media-watch Environment is half set up: MEDIA_WATCH_BACKUP_BUCKET needs MEDIA_WATCH_KEY_ID and MEDIA_WATCH_KEY beside it." >&2
+            exit 1
+          fi
+
+          echo 'watched=yes' >> "${GITHUB_OUTPUT}"
+
+      - name: Ask what was hidden, and for a fresh one of each site
+        if: steps.setup.outputs.watched == 'yes'
+        shell: bash
+        env:
+          MEDIA_WATCH_KEY_ID: ${{ secrets.MEDIA_WATCH_KEY_ID }}
+          MEDIA_WATCH_KEY: ${{ secrets.MEDIA_WATCH_KEY }}
           BACKUP_BUCKET: ${{ secrets.MEDIA_WATCH_BACKUP_BUCKET }}
         run: |
           set -Eeuo pipefail
 
-          if [[ -z "${MEDIA_WATCH_KEY_ID}${MEDIA_WATCH_KEY}${OPEN_BUCKET}${CLOSED_BUCKET}" ]]; then
-            echo "::notice title=Not watched::The staging-media-watch Environment has no key and no buckets, so nobody watches staging's media copy (infrastructure/runbooks/media-restore.md)."
-            exit 0
-          fi
-
-          if [[ -z "${MEDIA_WATCH_KEY_ID}" || -z "${MEDIA_WATCH_KEY}" || -z "${OPEN_BUCKET}" || -z "${CLOSED_BUCKET}" ]]; then
-            echo "The staging-media-watch Environment is half set up: it needs the secrets MEDIA_WATCH_KEY_ID, MEDIA_WATCH_KEY, MEDIA_WATCH_OPEN_BUCKET and MEDIA_WATCH_CLOSED_BUCKET." >&2
-            exit 1
-          fi
-
-          buckets=(--open "${OPEN_BUCKET}" --closed "${CLOSED_BUCKET}")
-          if [[ -n "${BACKUP_BUCKET}" ]]; then
-            buckets+=(--backups "${BACKUP_BUCKET}")
-          else
-            echo "::notice title=Backups not watched::The staging-media-watch Environment has no MEDIA_WATCH_BACKUP_BUCKET, so nobody watches the backups at Backblaze (infrastructure/runbooks/backups.md)."
-          fi
-
           status=0
-          said="$(infrastructure/scripts/watch-media-copy "${buckets[@]}" 2>&1)" || status=$?
+          said="$(infrastructure/scripts/watch-media-copy --backups "${BACKUP_BUCKET}" 2>&1)" || status=$?
           printf '%s\n' "${said}"
-          { echo '## staging: the media copy at Backblaze'; echo; echo '```'; printf '%s\n' "${said}"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+          { echo '## staging and production: the nightly backups at Backblaze'; echo; echo '```'; printf '%s\n' "${said}"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
           exit "${status}"

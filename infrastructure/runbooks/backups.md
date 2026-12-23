@@ -19,7 +19,8 @@ Three independent retention policies exist, each with its own semantics:
 3. **Offsite (B2) backup retention** (`offsite-retention`, registry fields
    `offsite_retention_days` + `minimum_retained_backups`) — the same
    age-window-plus-minimum-count model over the remote namespace, with a
-   longer window than local. `staging-main` keeps 14 days, minimum 2. With
+   window of its own. `staging-main` keeps 14 days, `tits-guru` 30, minimum 2.
+   What is over that is hidden at Backblaze, and gone seven days later. With
    `offsite_monthly_months` set, the first whole backup of each of that many
    months back is kept as well (`KEEP monthly: ...`); left out, none is.
 
@@ -443,12 +444,13 @@ away for good. That holds once three things are so:
    backups with it, and `RECOVERY_RCLONE_CONFIG` the new one or one that only
    reads.
 
-**Seven days are worth something only when somebody notices.** The watch over the
-media copy looks over this bucket too once its key was made for it and
-`MEDIA_WATCH_BACKUP_BUCKET` is set
+**Seven days are worth something only when somebody notices.** A job of
+**RateGuru watch: pictures and backups** on GitHub, *Watch the nightly backups*,
+looks over this bucket every three hours once its key was made for it and `MEDIA_WATCH_BACKUP_BUCKET` is set
 ([`media-restore.md`](media-restore.md), "Setting the watch up"). The clean-up
 hides only what is older than the site's `offsite_retention_days`, so one file
-hidden sooner is an alarm. So is a site without a backup of the last 36 hours:
+hidden more than a day sooner is an alarm. So is one stored again under its name,
+and a site without a backup of the last 36 hours:
 somebody has stopped them, or hides each new one. Deleting younger ones by hand
 sets it off as well; it goes quiet once that is a day old.
 

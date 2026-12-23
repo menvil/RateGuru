@@ -11,13 +11,13 @@ Two things make those days worth something:
 
 | | Where it runs | What it does |
 |---|---|---|
-| `watch-media-copy` | GitHub, every three hours (**Watch the media copy**) | fails when unusually many files were hidden or one was written over, and says since when |
+| `watch-media-copy` | GitHub, every three hours (**RateGuru watch: pictures and backups**) | fails when unusually many files were hidden or one was written over, and says since when |
 | `restore-media-copy` | the target's host, by hand | brings the files back as they were at that moment |
 
 ## Which moment
 
 **Everything depends on one moment: the last one at which all was well.** The
-failed run of **Watch the media copy** ends with it:
+failed run of **RateGuru watch: pictures and backups** ends with it:
 
 ```text
   hour (UTC)         hidden  written over
@@ -227,14 +227,20 @@ Once the copy at Backblaze has every file: an empty bucket is an alarm.
      and `MEDIA_WATCH_CLOSED_BUCKET`. The buckets' names as well: the repository
      is public, and a run's log prints what is a variable.
    - One more secret, `MEDIA_WATCH_BACKUP_BUCKET`, for the bucket of the nightly
-     backups: it is looked over as well
-     ([`backups.md`](backups.md), "What the server cannot destroy").
+     backups, which a second job looks over
+     ([`backups.md`](backups.md), "What the server cannot destroy"). It needs
+     nothing of the media: with the key, it can be set at once. Before the
+     media's buckets are there, make the key without their two `--bucket`; one
+     for all three takes its place later.
    - Variables: none.
-3. **Run it once by hand**: Actions → **Watch the media copy** → Run workflow,
-   from `develop`. It prints a line for each bucket.
+3. **Run it once by hand**: Actions → **RateGuru watch: pictures and backups** → Run workflow,
+   from `develop`. Its two jobs print a line for each bucket.
 
 GitHub writes about a failed run to whoever last changed the schedule in the
-workflow file, and to nobody else. It also stops the schedules of a public
+workflow file, and to nobody else, if *Actions* is set to *Email* in their
+notification settings. That is for every failed run alike, so a filter in their
+mail keeps the ones with `RateGuru watch` in the subject and puts the rest away;
+every watch has a name that begins so. GitHub also stops the schedules of a public
 repository in which nothing has happened for sixty days.
 
 Another target gets a job of its own beside staging's, with an Environment of
