@@ -99,7 +99,8 @@ one, the line says so.
   type, size, dimensions, checksum, import URL. Images are re-encoded and
   videos transcoded without metadata — EXIF and GPS removed
   (`docs/architecture/media.md`). Video originals deleted 7 days after
-  processing; released files 7 days after release.
+  processing; released files 7 days after release, those of a post its author
+  deleted with the post, after 21.
 - **Link imports** (`config/import.php`): the server fetches the URL a member
   pastes; the URL is kept with the post.
 - **Comments, votes, ratings, saves, follows**: comments public, an author's
@@ -108,8 +109,8 @@ one, the line says so.
 - **Notifications**: kept until the account is deleted — no purge.
 - **Reports** (reason and free-text message) and **moderation logs**: kept
   indefinitely, staff only. No dedicated DMCA flow: copyright is a report
-  reason. Once a moderator hides or rejects a post, its picture is queued to
-  leave the public disk as the decision commits
+  reason. Once a moderator hides or rejects a post, or its author deletes it, its
+  picture is queued to leave the public disk as the decision commits
   (`MediaLifecycleService::withdraw()`), kept privately — moderators still see
   it — until the post is restored or purged. Its public address answers until
   that job runs, while a video is still being processed, while another post

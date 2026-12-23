@@ -29,8 +29,8 @@ use RuntimeException;
  * post votes / rating votes and their stored totals / saves / author
  * answers / tag pivot →
  * post-targeted reports → the post row → DB-only media release (shared
- * assets stay active, final references soft-delete; physical files always
- * wait for the media grace). Moderation logs are audit history and are
+ * assets stay active, final references soft-delete; the files are never
+ * deleted here). Moderation logs are audit history and are
  * deliberately kept.
  */
 final class PostGraphDeletionService
@@ -91,8 +91,8 @@ final class PostGraphDeletionService
 
         // DB-only release in the same transaction: with the last post
         // reference gone the asset soft-deletes; a still-shared asset stays
-        // active. Physical deletion waits for media:purge after the grace
-        // period — never here.
+        // active. Its files are deleted once this has committed, by posts:purge
+        // or, after the grace period, by media:purge — never here.
         if ($imageAssetId !== null) {
             $this->mediaLifecycle->releaseUnreferenced(collect([$imageAssetId]));
         }

@@ -10,6 +10,7 @@ use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Services\Media\MediaLifecycleService;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 
@@ -111,7 +112,18 @@ it('says the new term on the English privacy page where it is as shipped, once, 
     $migration->up();
 
     $pages = ProjectSettings::query()->sole()->static_pages;
-    expect($pages['privacy']['en']['content'])->toBe("Before.\n- **Posts and comments you delete:** gone from the site at once, removed for good after 21 days.\nAfter.")
+    expect($pages['privacy']['en']['content'])->toBe("Before.\n- **Posts and comments you delete:** gone from the site at once, removed for good after 21 days. A comment others replied to is kept, unseen, for as long as the replies are, and what was reported until the report is closed.\nAfter.")
         ->and($pages['privacy']['de']['content'])->toBe('Übersetzt.')
         ->and(config('static-pages.defaults.privacy.en.content'))->toContain('removed for good after '.config('posts.author_delete_retention_days').' days');
+});
+
+it('leaves the line of a privacy page the project rewrote, and says in the log what it is to say', function () {
+    Log::spy();
+    $rewritten = 'We remove deleted posts after a month.';
+    ProjectSettings::factory()->create(['static_pages' => ['privacy' => ['en' => ['title' => 'Privacy', 'content' => $rewritten]]]]);
+
+    (require database_path('migrations/2026_12_23_110000_say_how_soon_deleted_posts_are_removed_on_the_privacy_page.php'))->up();
+
+    expect(ProjectSettings::query()->sole()->static_pages['privacy']['en']['content'])->toBe($rewritten);
+    Log::shouldHaveReceived('warning')->once()->withArgs(fn (string $said): bool => str_contains($said, 'It is 21 days now'));
 });

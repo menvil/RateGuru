@@ -1359,9 +1359,10 @@ variant rows are moved to those copies in one transaction — the asset made
 public files deleted: a failure before the rows move takes the copies back.
 Nothing is soft-deleted or purged: the post still references its picture,
 and `media:audit` finds every file where its row says. The post's purge only
-releases the asset (`releaseUnreferenced()`, in the database alone);
-`media:purge` deletes its files from the private disk once the media grace
-period has passed, as for any released asset.
+releases the asset (`releaseUnreferenced()`, in the database alone). The files
+of a post its author deleted are deleted by `posts:purge` right after; those of
+a post a moderator removed by `media:purge` once the media grace period has
+passed, as for any released asset.
 
 A hidden post a moderator restores (`RestorePostAction`) gets its picture
 back: `MediaLifecycleService::reinstate()` does the reverse in the same

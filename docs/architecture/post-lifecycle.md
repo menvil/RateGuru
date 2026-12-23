@@ -168,9 +168,9 @@ allowlist). Per post, in one transaction, after a locked re-read:
   audit history (admin rendering of missing targets is null-safe).
 - **Media**: DB-only `MediaLifecycleService::releaseUnreferenced()` in the
   same transaction — a shared asset stays active, a final-reference asset
-  soft-deletes. Physical files are never touched here; `media:purge`
-  removes them after `MEDIA_PURGE_GRACE_DAYS`
-  ([media.md](media.md)).
+  soft-deletes. Physical files are never touched here: `posts:purge` deletes
+  them once the transaction has committed, and one that would not go is
+  `media:purge`'s after `MEDIA_PURGE_GRACE_DAYS` ([media.md](media.md)).
 - Any failing step rolls back the entire graph; concurrent purges are
   safe (the loser's locked re-read sees `already_gone`).
 

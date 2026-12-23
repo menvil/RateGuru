@@ -44,7 +44,7 @@
     @elseif ($action === 'hide')
         <p>{{ $one ? 'The post is' : 'The posts are' }} removed from feeds, search and {{ $one ? 'its page' : 'their pages' }}. Restore stays available until the removal is finalized.</p>
     @elseif ($action === 'erase')
-        <p>For a complaint, someone’s private photo, or what the law forbids to keep. The post and its files are deleted now, not in 30 days.</p>
+        <p>For a complaint, someone’s private photo, or what the law forbids to keep. The post and its files are deleted now, not in {{ \App\Support\Posts\PostRetention::days() }} days.</p>
     @else
         <p>Finalizing is the last moderation step for this post. It is meant for content that must never come back.</p>
     @endif
