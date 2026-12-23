@@ -343,14 +343,6 @@ all the same, because the address may lead to it already, but nothing waits for
 its answer. Bunny's cache is not asked, and the administration says so before
 it is chosen.
 
-**This server keeps its copies.** When the site moves to a cloud store its
-files here stay, at the same paths. What hides, erases or purges a picture, or
-drops a video's original, goes through both (`MediaDisks::everyCopyOf()`):
-`/storage/media/…` of the site would answer for it otherwise.
-
-**Backblaze B2 keeps earlier versions.** A deletion there hides the file and
-leaves its bytes, until whoever deletes copies for good deletes every version.
-
 ### Moving between stores
 
 Two commands, neither of which changes what visitors see:
@@ -391,6 +383,42 @@ visitors.
 A store is compared by listing it, a thousand files a request, against the
 length each row gives. A video's original has no length of its own in its row
 and is only looked for.
+
+### Copies
+
+Once a site has chosen a store, every other place it could keep its media at
+holds a whole copy: this server, where its files were, and each other store that
+is connected. Any of them can take the first one's place. Nothing switches it
+on: connecting a store does. A site that never chose one has no copies and none
+of this runs.
+
+- **What is stored** reaches the copies within minutes. `media:mirror` runs every
+  five and brings the files of the rows changed since its last run
+  (`MediaMirroring::follow()`). A store connected a moment ago is filled whole
+  first, in as many runs as it takes, and so is one whose place was changed.
+- **What is hidden, erased or purged** leaves every place in one go
+  (`MediaRemover`, over `MediaDisks::everyPlace()`): the store the site serves
+  from, then the CDN, then the copies. A copy that does not answer never keeps
+  the picture open, but the hiding or erasing is not done until it has let the
+  file go too, and is tried again. A cloud copy that fails once is asked nothing
+  more that time.
+- **Once a night** `media:mirror --whole` compares each copy with every row,
+  brings what it lacks and takes away what the site has no more, held back by
+  the same brake as a copying by hand. Settings → Media shows how each stands,
+  and one that has not been whole for two days is told of by email, once a week
+  (`MediaCopyIncompleteNotification`). A file the site's own store has lost makes
+  no copy incomplete: that is `media:audit`'s to tell.
+
+A picture the site's own store has lost is read from a copy when it is hidden
+or put back.
+
+**Backblaze B2 lets nothing be destroyed from here.** Its key is made without
+the right to delete (`deleteFiles`), so a deletion only hides the file. B2 keeps
+what is hidden and deletes it by its own clock, by the bucket's lifecycle rule:
+`daysFromHidingToDeleting`, 7. So somebody who has taken this server can empty
+every place but that one, and there are seven days to notice. A picture its
+author deleted is therefore gone from everywhere 28 days after that: 21 in which
+the post can come back, and these.
 
 `MediaPathGenerator` builds the collision-resistant object key a file is
 stored at (a fresh UUID, never the client-supplied filename) from a single

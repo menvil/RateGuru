@@ -50,6 +50,7 @@ final class VideoAssetProcessor
         private readonly MediaStorage $storage,
         private readonly MediaDisks $disks,
         private readonly MediaVariantWriter $writer,
+        private readonly MediaRemover $remover,
         private readonly MediaVariantSpecificationRegistry $registry,
         private readonly ImageOrientationClassifier $orientation,
     ) {}
@@ -225,7 +226,8 @@ final class VideoAssetProcessor
 
         if (! $this->disks->isOneFile($before, $location) && ! $this->disks->isOneFile($before, $original)) {
             try {
-                $this->storage->deleteIfExists($before);
+                // From the copies too, unless they hold the new one by the same name.
+                $before->path !== $location->path ? $this->remover->remove([$before]) : $this->storage->deleteIfExists($before);
             } catch (Throwable $exception) {
                 // Named by nothing now, and still in the asset's directory: hiding, erasing or purging it deletes it.
                 report($exception);

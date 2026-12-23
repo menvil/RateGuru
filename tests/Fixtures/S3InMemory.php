@@ -31,6 +31,9 @@ final class S3InMemory
 
     public bool $isDown = false;
 
+    /** @var list<string> buckets of a service that does not answer, while the others do */
+    public array $silent = [];
+
     /** How many bytes of a file a download gives before it breaks off, the whole length announced; null for all of it. */
     public ?int $cutAt = null;
 
@@ -42,11 +45,12 @@ final class S3InMemory
     {
         $this->requests[] = $request;
 
-        if ($this->isDown) {
+        [$bucket, $path] = explode('/', ltrim(rawurldecode($request->getUri()->getPath()), '/'), 2) + [1 => ''];
+
+        if ($this->isDown || in_array($bucket, $this->silent, true)) {
             return Create::rejectionFor(['exception' => new RuntimeException('Could not resolve host'), 'connection_error' => true, 'response' => null]);
         }
 
-        [$bucket, $path] = explode('/', ltrim(rawurldecode($request->getUri()->getPath()), '/'), 2) + [1 => ''];
         $key = "{$bucket}/{$path}";
 
         return match (true) {

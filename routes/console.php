@@ -63,6 +63,12 @@ Schedule::command('media:backfill-variants')->cron(MediaBackfillVariantsCommand:
 // reads: the scheduler's own process has the minute's other commands to start.
 Schedule::command('media:record-checksums')->dailyAt(MediaRecordChecksumsCommand::at((string) app()->environment()))->withoutOverlapping(30)->runInBackground();
 
+// A whole copy of the site's media at every connected store beside its own (docs/architecture/media.md, "Copies"):
+// what was stored since the last time every five minutes, the whole of it once a night. Nothing on a site that keeps
+// its media on this server under the server's own names.
+Schedule::command('media:mirror')->everyFiveMinutes()->withoutOverlapping(30)->runInBackground();
+Schedule::command('media:mirror --whole --seconds=1500')->dailyAt('04:50')->withoutOverlapping(120)->runInBackground();
+
 // Whether yt-dlp still takes videos from each site it may import from; a site
 // broken two days running is reported.
 Schedule::command('import:check-ytdlp-sites')->dailyAt('04:20')->withoutOverlapping(30)->runInBackground();

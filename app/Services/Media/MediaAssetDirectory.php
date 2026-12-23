@@ -2,7 +2,6 @@
 
 namespace App\Services\Media;
 
-use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use Illuminate\Support\Str;
@@ -24,19 +23,26 @@ final readonly class MediaAssetDirectory
     ) {}
 
     /**
-     * Deletes what is in it wherever anybody may fetch it: nothing of an asset that was hidden belongs there.
+     * Deletes what is in it on a public disk: nothing of an asset that was hidden, erased or purged belongs there.
      *
      * @return list<string> what it deleted, or found gone
      */
-    public function clearPublic(MediaAsset $asset): array
+    public function clearPublic(MediaAsset $asset, string $disk): array
     {
-        $directory = self::of(self::publicPath($asset));
-
-        return array_values(array_unique(array_merge(...array_map(fn (string $disk): array => $this->clear($asset, $disk, $directory), $this->disks->places(MediaVisibility::Public)))));
+        return $this->clear($asset, $disk, $this->disks->publicNames(), self::of(self::publicPath($asset)));
     }
 
-    /** @return list<string> */
-    private function clear(MediaAsset $asset, string $disk, ?string $directory): array
+    /** Deletes what a moderator's hiding put on a closed disk. */
+    public function clearHidden(MediaAsset $asset, string $disk): void
+    {
+        $this->clear($asset, $disk, $this->disks->privateNames(), self::of(MediaLifecycleService::WITHDRAWN_DIRECTORY.'/'.self::publicPath($asset)));
+    }
+
+    /**
+     * @param  list<string>  $names  what rows call a disk of this kind
+     * @return list<string>
+     */
+    private function clear(MediaAsset $asset, string $disk, array $names, ?string $directory): array
     {
         if ($directory === null) {
             return [];
@@ -45,12 +51,10 @@ final readonly class MediaAssetDirectory
         // A video's master stored before masters were in the directory is beside it, under the directory's name.
         $files = [...$this->storage->allFiles($disk, $directory), "{$directory}.mp4"];
         // Named by another asset: not this one's to delete, however it came to be here.
-        $names = $this->disks->namesOf($disk);
         $others = [
             ...MediaVariant::query()->whereIn('disk', $names)->whereIn('path', $files)->where('media_asset_id', '!=', $asset->id)->pluck('path'),
             ...MediaAsset::withTrashed()->whereIn('disk', $names)->whereIn('path', $files)->whereKeyNot($asset->id)->pluck('path'),
         ];
-
         $its = array_values(array_diff($files, $others));
 
         foreach ($its as $path) {
@@ -58,22 +62,6 @@ final readonly class MediaAssetDirectory
         }
 
         return $its;
-    }
-
-    /**
-     * Deletes all that is in it, wherever a moderator's hiding may have put it.
-     *
-     * @return list<string> what was open to everybody
-     */
-    public function clearEverywhere(MediaAsset $asset): array
-    {
-        $open = $this->clearPublic($asset);
-
-        foreach ($this->disks->places(MediaVisibility::Private) as $disk) {
-            $this->clear($asset, $disk, self::of(MediaLifecycleService::WITHDRAWN_DIRECTORY.'/'.self::publicPath($asset)));
-        }
-
-        return $open;
     }
 
     /** What a video's master is called in the directory it shares with what is made of it. */

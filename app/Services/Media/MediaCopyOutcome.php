@@ -13,5 +13,8 @@ final readonly class MediaCopyOutcome
         public bool $finished,
         /** Why what the site has no more could not be taken away, though the rest was copied; null when it was. */
         public ?string $notRemoved = null,
+        /** Of a finished one: how many files the site has, and how many of those that would not go no store could take. */
+        public int $files = 0,
+        public int $unfit = 0,
     ) {}
 }

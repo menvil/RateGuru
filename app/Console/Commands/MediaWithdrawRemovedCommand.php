@@ -42,7 +42,8 @@ final class MediaWithdrawRemovedCommand extends Command
         $assets->lazyById(100)->each(function (MediaAsset $asset) use ($media, $disks, &$moved, &$left, &$failed): void {
             try {
                 $public = ! $disks->isPrivate($asset->disk);
-                $off = $media->withdraw($asset);
+                // Of one already moved the site's own store alone: what a copy still has the night's comparison takes away.
+                $off = $media->withdraw($asset, copiesToo: $public);
                 match (true) {
                     $off && $public => $moved++,
                     ! $off => $left++,

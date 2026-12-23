@@ -5,6 +5,7 @@ namespace App\Actions\Media;
 use App\Enums\MediaStoreProvider;
 use App\Exceptions\Media\CannotManageMediaStoreException;
 use App\Models\Concerns\LocksActorForWrite;
+use App\Models\MediaMirror;
 use App\Models\MediaStore;
 use App\Models\User;
 use App\Support\Settings\ProjectSettingsManager;
@@ -38,6 +39,9 @@ final class DisconnectMediaStoreAction
             }
 
             MediaStore::query()->where('provider', $provider)->delete();
+            MediaMirror::query()->where('provider', $provider)->delete();
         });
+
+        $this->settings->flush();
     }
 }

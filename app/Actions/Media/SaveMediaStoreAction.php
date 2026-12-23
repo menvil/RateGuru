@@ -5,6 +5,7 @@ namespace App\Actions\Media;
 use App\Enums\MediaStoreProvider;
 use App\Exceptions\Media\CannotManageMediaStoreException;
 use App\Models\Concerns\LocksActorForWrite;
+use App\Models\MediaMirror;
 use App\Models\MediaStore;
 use App\Models\User;
 use App\Services\Media\MediaCdn;
@@ -46,7 +47,7 @@ final class SaveMediaStoreAction
             throw CannotManageMediaStoreException::becauseOf($problem);
         }
 
-        return DB::transaction(function () use ($admin, $provider, $store, $lockVersion): MediaStore {
+        $saved = DB::transaction(function () use ($admin, $provider, $store, $lockVersion): MediaStore {
             $actor = $this->allowed($admin);
             // The settings' row first: whoever chooses a store holds it too.
             $settings = $this->settings->lockedRow();
@@ -63,6 +64,11 @@ final class SaveMediaStoreAction
 
             if ($settings->media_store === $provider->value && $provider->hasACdnThatForgets() && MediaCdn::keptWith($store) === null) {
                 throw CannotManageMediaStoreException::becauseOf('Enter the zone and the token that clear Cloudflare’s cache: the site keeps its media here, and without them a hidden picture stays open at its address for up to a week.');
+            }
+
+            if ($row === null || [$row->endpoint, $row->public_bucket, $row->private_bucket] !== [$store->endpoint, $store->public_bucket, $store->private_bucket]) {
+                // Another place holds no copy yet, whatever the one before it held.
+                MediaMirror::query()->where('provider', $provider)->delete();
             }
 
             $row ??= new MediaStore(['provider' => $provider]);
@@ -85,6 +91,11 @@ final class SaveMediaStoreAction
 
             return $row;
         });
+
+        // Whatever this request does next reads the stores as they are now.
+        $this->settings->flush();
+
+        return $saved;
     }
 
     private function filled(MediaStoreProvider $provider, MediaStoreDraft $draft, ?MediaStore $before): MediaStore

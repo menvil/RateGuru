@@ -11,7 +11,7 @@
         description="Services the site can keep its pictures and video at. Connecting one, or copying files there, changes nothing visitors see."
         flush
     >
-        @foreach ($rows as ['service' => $row, 'store' => $store, 'chosen' => $inUse, 'copy' => $copy])
+        @foreach ($rows as ['service' => $row, 'store' => $store, 'chosen' => $inUse, 'copy' => $copy, 'mirror' => $mirror])
             @php
                 $isServer = $row === \App\Enums\MediaStoreProvider::Server;
                 $connected = $isServer || $store !== null;
@@ -31,7 +31,17 @@
                             Two {{ $row->placeName() }}s: one open to everybody, one closed.
                         @endif
                     </p>
-                    @if ($copy !== null)
+                    @if ($mirror !== null && ! $inUse && ! $going)
+                        <p class="rg-admin-switch-row__hint" data-testid="media-store-mirror">
+                            @if ($mirror->followed_until === null)
+                                A copy of every file is being made here{{ $mirror->checked_at !== null ? ': '.number_format($mirror->files - $mirror->missing).' of '.number_format($mirror->files).' so far' : '' }}. {{ $mirror->problem }}
+                            @elseif ($mirror->problem === null && $mirror->missing === 0)
+                                A copy is kept here: every one of {{ number_format($mirror->files) }} files, compared on {{ $mirror->checked_at?->format('j M Y H:i') }}.
+                            @else
+                                A copy is kept here, and is behind: {{ number_format($mirror->missing) }} of {{ number_format($mirror->files) }} files were missing on {{ $mirror->checked_at?->format('j M Y H:i') }}. {{ $mirror->problem }}
+                            @endif
+                        </p>
+                    @elseif ($copy !== null)
                         <p class="rg-admin-switch-row__hint" role="status" data-testid="media-store-copy">
                             @if ($going && $inUse)
                                 Bringing what was stored at {{ $copy->source->label() }} while the site was moving: {{ number_format($copy->copied) }} files so far. It looks again {{ \App\Jobs\CopyMediaToStoreJob::LOOKS_AGAIN_AFTER_MINUTES }} minutes after the move, and is done then.

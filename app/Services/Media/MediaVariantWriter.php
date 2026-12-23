@@ -71,6 +71,7 @@ final class MediaVariantWriter
         private readonly MediaVariantPathGenerator $pathGenerator,
         private readonly MediaStorage $storage,
         private readonly MediaDisks $disks,
+        private readonly MediaRemover $remover,
     ) {}
 
     /**
@@ -233,7 +234,8 @@ final class MediaVariantWriter
             }
 
             if ($moved) {
-                $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path));
+                // From the copies too, unless they hold the new one by the same name.
+                $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path), fromCopiesToo: $previous->path !== $path);
             }
 
             if ($whileHeld !== null) {
@@ -364,7 +366,7 @@ final class MediaVariantWriter
      * created through some other path entirely) — belt and suspenders, not
      * the primary guard.
      */
-    private function deleteQuietly(MediaLocation $location): void
+    private function deleteQuietly(MediaLocation $location, bool $fromCopiesToo = false): void
     {
         try {
             $claimed = MediaVariant::query()
@@ -376,7 +378,7 @@ final class MediaVariantWriter
                 return;
             }
 
-            $this->storage->delete($location);
+            $fromCopiesToo ? $this->remover->remove([$location]) : $this->storage->delete($location);
         } catch (Throwable $cleanupException) {
             report($cleanupException);
         }

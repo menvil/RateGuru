@@ -11,6 +11,7 @@ use App\Services\Media\Exceptions\UnfitMediaFileException;
 use App\Support\Settings\ProjectSettingsManager;
 use Closure;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Illuminate\Support\Str;
 use RuntimeException;
 use Throwable;
@@ -72,9 +73,10 @@ final readonly class MediaStoreCopier
             $notRemoved = $exception->getMessage();
         }
 
-        [$copied, $failed, $inARow, $until] = [0, 0, 0, null];
+        [$files, $copied, $failed, $unfit, $inARow, $until] = [0, 0, 0, 0, 0, null];
 
         foreach (MediaFiles::all() as $file) {
+            $files++;
             $isPublic = $this->disks->isPublic($file->location->disk);
             [$place, $path] = [$isPublic ? 'public' : 'private', $file->location->path];
             [$bytes] = $there[$place][$path] ?? [null];
@@ -110,7 +112,7 @@ final readonly class MediaStoreCopier
                 $told !== null && $told($file->location, null);
             } catch (Throwable $exception) {
                 $failed++;
-                $inARow = $exception instanceof UnfitMediaFileException ? $inARow : $inARow + 1;
+                $exception instanceof UnfitMediaFileException ? $unfit++ : $inARow++;
                 $told !== null && $told($file->location, $exception);
 
                 if ($inARow >= self::FAILURES_IN_A_ROW) {
@@ -123,7 +125,49 @@ final readonly class MediaStoreCopier
             $this->names->ofStragglers();
         }
 
-        return new MediaCopyOutcome($copied, $failed, $removed, finished: true, notRemoved: $notRemoved);
+        return new MediaCopyOutcome($copied, $failed, $removed, finished: true, notRemoved: $notRemoved, files: $files, unfit: $unfit);
+    }
+
+    /**
+     * Copies these files alone, each asked for at the store first, where
+     * listing all it has would be more. One that cannot be copied is passed
+     * by: the next comparison of the whole says so.
+     *
+     * @param  iterable<MediaFile>  $files
+     *
+     * @throws Throwable what the store itself would not do
+     */
+    public function bring(iterable $files, MediaStoreProvider $from, MediaStoreProvider $to, float $seconds): MediaCopyOutcome
+    {
+        [$source, $target, $until] = [$this->placesOf($from), $this->placesOf($to), microtime(true) + $seconds];
+        [$copied, $failed] = [0, 0];
+
+        foreach ($files as $file) {
+            if (microtime(true) >= $until) {
+                return new MediaCopyOutcome($copied, $failed, 0, finished: false);
+            }
+
+            $isPublic = $this->disks->isPublic($file->location->disk);
+            $place = $isPublic ? 'public' : 'private';
+
+            try {
+                if (self::has($target[$place], $file->location->path)) {
+                    continue;
+                }
+
+                $copied += (int) $this->copyFile($file, $source[$place], $target[$place], $isPublic, $to === MediaStoreProvider::Server);
+
+                // Hidden or erased while it was being copied: the copy was closed before this came.
+                if ($isPublic && ! $this->isStillNamed($file->location)) {
+                    self::deleteFrom($target[$place], $file->location->path);
+                    $this->cdn->forget([$file->location->path]);
+                }
+            } catch (UnfitMediaFileException) {
+                $failed++;
+            }
+        }
+
+        return new MediaCopyOutcome($copied, $failed, 0, finished: true);
     }
 
     /**
@@ -222,6 +266,12 @@ final readonly class MediaStoreCopier
         return ['public' => $this->disks->at($provider, MediaVisibility::Public), 'private' => $this->disks->at($provider, MediaVisibility::Private)];
     }
 
+    /** Of a cloud store asked for the file alone: exists() asks for a directory of the name too, which is another request. */
+    private static function has(Filesystem $disk, string $path): bool
+    {
+        return $disk instanceof FilesystemAdapter ? $disk->fileExists($path) : $disk->exists($path);
+    }
+
     /** @return bool false when it need not go: the store has it by now, stored there since it was listed */
     private function copyFile(MediaFile $file, Filesystem $from, Filesystem $to, bool $isPublic, bool $toServer): bool
     {
@@ -233,8 +283,8 @@ final readonly class MediaStoreCopier
         }
 
         try {
-            if (! $from->exists($path)) {
-                return $to->exists($path) ? false : throw new UnfitMediaFileException('The file is not there.');
+            if (! self::has($from, $path)) {
+                return self::has($to, $path) ? false : throw new UnfitMediaFileException('The file is not there.');
             }
 
             $read = $from->readStream($path) ?? throw new RuntimeException('The file could not be read.');

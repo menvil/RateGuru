@@ -4,6 +4,7 @@ namespace App\Services\Media;
 
 use App\Enums\MediaVisibility;
 use App\Services\Media\Exceptions\MediaStorageException;
+use Illuminate\Filesystem\FilesystemAdapter;
 use Throwable;
 
 final class FilesystemMediaStorage implements MediaStorage
@@ -123,7 +124,10 @@ final class FilesystemMediaStorage implements MediaStorage
     /** @phpstan-impure see MediaStorage::exists() */
     public function exists(MediaLocation $location): bool
     {
-        return $this->disks->filesystem($location->disk)->exists($location->path);
+        $disk = $this->disks->filesystem($location->disk);
+
+        // The file alone: exists() asks for a directory of the name too, which at a cloud store is another request.
+        return $disk instanceof FilesystemAdapter ? $disk->fileExists($location->path) : $disk->exists($location->path);
     }
 
     public function size(MediaLocation $location): int

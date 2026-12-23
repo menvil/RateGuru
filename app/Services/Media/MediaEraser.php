@@ -24,9 +24,7 @@ use Throwable;
 final readonly class MediaEraser
 {
     public function __construct(
-        private MediaStorage $storage,
-        private MediaAssetDirectory $directory,
-        private MediaCdn $cdn,
+        private MediaRemover $remover,
         private MediaDisks $disks,
     ) {}
 
@@ -96,25 +94,8 @@ final readonly class MediaEraser
             // A size written since brought a fingerprint of its own, which goes with its row below.
             self::remember($erasure);
 
-            $open = [];
-
-            foreach ([...$erasure->locations(), ...($asset === null ? [] : $this->filesOf($asset))] as $location) {
-                foreach ($this->disks->everyCopyOf($location) as $copy) {
-                    $this->storage->deleteIfExists($copy);
-                }
-
-                if ($this->disks->isPublic($location->disk)) {
-                    $open[] = $location->path;
-                }
-            }
-
-            if ($asset !== null) {
-                array_push($open, ...$this->directory->clearEverywhere($asset));
-            }
-
-            // Not finished until the CDN has forgotten it: whoever has the address could still open it.
-            $this->cdn->forget($open);
-            // Last: until then they say which files to come back to.
+            // Not finished until every place has let it go, and the CDN has forgotten it: whoever has the address could still open it.
+            $this->remover->remove([...$erasure->locations(), ...($asset === null ? [] : $this->filesOf($asset))], $asset);
             $asset?->variants()->delete();
             $erasure->forceFill(['finished_at' => now()])->save();
 

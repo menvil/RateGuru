@@ -5,7 +5,11 @@ namespace App\Services\Media;
 use App\Enums\MediaType;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
+use Carbon\CarbonInterface;
+use Closure;
 use Generator;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 
 /**
  * Every file the site's media rows name: each asset's own, a deleted one's
@@ -17,7 +21,26 @@ final class MediaFiles
     /** @return Generator<int, MediaFile> */
     public static function all(): Generator
     {
-        foreach (MediaAsset::withTrashed()->select(['id', 'disk', 'path', 'byte_size', 'checksum_sha256', 'media_type', 'metadata'])->lazyById(500) as $asset) {
+        return self::of(fn (Builder $rows): Builder => $rows);
+    }
+
+    /**
+     * The files of the rows written since: stored, hidden, put back or made again.
+     *
+     * @return Generator<int, MediaFile>
+     */
+    public static function changedSince(CarbonInterface $moment): Generator
+    {
+        return self::of(fn (Builder $rows): Builder => $rows->where('updated_at', '>=', $moment));
+    }
+
+    /**
+     * @param  Closure(Builder<covariant Model>): Builder<covariant Model>  $which
+     * @return Generator<int, MediaFile>
+     */
+    private static function of(Closure $which): Generator
+    {
+        foreach (MediaAsset::withTrashed()->tap($which)->select(['id', 'disk', 'path', 'byte_size', 'checksum_sha256', 'media_type', 'metadata'])->lazyById(500) as $asset) {
             if (self::hasFile($asset)) {
                 yield new MediaFile(new MediaLocation($asset->disk, $asset->path), $asset->byte_size, $asset->checksum_sha256);
             }
@@ -29,7 +52,7 @@ final class MediaFiles
             }
         }
 
-        foreach (MediaVariant::query()->select(['id', 'disk', 'path', 'byte_size', 'checksum_sha256'])->lazyById(500) as $variant) {
+        foreach (MediaVariant::query()->tap($which)->select(['id', 'disk', 'path', 'byte_size', 'checksum_sha256'])->lazyById(500) as $variant) {
             yield new MediaFile(new MediaLocation($variant->disk, $variant->path), $variant->byte_size, $variant->checksum_sha256);
         }
     }

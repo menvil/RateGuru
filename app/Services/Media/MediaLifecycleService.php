@@ -15,7 +15,6 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Str;
 use InvalidArgumentException;
 use RuntimeException;
 use Throwable;
@@ -50,9 +49,8 @@ final class MediaLifecycleService
     public function __construct(
         private readonly MediaReferenceChecker $referenceChecker,
         private readonly MediaStorage $storage,
-        private readonly MediaAssetDirectory $directory,
         private readonly MediaDisks $disks,
-        private readonly MediaCdn $cdn,
+        private readonly MediaRemover $remover,
     ) {}
 
     /**
@@ -157,54 +155,19 @@ final class MediaLifecycleService
                 return MediaPurgeResult::skipped($fresh->id, MediaPurgeOutcome::NotEligible);
             }
 
-            foreach ($fresh->variants as $variant) {
-                try {
-                    $this->deleteEveryCopy(new MediaLocation($variant->disk, $variant->path));
-                } catch (Throwable $exception) {
-                    Log::error('MediaLifecycleService: variant file delete failed.', [
-                        'media_asset_id' => $fresh->id,
-                        'media_variant_id' => $variant->id,
-                        'disk' => $variant->disk,
-                        'path' => $variant->path,
-                        'operation' => 'purge_variant',
-                        'exception_class' => $exception::class,
-                    ]);
-
-                    return MediaPurgeResult::failed($fresh->id, $exception);
-                }
-            }
-
-            // A video's original, kept privately beside the master it was made
-            // into, goes with it.
-            $original = VideoOriginal::of($fresh);
-
-            if ($original !== null) {
-                try {
-                    $this->deleteEveryCopy($original);
-                } catch (Throwable $exception) {
-                    Log::error('MediaLifecycleService: video original delete failed.', [
-                        'media_asset_id' => $fresh->id,
-                        'disk' => $original->disk,
-                        'path' => $original->path,
-                        'operation' => 'purge_original',
-                        'exception_class' => $exception::class,
-                    ]);
-
-                    return MediaPurgeResult::failed($fresh->id, $exception);
-                }
-            }
-
             try {
-                $this->deleteEveryCopy(new MediaLocation($fresh->disk, $fresh->path));
-                // And what no row names any more, once a file of it was made again.
-                $this->cdn->forget([...$this->openPaths($fresh), ...$this->directory->clearEverywhere($fresh)]);
+                // A video's original, kept privately beside the master it was made into, goes with it.
+                $this->remover->remove(array_values(array_filter([
+                    ...$fresh->variants->map(fn (MediaVariant $variant): MediaLocation => new MediaLocation($variant->disk, $variant->path)),
+                    VideoOriginal::of($fresh),
+                    new MediaLocation($fresh->disk, $fresh->path),
+                ])), $fresh);
             } catch (Throwable $exception) {
-                Log::error('MediaLifecycleService: master file delete failed.', [
+                Log::error('MediaLifecycleService: a file could not be deleted.', [
                     'media_asset_id' => $fresh->id,
-                    'disk' => $fresh->disk,
-                    'path' => $fresh->path,
-                    'operation' => 'purge_master',
+                    'operation' => 'purge_files',
                     'exception_class' => $exception::class,
+                    'problem' => $exception->getMessage(),
                 ]);
 
                 return MediaPurgeResult::failed($fresh->id, $exception);
@@ -301,9 +264,10 @@ final class MediaLifecycleService
      * transaction, then deletes the public copies: a failure before the rows
      * move takes the private copies back and leaves everything as it was.
      *
+     * @param  bool  $copiesToo  whether the copies of one already moved are gone through again as well (MediaRemover)
      * @return bool whether nothing of it is on the public disk any more
      */
-    public function withdraw(MediaAsset $asset): bool
+    public function withdraw(MediaAsset $asset, bool $copiesToo = true): bool
     {
         $lock = $this->purgeLock($asset->id);
 
@@ -332,7 +296,7 @@ final class MediaLifecycleService
 
             // Already moved, nothing written since: what is left is a public copy whose deletion failed, which this tries again.
             if ($withdrawn && $strays->isEmpty()) {
-                return $this->deletePublicLeftovers($fresh);
+                return $this->deletePublicLeftovers($fresh, $copiesToo);
             }
 
             if (! $withdrawn && $this->referenceChecker->isServedBeyondRemovedPosts($fresh)) {
@@ -442,13 +406,11 @@ final class MediaLifecycleService
                 throw $exception;
             }
 
-            foreach ($moves as [$from]) {
-                try {
-                    $this->deleteEveryCopy($from);
-                } catch (Throwable $exception) {
-                    // The rows already name the public copy: the private one left behind is an orphan media:audit finds.
-                    report($exception);
-                }
+            try {
+                $this->remover->remove(array_column($moves, 0));
+            } catch (Throwable $exception) {
+                // The rows already name the public copy: a private one left behind is an orphan media:audit finds.
+                report($exception);
             }
 
             return true;
@@ -460,60 +422,52 @@ final class MediaLifecycleService
     /**
      * Deletes the public copies of a picture whose rows already name the
      * private ones: each withdrawn file's public place is its path under the
-     * withdrawn directory, on the public disk.
-     * With them goes what no row names any more (MediaAssetDirectory), and
-     * then the CDN is asked to forget them all.
-     * Whether every one is gone.
+     * withdrawn directory. Whether every one is gone, and forgotten by the CDN.
      */
-    private function deletePublicLeftovers(MediaAsset $asset): bool
+    private function deletePublicLeftovers(MediaAsset $asset, bool $copiesToo = true): bool
     {
         $prefix = self::WITHDRAWN_DIRECTORY.'/';
-        $deleted = true;
-        $closed = [];
-
-        foreach ([$asset, ...$asset->variants] as $row) {
-            if (! str_starts_with((string) $row->path, $prefix)) {
-                continue;
-            }
-
-            $closed[] = $open = substr((string) $row->path, strlen($prefix));
-
-            try {
-                $this->deleteEveryCopy(new MediaLocation($this->disks->publicBeside($row->disk), $open));
-            } catch (Throwable $exception) {
-                report($exception);
-                $deleted = false;
-            }
-        }
+        $withdrawn = array_filter([$asset, ...$asset->variants], fn (MediaAsset|MediaVariant $row): bool => str_starts_with((string) $row->path, $prefix));
 
         try {
-            // The CDN last: asked before a file is gone, it could keep it again.
-            $this->cdn->forget([...$closed, ...$this->directory->clearPublic($asset)]);
+            $this->remover->remove(array_values(array_map(
+                fn (MediaAsset|MediaVariant $row): MediaLocation => new MediaLocation($this->disks->publicBeside($row->disk), substr((string) $row->path, strlen($prefix))),
+                $withdrawn,
+            )), $asset, isGone: false, copiesToo: $copiesToo);
+
+            return true;
         } catch (Throwable $exception) {
             report($exception);
-            $deleted = false;
-        }
 
-        return $deleted;
+            return false;
+        }
     }
 
-    /** Where the file is: a store the site has just moved to may have it a moment later than this server. */
+    /**
+     * Where the file is: a store the site has just moved to may have it a
+     * moment later than the one before, and one the site's store has lost may
+     * be at a copy. A copy that does not answer has nothing, then: it must not
+     * keep a picture open.
+     */
     private function found(MediaLocation $file): ?MediaLocation
     {
-        return array_find($this->disks->everyCopyOf($file), fn (MediaLocation $copy): bool => $this->storage->exists($copy));
-    }
+        foreach ($this->disks->everyPlace() as $number => $place) {
+            $there = new MediaLocation($place[$this->disks->isPublic($file->disk) ? 0 : 1], $file->path);
 
-    private function deleteEveryCopy(MediaLocation $file): void
-    {
-        foreach ($this->disks->everyCopyOf($file) as $copy) {
-            $this->storage->deleteIfExists($copy);
+            try {
+                if ($this->storage->exists($there)) {
+                    return $there;
+                }
+            } catch (Throwable $exception) {
+                if ($number === 0) {
+                    throw $exception;
+                }
+
+                report($exception);
+            }
         }
-    }
 
-    /** @return list<string> where the asset's own files and sizes are while nothing hides them */
-    private function openPaths(MediaAsset $asset): array
-    {
-        return array_map(fn (MediaAsset|MediaVariant $row): string => Str::after((string) $row->path, self::WITHDRAWN_DIRECTORY.'/'), [$asset, ...$asset->variants]);
+        return null;
     }
 
     /**

@@ -8,6 +8,7 @@ use App\Actions\Media\SaveMediaStoreAction;
 use App\Actions\Media\StartMediaCopyAction;
 use App\Enums\MediaStoreProvider;
 use App\Exceptions\Media\CannotManageMediaStoreException;
+use App\Models\MediaMirror;
 use App\Models\MediaStore;
 use App\Models\MediaStoreCopy;
 use App\Models\User;
@@ -208,6 +209,7 @@ final class MediaStores extends Component
     public function render(ProjectSettingsManager $settings): View
     {
         $stores = MediaStore::query()->get()->keyBy(fn (MediaStore $store): string => $store->provider->value);
+        $mirrors = MediaMirror::query()->get()->keyBy(fn (MediaMirror $mirror): string => $mirror->provider->value);
         $chosen = $settings->current()->mediaStore() ?? MediaStoreProvider::Server;
 
         $rows = array_map(fn (MediaStoreProvider $service): array => [
@@ -215,6 +217,7 @@ final class MediaStores extends Component
             'store' => $stores->get($service->value),
             'chosen' => $service === $chosen,
             'copy' => MediaStoreCopy::latestTo($service),
+            'mirror' => $mirrors->get($service->value),
         ], [MediaStoreProvider::Server, ...MediaStoreProvider::services()]);
 
         return view('livewire.admin.media-stores', [
