@@ -132,6 +132,11 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "GHSA-84qc-g7hh-cwgg": "openspout's ODS and XLSX readers run out of memory on a crafted file; 3.x and 4.x get no fix, and filament/actions still requires openspout ^4.23. Nothing here reads those files: the app never calls OpenSpout, and Filament uses it only to write XLSX exports, which the app does not use. Remove once Filament allows openspout 5.16.1 or later."
+            }
         }
     },
     "minimum-stability": "stable",
