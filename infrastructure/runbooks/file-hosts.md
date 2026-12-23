@@ -91,6 +91,12 @@ CDN that still takes its files, and Prepare Host reports it as waiting. Only a
 site whose certificate files are gone is taken out: Nginx refuses its whole
 configuration over one.
 
+A CDN that takes the visitors' requests shows them a certificate of its own.
+Cloudflare's free one covers a zone's own name and one level below it:
+`static.example.com` in the zone `example.com`, and not
+`static.app.staging.example.com`. A deeper name stays unproxied there, answered
+by this host, or needs a paid certificate.
+
 Behind a CDN the renewal goes through it. The files of the challenge are served
 over HTTP and HTTPS alike, for one that sends every request on to HTTPS.
 
