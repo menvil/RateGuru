@@ -1,9 +1,11 @@
 <?php
 
+use App\Actions\Analytics\RefreshAnalyticsVisitsAction;
 use App\Models\AnalyticsCell;
 use App\Models\AnalyticsFunnelCell;
 use App\Models\AnalyticsLandingPostCell;
 use App\Models\AnalyticsPid;
+use App\Models\AnalyticsRollupState;
 use App\Queries\Analytics\AnalyticsRollupGate;
 use App\Support\Analytics\AnalyticsCellLevel;
 use App\Support\Analytics\AnalyticsVisitRow;
@@ -71,4 +73,30 @@ it('writes each day’s registration steps of the visits no crawler made — who
         ->and($people('analytics_cells', $device->id, 'landed'))->toBe([$pid('cat')])
         // A day of no visit has no cell of steps.
         ->and(AnalyticsFunnelCell::query()->where('network_day', '2026-11-17')->exists())->toBeFalse();
+});
+
+it('counts the registration steps filled with the cells while they were as far as the cells, and otherwise writes every day again for them', function () {
+    registrationFunnelFixture();
+    $refresh = app(RefreshAnalyticsVisitsAction::class);
+
+    // From nothing, the cells and the steps fill together.
+    $refresh->handle(microtime(true) + 30);
+
+    expect(AnalyticsRollupState::current())->cells_filled_at->not->toBeNull()->funnel_cells_filled_at->not->toBeNull()
+        ->and(AnalyticsRollupState::current()->funnel_cells_through)->toBe(AnalyticsRollupState::current()->cells_through);
+
+    // A first fill of the cells about to end, the steps as far: both count as filled, no day written again.
+    AnalyticsFunnelCell::query()->where('network_day', '2026-11-14')->delete();
+    AnalyticsRollupState::query()->whereKey(AnalyticsRollupState::ID)->update(['cells_through' => '2026-11-19', 'cells_filled_at' => null, 'funnel_cells_through' => '2026-11-19', 'funnel_cells_filled_at' => null]);
+    $refresh->handle(microtime(true) + 30);
+
+    expect(AnalyticsRollupState::current())->cells_filled_at->not->toBeNull()->funnel_cells_filled_at->not->toBeNull()
+        ->and(AnalyticsFunnelCell::query()->where('network_day', '2026-11-14')->exists())->toBeFalse();
+
+    // The same, but the cells were written before the steps were kept: every day is written again for them, from the first.
+    AnalyticsRollupState::query()->whereKey(AnalyticsRollupState::ID)->update(['cells_through' => '2026-11-19', 'cells_filled_at' => null, 'funnel_cells_through' => null, 'funnel_cells_filled_at' => null]);
+    $refresh->handle(microtime(true) + 30);
+
+    expect(AnalyticsRollupState::current())->cells_filled_at->not->toBeNull()->funnel_cells_filled_at->not->toBeNull()->funnel_cells_through->toBe('2026-11-19')
+        ->and(AnalyticsFunnelCell::query()->where('network_day', '2026-11-14')->exists())->toBeTrue();
 });

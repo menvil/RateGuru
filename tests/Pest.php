@@ -17622,9 +17622,10 @@ function fillAnalyticsRollup(): void
     }
 
     // The cells of each day's people were written with each day's rows
-    // where they are kept (PostgreSQL with the roaringbitmap extension):
-    // there they count as filled too, and a read that fits them takes them.
-    // So were the sums of each day's games' visits, on every engine.
+    // where they are kept (PostgreSQL with the roaringbitmap extension),
+    // the registration steps with them: there they count as filled too, and
+    // a read that fits them takes them. So were the sums of each day's
+    // games' visits, on every engine.
     $cells = app(AnalyticsRollupGate::class)->cellsKept();
 
     AnalyticsRollupState::query()->upsert([[
@@ -17634,9 +17635,11 @@ function fillAnalyticsRollup(): void
         'refreshed_at' => now(),
         'cells_through' => $cells && $days !== [] ? end($days) : null,
         'cells_filled_at' => $cells ? now() : null,
+        'funnel_cells_through' => $cells && $days !== [] ? end($days) : null,
+        'funnel_cells_filled_at' => $cells ? now() : null,
         'game_days_through' => $days === [] ? null : end($days),
         'game_days_filled_at' => now(),
-    ]], ['id'], ['filled_through', 'filled_at', 'refreshed_at', 'cells_through', 'cells_filled_at', 'game_days_through', 'game_days_filled_at']);
+    ]], ['id'], ['filled_through', 'filled_at', 'refreshed_at', 'cells_through', 'cells_filled_at', 'funnel_cells_through', 'funnel_cells_filled_at', 'game_days_through', 'game_days_filled_at']);
     fillGameCells();
     app()->forgetScopedInstances();
 }

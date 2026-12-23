@@ -9,7 +9,8 @@ use Illuminate\Database\Eloquent\Model;
  * How far the rows Growth → Analytics reads are (analytics_visits): the day
  * they were filled up to on the way to every day, when every day first was,
  * and when they were last brought up to date — and the same of the cells of
- * people per day (analytics_cells); and the hours of assignments a traffic
+ * people per day (analytics_cells), and of the registration steps written
+ * with them (analytics_funnel_cells); and the hours of assignments a traffic
  * period's funnel is summed from (analytics_period_hours): the last hour every
  * hour up to which is counted; and the people of the games' days
  * (analytics_game_cells): the last day every day up to which is counted
@@ -22,6 +23,8 @@ use Illuminate\Database\Eloquent\Model;
  * @property CarbonImmutable|null $refreshed_at
  * @property string|null $cells_through
  * @property CarbonImmutable|null $cells_filled_at
+ * @property string|null $funnel_cells_through
+ * @property CarbonImmutable|null $funnel_cells_filled_at
  * @property string|null $game_days_through
  * @property CarbonImmutable|null $game_days_filled_at
  * @property CarbonImmutable|null $period_hours_through
@@ -50,6 +53,7 @@ class AnalyticsRollupState extends Model
             'filled_at' => 'immutable_datetime',
             'refreshed_at' => 'immutable_datetime',
             'cells_filled_at' => 'immutable_datetime',
+            'funnel_cells_filled_at' => 'immutable_datetime',
             'game_days_filled_at' => 'immutable_datetime',
             'period_hours_through' => 'immutable_datetime',
             'game_cells_moment' => 'immutable_datetime',
