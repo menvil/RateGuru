@@ -1,0 +1,8 @@
+{
+    "schema_version": 1,
+    "port": 18090,
+    "connections": {
+        "staging-main": 50,
+        "tits-guru": 850
+    }
+}
