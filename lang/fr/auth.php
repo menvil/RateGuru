@@ -59,6 +59,8 @@ return [
         'title' => 'Réinitialiser le mot de passe',
         'intro' => 'Indiquez votre adresse e-mail et nous vous enverrons un lien pour choisir un nouveau mot de passe.',
         'action' => 'M\'envoyer un lien par e-mail',
+        'not_arrived' => 'Si l’e-mail n’arrive pas d’ici quelques minutes, vérifiez votre dossier de courrier indésirable.',
+        'sent_again' => 'Nous avons renvoyé l’e-mail.',
     ],
 
     'reset_password' => [

@@ -59,6 +59,8 @@ return [
         'title' => 'Tetapkan semula kata laluan',
         'intro' => 'Masukkan alamat e-mel anda dan kami akan menghantar pautan untuk memilih kata laluan baharu.',
         'action' => 'Hantar pautan kepada saya',
+        'not_arrived' => 'Jika e-mel tidak diterima dalam beberapa minit, semak folder spam anda.',
+        'sent_again' => 'Kami telah menghantar semula e-mel itu.',
     ],
 
     'reset_password' => [

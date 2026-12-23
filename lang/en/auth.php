@@ -53,6 +53,8 @@ return [
         'title' => 'Reset password',
         'intro' => 'Enter your email address and we will send you a link to choose a new password.',
         'action' => 'Email me a link',
+        'not_arrived' => 'If it has not arrived in a few minutes, check your spam folder.',
+        'sent_again' => 'We have sent the email again.',
     ],
 
     'reset_password' => [

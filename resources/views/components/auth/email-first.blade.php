@@ -113,20 +113,22 @@
     </div>
 
     <div class="space-y-3 text-sm text-rg-text2" x-show="step === 'provider'" style="display: none" data-email-first-panel="provider" data-testid="{{ $prefix }}-email-first-provider">
-        <template x-for="provider in providers" x-bind:key="provider.value">
-            <p x-text="providerLine(provider)"></p>
-        </template>
+        {{-- The step has no field: its words take the focus, to be read out, and a text shows no ring as a link would. --}}
+        <div class="space-y-3 focus:outline-none" tabindex="-1" data-auth-initial-focus data-testid="{{ $prefix }}-email-first-provider-lines">
+            <template x-for="provider in providers" x-bind:key="provider.value">
+                <p x-text="providerLine(provider)"></p>
+            </template>
+        </div>
         <p>
             @if ($isModal)
                 <button
                     type="button"
                     class="{{ $setPasswordClasses }}"
                     x-on:click="$dispatch('open-auth-modal', { mode: '{{ AuthModalMode::ForgotPassword->value }}' })"
-                    data-auth-initial-focus
                     data-testid="{{ $prefix }}-email-first-set-password"
                 >{{ __('auth.social.unavailable_set_password') }}</button>
             @else
-                <a class="{{ $setPasswordClasses }}" href="{{ route('password.request') }}" data-auth-initial-focus data-testid="{{ $prefix }}-email-first-set-password">{{ __('auth.social.unavailable_set_password') }}</a>
+                <a class="{{ $setPasswordClasses }}" href="{{ route('password.request') }}" data-testid="{{ $prefix }}-email-first-set-password">{{ __('auth.social.unavailable_set_password') }}</a>
             @endif
         </p>
     </div>

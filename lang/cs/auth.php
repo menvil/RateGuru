@@ -59,6 +59,8 @@ return [
         'title' => 'Obnovení hesla',
         'intro' => 'Zadejte svou e-mailovou adresu a pošleme vám odkaz pro nastavení nového hesla.',
         'action' => 'Poslat mi odkaz e-mailem',
+        'not_arrived' => 'Pokud e-mail nepřijde do několika minut, podívejte se do složky Spam.',
+        'sent_again' => 'E-mail jsme poslali znovu.',
     ],
 
     'reset_password' => [

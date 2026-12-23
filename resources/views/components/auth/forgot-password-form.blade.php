@@ -1,7 +1,8 @@
 {{--
     The one form that emails a password reset link, shared by the standalone
     /forgot-password page and the authentication modal. See login-form for
-    what the surface changes.
+    what the surface changes. `email` is the address a link was just sent to,
+    behind the screen that says so (reset-link-sent), to be put right.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthSurfaceContext')
@@ -11,6 +12,7 @@
     'surface' => 'page',
     'returnTo' => null,
     'active' => true,
+    'email' => null,
 ])
 
 @php
@@ -42,9 +44,9 @@
             class="mt-1 block w-full"
             type="email"
             name="email"
-            :value="$active ? old('email') : null"
+            :value="$email ?? ($active ? old('email') : null)"
             required
-            :autofocus="! $isModal"
+            :autofocus="! $isModal && $email === null"
             autocomplete="username"
         />
         <x-input-error :messages="$active ? $bag->get('email') : []" class="mt-2" />

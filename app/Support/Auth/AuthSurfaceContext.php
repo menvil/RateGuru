@@ -48,6 +48,18 @@ final readonly class AuthSurfaceContext
     /** Flashed for one request to reopen the modal after a provider round trip. */
     public const string FLASH_KEY = 'auth_modal';
 
+    /** Where a reset link has just been sent: flashed to the standalone page, and among what is flashed to the modal. */
+    public const string RESET_LINK_SENT_TO = 'reset_link_sent_to';
+
+    /** Beside it: whether that link was asked for again. */
+    public const string RESET_LINK_SENT_AGAIN = 'reset_link_sent_again';
+
+    /**
+     * Marks a reset link asked for again from the screen saying it was sent:
+     * a refusal comes back to that screen, and one sent is told from the first.
+     */
+    public const string RESEND_FIELD = '_auth_resend';
+
     /** Carries the context across the redirect to Google or Facebook and back. */
     private const string SESSION_KEY = 'auth.surface_context';
 
@@ -185,18 +197,22 @@ final readonly class AuthSurfaceContext
     }
 
     /**
-     * The reset link is on its way. The standalone page says so where it
-     * always has; the modal comes back in the same state, saying it there.
+     * The reset link is on its way to this address. The surface it was asked
+     * for on says so instead of asking for the email again
+     * (x-auth.reset-link-sent); the modal comes back open to do it. A second
+     * link asked for there is said to be one, or the screen would look as if
+     * nothing had happened.
      */
-    public function redirectAfterPasswordResetLinkRequest(string $status): RedirectResponse
+    public function redirectAfterPasswordResetLinkRequest(string $email, bool $again = false): RedirectResponse
     {
         if (! $this->returnsToPage) {
-            return back()->with('status', $status);
+            return back()->with([self::RESET_LINK_SENT_TO => $email, self::RESET_LINK_SENT_AGAIN => $again]);
         }
 
         return redirect($this->returnPath)->with(self::FLASH_KEY, [
             'mode' => AuthModalMode::ForgotPassword->value,
-            'notice' => $status,
+            self::RESET_LINK_SENT_TO => $email,
+            self::RESET_LINK_SENT_AGAIN => $again,
         ]);
     }
 

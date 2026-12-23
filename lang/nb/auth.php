@@ -59,6 +59,8 @@ return [
         'title' => 'Tilbakestill passord',
         'intro' => 'Skriv inn e-postadressen din, så sender vi deg en lenke der du kan velge et nytt passord.',
         'action' => 'Send meg en lenke på e-post',
+        'not_arrived' => 'Hvis e-posten ikke kommer i løpet av noen minutter, kan du sjekke søppelposten.',
+        'sent_again' => 'Vi har sendt e-posten på nytt.',
     ],
 
     'reset_password' => [

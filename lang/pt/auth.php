@@ -59,6 +59,8 @@ return [
         'title' => 'Redefinir senha',
         'intro' => 'Informe seu endereço de e-mail e enviaremos um link para você escolher uma nova senha.',
         'action' => 'Enviar link por e-mail',
+        'not_arrived' => 'Se o e-mail não chegar em alguns minutos, verifique a pasta de spam.',
+        'sent_again' => 'Reenviamos o e-mail.',
     ],
 
     'reset_password' => [

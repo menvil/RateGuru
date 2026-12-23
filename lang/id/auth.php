@@ -59,6 +59,8 @@ return [
         'title' => 'Atur ulang kata sandi',
         'intro' => 'Masukkan alamat email Anda dan kami akan mengirimkan tautan untuk memilih kata sandi baru.',
         'action' => 'Kirimkan tautan ke email saya',
+        'not_arrived' => 'Jika email belum masuk dalam beberapa menit, periksa folder spam Anda.',
+        'sent_again' => 'Kami telah mengirim ulang emailnya.',
     ],
 
     'reset_password' => [

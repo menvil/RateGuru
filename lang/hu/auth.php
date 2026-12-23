@@ -59,6 +59,8 @@ return [
         'title' => 'Jelszó visszaállítása',
         'intro' => 'Adja meg az e-mail-címét, és küldünk egy linket, amellyel új jelszót választhat.',
         'action' => 'Link küldése e-mailben',
+        'not_arrived' => 'Ha az e-mail néhány percen belül nem érkezik meg, nézze meg a levélszemét mappát.',
+        'sent_again' => 'Újraküldtük az e-mailt.',
     ],
 
     'reset_password' => [

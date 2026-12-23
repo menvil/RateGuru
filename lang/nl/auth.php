@@ -59,6 +59,8 @@ return [
         'title' => 'Wachtwoord opnieuw instellen',
         'intro' => 'Voer uw e-mailadres in. We sturen u een link waarmee u een nieuw wachtwoord kunt kiezen.',
         'action' => 'Link per e-mail sturen',
+        'not_arrived' => 'Is de e-mail er na een paar minuten nog niet? Kijk dan in uw spammap.',
+        'sent_again' => 'We hebben de e-mail opnieuw verstuurd.',
     ],
 
     'reset_password' => [

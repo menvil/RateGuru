@@ -59,6 +59,8 @@ return [
         'title' => 'Passwort zurücksetzen',
         'intro' => 'Geben Sie Ihre E-Mail-Adresse ein. Wir schicken Ihnen einen Link, mit dem Sie ein neues Passwort festlegen können.',
         'action' => 'Link per E-Mail senden',
+        'not_arrived' => 'Falls die E-Mail nicht innerhalb weniger Minuten ankommt, sehen Sie bitte im Spam-Ordner nach.',
+        'sent_again' => 'Wir haben die E-Mail erneut gesendet.',
     ],
 
     'reset_password' => [

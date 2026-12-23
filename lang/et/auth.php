@@ -59,6 +59,8 @@ return [
         'title' => 'Parooli lähtestamine',
         'intro' => 'Sisestage oma e-posti aadress ja me saadame teile lingi, mille kaudu saate valida uue parooli.',
         'action' => 'Saada mulle link',
+        'not_arrived' => 'Kui e-kiri mõne minuti jooksul ei saabu, vaadake rämpsposti kausta.',
+        'sent_again' => 'Saatsime e-kirja uuesti.',
     ],
 
     'reset_password' => [
