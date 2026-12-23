@@ -401,9 +401,10 @@ crawler's — so each day also keeps, apart from any level, the people of its
 visits no crawler made who took each step (`analytics_funnel_cells`: a set each
 of `auth_opened`, `register_form`, `signup_submitted`, `social_started`,
 `signed_up`, `account`, `activated`, `post_viewed`, `voted` and
-`signup_refused`), for the day whole, by what opened the dialog
-(`auth_trigger`) and by the mask of the reasons a sign-up was refused
-(`signup_refusals`); and the people the funnel counts who landed on a post's
+`signup_refused`) for the day whole; by what opened the dialog
+(`auth_trigger`) only who opened it, and by the mask of the reasons a sign-up
+was refused (`signup_refusals`) only who was refused, all those are read for;
+and the people the funnel counts who landed on a post's
 own page, by device, landing and post (`analytics_landing_post_cells`), what
 no level is split by. A browser is given its number on the day a visit of it
 took such a step, its page run or not, so a sign-up sent the day before the
@@ -430,8 +431,8 @@ milliseconds, of all 45 days 1.1 seconds to 10, landed on a post or the feed
 0.4–0.5 seconds to 6–9 milliseconds, from one source 0.3 seconds to 14
 milliseconds, the posts landed on most 80 milliseconds to 4; a source with a
 post still reads the rows, 0.2–0.4 seconds. The sets take about 0.2 MB a day
-(for 46 days, 5.8 MB of people who landed in the cells, 2 MB of steps and 2 MB
-of posts landed on); writing a day's cells again takes about a fifth of a
+(for 46 days, 5.8 MB of people who landed in the cells, 0.7 MB of steps and
+2 MB of posts landed on); writing a day's cells again takes about a fifth of a
 second, a sixth of it the funnel's, and every day's cells were written again
 with the steps in one run of the refresh.
 

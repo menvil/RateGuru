@@ -52,6 +52,9 @@ final class AnalyticsCellsQuery implements RawSqlPersistenceBoundary
     /** @var array<string, int> the level of a funnel cell by the bits of GROUPING(auth_trigger, signup_refusals): a bit set is a column it is not split by */
     private const array FUNNEL_LEVELS = [AnalyticsFunnelCell::DAY => 3, AnalyticsFunnelCell::TRIGGER => 1, AnalyticsFunnelCell::REFUSALS => 2];
 
+    /** @var array<string, string> the one step a level split by a column is read for (RegistrationFunnelQuery): every other step only the day whole keeps */
+    private const array FUNNEL_SPLIT_STEPS = [AnalyticsFunnelCell::TRIGGER => 'auth_opened', AnalyticsFunnelCell::REFUSALS => 'signup_refused'];
+
     /** @var array<string, string> each sum, over the visits whose page ran */
     private const array SUMS = [
         'visits' => 'COUNT(*) FILTER (WHERE v.opened)',
@@ -234,19 +237,23 @@ final class AnalyticsCellsQuery implements RawSqlPersistenceBoundary
      * a person's steps count on every visit of a period, whatever the visit
      * the funnel counts them by — at three levels in one pass: the day whole,
      * by what opened the sign-in dialog and by the mask of the reasons a
-     * sign-up was refused (funnelCellColumns()).
+     * sign-up was refused (funnelCellColumns()), each split level keeping
+     * only the one step it is read for (FUNNEL_SPLIT_STEPS).
      *
      * @return Builder<AnalyticsVisit>
      */
     public function funnelCells(string $day): Builder
     {
+        $grouping = 'GROUPING(v.auth_trigger, v.signup_refusals)';
         $columns = [
-            'CASE GROUPING(v.auth_trigger, v.signup_refusals) '.implode(' ', array_map(fn (int $bits): string => "WHEN {$bits} THEN ?", self::FUNNEL_LEVELS)).' END AS level',
+            'CASE '.$grouping.' '.implode(' ', array_map(fn (int $bits): string => "WHEN {$bits} THEN ?", self::FUNNEL_LEVELS)).' END AS level',
             '? AS network_day', 'v.auth_trigger', 'v.signup_refusals',
         ];
 
         foreach (self::FUNNEL_STEPS as $step => [$column, $operator, $value]) {
-            $columns[] = 'rb_build_agg(p.pid) FILTER (WHERE v.'.$column.' '.$operator.' '.var_export($value, true).')::bytea AS '.$step;
+            $levels = [AnalyticsFunnelCell::DAY, ...array_keys(self::FUNNEL_SPLIT_STEPS, $step, true)];
+            $kept = implode(', ', array_map(fn (string $level): int => self::FUNNEL_LEVELS[$level], $levels));
+            $columns[] = 'CASE WHEN '.$grouping.' IN ('.$kept.') THEN rb_build_agg(p.pid) FILTER (WHERE v.'.$column.' '.$operator.' '.var_export($value, true).') END::bytea AS '.$step;
         }
 
         // Each set by the day too, a column of one value: a day of no such visit has no cell, as no set of the empty input does.

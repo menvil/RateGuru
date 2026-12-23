@@ -76,6 +76,12 @@ it('writes each day’s registration steps of the visits no crawler made — who
     $triggers = AnalyticsFunnelCell::query()->where('level', AnalyticsFunnelCell::TRIGGER)->where('network_day', '2026-11-16')->whereNotNull('auth_trigger')->orderBy('auth_trigger')->get();
     $refusals = AnalyticsFunnelCell::query()->where('level', AnalyticsFunnelCell::REFUSALS)->where('network_day', '2026-11-15')->where('signup_refusals', 5)->sole();
     $device = AnalyticsCell::query()->where('level', AnalyticsCellLevel::Device->value)->where('network_day', '2026-11-16')->sole();
+    $unread = ['register_form', 'signup_submitted', 'social_started', 'signed_up', 'account', 'activated', 'post_viewed', 'voted'];
+    $anyOf = fn (array $sets): Closure => function ($cell) use ($sets): void {
+        foreach ($sets as $set) {
+            $cell->orWhereNotNull($set);
+        }
+    };
 
     // ann's step on a visit whose page never ran gave her a number on that day, before the day her page ran.
     expect($pid('ann'))->toBeGreaterThan(0)
@@ -86,6 +92,9 @@ it('writes each day’s registration steps of the visits no crawler made — who
         ->and($triggers->pluck('auth_trigger')->all())->toBe(['game_form', 'header_login'])
         ->and($people('analytics_funnel_cells', $triggers->firstWhere('auth_trigger', 'header_login')->id, 'auth_opened'))->toBe([$pid('dan')])
         ->and($people('analytics_funnel_cells', $refusals->id, 'signup_refused'))->toBe([$pid('bob')])
+        // A level split by the opener keeps only who opened the dialog, one split by the reasons only who was refused: all they are read for.
+        ->and(AnalyticsFunnelCell::query()->where('level', AnalyticsFunnelCell::TRIGGER)->where($anyOf([...$unread, 'signup_refused']))->exists())->toBeFalse()
+        ->and(AnalyticsFunnelCell::query()->where('level', AnalyticsFunnelCell::REFUSALS)->where($anyOf([...$unread, 'auth_opened']))->exists())->toBeFalse()
         // Only new visitors, no crawler, landed: bob on a post; the member and the crawler not at all.
         ->and(AnalyticsLandingPostCell::query()->get(['network_day', 'device', 'landing_key', 'landing_post_id'])->toArray())->toBe([['network_day' => '2026-11-15', 'device' => 'desktop', 'landing_key' => 'posts.show', 'landing_post_id' => 42]])
         ->and($people('analytics_cells', $device->id, 'landed'))->toBe([$pid('cat')])
