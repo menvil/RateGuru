@@ -9540,6 +9540,37 @@ function visitAdminEditor(string $url, int $width = 1440, int $height = 900): mi
 }
 
 /**
+ * The statement, for a page's script, that the document is held still now:
+ * overflow hidden on the root or the body, however it got there.
+ */
+function adminPageScrollLocked(): string
+{
+    return "[document.documentElement, document.body].some((element) => getComputedStyle(element).overflowY === 'hidden')";
+}
+
+/**
+ * Asserts that a person can scroll this admin page now — once every dialog
+ * and drawer over it has gone — and leaves it scrolled back to the top.
+ *
+ * The page must be taller than the window, with no overflow hidden on the
+ * document, and End pressed on the page must move it down. The key is what
+ * proves it: a lock left on the document stops a person's scroll, by wheel or
+ * keyboard, where window.scrollTo() would still move the page.
+ */
+function assertAdminPageScrolls(mixed $page): void
+{
+    $page->script('window.scrollTo(0, 0); document.activeElement?.blur()');
+
+    expect($page->script('({ taller: document.documentElement.scrollHeight > document.documentElement.clientHeight, locked: '.adminPageScrollLocked().', overlays: document.querySelectorAll(".rg-admin-dialog-layer, .rg-admin-drawer-layer").length })'))
+        ->toBe(['taller' => true, 'locked' => false, 'overlays' => 0]);
+
+    // By its selector: a bare "body" would be looked for as text.
+    $page->keys('html > body', 'End');
+    waitForScript($page, 'window.scrollY > 0', true, 3.0);
+    $page->script('window.scrollTo(0, 0)');
+}
+
+/**
  * The button of a day in a date range field's calendar (x-admin.ui.date-range-field)
  * under the given selector, the calendar moved a month at a time until the
  * day is shown — as a phone's single month, or a day months away, needs.

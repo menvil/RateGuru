@@ -369,7 +369,7 @@
         <x-admin.ui.overlay class="rg-admin-dialog-layer" x-on:dismiss="$wire.closeDialog()" x-on:mousedown.self="if ($event.offsetX < $el.clientWidth) dismiss()">
             {{-- offsetInvalid: the moment field holds no number, so Save would keep the last one — it waits.
                  A field drawn afresh, for another parent, starts with a number, so the flag goes with it. --}}
-            <div class="rg-admin-dialog rg-admin-studio__comment-dialog" role="dialog" aria-modal="true" aria-labelledby="rg-admin-discussion-dialog-title" tabindex="-1" x-trap.inert.noscroll="! closing" x-data="{ offsetInvalid: false, offsetTooLate: false }">
+            <div class="rg-admin-dialog rg-admin-studio__comment-dialog" role="dialog" aria-modal="true" aria-labelledby="rg-admin-discussion-dialog-title" tabindex="-1" x-trap.inert="! closing" x-data="{ offsetInvalid: false, offsetTooLate: false }">
                 <div class="rg-admin-studio__dialog-header">
                     <h2 id="rg-admin-discussion-dialog-title" class="rg-admin-dialog__title">{{ $dialogData['title'] }}</h2>
                     <x-admin.ui.icon-button icon="x" label="Close" variant="ghost" size="sm" x-on:click="dismiss()" />
