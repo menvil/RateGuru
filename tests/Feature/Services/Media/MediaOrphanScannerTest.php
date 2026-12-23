@@ -2,6 +2,7 @@
 
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
+use App\Models\ProjectSettings;
 use App\Services\Media\Exceptions\MediaStorageException;
 use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaLocation;
@@ -34,6 +35,16 @@ it('does not flag a file that has a matching MediaAsset row', function () {
     $orphans = app(MediaOrphanScanner::class)->scan();
 
     expect($orphans)->toBeEmpty();
+});
+
+it('knows a hidden file by its row on a site whose public and closed files share one disk', function () {
+    config(['media.lifecycle.orphan_grace_hours' => 0, 'media.disks.public' => 'local']);
+    ProjectSettings::factory()->create(['media_store' => 'server']);
+    $asset = MediaAsset::factory()->postImage()->create(['disk' => 'media-private', 'path' => 'media/withdrawn/media/post-images/hidden.jpg']);
+    Storage::disk('local')->put($asset->path, 'bytes');
+    Storage::disk('local')->put('media/withdrawn/media/post-images/left.jpg', 'bytes');
+
+    expect(array_column(app(MediaOrphanScanner::class)->scan(), 'path'))->toBe(['media/withdrawn/media/post-images/left.jpg']);
 });
 
 it('does not flag a file that has a matching MediaVariant row', function () {

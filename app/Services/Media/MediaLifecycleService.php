@@ -361,7 +361,7 @@ final class MediaLifecycleService
                     }
                 });
             } catch (Throwable $exception) {
-                $this->takeBack($copied);
+                $this->takeBack($copied, $lock);
 
                 throw $exception;
             }
@@ -447,7 +447,7 @@ final class MediaLifecycleService
                     }
                 });
             } catch (Throwable $exception) {
-                $this->takeBack($copied);
+                $this->takeBack($copied, $lock);
 
                 throw $exception;
             }
@@ -508,21 +508,32 @@ final class MediaLifecycleService
      */
     private static function stillHeld(Lock $lock): void
     {
-        if ($lock instanceof DatabaseLock && ! $lock->isOwnedByCurrentProcess()) {
+        if (! self::isHeld($lock)) {
             throw new RuntimeException('Moving a picture took longer than its lock is held; it is tried again.');
         }
     }
 
+    private static function isHeld(Lock $lock): bool
+    {
+        return ! $lock instanceof DatabaseLock || $lock->isOwnedByCurrentProcess();
+    }
+
     /**
      * Deletes the copies of a move that came to nothing — but one a row names
-     * by now is another move's, which finished meanwhile.
+     * by now is another move's, which finished meanwhile. Once the lock is no
+     * longer held another move may be about to name them, and is told by
+     * nothing: they stay, as orphans media:audit finds (MediaOrphanScanner).
      *
      * @param  list<MediaLocation>  $copied
      */
-    private function takeBack(array $copied): void
+    private function takeBack(array $copied, Lock $lock): void
     {
         foreach ($copied as $location) {
             try {
+                if (! self::isHeld($lock)) {
+                    return;
+                }
+
                 $names = $this->disks->namesOf($location->disk);
                 $named = MediaAsset::withTrashed()->whereIn('disk', $names)->where('path', $location->path)->exists()
                     || MediaVariant::query()->whereIn('disk', $names)->where('path', $location->path)->exists();

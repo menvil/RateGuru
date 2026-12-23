@@ -349,6 +349,30 @@ it('leaves a picture where it is when its download breaks off, and makes nothing
         ->and($asset->fresh()->disk)->toBe('media-public');
 });
 
+it('takes back nothing another move is in the middle of, once its own took longer than its lock', function () {
+    connectR2($this->admin);
+    keepMediaAt(MediaStoreProvider::CloudflareR2);
+    $asset = uploadedPicture($this->admin);
+    $contents = $this->cloud->files["rg-media/{$asset->path}"];
+    Post::factory()->create(['image_asset_id' => $asset->id, 'status' => PostStatus::Hidden]);
+    $hidden = "rg-private/media/withdrawn/{$asset->path}";
+    $second = null;
+    // The first move stalls past its lock; the second takes it and has stored the same copy, its rows still to follow.
+    $this->cloud->onPut = function (string $key) use ($asset, $contents, $hidden, &$second): ?PromiseInterface {
+        $this->cloud->onPut = null;
+        $this->travel(1)->hours();
+        $second = MediaLifecycleService::assetFilesLock($asset->id);
+        expect($second->get())->toBeTrue();
+        $this->cloud->files[$hidden] = $contents;
+
+        return null;
+    };
+
+    expect(fn () => app(MediaLifecycleService::class)->withdraw($asset))->toThrow(RuntimeException::class, 'took longer than its lock')
+        ->and($this->cloud->files)->toHaveKey($hidden);
+    $second->release();
+});
+
 it('takes back nothing another move has finished once its own took longer than its lock', function () {
     connectR2($this->admin);
     keepMediaAt(MediaStoreProvider::CloudflareR2);

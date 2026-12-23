@@ -61,7 +61,7 @@ final class MediaOrphanScanner
 
         foreach ($places as [$disk, $directory]) {
             foreach ($this->storage->allFiles($disk, $directory) as $path) {
-                if (isset($known[$this->key($disk, $path)])) {
+                if (array_any($this->keys($disk, $path), fn (string $key): bool => isset($known[$key]))) {
                     continue;
                 }
 
@@ -89,7 +89,7 @@ final class MediaOrphanScanner
     }
 
     /**
-     * @return array<string, true> a set of key()s, including
+     * @return array<string, true> a set of keys(), including
      *                             soft-deleted-but-still-within-grace
      *                             assets — those legitimately still own
      *                             their file and must never be
@@ -109,14 +109,14 @@ final class MediaOrphanScanner
         MediaAsset::withTrashed()->select('id', 'disk', 'path')->orderBy('id')
             ->chunkById(500, function ($rows) use (&$known): void {
                 foreach ($rows as $row) {
-                    $known[$this->key($row->disk, $row->path)] = true;
+                    $known += array_fill_keys($this->keys($row->disk, $row->path), true);
                 }
             });
 
         MediaVariant::query()->select('id', 'disk', 'path')->orderBy('id')
             ->chunkById(500, function ($rows) use (&$known): void {
                 foreach ($rows as $row) {
-                    $known[$this->key($row->disk, $row->path)] = true;
+                    $known += array_fill_keys($this->keys($row->disk, $row->path), true);
                 }
             });
 
@@ -128,7 +128,7 @@ final class MediaOrphanScanner
                     $original = VideoOriginal::of($row);
 
                     if ($original !== null) {
-                        $known[$this->key($original->disk, $original->path)] = true;
+                        $known += array_fill_keys($this->keys($original->disk, $original->path), true);
                     }
                 }
             });
@@ -136,14 +136,20 @@ final class MediaOrphanScanner
         return $known;
     }
 
-    private function key(string $disk, string $path): string
+    /**
+     * What a file is known by: whether anybody may fetch it, and its path, so
+     * that a row protects the same file wherever the site has it. By both when
+     * one disk serves the public and the closed files.
+     *
+     * @return non-empty-list<string>
+     */
+    private function keys(string $disk, string $path): array
     {
-        $kind = match (true) {
-            $this->disks->isPublic($disk) => MediaVisibility::Public->value,
-            $this->disks->isPrivate($disk) => MediaVisibility::Private->value,
-            default => $disk,
-        };
+        $kinds = array_keys(array_filter([
+            MediaVisibility::Public->value => $this->disks->isPublic($disk),
+            MediaVisibility::Private->value => $this->disks->isPrivate($disk),
+        ]));
 
-        return "{$kind}\0{$path}";
+        return array_map(fn (string $kind): string => "{$kind}\0{$path}", $kinds === [] ? [$disk] : $kinds);
     }
 }
