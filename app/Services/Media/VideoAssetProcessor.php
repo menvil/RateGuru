@@ -212,7 +212,15 @@ final class VideoAssetProcessor
             'duration_ms' => $probe->durationMs,
             'has_audio' => $withAudio && $probe->hasAudio(),
             'media_type' => $animation ? MediaType::Animation : MediaType::Video,
-        ])->save();
+        ]);
+
+        try {
+            $asset->save();
+        } catch (Throwable $exception) {
+            $this->takeBack($asset, $location);
+
+            throw $exception;
+        }
 
         if ($before != $location && $before != $original) {
             try {
@@ -221,6 +229,23 @@ final class VideoAssetProcessor
                 // Named by nothing now, and still in the asset's directory: hiding, erasing or purging it deletes it.
                 report($exception);
             }
+        }
+    }
+
+    /**
+     * Deletes a master its row was not given: a retry may make another, and
+     * would not know of this one. The row is asked, since a save can fail
+     * after it was stored.
+     */
+    private function takeBack(MediaAsset $asset, MediaLocation $master): void
+    {
+        try {
+            if (! MediaAsset::withTrashed()->whereKey($asset->id)->where('disk', $master->disk)->where('path', $master->path)->exists()) {
+                $this->storage->deleteIfExists($master);
+            }
+        } catch (Throwable $exception) {
+            // Still in the asset's directory: hiding, erasing or purging it deletes it.
+            report($exception);
         }
     }
 

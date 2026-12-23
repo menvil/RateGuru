@@ -256,6 +256,16 @@ it('gives a master a retry made different its own address, and deletes the one b
         ->and(Storage::disk('local')->exists($original))->toBeTrue();
 });
 
+it('leaves no master behind whose row could not be saved, and keeps one the row names after all', function (bool $wasSaved) {
+    $this->dir = requireRealFfmpeg();
+    makeWithRealFfmpeg(['-f', 'lavfi', '-i', 'testsrc=duration=1:size=320x240:rate=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $this->dir.'/small.mp4']);
+    $asset = processingVideoAsset((string) file_get_contents($this->dir.'/small.mp4'), 'mp4');
+    MediaAsset::{$wasSaved ? 'updated' : 'updating'}(fn (MediaAsset $row) => str_contains($row->path, '/master-') ? throw new RuntimeException('the connection is lost') : null);
+
+    expect(fn () => app(VideoAssetProcessor::class)->process($asset))->toThrow(RuntimeException::class, 'the connection is lost')
+        ->and(Storage::disk('public')->allFiles())->toBe($wasSaved ? [$asset->fresh()->path] : []);
+})->with(['not saved' => false, 'saved, and not said' => true]);
+
 it('leaves an asset alone unless it is a video still waiting to be processed', function () {
     $runner = bindRecordingMediaToolRunner();
 
