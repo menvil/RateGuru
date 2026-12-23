@@ -76,6 +76,18 @@ it('takes a finalised post’s picture and its variants off the public disk, mov
         ->and($asset->trashed())->toBeFalse();
 });
 
+it('takes off a size replaced before and not deleted then, which no row names any more, and nobody else’s file', function () {
+    $post = postWithPublicFiles();
+    Storage::disk('public')->put('media/post-images/2026/11/pic/post_feed_640-0a0a0a0a0a0a.webp', 'the size before it');
+    Storage::disk('public')->put('media/post-images/2026/11/pic/someone-elses.webp', 'theirs');
+    Storage::disk('public')->put('media/post-images/2026/11/pic-2/post_feed_640-0a0a0a0a0a0a.webp', 'another picture’s');
+    MediaVariant::factory()->create(['disk' => 'public', 'path' => 'media/post-images/2026/11/pic/someone-elses.webp']);
+
+    app(FinalizePostRemovalAction::class)->handle($this->admin, $post, 'Copyright claim.');
+
+    expect(Storage::disk('public')->allFiles())->toBe(['media/post-images/2026/11/pic-2/post_feed_640-0a0a0a0a0a0a.webp', 'media/post-images/2026/11/pic/someone-elses.webp']);
+});
+
 it('leaves a picture another post still shows where it is', function () {
     $post = postWithPublicFiles();
     Post::factory()->published()->create(['image_asset_id' => $post->image_asset_id]);
