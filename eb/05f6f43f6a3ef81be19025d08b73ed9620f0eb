@@ -1,0 +1,21 @@
+routes/console.php
+  s_7f3b20ddfe5511::t_dce9297dbd483a 294-297
+tests/Feature/Engagement/DerivedFactsTest.php
+  s_7f3b20ddfe5511::t_dd34ed2b9f50d0 190,197,199,202-206
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "eb05f6f43f6a3ef81be19025d08b73ed9620f0eb",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
