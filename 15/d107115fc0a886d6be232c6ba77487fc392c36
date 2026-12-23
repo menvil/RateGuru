@@ -1,0 +1,35 @@
+app/Providers/Filament/AdminPanelProvider.php
+  s_7f3b20ddfe5511::t_2a532128dd6087 266-270
+tests/Pest.php
+  s_7f3b20ddfe5511::t_2c13ffc3054b1c 9498-9506
+  s_7f3b20ddfe5511::t_6dadbb5cc9d576 9507-9518,9521,9524-9527
+  s_7f3b20ddfe5511::t_2549a94bca10f5 9519-9520,9522
+tests/Browser/AdminStudioSampleLibraryBrowserTest.php
+  s_7f3b20ddfe5511::t_4fc787ee3003d3 30,36-38,43-44,48,54-61,64,66,78-94
+  s_7f3b20ddfe5511::t_36690ac2a71cb6 1-13,15-25,28-29,31-35,39-42,45-47,49-53,62-63,65,67-71,74-77
+  s_7f3b20ddfe5511::t_6eed7ed37df6df 72-73
+resources/views/components/admin/ui/overlay.blade.php
+  s_7f3b20ddfe5511::t_37efd572c0b56c 12,18
+  s_7f3b20ddfe5511::t_2775bd1411691e 13-17
+  s_7f3b20ddfe5511::t_aefb8cce452bdf 56
+tests/Browser/AdminUsersBrowserTest.php
+  s_7f3b20ddfe5511::t_478171ba13d441 125-145
+resources/views/filament/alpine/scroll-lock.blade.php
+  s_7f3b20ddfe5511::t_1c64c6fe6605d1 1-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "15d107115fc0a886d6be232c6ba77487fc392c36",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
