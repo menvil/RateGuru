@@ -51,20 +51,6 @@ function registrationFunnelFixture(): void
     analyticsVisit('eve', ['network_day' => '2026-11-16', 'arrived_at' => '2026-11-16 10:00:00', 'landing_key' => 'posts.show', 'landing_post_id' => 42, 'bot_flags' => BotSignals::CRAWLER, 'auth_opened_at' => '2026-11-16 10:01:00', 'auth_trigger' => 'vote']);
 }
 
-/** @return list<string> every table a call read, each once */
-function tablesRead(Closure $call): array
-{
-    app()->forgetScopedInstances();
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-    $call();
-    $sql = collect(DB::getQueryLog())->pluck('query')->implode(' ');
-    DB::disableQueryLog();
-    preg_match_all('/"(analytics_[a-z_]+)"/', $sql, $tables);
-
-    return array_values(array_unique($tables[1]));
-}
-
 it('writes each day’s registration steps of the visits no crawler made — whole, by opener and by the reasons refused — and the people of each post landed on', function () {
     registrationFunnelFixture();
     fillAnalyticsRollup();
@@ -121,14 +107,14 @@ it('reads the cells, never the rows, for a funnel and the posts landed on that f
     ];
 
     foreach ($reads as $read => $call) {
-        $tables = tablesRead($call);
+        $tables = analyticsTablesRead($call);
 
         expect(in_array('analytics_visits', $tables, true))->toBeFalse("{$read} reads no row of the visits")
             ->and(in_array('analytics_funnel_cells', $tables, true) || $read === 'the posts landed on' || $read === 'the posts landed on on a device')->toBeTrue("{$read} reads the cells of the steps")
             ->and(array_intersect($tables, ['analytics_cells', 'analytics_landing_post_cells']))->not->toBe([], "{$read} reads the cells");
     }
 
-    expect(tablesRead($reads['one post']))->toContain('analytics_landing_post_cells')->toContain('analytics_funnel_cells');
+    expect(analyticsTablesRead($reads['one post']))->toContain('analytics_landing_post_cells')->toContain('analytics_funnel_cells');
 });
 
 it('reads the rows for a filter or a landing no cell holds, for a period cut short, and while the cells aren’t read for the funnel', function () {
@@ -136,7 +122,7 @@ it('reads the rows for a filter or a landing no cell holds, for a period cut sho
     fillAnalyticsRollup();
     $week = analyticsFilter('7d');
     $rows = function (Closure $call, string $read): void {
-        $tables = tablesRead($call);
+        $tables = analyticsTablesRead($call);
 
         expect(in_array('analytics_visits', $tables, true))->toBeTrue("{$read} reads the rows")
             ->and(array_intersect($tables, ['analytics_cells', 'analytics_funnel_cells', 'analytics_landing_post_cells']))->toBe([], "{$read} reads no cell");
@@ -188,7 +174,7 @@ it('writes every day’s cells again once they are filled until each has its reg
     expect(AnalyticsRollupState::current())->funnel_cells_through->toBe('2026-11-19')->funnel_cells_filled_at->not->toBeNull()
         ->and(AnalyticsFunnelCell::query()->distinct()->orderBy('network_day')->pluck('network_day')->all())->toBe(['2026-11-14', '2026-11-15', '2026-11-16'])
         ->and(app(AnalyticsRollupGate::class)->readsFunnelCells())->toBeTrue()
-        ->and(tablesRead(fn () => app(RegistrationFunnelQuery::class)->read(analyticsFilter('7d'), FunnelLanding::any())))->not->toContain('analytics_visits')
+        ->and(analyticsTablesRead(fn () => app(RegistrationFunnelQuery::class)->read(analyticsFilter('7d'), FunnelLanding::any())))->not->toContain('analytics_visits')
         ->and(serialize(app(RegistrationFunnelQuery::class)->read(analyticsFilter('7d'), FunnelLanding::any())))->toBe($expected);
 });
 

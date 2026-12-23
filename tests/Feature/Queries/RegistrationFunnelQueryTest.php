@@ -14,8 +14,10 @@ use Carbon\CarbonImmutable;
  * Google or Facebook counted whether or not the registration form was seen —
  * with what opened the dialog, every reason a sign-up was refused, the people
  * of each step who viewed a post, and everyone who signed up by any way.
- * Every read is read from Analytics' own rows and, where the funnel reads
- * them, from the cells of each day's people, the same either way.
+ * Every read is read from Analytics' own rows and, where the cells of each
+ * day's people are kept, again with the funnel allowed to read them: from the
+ * cells where they hold the read, from the rows where they don't — the same
+ * either way.
  */
 beforeEach(function () {
     CarbonImmutable::setTestNow('2026-11-18 12:00:00');
@@ -68,18 +70,19 @@ it('takes the people who landed where asked, and what they did on any visit of t
     'any other page' => [fn () => FunnelLanding::other(), ['landed' => 1, 'opened' => 1, 'signed_up' => 1]],
 ]);
 
-it('narrows the people by the page’s filters together with the landing', function (array $filter, FunnelLanding $landing, array $people) {
-    $funnel = readRowsAndCells(RegistrationFunnelQuery::class)->read(analyticsFilter('7d', ...$filter), $landing);
+it('narrows the people by the page’s filters together with the landing, from the cells where a level holds both', function (array $filter, FunnelLanding $landing, bool $fromCells, array $people) {
+    $funnel = readRowsAndCells(RegistrationFunnelQuery::class, $fromCells)->read(analyticsFilter('7d', ...$filter), $landing);
 
     expect(array_intersect_key($funnel->people(), $people))->toBe($people);
 })->with([
-    'a device, anywhere' => [[TrafficDevice::Mobile], fn () => FunnelLanding::any(), ['landed' => 5, 'signed_up' => 3]],
-    'another device' => [[TrafficDevice::Desktop], fn () => FunnelLanding::any(), ['landed' => 0, 'signed_up' => 0]],
-    'a device and the home feed' => [[TrafficDevice::Mobile], fn () => FunnelLanding::feed(), ['landed' => 3, 'signed_up' => 2]],
-    'a device and that post' => [[TrafficDevice::Mobile], fn () => FunnelLanding::post(42), ['landed' => 2, 'signed_up' => 1]],
-    'a source and the home feed' => [[null, AnalyticsSource::DIRECT], fn () => FunnelLanding::feed(), ['landed' => 3, 'confirmed' => 2]],
-    'a source and that post' => [[null, AnalyticsSource::DIRECT], fn () => FunnelLanding::post(42), ['landed' => 2, 'register_form' => 2]],
-    'a source, a device and any post' => [[TrafficDevice::Mobile, AnalyticsSource::DIRECT], fn () => FunnelLanding::anyPost(), ['landed' => 2, 'started' => 2]],
+    'a device, anywhere' => [[TrafficDevice::Mobile], fn () => FunnelLanding::any(), true, ['landed' => 5, 'signed_up' => 3]],
+    'another device' => [[TrafficDevice::Desktop], fn () => FunnelLanding::any(), true, ['landed' => 0, 'signed_up' => 0]],
+    'a device and the home feed' => [[TrafficDevice::Mobile], fn () => FunnelLanding::feed(), true, ['landed' => 3, 'signed_up' => 2]],
+    'a device and that post' => [[TrafficDevice::Mobile], fn () => FunnelLanding::post(42), true, ['landed' => 2, 'signed_up' => 1]],
+    // No level holds a source with a landing, nor the cells of the posts landed on a source.
+    'a source and the home feed' => [[null, AnalyticsSource::DIRECT], fn () => FunnelLanding::feed(), false, ['landed' => 3, 'confirmed' => 2]],
+    'a source and that post' => [[null, AnalyticsSource::DIRECT], fn () => FunnelLanding::post(42), false, ['landed' => 2, 'register_form' => 2]],
+    'a source, a device and any post' => [[TrafficDevice::Mobile, AnalyticsSource::DIRECT], fn () => FunnelLanding::anyPost(), false, ['landed' => 2, 'started' => 2]],
 ]);
 
 it('narrows the people by the page’s filters, and counts what they did on a later visit from anywhere', function () {
@@ -146,7 +149,8 @@ it('offers the posts new visitors landed on most, by people, the most first, the
     expect($posts->landingPosts(analyticsFilter('7d'), 12))->toBe([42 => 2, 43 => 2, 44 => 1])
         ->and($posts->landingPosts(analyticsFilter('7d'), 2))->toBe([42 => 2, 43 => 2])
         ->and($posts->landingPosts(analyticsFilter('7d', TrafficDevice::Desktop), 12))->toBe([43 => 1])
-        ->and($posts->landingPosts(analyticsFilter('7d', TrafficDevice::Mobile, AnalyticsSource::DIRECT), 12))->toBe([42 => 2, 43 => 1, 44 => 1])
+        // The cells of the posts landed on aren't split by source.
+        ->and(readRowsAndCells(RegistrationFunnelQuery::class, fromCells: false)->landingPosts(analyticsFilter('7d', TrafficDevice::Mobile, AnalyticsSource::DIRECT), 12))->toBe([42 => 2, 43 => 1, 44 => 1])
         // The funnel of the post a page only names is that page's.
         ->and($posts->read(analyticsFilter('7d'), FunnelLanding::post(45))->people()['landed'])->toBe(1);
 });
