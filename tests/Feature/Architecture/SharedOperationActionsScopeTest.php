@@ -159,6 +159,8 @@ it('keeps one operator-facing workflow per environment, with no target selector 
         'configure-tits-guru.yml',
         'coverage.yml',
         'deploy-staging.yml',
+        // The watch over the copy of a site's media: no operation, and no host.
+        'watch-media-copy.yml',
         'prepare-production-host.yml',
         'prepare-staging-host.yml',
         'provision-tits-guru.yml',

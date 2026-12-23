@@ -6,6 +6,9 @@ them at every other connected one and on its own host
 addresses of the pictures never change: only what answers at the media address,
 and where the site stores, do.
 
+When the files themselves are gone, and not one service, it is another day:
+[`media-restore.md`](media-restore.md).
+
 Nothing has to be copied first. Settings → Media says how each copy stands. A
 copy is up to five minutes behind: what was uploaded in the last of them may be
 at the store that failed and nowhere else. The site can go on without it (step

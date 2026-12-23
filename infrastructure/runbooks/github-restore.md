@@ -71,9 +71,11 @@ No new secret. A restore of an existing target reuses `DEPLOY_HOST`,
 `DEPLOY_PORT`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` and `DEPLOY_KNOWN_HOSTS` — the
 same restricted credential that deploys to it.
 
-**No B2 credential is ever handed to GitHub.** An offsite restore is downloaded
-*on the server*, by `fetch-backup`, through the host's own root-side
-`rclone.conf`. The workflow only says `source: offsite`.
+**No B2 credential that reaches a backup is ever handed to GitHub.** An offsite
+restore is downloaded *on the server*, by `fetch-backup`, through the host's own
+root-side `rclone.conf`. The workflow only says `source: offsite`. The one B2
+key GitHub does hold lists the names of a site's media copy and opens nothing
+([`media-restore.md`](media-restore.md)).
 
 The wrapper itself and its sudo grant are installed by the existing
 [`install-target-perimeter`](target-perimeter.md), so a clean-host bootstrap

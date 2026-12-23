@@ -185,6 +185,9 @@ infrastructure, and moves out once a second project exists.
   [`runbooks/media-stores.md`](runbooks/media-stores.md);
 - moving a domain's DNS to another provider, and proving the copy first — see
   [`runbooks/dns-move.md`](runbooks/dns-move.md);
+- bringing the media back after somebody has emptied every place it is at, and
+  the repository-only watch that notices it — see
+  [`runbooks/media-restore.md`](runbooks/media-restore.md);
 - the live-updates service: Laravel Reverb, one for the host, in an application
   of its own (`live-updates/`) — see
   [`runbooks/live-updates.md`](runbooks/live-updates.md);
