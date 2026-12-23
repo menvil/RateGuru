@@ -236,7 +236,7 @@ normalize_storage_ownership() {
 # that goes away after they are linked; and after the rest has its owners and
 # modes, since these files are the live tree's still.
 carry_live_media() {
-    local media place live staged
+    local media place live staged group
 
     media="$(jq -r '.media // "in-archive"' "${SELECTED_BACKUP_DIR}/manifest.json")" \
         || fail "could not read from the backup manifest whether the archive holds the pictures and video"
@@ -256,8 +256,11 @@ carry_live_media() {
             continue
         fi
 
-        # The archive has no directory for a kind the target had none of then.
-        [[ -d "${staged}" ]] || mkdir -p -- "${staged}"
+        # The archive has no directory for a kind the target had none of then,
+        # and the tree has its owners and modes already: these get the same.
+        [[ "${place}" == public ]] && group="${RESTORE_WEB_GROUP}" || group="${RUNTIME_GROUP}"
+        [[ -d "${staged%/media}" ]] || install -d -o "${RUNTIME_USER}" -g "${group}" -m 2750 -- "${staged%/media}"
+        [[ -d "${staged}" ]] || install -d -o "${RUNTIME_USER}" -g "${group}" -m 2750 -- "${staged}"
         cp -al -- "${live}/." "${staged}/" \
             || fail "could not link the live ${place} media into the staged storage tree"
         log "${LABEL} the backup holds no ${place} media: the live tree's own stays"

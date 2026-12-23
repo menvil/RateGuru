@@ -13,7 +13,7 @@ use Symfony\Component\Process\Process;
 
 /**
  * @param  array<string, array<string, list<string>>>  $servers  server => "name TYPE" => values
- * @param  array{ds?: string}  $options
+ * @param  array{ds?: string, ds_status?: string}  $options
  * @return array{0: int, 1: string}
  */
 function compareDnsZones(array $servers, array $arguments, array $options = []): array
@@ -31,7 +31,7 @@ function compareDnsZones(array $servers, array $arguments, array $options = []):
     file_put_contents($root.'/bin/dig', <<<'SH'
         #!/bin/bash
         server="${1#@}"; type="${@: -2:1}"; name="${@: -1}"
-        [[ "$type" == DS ]] && { printf '%s' "$DS"; exit 0; }
+        [[ "$type" == DS ]] && { echo ";; ->>HEADER<<- opcode: QUERY, status: $DS_STATUS, id: 1"; [[ -z "$DS" ]] || printf '%s. 3600 IN DS %s\n' "$name" "$DS"; exit 0; }
         [[ -f "$ZONES/$server" ]] || { echo ";; ->>HEADER<<- opcode: QUERY, status: REFUSED, id: 1"; echo ";; flags: qr rd; QUERY: 1, ANSWER: 0"; exit 0; }
         aa=aa; [[ "$server" == resolver.* ]] && aa=ra
         status=NXDOMAIN; answers=""
@@ -50,6 +50,7 @@ function compareDnsZones(array $servers, array $arguments, array $options = []):
     $process = new Process([base_path('infrastructure/scripts/compare-dns-zones'), ...$arguments], env: [
         'ZONES' => $root.'/zones',
         'DS' => $options['ds'] ?? '',
+        'DS_STATUS' => $options['ds_status'] ?? 'NOERROR',
         'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
         'RATEGURU_DNSZONES_DIG_BIN' => $root.'/bin/dig',
     ]);
@@ -98,6 +99,40 @@ it('names every record that is missing, changed or new, and both answers', funct
     'one of two texts is lost' => [['tits.guru TXT' => ['"v=spf1 ip4:192.0.2.7 -all"']], 'DIFFERS  tits.guru TXT'],
     'www is there only at the new one' => [['www.tits.guru CNAME' => ['tits.guru.']], "DIFFERS  www.tits.guru CNAME\n             now:   (nothing)\n             then:  tits.guru."],
 ]);
+
+it('takes for the same what two providers only write in ways of their own', function () {
+    [$exit, $output] = compareDnsZones([
+        'old.example' => titsGuruZone(['rg1._domainkey.tits.guru TXT' => ['"v=DKIM1; k=rsa; " "p=AAAA"']]),
+        'new.example' => titsGuruZone(['tits.guru MX' => ['10 MX1.Tits.Guru.']]),
+    ], [...TWO_PROVIDERS, '--target', 'tits-guru']);
+
+    expect($exit)->toBe(0, $output)->and($output)->toContain('9 the same, 0 different.');
+});
+
+it('tells two texts apart by a space or a letter’s case', function (string $then) {
+    [$exit, $output] = compareDnsZones([
+        'old.example' => titsGuruZone(['_dmarc.tits.guru TXT' => ['"token=a  b"']]),
+        'new.example' => titsGuruZone(['_dmarc.tits.guru TXT' => [$then]]),
+    ], [...TWO_PROVIDERS, '--target', 'tits-guru']);
+
+    expect($exit)->toBe(1)->and($output)->toContain('DIFFERS  _dmarc.tits.guru TXT');
+})->with(['"token=a b"', '"token=A  b"']);
+
+it('asks for the name that is meant, however it is written', function () {
+    $zone = ['site.example A' => ['192.0.2.7'], 'www.site.example A' => ['192.0.2.7']];
+    [$exit, $output] = compareDnsZones(
+        ['old.example' => $zone, 'new.example' => [...$zone, 'www.site.example A' => ['192.0.2.8']]],
+        [...TWO_PROVIDERS, '--domain', 'Site.Example', '--name', 'www.SITE.example'],
+    );
+
+    expect($exit)->toBe(1)->and($output)->toContain('DIFFERS  www.site.example A');
+});
+
+it('does not take a refusal to say whether DNSSEC is on for a no', function () {
+    [$exit, $output] = compareDnsZones(['old.example' => titsGuruZone(), 'new.example' => titsGuruZone()], [...TWO_PROVIDERS, '--target', 'tits-guru'], ['ds_status' => 'SERVFAIL']);
+
+    expect($exit)->toBe(1)->and($output)->toContain('whether DNSSEC is on is not known');
+});
 
 it('compares a domain that is no target’s by the names it is given, wildcards too', function () {
     $zone = ['site.example A' => ['192.0.2.7'], 'www.site.example A' => ['192.0.2.7'], '*.staging.site.example A' => ['192.0.2.7']];

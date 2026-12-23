@@ -739,7 +739,7 @@ it('keeps the first whole backup of each of the last months a target names, besi
         $bucketRoot = $scratch.'/bucket';
         mkdir($bucketRoot, 0o755, true);
         $month = fn (int $back, int $day): string => now()->utc()->startOfMonth()->subMonthsNoOverflow($back)->addDays($day - 1)->format('Ymd').'-030000';
-        $kept = [$month(3, 2), $month(2, 1)];
+        $kept = [$month(3, 2), $legacy = $month(2, 1)];
         // The upload of the first one of that month broke off: kept, it would outlive the whole ones after it.
         $expired = [$month(5, 1), $month(4, 1), $brokenOff = $month(3, 1), $month(3, 3), $month(3, 28), $month(2, 2)];
         $newest = [offsiteRetentionOpsTimestampDaysAgo(1), offsiteRetentionOpsTimestampDaysAgo(0)];
@@ -747,8 +747,14 @@ it('keeps the first whole backup of each of the last months a target names, besi
         foreach ([...$kept, ...$expired, ...$newest] as $timestamp) {
             $directory = offsiteRetentionOpsBuildRemoteBackup($bucketRoot, 'parity', $timestamp);
 
-            foreach (['database.dump', 'storage-app.tar.gz', 'environment.env', 'release.json', 'server-configuration.tar.gz', 'recovery-material.tar.gz', 'manifest.json', 'SHA256SUMS'] as $number => $file) {
-                $timestamp === $brokenOff && $number > 2 ?: file_put_contents("{$directory}/{$file}", 'x');
+            foreach (['database.dump', 'storage-app.tar.gz', 'environment.env', 'release.json', 'server-configuration.tar.gz', 'recovery-material.tar.gz', 'manifest.json', 'SHA256SUMS'] as $file) {
+                $timestamp === $brokenOff && $file === 'recovery-material.tar.gz' ?: file_put_contents("{$directory}/{$file}", $file === 'manifest.json' ? '{"manifest_schema_version": 4}' : 'x');
+            }
+
+            // One from before backups had recovery material is whole without it.
+            if ($timestamp === $legacy) {
+                unlink("{$directory}/recovery-material.tar.gz");
+                file_put_contents("{$directory}/manifest.json", '{}');
             }
         }
 

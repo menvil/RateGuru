@@ -131,6 +131,27 @@ names_of_target() {
     )
 }
 
+# status_of OUTPUT — what a server said of the question: NOERROR, NXDOMAIN, or a
+# refusal, with which dig ends as well as with an answer.
+status_of() {
+    sed -nE 's/^;; ->>HEADER<<-.* status: ([A-Z]+),.*/\1/p' <<<"$1" | head -n 1
+}
+
+# records_of TYPE OUTPUT — the values alone, a record a line. A provider gives
+# records times of its own, writes a host's name in the letters it was typed in
+# and cuts a long text into pieces where it likes: none of that is a difference.
+# What a text says is.
+records_of() {
+    awk -v type="$1" '
+        /^;/ { next }
+        match($0, "^[^ \t]+[ \t]+[0-9]+[ \t]+IN[ \t]+" type "[ \t]+") {
+            value = substr($0, RLENGTH + 1)
+            if (type == "TXT") gsub(/"[ \t]+"/, "", value)
+            else if (type != "CAA") value = tolower(value)
+            print value
+        }' <<<"$2" | LC_ALL=C sort
+}
+
 # answer SERVER TYPE NAME — what a provider's own server says, sorted, one
 # record a line; "(no such name)" and "(nothing)" are answers too. Anything but
 # an authoritative answer is a failure: a resolver would repeat the provider the
@@ -140,7 +161,7 @@ answer() {
 
     output="$("${DIG_BIN}" "@${server}" +norecurse +time=5 +tries=2 +nocmd +noall +comments +answer "${type}" "${name}" 2>&1)" \
         || fail "${server} did not answer for ${type} ${name}"
-    status="$(sed -nE 's/^;; ->>HEADER<<-.* status: ([A-Z]+),.*/\1/p' <<<"${output}" | head -n 1)"
+    status="$(status_of "${output}")"
 
     case "${status}" in
         NOERROR|NXDOMAIN) ;;
@@ -154,8 +175,7 @@ answer() {
         return 0
     fi
 
-    # Name, TTL and class aside: a provider gives records times of its own.
-    output="$(sed -E '/^(;|$)/d' <<<"${output}" | awk -v type="${type}" '$4 == type { $1 = $2 = $3 = $4 = ""; sub(/^ +/, ""); print }' | LC_ALL=C sort)"
+    output="$(records_of "${type}" "${output}")"
     printf '%s\n' "${output:-(nothing)}"
 }
 
@@ -164,8 +184,10 @@ main() {
     parse_args "$@"
     [[ -z "${TARGET_ID}" ]] || names_of_target
 
+    # Before anything is compared with it: www.EXAMPLE.com is in example.com.
+    DOMAIN="${DOMAIN,,}"
     NAMES+=("${DOMAIN}")
-    for name in "${EXTRA_NAMES[@]}"; do
+    for name in "${EXTRA_NAMES[@],,}"; do
         [[ "${name}" == "${DOMAIN}" || "${name}" == *."${DOMAIN}" ]] && whole="${name}" || whole="${name}.${DOMAIN}"
         NAMES+=("${whole}")
     done
@@ -200,8 +222,13 @@ main() {
         done
     done
 
-    fingerprint="$("${DIG_BIN}" "@${PUBLIC_RESOLVER}" +short +time=5 +tries=2 DS "${DOMAIN}")" \
+    fingerprint="$("${DIG_BIN}" "@${PUBLIC_RESOLVER}" +time=5 +tries=2 +nocmd +noall +comments +answer DS "${DOMAIN}" 2>&1)" \
         || fail "${PUBLIC_RESOLVER} did not answer for DS ${DOMAIN}"
+    case "$(status_of "${fingerprint}")" in
+        NOERROR|NXDOMAIN) ;;
+        *) fail "${PUBLIC_RESOLVER} could not say whether the registry holds a key of ${DOMAIN}: whether DNSSEC is on is not known" ;;
+    esac
+    fingerprint="$(records_of DS "${fingerprint}")"
     if [[ -n "${fingerprint}" ]]; then
         printf '  DNSSEC   the registry holds a fingerprint of the key %s is signed with now: turn DNSSEC off at the registrar and wait until it has expired\n' "${DOMAIN}"
     fi

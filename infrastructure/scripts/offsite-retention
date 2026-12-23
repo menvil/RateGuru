@@ -156,18 +156,32 @@ for name in sorted(set(names)):
     )
 }
 
-# remote_backup_is_whole NAME — whether every file of a backup is there. An
+# remote_backup_is_whole NAME — whether every file of a backup is there: of the
+# set its own manifest says it is made of, since an older one has fewer. An
 # upload that broke off is never gone on with, and kept for its month it would
-# outlive the whole ones after it. Asked by name alone: offsite-restore-test is
-# what reads one.
+# outlive the whole ones after it. Nothing but the manifest is read:
+# offsite-restore-test is what reads the rest.
 remote_backup_is_whole() {
-    local listed file
+    local listed file manifest schema
     listed="$("${RCLONE_BIN}" --config "${RCLONE_CONFIG}" lsf "${REMOTE_ROOT}/$1" --files-only)" \
         || fail "could not list ${REMOTE_ROOT}/$1"
+    grep -Fxq -- "${BACKUP_MANIFEST_FILE}" <<<"${listed}" || return 1
 
-    for file in "${BACKUP_CHECKSUMMED_FILES_SCHEMA3[@]}" SHA256SUMS; do
+    manifest="$(mktemp)"
+    if ! "${RCLONE_BIN}" --config "${RCLONE_CONFIG}" cat "${REMOTE_ROOT}/$1/${BACKUP_MANIFEST_FILE}" >"${manifest}"; then
+        rm -f -- "${manifest}"
+        fail "could not read ${REMOTE_ROOT}/$1/${BACKUP_MANIFEST_FILE}"
+    fi
+    schema=invalid
+    if jq -e 'type == "object"' "${manifest}" >/dev/null 2>&1; then
+        schema="$(manifest_schema_classify "${manifest}")"
+    fi
+    rm -f -- "${manifest}"
+    [[ "${schema}" == schema[1-4] ]] || return 1
+
+    while IFS= read -r file; do
         grep -Fxq -- "${file}" <<<"${listed}" || return 1
-    done
+    done < <(backup_required_files_for_schema "${schema}")
 }
 
 # Classifies every entry in BACKUPS (already populated by list_remote_backups)

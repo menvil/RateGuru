@@ -1250,22 +1250,31 @@ it('leaves the pictures and video out of the archive of a site that keeps them a
     'Backblaze' => ['b2', false],
 ]);
 
-it('keeps the pictures and video in the archive of a site that moved while its database was being dumped', function () {
+it('keeps the pictures and video in the archive of a site that moved while its database was being dumped', function (string $before, string $after) {
     $scratch = backupOpsScratchDir();
 
     try {
         $asked = $scratch.'/asked';
         $psql = $scratch.'/psql-moving';
-        file_put_contents($psql, "#!/usr/bin/env bash\nif [[ -e {$asked} ]]; then echo r2; else touch {$asked}; echo server; fi\n");
+        file_put_contents($psql, "#!/usr/bin/env bash\nif [[ -e {$asked} ]]; then echo {$after}; else touch {$asked}; echo {$before}; fi\n");
         chmod($psql, 0o755);
-        $result = backupOpsRunFullBackup($scratch, extraEnv: ['RATEGURU_PSQL_BIN' => $psql]);
+        $result = backupOpsRunFullBackup($scratch, extraEnv: ['RATEGURU_PSQL_BIN' => $psql], reshapeFixture: function (array $fixture): void {
+            foreach (['public/media', 'private/media'] as $directory) {
+                mkdir("{$fixture['root']}/shared/storage/app/{$directory}", 0o755, true);
+                file_put_contents("{$fixture['root']}/shared/storage/app/{$directory}/file", 'x');
+            }
+        });
         expect($result['exit'])->toBe(0, $result['output'])
-            ->and(is_file($asked))->toBeTrue()
-            ->and(json_decode(File::get(backupOpsLatestBackupDir($result['backupBase'], 'parity').'/manifest.json'), true)['media'])->toBe('in-archive');
+            ->and(is_file($asked))->toBeTrue();
+
+        $backupDir = backupOpsLatestBackupDir($result['backupBase'], 'parity');
+        exec('tar -tzf '.escapeshellarg($backupDir.'/storage-app.tar.gz'), $listing);
+        expect(json_decode(File::get($backupDir.'/manifest.json'), true)['media'])->toBe('in-archive')
+            ->and($listing)->toContain('app/public/media/file', 'app/private/media/file');
     } finally {
         backupOpsCleanup($scratch);
     }
-});
+})->with(['to a cloud store' => ['server', 'r2'], 'back to this server' => ['r2', 'server']]);
 
 it('copies .env and release metadata into the backup', function () {
     $scratch = backupOpsScratchDir();

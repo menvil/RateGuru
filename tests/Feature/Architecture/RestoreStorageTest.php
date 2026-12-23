@@ -394,6 +394,8 @@ it('keeps the live tree’s own pictures and video when the backup left them out
         expect($result['exit'])->toBe(0, $result['output'])
             // Linked, not copied: a site's whole media takes neither the time nor the room.
             ->and(fileinode($storage.'/app/public/media/post-images/cat.jpg'))->toBe($inode)
+            // The directory the archive did not have is the site's to enter, as every other of the tree.
+            ->and(fileperms($storage.'/app/private') & 0o7777)->toBe(0o2750)
             ->and(fileperms($storage.'/app/private/media') & 0o777)->toBe(fileperms($storage.'/.pre-restore-app-'.$operation.'/private/media') & 0o777);
 
         if ($isCompensated) {
