@@ -8,7 +8,6 @@ use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Broadcasting\Broadcasters\PusherBroadcaster;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\Factory;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Throwable;
@@ -28,8 +27,6 @@ final class LiveUpdates
     /** The broadcasting connection, named here and not in the environment: the site's own default stays what it is. */
     public const string CONNECTION = 'live-updates';
 
-    private const string MEMBER_CHANNEL = 'members.{member}';
-
     private const string PAUSE_KEY = 'live-updates:paused';
 
     private ?PusherBroadcaster $broadcaster = null;
@@ -48,7 +45,7 @@ final class LiveUpdates
     /**
      * What a signed-in member's page connects with (resources/js/live-updates.js), or null while live updates are off.
      *
-     * @return array{key: string, path: string, address: string|null, channel: string, authorize: string, unread: string, late_after: int, check_every: int, leave_after: int, spread: int, again_after: int}|null
+     * @return array{key: string, path: string, address: string|null, channel: string, authorize: string, unread: string, late_after: int, check_every: int, look_every: int, answer_within: int, leave_after: int, spread: int, again_after: int}|null
      */
     public function pageFor(?User $member): ?array
     {
@@ -60,7 +57,7 @@ final class LiveUpdates
             'key' => $this->keys()->key,
             'path' => (string) config('live_updates.path'),
             'address' => config('live_updates.address'),
-            'channel' => self::memberChannel($member->id),
+            'channel' => $this->channelOf($member),
             'authorize' => route('live-updates.authorize', absolute: false),
             'unread' => route('live-updates.unread', absolute: false),
             ...array_map(intval(...), (array) config('live_updates.page')),
@@ -68,16 +65,31 @@ final class LiveUpdates
     }
 
     /**
-     * The service's own proof that the signed-in member may listen to the channel the page asks for: their own, and no
+     * A member's own channel. It is another one from the moment the account's earlier sessions end — a new password, a
+     * new owner (SessionGeneration): whoever still listens to the old one hears nothing more.
+     */
+    public function channelOf(User $member): string
+    {
+        $mark = hash_hmac('sha256', "live updates: {$member->id} {$member->session_generation}", (string) config('app.key'));
+
+        return "members.{$member->id}.".substr($mark, 0, 16);
+    }
+
+    /**
+     * The service's own proof that a member's connection may listen to the channel its page asks for: their own, and no
      * other.
      *
-     * @return array<string, mixed>
+     * @return array{auth: string}
      *
      * @throws AccessDeniedHttpException
      */
-    public function authorize(Request $request): array
+    public function authorize(User $member, string $channel, string $socketId): array
     {
-        return (array) $this->broadcaster()->auth($request);
+        if ($channel !== (new PrivateChannel($this->channelOf($member)))->name) {
+            throw new AccessDeniedHttpException;
+        }
+
+        return json_decode($this->broadcaster()->getPusher()->authorizeChannel($channel, $socketId), true, flags: JSON_THROW_ON_ERROR);
     }
 
     /**
@@ -85,14 +97,14 @@ final class LiveUpdates
      *
      * @param  array<string, mixed>  $what
      */
-    public function tellMember(int $memberId, string $event, array $what): bool
+    public function tellMember(User $member, string $event, array $what): bool
     {
         try {
             if (Cache::has(self::PAUSE_KEY)) {
                 return false;
             }
 
-            $this->broadcaster()->broadcast([new PrivateChannel(self::memberChannel($memberId))], $event, $what);
+            $this->broadcaster()->broadcast([new PrivateChannel($this->channelOf($member))], $event, $what);
 
             return true;
         } catch (Throwable $exception) {
@@ -129,14 +141,8 @@ final class LiveUpdates
 
         $broadcaster = $this->broadcasting->connection(self::CONNECTION);
         assert($broadcaster instanceof PusherBroadcaster);
-        $broadcaster->channel(self::MEMBER_CHANNEL, fn (User $user, string $member): bool => (string) $user->id === $member);
 
         return $this->broadcaster = $broadcaster;
-    }
-
-    private static function memberChannel(int $memberId): string
-    {
-        return str_replace('{member}', (string) $memberId, self::MEMBER_CHANNEL);
     }
 
     private function keys(): LiveUpdateKeys

@@ -10,10 +10,9 @@ import Pusher from 'pusher-js';
 
 let settings = null;
 let echo = null;
-let unread = null;
 
-// What the page asks and is told, numbered as it happens, and the number of what it shows.
-let clock = 0;
+// The count the page shows, and when the site counted it.
+let unread = null;
 let shown = 0;
 
 let settled = false;
@@ -21,6 +20,7 @@ let late = null;
 let checks = null;
 let again = null;
 let leaving = null;
+let unsure = false;
 let broughtBack = false;
 
 /** The page that is in now, the first one or one wire:navigate brought: the same member's keeps the connection. */
@@ -31,7 +31,7 @@ export function pageIn() {
     if (echo !== null && next?.channel === settings?.channel) {
         // A page brought back as it was left shows the count of then; a new one has the site's own.
         if (broughtBack && unread !== null) {
-            setTimeout(() => tell(unread, shown));
+            setTimeout(show);
         }
 
         return;
@@ -40,6 +40,7 @@ export function pageIn() {
     leave();
     settings = next;
     unread = null;
+    shown = 0;
 
     if (settings !== null && ! document.hidden) {
         connect();
@@ -67,13 +68,16 @@ function connect() {
         withoutInterceptors: true,
         channelAuthorization: {
             customHandler: ({ channelName, socketId }, answered) => setTimeout(async () => {
-                if (echo !== mine) {
+                // Each connection asks for itself: of one dropped meanwhile, the answer is no use to the next.
+                const current = () => echo === mine && mine.socketId() === socketId;
+
+                if (! current()) {
                     return;
                 }
 
                 const answer = await ask(settings.authorize, { channel_name: channelName, socket_id: socketId });
 
-                if (echo !== mine) {
+                if (! current()) {
                     return;
                 }
 
@@ -84,7 +88,6 @@ function connect() {
                 }
 
                 settled = true;
-                tell(answer.unread);
                 answered(null, { auth: answer.auth });
             }, settled ? Math.random() * settings.spread * 1000 : 0),
         },
@@ -93,20 +96,31 @@ function connect() {
     echo = mine;
     mine.connector.onConnectionChange((status) => echo === mine && changed(status));
     changed('connecting');
-    mine.private(settings.channel).listen('.unread-notices', (event) => tell(event.unread));
+    mine.private(settings.channel)
+        .listen('.unread-notices', (event) => tell(event))
+        .subscribed(() => echo === mine && listening());
+}
+
+/** The page is told from here on. What happened until now it asks for, and makes sure now and then. */
+function listening() {
+    stopChecking();
+    checks = setInterval(check, settings.look_every * 1000);
+    check();
 }
 
 function changed(status) {
+    // Not told of anything yet: the channel comes after the connection (listening).
     if (status === 'connected') {
-        stopChecking();
-
         return;
     }
 
-    late ??= setTimeout(() => {
-        check();
-        checks = setInterval(check, settings.check_every * 1000);
-    }, settings.late_after * 1000);
+    if (late === null) {
+        stopChecking();
+        late = setTimeout(() => {
+            check();
+            checks = setInterval(check, settings.check_every * 1000);
+        }, settings.late_after * 1000);
+    }
 
     // The service closed the door, and the client does not knock again by itself.
     if (status === 'disconnected') {
@@ -148,16 +162,33 @@ function leave() {
 }
 
 async function check() {
-    if (document.hidden) {
+    // Asked once somebody looks at it again.
+    unsure = document.hidden;
+
+    if (unsure) {
         return;
     }
 
-    const at = ++clock;
     const answer = await ask(settings.unread);
 
-    if (answer !== null) {
-        tell(answer.unread, at);
+    if (answer === null) {
+        return;
     }
+
+    // Somebody else has signed in on this browser, or the member's channel is another one by now.
+    if (answer.channel !== settings.channel) {
+        stop();
+
+        return;
+    }
+
+    tell(answer, true);
+}
+
+/** This page asks for nothing more. */
+function stop() {
+    settings = null;
+    leave();
 }
 
 /**
@@ -173,6 +204,7 @@ async function ask(path, form = null) {
             credentials: 'same-origin',
             headers: { Accept: 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
             body: form === null ? null : new URLSearchParams(form),
+            signal: AbortSignal.timeout?.(settings.answer_within * 1000),
         });
 
         const answer = response.ok ? await response.json() : null;
@@ -182,8 +214,7 @@ async function ask(path, form = null) {
         }
 
         if ([401, 403, 404].includes(response.status)) {
-            settings = null;
-            leave();
+            stop();
         }
 
         return answer;
@@ -192,15 +223,20 @@ async function ask(path, form = null) {
     }
 }
 
-/** Shows the count, unless it is older than the one shown: an answer slower than what came after it was asked for. */
-function tell(count, at = ++clock) {
-    if (at < shown) {
+/** A count of the site's, unless a later one is shown already. */
+function tell(count, checked = false) {
+    if (count.at < shown) {
         return;
     }
 
-    unread = count;
-    shown = at;
-    window.dispatchEvent(new CustomEvent('rg-unread-notices', { detail: count }));
+    unread = count.unread;
+    shown = count.at;
+    show(checked);
+}
+
+/** Checked: the page asked by itself, so what it was not told of may be behind the number. */
+function show(checked = false) {
+    window.dispatchEvent(new CustomEvent('rg-unread-notices', { detail: { unread, checked } }));
 }
 
 document.addEventListener('livewire:navigate', (event) => {
@@ -218,7 +254,7 @@ document.addEventListener('visibilitychange', () => {
         leaving = setTimeout(leave, settings.leave_after * 1000);
     } else if (echo === null && again === null) {
         connect();
-    } else if (echo === null) {
+    } else if (unsure) {
         check();
     }
 });

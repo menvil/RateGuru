@@ -57,4 +57,17 @@ final readonly class BellNoticesQuery
     {
         return $this->shown($member->unreadNotifications())->count();
     }
+
+    /**
+     * The count as a page is told it, with the moment it was asked for, in microseconds: of two, the later one is right,
+     * whichever arrives last. The moment comes before the count, so whatever happened by then is in it.
+     *
+     * @return array{unread: int, at: int}
+     */
+    public function unreadNow(User $member): array
+    {
+        $at = (int) now()->getPreciseTimestamp();
+
+        return ['unread' => $this->unreadCount($member), 'at' => $at];
+    }
 }

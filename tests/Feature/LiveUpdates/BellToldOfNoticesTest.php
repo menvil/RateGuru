@@ -4,7 +4,10 @@ use App\Actions\Engagement\ClaimEngagementMomentAction;
 use App\Livewire\Notifications\NotificationBell;
 use App\Models\User;
 use App\Notifications\SiteTextReviewNotice;
+use App\Queries\Notifications\BellNoticesQuery;
+use App\Support\Auth\SessionGeneration;
 use App\Support\LiveUpdates\LiveUpdateKeys;
+use App\Support\LiveUpdates\LiveUpdates;
 use GuzzleHttp\Exception\ConnectException;
 use GuzzleHttp\Psr7\Request;
 use GuzzleHttp\Psr7\Response;
@@ -51,6 +54,7 @@ function toldToPages(ArrayObject $sent): array
 }
 
 beforeEach(function () {
+    $this->freezeSecond();
     allowLiveUpdates();
     $this->sent = new ArrayObject;
     $this->member = User::factory()->create();
@@ -67,7 +71,7 @@ it('tells a member’s pages the new count once the work is over, and nothing of
 
     // Two notices of one piece of work are one message.
     expect(toldToPages($this->sent))->toBe([
-        ['channels' => ['private-members.'.$this->member->id], 'name' => 'unread-notices', 'data' => ['unread' => 2]],
+        ['channels' => ['private-'.app(LiveUpdates::class)->channelOf($this->member)], 'name' => 'unread-notices', 'data' => ['unread' => 2, 'at' => (int) now()->getPreciseTimestamp()]],
     ]);
 
     // To the host's own service, signed with this site's keys.
@@ -78,7 +82,8 @@ it('tells a member’s pages the new count once the work is over, and nothing of
         ->and($request->getUri()->getPort())->toBe(18090)
         ->and($request->getUri()->getPath())->toBe("/apps/{$keys->key}/events")
         ->and($query['auth_key'])->toBe($keys->key)
-        ->and($this->sent[0]['options']['timeout'])->toBe(1);
+        ->and($this->sent[0]['options']['timeout'])->toBe(1)
+        ->and($this->sent[0]['options']['allow_redirects'])->toBeFalse();
 });
 
 it('counts what a transaction kept, not what it took back', function () {
@@ -94,7 +99,33 @@ it('counts what a transaction kept, not what it took back', function () {
 
     workIsOver();
 
-    expect(toldToPages($this->sent)[0]['data'])->toBe(['unread' => 0]);
+    expect(toldToPages($this->sent)[0]['data']['unread'])->toBe(0);
+});
+
+it('dates a count before it counts, so of two the later one holds whatever happened', function () {
+    // Somebody else's notice is written while this one counts.
+    DB::listen(function ($query): void {
+        if (str_contains($query->sql, 'count(*)') && str_contains($query->sql, 'notifications')) {
+            $this->travel(5)->seconds();
+        }
+    });
+
+    $counted = app(BellNoticesQuery::class)->unreadNow($this->member);
+    expect($counted['at'])->toBe((int) now()->subSeconds(5)->getPreciseTimestamp());
+});
+
+it('tells nothing more to who listened before the account’s sessions were ended', function () {
+    liveServiceAnswers($this->sent, new Response(200, body: '{}'), new Response(200, body: '{}'));
+    $this->member->notify(new LiveTestNotification);
+    workIsOver();
+
+    $this->member->forceFill(['session_generation' => SessionGeneration::next()])->save();
+    $this->member->notify(new LiveTestNotification);
+    workIsOver();
+
+    [[$before], [$after]] = array_column(toldToPages($this->sent), 'channels');
+    expect($after)->not->toBe($before)->toStartWith("private-members.{$this->member->id}.")
+        ->not->toContain($this->member->session_generation);
 });
 
 it('tells nothing while live updates are off, nor of a notice the site’s bell does not show', function () {
@@ -114,9 +145,11 @@ it('tells nothing while live updates are off, nor of a notice the site’s bell 
     });
     event(new NotificationSent($this->member, (new ReflectionClass(SiteTextReviewNotice::class))->newInstanceWithoutConstructor(), 'database'));
 
-    allowLiveUpdates(false);
+    // Switched off, whether before the notice or while it waited for the end of the work.
     $this->member->notify(new LiveTestNotification);
-
+    allowLiveUpdates(false);
+    workIsOver();
+    $this->member->notify(new LiveTestNotification);
     workIsOver();
     expect($this->sent)->toHaveCount(0);
 });
@@ -132,7 +165,7 @@ it('tells the member’s other pages when a notice is read', function () {
         ->assertSet('unread', 0);
     workIsOver();
 
-    expect(array_column(toldToPages($this->sent), 'data'))->toBe([['unread' => 1], ['unread' => 0]]);
+    expect(array_column(array_column(toldToPages($this->sent), 'data'), 'unread'))->toBe([1, 0]);
 
     // A moment that reads its notices says so too; one that had none does not.
     app(ClaimEngagementMomentAction::class)->handle($this->member);
@@ -162,7 +195,7 @@ it('lets nothing wait for a service in trouble: one failure, one line of the log
     $this->travel(31)->seconds();
     $this->member->notify(new LiveTestNotification);
     workIsOver();
-    expect($this->sent)->toHaveCount(2)->and(toldToPages($this->sent)[1]['data'])->toBe(['unread' => 3]);
+    expect($this->sent)->toHaveCount(2)->and(toldToPages($this->sent)[1]['data']['unread'])->toBe(3);
 })->with([
     'nobody answers' => fn () => new ConnectException('cURL error 7: Failed to connect to 127.0.0.1 port 18090 for http://127.0.0.1:18090/apps/'.LiveUpdateKeys::of(config('app.key'))->key.'/events?auth_signature=abc', new Request('POST', '/')),
     'the keys are not the service’s' => fn () => new Response(401, body: 'Authentication signature invalid.'),

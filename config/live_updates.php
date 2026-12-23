@@ -16,6 +16,8 @@ return [
     'client_options' => [
         'connect_timeout' => 0.5,
         'timeout' => 1,
+        // Each address it was sent on to would have a second of its own.
+        'allow_redirects' => false,
     ],
 
     // Seconds nothing is published for after a message that did not go: a notice to a thousand followers must not wait
@@ -32,6 +34,10 @@ return [
         // No connection for this long, and it asks the site by itself, this often.
         'late_after' => 10,
         'check_every' => 30,
+        // Connected, it makes sure this seldom: a message may be lost, and what takes a notice away tells nobody.
+        'look_every' => 300,
+        // An answer of the site later than this is none.
+        'answer_within' => 10,
         // Let go once nobody has looked at it for this long: the service holds a limited number of connections.
         'leave_after' => 300,
         // When the service restarts, every open page comes back at the same moment: each asks the site for its channel

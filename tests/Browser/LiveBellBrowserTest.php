@@ -93,7 +93,7 @@ beforeEach(function () {
         'live_updates.port' => $this->port,
         'live_updates.address' => "http://127.0.0.1:{$this->port}",
         'live_updates.pause_after_failure' => 1,
-        'live_updates.page' => ['late_after' => 1, 'check_every' => 1, 'leave_after' => 1, 'spread' => 1, 'again_after' => 600],
+        'live_updates.page' => ['late_after' => 1, 'check_every' => 1, 'look_every' => 600, 'answer_within' => 10, 'leave_after' => 1, 'spread' => 1, 'again_after' => 600],
     ]);
     allowLiveUpdates();
     $this->member = User::factory()->create();
@@ -182,6 +182,47 @@ it('asks the site by itself while the service is down, and is told again once it
     $this->service = startLiveService($this->port, $this->scratch);
     waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '3');
     waitForConnections(1);
+});
+
+it('makes sure now and then of what it was not told, though it is connected', function () {
+    config(['live_updates.page.look_every' => 1]);
+    $this->service = startLiveService($this->port, $this->scratch);
+    $page = openPageWithBell(route('feed'));
+    waitForConnections(1);
+
+    $page->click('[data-testid="notification-bell"] > button');
+    waitForScript($page, "document.querySelector('[data-testid=\"notifications-loading\"]') === null");
+    $page->click('[data-testid="notification-bell"] > button');
+
+    // Nothing is told of it, as after a message that did not go.
+    $this->member->notify(new NoticeWhileThePageIsOpen('Told to nobody'));
+    waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '1');
+
+    // One read elsewhere and another arrived: the same number, and another list when it is opened next.
+    $this->member->unreadNotifications()->update(['read_at' => now()]);
+    $this->member->notify(new NoticeWhileThePageIsOpen('The other one'));
+    $asked = "performance.getEntriesByType('resource').filter((entry) => entry.name.endsWith('/live/unread')).length";
+    $before = $page->script($asked);
+    waitForScript($page, "{$asked} > {$before} + 1");
+    $page->click('[data-testid="notification-bell"] > button');
+    waitForScript($page, "document.querySelector('[data-testid=\"notifications-dropdown\"]').innerText.includes('The other one')");
+    expect(app(LiveUpdatesProbe::class)->read()->connections)->toBe(1);
+});
+
+it('asks for nothing more once somebody else has signed in on the browser', function () {
+    $page = openPageWithBell(route('feed'));
+    $asked = "performance.getEntriesByType('resource').filter((entry) => entry.name.endsWith('/live/unread')).length";
+    waitForScript($page, "{$asked} > 0");
+
+    $other = User::factory()->create();
+    noticeArrives($other, 'Of somebody else');
+    actingAs($other);
+    proveNothingHappensFor($page, 2.5, 'their count on the page of the one before');
+    $page->assertScript("document.querySelector('".LIVE_BADGE."').textContent", '0');
+
+    $before = $page->script($asked);
+    proveNothingHappensFor($page, 2.0, 'another check, twice as long as between two of them');
+    expect($page->script($asked))->toBe($before);
 });
 
 it('goes on by its own checks where the service has no room, and connects once it has', function () {

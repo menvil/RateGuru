@@ -8,7 +8,8 @@ use App\Support\LiveUpdates\LiveUpdates;
 
 /**
  * Tells the pages a member has open how many notices they have not read (docs/architecture/live-updates.md, "The
- * bell"): the number alone, never what a notice says — its words depend on the language a page is read in.
+ * bell"): the number and when it was counted, never what a notice says — its words depend on the language a page is
+ * read in.
  */
 final readonly class TellUnreadNoticesAction
 {
@@ -32,10 +33,11 @@ final readonly class TellUnreadNoticesAction
 
     public function handle(int $memberId): void
     {
-        $member = User::query()->find($memberId);
+        // Switched off since: nothing more is told.
+        $member = $this->live->isOn() ? User::query()->find($memberId) : null;
 
         if ($member instanceof User) {
-            $this->live->tellMember($member->id, self::EVENT, ['unread' => $this->notices->unreadCount($member)]);
+            $this->live->tellMember($member, self::EVENT, $this->notices->unreadNow($member));
         }
     }
 }

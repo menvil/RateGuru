@@ -2,7 +2,9 @@
 
 use App\Models\User;
 use App\Notifications\SiteTextReviewNotice;
+use App\Support\Auth\SessionGeneration;
 use App\Support\LiveUpdates\LiveUpdateKeys;
+use App\Support\LiveUpdates\LiveUpdates;
 use Illuminate\Support\Str;
 use Symfony\Component\Process\Process;
 
@@ -53,11 +55,13 @@ it('gives a signed-in member’s page what it connects with, only while live upd
         'key' => LiveUpdateKeys::of(config('app.key'))->key,
         'path' => '/live',
         'address' => null,
-        'channel' => 'members.'.$member->id,
+        'channel' => app(LiveUpdates::class)->channelOf($member),
         'authorize' => '/live/authorize',
         'unread' => '/live/unread',
         'late_after' => 10,
         'check_every' => 30,
+        'look_every' => 300,
+        'answer_within' => 10,
         'leave_after' => 300,
         'spread' => 15,
         'again_after' => 300,
@@ -67,7 +71,8 @@ it('gives a signed-in member’s page what it connects with, only while live upd
     expect(liveSettingsOf(get(route('feed'))->getContent()))->toBeNull();
 });
 
-it('lets a member listen to their own channel and no other, and tells them the count at once', function () {
+it('lets a member listen to their own channel and no other, and tells them the count', function () {
+    $this->freezeSecond();
     allowLiveUpdates();
     $member = User::factory()->create();
     $other = User::factory()->create();
@@ -76,7 +81,8 @@ it('lets a member listen to their own channel and no other, and tells them the c
     $member->notifications()->create(['id' => (string) Str::uuid(), 'type' => SiteTextReviewNotice::class, 'data' => []]);
 
     $ask = fn (string $channel, string $socket = '1234.5678') => postJson('/live/authorize', ['channel_name' => $channel, 'socket_id' => $socket]);
-    $own = 'private-members.'.$member->id;
+    $channel = app(LiveUpdates::class)->channelOf(...);
+    $own = 'private-'.$channel($member);
 
     $ask($own)->assertUnauthorized();
 
@@ -84,18 +90,25 @@ it('lets a member listen to their own channel and no other, and tells them the c
     $keys = LiveUpdateKeys::of(config('app.key'));
     $ask($own)->assertOk()->assertExactJson([
         'auth' => $keys->key.':'.hash_hmac('sha256', "1234.5678:{$own}", $keys->secret),
-        'unread' => 1,
     ]);
 
-    $ask('private-members.'.$other->id)->assertForbidden();
-    $ask('private-members.'.$member->id.'0')->assertForbidden();
+    $ask('private-'.$channel($other))->assertForbidden();
+    $ask('private-members.'.$member->id)->assertForbidden();
+    $ask($own.'0')->assertForbidden();
     $ask('private-elsewhere')->assertForbidden();
     // Only a private channel asks, by its own name, for the connection it has.
-    $ask('members.'.$member->id)->assertUnprocessable();
-    $ask('presence-members.'.$member->id)->assertUnprocessable();
+    $ask($channel($member))->assertUnprocessable();
+    $ask('presence-'.$channel($member))->assertUnprocessable();
     $ask($own, 'not a socket')->assertUnprocessable();
 
-    getJson('/live/unread')->assertOk()->assertExactJson(['unread' => 1]);
+    // Whose count it is, too: another account may have signed in since the page was opened.
+    getJson('/live/unread')->assertOk()->assertExactJson(['unread' => 1, 'at' => (int) now()->getPreciseTimestamp(), 'channel' => $channel($member)]);
+
+    // Once the account's earlier sessions are ended, the channel they knew is nobody's.
+    $member->forceFill(['session_generation' => SessionGeneration::next()])->save();
+    expect($channel($member))->not->toBe(Str::after($own, 'private-'));
+    actingAs($member->refresh())->withSession([SessionGeneration::SESSION_KEY => $member->session_generation]);
+    $ask($own)->assertForbidden();
 });
 
 it('answers nobody while live updates are off, nor someone signed out', function () {
@@ -113,7 +126,7 @@ it('counts a page’s own questions for no visit of the member', function () {
 
     actingAs($member);
     getJson('/live/unread')->assertOk();
-    postJson('/live/authorize', ['channel_name' => 'private-members.'.$member->id, 'socket_id' => '1.2'])->assertOk();
+    postJson('/live/authorize', ['channel_name' => 'private-'.app(LiveUpdates::class)->channelOf($member), 'socket_id' => '1.2'])->assertOk();
     expect($member->refresh()->last_seen_at)->toBeNull();
 
     get(route('feed'))->assertOk();
