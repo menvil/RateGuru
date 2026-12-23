@@ -102,6 +102,7 @@ final class RequestLanguage
             return null;
         }
 
-        return $this->locales->isSupported($value) ? $value : null;
+        // Null where the value was encrypted for a cookie of another name.
+        return is_string($value) && $this->locales->isSupported($value) ? $value : null;
     }
 }

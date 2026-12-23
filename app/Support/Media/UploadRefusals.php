@@ -55,8 +55,9 @@ final class UploadRefusals
         )));
     }
 
+    /** Rounded down: a refused file is larger than what it is told, whatever the limit. */
     private static function megabytes(int $kilobytes): string
     {
-        return (string) round($kilobytes / 1024, 1);
+        return (string) (floor($kilobytes / 1024 * 100) / 100);
     }
 }

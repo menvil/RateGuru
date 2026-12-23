@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 
 return new class extends Migration
@@ -126,9 +127,12 @@ return new class extends Migration
                 $stored = json_decode((string) $row->{"{$field}_translations"}, true);
                 $translations = is_array($stored) ? $stored : [];
 
+                $reworded = [];
+
                 foreach ($translations as $locale => $text) {
                     if ($isShipped($text, (string) $locale)) {
                         $translations[$locale] = $shipped[$locale];
+                        $reworded[] = (string) $locale;
                     }
                 }
 
@@ -143,9 +147,13 @@ return new class extends Migration
                 DB::table('push_messages')->where('id', $row->id)->update($changes);
 
                 if (isset($changes[$field])) {
-                    // The new English says what the old one did, so no translation is out of date for it: the deploy's
-                    // backfill records it anew for each (rateguru:translations:backfill).
-                    DB::table('project_translation_sources')->where('unit_id', "push_messages:{$row->id}:{$field}")->delete();
+                    // The new English says what the old one did, so a translation made from the old one, or reworded here,
+                    // is not out of date for it: the deploy's backfill records it anew (rateguru:translations:backfill).
+                    // One made from some other English was out of date before, and still is.
+                    DB::table('project_translation_sources')
+                        ->where('unit_id', "push_messages:{$row->id}:{$field}")
+                        ->where(fn (Builder $source) => $source->where('reference', $row->{$field})->orWhereIn('locale', $reworded))
+                        ->delete();
                 }
             });
         }

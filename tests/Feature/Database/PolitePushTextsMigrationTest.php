@@ -3,6 +3,7 @@
 use App\Enums\PushKind;
 use App\Models\ProjectTranslationSource;
 use App\Models\PushMessage;
+use App\Support\Translations\Generation\ProjectTranslationSourceFingerprint;
 
 /*
  * The pushes' stored texts follow the repository's polite ones while nobody changed them: a project's own words stay,
@@ -58,15 +59,24 @@ it('changes nothing in a row as shipped now, or with no translations at all', fu
     expect(PushMessage::query()->orderBy('id')->get()->toArray())->toBe($before);
 });
 
-it('forgets which English the translations of a reworded line were made from, and no other line\'s', function () {
+it('calls no translation of a reworded line out of date for it, and leaves out of date the one that was', function () {
     $message = pushTextsOf(PushKind::VotesWaiting);
-    $message->forceFill(['body' => 'Sign in and they count right away.'])->save();
-
-    foreach (['title', 'body'] as $field) {
-        ProjectTranslationSource::query()->create(['unit_id' => "push_messages:{$message->id}:{$field}", 'locale' => 'ru', 'fingerprint' => str_repeat('a', 64), 'reference' => 'As it was.']);
-    }
+    $message->forceFill([
+        'body' => 'Sign in and they count right away.',
+        'body_translations' => ['ru' => 'Войди в аккаунт — и они сразу засчитаются.', 'pl' => 'Nasz własny tekst.', 'de' => 'Unser eigener Text.'],
+    ])->save();
+    $madeFrom = fn (string $field, string $locale, string $english) => ProjectTranslationSource::query()->create([
+        'unit_id' => "push_messages:{$message->id}:{$field}", 'locale' => $locale, 'reference' => $english,
+        'fingerprint' => ProjectTranslationSourceFingerprint::for("push_messages:{$message->id}:{$field}", $english),
+    ]);
+    $madeFrom('title', 'ru', 'Another line altogether.');
+    // Reworded here, whatever it was made from; the project's own, made from the English reworded here; and one made from English the project had before.
+    $madeFrom('body', 'ru', 'Come and count them.');
+    $madeFrom('body', 'pl', 'Sign in and they count right away.');
+    $madeFrom('body', 'de', 'Come and count them.');
 
     politePushTextsMigration()->up();
 
-    expect(ProjectTranslationSource::query()->pluck('unit_id')->all())->toBe(["push_messages:{$message->id}:title"]);
+    expect(ProjectTranslationSource::query()->orderBy('id')->get()->map(fn (ProjectTranslationSource $source): string => "{$source->unit_id} {$source->locale}")->all())
+        ->toBe(["push_messages:{$message->id}:title ru", "push_messages:{$message->id}:body de"]);
 });

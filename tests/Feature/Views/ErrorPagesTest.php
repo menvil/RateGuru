@@ -1,7 +1,9 @@
 <?php
 
 use App\Http\Middleware\SetLocale;
+use Illuminate\Cookie\CookieValuePrefix;
 use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\HttpException;
 
@@ -71,6 +73,10 @@ it('passes over a chosen language the project no longer offers, and a cookie it 
     $this->withCookie('locale', 'ru')->withHeaders(acceptLanguage('de'))->get($page)->assertSee(__('ui.errors.unavailable_title', locale: 'de'));
     $this->withHeaders(acceptLanguage('ru'))->get($page)->assertSee(__('ui.errors.unavailable_title', locale: 'en'));
     $this->withUnencryptedCookie('locale', 'not-ours')->withHeaders(acceptLanguage('de'))->get($page)->assertSee(__('ui.errors.unavailable_title', locale: 'de'));
+
+    // Ours, but the value of a cookie of another name.
+    $another = Crypt::encryptString(CookieValuePrefix::create('another', Crypt::getKey()).'fr');
+    $this->withUnencryptedCookie('locale', $another)->withHeaders(acceptLanguage('de'))->get($page)->assertSee(__('ui.errors.unavailable_title', locale: 'de'));
 });
 
 it('reads right to left in a language that does', function () {

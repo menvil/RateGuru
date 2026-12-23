@@ -123,20 +123,25 @@ it('says a file over the size limit is too large', function () {
         ->and(__('ui.upload.error_video_too_large', ['megabytes' => 100]))->toBe('This video is larger than 100 MB.');
 });
 
-it('says how large a video may be to an author whose file is larger', function () {
-    config(['uploads.videos.max_kilobytes' => 1536]);
+it('says how large a video may be to an author whose file is larger', function (int $kilobytes, string $megabytes) {
+    config(['uploads.videos.max_kilobytes' => $kilobytes]);
     $runner = bindRecordingMediaToolRunner();
 
     Livewire::actingAs(User::factory()->create())
         ->test(UploadPostForm::class)
         ->set('title', 'A large clip')
-        ->set('video', UploadedFile::fake()->create('clip.mp4', 1537, 'video/mp4'))
+        ->set('video', UploadedFile::fake()->create('clip.mp4', $kilobytes + 1, 'video/mp4'))
         ->call('submit')
         ->assertHasErrors(['video' => 'max'])
-        ->assertSee('This video is larger than 1.5 MB.');
+        ->assertSee("This video is larger than {$megabytes} MB.");
 
     expect($runner->calls)->toBe([]);
-});
+})->with([
+    'a round limit' => [2048, '2'],
+    'a megabyte and a half' => [1536, '1.5'],
+    'never more than the limit is' => [5000, '4.88'],
+    'less than a tenth of a megabyte' => [50, '0.04'],
+]);
 
 it('asks for a picture when the video field holds no file at all', function () {
     Livewire::actingAs(User::factory()->create())
