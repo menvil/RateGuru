@@ -1,0 +1,11 @@
+app/Exceptions/Media/CannotManageMediaStoreException.php
+  ai_agent 34-37
+resources/views/livewire/admin/media-stores.blade.php
+  ai_agent 147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "6cb3b3b78951128b3cd4b932ed2ced8764d6f536",
+  "prompts": {}
+}
