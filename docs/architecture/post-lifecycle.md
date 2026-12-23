@@ -82,9 +82,11 @@ was never touched during retention, so nothing is mass-restored — a
 comment individually deleted before the post deletion stays deleted after
 the post restore.
 
-**Its picture** leaves the public disk with it: the address stops answering at
-once, as for a post a moderator hides (`ReconcilePostPictureJob`,
-`MediaLifecycleService::withdraw()`), unless something else shows the picture.
+**Its picture** leaves the public disk with it, as for a post a moderator hides:
+the deletion queues `ReconcilePostPictureJob` as it commits, and the address
+stops answering when that has run (`MediaLifecycleService::withdraw()`), unless
+something else shows the picture. A move that fails is the daily
+`media:withdraw-removed`'s.
 Restoring the post brings it back to the same address.
 
 **Retention boundary**: 21 days, the same on every site (config

@@ -87,9 +87,10 @@ final class PostsPurgeCommand extends Command
         ), 0);
 
         $process = function (int $id) use (&$counts, $purgeService, $media, $olderThanDays, $dryRun): void {
-            $assetId = Post::withTrashed()->whereKey($id)->value('image_asset_id');
+            $assetId = null;
 
             try {
+                $assetId = Post::withTrashed()->whereKey($id)->value('image_asset_id');
                 $outcome = $purgeService->purge($id, $olderThanDays, $dryRun);
             } catch (Throwable $exception) {
                 report($exception);
