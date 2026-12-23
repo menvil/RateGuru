@@ -136,6 +136,70 @@ it('brings what is missing and what was changed, leaves the rest alone, and is d
     }
 });
 
+it('closes the open files to the web server before the first one comes, and leaves them so', function () {
+    $scratch = mediaCopyFixture();
+    $open = mediaCopyApp($scratch).'/public/media';
+    chmod($open, 0o2750);
+
+    try {
+        restoreMediaCopy($scratch, 'check');
+        clearstatcache();
+        expect(fileperms($open) & 0o7777)->toBe(0o2750);
+
+        // Cut short: nobody has asked the site what of it may be open.
+        writeExecutable($scratch.'/bin/broken-off', <<<'BASH'
+            #!/usr/bin/env bash
+            [[ "$*" != *" copy "* ]] || { stat -c '%a' "${OPEN}" > "${RCLONE_LOG}.mode"; exit 1; }
+            exec "${0%/*}/rclone" "$@"
+            BASH);
+        $result = restoreMediaCopy($scratch, 'apply', ['RATEGURU_RCLONE_BIN' => $scratch.'/bin/broken-off', 'OPEN' => $open]);
+        clearstatcache();
+        expect($result['exit'])->toBe(1)->and($result['output'])->toContain('not every file of the open copy came')
+            ->and(trim((string) file_get_contents($scratch.'/rclone.log.mode')))->toBe('2700')
+            ->and(fileperms($open) & 0o7777)->toBe(0o2700);
+
+        foreach (['all 3 files are here', 'everything is here already'] as $said) {
+            $result = restoreMediaCopy($scratch, 'apply');
+            clearstatcache();
+            expect($result['exit'])->toBe(0, $result['output'])
+                ->and($result['output'])->toContain($said)->toContain("The web server cannot read {$open} now.")->toContain("chmod =2750 {$open}")
+                ->and(fileperms($open) & 0o7777)->toBe(0o2700);
+        }
+
+        // Opened, and nothing left to bring: nothing to close it for.
+        chmod($open, 0o2750);
+        $result = restoreMediaCopy($scratch, 'apply');
+        clearstatcache();
+        expect($result['output'])->not->toContain('The web server cannot read')->and(fileperms($open) & 0o7777)->toBe(0o2750);
+    } finally {
+        removeScratchDir($scratch);
+    }
+});
+
+it('does not take files it could not list for missing ones', function (string $where) {
+    if (testProcessIsRoot()) {
+        test()->markTestSkipped('nothing is closed to root');
+    }
+
+    $scratch = mediaCopyFixture();
+    // Beside another that can be listed, and has a file to bring.
+    mkdir($scratch.'/b2/site-media/media/avatars');
+    copy($scratch.'/b2/site-media/media/post-images/lost.jpg', $scratch.'/b2/site-media/media/avatars/lost.jpg');
+    $directory = ['here' => mediaCopyApp($scratch).'/public/media', 'the copy' => $scratch.'/b2/site-media/media'][$where].'/post-images';
+    // To rclone alone: root, who looks for links first, can read all of it.
+    writeExecutable($scratch.'/bin/kept-out', <<<'BASH'
+        #!/usr/bin/env bash
+        chmod 000 "${KEPT_FROM}"; "${0%/*}/rclone" "$@"; status=$?; chmod 755 "${KEPT_FROM}"; exit "${status}"
+        BASH);
+
+    try {
+        $result = restoreMediaCopy($scratch, 'check', ['RATEGURU_RCLONE_BIN' => $scratch.'/bin/kept-out', 'KEPT_FROM' => $directory]);
+        expect($result['exit'])->toBe(1, $result['output'])->and($result['output'])->toContain('the open copy could not be compared with what is here');
+    } finally {
+        removeScratchDir($scratch);
+    }
+})->with(['here', 'the copy']);
+
 it('asks for the copy as it was at the moment, as the site’s own user, and shows nobody the key', function () {
     $scratch = mediaCopyFixture();
 

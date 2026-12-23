@@ -18,6 +18,12 @@
 # B2 knows it, the same SHA-1 is left alone; another one under its name is
 # replaced. Nothing is ever deleted here.
 #
+# Among what comes back are pictures hidden since the moment, and the web server
+# of this host gives whatever lies in the open place to anybody who has its
+# address. So --apply closes that place to it before the first file comes, and
+# leaves it closed: the runbook opens it, once the site was asked what of it may
+# be open.
+#
 # --check says what --apply would bring, and changes nothing.
 #
 # What is asked of B2 needs a key of its own, never the site's: listBuckets,
@@ -86,7 +92,7 @@ Brings a target's media back to this host from its copy at Backblaze B2, as the
 copy was at MOMENT (UTC, 2026-12-23T05:22:49Z). Never deletes anything here.
 
   --check  say what would be brought, and change nothing
-  --apply  bring it
+  --apply  bring it, with the open files closed to the web server from then on
 
 The key and the names of the two buckets are read from
 /root/.config/rateguru/media-copy.
@@ -245,7 +251,7 @@ rclone_at() {
 # differ: the paths that have to be brought into LIST, and their number into
 # ${TO_BRING} beside ${THERE}, all the files the copy had.
 compare() {
-    local place="$1" bucket="$2" directory="$3" list="$4" status=0
+    local place="$1" bucket="$2" directory="$3" list="$4" status=0 differences
 
     # Compared with an empty directory when there is none yet.
     [[ -d "${directory}" ]] || directory="${EMPTY}"
@@ -255,7 +261,12 @@ compare() {
 
     # It ends with 1 for differences and for everything else, so what it says of
     # each file decides: "=" the same, "+" not here, "*" another one, "!" unknown.
-    if (( status > 1 )) || grep -q '^! ' "${WORK}/compared" || { (( status == 1 )) && ! grep -q '^[+*] ' "${WORK}/compared"; }; then
+    # A directory it could not list is in none of these, and what is in it looks
+    # missing. But each difference is one error to it, so that is one too many.
+    differences="$(grep -c '^[+*] ' "${WORK}/compared" || true)"
+    if (( status > 1 )) || grep -q '^! ' "${WORK}/compared" \
+        || (( status == 1 && $(grep -c ' ERROR : ' "${WORK}/said" || true) > differences )) || (( status == 1 && differences == 0 ))
+    then
         tail -n 5 "${WORK}/said" >&2
         fail "the ${place} copy could not be compared with what is here"
     fi
@@ -294,6 +305,23 @@ make_directory() {
 
     [[ -d "${above}" ]] || as_runtime_user install -d -m 2750 ${group[@]+"${group[@]}"} "${above}"
     as_runtime_user mkdir -p "${DIRECTORY}"
+}
+
+# close_open_place — ${DIRECTORY} to everybody but the site itself. By root,
+# since the site's user is not of the web server's group and would take the
+# setgid bit away with it; and from inside, where a link put in its place
+# meanwhile has no say.
+close_open_place() (
+    cd -- "${DIRECTORY}"
+    [[ "$(stat -c '%u' .)" == "$(id -u "${RUNTIME_USER}")" ]] || fail "${DIRECTORY} is not the site's own"
+    chmod '=2700' .
+)
+
+# say_if_closed — how to open it again, as long as it is closed.
+say_if_closed() {
+    choose open
+    [[ "$(stat -c '%a' "${DIRECTORY}")" == 2700 ]] || return 0
+    log "The web server cannot read ${DIRECTORY} now. Open it only when the site was asked what of it may be open (infrastructure/runbooks/media-restore.md, \"Whether everything is back\"): chmod =2750 ${DIRECTORY}"
 }
 
 # choose PLACE — its ${BUCKET}, and its ${DIRECTORY} on this host.
@@ -342,6 +370,7 @@ perform_media_copy_restore() {
 
     if (( total == 0 )); then
         log "everything is here already"
+        say_if_closed
         return 0
     fi
 
@@ -350,6 +379,7 @@ perform_media_copy_restore() {
         [[ -s "${WORK}/${place}" ]] || continue
 
         make_directory "${place}"
+        [[ "${place}" != open ]] || close_open_place
         rclone_at copy "mediacopy:${BUCKET}/${MEDIA_DIRECTORY}" "${DIRECTORY}" --checksum \
             --transfers 32 --stats 30s --stats-one-line --log-level NOTICE --stats-log-level NOTICE \
             || fail "not every file of the ${place} copy came: run it again, it goes on from here"
@@ -360,6 +390,7 @@ perform_media_copy_restore() {
     done
 
     log "${TARGET_ID}'s media is on this host as it was at ${MOMENT}. Next: infrastructure/runbooks/media-restore.md, \"Whether everything is back\""
+    say_if_closed
 }
 
 main() {

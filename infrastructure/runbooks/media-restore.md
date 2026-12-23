@@ -41,7 +41,7 @@ were:
 Look at the hours above it too. Somebody patient hides a few files first and
 the rest a day later: then the moment is before the few. A run by hand looks no
 further back than a day; from a checkout, with the watch's own key, the script
-looks as far as thirty (`--hours 168`).
+looks as far as thirty (`--hours 720`).
 
 ## In this order
 
@@ -58,10 +58,24 @@ looks as far as thirty (`--hours 168`).
    the target ([`github-restore.md`](github-restore.md)), from the last backup
    before the moment. Whatever media it brings, the files of step 6 go over it.
    Its own time is then the moment for the files too: what was hidden between
-   the two would be missing from what the older database names. It also names
-   posts hidden, deleted or erased in those hours as if nothing had happened:
-   do each of them again. When the database is as it was, leave it: it knows of
-   everything since.
+   the two would be missing from what the older database names. When the
+   database is as it was, leave it: it knows of everything since.
+
+   The older one names posts hidden, deleted or erased since that backup, **up
+   to this minute**, as if nothing had happened, and nothing below can tell:
+   step 7 goes by what the database says. So before you replace it, write down
+   what it knows, on the host as root:
+
+   ```bash
+   sudo -u postgres psql TARGET_DATABASE -c "select id, path, updated_at from media_assets \
+     where updated_at > 'BACKUP_TIME' and (deleted_at is not null or path like 'media/withdrawn/%') order by id"
+   sudo -u postgres psql TARGET_DATABASE -c "select media_asset_id, requested_at from media_erasures \
+     where requested_at > 'BACKUP_TIME'"
+   ```
+
+   and hide, delete or erase each of them again in the older one before the end
+   of step 7. The restore keeps a backup of what it replaces, so the list can
+   still be made from that.
 5. **A key to read the copy with**, for this once. In a terminal on your own
    computer:
 
@@ -105,7 +119,14 @@ looks as far as thirty (`--hours 168`).
    deletes nothing: a file that is there already and is the same is left alone,
    and one that is not the same is replaced.
 
-7. **Whether everything is back.** As the target's runtime user:
+   Before the first file comes it closes the open pictures to this host's web
+   server, and they stay closed until the end of step 7: some of what comes back
+   was hidden since, and the site's own address gives whatever lies there. If
+   the site still showed some pictures from this host, it shows none meanwhile.
+
+7. **Whether everything is back.** Not within an hour of the moment: a file
+   stored that lately is not counted, because its row may be about to name it.
+   As the target's runtime user:
 
    ```bash
    cd /home/www/rateguru/TARGET_ROOT/current
@@ -118,12 +139,30 @@ looks as far as thirty (`--hours 168`).
    `--compare` to take them away. It asks for `--take-away-all` when they are
    many; look at what they are first.
 
-   **Do not go on to step 8 before *the site has no more* is 0.** Among those
-   files are pictures hidden *after* the moment, by a moderator while all this
-   went on: their open file came back with the others. Once the media address
-   leads here, anybody who has its address can open it, whatever the site says
-   of it. Their closed file was stored after the moment, so this open one may be
-   the last: copy it aside first if the post may come back.
+   A site that keeps its media at this server already refuses that. There it is
+
+   ```bash
+   sudo -u RUNTIME_USER HOME=/tmp php artisan media:copy-to server --from b2
+   sudo -u RUNTIME_USER HOME=/tmp php artisan media:purge --orphans --dry-run
+   sudo -u RUNTIME_USER HOME=/tmp php artisan media:purge --orphans --force
+   ```
+
+   The first closes what was hidden and takes away what was erased; that B2 has
+   nothing to copy from is no matter. The other two name, and take away, files
+   no row names; not one stored within a day.
+
+   **Do not open them before *the site has no more* is 0.** Among those files
+   are pictures hidden *after* the moment, by a moderator while all this went
+   on: their open file came back with the others, and once it is open anybody
+   who has its address can see it, whatever the site says of it. Their closed
+   file was stored after the moment, so this open one may be the last: copy it
+   aside first if the post may come back.
+
+   Then, as root:
+
+   ```bash
+   chmod =2750 /home/www/rateguru/TARGET_ROOT/shared/storage/app/public/media
+   ```
 8. **Serve from this host.** The media address leads here, the certificate, and
    Settings → Media → *Keep media there* at **This server**: steps 1 to 3 of
    [`media-stores.md`](media-stores.md), "Going on without it". Then
@@ -202,18 +241,21 @@ the way back works, not only that the files are there.
    noticed in a bucket of ten files or more.
 2. Note the time, in UTC, and hide a post: its picture is the legitimate
    deletion that has to stay hidden.
-3. Ten minutes later note the time again: this is the moment. Then empty the
-   places with the site's own keys, as they would: both R2 buckets, both Bunny
-   zones, `shared/storage/app/public/media` and `shared/storage/app/private/media`
-   on the host, and both Backblaze buckets under the **site's** key, which can
-   only hide there:
+3. Twenty minutes later, or the watch takes both for one, empty the places with
+   the site's own keys, as they would: both R2 buckets, both Bunny zones,
+   `shared/storage/app/public/media` and `shared/storage/app/private/media` on
+   the host, and both Backblaze buckets under the **site's** key, which can only
+   hide there. Note the time before the first `rclone`:
 
    ```bash
    export RCLONE_CONFIG_DRILL_TYPE=b2 RCLONE_CONFIG_DRILL_ACCOUNT=KEY_ID RCLONE_CONFIG_DRILL_KEY=KEY
    rclone delete drill:OPEN_BUCKET/media
    rclone delete drill:CLOSED_BUCKET/media
    ```
-4. Run the watch by hand. It has to fail, and its moment has to be the one noted.
-5. Do steps 5 to 9 above. Leave the clock alone: a week is enough.
+4. Run the watch by hand. It has to fail, and its moment has to be the time
+   noted last, or a few seconds after it, and never before the one of step 2.
+5. Do steps 5 to 9 above, from that moment. Leave the clock alone: a week is
+   enough. Before the `chmod` that ends step 7, open the address of any picture
+   on this host: it has to be refused.
 6. The picture of step 2 is still hidden, everything else is there, and
    `media:audit` finds nothing missing.

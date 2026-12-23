@@ -204,6 +204,18 @@ it('says when it began, by the hour and as the moment to go back to', function (
         ->and($result['output'])->toMatch('/^  '.preg_quote(gmdate('Y-m-d H:00', copyWatchedAt() - 20 * 3600), '/').' +1 +0$/m');
 });
 
+it('takes a file hidden twice for gone since the first time', function () {
+    $twice = fn (float $first): array => watchMediaCopy([...copiedPictures(20), ...hiddenPictures(20, $first), ...hiddenPictures(20, 2)]);
+
+    $result = $twice(6);
+    expect($result['exit'])->toBe(1)->and($result['output'])->toContain('open: 20 files, 20 hidden')
+        ->and(preg_match('/^Just before it began: (\S+)$/m', $result['output'], $said))->toBe(1)
+        ->and(strtotime($said[1]))->toBeLessThanOrEqual(copyWatchedAt() - 6 * 3600 + 3);
+
+    // Gone before today, whatever was asked of it since.
+    expect($twice(30)['output'])->toContain('open: 0 files, 0 hidden');
+});
+
 it('reads every page, and tells nobody the key', function () {
     $result = watchMediaCopy([...copiedPictures(45), ...hiddenPictures(30, 2)], options: ['page' => 10]);
 
@@ -222,6 +234,8 @@ it('fails, and says why, when it cannot tell', function (array $options, array $
     'a bucket is gone' => [['buckets' => ['site-media']], copiedPictures(3), 'ERROR: the closed bucket is not there'],
     'the open bucket is empty' => [[], [], 'ALARM: the open bucket has no files'],
     'what is hidden goes sooner' => [['rules' => [['daysFromHidingToDeleting' => 1, 'daysFromUploadingToHiding' => null]]], copiedPictures(3), 'destroys what is hidden after 1 days, not 7'],
+    'what is hidden never goes' => [['rules' => []], copiedPictures(3), 'ALARM: the open bucket keeps what is hidden for good'],
+    'it goes elsewhere in the bucket alone' => [['rules' => [['fileNamePrefix' => 'other/', 'daysFromHidingToDeleting' => 7, 'daysFromUploadingToHiding' => null]]], copiedPictures(3), 'keeps what is hidden for good'],
     'the bucket hides by itself' => [['rules' => [['daysFromHidingToDeleting' => 7, 'daysFromUploadingToHiding' => 90]]], copiedPictures(3), 'hides every file 90 days after it was stored'],
     'no hours' => [['arguments' => ['--hours', '0']], copiedPictures(3), 'ERROR: --hours is a whole number'],
 ]);

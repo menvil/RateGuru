@@ -23,7 +23,7 @@
 # It then says when that began, as the moment restore-media-copy is given. It
 # fails as well when it cannot tell: the key is refused, a bucket is not there,
 # the open one is empty, or its lifecycle rule destroys what is hidden sooner
-# than in a week or hides files by itself.
+# than in a week, or never, or hides files by itself.
 #
 # The key comes from the environment, never from an argument:
 # MEDIA_WATCH_KEY_ID and MEDIA_WATCH_KEY. It needs listBuckets and listFiles on
@@ -181,14 +181,16 @@ find_bucket() {
     [[ -n "${BUCKET_ID}" ]] || fail "the ${1} bucket is not there, or the key was not made for it"
 }
 
-# rule_problem — why the bucket's lifecycle rules do not keep what is hidden, or
-# hide by themselves; nothing when they do neither.
+# rule_problem — what is wrong with the bucket's lifecycle rules: what is hidden
+# goes too soon or never, or they hide by themselves. Nothing when all is well.
 rule_problem() {
     jq -r --argjson kept "${KEPT_DAYS}" '
         [.buckets[0].lifecycleRules[]?
             | if .daysFromUploadingToHiding != null then "hides every file \(.daysFromUploadingToHiding) days after it was stored"
               elif .daysFromHidingToDeleting != null and .daysFromHidingToDeleting < $kept then "destroys what is hidden after \(.daysFromHidingToDeleting) days, not \($kept)"
-              else empty end][0] // empty' "${ANSWER}"
+              else empty end][0]
+        // if any(.buckets[0].lifecycleRules[]?; .daysFromHidingToDeleting != null and ((.fileNamePrefix // "") as $of | "media/" | startswith($of))) then empty
+           else "keeps what is hidden for good, and what a member deleted has to go in the end" end' "${ANSWER}"
 }
 
 # read_versions PLACE BUCKET_ID FILE — every version of every file, one a line:
@@ -232,9 +234,11 @@ judge() {
         function close_name(   newest, older, written, unsure) {
             if (count == 0) return
             if (action[1] == "upload") files++
-            else if (at[1] + 0 >= since + 0) {
-                # Hidden with nothing under it: there was no file to lose.
-                for (older = 2; older <= count; older++) if (action[older] == "upload") { files++; printf "hidden %s\n", at[1]; break }
+            else {
+                # Hidden with nothing under it: there was no file to lose. Hidden
+                # again when it was already, it is gone since the first time.
+                for (older = 2; older <= count && action[older] != "upload"; older++);
+                if (older <= count && at[older - 1] + 0 >= since + 0) { files++; printf "hidden %s\n", at[older - 1] }
             }
             for (newest = 1; newest <= count; newest++) {
                 if (action[newest] != "upload" || at[newest] + 0 < since + 0) continue
