@@ -256,7 +256,11 @@ counted whenever measurement is on, whatever the switches.
   the name or email.
 - **Cloudflare Turnstile** (`resources/js/turnstile.js`,
   `app/Support/Auth/TurnstileVerifier.php`): Cloudflare's script on the email
-  sign-up forms only; the server checks the token without sending the IP.
+  sign-up forms and the contact form only; the server checks the token without
+  sending the IP.
+- **Contact form screening** (`app/Actions/Contact/ScreenContactMessageAction.php`):
+  a honeypot, the time the form took, Turnstile. Refusals logged like a
+  sign-up's — never the name, the email or the message.
 - **Rate limits** (`config/rate_limits.php`): keys hashed, short-lived, in the
   cache.
 - **Logs and other stores holding addresses**:
@@ -289,7 +293,7 @@ counted whenever measurement is on, whatever the switches.
 | Service worker `/sw.js` and its cache `rg-push` | shows notifications; the cache holds only a subscription renewal waiting to be told to the site, never a page | as the browser keeps them | first, registered when notifications are turned on |
 | localStorage `rateguru.theme.preference` | light, dark or system theme | persistent | first |
 | localStorage `filament:*` | the admin panel's own layout (staff) | persistent | first |
-| Cloudflare Turnstile | on the sign-up forms, when configured | Cloudflare's | third |
+| Cloudflare Turnstile | on the sign-up forms and the contact form, when configured | Cloudflare's | third |
 | `g_state` | Google's sign-in script: its card was closed, so it waits before offering it again | up to about 4 weeks | first, written by Google's script, only with Google's own button on |
 | Google's cookies | Google's sign-in script, to know whether the browser is signed in to Google | Google's | third, only with Google's own button on |
 

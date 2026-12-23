@@ -54,7 +54,7 @@ The site is run by its operator, who decides what is collected and why. For anyt
 
 **The installed app.** If you add the site to your home screen or install it as an app, the app records once a day that it was opened — while measurement is on, with your account or this browser's identifier — and a visit that starts in it is recorded as such. On an iPhone, iPad or Mac, Safari can hand the new app a one-time code so that it starts with this browser's identifier, your choices about measurement and the note about cookies, and your language — never your sign-in. The site keeps the code as a hash, and in this browser's session with the site, until it has run out and a later page drops it, or until the session ends; it works once and only on the same kind of device, and runs out after 30 minutes.
 
-**Security and logs.** Our servers keep technical logs of requests — the address, the page asked for, the referring page and the browser — and a security log of suspicious attempts, such as unusual sign-ups. While you are signed in, your session also records your address and browser. Sign-up checks look at how fast a form was filled in, how many sign-ups come from one network and whether an address is a throwaway one. A bot check from Cloudflare (Turnstile) runs on the email sign-up form.
+**Security and logs.** Our servers keep technical logs of requests — the address, the page asked for, the referring page and the browser — and a security log of suspicious attempts, such as unusual sign-ups. While you are signed in, your session also records your address and browser. Sign-up checks look at how fast a form was filled in, how many sign-ups come from one network and whether an address is a throwaway one. A bot check from Cloudflare (Turnstile) runs on the email sign-up form and on the contact form.
 
 **Messages you send us.** Your name, email address and message from the contact form, delivered to the site's administrators by email.
 
@@ -74,7 +74,7 @@ We do not sell your personal data and we do not use it for automated decisions t
 - **Hosting and backups.** The site runs on its own server; backups of the database and uploaded files are stored with Backblaze.
 - **Error monitoring.** When something breaks, Sentry receives a technical report with the page's address (without its query), our internal number for your account and the error — never your name, email address, password or what you typed.
 - **Sign-in providers.** Google and Facebook, when you choose to sign in with them. Where the site shows Google's own sign-in button or card, Google's sign-in script runs on that page: Google sees that the page was opened and shows you — only you — the name, email address and picture of your Google account; when you choose to continue, it tells us what a sign-in with Google does.
-- **Bot protection.** Cloudflare, through Turnstile on the email sign-up form.
+- **Bot protection.** Cloudflare, through Turnstile on the email sign-up form and the contact form.
 - **Content rating.** To tell whether a picture or video is safe for work, the site first checks it on its own server. One that check does not find explicit may then be sent to OpenAI's moderation service — the picture, or a few frames of a video, without your name, account or anything you wrote — which only rates it, and does not keep it to train its models.
 - **Push services.** A notification goes to your browser's push service — Google's, Mozilla's, Apple's or Microsoft's — encrypted so that only your browser can read it. The service sees the address it gave your browser, when the notification was sent and how long to keep it for a device that is offline.
 - **AI services.** We use AI service providers, such as OpenAI, to detect the language of posts and comments (their text, with links, addresses and names removed) and to translate the site's own pages. They process the text for us and do not keep it to train their models.
@@ -150,7 +150,7 @@ Where the site may ask about notifications or offer to install it as an app, it 
 
 ## Other sites' cookies
 
-On the email sign-up form, Cloudflare's bot check (Turnstile) may set or read its own cookies to tell people from bots. Where the site shows Google's own sign-in button or card, Google's sign-in script may read Google's cookies to know whether you are signed in to Google, and sets a cookie named g_state on this site to remember that you closed its sign-in card, for up to about four weeks. Apart from these, the site has no advertising, analytics or social-network scripts that set cookies.
+On the email sign-up form and the contact form, Cloudflare's bot check (Turnstile) may set or read its own cookies to tell people from bots. Where the site shows Google's own sign-in button or card, Google's sign-in script may read Google's cookies to know whether you are signed in to Google, and sets a cookie named g_state on this site to remember that you closed its sign-in card, for up to about four weeks. Apart from these, the site has no advertising, analytics or social-network scripts that set cookies.
 
 ## Your choices
 

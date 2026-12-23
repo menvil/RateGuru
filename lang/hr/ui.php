@@ -66,6 +66,8 @@ return [
         'submit' => 'Pošalji poruku',
         'sent' => 'Tvoja je poruka poslana administraciji.',
         'undeliverable' => 'Tvoju poruku trenutačno nije moguće dostaviti jer na ovoj stranici nije postavljena kontaktna adresa. Pokušaj ponovno kasnije.',
+        'refused' => 'Nismo mogli potvrditi da je poruku poslala osoba. Pokušaj ponovno.',
+        'check_not_loaded' => 'Sigurnosna provjera nije se učitala. Uključi JavaScript ili ponovno učitaj stranicu kako bi poslao poruku.',
     ],
     'post' => [
         'upload' => 'Objavi',

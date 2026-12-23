@@ -233,6 +233,11 @@ only when a sign-up form is on screen: the sign-in screen on its register
 step, in the dialog or on a standalone page, or the details step of the form
 inside a game.
 
+The contact page's form carries the same check with an action of its own
+(`auth.human-check`, `ScreenContactMessageAction`): a token solved for one form
+does not open the other. It is always enforced there, and while Cloudflare
+cannot be asked three messages an hour from one network still go through.
+
 | Cloudflare's answer | `report` | `enforce` |
 |---|---|---|
 | passed | goes through | goes through |

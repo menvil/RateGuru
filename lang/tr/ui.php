@@ -66,6 +66,8 @@ return [
         'submit' => 'Mesaj gönder',
         'sent' => 'Mesajınız yönetime gönderildi.',
         'undeliverable' => 'Bu sitede yapılandırılmış bir iletişim adresi olmadığından mesajınız şu anda iletilemedi. Lütfen daha sonra tekrar deneyin.',
+        'refused' => 'Mesajı bir insanın gönderdiğini doğrulayamadık. Tekrar deneyin.',
+        'check_not_loaded' => 'Güvenlik kontrolü yüklenemedi. Mesajı göndermek için JavaScript\'i açın veya sayfayı yeniden yükleyin.',
     ],
     'post' => [
         'upload' => 'Gönderi yükle',

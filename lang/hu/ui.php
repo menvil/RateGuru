@@ -66,6 +66,8 @@ return [
         'submit' => 'Üzenet küldése',
         'sent' => 'Az üzenetedet elküldtük az adminisztrátoroknak.',
         'undeliverable' => 'Az üzeneted most nem kézbesíthető, mert ehhez az oldalhoz nincs kapcsolattartási cím beállítva. Próbáld újra később.',
+        'refused' => 'Nem tudtuk megerősíteni, hogy az üzenetet ember küldte. Próbáld újra.',
+        'check_not_loaded' => 'A biztonsági ellenőrzés nem töltődött be. Kapcsold be a JavaScriptet, vagy töltsd újra az oldalt az üzenet elküldéséhez.',
     ],
     'post' => [
         'upload' => 'Bejegyzés feltöltése',

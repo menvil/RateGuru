@@ -66,6 +66,8 @@ return [
         'submit' => 'Enviar mensaje',
         'sent' => 'Tu mensaje se ha enviado a la administración.',
         'undeliverable' => 'No se ha podido entregar tu mensaje en este momento porque este sitio no tiene configurada una dirección de contacto. Inténtalo de nuevo más tarde.',
+        'refused' => 'No hemos podido confirmar que el mensaje lo envía una persona. Inténtalo de nuevo.',
+        'check_not_loaded' => 'La comprobación de seguridad no se ha cargado. Activa JavaScript o recarga la página para enviar el mensaje.',
     ],
     'post' => [
         'upload' => 'Subir publicación',

@@ -16663,6 +16663,35 @@ function uploadedPicture(User $owner): MediaAsset
     return app(MediaAssetCreator::class)->create($stored, MediaKind::PostImage, $owner);
 }
 
+/**
+ * What the contact page's form posts, filled in as a person would, ten seconds
+ * after it was drawn.
+ *
+ * @param  array<string, mixed>  $overrides
+ * @return array<string, mixed>
+ */
+function contactMessage(array $overrides = []): array
+{
+    preg_match('/name="'.RegistrationFormStamp::FIELD.'"\s+value="([^"]+)"/', test()->get(route('pages.contact'))->assertOk()->getContent(), $stamp);
+    test()->travel(10)->seconds();
+
+    return [
+        'name' => 'Jane Visitor',
+        'email' => 'jane@example.test',
+        'subject' => 'A question',
+        'message' => 'Is there anybody to answer it?',
+        RegistrationFormStamp::FIELD => $stamp[1] ?? null,
+        ScreenRegistrationAction::HONEYPOT_FIELD => '',
+        ...$overrides,
+    ];
+}
+
+/** A page as the repository ships it now, before it named the contact form's bot check. */
+function pageBeforeContactFormBotCheck(string $page): string
+{
+    return str_replace([' and on the contact form', ' and the contact form'], '', (string) config("static-pages.defaults.{$page}.en.content"));
+}
+
 /** The security channel, swapped for a handler the test can read. */
 function fakeSecurityLog(): TestHandler
 {

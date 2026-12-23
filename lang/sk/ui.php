@@ -66,6 +66,8 @@ return [
         'submit' => 'Odoslať správu',
         'sent' => 'Tvoja správa bola odoslaná administrátorom.',
         'undeliverable' => 'Tvoju správu sa teraz nepodarilo doručiť, pretože táto stránka nemá nastavenú kontaktnú adresu. Skús to znova neskôr.',
+        'refused' => 'Nepodarilo sa overiť, že správu posiela človek. Skús to znova.',
+        'check_not_loaded' => 'Bezpečnostná kontrola sa nenačítala. Zapni JavaScript alebo znova načítaj stránku a odošli správu.',
     ],
     'post' => [
         'upload' => 'Pridať príspevok',

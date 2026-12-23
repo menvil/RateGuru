@@ -66,6 +66,8 @@ return [
         'submit' => 'Hantar mesej',
         'sent' => 'Mesej anda telah dihantar kepada pentadbir.',
         'undeliverable' => 'Mesej anda tidak dapat dihantar sekarang kerana laman ini tidak mempunyai alamat hubungan yang dikonfigurasikan. Sila cuba lagi kemudian.',
+        'refused' => 'Kami tidak dapat mengesahkan bahawa mesej ini dihantar oleh manusia. Cuba lagi.',
+        'check_not_loaded' => 'Semakan keselamatan tidak dimuatkan. Hidupkan JavaScript atau muat semula halaman untuk menghantar mesej.',
     ],
     'post' => [
         'upload' => 'Muat naik siaran',

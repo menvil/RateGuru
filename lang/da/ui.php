@@ -66,6 +66,8 @@ return [
         'submit' => 'Send besked',
         'sent' => 'Din besked er blevet sendt til administrationen.',
         'undeliverable' => 'Din besked kunne ikke leveres lige nu, fordi der ikke er konfigureret en kontaktadresse for dette websted. Prøv igen senere.',
+        'refused' => 'Vi kunne ikke bekræfte, at beskeden er sendt af et menneske. Prøv igen.',
+        'check_not_loaded' => 'Sikkerhedstjekket blev ikke indlæst. Slå JavaScript til, eller genindlæs siden for at sende beskeden.',
     ],
     'post' => [
         'upload' => 'Upload opslag',
