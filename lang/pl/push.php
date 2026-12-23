@@ -49,11 +49,11 @@ return [
         'done' => 'Zainstalowano. Znajdziesz ją wśród aplikacji.',
     ],
     'kinds' => [
-        'overtaken' => ['title' => 'Rankingi', 'description' => 'Gdy ktoś wyprzedzi cię w rankingu.'],
+        'overtaken' => ['title' => 'Rankingi', 'description' => 'Gdy ktoś wyprzedzi Cię w rankingu.'],
         'new_duel' => ['title' => 'Nowe pojedynki', 'description' => 'Gdy pojawi się nowy pojedynek.'],
         'rematch' => ['title' => 'Rewanże', 'description' => 'Gdy rywal czeka na rewanż po Twojej przegranej.'],
         'votes_waiting' => ['title' => 'Oczekujące głosy', 'description' => 'Gdy Twoje głosy oddane jako gość wciąż czekają na przypisanie do konta.'],
-        'come_back' => ['title' => 'Nowości', 'description' => 'Gdy nie zaglądasz tu od kilku dni.'],
+        'come_back' => ['title' => 'Co nowego', 'description' => 'Gdy nie zaglądasz tu od kilku dni.'],
         'top_of_day' => ['title' => 'Najlepsze tego dnia', 'description' => 'Posty, które tego dnia zdobyły najwięcej głosów.'],
     ],
 ];

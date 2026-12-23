@@ -34,7 +34,7 @@ return [
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
     'attributes' => [
-        'bio' => 'Hakkımda',
+        'bio' => 'Biyografi',
         'categoryId' => 'Kategori',
         'current_password' => 'Mevcut şifre',
         'description' => 'Açıklama',
@@ -53,5 +53,12 @@ return [
         'title' => 'Başlık',
         'url' => 'URL',
         'username' => 'Kullanıcı adı',
+        'authorAnswers' => 'Cevap',
+        'avatar' => 'Profil fotoğrafı',
+        'importedImageUrl' => 'Bağlantı',
+        'tag' => 'Etiket',
+        'video' => 'Video',
     ],
+    'file' => ':attribute alanı bir dosya olmalıdır.',
+    'mimetypes' => ':attribute alanı şu türde bir dosya olmalıdır: :values.',
 ];

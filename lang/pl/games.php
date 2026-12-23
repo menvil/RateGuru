@@ -17,7 +17,7 @@ return [
         'verdict_incorrect' => 'Nie do końca.',
         'verdict_neutral' => 'Ta runda nie jest punktowana.',
         'shares_detail' => 'Na :site Twój wybór dostał :picked% głosów za, a drugi — :other%.',
-        'continue' => 'Dalej',
+        'continue' => 'Kontynuuj',
         'next_pair' => 'Następna para',
         'see_result' => 'Zobacz mój wynik',
         'your_result' => 'Twój wynik',
@@ -104,7 +104,7 @@ return [
         'gate_skip' => 'Nie teraz',
         'champion_title' => 'Boss pokonany!',
         'champion_text' => 'Wygrywasz z :count rywalem z rzędu.|Wygrywasz ze wszystkimi :count rywalami z rzędu.|Wygrywasz ze wszystkimi :count rywalami z rzędu.',
-        'continue' => 'Dalej',
+        'continue' => 'Kontynuuj',
     ],
     'result' => [
         'og_title' => ':profile — :game',

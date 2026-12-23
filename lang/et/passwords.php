@@ -1,9 +1,9 @@
 <?php
 
 return [
-    'reset' => 'Sinu parool on lähtestatud.',
-    'sent' => 'Saatsime sulle e-postiga parooli lähtestamise lingi.',
-    'throttled' => 'Palun oota enne uuesti proovimist.',
-    'token' => 'See parooli lähtestamise link on kehtetu.',
-    'user' => 'Selle e-posti aadressiga kasutajat ei leitud.',
+    'reset' => 'Teie parool on lähtestatud.',
+    'sent' => 'Saatsime teile e-postiga parooli lähtestamise lingi.',
+    'throttled' => 'Oodake veidi, enne kui uuesti proovite.',
+    'token' => 'See parooli lähtestamise link enam ei kehti.',
+    'user' => 'Selle e-posti aadressiga kontot ei leitud.',
 ];

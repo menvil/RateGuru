@@ -15,8 +15,8 @@ return [
     'share_this_post' => 'Bejegyzés megosztása',
     'share_via' => 'Megosztás itt:',
     'share_unavailable' => 'A megosztás nem érhető el',
-    'copy_failed' => 'Az automatikus másolás nem sikerült. Jelöld ki és másold ki kézzel.',
-    'picture_copied' => 'A kép kimásolva. Nyisd meg a(z) :provider alkalmazást, és illeszd be.',
+    'copy_failed' => 'Az automatikus másolás nem sikerült. Jelölje ki a linket, és másolja ki kézzel.',
+    'picture_copied' => 'A kép kimásolva. Nyissa meg a(z) :provider alkalmazást, és illessze be.',
     'open_provider' => ':provider megnyitása',
-    'post_fallback_description' => 'Nézd meg és értékeld ezt a bejegyzést itt: :siteName.',
+    'post_fallback_description' => 'Nézze meg és értékelje ezt a bejegyzést itt: :siteName.',
 ];

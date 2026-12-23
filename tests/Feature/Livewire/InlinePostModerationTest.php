@@ -127,7 +127,7 @@ it('shows error when hiding non published post', function () {
         ->test(InlinePostModeration::class, ['postId' => $post->id])
         ->call('hide')
         ->assertNotDispatched('post-moderated')
-        ->assertSet('error', 'Post status is invalid for this moderation action.');
+        ->assertSet('error', 'This cannot be done to the post in its current state.');
 
     expect($post->fresh()->status)->toBe(PostStatus::Pending);
 });

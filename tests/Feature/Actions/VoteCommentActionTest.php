@@ -82,7 +82,7 @@ it('does not let users vote on hidden comments', function () {
     $comment = Comment::factory()->for(Post::factory()->published(), 'post')->create(['status' => CommentStatus::Hidden]);
 
     expect(fn () => app(VoteCommentAction::class)->handle($user, $comment, VoteType::Up))
-        ->toThrow(CannotVoteCommentException::class, 'Comment cannot be voted on.');
+        ->toThrow(CannotVoteCommentException::class, 'This comment cannot be voted on.');
 });
 
 it('rejects a vote made with a stale instance after the comment was hidden', function () {
@@ -96,7 +96,7 @@ it('rejects a vote made with a stale instance after the comment was hidden', fun
     expect($staleComment->status)->toBe(CommentStatus::Visible);
 
     expect(fn () => app(VoteCommentAction::class)->handle($user, $staleComment, VoteType::Up))
-        ->toThrow(CannotVoteCommentException::class, 'Comment cannot be voted on.');
+        ->toThrow(CannotVoteCommentException::class, 'This comment cannot be voted on.');
 
     $this->assertDatabaseMissing('comment_votes', [
         'user_id' => $user->id,
@@ -111,7 +111,7 @@ it('rejects a vote made with a stale instance after the author deleted the comme
     Comment::query()->whereKey($staleComment->id)->update(['deleted_at' => now()]);
 
     expect(fn () => app(VoteCommentAction::class)->handle($user, $staleComment, VoteType::Up))
-        ->toThrow(CannotVoteCommentException::class, 'Comment cannot be voted on.');
+        ->toThrow(CannotVoteCommentException::class, 'This comment cannot be voted on.');
 
     $this->assertDatabaseMissing('comment_votes', [
         'user_id' => $user->id,

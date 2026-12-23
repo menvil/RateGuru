@@ -1,9 +1,9 @@
 <?php
 
 return [
-    'reset' => 'La tua password è stata reimpostata.',
-    'sent' => 'Ti abbiamo inviato via e-mail il link per reimpostare la password.',
-    'throttled' => 'Attendi prima di riprovare.',
-    'token' => 'Questo token per reimpostare la password non è valido.',
-    'user' => 'Non troviamo nessun utente con questo indirizzo e-mail.',
+    'reset' => 'La sua password è stata reimpostata.',
+    'sent' => 'Le abbiamo inviato via e-mail un link per reimpostare la password.',
+    'throttled' => 'Attenda un momento prima di riprovare.',
+    'token' => 'Questo link per reimpostare la password non è più valido.',
+    'user' => 'Non troviamo nessun account con questo indirizzo e-mail.',
 ];

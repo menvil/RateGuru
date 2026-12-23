@@ -66,7 +66,8 @@ it('rejects non image avatar upload', function () {
         ->test(EditProfileForm::class)
         ->set('avatar', $file)
         ->call('save')
-        ->assertHasErrors(['avatar']);
+        ->assertHasErrors(['avatar'])
+        ->assertSee('This type of image is not supported. Choose JPEG, PNG, WebP.');
 });
 
 it('rejects oversized avatar upload', function () {
@@ -81,7 +82,8 @@ it('rejects oversized avatar upload', function () {
         ->test(EditProfileForm::class)
         ->set('avatar', $file)
         ->call('save')
-        ->assertHasErrors(['avatar']);
+        ->assertHasErrors(['avatar'])
+        ->assertSee('This image is larger than 5 MB.');
 });
 
 it('does not change the avatar asset when no avatar is uploaded', function () {

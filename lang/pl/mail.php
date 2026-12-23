@@ -6,7 +6,7 @@ return [
     'fallback_greeting' => 'Cześć!',
     'error_greeting' => 'Ups!',
     'rights_reserved' => 'Wszelkie prawa zastrzeżone.',
-    'action_fallback' => 'Jeśli masz problem z kliknięciem przycisku „:action”, skopiuj poniższy adres URL i wklej go w przeglądarce:',
+    'action_fallback' => 'Jeśli przycisk „:action” nie działa, skopiuj ten link do przeglądarki:',
 
     'verify' => [
         'subject' => 'Potwierdź swój adres e-mail',
@@ -18,10 +18,10 @@ return [
 
     'reset' => [
         'subject' => 'Zresetuj hasło',
-        'line' => 'Otrzymujesz tę wiadomość, ponieważ otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta.',
+        'line' => 'Otrzymaliśmy prośbę o zresetowanie hasła do Twojego konta.',
         'action' => 'Zresetuj hasło',
         'expire' => 'Ten link do resetowania hasła wygaśnie za :count min.',
-        'ignore' => 'Jeśli prośba o zresetowanie hasła nie pochodzi od Ciebie, nie musisz nic robić.',
+        'ignore' => 'Jeśli to nie Ty, nie musisz nic robić.',
     ],
 
     'contact' => [

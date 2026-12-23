@@ -9,7 +9,7 @@ return [
     'cancel' => 'Avbryt',
     'loading' => 'Laddar…',
 
-    'unsupported_reason_download_and_upload' => 'Den här länken kan inte importeras automatiskt. Ladda ned bilden och ladda upp den manuellt.',
+    'unsupported_reason_download_and_upload' => 'Den här länken kan inte importeras automatiskt. Ladda ner bilden och ladda upp den manuellt.',
 
     'errors' => [
         'invalid_url' => 'Ange en giltig webbadress.',
@@ -24,5 +24,5 @@ return [
         'site_refusing' => 'Sajten lämnar inte ut filen just nu. Ladda ner den och ladda upp den från din enhet.',
     ],
 
-    'manual_upload_hint' => 'Ladda ned bilden och ladda upp den manuellt.',
+    'manual_upload_hint' => 'Ladda ner bilden och ladda upp den manuellt.',
 ];

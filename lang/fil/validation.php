@@ -53,5 +53,12 @@ return [
         'title' => 'pamagat',
         'url' => 'URL',
         'username' => 'username',
+        'authorAnswers' => 'sagot',
+        'avatar' => 'larawan sa profile',
+        'importedImageUrl' => 'link',
+        'tag' => 'tag',
+        'video' => 'video',
     ],
+    'file' => 'Dapat ay file ang field na :attribute.',
+    'mimetypes' => 'Dapat ay file na may uri na :values ang field na :attribute.',
 ];

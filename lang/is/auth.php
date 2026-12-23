@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Þessar innskráningarupplýsingar passa ekki við skrár okkar.',
-    'password' => 'Lykilorðið sem var slegið inn er rangt.',
-    'throttle' => 'Of margar innskráningartilraunir. Reyndu aftur eftir :seconds sekúndur.',
+    'failed' => 'Rangt netfang eða lykilorð.',
+    'password' => 'Rangt lykilorð.',
+    'throttle' => 'Of margar tilraunir. Reyndu aftur eftir :seconds sekúndur.',
     'username_unavailable' => 'Ekki tókst að búa til einkvæmt notandanafn. Prófaðu annað nafn.',
-    'session_ended' => 'Lotunni þinni lauk vegna þess að innskráningarupplýsingum þessa aðgangs var breytt. Skráðu þig inn aftur.',
+    'session_ended' => 'Við skráðum þig út vegna þess að innskráningarupplýsingum þessa aðgangs var breytt. Skráðu þig inn aftur.',
 
     'prompts' => [
         'no_account' => 'Ertu ekki með aðgang?',
@@ -32,7 +32,7 @@ return [
         'title' => 'Nýskráning',
         'action' => 'Nýskrá',
         'refused' => 'Ekki tókst að ljúka skráningunni. Reyndu aftur síðar.',
-        'javascript_required' => 'Öryggisathugunin hlóðst ekki. Kveiktu á JavaScript eða endurhlaðaðu síðuna til að ljúka skráningunni.',
+        'javascript_required' => 'Öryggisathugunin hlóðst ekki. Kveiktu á JavaScript eða endurhlaðaðu síðunni til að ljúka skráningunni.',
         'age_terms' => 'Ég er 18 ára eða eldri og samþykki :terms og :privacy.',
         'age_terms_required' => 'Staðfestu að þú sért 18 ára eða eldri og samþykkir notkunarskilmálana og persónuverndarstefnuna.',
         'terms_link' => 'notkunarskilmálana',
@@ -47,7 +47,7 @@ return [
 
         'change' => 'Breyta',
 
-        'signs_in_with' => 'Þetta netfang skráir sig inn með :provider.',
+        'signs_in_with' => 'Þetta netfang er notað til innskráningar með :provider.',
 
         'failed' => 'Ekki tókst að athuga netfangið. Reyndu aftur.',
 
@@ -57,8 +57,8 @@ return [
 
     'forgot_password' => [
         'title' => 'Endurstilla lykilorð',
-        'intro' => 'Gleymdirðu lykilorðinu? Ekkert mál. Gefðu okkur upp netfangið þitt og við sendum þér tölvupóst með hlekk til að endurstilla lykilorðið svo þú getir valið nýtt.',
-        'action' => 'Senda hlekk til að endurstilla lykilorð',
+        'intro' => 'Sláðu inn netfangið þitt og við sendum þér tengil til að velja nýtt lykilorð.',
+        'action' => 'Senda mér tengil',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Þetta er öruggt svæði forritsins. Staðfestu lykilorðið þitt áður en þú heldur áfram.',
+        'intro' => 'Staðfestu lykilorðið þitt til að halda áfram.',
         'action' => 'Staðfesta',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'Til að gæta öryggis þíns skaltu staðfesta að þetta sért þú: skráðu þig aftur inn með aðgangi sem er tengdur prófílnum þínum.',
         'continue_with' => 'Halda áfram með :provider',
         'mismatch' => 'Þessi :provider-aðgangur er ekki sá sem er tengdur prófílnum þínum.',
-        'no_method' => 'Aðgangurinn þinn er hvorki með lykilorð né innskráningu sem virkar núna. Settu fyrst lykilorð — við sendum þér hlekk í tölvupósti.',
+        'no_method' => 'Aðgangurinn þinn er hvorki með lykilorð né aðra innskráningarleið sem virkar núna. Settu fyrst lykilorð — við sendum þér tengil í tölvupósti.',
         'confirmed' => 'Staðfest. Þú getur haldið áfram núna.',
     ],
 
     'verify_email' => [
-        'intro' => 'Takk fyrir að skrá þig! Áður en þú byrjar, gætirðu staðfest netfangið þitt með því að smella á hlekkinn sem við vorum að senda þér í tölvupósti? Ef þú fékkst ekki tölvupóstinn sendum við þér gjarnan annan.',
+        'intro' => 'Takk fyrir að skrá þig! Opnaðu tengilinn sem við sendum á netfangið þitt til að staðfesta það. Ef pósturinn hefur ekki borist getum við sent annan.',
         'link_sent' => 'Nýr staðfestingartengill hefur verið sendur á núverandi netfangið þitt.',
-        'resend' => 'Senda staðfestingarpóst aftur',
+        'resend' => 'Senda póstinn aftur',
         'confirmed' => 'Netfangið þitt hefur verið staðfest.',
         'link_expired' => 'Þessi staðfestingartengill er útrunninn. Biddu um nýjan hér fyrir neðan.',
         'throttled' => 'Þú getur beðið um nýjan tengil eftir :minutes mín.',
@@ -92,11 +92,11 @@ return [
         'continue_with' => 'Halda áfram með :provider',
         'age_terms' => 'Með því að halda áfram staðfestir þú að þú sért 18 ára eða eldri og samþykkir :terms og :privacy.',
         'unavailable' => 'Innskráning með :provider er ekki í boði eins og er.',
-        'unavailable_notice' => 'Slökkt er á innskráningu með :provider. Ef þú skráðir þig áður inn með :provider skaltu setja lykilorð fyrir aðganginn þinn — við sendum þér hlekk í tölvupósti.',
+        'unavailable_notice' => 'Slökkt er á innskráningu með :provider. Ef þú skráðir þig áður inn með :provider skaltu setja lykilorð fyrir aðganginn þinn — við sendum þér tengil í tölvupósti.',
         'unavailable_set_password' => 'Setja lykilorð',
         'cancelled' => 'Hætt var við innskráningu með :provider. Reyndu aftur.',
         'failed' => 'Ekki tókst að skrá þig inn með :provider. Reyndu aftur.',
-        'expired' => 'Innskráningin með :provider rann út áður en henni lauk. Byrjaðu aftur.',
+        'expired' => 'Innskráning með :provider tók of langan tíma. Byrjaðu aftur.',
         'email_missing' => 'Aðgangurinn þinn hjá :provider deildi ekki netfangi og því er ekki hægt að nota hann til innskráningar.',
         'email_taken' => 'Netfang þessa aðgangs hjá :provider tilheyrir öðrum aðgangi á :site. Skráðu þig inn á þann aðgang til að tengja :provider þar.',
         'link_expired' => 'Lotan til að tengja aðganginn rann út eða breyttist. Byrjaðu aftur að tengja aðganginn.',

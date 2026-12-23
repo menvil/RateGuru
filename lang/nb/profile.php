@@ -34,15 +34,15 @@ return [
     'information' => [
         'title' => 'Profilinformasjon',
         'description' => 'Oppdater profilinformasjonen og e-postadressen til kontoen din.',
-        'email_unverified' => 'E-postadressen din er ikke bekreftet.',
+        'email_unverified' => 'E-postadressen din er ikke bekreftet ennå.',
         'email_changed_meanwhile' => 'E-postadressen din ble endret i en annen fane eller økt. Last inn siden på nytt for å se den før du lagrer.',
-        'resend_verification' => 'Klikk her for å sende bekreftelses-e-posten på nytt.',
+        'resend_verification' => 'Send bekreftelses-e-posten på nytt.',
         'verification_sent' => 'En ny bekreftelseslenke er sendt til e-postadressen din.',
     ],
 
     'password' => [
         'update_title' => 'Oppdater passord',
-        'update_description' => 'Sørg for at kontoen din bruker et langt, tilfeldig passord for å holde den sikker.',
+        'update_description' => 'Bruk et langt, tilfeldig passord for å holde kontoen din trygg.',
         'current' => 'Nåværende passord',
         'new' => 'Nytt passord',
         'set_title' => 'Angi et passord',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Slett konto',
-        'description' => 'Når kontoen din er slettet, blir alle ressursene og dataene dens slettet permanent. Før du sletter kontoen, bør du laste ned data eller informasjon du ønsker å beholde.',
+        'description' => 'Kontoen din og alt i den blir slettet permanent. Last først ned det du vil beholde.',
         'action' => 'Slett konto',
-        'confirm_title' => 'Er du sikker på at du vil slette kontoen din?',
-        'confirm_with_password' => 'Når kontoen din er slettet, blir alle ressursene og dataene dens slettet permanent. Skriv inn passordet ditt for å bekrefte at du vil slette kontoen din permanent.',
-        'confirm_with_email' => 'Når kontoen din er slettet, blir alle ressursene og dataene dens slettet permanent. Kontoen din har ikke noe passord, så skriv inn e-postadressen din (:email) for å bekrefte.',
+        'confirm_title' => 'Vil du slette kontoen din?',
+        'confirm_with_password' => 'Kontoen din og alt i den blir slettet permanent. Skriv inn passordet ditt for å bekrefte.',
+        'confirm_with_email' => 'Kontoen din og alt i den blir slettet permanent. Kontoen din har ikke noe passord, så skriv inn e-postadressen din (:email) for å bekrefte.',
         'email_mismatch' => 'Dette er ikke e-postadressen til kontoen din.',
     ],
 

@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Šie prisijungimo duomenys neatitinka mūsų turimų duomenų.',
-    'password' => 'Nurodytas slaptažodis neteisingas.',
-    'throttle' => 'Per daug bandymų prisijungti. Bandykite dar kartą po :seconds sek.',
+    'failed' => 'Neteisingas el. paštas arba slaptažodis.',
+    'password' => 'Neteisingas slaptažodis.',
+    'throttle' => 'Per daug bandymų. Bandykite dar kartą po :seconds sek.',
     'username_unavailable' => 'Nepavyko sukurti unikalaus naudotojo vardo. Pabandykite kitą vardą.',
-    'session_ended' => 'Jūsų sesija baigėsi, nes pasikeitė šios paskyros prisijungimo duomenys. Prisijunkite iš naujo.',
+    'session_ended' => 'Šios paskyros prisijungimo duomenys pasikeitė, todėl reikia prisijungti iš naujo.',
 
     'prompts' => [
         'no_account' => 'Neturite paskyros?',
@@ -47,7 +47,7 @@ return [
 
         'change' => 'Keisti',
 
-        'signs_in_with' => 'Šis el. paštas jungiasi per :provider.',
+        'signs_in_with' => 'Su šiuo el. paštu prisijungiama per :provider.',
 
         'failed' => 'Nepavyko patikrinti šio el. pašto. Bandykite dar kartą.',
 
@@ -57,8 +57,8 @@ return [
 
     'forgot_password' => [
         'title' => 'Slaptažodžio atkūrimas',
-        'intro' => 'Pamiršote slaptažodį? Nieko tokio. Nurodykite savo el. pašto adresą ir atsiųsime slaptažodžio atkūrimo nuorodą, kuria galėsite pasirinkti naują slaptažodį.',
-        'action' => 'Siųsti slaptažodžio atkūrimo nuorodą',
+        'intro' => 'Įveskite savo el. pašto adresą ir atsiųsime nuorodą naujam slaptažodžiui nustatyti.',
+        'action' => 'Atsiųsti nuorodą',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Tai saugi programos sritis. Prieš tęsdami patvirtinkite savo slaptažodį.',
+        'intro' => 'Įveskite slaptažodį, kad tęstumėte.',
         'action' => 'Patvirtinti',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'Jūsų saugumui patvirtinkite, kad tai jūs: dar kartą prisijunkite paskyra, susieta su jūsų profiliu.',
         'continue_with' => 'Tęsti su :provider',
         'mismatch' => 'Ši :provider paskyra nėra ta, kuri susieta su jūsų profiliu.',
-        'no_method' => 'Jūsų paskyra neturi slaptažodžio ir šiuo metu veikiančio prisijungimo būdo. Pirmiausia nustatykite slaptažodį — atsiųsime jums nuorodą el. paštu.',
+        'no_method' => 'Jūsų paskyra neturi slaptažodžio, o kito veikiančio prisijungimo būdo šiuo metu nėra. Pirmiausia nustatykite slaptažodį – atsiųsime jums nuorodą el. paštu.',
         'confirmed' => 'Patvirtinta. Dabar galite tęsti.',
     ],
 
     'verify_email' => [
-        'intro' => 'Ačiū, kad užsiregistravote! Prieš pradėdami patvirtinkite savo el. pašto adresą paspausdami nuorodą, kurią ką tik išsiuntėme jums el. paštu. Jei laiško negavote, mielai atsiųsime kitą.',
+        'intro' => 'Ačiū, kad užsiregistravote! Atidarykite nuorodą iš laiško, kurį jums išsiuntėme, kad patvirtintumėte savo el. pašto adresą. Jei laiško negavote, galime išsiųsti kitą.',
         'link_sent' => 'Nauja patvirtinimo nuoroda išsiųsta jūsų dabartiniu el. pašto adresu.',
-        'resend' => 'Siųsti patvirtinimo laišką dar kartą',
+        'resend' => 'Siųsti laišką dar kartą',
         'confirmed' => 'Jūsų el. pašto adresas patvirtintas.',
         'link_expired' => 'Šios patvirtinimo nuorodos galiojimas baigėsi. Žemiau paprašykite naujos.',
         'throttled' => 'Naujos nuorodos galėsite paprašyti po :minutes min.',
@@ -96,7 +96,7 @@ return [
         'unavailable_set_password' => 'Nustatyti slaptažodį',
         'cancelled' => 'Prisijungimas per :provider atšauktas. Bandykite dar kartą.',
         'failed' => 'Nepavyko jūsų prijungti per :provider. Bandykite dar kartą.',
-        'expired' => 'Prisijungimo per :provider laikas baigėsi anksčiau, nei jis buvo užbaigtas. Pradėkite iš naujo.',
+        'expired' => 'Prisijungimas per :provider užtruko per ilgai. Pradėkite iš naujo.',
         'email_missing' => 'Jūsų :provider paskyra nepateikė el. pašto adreso, todėl jos negalima naudoti prisijungimui.',
         'email_taken' => 'Šios :provider paskyros el. pašto adresas priklauso kitai :site paskyrai. Prisijunkite prie tos paskyros ir susiekite :provider joje.',
         'link_expired' => 'Paskyros susiejimo sesija baigėsi arba pasikeitė. Pradėkite susieti paskyrą iš naujo.',

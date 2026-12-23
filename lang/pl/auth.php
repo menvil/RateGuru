@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Podane dane logowania są nieprawidłowe.',
-    'password' => 'Podane hasło jest nieprawidłowe.',
-    'throttle' => 'Zbyt wiele prób logowania. Spróbuj ponownie za :seconds s.',
+    'failed' => 'Nieprawidłowy e-mail lub hasło.',
+    'password' => 'Nieprawidłowe hasło.',
+    'throttle' => 'Zbyt wiele prób. Spróbuj ponownie za :seconds s.',
     'username_unavailable' => 'Nie udało się utworzyć unikalnej nazwy użytkownika. Spróbuj użyć innej nazwy.',
-    'session_ended' => 'Twoja sesja została zakończona, ponieważ dane logowania do tego konta uległy zmianie. Zaloguj się ponownie.',
+    'session_ended' => 'Wylogowano Cię, ponieważ zmieniły się dane logowania do tego konta. Zaloguj się ponownie.',
 
     'prompts' => [
         'no_account' => 'Nie masz konta?',
@@ -43,11 +43,11 @@ return [
 
     'email_first' => [
 
-        'continue' => 'Dalej',
+        'continue' => 'Kontynuuj',
 
         'change' => 'Zmień',
 
-        'signs_in_with' => 'Ten e-mail loguje się przez :provider.',
+        'signs_in_with' => 'Z tym adresem e-mail logujesz się przez :provider.',
 
         'failed' => 'Nie udało się sprawdzić tego e-maila. Spróbuj ponownie.',
 
@@ -57,8 +57,8 @@ return [
 
     'forgot_password' => [
         'title' => 'Resetowanie hasła',
-        'intro' => 'Nie pamiętasz hasła? Nie ma problemu. Podaj swój adres e-mail, a wyślemy Ci link do zresetowania hasła, dzięki któremu ustawisz nowe.',
-        'action' => 'Wyślij link do resetowania hasła',
+        'intro' => 'Podaj swój adres e-mail, a wyślemy Ci link do ustawienia nowego hasła.',
+        'action' => 'Wyślij mi link',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'To jest chroniony obszar aplikacji. Zanim przejdziesz dalej, potwierdź swoje hasło.',
+        'intro' => 'Potwierdź swoje hasło, aby kontynuować.',
         'action' => 'Potwierdź',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'Dla Twojego bezpieczeństwa potwierdź, że to Ty: zaloguj się ponownie kontem połączonym z Twoim profilem.',
         'continue_with' => 'Kontynuuj przez :provider',
         'mismatch' => 'To konto :provider nie jest kontem połączonym z Twoim profilem.',
-        'no_method' => 'Twoje konto nie ma hasła ani działającego teraz sposobu logowania. Najpierw ustaw hasło — wyślemy Ci link e-mailem.',
+        'no_method' => 'Twoje konto nie ma hasła ani innego działającego teraz sposobu logowania. Najpierw ustaw hasło — wyślemy Ci link e-mailem.',
         'confirmed' => 'Potwierdzono. Możesz teraz kontynuować.',
     ],
 
     'verify_email' => [
-        'intro' => 'Dziękujemy za rejestrację! Zanim zaczniesz, potwierdź swój adres e-mail, klikając link, który właśnie Ci wysłaliśmy. Jeśli wiadomość do Ciebie nie dotarła, chętnie wyślemy kolejną.',
+        'intro' => 'Dziękujemy za rejestrację! Otwórz link, który wysłaliśmy na Twój adres e-mail, aby go potwierdzić. Jeśli wiadomość nie dotarła, możemy wysłać kolejną.',
         'link_sent' => 'Nowy link potwierdzający został wysłany na Twój aktualny adres e-mail.',
-        'resend' => 'Wyślij ponownie e-mail weryfikacyjny',
+        'resend' => 'Wyślij e-mail ponownie',
         'confirmed' => 'Twój adres e-mail został potwierdzony.',
         'link_expired' => 'Ten link potwierdzający wygasł. Poproś poniżej o nowy.',
         'throttled' => 'O nowy link możesz poprosić za :minutes min.',
@@ -95,8 +95,8 @@ return [
         'unavailable_notice' => 'Logowanie przez :provider jest wyłączone. Jeśli Twoje konto korzystało z logowania przez :provider, ustaw do niego hasło — wyślemy Ci link e-mailem.',
         'unavailable_set_password' => 'Ustaw hasło',
         'cancelled' => 'Logowanie przez :provider zostało anulowane. Spróbuj ponownie.',
-        'failed' => 'Nie udało się zalogować Cię przez :provider. Spróbuj ponownie.',
-        'expired' => 'Logowanie przez :provider wygasło, zanim zostało ukończone. Zacznij od nowa.',
+        'failed' => 'Nie udało się zalogować przez :provider. Spróbuj ponownie.',
+        'expired' => 'Logowanie przez :provider trwało zbyt długo. Zacznij od nowa.',
         'email_missing' => 'Twoje konto :provider nie udostępniło adresu e-mail, więc nie można go użyć do logowania.',
         'email_taken' => 'Adres e-mail tego konta :provider należy do innego konta :site. Zaloguj się na tamto konto, aby połączyć z nim :provider.',
         'link_expired' => 'Sesja łączenia konta wygasła lub uległa zmianie. Rozpocznij łączenie konta od nowa.',

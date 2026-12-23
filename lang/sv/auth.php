@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Inloggningsuppgifterna stämmer inte med våra uppgifter.',
-    'password' => 'Lösenordet är felaktigt.',
-    'throttle' => 'För många inloggningsförsök. Försök igen om :seconds sekunder.',
+    'failed' => 'Fel e-postadress eller lösenord.',
+    'password' => 'Fel lösenord.',
+    'throttle' => 'För många försök. Försök igen om :seconds sekunder.',
     'username_unavailable' => 'Det gick inte att skapa ett unikt användarnamn. Försök med ett annat namn.',
-    'session_ended' => 'Din session har avslutats eftersom inloggningsuppgifterna för det här kontot har ändrats. Logga in igen.',
+    'session_ended' => 'Du loggades ut eftersom inloggningsuppgifterna för det här kontot har ändrats. Logga in igen.',
 
     'prompts' => [
         'no_account' => 'Har du inget konto?',
@@ -47,7 +47,7 @@ return [
 
         'change' => 'Ändra',
 
-        'signs_in_with' => 'Den här e-postadressen loggar in med :provider.',
+        'signs_in_with' => 'Med den här e-postadressen loggar du in via :provider.',
 
         'failed' => 'Vi kunde inte kontrollera den här e-postadressen. Försök igen.',
 
@@ -57,8 +57,8 @@ return [
 
     'forgot_password' => [
         'title' => 'Återställ lösenord',
-        'intro' => 'Glömt ditt lösenord? Inga problem. Ange din e-postadress så skickar vi en länk där du kan välja ett nytt lösenord.',
-        'action' => 'Skicka länk för återställning',
+        'intro' => 'Ange din e-postadress så skickar vi en länk där du kan välja ett nytt lösenord.',
+        'action' => 'Mejla mig en länk',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Det här är ett skyddat område. Bekräfta ditt lösenord innan du fortsätter.',
+        'intro' => 'Bekräfta ditt lösenord för att fortsätta.',
         'action' => 'Bekräfta',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'För din säkerhet behöver du bekräfta att det är du: logga in igen med ett konto som är kopplat till din profil.',
         'continue_with' => 'Fortsätt med :provider',
         'mismatch' => 'Det :provider-kontot är inte det som är kopplat till din profil.',
-        'no_method' => 'Ditt konto har varken lösenord eller någon inloggning som fungerar just nu. Skapa ett lösenord först – vi skickar en länk till dig via e-post.',
+        'no_method' => 'Ditt konto har varken lösenord eller något annat inloggningssätt som fungerar just nu. Skapa ett lösenord först – vi skickar en länk till dig via e-post.',
         'confirmed' => 'Bekräftat. Du kan fortsätta nu.',
     ],
 
     'verify_email' => [
-        'intro' => 'Tack för att du registrerade dig! Innan du sätter igång: bekräfta din e-postadress genom att klicka på länken vi just skickade till dig. Om du inte har fått mejlet skickar vi gärna ett nytt.',
+        'intro' => 'Tack för att du registrerade dig! Öppna länken som vi skickade till din e-postadress för att bekräfta den. Om mejlet inte har kommit fram kan vi skicka ett nytt.',
         'link_sent' => 'En ny bekräftelselänk har skickats till din nuvarande e-postadress.',
-        'resend' => 'Skicka bekräftelsemejlet igen',
+        'resend' => 'Skicka mejlet igen',
         'confirmed' => 'Din e-postadress är bekräftad.',
         'link_expired' => 'Den här bekräftelselänken har gått ut. Begär en ny nedan.',
         'throttled' => 'Du kan begära en ny länk om :minutes min.',
@@ -96,7 +96,7 @@ return [
         'unavailable_set_password' => 'Ange ett lösenord',
         'cancelled' => 'Inloggningen med :provider avbröts. Försök igen.',
         'failed' => 'Vi kunde inte logga in dig med :provider. Försök igen.',
-        'expired' => 'Din inloggning med :provider gick ut innan den slutfördes. Börja om från början.',
+        'expired' => 'Inloggningen med :provider tog för lång tid. Börja om från början.',
         'email_missing' => 'Ditt :provider-konto delade ingen e-postadress, så det kan inte användas för att logga in.',
         'email_taken' => 'E-postadressen för det här :provider-kontot tillhör ett annat :site-konto. Logga in på det kontot för att koppla :provider där.',
         'link_expired' => 'Sessionen för att koppla kontot har gått ut eller ändrats. Börja koppla kontot igen.',

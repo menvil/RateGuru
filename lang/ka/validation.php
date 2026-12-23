@@ -6,7 +6,7 @@ return [
     'string' => ':attribute უნდა იყოს ტექსტი.',
     'max' => [
         'array' => ':attribute უნდა შეიცავდეს არაუმეტეს :max ელემენტს.',
-        'file' => ':attribute არ უნდა აღემატებოდეს :max კილობაიტს.',
+        'file' => ':attribute არ უნდა აღემატებოდეს :max კბ-ს.',
         'string' => ':attribute არ უნდა აღემატებოდეს :max სიმბოლოს.',
     ],
     'min' => [
@@ -16,8 +16,8 @@ return [
     'unique' => ':attribute უკვე დაკავებულია.',
     'email' => ':attribute უნდა იყოს ელფოსტის სწორი მისამართი.',
     'confirmed' => ':attribute არ ემთხვევა დადასტურებას.',
-    'array' => ':attribute უნდა იყოს მასივი.',
-    'boolean' => ':attribute უნდა იყოს ჭეშმარიტი ან მცდარი.',
+    'array' => ':attribute უნდა იყოს სია.',
+    'boolean' => ':attribute უნდა იყოს „კი“ ან „არა“.',
     'current_password' => 'პაროლი არასწორია.',
     'dimensions' => 'ველში :attribute მითითებულ სურათს არასწორი ზომები აქვს.',
     'enum' => 'არჩეული :attribute არასწორია.',
@@ -53,5 +53,12 @@ return [
         'title' => 'სათაური',
         'url' => 'ბმული',
         'username' => 'მომხმარებლის სახელი',
+        'authorAnswers' => 'პასუხი',
+        'avatar' => 'ავატარი',
+        'importedImageUrl' => 'ბმული',
+        'tag' => 'თეგი',
+        'video' => 'ვიდეო',
     ],
+    'file' => ':attribute უნდა იყოს ფაილი.',
+    'mimetypes' => ':attribute უნდა იყოს შემდეგი ტიპის ფაილი: :values.',
 ];

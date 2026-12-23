@@ -71,7 +71,7 @@ return [
         'preview_draft' => 'טיוטה',
     ],
     'duel' => [
-        'challenge_eyebrow' => 'דו-קרב · יריב :place מתוך :count',
+        'challenge_eyebrow' => 'דו־קרב · יריב :place מתוך :count',
         'challenge_title' => 'נצחו את :rival',
         'challenge_text' => 'סט חדש של זוגות. הסכימו עם הקהל :target פעם או יותר: תיקו נחשב לטובתך.|סט חדש של זוגות. הסכימו עם הקהל :target פעמים או יותר: תיקו נחשב לטובתך.',
         'challenge_button' => 'לקבל את האתגר',

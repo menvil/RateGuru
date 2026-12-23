@@ -7,6 +7,7 @@ use App\Exceptions\Profile\CannotUpdateProfileException;
 use App\Models\User;
 use App\Services\Media\Exceptions\ErasedImageException;
 use App\Services\Media\Exceptions\ImageIngestException;
+use App\Support\Media\UploadRefusals;
 use App\Support\Profile\ProfileValidationRules;
 use App\View\Components\AccountRestrictionNotice;
 use Illuminate\Contracts\View\View;
@@ -63,7 +64,7 @@ class EditProfileForm extends Component
             ['avatar' => $this->avatarRules()],
         );
 
-        $validated = $this->validate($rules);
+        $validated = $this->validate($rules, UploadRefusals::ofImage('avatar'));
         $validated['rating_activity_visibility'] ??= $this->rating_activity_visibility;
 
         try {

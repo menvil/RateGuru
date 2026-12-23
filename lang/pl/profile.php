@@ -34,16 +34,16 @@ return [
     'information' => [
         'title' => 'Informacje o profilu',
         'description' => 'Zaktualizuj informacje profilowe i adres e-mail swojego konta.',
-        'email_unverified' => 'Twój adres e-mail nie został zweryfikowany.',
+        'email_unverified' => 'Twój adres e-mail nie został jeszcze potwierdzony.',
         'email_changed_meanwhile' => 'Twój adres e-mail został zmieniony w innej karcie lub sesji. Przed zapisaniem odśwież stronę, aby go zobaczyć.',
-        'resend_verification' => 'Kliknij tutaj, aby ponownie wysłać e-mail weryfikacyjny.',
-        'verification_sent' => 'Nowy link weryfikacyjny został wysłany na Twój adres e-mail.',
+        'resend_verification' => 'Wyślij ponownie e-mail z linkiem potwierdzającym.',
+        'verification_sent' => 'Nowy link potwierdzający został wysłany na Twój adres e-mail.',
     ],
 
     'password' => [
         'update_title' => 'Zmień hasło',
         'update_description' => 'Używaj długiego, losowego hasła, aby Twoje konto było bezpieczne.',
-        'current' => 'Obecne hasło',
+        'current' => 'Aktualne hasło',
         'new' => 'Nowe hasło',
         'set_title' => 'Ustaw hasło',
         'set_description' => 'Logujesz się przez Google lub Facebooka, więc Twoje konto nie ma jeszcze hasła. Wyślemy Ci e-mailem link do jego ustawienia; potem możesz logować się także za pomocą adresu e-mail i hasła.',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Usuń konto',
-        'description' => 'Po usunięciu konta wszystkie jego zasoby i dane zostaną trwale usunięte. Przed usunięciem konta pobierz wszelkie dane lub informacje, które chcesz zachować.',
+        'description' => 'Twoje konto i wszystko, co się w nim znajduje, zostanie trwale usunięte. Najpierw pobierz to, co chcesz zachować.',
         'action' => 'Usuń konto',
-        'confirm_title' => 'Czy na pewno chcesz usunąć swoje konto?',
-        'confirm_with_password' => 'Po usunięciu konta wszystkie jego zasoby i dane zostaną trwale usunięte. Wpisz swoje hasło, aby potwierdzić, że chcesz trwale usunąć konto.',
-        'confirm_with_email' => 'Po usunięciu konta wszystkie jego zasoby i dane zostaną trwale usunięte. Twoje konto nie ma hasła, więc wpisz swój adres e-mail (:email), aby potwierdzić.',
+        'confirm_title' => 'Usunąć konto?',
+        'confirm_with_password' => 'Twoje konto i wszystko, co się w nim znajduje, zostanie trwale usunięte. Wpisz swoje hasło, aby potwierdzić.',
+        'confirm_with_email' => 'Twoje konto i wszystko, co się w nim znajduje, zostanie trwale usunięte. Twoje konto nie ma hasła, więc wpisz swój adres e-mail (:email), aby potwierdzić.',
         'email_mismatch' => 'To nie jest adres e-mail Twojego konta.',
     ],
 

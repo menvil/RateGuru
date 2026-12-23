@@ -20,6 +20,13 @@
                 <meta name="rg-live-updates" content="{{ json_encode($liveUpdates) }}">
             @endif
         @endauth
+        {{-- What the page says of a request that failed (resources/js/failed-requests.js); while debugging, Livewire shows the failure itself. --}}
+        <meta name="rg-failed-request" content="{{ json_encode(array_filter([
+            'expired' => __('ui.errors.expired_confirm'),
+            'limited' => __('ui.rate_limit.default'),
+            'unavailable' => __('ui.errors.unavailable_description'),
+            'failed' => config('app.debug') ? null : __('ui.errors.failed_toast'),
+        ])) }}">
         @include('layouts.partials.google-sign-in')
         @if ($trafficArrival = app(\App\Support\Traffic\Capture\TrafficArrival::class)->pending())
             <meta name="rg-arrival" content="{{ $trafficArrival }}">

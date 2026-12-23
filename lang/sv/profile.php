@@ -34,9 +34,9 @@ return [
     'information' => [
         'title' => 'Profilinformation',
         'description' => 'Uppdatera profilinformationen och e-postadressen för ditt konto.',
-        'email_unverified' => 'Din e-postadress är inte bekräftad.',
-        'email_changed_meanwhile' => 'Din e-postadress ändrades i en annan flik eller session. Läs in sidan igen för att se den innan du sparar.',
-        'resend_verification' => 'Klicka här för att skicka bekräftelsemejlet igen.',
+        'email_unverified' => 'Din e-postadress är inte bekräftad än.',
+        'email_changed_meanwhile' => 'Din e-postadress ändrades i en annan flik eller session. Ladda om sidan för att se den innan du sparar.',
+        'resend_verification' => 'Skicka bekräftelsemejlet igen.',
         'verification_sent' => 'En ny bekräftelselänk har skickats till din e-postadress.',
     ],
 
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Radera konto',
-        'description' => 'När ditt konto raderas raderas allt innehåll och all data som hör till det permanent. Ladda ned all data och information som du vill behålla innan du raderar ditt konto.',
+        'description' => 'Ditt konto och allt i det raderas permanent. Ladda först ner det du vill behålla.',
         'action' => 'Radera konto',
-        'confirm_title' => 'Är du säker på att du vill radera ditt konto?',
-        'confirm_with_password' => 'När ditt konto raderas raderas allt innehåll och all data som hör till det permanent. Ange ditt lösenord för att bekräfta att du vill radera ditt konto permanent.',
-        'confirm_with_email' => 'När ditt konto raderas raderas allt innehåll och all data som hör till det permanent. Ditt konto har inget lösenord, så skriv din e-postadress (:email) för att bekräfta.',
+        'confirm_title' => 'Radera ditt konto?',
+        'confirm_with_password' => 'Ditt konto och allt i det raderas permanent. Ange ditt lösenord för att bekräfta.',
+        'confirm_with_email' => 'Ditt konto och allt i det raderas permanent. Ditt konto har inget lösenord, så skriv din e-postadress (:email) för att bekräfta.',
         'email_mismatch' => 'Det här är inte e-postadressen för ditt konto.',
     ],
 

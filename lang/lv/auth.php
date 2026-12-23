@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Šie pieteikšanās dati neatbilst mūsu ierakstiem.',
-    'password' => 'Norādītā parole nav pareiza.',
-    'throttle' => 'Pārāk daudz pieteikšanās mēģinājumu. Lūdzu, mēģiniet vēlreiz pēc :seconds sek.',
+    'failed' => 'Nepareizs e-pasts vai parole.',
+    'password' => 'Nepareiza parole.',
+    'throttle' => 'Pārāk daudz mēģinājumu. Mēģiniet vēlreiz pēc :seconds sek.',
     'username_unavailable' => 'Neizdevās izveidot unikālu lietotājvārdu. Lūdzu, izmēģiniet citu vārdu.',
-    'session_ended' => 'Jūsu sesija ir beigusies, jo šī konta pieteikšanās dati ir mainīti. Lūdzu, piesakieties vēlreiz.',
+    'session_ended' => 'Šī konta pieteikšanās dati ir mainīti, tāpēc jāpiesakās vēlreiz.',
 
     'prompts' => [
         'no_account' => 'Vai jums nav konta?',
@@ -47,7 +47,7 @@ return [
 
         'change' => 'Mainīt',
 
-        'signs_in_with' => 'Šis e-pasts piesakās ar :provider.',
+        'signs_in_with' => 'Ar šo e-pastu piesakās, izmantojot :provider.',
 
         'failed' => 'Neizdevās pārbaudīt šo e-pastu. Mēģiniet vēlreiz.',
 
@@ -57,8 +57,8 @@ return [
 
     'forgot_password' => [
         'title' => 'Paroles atiestatīšana',
-        'intro' => 'Aizmirsāt paroli? Nekas. Norādiet savu e-pasta adresi, un mēs nosūtīsim paroles atiestatīšanas saiti, ar kuru varēsiet izvēlēties jaunu paroli.',
-        'action' => 'Nosūtīt paroles atiestatīšanas saiti',
+        'intro' => 'Ievadiet savu e-pasta adresi, un mēs nosūtīsim saiti jaunas paroles izvēlei.',
+        'action' => 'Nosūtīt saiti',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Šī ir lietotnes drošā sadaļa. Lūdzu, pirms turpināt, apstipriniet savu paroli.',
+        'intro' => 'Ievadiet paroli, lai turpinātu.',
         'action' => 'Apstiprināt',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'Jūsu drošībai apstipriniet, ka tas esat jūs: piesakieties vēlreiz ar kontu, kas savienots ar jūsu profilu.',
         'continue_with' => 'Turpināt ar :provider',
         'mismatch' => 'Šis :provider konts nav tas, kas savienots ar jūsu profilu.',
-        'no_method' => 'Jūsu kontam nav paroles un pašlaik nav arī strādājoša pieteikšanās veida. Vispirms iestatiet paroli — mēs jums nosūtīsim saiti pa e-pastu.',
+        'no_method' => 'Jūsu kontam nav paroles, un citi pieteikšanās veidi pašlaik nedarbojas. Vispirms iestatiet paroli — mēs nosūtīsim jums saiti pa e-pastu.',
         'confirmed' => 'Apstiprināts. Tagad varat turpināt.',
     ],
 
     'verify_email' => [
-        'intro' => 'Paldies, ka reģistrējāties! Pirms sākat, lūdzu, apstipriniet savu e-pasta adresi, noklikšķinot uz saites, ko tikko nosūtījām jums pa e-pastu. Ja e-pastu nesaņēmāt, mēs labprāt nosūtīsim vēl vienu.',
+        'intro' => 'Paldies, ka reģistrējāties! Atveriet saiti e-pastā, ko jums nosūtījām, lai apstiprinātu savu e-pasta adresi. Ja e-pastu nesaņēmāt, varam nosūtīt vēl vienu.',
         'link_sent' => 'Uz jūsu pašreizējo e-pasta adresi ir nosūtīta jauna apstiprinājuma saite.',
-        'resend' => 'Nosūtīt apstiprinājuma e-pastu vēlreiz',
+        'resend' => 'Nosūtīt e-pastu vēlreiz',
         'confirmed' => 'Jūsu e-pasta adrese ir apstiprināta.',
         'link_expired' => 'Šīs apstiprinājuma saites derīguma termiņš ir beidzies. Zemāk pieprasiet jaunu.',
         'throttled' => 'Jaunu saiti varēsiet pieprasīt pēc :minutes min.',
@@ -95,8 +95,8 @@ return [
         'unavailable_notice' => 'Pieteikšanās ar :provider ir izslēgta. Ja iepriekš pieteicāties ar :provider, iestatiet sava konta paroli — mēs nosūtīsim jums saiti pa e-pastu.',
         'unavailable_set_password' => 'Iestatīt paroli',
         'cancelled' => 'Pieteikšanās ar :provider tika atcelta. Lūdzu, mēģiniet vēlreiz.',
-        'failed' => 'Neizdevās jūs pieteikt ar :provider. Lūdzu, mēģiniet vēlreiz.',
-        'expired' => 'Pieteikšanās ar :provider beidzās, pirms tika pabeigta. Lūdzu, sāciet no jauna.',
+        'failed' => 'Neizdevās pieteikties ar :provider. Mēģiniet vēlreiz.',
+        'expired' => 'Pieteikšanās ar :provider ilga pārāk ilgi. Sāciet no jauna.',
         'email_missing' => 'Jūsu :provider konts nekopīgoja e-pasta adresi, tāpēc to nevar izmantot pieteikšanās vajadzībām.',
         'email_taken' => 'Šī :provider konta e-pasta adrese pieder citam :site kontam. Piesakieties tajā kontā, lai tur savienotu :provider.',
         'link_expired' => 'Konta savienošanas sesija ir beigusies vai mainījusies. Lūdzu, sāciet konta savienošanu no jauna.',

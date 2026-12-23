@@ -3,7 +3,7 @@
 return [
     'accepted' => 'Câmpul :attribute trebuie să fie acceptat.',
     'required' => 'Câmpul :attribute este obligatoriu.',
-    'string' => 'Câmpul :attribute trebuie să fie un șir de caractere.',
+    'string' => 'Câmpul :attribute trebuie să fie un text.',
     'max' => [
         'array' => 'Câmpul :attribute nu poate avea mai mult de :max elemente.',
         'file' => 'Câmpul :attribute nu poate depăși :max kilobyți.',
@@ -53,5 +53,12 @@ return [
         'title' => 'titlu',
         'url' => 'URL',
         'username' => 'nume de utilizator',
+        'authorAnswers' => 'răspuns',
+        'avatar' => 'fotografie de profil',
+        'importedImageUrl' => 'link',
+        'tag' => 'etichetă',
+        'video' => 'videoclip',
     ],
+    'file' => 'Câmpul :attribute trebuie să fie un fișier.',
+    'mimetypes' => 'Câmpul :attribute trebuie să fie un fișier de tipul: :values.',
 ];

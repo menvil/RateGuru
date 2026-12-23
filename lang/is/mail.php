@@ -6,7 +6,7 @@ return [
     'fallback_greeting' => 'Halló!',
     'error_greeting' => 'Úbbs!',
     'rights_reserved' => 'Allur réttur áskilinn.',
-    'action_fallback' => 'Ef þú átt í vandræðum með að smella á hnappinn „:action“ skaltu afrita vefslóðina hér fyrir neðan og líma hana í vafrann þinn:',
+    'action_fallback' => 'Ef hnappurinn „:action“ virkar ekki skaltu afrita þennan tengil í vafrann þinn:',
 
     'verify' => [
         'subject' => 'Staðfestu netfangið þitt',
@@ -18,10 +18,10 @@ return [
 
     'reset' => [
         'subject' => 'Endurstilltu lykilorðið þitt',
-        'line' => 'Þú færð þennan tölvupóst vegna þess að okkur barst beiðni um að endurstilla lykilorðið fyrir aðganginn þinn.',
+        'line' => 'Okkur barst beiðni um að endurstilla lykilorðið fyrir aðganginn þinn.',
         'action' => 'Endurstilla lykilorð',
-        'expire' => 'Þessi hlekkur til að endurstilla lykilorð rennur út eftir :count mínútur.',
-        'ignore' => 'Ef þú baðst ekki um að endurstilla lykilorðið þarftu ekki að gera neitt.',
+        'expire' => 'Þessi tengill til að endurstilla lykilorð rennur út eftir :count mínútur.',
+        'ignore' => 'Ef þetta varst ekki þú þarftu ekki að gera neitt.',
     ],
 
     'contact' => [

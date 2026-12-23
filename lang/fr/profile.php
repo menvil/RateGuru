@@ -15,7 +15,7 @@ return [
     'following' => 'Abonnements',
     'no_posts' => 'Aucune publication pour le moment',
     'processing_videos' => 'Vidéos en cours de traitement',
-    'processing_video' => 'En traitement',
+    'processing_video' => 'Traitement…',
     'no_posts_description' => 'Cet utilisateur n\'a encore rien publié.',
     'no_activity' => 'Aucune activité pour le moment',
     'activity_private' => 'L\'activité de cet utilisateur est privée.',
@@ -34,10 +34,10 @@ return [
     'information' => [
         'title' => 'Informations du profil',
         'description' => 'Mettez à jour les informations de profil et l\'adresse e-mail de votre compte.',
-        'email_unverified' => 'Votre adresse e-mail n\'est pas vérifiée.',
+        'email_unverified' => 'Votre adresse e-mail n’est pas encore confirmée.',
         'email_changed_meanwhile' => 'Votre adresse e-mail a été modifiée dans un autre onglet ou une autre session. Rechargez la page pour la voir avant d’enregistrer.',
-        'resend_verification' => 'Cliquez ici pour renvoyer l\'e-mail de vérification.',
-        'verification_sent' => 'Un nouveau lien de vérification a été envoyé à votre adresse e-mail.',
+        'resend_verification' => 'Renvoyer l’e-mail de confirmation.',
+        'verification_sent' => 'Un nouveau lien de confirmation a été envoyé à votre adresse e-mail.',
     ],
 
     'password' => [
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Supprimer le compte',
-        'description' => 'Une fois votre compte supprimé, toutes ses ressources et données seront définitivement effacées. Avant de supprimer votre compte, veuillez télécharger les données ou informations que vous souhaitez conserver.',
+        'description' => 'Votre compte et tout ce qu’il contient seront définitivement supprimés. Téléchargez d’abord ce que vous souhaitez conserver.',
         'action' => 'Supprimer le compte',
-        'confirm_title' => 'Voulez-vous vraiment supprimer votre compte ?',
-        'confirm_with_password' => 'Une fois votre compte supprimé, toutes ses ressources et données seront définitivement effacées. Veuillez saisir votre mot de passe pour confirmer que vous souhaitez supprimer définitivement votre compte.',
-        'confirm_with_email' => 'Une fois votre compte supprimé, toutes ses ressources et données seront définitivement effacées. Votre compte n\'a pas de mot de passe : saisissez votre adresse e-mail (:email) pour confirmer.',
+        'confirm_title' => 'Supprimer votre compte ?',
+        'confirm_with_password' => 'Votre compte et tout ce qu’il contient seront définitivement supprimés. Saisissez votre mot de passe pour confirmer.',
+        'confirm_with_email' => 'Votre compte et tout ce qu’il contient seront définitivement supprimés. Votre compte n’a pas de mot de passe : saisissez votre adresse e-mail (:email) pour confirmer.',
         'email_mismatch' => 'Ce n\'est pas l\'adresse e-mail de votre compte.',
     ],
 
@@ -78,6 +78,6 @@ return [
         'unavailable' => 'La connexion avec :provider est actuellement désactivée.',
         'not_connected_error' => ':provider n\'est pas associé à votre compte.',
         'last_method_error' => ':provider est le seul moyen de vous connecter à votre compte. Définissez d\'abord un mot de passe ou associez un autre compte.',
-        'confirm_email_first' => 'Vérifiez votre adresse e-mail pour associer Google ou Facebook.',
+        'confirm_email_first' => 'Confirmez votre adresse e-mail pour associer Google ou Facebook.',
     ],
 ];

@@ -5,7 +5,7 @@ return [
     'profile_description' => 'Herkese açık profil bilgilerinizi güncelleyin.',
     'edit_profile' => 'Profili düzenle',
     'display_name' => 'Görünen ad',
-    'bio' => 'Hakkımda',
+    'bio' => 'Biyografi',
     'website' => 'Web sitesi',
     'avatar' => 'Profil fotoğrafı',
     'posts' => 'Gönderiler',
@@ -34,15 +34,15 @@ return [
     'information' => [
         'title' => 'Profil bilgileri',
         'description' => 'Hesabınızın profil bilgilerini ve e-posta adresini güncelleyin.',
-        'email_unverified' => 'E-posta adresiniz doğrulanmadı.',
+        'email_unverified' => 'E-posta adresiniz henüz doğrulanmadı.',
         'email_changed_meanwhile' => 'E-posta adresiniz başka bir sekmede veya oturumda değiştirildi. Kaydetmeden önce görmek için sayfayı yeniden yükleyin.',
-        'resend_verification' => 'Doğrulama e-postasını yeniden göndermek için buraya tıklayın.',
+        'resend_verification' => 'Doğrulama e-postasını yeniden gönder.',
         'verification_sent' => 'E-posta adresinize yeni bir doğrulama bağlantısı gönderildi.',
     ],
 
     'password' => [
         'update_title' => 'Şifreyi güncelle',
-        'update_description' => 'Hesabınızın güvende kalması için uzun ve rastgele bir şifre kullandığından emin olun.',
+        'update_description' => 'Hesabınızın güvende kalması için uzun ve rastgele bir şifre kullanın.',
         'current' => 'Mevcut şifre',
         'new' => 'Yeni şifre',
         'set_title' => 'Şifre belirle',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Hesabı sil',
-        'description' => 'Hesabınız silindiğinde tüm kaynakları ve verileri kalıcı olarak silinir. Hesabınızı silmeden önce saklamak istediğiniz tüm verileri veya bilgileri indirin.',
+        'description' => 'Hesabınız ve içindeki her şey kalıcı olarak silinecek. Saklamak istediklerinizi önce indirin.',
         'action' => 'Hesabı sil',
-        'confirm_title' => 'Hesabınızı silmek istediğinizden emin misiniz?',
-        'confirm_with_password' => 'Hesabınız silindiğinde tüm kaynakları ve verileri kalıcı olarak silinir. Hesabınızı kalıcı olarak silmek istediğinizi onaylamak için lütfen şifrenizi girin.',
-        'confirm_with_email' => 'Hesabınız silindiğinde tüm kaynakları ve verileri kalıcı olarak silinir. Hesabınızın şifresi olmadığından, onaylamak için e-posta adresinizi (:email) yazın.',
+        'confirm_title' => 'Hesabınız silinsin mi?',
+        'confirm_with_password' => 'Hesabınız ve içindeki her şey kalıcı olarak silinecek. Onaylamak için şifrenizi girin.',
+        'confirm_with_email' => 'Hesabınız ve içindeki her şey kalıcı olarak silinecek. Hesabınızın şifresi olmadığından, onaylamak için e-posta adresinizi (:email) yazın.',
         'email_mismatch' => 'Bu, hesabınızın e-posta adresi değil.',
     ],
 

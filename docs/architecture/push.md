@@ -61,7 +61,9 @@ A language a row has no text for is sent in English (`PushMessage::textIn`).
   project's content, with the same AI translation, Generate missing and
   "English changed". Edit source there opens the kind's card on Messages.
 - **Shipped translated.** The standard texts arrive in every installed
-  language (`config/push_messages.php`). This is the one piece of project
+  language (`config/push_messages.php`). They address the reader
+  politely, as the rest of the site does (`lang/README.md`, "How the texts
+  speak"). This is the one piece of project
   content the repository ships translated, on purpose: a push reaches people
   in their own language before anyone has opened Translation Center.
   `RepositoryProjectContentLanguageTest` holds every shipped language to the
@@ -77,8 +79,9 @@ A language a row has no text for is sent in English (`PushMessage::textIn`).
     to that field before (`lent_locales`).
   - **The project's own changes are never overwritten**, including a
     translation it removed.
-  - **A release that changes a shipped English text** changes it for new
-    installations only; a project keeps its own.
+  - **A release that changes a shipped text** changes it for new
+    installations only, unless a migration of that release brings it to
+    every row that still reads as shipped before; a project keeps its own.
 - **Adding a kind once pushes are live.** The backfill writes the new kind's
   row before the release's `current` switches, and the release running then
   reads the rows as `PushKind`. A kind is therefore added in two releases:

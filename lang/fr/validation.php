@@ -51,5 +51,12 @@ return [
         'title' => 'titre',
         'url' => 'URL',
         'username' => 'nom d\'utilisateur',
+        'authorAnswers' => 'réponse',
+        'avatar' => 'photo de profil',
+        'importedImageUrl' => 'lien',
+        'tag' => 'tag',
+        'video' => 'vidéo',
     ],
+    'file' => 'Le champ :attribute doit être un fichier.',
+    'mimetypes' => 'Le champ :attribute doit être un fichier de type : :values.',
 ];

@@ -53,5 +53,12 @@ return [
         'title' => 'titel',
         'url' => 'webbadress',
         'username' => 'användarnamn',
+        'authorAnswers' => 'svar',
+        'avatar' => 'profilbild',
+        'importedImageUrl' => 'länk',
+        'tag' => 'tagg',
+        'video' => 'video',
     ],
+    'file' => 'Fältet :attribute måste vara en fil.',
+    'mimetypes' => 'Fältet :attribute måste vara en fil av typen :values.',
 ];

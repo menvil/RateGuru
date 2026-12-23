@@ -7,7 +7,7 @@ it('renders feed interface in Russian locale', function () {
     $this->withSession(['locale' => 'ru'])
         ->get(route('feed'))
         ->assertOk()
-        ->assertSee('Популярные')
+        ->assertSee('Популярное')
         ->assertSee('Войти');
 });
 
@@ -15,7 +15,7 @@ it('renders feed interface in Bulgarian locale', function () {
     $this->withSession(['locale' => 'bg'])
         ->get(route('feed'))
         ->assertOk()
-        ->assertSee('Популярни')
+        ->assertSee('Популярно')
         ->assertSee('Вход');
 });
 
@@ -50,14 +50,14 @@ it('renders the registration and password screens in the visitor language', func
         ->assertOk()
         ->assertSee(__('auth.fields.password_confirmation', [], $locale))
         ->assertSee(__('auth.register.action', [], $locale))
-        ->assertDontSee('Confirm Password');
+        ->assertDontSee('Confirm password');
 
     $this->withSession(['locale' => $locale])
         ->get(route('password.request'))
         ->assertOk()
         ->assertSee(__('auth.forgot_password.intro', [], $locale))
         ->assertSee(__('auth.forgot_password.action', [], $locale))
-        ->assertDontSee('Email Password Reset Link');
+        ->assertDontSee('Email me a link');
 })->with(representativeTranslatedLocales());
 
 it('renders account settings in the account language', function (string $locale) {
@@ -72,9 +72,9 @@ it('renders account settings in the account language', function (string $locale)
         ->assertSee(__('profile.delete.title', [], $locale))
         ->assertSee(__('profile.delete.confirm_title', [], $locale))
         ->assertSee(__('profile.delete.action', [], $locale))
-        ->assertDontSee('Delete Account')
-        ->assertDontSee('Profile Information')
-        ->assertDontSee('Update Password');
+        ->assertDontSee('Delete account')
+        ->assertDontSee('Profile information')
+        ->assertDontSee('Update password');
 })->with(representativeTranslatedLocales());
 
 it('translates, in every language, the lines these screens used to carry as English prose', function () {

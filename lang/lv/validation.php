@@ -3,10 +3,10 @@
 return [
     'accepted' => 'Laukam „:attribute” jābūt pieņemtam.',
     'required' => 'Lauks „:attribute” ir obligāts.',
-    'string' => 'Laukam „:attribute” jābūt teksta virknei.',
+    'string' => 'Laukam „:attribute” jābūt tekstam.',
     'max' => [
         'array' => 'Laukā „:attribute” nedrīkst būt vairāk par :max elementiem.',
-        'file' => 'Lauka „:attribute” fails nedrīkst būt lielāks par :max kilobaitiem.',
+        'file' => 'Lauka „:attribute” fails nedrīkst būt lielāks par :max KB.',
         'string' => 'Lauks „:attribute” nedrīkst būt garāks par :max rakstzīmēm.',
     ],
     'min' => [
@@ -16,7 +16,7 @@ return [
     'unique' => 'Lauka „:attribute” vērtība jau ir aizņemta.',
     'email' => 'Laukā „:attribute” jābūt derīgai e-pasta adresei.',
     'confirmed' => 'Lauka „:attribute” apstiprinājums nesakrīt.',
-    'array' => 'Laukam „:attribute” jābūt masīvam.',
+    'array' => 'Laukam „:attribute” jābūt sarakstam.',
     'boolean' => 'Lauka „:attribute” vērtībai jābūt „jā” vai „nē”.',
     'current_password' => 'Parole nav pareiza.',
     'dimensions' => 'Lauka „:attribute” attēlam ir nederīgi izmēri.',
@@ -45,7 +45,7 @@ return [
         'message' => 'ziņa',
         'name' => 'vārds',
         'password' => 'parole',
-        'profile_website_url' => 'tīmekļa vietne',
+        'profile_website_url' => 'vietne',
         'reason' => 'iemesls',
         'sourceUrl' => 'avota URL',
         'subject' => 'temats',
@@ -53,5 +53,12 @@ return [
         'title' => 'virsraksts',
         'url' => 'URL',
         'username' => 'lietotājvārds',
+        'authorAnswers' => 'atbilde',
+        'avatar' => 'profila attēls',
+        'importedImageUrl' => 'saite',
+        'tag' => 'birka',
+        'video' => 'video',
     ],
+    'file' => 'Laukā „:attribute” jābūt failam.',
+    'mimetypes' => 'Laukā „:attribute” jābūt šāda tipa failam: :values.',
 ];

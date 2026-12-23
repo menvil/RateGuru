@@ -26,8 +26,8 @@ return [
     ],
     'ask' => [
         'game' => ['title' => 'Vil du vite når det kommer en ny duell?', 'body' => 'Og når en rival er klar for omkamp. Maks ett varsel om dagen, aldri bilder.'],
-        'feed' => ['title' => 'Vil du ha et lite vink når noe nytt skjer?', 'body' => 'Nye dueller, omkamper og stemmene du allerede har avgitt, men som ennå ikke er telt med. Maks én varsling om dagen, aldri bilder.'],
-        'any' => ['title' => 'Slå på varsler?', 'body' => 'Nye dueller, omkamper og stemmene du allerede har avgitt, men som ennå ikke er telt med. Maks én varsling om dagen.'],
+        'feed' => ['title' => 'Vil du ha et lite vink når noe nytt skjer?', 'body' => 'Nye dueller, omkamper og stemmene du allerede har avgitt, men som ennå ikke er telt med. Maks ett varsel om dagen, aldri bilder.'],
+        'any' => ['title' => 'Slå på varsler?', 'body' => 'Nye dueller, omkamper og stemmene du allerede har avgitt, men som ennå ikke er telt med. Maks ett varsel om dagen.'],
         'ios' => ['title' => 'Få nye dueller på iPhone', 'body' => 'På iPhone og iPad kommer varsler fra nettstedet du har lagt til på Hjem-skjermen. Det tar ti sekunder.'],
         'notify' => 'Varsle meg',
         'not_now' => 'Ikke nå',

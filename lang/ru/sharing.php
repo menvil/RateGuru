@@ -11,7 +11,7 @@ return [
     'whatsapp' => 'WhatsApp',
     'reddit' => 'Reddit',
     'pinterest' => 'Pinterest',
-    'email' => 'Email',
+    'email' => 'Почта',
     'share_this_post' => 'Поделиться постом',
     'share_via' => 'Поделиться через',
     'share_unavailable' => 'Функция «Поделиться» недоступна',

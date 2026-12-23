@@ -137,7 +137,7 @@ return [
         'duel_ladder_completed' => 'Gravissez une échelle de duels jusqu’au sommet',
         'day_active' => 'Participez des jours différents',
         'medal_earned' => 'Gagnez des médailles',
-        'account_email_confirmed' => 'Confirmez votre e-mail',
+        'account_email_confirmed' => 'Confirmez votre adresse e-mail',
         'account_profile_completed' => 'Complétez votre profil',
         'streak_day' => 'Gardez votre série',
     ],

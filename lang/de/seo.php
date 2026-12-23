@@ -9,7 +9,7 @@ return [
         'description' => 'Beiträge auf :site, die jugendfrei sind.',
     ],
     'post' => [
-        'description' => ':title – sieh dir diesen Beitrag auf :site an und bewerte ihn.',
+        'description' => ':title – sehen und bewerten Sie diesen Beitrag auf :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',
@@ -17,11 +17,11 @@ return [
     ],
     'pages' => [
         'about' => 'Was :site ist und wie es funktioniert.',
-        'contact' => 'So erreichst du das Team von :site.',
+        'contact' => 'So erreichen Sie das Team von :site.',
         'cookies' => 'Die Cookies und der Browserspeicher, die :site verwendet.',
-        'copyright' => 'So meldest du Inhalte auf :site, die dein Urheberrecht verletzen.',
+        'copyright' => 'So melden Sie Inhalte auf :site, die Ihr Urheberrecht verletzen.',
         'guidelines' => 'Die Regeln für Beiträge, Abstimmungen und Kommentare auf :site.',
-        'privacy' => 'Was :site über dich speichert, warum und wie lange.',
+        'privacy' => 'Was :site über Sie speichert, warum und wie lange.',
         'terms' => 'Die Nutzungsbedingungen von :site.',
     ],
 ];

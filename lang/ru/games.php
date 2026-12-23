@@ -34,7 +34,7 @@ return [
         'share_facebook' => 'Facebook',
         'share_whatsapp' => 'WhatsApp',
         'share_telegram' => 'Telegram',
-        'share_email' => 'Эл. почта',
+        'share_email' => 'Почта',
         'play_again' => 'Сыграть ещё раз',
         'go_to_feed' => 'Перейти к ленте',
         'onward_post_title' => 'Ещё один: оцените этот пост',

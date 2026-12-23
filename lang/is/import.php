@@ -7,7 +7,7 @@ return [
     'preview' => 'Forskoðun',
     'use_this' => 'Nota þetta',
     'cancel' => 'Hætta við',
-    'loading' => 'Hleður…',
+    'loading' => 'Hleð inn…',
 
     'unsupported_reason_download_and_upload' => 'Ekki er hægt að flytja inn þessa vefslóð sjálfkrafa. Sæktu myndina og hladdu henni upp handvirkt.',
 

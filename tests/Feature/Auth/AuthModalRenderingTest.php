@@ -210,7 +210,7 @@ it('brings a failed submission on a standalone page back on its own step of the 
         ->and($xpath->evaluate('string(//*[@data-testid="page-email-first-shown"])'))->toBe($input['email'])
         ->and($xpath->evaluate('string(//*[@data-email-first-panel="'.$step.'"])'))->toContain($message);
 })->with([
-    'a wrong password, from Sign up' => ['/register', ['_auth_mode' => 'login', 'email' => 'known@example.test', 'password' => 'wrong'], 'password', 'These credentials do not match our records.'],
+    'a wrong password, from Sign up' => ['/register', ['_auth_mode' => 'login', 'email' => 'known@example.test', 'password' => 'wrong'], 'password', 'Wrong email or password.'],
     'a short password, from Log in' => ['/login', ['_auth_mode' => 'register', 'name' => 'Ivan', 'email' => 'new@example.test', 'password' => 'short', 'password_confirmation' => 'short', 'age_terms' => '1'], 'register', 'The password field must be at least 8 characters.'],
 ]);
 

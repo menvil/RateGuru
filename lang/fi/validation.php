@@ -53,5 +53,12 @@ return [
         'title' => 'otsikko',
         'url' => 'URL-osoite',
         'username' => 'käyttäjänimi',
+        'authorAnswers' => 'vastaus',
+        'avatar' => 'profiilikuva',
+        'importedImageUrl' => 'linkki',
+        'tag' => 'tunniste',
+        'video' => 'video',
     ],
+    'file' => 'Kentän ”:attribute” arvon on oltava tiedosto.',
+    'mimetypes' => 'Kentän ”:attribute” tiedoston on oltava jotakin seuraavista tyypeistä: :values.',
 ];

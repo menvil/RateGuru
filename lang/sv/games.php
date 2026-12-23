@@ -55,7 +55,7 @@ return [
         'locked_more' => 'Inte nu?',
         'create_account' => 'Skapa konto',
         'result_signup_prompt' => 'Skapa ett gratiskonto för att se hela ditt resultat.',
-        'result_not_now' => 'Inte nu — visa mitt resultat',
+        'result_not_now' => 'Inte nu – visa mitt resultat',
         'welcome_back' => 'Välkommen tillbaka',
         'name_on_card' => 'Ditt namn står nu på kortet: :name',
         'continue_with' => 'Fortsätt med :provider',
@@ -67,7 +67,7 @@ return [
         'paused' => 'Det här spelet tar en paus. Kom tillbaka snart.',
         'ended' => 'Det här spelet har avslutats.',
         'image_missing' => 'Bilden är inte tillgänglig',
-        'preview_banner' => 'Förhandsvisning — :source — inget sparas',
+        'preview_banner' => 'Förhandsvisning – :source – inget sparas',
         'preview_draft' => 'utkast',
     ],
     'duel' => [

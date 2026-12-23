@@ -4,7 +4,7 @@ return [
     'play' => [
         'skip_to_feed' => 'Одразу до стрічки',
         'by_site' => 'Гра від :site',
-        'pairs_meta' => ':count пар · близько хвилини',
+        'pairs_meta' => 'Пар: :count · близько хвилини',
         'pair_of' => 'Пара :current з :total',
         'pick_option' => 'Вибрати варіант :letter',
         'you_picked' => 'Ви',
@@ -57,7 +57,7 @@ return [
         'result_signup_prompt' => 'Створіть безкоштовний акаунт, щоб побачити повний результат.',
         'result_not_now' => 'Не зараз — показати результат',
         'welcome_back' => 'З поверненням',
-        'name_on_card' => 'Ваше імʼя тепер на картці: :name',
+        'name_on_card' => 'Ваше ім’я тепер на картці: :name',
         'continue_with' => 'Продовжити через :provider',
         'email_invalid' => 'Введіть дійсну адресу електронної пошти.',
         'email_required' => 'Залиште свою електронну пошту, щоб побачити результат.',

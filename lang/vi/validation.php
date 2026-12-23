@@ -53,5 +53,12 @@ return [
         'title' => 'tiêu đề',
         'url' => 'URL',
         'username' => 'tên người dùng',
+        'authorAnswers' => 'câu trả lời',
+        'avatar' => 'ảnh đại diện',
+        'importedImageUrl' => 'liên kết',
+        'tag' => 'thẻ',
+        'video' => 'video',
     ],
+    'file' => 'Trường :attribute phải là một tệp.',
+    'mimetypes' => 'Trường :attribute phải là tệp thuộc loại: :values.',
 ];

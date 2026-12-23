@@ -8,9 +8,9 @@ return [
     'saved_posts' => 'Postimet e ruajtura',
     'page_title' => 'Postimet e ruajtura',
     'empty_title' => 'Ende nuk ka postime të ruajtura',
-    'empty_description' => 'Postimet që ruan do të shfaqen këtu.',
-    'login_required' => 'Hyr për të ruajtur postime.',
+    'empty_description' => 'Postimet që ruani do të shfaqen këtu.',
+    'login_required' => 'Hyni për të ruajtur postime.',
     'feature_disabled' => 'Funksioni i ruajtjes së postimeve është çaktivizuar.',
     'post_unavailable' => 'Ky postim nuk është i disponueshëm.',
-    'no_connection' => 'Nuk ka lidhje. Provo përsëri.',
+    'no_connection' => 'Nuk ka lidhje interneti. Provoni sërish.',
 ];

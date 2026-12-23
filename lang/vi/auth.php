@@ -1,11 +1,11 @@
 <?php
 
 return [
-    'failed' => 'Thông tin đăng nhập không khớp với dữ liệu của chúng tôi.',
-    'password' => 'Mật khẩu đã nhập không chính xác.',
-    'throttle' => 'Bạn đã thử đăng nhập quá nhiều lần. Vui lòng thử lại sau :seconds giây.',
+    'failed' => 'Email hoặc mật khẩu không đúng.',
+    'password' => 'Mật khẩu không đúng.',
+    'throttle' => 'Bạn đã thử quá nhiều lần. Vui lòng thử lại sau :seconds giây.',
     'username_unavailable' => 'Không thể tạo tên người dùng duy nhất. Vui lòng thử một tên khác.',
-    'session_ended' => 'Phiên của bạn đã kết thúc vì thông tin đăng nhập của tài khoản này đã thay đổi. Vui lòng đăng nhập lại.',
+    'session_ended' => 'Bạn đã bị đăng xuất vì thông tin đăng nhập của tài khoản này đã thay đổi. Vui lòng đăng nhập lại.',
 
     'prompts' => [
         'no_account' => 'Chưa có tài khoản?',
@@ -45,9 +45,9 @@ return [
 
         'continue' => 'Tiếp tục',
 
-        'change' => 'Đổi',
+        'change' => 'Thay đổi',
 
-        'signs_in_with' => 'Email này đăng nhập bằng :provider.',
+        'signs_in_with' => 'Với email này, hãy đăng nhập bằng :provider.',
 
         'failed' => 'Không thể kiểm tra email này. Hãy thử lại.',
 
@@ -57,8 +57,8 @@ return [
 
     'forgot_password' => [
         'title' => 'Đặt lại mật khẩu',
-        'intro' => 'Quên mật khẩu? Không sao cả. Chỉ cần cho chúng tôi biết địa chỉ email của bạn, chúng tôi sẽ gửi cho bạn một liên kết đặt lại mật khẩu để bạn có thể chọn mật khẩu mới.',
-        'action' => 'Gửi liên kết đặt lại mật khẩu',
+        'intro' => 'Nhập địa chỉ email của bạn, chúng tôi sẽ gửi liên kết để bạn chọn mật khẩu mới.',
+        'action' => 'Gửi liên kết qua email cho tôi',
     ],
 
     'reset_password' => [
@@ -66,7 +66,7 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Đây là khu vực bảo mật của ứng dụng. Vui lòng xác nhận mật khẩu trước khi tiếp tục.',
+        'intro' => 'Vui lòng xác nhận mật khẩu để tiếp tục.',
         'action' => 'Xác nhận',
     ],
 
@@ -74,14 +74,14 @@ return [
         'intro' => 'Vì sự an toàn của bạn, hãy xác nhận đó là bạn: đăng nhập lại bằng một tài khoản đã liên kết với hồ sơ của bạn.',
         'continue_with' => 'Tiếp tục với :provider',
         'mismatch' => 'Tài khoản :provider đó không phải là tài khoản đã liên kết với hồ sơ của bạn.',
-        'no_method' => 'Tài khoản của bạn không có mật khẩu và hiện không có cách đăng nhập nào hoạt động. Hãy đặt mật khẩu trước — chúng tôi sẽ gửi cho bạn một liên kết qua email.',
+        'no_method' => 'Tài khoản của bạn không có mật khẩu và hiện không có cách đăng nhập nào khác dùng được. Hãy đặt mật khẩu trước — chúng tôi sẽ gửi cho bạn một liên kết qua email.',
         'confirmed' => 'Đã xác nhận. Bây giờ bạn có thể tiếp tục.',
     ],
 
     'verify_email' => [
-        'intro' => 'Cảm ơn bạn đã đăng ký! Trước khi bắt đầu, bạn vui lòng xác minh địa chỉ email bằng cách nhấp vào liên kết chúng tôi vừa gửi cho bạn. Nếu bạn chưa nhận được email, chúng tôi sẵn lòng gửi lại.',
+        'intro' => 'Cảm ơn bạn đã đăng ký! Hãy mở liên kết chúng tôi đã gửi đến địa chỉ email của bạn để xác nhận. Nếu chưa nhận được email, chúng tôi có thể gửi lại.',
         'link_sent' => 'Một liên kết xác nhận mới đã được gửi đến địa chỉ email hiện tại của bạn.',
-        'resend' => 'Gửi lại email xác minh',
+        'resend' => 'Gửi lại email',
         'confirmed' => 'Địa chỉ email của bạn đã được xác nhận.',
         'link_expired' => 'Liên kết xác nhận này đã hết hạn. Hãy yêu cầu liên kết mới bên dưới.',
         'throttled' => 'Bạn có thể yêu cầu liên kết mới sau :minutes phút.',
@@ -95,8 +95,8 @@ return [
         'unavailable_notice' => 'Đăng nhập bằng :provider đã bị tắt. Nếu trước đây bạn đăng nhập bằng :provider, hãy đặt mật khẩu cho tài khoản của mình — chúng tôi sẽ gửi liên kết qua email cho bạn.',
         'unavailable_set_password' => 'Đặt mật khẩu',
         'cancelled' => 'Đăng nhập bằng :provider đã bị hủy. Vui lòng thử lại.',
-        'failed' => 'Chúng tôi không thể đăng nhập cho bạn bằng :provider. Vui lòng thử lại.',
-        'expired' => 'Phiên đăng nhập :provider của bạn đã hết hạn trước khi hoàn tất. Vui lòng bắt đầu lại.',
+        'failed' => 'Không thể đăng nhập bằng :provider. Vui lòng thử lại.',
+        'expired' => 'Đăng nhập bằng :provider mất quá nhiều thời gian. Vui lòng bắt đầu lại.',
         'email_missing' => 'Tài khoản :provider của bạn không chia sẻ địa chỉ email nên không thể dùng để đăng nhập.',
         'email_taken' => 'Địa chỉ email của tài khoản :provider này thuộc về một tài khoản :site khác. Hãy đăng nhập vào tài khoản đó để liên kết :provider tại đó.',
         'link_expired' => 'Phiên liên kết tài khoản của bạn đã hết hạn hoặc đã thay đổi. Vui lòng bắt đầu liên kết tài khoản lại.',

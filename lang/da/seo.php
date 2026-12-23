@@ -9,7 +9,7 @@ return [
         'description' => 'Opslag på :site, der er sikre på arbejdet.',
     ],
     'post' => [
-        'description' => ':title — se og bedøm dette opslag på :site.',
+        'description' => ':title – se og bedøm dette opslag på :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',

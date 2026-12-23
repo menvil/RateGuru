@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => '¡Hola!',
     'error_greeting' => '¡Vaya!',
     'rights_reserved' => 'Todos los derechos reservados.',
-    'action_fallback' => 'Si tienes problemas para hacer clic en el botón «:action», copia y pega la siguiente URL en tu navegador web:',
+    'action_fallback' => 'Si el botón «:action» no funciona, copie este enlace en su navegador:',
 
     'verify' => [
-        'subject' => 'Confirma tu dirección de correo electrónico',
-        'line' => 'Confirma tu dirección de correo electrónico para terminar de configurar tu cuenta.',
+        'subject' => 'Confirme su dirección de correo electrónico',
+        'line' => 'Confirme su dirección de correo electrónico para terminar de configurar su cuenta.',
         'action' => 'Confirmar dirección de correo electrónico',
         'expires' => 'Una cuenta que no se confirma en :days días se elimina.',
-        'ignore' => 'Si no creaste una cuenta, no tienes que hacer nada más.',
+        'ignore' => 'Si no creó una cuenta, no tiene que hacer nada.',
     ],
 
     'reset' => [
-        'subject' => 'Restablece tu contraseña',
-        'line' => 'Recibes este correo porque hemos recibido una solicitud para restablecer la contraseña de tu cuenta.',
+        'subject' => 'Restablezca su contraseña',
+        'line' => 'Hemos recibido una solicitud para restablecer la contraseña de su cuenta.',
         'action' => 'Restablecer contraseña',
         'expire' => 'Este enlace para restablecer la contraseña caducará en :count minutos.',
-        'ignore' => 'Si no solicitaste restablecer la contraseña, no tienes que hacer nada más.',
+        'ignore' => 'Si no fue usted, no tiene que hacer nada.',
     ],
 
     'contact' => [
@@ -34,29 +34,29 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Tu premio de :site está listo',
-        'line' => 'Bien hecho: completaste :challenge. Aquí tienes tu premio:',
-        'action' => 'Ver tu premio',
+        'subject' => 'Su premio de :site está listo',
+        'line' => '¡Bien hecho! Ha completado :challenge. Aquí tiene su premio:',
+        'action' => 'Ver el premio',
     ],
     'email_changed' => [
-        'subject' => 'Se cambió tu dirección de correo electrónico en :site',
-        'line' => 'La dirección de correo electrónico de tu cuenta de :site se cambió a :email.',
-        'not_you' => 'Si no fuiste tú, inicia sesión y vuelve a cambiarla de inmediato. Si no puedes iniciar sesión, escríbenos: :contact',
-        'action' => 'Abrir tu perfil',
+        'subject' => 'Se cambió su dirección de correo electrónico en :site',
+        'line' => 'La dirección de correo electrónico de su cuenta de :site se cambió a :email.',
+        'not_you' => 'Si no fue usted, inicie sesión y vuelva a cambiarla de inmediato. Si no puede iniciar sesión, escríbanos: :contact',
+        'action' => 'Abrir el perfil',
     ],
 
     'social' => [
         'account' => 'Cuenta de :provider: :email',
         'action' => 'Revisar las cuentas conectadas',
         'connected' => [
-            'subject' => ':provider se conectó a tu cuenta',
-            'line' => 'Se conectó una cuenta de :provider a tu cuenta de :site. Ahora se puede usar para iniciar sesión.',
-            'not_you' => 'Si no fuiste tú, abre tu perfil y desconéctala de inmediato.',
+            'subject' => ':provider se conectó a su cuenta',
+            'line' => 'Se conectó una cuenta de :provider a su cuenta de :site. Ahora se puede usar para iniciar sesión.',
+            'not_you' => 'Si no fue usted, abra su perfil y desconéctela de inmediato.',
         ],
         'disconnected' => [
-            'subject' => ':provider se desconectó de tu cuenta',
-            'line' => 'Se desconectó una cuenta de :provider de tu cuenta de :site. Ya no se puede usar para iniciar sesión.',
-            'not_you' => 'Si no fuiste tú, inicia sesión y revisa tus cuentas conectadas y tu contraseña.',
+            'subject' => ':provider se desconectó de su cuenta',
+            'line' => 'Se desconectó una cuenta de :provider de su cuenta de :site. Ya no se puede usar para iniciar sesión.',
+            'not_you' => 'Si no fue usted, inicie sesión y revise sus cuentas conectadas y su contraseña.',
         ],
     ],
 ];

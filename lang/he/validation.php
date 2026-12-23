@@ -53,5 +53,12 @@ return [
         'title' => 'כותרת',
         'url' => 'כתובת URL',
         'username' => 'שם משתמש',
+        'authorAnswers' => 'תשובה',
+        'avatar' => 'תמונת פרופיל',
+        'importedImageUrl' => 'קישור',
+        'tag' => 'תגית',
+        'video' => 'וידאו',
     ],
+    'file' => 'השדה :attribute חייב להיות קובץ.',
+    'mimetypes' => 'השדה :attribute חייב להיות קובץ מסוג: :values.',
 ];

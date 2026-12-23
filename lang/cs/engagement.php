@@ -137,7 +137,7 @@ return [
         'duel_ladder_completed' => 'Vyšplhejte na vrchol žebříčku duelů',
         'day_active' => 'Zapojte se v různé dny',
         'medal_earned' => 'Získávejte medaile',
-        'account_email_confirmed' => 'Potvrďte e-mail',
+        'account_email_confirmed' => 'Potvrďte svůj e-mail',
         'account_profile_completed' => 'Doplňte profil',
         'streak_day' => 'Udržte sérii',
     ],

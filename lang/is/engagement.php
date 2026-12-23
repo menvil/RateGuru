@@ -154,7 +154,7 @@ return [
         'players' => 'Leikmenn: :count',
         'your_place' => 'Sætið þitt: :place',
         'standings' => 'Staða',
-        'nobody' => 'Enginn er á þessari töflu enn: spilaðu fyrst.',
+        'nobody' => 'Enginn er á þessari töflu enn: spilaðu og taktu fyrsta sætið.',
         'not_running' => 'Þessi tafla er ekki í gangi núna.',
         'not_placed' => 'Þú ert ekki á þessari töflu enn: spilaðu til að komast á hana.',
         'earlier' => 'Fyrri',

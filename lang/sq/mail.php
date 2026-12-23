@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => 'Përshëndetje!',
     'error_greeting' => 'Ups!',
     'rights_reserved' => 'Të gjitha të drejtat të rezervuara.',
-    'action_fallback' => 'Nëse ke vështirësi të klikosh butonin „:action“, kopjo URL-në më poshtë dhe ngjite në shfletuesin tënd:',
+    'action_fallback' => 'Nëse butoni „:action“ nuk funksionon, kopjojeni këtë lidhje në shfletuesin tuaj:',
 
     'verify' => [
-        'subject' => 'Konfirmo adresën tënde të email-it',
-        'line' => 'Konfirmo adresën tënde të email-it për të përfunduar konfigurimin e llogarisë.',
+        'subject' => 'Konfirmoni adresën tuaj të email-it',
+        'line' => 'Konfirmoni adresën tuaj të email-it për të përfunduar konfigurimin e llogarisë.',
         'action' => 'Konfirmo adresën e email-it',
         'expires' => 'Një llogari që nuk konfirmohet brenda :days ditëve fshihet.',
-        'ignore' => 'Nëse nuk ke krijuar llogari, nuk nevojitet asnjë veprim tjetër.',
+        'ignore' => 'Nëse nuk keni krijuar llogari, nuk keni nevojë të bëni asgjë.',
     ],
 
     'reset' => [
-        'subject' => 'Rivendos fjalëkalimin',
-        'line' => 'Po e merr këtë email sepse morëm një kërkesë për rivendosjen e fjalëkalimit të llogarisë sate.',
+        'subject' => 'Rivendosja e fjalëkalimit',
+        'line' => 'Morëm një kërkesë për rivendosjen e fjalëkalimit të llogarisë suaj.',
         'action' => 'Rivendos fjalëkalimin',
         'expire' => 'Kjo lidhje për rivendosjen e fjalëkalimit do të skadojë pas :count minutash.',
-        'ignore' => 'Nëse nuk ke kërkuar rivendosjen e fjalëkalimit, nuk nevojitet asnjë veprim tjetër.',
+        'ignore' => 'Nëse nuk ishit ju, nuk keni nevojë të bëni asgjë.',
     ],
 
     'contact' => [
@@ -34,29 +34,29 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Çmimi yt nga :site është gati',
-        'line' => 'Të lumtë: e kreve :challenge. Ja çmimi yt:',
+        'subject' => 'Çmimi juaj nga :site është gati',
+        'line' => 'Ju lumtë: e kryet :challenge. Ja çmimi juaj:',
         'action' => 'Shiko çmimin',
     ],
     'email_changed' => [
-        'subject' => 'Adresa jote e email-it në :site u ndryshua',
-        'line' => 'Adresa e email-it e llogarisë tënde në :site u ndryshua në :email.',
-        'not_you' => 'Nëse nuk ishe ti, hyr dhe ktheje menjëherë. Nëse nuk mund të hysh, na shkruaj: :contact',
-        'action' => 'Hap profilin tënd',
+        'subject' => 'Adresa juaj e email-it në :site u ndryshua',
+        'line' => 'Adresa e email-it e llogarisë suaj në :site u ndryshua në :email.',
+        'not_you' => 'Nëse nuk ishit ju, hyni dhe kthejeni menjëherë si më parë. Nëse nuk mund të hyni, na shkruani: :contact',
+        'action' => 'Hap profilin',
     ],
 
     'social' => [
         'account' => 'Llogaria :provider: :email',
         'action' => 'Shiko llogaritë e lidhura',
         'connected' => [
-            'subject' => ':provider u lidh me llogarinë tënde',
-            'line' => 'Një llogari :provider u lidh me llogarinë tënde :site. Tani mund të përdoret për hyrje.',
-            'not_you' => 'Nëse nuk ishe ti, hap profilin tënd dhe shkëpute menjëherë.',
+            'subject' => ':provider u lidh me llogarinë tuaj',
+            'line' => 'Një llogari :provider u lidh me llogarinë tuaj :site. Tani mund të përdoret për hyrje.',
+            'not_you' => 'Nëse nuk ishit ju, hapni profilin tuaj dhe shkëputeni menjëherë.',
         ],
         'disconnected' => [
-            'subject' => ':provider u shkëput nga llogaria jote',
-            'line' => 'Një llogari :provider u shkëput nga llogaria jote :site. Nuk mund të përdoret më për hyrje.',
-            'not_you' => 'Nëse nuk ishe ti, hyr dhe kontrollo llogaritë e lidhura dhe fjalëkalimin.',
+            'subject' => ':provider u shkëput nga llogaria juaj',
+            'line' => 'Një llogari :provider u shkëput nga llogaria juaj :site. Nuk mund të përdoret më për hyrje.',
+            'not_you' => 'Nëse nuk ishit ju, hyni dhe kontrolloni llogaritë e lidhura dhe fjalëkalimin.',
         ],
     ],
 ];

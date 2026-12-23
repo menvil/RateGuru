@@ -63,7 +63,7 @@ return [
         'email_required' => 'Iwan ang email mo para makita ang resulta mo.',
         'end_title' => 'Salamat sa paglalaro',
         'end_text' => 'Maglaro ulit, o tingnan kung ano ang pino-post ng lahat.',
-        'unavailable' => 'Hindi malalaro ang larong ito sa ngayon. Subukang muli mamaya.',
+        'unavailable' => 'Hindi malalaro ang larong ito sa ngayon. Subukan ulit mamaya.',
         'paused' => 'Nagpapahinga muna ang larong ito. Bumalik ka ulit mamaya.',
         'ended' => 'Tapos na ang larong ito.',
         'image_missing' => 'Hindi available ang larawan',

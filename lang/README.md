@@ -171,6 +171,23 @@ parity, a new language does not translate it, and a translated copy
 (`lang/ru/admin.php`) fails the build as dead weight. Public pages must not
 read it — `TranslationKeyGuardTest` checks that too.
 
+## How the texts speak
+
+- **Politely, everywhere the same.** The reader is addressed with the polite form in every language whose sites and
+  apps use one: Russian "вы", German "Sie", French "vous", Spanish "usted", Dutch "u". It holds for the pages, the
+  emails and the pushes alike (`config/push_messages.php`), and the instructions of an AI translation ask for it too
+  (`TranslationPromptBuilder`). Some languages have no such form in everyday software, and keep the one they have:
+  Danish, Swedish, Norwegian, Icelandic, Finnish, Polish, Hebrew, Arabic and Filipino. `PublicTextsToneTest` fails
+  for an informal "you" in a language of the first kind.
+- **Plainly.** Short everyday words, what a person would say: "Wrong email or password.", not "These credentials do
+  not match our records." English says "Log in", never "Sign in", so it is told from "Sign up" at a glance.
+- **One word for one thing** within a language: what the bell calls its messages, their settings page calls them too.
+- **In the language's own script.** Serbian is Cyrillic throughout, Montenegrin Latin. The same test checks it.
+
+A new line is worth comparing with what people have written for the same English elsewhere: Filament and Laravel's own
+catalogs are in `vendor/`, and Laravel Lang, Bluesky, Mastodon, Discourse, Immich, Lemmy and Pixelfed keep theirs in
+their repositories. Copy only from the MIT ones (Filament, Laravel Lang, Bluesky); the rest are to compare with.
+
 ## What the parity guard checks
 
 | check | why |

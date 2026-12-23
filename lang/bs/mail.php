@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => 'Zdravo!',
     'error_greeting' => 'Ups!',
     'rights_reserved' => 'Sva prava zadržana.',
-    'action_fallback' => 'Ako ne možeš kliknuti na dugme „:action“, kopiraj URL ispod i zalijepi ga u svoj web-preglednik:',
+    'action_fallback' => 'Ako dugme „:action“ ne radi, kopirajte ovaj link u svoj preglednik:',
 
     'verify' => [
-        'subject' => 'Potvrdi svoju e-mail adresu',
-        'line' => 'Potvrdi svoju e-mail adresu da završiš postavljanje računa.',
+        'subject' => 'Potvrdite svoju e-mail adresu',
+        'line' => 'Potvrdite svoju e-mail adresu da završite postavljanje računa.',
         'action' => 'Potvrdi e-mail adresu',
         'expires' => 'Račun koji nije potvrđen u roku od :days dana se briše.',
-        'ignore' => 'Ako račun nije kreiran na tvoj zahtjev, ne moraš ništa poduzimati.',
+        'ignore' => 'Ako niste napravili račun, ne morate ništa uraditi.',
     ],
 
     'reset' => [
-        'subject' => 'Poništi svoju lozinku',
-        'line' => 'Primaš ovaj e-mail jer smo primili zahtjev za poništavanje lozinke za tvoj račun.',
-        'action' => 'Poništi lozinku',
-        'expire' => 'Ovaj link za poništavanje lozinke ističe za :count min.',
-        'ignore' => 'Ako zahtjev za poništavanje lozinke nije od tebe, ne moraš ništa poduzimati.',
+        'subject' => 'Resetujte svoju lozinku',
+        'line' => 'Primili smo zahtjev za resetovanje lozinke vašeg računa.',
+        'action' => 'Resetuj lozinku',
+        'expire' => 'Ovaj link za resetovanje lozinke ističe za :count min.',
+        'ignore' => 'Ako to niste bili vi, ne morate ništa uraditi.',
     ],
 
     'contact' => [
@@ -36,27 +36,27 @@ return [
     'challenge_prize' => [
         'subject' => 'Vaš poklon sa :site je spreman',
         'line' => 'Bravo: ispunili ste :challenge. Evo vašeg poklona:',
-        'action' => 'Pogledajte svoj poklon',
+        'action' => 'Pogledaj poklon',
     ],
     'email_changed' => [
-        'subject' => 'Tvoja e-mail adresa na :site je promijenjena',
-        'line' => 'E-mail adresa tvog računa na :site promijenjena je u :email.',
-        'not_you' => 'Ako to nisi ti, prijavi se i odmah je vrati. Ako se ne možeš prijaviti, piši nam: :contact',
-        'action' => 'Otvori svoj profil',
+        'subject' => 'Vaša e-mail adresa na :site je promijenjena',
+        'line' => 'E-mail adresa vašeg računa na :site promijenjena je u :email.',
+        'not_you' => 'Ako to niste bili vi, prijavite se i odmah je vratite. Ako se ne možete prijaviti, pišite nam: :contact',
+        'action' => 'Otvori profil',
     ],
 
     'social' => [
         'account' => ':provider račun: :email',
         'action' => 'Pregledaj povezane račune',
         'connected' => [
-            'subject' => ':provider je povezan s tvojim računom',
-            'line' => ':provider račun je povezan s tvojim :site računom. Od sada se njime možeš prijaviti.',
-            'not_you' => 'Ako to nisi ti, otvori svoj profil i odmah ga odspoji.',
+            'subject' => ':provider je povezan s vašim računom',
+            'line' => ':provider račun je povezan s vašim :site računom. Od sada se njime možete prijaviti.',
+            'not_you' => 'Ako to niste bili vi, otvorite svoj profil i odmah ga odspojite.',
         ],
         'disconnected' => [
-            'subject' => ':provider je odspojen od tvog računa',
-            'line' => ':provider račun je odspojen od tvog :site računa. Njime se više ne možeš prijaviti.',
-            'not_you' => 'Ako to nisi ti, prijavi se i provjeri svoje povezane račune i lozinku.',
+            'subject' => ':provider je odspojen od vašeg računa',
+            'line' => ':provider račun je odspojen od vašeg :site računa. Njime se više ne možete prijaviti.',
+            'not_you' => 'Ako to niste bili vi, prijavite se i provjerite svoje povezane račune i lozinku.',
         ],
     ],
 ];

@@ -53,5 +53,12 @@ return [
         'title' => 'शीर्षक',
         'url' => 'URL',
         'username' => 'यूज़रनेम',
+        'authorAnswers' => 'जवाब',
+        'avatar' => 'अवतार',
+        'importedImageUrl' => 'लिंक',
+        'tag' => 'टैग',
+        'video' => 'वीडियो',
     ],
+    'file' => ':attribute फ़ील्ड में फ़ाइल होनी चाहिए।',
+    'mimetypes' => ':attribute फ़ील्ड में इस प्रकार की फ़ाइल होनी चाहिए: :values।',
 ];

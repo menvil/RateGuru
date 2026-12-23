@@ -1,9 +1,9 @@
 <?php
 
 return [
-    'reset' => 'Tvoja lozinka je resetovana.',
-    'sent' => 'Poslali smo ti e-mailom link za resetovanje lozinke.',
-    'throttled' => 'Sačekaj malo prije nego što pokušaš ponovo.',
-    'token' => 'Ovaj token za resetovanje lozinke nije važeći.',
-    'user' => 'Ne možemo da pronađemo korisnika s tom e-mail adresom.',
+    'reset' => 'Vaša lozinka je resetovana.',
+    'sent' => 'Poslali smo vam e-mailom link za resetovanje lozinke.',
+    'throttled' => 'Sačekajte malo prije nego što pokušate ponovo.',
+    'token' => 'Ovaj link za resetovanje lozinke više ne važi.',
+    'user' => 'Ne možemo da pronađemo nalog s tom e-mail adresom.',
 ];

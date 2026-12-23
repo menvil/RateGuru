@@ -2,8 +2,8 @@
 
 return [
     'reset' => 'Şifreniz sıfırlandı.',
-    'sent' => 'Şifre sıfırlama bağlantınızı e-postayla gönderdik.',
-    'throttled' => 'Lütfen tekrar denemeden önce biraz bekleyin.',
-    'token' => 'Bu şifre sıfırlama bağlantısı geçersiz.',
-    'user' => 'Bu e-posta adresine sahip bir kullanıcı bulamadık.',
+    'sent' => 'Şifrenizi sıfırlamanız için size e-postayla bir bağlantı gönderdik.',
+    'throttled' => 'Tekrar denemeden önce biraz bekleyin.',
+    'token' => 'Bu şifre sıfırlama bağlantısı artık geçerli değil.',
+    'user' => 'Bu e-posta adresiyle bir hesap bulamadık.',
 ];

@@ -53,5 +53,12 @@ return [
         'title' => 'tajuk',
         'url' => 'URL',
         'username' => 'nama pengguna',
+        'authorAnswers' => 'jawapan',
+        'avatar' => 'avatar',
+        'importedImageUrl' => 'pautan',
+        'tag' => 'tag',
+        'video' => 'video',
     ],
+    'file' => 'Medan :attribute mestilah fail.',
+    'mimetypes' => 'Medan :attribute mestilah fail jenis: :values.',
 ];

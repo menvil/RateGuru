@@ -34,15 +34,15 @@ return [
     'information' => [
         'title' => 'Profiloplysninger',
         'description' => 'Opdater din kontos profiloplysninger og e-mailadresse.',
-        'email_unverified' => 'Din e-mailadresse er ikke bekræftet.',
+        'email_unverified' => 'Din e-mailadresse er ikke bekræftet endnu.',
         'email_changed_meanwhile' => 'Din e-mailadresse blev ændret i en anden fane eller session. Genindlæs siden for at se den, før du gemmer.',
-        'resend_verification' => 'Klik her for at sende bekræftelsesmailen igen.',
+        'resend_verification' => 'Send bekræftelsesmailen igen.',
         'verification_sent' => 'Et nyt bekræftelseslink er blevet sendt til din e-mailadresse.',
     ],
 
     'password' => [
         'update_title' => 'Opdater adgangskode',
-        'update_description' => 'Sørg for, at din konto bruger en lang, tilfældig adgangskode, så den forbliver sikker.',
+        'update_description' => 'Brug en lang, tilfældig adgangskode, så din konto forbliver sikker.',
         'current' => 'Nuværende adgangskode',
         'new' => 'Ny adgangskode',
         'set_title' => 'Opret en adgangskode',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Slet konto',
-        'description' => 'Når din konto er slettet, bliver alle dens ressourcer og data slettet permanent. Før du sletter din konto, bør du downloade de data eller oplysninger, du ønsker at beholde.',
+        'description' => 'Din konto og alt i den bliver slettet permanent. Download først det, du vil beholde.',
         'action' => 'Slet konto',
-        'confirm_title' => 'Er du sikker på, at du vil slette din konto?',
-        'confirm_with_password' => 'Når din konto er slettet, bliver alle dens ressourcer og data slettet permanent. Indtast din adgangskode for at bekræfte, at du vil slette din konto permanent.',
-        'confirm_with_email' => 'Når din konto er slettet, bliver alle dens ressourcer og data slettet permanent. Din konto har ingen adgangskode, så skriv din e-mailadresse (:email) for at bekræfte.',
+        'confirm_title' => 'Vil du slette din konto?',
+        'confirm_with_password' => 'Din konto og alt i den bliver slettet permanent. Indtast din adgangskode for at bekræfte.',
+        'confirm_with_email' => 'Din konto og alt i den bliver slettet permanent. Din konto har ingen adgangskode, så skriv din e-mailadresse (:email) for at bekræfte.',
         'email_mismatch' => 'Dette er ikke e-mailadressen for din konto.',
     ],
 

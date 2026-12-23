@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'greeting' => 'Živjo, :name!',
+    'greeting' => 'Pozdravljeni, :name!',
     'salutation' => 'Lep pozdrav, :app',
-    'fallback_greeting' => 'Živjo!',
-    'error_greeting' => 'Ojoj!',
+    'fallback_greeting' => 'Pozdravljeni!',
+    'error_greeting' => 'Ups!',
     'rights_reserved' => 'Vse pravice pridržane.',
-    'action_fallback' => 'Če gumb „:action“ ne deluje, kopiraj spodnji URL in ga prilepi v spletni brskalnik:',
+    'action_fallback' => 'Če gumb „:action“ ne deluje, kopirajte to povezavo v brskalnik:',
 
     'verify' => [
-        'subject' => 'Potrdi svoj e-poštni naslov',
-        'line' => 'Potrdi svoj e-poštni naslov, da dokončaš nastavitev računa.',
+        'subject' => 'Potrdite svoj e-poštni naslov',
+        'line' => 'Potrdite svoj e-poštni naslov, da dokončate nastavitev računa.',
         'action' => 'Potrdi e-poštni naslov',
         'expires' => 'Račun, ki ni potrjen v :days dneh, se izbriše.',
-        'ignore' => 'Če tega računa ne poznaš, ti ni treba storiti ničesar.',
+        'ignore' => 'Če računa niste ustvarili, vam ni treba storiti ničesar.',
     ],
 
     'reset' => [
-        'subject' => 'Ponastavi geslo',
-        'line' => 'To e-pošto prejemaš, ker smo za tvoj račun prejeli zahtevo za ponastavitev gesla.',
+        'subject' => 'Ponastavitev gesla',
+        'line' => 'Prejeli smo zahtevo za ponastavitev gesla vašega računa.',
         'action' => 'Ponastavi geslo',
         'expire' => 'Ta povezava za ponastavitev gesla poteče čez :count min.',
-        'ignore' => 'Če zahteve za ponastavitev gesla ne prepoznaš, ti ni treba storiti ničesar.',
+        'ignore' => 'Če to niste bili vi, vam ni treba storiti ničesar.',
     ],
 
     'contact' => [
@@ -36,27 +36,27 @@ return [
     'challenge_prize' => [
         'subject' => 'Vaš dobitek s :site je pripravljen',
         'line' => 'Odlično: opravili ste :challenge. Tukaj je vaš dobitek:',
-        'action' => 'Oglejte si dobitek',
+        'action' => 'Prikaži dobitek',
     ],
     'email_changed' => [
-        'subject' => 'Tvoj e-poštni naslov na :site je bil spremenjen',
-        'line' => 'E-poštni naslov tvojega računa na :site je bil spremenjen v :email.',
-        'not_you' => 'Če za to ne veš, se prijavi in ga takoj spremeni nazaj. Če se ne moreš prijaviti, nam piši: :contact',
-        'action' => 'Odpri svoj profil',
+        'subject' => 'Vaš e-poštni naslov na :site je bil spremenjen',
+        'line' => 'E-poštni naslov vašega računa na :site je bil spremenjen v :email.',
+        'not_you' => 'Če to niste bili vi, se prijavite in ga takoj spremenite nazaj. Če se ne morete prijaviti, nam pišite: :contact',
+        'action' => 'Odpri profil',
     ],
 
     'social' => [
         'account' => 'Račun :provider: :email',
         'action' => 'Preglej povezane račune',
         'connected' => [
-            'subject' => 'Storitev :provider je bila povezana s tvojim računom',
-            'line' => 'Račun :provider je bil povezan s tvojim računom :site. Zdaj ga lahko uporabljaš za prijavo.',
-            'not_you' => 'Če za to ne veš, odpri svoj profil in povezavo takoj prekini.',
+            'subject' => 'Storitev :provider je bila povezana z vašim računom',
+            'line' => 'Račun :provider je bil povezan z vašim računom na :site. Zdaj ga lahko uporabljate za prijavo.',
+            'not_you' => 'Če to niste bili vi, odprite svoj profil in povezavo takoj prekinite.',
         ],
         'disconnected' => [
-            'subject' => 'Povezava tvojega računa s storitvijo :provider je bila prekinjena',
-            'line' => 'Račun :provider ni več povezan s tvojim računom :site in ga ni več mogoče uporabiti za prijavo.',
-            'not_you' => 'Če za to ne veš, se prijavi ter preveri povezane račune in svoje geslo.',
+            'subject' => 'Povezava vašega računa s storitvijo :provider je bila prekinjena',
+            'line' => 'Račun :provider ni več povezan z vašim računom na :site in ga ni več mogoče uporabiti za prijavo.',
+            'not_you' => 'Če to niste bili vi, se prijavite ter preverite povezane račune in svoje geslo.',
         ],
     ],
 ];

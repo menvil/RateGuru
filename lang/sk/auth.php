@@ -1,16 +1,16 @@
 <?php
 
 return [
-    'failed' => 'Tieto prihlasovacie údaje sa nezhodujú s našimi záznamami.',
-    'password' => 'Zadané heslo je nesprávne.',
-    'throttle' => 'Príliš veľa pokusov o prihlásenie. Skús to znova o :seconds s.',
-    'username_unavailable' => 'Nepodarilo sa vytvoriť jedinečné používateľské meno. Skús iné meno.',
-    'session_ended' => 'Tvoja relácia sa skončila, pretože sa zmenili prihlasovacie údaje tohto účtu. Prihlás sa znova.',
+    'failed' => 'Nesprávny e-mail alebo heslo.',
+    'password' => 'Nesprávne heslo.',
+    'throttle' => 'Príliš veľa pokusov. Skúste to znova o :seconds s.',
+    'username_unavailable' => 'Nepodarilo sa vytvoriť jedinečné používateľské meno. Skúste iné meno.',
+    'session_ended' => 'Odhlásili sme vás, pretože sa zmenili prihlasovacie údaje tohto účtu. Prihláste sa znova.',
 
     'prompts' => [
-        'no_account' => 'Nemáš účet?',
-        'have_account' => 'Už máš účet?',
-        'remembered_password' => 'Už si heslo pamätáš?',
+        'no_account' => 'Nemáte účet?',
+        'have_account' => 'Už máte účet?',
+        'remembered_password' => 'Spomenuli ste si na heslo?',
     ],
 
     'fields' => [
@@ -31,12 +31,12 @@ return [
     'register' => [
         'title' => 'Registrácia',
         'action' => 'Zaregistrovať sa',
-        'refused' => 'Registráciu sa nepodarilo dokončiť. Skús to znova neskôr.',
-        'javascript_required' => 'Bezpečnostná kontrola sa nenačítala. Zapni JavaScript alebo znova načítaj stránku a dokonči registráciu.',
+        'refused' => 'Registráciu sa nepodarilo dokončiť. Skúste to znova neskôr.',
+        'javascript_required' => 'Bezpečnostná kontrola sa nenačítala. Zapnite JavaScript alebo znova načítajte stránku a dokončite registráciu.',
         'age_terms' => 'Mám 18 alebo viac rokov a prijímam :terms a :privacy.',
-        'age_terms_required' => 'Potvrďte, že máte 18 alebo viac rokov a prijímate Podmienky používania a Zásady ochrany súkromia.',
+        'age_terms_required' => 'Potvrďte, že máte 18 alebo viac rokov a prijímate Podmienky používania a Zásady ochrany osobných údajov.',
         'terms_link' => 'Podmienky používania',
-        'privacy_link' => 'Zásady ochrany súkromia',
+        'privacy_link' => 'Zásady ochrany osobných údajov',
     ],
 
     'divider' => 'alebo',
@@ -47,18 +47,18 @@ return [
 
         'change' => 'Zmeniť',
 
-        'signs_in_with' => 'Tento e-mail sa prihlasuje cez :provider.',
+        'signs_in_with' => 'S týmto e-mailom sa prihlasujete cez :provider.',
 
-        'failed' => 'Tento e-mail sa nepodarilo overiť. Skús to znova.',
+        'failed' => 'Tento e-mail sa nepodarilo overiť. Skúste to znova.',
 
-        'too_many' => 'Príliš veľa pokusov. Počkaj minútu a skús to znova.',
+        'too_many' => 'Príliš veľa pokusov. Počkajte minútu a skúste to znova.',
 
     ],
 
     'forgot_password' => [
         'title' => 'Obnovenie hesla',
-        'intro' => 'Zabudnuté heslo? Žiadny problém. Zadaj svoju e-mailovú adresu a pošleme ti odkaz na obnovenie hesla, pomocou ktorého si nastavíš nové.',
-        'action' => 'Poslať odkaz na obnovenie hesla',
+        'intro' => 'Zadajte svoju e-mailovú adresu a pošleme vám odkaz na nastavenie nového hesla.',
+        'action' => 'Poslať mi odkaz e-mailom',
     ],
 
     'reset_password' => [
@@ -66,45 +66,45 @@ return [
     ],
 
     'confirm_password' => [
-        'intro' => 'Toto je zabezpečená časť aplikácie. Pred pokračovaním potvrď svoje heslo.',
+        'intro' => 'Ak chcete pokračovať, potvrďte svoje heslo.',
         'action' => 'Potvrdiť',
     ],
 
     'confirm_identity' => [
-        'intro' => 'Kvôli tvojej bezpečnosti potvrď, že si to ty: prihlás sa znova účtom prepojeným s tvojím profilom.',
+        'intro' => 'Kvôli vašej bezpečnosti potvrďte, že ste to vy: prihláste sa znova účtom prepojeným s vaším profilom.',
         'continue_with' => 'Pokračovať cez :provider',
-        'mismatch' => 'Tento účet :provider nie je ten, ktorý je prepojený s tvojím profilom.',
-        'no_method' => 'Tvoj účet nemá heslo ani prihlásenie, ktoré by teraz fungovalo. Najprv si nastav heslo — pošleme ti odkaz e-mailom.',
-        'confirmed' => 'Potvrdené. Teraz môžeš pokračovať.',
+        'mismatch' => 'Tento účet :provider nie je ten, ktorý je prepojený s vaším profilom.',
+        'no_method' => 'Váš účet nemá heslo ani iný spôsob prihlásenia, ktorý by teraz fungoval. Najprv si nastavte heslo – pošleme vám odkaz e-mailom.',
+        'confirmed' => 'Potvrdené. Teraz môžete pokračovať.',
     ],
 
     'verify_email' => [
-        'intro' => 'Vďaka za registráciu! Skôr než začneš, over svoju e-mailovú adresu kliknutím na odkaz, ktorý sme ti práve poslali. Ak ti e-mail neprišiel, radi ti pošleme ďalší.',
-        'link_sent' => 'Na tvoju aktuálnu e-mailovú adresu sme poslali nový potvrdzovací odkaz.',
-        'resend' => 'Znova poslať overovací e-mail',
-        'confirmed' => 'Tvoja e-mailová adresa je potvrdená.',
-        'link_expired' => 'Platnosť tohto potvrdzovacieho odkazu vypršala. Nižšie si vyžiadaj nový.',
-        'throttled' => 'Nový odkaz si môžeš vyžiadať o :minutes min.',
-        'notice_changed_address' => 'Potvrď svoju novú e-mailovú adresu :email, aby si mohol pridávať príspevky, komentovať, hlasovať a sledovať ostatných. Ak odkaz nemáš, vyžiadaj si nový.',
+        'intro' => 'Ďakujeme za registráciu! Otvorte odkaz, ktorý sme vám poslali e-mailom, a potvrďte tým svoju adresu. Ak e-mail neprišiel, môžeme poslať ďalší.',
+        'link_sent' => 'Na vašu aktuálnu e-mailovú adresu sme poslali nový potvrdzovací odkaz.',
+        'resend' => 'Poslať e-mail znova',
+        'confirmed' => 'Vaša e-mailová adresa je potvrdená.',
+        'link_expired' => 'Platnosť tohto potvrdzovacieho odkazu vypršala. Nižšie si vyžiadajte nový.',
+        'throttled' => 'Nový odkaz si môžete vyžiadať o :minutes min.',
+        'notice_changed_address' => 'Potvrďte svoju novú e-mailovú adresu :email, aby ste mohli pridávať príspevky, komentovať, hlasovať a sledovať ostatných. Ak odkaz nemáte, vyžiadajte si nový.',
     ],
 
     'social' => [
         'continue_with' => 'Pokračovať cez :provider',
         'age_terms' => 'Pokračovaním potvrdzujete, že máte 18 alebo viac rokov a prijímate :terms a :privacy.',
         'unavailable' => 'Prihlásenie cez :provider je momentálne nedostupné.',
-        'unavailable_notice' => 'Prihlásenie cez :provider je vypnuté. Ak sa prihlasuješ cez :provider, nastav si pre svoj účet heslo — pošleme ti odkaz e-mailom.',
+        'unavailable_notice' => 'Prihlásenie cez :provider je vypnuté. Ak ste sa prihlasovali cez :provider, nastavte si pre svoj účet heslo – pošleme vám odkaz e-mailom.',
         'unavailable_set_password' => 'Nastaviť heslo',
-        'cancelled' => 'Prihlásenie cez :provider bolo zrušené. Skús to znova.',
-        'failed' => 'Nepodarilo sa ťa prihlásiť cez :provider. Skús to znova.',
-        'expired' => 'Platnosť prihlásenia cez :provider vypršala skôr, než sa dokončilo. Začni znova.',
-        'email_missing' => 'Tvoj účet :provider nesprístupnil e-mailovú adresu, preto ho nemožno použiť na prihlásenie.',
-        'email_taken' => 'E-mailová adresa tohto účtu :provider patrí inému účtu :site. Prihlás sa do toho účtu a prepoj :provider tam.',
-        'link_expired' => 'Relácia prepojenia účtu vypršala alebo sa zmenila. Začni prepájať účet znova.',
-        'already_signed_in' => 'Už si prihlásený. Ak sa chceš prihlasovať aj cez :provider, prepoj ho v sekcii Prepojené účty.',
+        'cancelled' => 'Prihlásenie cez :provider bolo zrušené. Skúste to znova.',
+        'failed' => 'Nepodarilo sa vás prihlásiť cez :provider. Skúste to znova.',
+        'expired' => 'Prihlásenie cez :provider trvalo príliš dlho. Začnite znova.',
+        'email_missing' => 'Váš účet :provider nesprístupnil e-mailovú adresu, preto ho nemožno použiť na prihlásenie.',
+        'email_taken' => 'E-mailová adresa tohto účtu :provider patrí inému účtu na :site. Prihláste sa doň a prepojte :provider tam.',
+        'link_expired' => 'Prepájanie účtu vypršalo alebo sa zmenilo. Začnite znova.',
+        'already_signed_in' => 'Už ste prihlásení. Ak sa chcete prihlasovať aj cez :provider, prepojte ho v sekcii Prepojené účty.',
         'already_linked' => 'Tento účet :provider je už prepojený s iným účtom.',
-        'provider_already_linked' => 'Tvoj účet je už prepojený s iným účtom :provider.',
-        'pending_link' => 'K tejto e-mailovej adrese už existuje účet. Prihlás sa tak ako predtým — heslom alebo iným sociálnym účtom — a tvoj účet :provider sa prepojí automaticky.',
-        'password_removed' => 'Tvoj e-mail je potvrdený cez :provider. Heslo, ktoré bolo nastavené pre túto e-mailovú adresu, bolo odstránené — nové si môžeš nastaviť vo svojom profile.',
-        'address_unconfirmed' => 'Najprv over svoju e-mailovú adresu a potom prepoj :provider.',
+        'provider_already_linked' => 'Váš účet je už prepojený s iným účtom :provider.',
+        'pending_link' => 'K tejto e-mailovej adrese už existuje účet. Prihláste sa tak ako predtým – heslom alebo iným sociálnym účtom – a váš účet :provider sa prepojí automaticky.',
+        'password_removed' => 'Váš e-mail je potvrdený cez :provider. Heslo, ktoré bolo nastavené pre túto e-mailovú adresu, bolo odstránené – nové si môžete nastaviť vo svojom profile.',
+        'address_unconfirmed' => 'Najprv potvrďte svoju e-mailovú adresu a potom prepojte :provider.',
     ],
 ];

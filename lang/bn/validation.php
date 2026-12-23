@@ -53,5 +53,12 @@ return [
         'title' => 'শিরোনাম',
         'url' => 'URL',
         'username' => 'ইউজারনেম',
+        'authorAnswers' => 'উত্তর',
+        'avatar' => 'প্রোফাইল ছবি',
+        'importedImageUrl' => 'লিংক',
+        'tag' => 'ট্যাগ',
+        'video' => 'ভিডিও',
     ],
+    'file' => ':attribute অবশ্যই একটি ফাইল হতে হবে।',
+    'mimetypes' => ':attribute অবশ্যই এই ধরনের ফাইল হতে হবে: :values।',
 ];

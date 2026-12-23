@@ -36,7 +36,7 @@ return [
     'attributes' => [
         'bio' => 'o mnie',
         'categoryId' => 'kategoria',
-        'current_password' => 'obecne hasło',
+        'current_password' => 'aktualne hasło',
         'description' => 'opis',
         'display_name' => 'wyświetlana nazwa',
         'email' => 'e-mail',
@@ -53,5 +53,12 @@ return [
         'title' => 'tytuł',
         'url' => 'adres URL',
         'username' => 'nazwa użytkownika',
+        'authorAnswers' => 'odpowiedź',
+        'avatar' => 'awatar',
+        'importedImageUrl' => 'link',
+        'tag' => 'tag',
+        'video' => 'wideo',
     ],
+    'file' => 'Pole :attribute musi być plikiem.',
+    'mimetypes' => 'Pole :attribute musi być plikiem typu: :values.',
 ];

@@ -36,13 +36,13 @@ return [
         'description' => 'Kemas kini maklumat profil dan alamat e-mel akaun anda.',
         'email_unverified' => 'Alamat e-mel anda belum disahkan.',
         'email_changed_meanwhile' => 'Alamat e-mel anda telah ditukar dalam tab atau sesi lain. Muat semula halaman untuk melihatnya sebelum menyimpan.',
-        'resend_verification' => 'Klik di sini untuk menghantar semula e-mel pengesahan.',
+        'resend_verification' => 'Hantar semula e-mel pengesahan.',
         'verification_sent' => 'Pautan pengesahan baharu telah dihantar ke alamat e-mel anda.',
     ],
 
     'password' => [
         'update_title' => 'Kemas kini kata laluan',
-        'update_description' => 'Pastikan akaun anda menggunakan kata laluan yang panjang dan rawak supaya kekal selamat.',
+        'update_description' => 'Gunakan kata laluan yang panjang dan rawak supaya akaun anda kekal selamat.',
         'current' => 'Kata laluan semasa',
         'new' => 'Kata laluan baharu',
         'set_title' => 'Tetapkan kata laluan',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Padam akaun',
-        'description' => 'Sebaik sahaja akaun anda dipadam, semua sumber dan datanya akan dipadam secara kekal. Sebelum memadam akaun anda, sila muat turun sebarang data atau maklumat yang ingin anda simpan.',
+        'description' => 'Akaun anda dan semua isinya akan dipadam secara kekal. Muat turun dahulu apa-apa yang ingin anda simpan.',
         'action' => 'Padam akaun',
-        'confirm_title' => 'Adakah anda pasti mahu memadam akaun anda?',
-        'confirm_with_password' => 'Sebaik sahaja akaun anda dipadam, semua sumber dan datanya akan dipadam secara kekal. Sila masukkan kata laluan anda untuk mengesahkan bahawa anda mahu memadam akaun anda secara kekal.',
-        'confirm_with_email' => 'Sebaik sahaja akaun anda dipadam, semua sumber dan datanya akan dipadam secara kekal. Akaun anda tiada kata laluan, jadi taipkan alamat e-mel anda (:email) untuk mengesahkan.',
+        'confirm_title' => 'Padam akaun anda?',
+        'confirm_with_password' => 'Akaun anda dan semua isinya akan dipadam secara kekal. Masukkan kata laluan anda untuk mengesahkan.',
+        'confirm_with_email' => 'Akaun anda dan semua isinya akan dipadam secara kekal. Akaun anda tiada kata laluan, jadi taipkan alamat e-mel anda (:email) untuk mengesahkan.',
         'email_mismatch' => 'Ini bukan alamat e-mel akaun anda.',
     ],
 

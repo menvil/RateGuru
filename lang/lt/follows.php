@@ -5,7 +5,7 @@ return [
     'following' => 'Sekama',
     'unfollow' => 'Nebesekti',
     'followers' => 'Sekėjai',
-    'following_count' => 'Sekama',
+    'following_count' => 'Sekami',
     'login_required' => 'Prisijunkite, kad galėtumėte sekti autorius.',
     'cannot_follow_self' => 'Negalite sekti savęs.',
     'cannot_follow_author' => 'Šio autoriaus sekti negalima.',

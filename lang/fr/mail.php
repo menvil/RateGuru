@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => 'Bonjour !',
     'error_greeting' => 'Oups !',
     'rights_reserved' => 'Tous droits réservés.',
-    'action_fallback' => 'Si vous ne parvenez pas à cliquer sur le bouton « :action », copiez et collez l\'URL ci-dessous dans votre navigateur :',
+    'action_fallback' => 'Si le bouton « :action » ne fonctionne pas, copiez ce lien dans votre navigateur :',
 
     'verify' => [
         'subject' => 'Confirmez votre adresse e-mail',
         'line' => 'Veuillez confirmer votre adresse e-mail pour terminer la configuration de votre compte.',
         'action' => 'Confirmer l\'adresse e-mail',
         'expires' => 'Un compte non confirmé dans les :days jours est supprimé.',
-        'ignore' => 'Si vous n\'avez pas créé de compte, aucune action n\'est requise.',
+        'ignore' => 'Si vous n’avez pas créé de compte, vous n’avez rien à faire.',
     ],
 
     'reset' => [
         'subject' => 'Réinitialisez votre mot de passe',
-        'line' => 'Vous recevez cet e-mail, car nous avons reçu une demande de réinitialisation du mot de passe de votre compte.',
+        'line' => 'Nous avons reçu une demande de réinitialisation du mot de passe de votre compte.',
         'action' => 'Réinitialiser le mot de passe',
         'expire' => 'Ce lien de réinitialisation du mot de passe expirera dans :count minutes.',
-        'ignore' => 'Si vous n\'avez pas demandé de réinitialisation du mot de passe, aucune action n\'est requise.',
+        'ignore' => 'Si ce n’était pas vous, vous n’avez rien à faire.',
     ],
 
     'contact' => [

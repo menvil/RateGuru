@@ -332,7 +332,7 @@ it('records nothing when there is no API key, since nothing was sent', function 
 });
 
 it('counts no item the engine set apart as too large to send', function () {
-    $provider = useScriptedTranslationProvider(ScriptedTranslationProvider::translating(new TranslationProviderLimits(50, 2_000)));
+    $provider = useScriptedTranslationProvider(ScriptedTranslationProvider::translating(new TranslationProviderLimits(50, 2_500)));
     $request = translationBatch([
         translationItem(['id' => 'small']),
         translationItem(['id' => 'huge', 'sourceText' => str_repeat('a', 5_000), 'maxLength' => null]),

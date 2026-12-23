@@ -6,7 +6,7 @@ return [
     'fallback_greeting' => 'Hei!',
     'error_greeting' => 'Hups!',
     'rights_reserved' => 'Kaikki oikeudet pidätetään.',
-    'action_fallback' => 'Jos painike ”:action” ei toimi, kopioi alla oleva URL-osoite ja liitä se selaimeesi:',
+    'action_fallback' => 'Jos painike ”:action” ei toimi, kopioi tämä linkki selaimeesi:',
 
     'verify' => [
         'subject' => 'Vahvista sähköpostiosoitteesi',
@@ -18,10 +18,10 @@ return [
 
     'reset' => [
         'subject' => 'Palauta salasanasi',
-        'line' => 'Saat tämän viestin, koska saimme tiliäsi koskevan salasanan palautuspyynnön.',
+        'line' => 'Saimme pyynnön tilisi salasanan palauttamisesta.',
         'action' => 'Palauta salasana',
         'expire' => 'Tämä salasanan palautuslinkki vanhenee :count minuutin kuluttua.',
-        'ignore' => 'Jos et pyytänyt salasanan palautusta, sinun ei tarvitse tehdä mitään.',
+        'ignore' => 'Jos et tehnyt tätä itse, sinun ei tarvitse tehdä mitään.',
     ],
 
     'contact' => [

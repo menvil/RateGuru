@@ -9,7 +9,7 @@ return [
         'description' => 'Postingan di :site yang aman untuk kerja.',
     ],
     'post' => [
-        'description' => ':title — lihat dan beri rating postingan ini di :site.',
+        'description' => ':title — lihat dan beri nilai postingan ini di :site.',
     ],
     'profile' => [
         'title' => ':name (@:username)',

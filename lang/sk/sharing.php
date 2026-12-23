@@ -15,8 +15,8 @@ return [
     'share_this_post' => 'Zdieľať tento príspevok',
     'share_via' => 'Zdieľať cez',
     'share_unavailable' => 'Zdieľanie nie je dostupné',
-    'copy_failed' => 'Automatické kopírovanie zlyhalo. Označ text a skopíruj ho ručne.',
+    'copy_failed' => 'Automatické kopírovanie zlyhalo. Označte text a skopírujte ho ručne.',
     'picture_copied' => 'Obrázok je skopírovaný. Otvorte :provider a vložte ho.',
     'open_provider' => 'Otvoriť :provider',
-    'post_fallback_description' => 'Pozri si a ohodnoť tento príspevok na :siteName.',
+    'post_fallback_description' => 'Pozrite si tento príspevok na :siteName a ohodnoťte ho.',
 ];

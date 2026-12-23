@@ -53,5 +53,12 @@ return [
         'title' => 'ชื่อเรื่อง',
         'url' => 'URL',
         'username' => 'ชื่อผู้ใช้',
+        'authorAnswers' => 'คำตอบ',
+        'avatar' => 'รูปโปรไฟล์',
+        'importedImageUrl' => 'ลิงก์',
+        'tag' => 'แท็ก',
+        'video' => 'วิดีโอ',
     ],
+    'file' => ':attribute ต้องเป็นไฟล์',
+    'mimetypes' => ':attribute ต้องเป็นไฟล์ประเภท: :values',
 ];

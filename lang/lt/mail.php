@@ -6,7 +6,7 @@ return [
     'fallback_greeting' => 'Sveiki!',
     'error_greeting' => 'Oi!',
     'rights_reserved' => 'Visos teisės saugomos.',
-    'action_fallback' => 'Jei nepavyksta paspausti mygtuko „:action“, nukopijuokite toliau pateiktą URL ir įklijuokite jį į savo naršyklę:',
+    'action_fallback' => 'Jei mygtukas „:action“ neveikia, nukopijuokite šią nuorodą į naršyklę:',
 
     'verify' => [
         'subject' => 'Patvirtinkite savo el. pašto adresą',
@@ -18,10 +18,10 @@ return [
 
     'reset' => [
         'subject' => 'Slaptažodžio atkūrimas',
-        'line' => 'Gavote šį laišką, nes gavome jūsų paskyros slaptažodžio atkūrimo užklausą.',
+        'line' => 'Gavome prašymą atkurti jūsų paskyros slaptažodį.',
         'action' => 'Atkurti slaptažodį',
         'expire' => 'Ši slaptažodžio atkūrimo nuoroda nustos galioti po :count min.',
-        'ignore' => 'Jei slaptažodžio atkūrimo neprašėte, nieko daryti nereikia.',
+        'ignore' => 'Jei tai buvote ne jūs, nieko daryti nereikia.',
     ],
 
     'contact' => [

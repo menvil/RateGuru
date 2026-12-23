@@ -6,22 +6,22 @@ return [
     'fallback_greeting' => 'Tere!',
     'error_greeting' => 'Oih!',
     'rights_reserved' => 'Kõik õigused kaitstud.',
-    'action_fallback' => 'Kui nupule „:action“ klõpsamine ei õnnestu, kopeeri allolev URL ja kleebi see oma veebibrauserisse:',
+    'action_fallback' => 'Kui nupp „:action“ ei tööta, kopeerige see link oma brauserisse:',
 
     'verify' => [
-        'subject' => 'Kinnita oma e-posti aadress',
-        'line' => 'Konto seadistamise lõpetamiseks kinnita oma e-posti aadress.',
+        'subject' => 'Kinnitage oma e-posti aadress',
+        'line' => 'Konto seadistamise lõpetamiseks kinnitage oma e-posti aadress.',
         'action' => 'Kinnita e-posti aadress',
         'expires' => 'Konto, mida ei kinnitata :days päeva jooksul, kustutatakse.',
-        'ignore' => 'Kui sa kontot ei loonud, ei pea sa midagi tegema.',
+        'ignore' => 'Kui te kontot ei loonud, ei pea te midagi tegema.',
     ],
 
     'reset' => [
-        'subject' => 'Lähtesta oma parool',
-        'line' => 'Said selle e-kirja, sest meile saabus sinu konto parooli lähtestamise taotlus.',
+        'subject' => 'Lähtestage oma parool',
+        'line' => 'Saime taotluse lähtestada teie konto parool.',
         'action' => 'Lähtesta parool',
         'expire' => 'See parooli lähtestamise link aegub :count minuti pärast.',
-        'ignore' => 'Kui sa parooli lähtestamist ei taotlenud, ei pea sa midagi tegema.',
+        'ignore' => 'Kui see polnud teie, ei pea te midagi tegema.',
     ],
 
     'contact' => [
@@ -34,29 +34,29 @@ return [
     ],
 
     'challenge_prize' => [
-        'subject' => 'Sinu preemia saidilt :site on valmis',
-        'line' => 'Hästi tehtud: sa tegid ära :challenge. Siin on sinu preemia:',
-        'action' => 'Vaata oma preemiat',
+        'subject' => 'Teie preemia saidilt :site on valmis',
+        'line' => 'Hästi tehtud: te tegite ära :challenge. Siin on teie preemia:',
+        'action' => 'Vaata preemiat',
     ],
     'email_changed' => [
-        'subject' => 'Sinu e-posti aadress saidil :site muudeti',
-        'line' => 'Sinu :site konto e-posti aadress muudeti aadressiks :email.',
-        'not_you' => 'Kui see polnud sina, logi sisse ja muuda see kohe tagasi. Kui sa ei saa sisse logida, kirjuta meile: :contact',
-        'action' => 'Ava oma profiil',
+        'subject' => 'Teie e-posti aadress saidil :site muudeti',
+        'line' => 'Teie :site konto e-posti aadress muudeti aadressiks :email.',
+        'not_you' => 'Kui see polnud teie, logige sisse ja muutke see kohe tagasi. Kui te ei saa sisse logida, kirjutage meile: :contact',
+        'action' => 'Ava profiil',
     ],
 
     'social' => [
         'account' => ':provider konto: :email',
         'action' => 'Vaata ühendatud kontosid',
         'connected' => [
-            'subject' => ':provider ühendati sinu kontoga',
-            'line' => 'Sinu :site kontoga ühendati :provider konto. Nüüd saab sellega sisse logida.',
-            'not_you' => 'Kui see polnud sina, ava kohe oma profiil ja katkesta ühendus.',
+            'subject' => ':provider ühendati teie kontoga',
+            'line' => 'Teie :site kontoga ühendati :provider konto. Nüüd saab sellega sisse logida.',
+            'not_you' => 'Kui see polnud teie, avage kohe oma profiil ja katkestage ühendus.',
         ],
         'disconnected' => [
-            'subject' => ':provider ühendus sinu kontoga katkestati',
-            'line' => 'Sinu :site konto ja :provider konto ühendus katkestati. Sellega ei saa enam sisse logida.',
-            'not_you' => 'Kui see polnud sina, logi sisse ning kontrolli oma ühendatud kontosid ja parooli.',
+            'subject' => ':provider ühendus teie kontoga katkestati',
+            'line' => 'Teie :site konto ja :provider konto ühendus katkestati. Sellega ei saa enam sisse logida.',
+            'not_you' => 'Kui see polnud teie, logige sisse ning kontrollige oma ühendatud kontosid ja parooli.',
         ],
     ],
 ];

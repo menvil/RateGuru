@@ -91,7 +91,7 @@ it('greets a recipient with no name of its own by the project name', function ()
 
 it('names the project when a provider email belongs to another account', function () {
     expect(SocialAuthenticationException::emailBelongsToAnotherAccount(SocialProvider::Google)->userMessage())
-        ->toBe('The email address of this Google account belongs to another Pawrank account. Sign in to that account to connect Google there.');
+        ->toBe('The email address of this Google account belongs to another Pawrank account. Log in to that account to connect Google there.');
 });
 
 it('names the project in the connected accounts of the profile', function () {

@@ -53,5 +53,12 @@ return [
         'title' => 'titel',
         'url' => 'URL',
         'username' => 'gebruikersnaam',
+        'authorAnswers' => 'antwoord',
+        'avatar' => 'profielfoto',
+        'importedImageUrl' => 'link',
+        'tag' => 'tag',
+        'video' => 'video',
     ],
+    'file' => 'Het veld :attribute moet een bestand zijn.',
+    'mimetypes' => 'Het veld :attribute moet een bestand zijn van het type: :values.',
 ];

@@ -114,7 +114,7 @@ it('counts the waiting votes in the bar, saying itself what a message would, and
     $bar = Livewire::withCookie((string) config('games.visitor_cookie.name'), GUEST_SCREEN_TOKEN)
         ->test(WaitingVotesBar::class)
         ->assertSee('1 vote waiting')
-        ->assertSee('Sign in so it counts')
+        ->assertSee('Log in so it counts')
         ->dispatch(WaitingVotesBar::CAST)
         ->assertNotDispatched('toast')
         ->assertNotDispatched('open-auth-modal');
