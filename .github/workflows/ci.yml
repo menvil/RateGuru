@@ -1238,6 +1238,13 @@ jobs:
       - name: Build it as Prepare Host does
         run: .github/actions/prepare-rateguru-host/build-live-updates --output infrastructure/build/live-updates
 
+      # As a host has it, with the configuration Ubuntu ships: the installer makes room in it.
+      - name: Start the Nginx in front of it
+        run: |
+          sudo apt-get update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends nginx
+          sudo systemctl restart nginx
+
       - name: Install it and talk to it
         run: sudo --preserve-env=GITHUB_ACTIONS bash tests/Support/real-live-updates/scenario.sh "${GITHUB_WORKSPACE}"
 

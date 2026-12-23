@@ -10,8 +10,8 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
 /**
- * How many notices the signed-in member has not read, for a page that makes sure by itself. The answer names whose
- * count it is: another account may have signed in on this browser since the page was opened.
+ * How many notices the signed-in member has not read, and which is the newest, for a page that makes sure by itself.
+ * The answer names whose count it is: another account may have signed in on this browser since the page was opened.
  */
 final class UnreadNoticesController extends Controller
 {
@@ -21,6 +21,10 @@ final class UnreadNoticesController extends Controller
         abort_unless($member instanceof User, 401);
         abort_unless($live->isOn(), 404);
 
-        return response()->json([...$notices->unreadNow($member), 'channel' => $live->channelOf($member)]);
+        return response()->json([
+            ...$notices->unreadNow($member),
+            'newest' => $notices->newestUnread($member),
+            'channel' => $live->channelOf($member),
+        ]);
     }
 }

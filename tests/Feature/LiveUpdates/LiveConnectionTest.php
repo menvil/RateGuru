@@ -102,7 +102,7 @@ it('lets a member listen to their own channel and no other, and tells them the c
     $ask($own, 'not a socket')->assertUnprocessable();
 
     // Whose count it is, too: another account may have signed in since the page was opened.
-    getJson('/live/unread')->assertOk()->assertExactJson(['unread' => 1, 'at' => (int) now()->getPreciseTimestamp(), 'channel' => $channel($member)]);
+    getJson('/live/unread')->assertOk()->assertExactJson(['unread' => 1, 'newest' => $member->notifications()->where('type', 'told')->sole()->id, 'at' => (int) now()->getPreciseTimestamp(), 'channel' => $channel($member)]);
 
     // Once the account's earlier sessions are ended, the channel they knew is nobody's.
     $member->forceFill(['session_generation' => SessionGeneration::next()])->save();
@@ -120,15 +120,16 @@ it('answers nobody while live updates are off, nor someone signed out', function
     postJson('/live/authorize', ['channel_name' => 'private-members.'.$member->id, 'socket_id' => '1.2'])->assertNotFound();
 });
 
-it('counts a page’s own questions for no visit of the member', function () {
+it('counts a page’s own questions for no visit of the member, nor for their coming back', function () {
     allowLiveUpdates();
     $member = User::factory()->create(['last_seen_at' => null]);
 
     actingAs($member);
-    getJson('/live/unread')->assertOk();
-    postJson('/live/authorize', ['channel_name' => 'private-'.app(LiveUpdates::class)->channelOf($member), 'socket_id' => '1.2'])->assertOk();
+    getJson('/live/unread')->assertOk()->assertSessionMissing('traffic.return_checked_on');
+    postJson('/live/authorize', ['channel_name' => 'private-'.app(LiveUpdates::class)->channelOf($member), 'socket_id' => '1.2'])
+        ->assertOk()->assertSessionMissing('traffic.return_checked_on');
     expect($member->refresh()->last_seen_at)->toBeNull();
 
-    get(route('feed'))->assertOk();
+    get(route('feed'))->assertOk()->assertSessionHas('traffic.return_checked_on');
     expect($member->refresh()->last_seen_at)->not->toBeNull();
 });
