@@ -26,6 +26,7 @@ final readonly class MediaEraser
     public function __construct(
         private MediaStorage $storage,
         private MediaAssetDirectory $directory,
+        private MediaDisks $disks,
     ) {}
 
     /** Whether its files are still being made: erased now, they would be written again. */
@@ -145,8 +146,8 @@ final readonly class MediaEraser
 
         foreach ($files as $file) {
             $files[] = str_starts_with($file->path, $prefix)
-                ? new MediaLocation((string) config('media.disks.public'), substr($file->path, strlen($prefix)))
-                : new MediaLocation((string) config('media.disks.private'), $prefix.$file->path);
+                ? new MediaLocation($this->disks->publicBeside($file->disk), substr($file->path, strlen($prefix)))
+                : new MediaLocation($this->disks->privateBeside($file->disk), $prefix.$file->path);
         }
 
         $original = VideoOriginal::of($asset);

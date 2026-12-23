@@ -21,6 +21,7 @@ use App\Services\Media\FailedMediaJobReader;
 use App\Services\Media\FailedMediaJobRecord;
 use App\Services\Media\MediaAssetInspection;
 use App\Services\Media\MediaAssetInspector;
+use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaHealthResolver;
 use App\Services\Media\MediaLifecycleService;
 use App\Support\Import\YtDlpSiteCheck;
@@ -471,7 +472,7 @@ final class MediaDiagnosticsPage extends Page
                 $run !== null && $run->completed_at !== null => 'Last audit completed '.ModerationListFormat::when($run->completed_at).' · '.number_format(array_sum($counts['severity'])).' '.Str::plural('issue', array_sum($counts['severity'])),
                 default => 'No audit has completed yet',
             },
-            'disks' => collect((array) config('media.disks'))->filter(fn (mixed $disk): bool => is_string($disk))->unique()->implode(', '),
+            'disks' => implode(', ', array_unique([app(MediaDisks::class)->public(), app(MediaDisks::class)->private()])),
             'tiles' => $this->tiles($run, $totals, $counts, $jobs),
             'issuesFrom' => $run?->completed_at !== null ? ModerationListFormat::when($run->completed_at) : null,
             'severities' => [

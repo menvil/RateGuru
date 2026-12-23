@@ -189,6 +189,7 @@ use App\Support\Import\ImportFetchPolicy;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\ImportTransportResponse;
 use App\Support\Import\ResolvedImportTarget;
+use App\Support\LiveUpdates\LiveUpdates;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
@@ -222,6 +223,9 @@ use Database\Factories\StudioPlanImageAnalysisFactory;
 use Database\Factories\StudioPlanTextGenerationFactory;
 use Database\Seeders\GamesDemoSeeder;
 use Firebase\JWT\JWT;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Middleware as GuzzleMiddleware;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\ConnectionInterface;
@@ -17031,6 +17035,27 @@ function putFeedVotesUnderPost(bool $under = true): void
     $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
     $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), 'feed_votes_under_post' => $under]])->save();
     app(ProjectSettingsManager::class)->flush();
+}
+
+/** Live updates switched on in Project settings, or off, as an administrator switches them (LiveUpdates). */
+function allowLiveUpdates(bool $allowed = true): void
+{
+    $settings = ProjectSettings::query()->find(1) ?? ProjectSettings::factory()->create();
+    $settings->forceFill(['feature_flags' => [...($settings->feature_flags ?? []), LiveUpdates::FLAG => $allowed]])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/**
+ * What the site sends to the live-updates service, answered in turn as named.
+ *
+ * @param  ArrayObject<int, array<string, mixed>>  $sent
+ */
+function liveServiceAnswers(ArrayObject $sent, mixed ...$answers): void
+{
+    $handler = HandlerStack::create(new MockHandler($answers));
+    $handler->push(GuzzleMiddleware::history($sent));
+
+    config(['live_updates.client_options.handler' => $handler]);
 }
 
 /** Language editions at `/de/…` switched on in Project settings, or off, as an administrator switches them (LanguagePrefix). */

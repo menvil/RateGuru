@@ -8,6 +8,7 @@ use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Models\User;
 use App\Services\Media\MediaAssetDirectory;
+use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaReferenceChecker;
 use App\Services\Media\MediaStorage;
@@ -203,7 +204,7 @@ it('leaves every row intact and preserves the original exception when a variant 
     $failingVariantPath = $asset->variants()->first()->path;
 
     $failingStorage = new SelectiveDeleteFailureStorage(app(MediaStorage::class), $failingVariantPath);
-    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage, new MediaAssetDirectory($failingStorage));
+    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage, new MediaAssetDirectory($failingStorage, app(MediaDisks::class)), app(MediaDisks::class));
 
     $result = $lifecycle->purge($asset);
 
@@ -226,7 +227,7 @@ it('leaves every row intact when the master file delete fails for a real reason,
     $variantPaths = $asset->variants()->pluck('path')->all();
 
     $failingStorage = new SelectiveDeleteFailureStorage(app(MediaStorage::class), $masterPath);
-    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage, new MediaAssetDirectory($failingStorage));
+    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage, new MediaAssetDirectory($failingStorage, app(MediaDisks::class)), app(MediaDisks::class));
 
     $result = $lifecycle->purge($asset);
 
@@ -246,7 +247,7 @@ it('retries and finishes cleanly after a storage failure is resolved', function 
     $failingVariantPath = $asset->variants()->first()->path;
 
     $failingStorage = new SelectiveDeleteFailureStorage(app(MediaStorage::class), $failingVariantPath);
-    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage, new MediaAssetDirectory($failingStorage));
+    $lifecycle = new MediaLifecycleService(app(MediaReferenceChecker::class), $failingStorage, new MediaAssetDirectory($failingStorage, app(MediaDisks::class)), app(MediaDisks::class));
 
     $firstAttempt = $lifecycle->purge($asset);
     expect($firstAttempt->outcome)->toBe(MediaPurgeOutcome::Failed);

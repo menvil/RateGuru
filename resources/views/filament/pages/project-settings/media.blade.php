@@ -1,7 +1,8 @@
 {{--
     Where pictures and video are served from (docs/architecture/media.md, "The
     media address"): one address for the whole site, checked with a picture the
-    site has before it is saved.
+    site has before it is saved. Under it, the services they can be kept at
+    (App\Livewire\Admin\MediaStores).
 --}}
 <x-admin.ui.card
     title="Pictures and video"
@@ -22,3 +23,5 @@
         wire:model="data.media_url"
     />
 </x-admin.ui.card>
+
+<livewire:admin.media-stores />

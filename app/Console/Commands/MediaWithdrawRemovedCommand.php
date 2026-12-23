@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\PostStatus;
 use App\Models\MediaAsset;
 use App\Models\Post;
+use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaLifecycleService;
 use Illuminate\Console\Command;
 use Illuminate\Database\Eloquent\Builder;
@@ -28,20 +29,19 @@ final class MediaWithdrawRemovedCommand extends Command
 
     protected $description = 'Move the pictures of posts taken out of view off the public disk, and those of restored posts back';
 
-    public function handle(MediaLifecycleService $media): int
+    public function handle(MediaLifecycleService $media, MediaDisks $disks): int
     {
-        $private = (string) config('media.disks.private');
         [$moved, $left, $failed] = [0, 0, 0];
 
         // Still on the public disk, or moved within the month, its public copy perhaps left behind by a failed deletion.
         $assets = MediaAsset::withTrashed()
-            ->where(fn (Builder $query) => $query->where('disk', '!=', $private)
+            ->where(fn (Builder $query) => $query->whereNotIn('disk', $disks->privateNames())
                 ->orWhere(fn (Builder $withdrawn) => $withdrawn->where('path', 'like', MediaLifecycleService::WITHDRAWN_DIRECTORY.'/%')->where('updated_at', '>=', now()->subDays(self::RETRY_DAYS))))
             ->whereIn('id', Post::withTrashed()->whereIn('status', [PostStatus::Hidden, PostStatus::Rejected])->whereNotNull('image_asset_id')->select('image_asset_id'));
 
-        $assets->lazyById(100)->each(function (MediaAsset $asset) use ($media, $private, &$moved, &$left, &$failed): void {
+        $assets->lazyById(100)->each(function (MediaAsset $asset) use ($media, $disks, &$moved, &$left, &$failed): void {
             try {
-                $public = $asset->disk !== $private;
+                $public = ! $disks->isPrivate($asset->disk);
                 $off = $media->withdraw($asset);
                 match (true) {
                     $off && $public => $moved++,
@@ -57,7 +57,7 @@ final class MediaWithdrawRemovedCommand extends Command
         // Withdrawn, and shown again: a restored post whose picture did not move back.
         $restored = 0;
         $back = MediaAsset::withTrashed()
-            ->where('disk', $private)
+            ->whereIn('disk', $disks->privateNames())
             ->where('path', 'like', MediaLifecycleService::WITHDRAWN_DIRECTORY.'/%')
             ->whereIn('id', Post::query()->where('status', PostStatus::Published)->whereNotNull('image_asset_id')->select('image_asset_id'));
 

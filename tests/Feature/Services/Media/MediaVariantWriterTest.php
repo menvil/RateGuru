@@ -6,6 +6,7 @@ use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Services\Media\GdImageVariantProcessor;
 use App\Services\Media\ImageVariantProcessor;
+use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaVariantPathGenerator;
@@ -185,7 +186,7 @@ it('reports a cleanup failure but still propagates the original database excepti
     $mediaStorage->shouldReceive('putContents')->once();
     $mediaStorage->shouldReceive('delete')->once()->andThrow(new RuntimeException('Simulated cleanup failure.'));
 
-    $writer = new MediaVariantWriter(new GdImageVariantProcessor, new MediaVariantPathGenerator, $mediaStorage);
+    $writer = new MediaVariantWriter(new GdImageVariantProcessor, new MediaVariantPathGenerator, $mediaStorage, app(MediaDisks::class));
 
     Exceptions::fake();
     $exception = null;

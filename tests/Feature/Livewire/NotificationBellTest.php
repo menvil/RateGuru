@@ -67,7 +67,9 @@ it('hides unread count when user has no unread notifications', function () {
 
     Livewire::actingAs($user)
         ->test(NotificationBell::class)
-        ->assertDontSee('data-testid="notification-unread-count"', false);
+        ->assertSet('unread', 0)
+        // There for a live update to fill, and not shown until then.
+        ->assertSeeHtmlInOrder(['data-testid="notification-unread-count"', 'style="display: none;"', '>0</span>']);
 });
 
 it('renders notifications dropdown with notification messages', function () {
@@ -129,8 +131,10 @@ it('marks notification as read', function () {
         ->test(NotificationBell::class)
         ->assertSee('data-testid="mark-notification-read"', false)
         ->assertSee('cursor-pointer', false)
+        ->assertDontSeeHtml('style="display: none;"')
         ->call('markAsRead', $notification->id)
-        ->assertDontSee('data-testid="notification-unread-count"', false);
+        ->assertSet('unread', 0)
+        ->assertSeeHtml('style="display: none;"');
 
     expect($notification->fresh()->read_at)->not->toBeNull();
 });
@@ -177,7 +181,7 @@ it('lists every unread notification before read ones, so each the badge counts c
 
     $bell = Livewire::actingAs($user)->test(NotificationBell::class);
 
-    while ($bell->get('unreadCount') > 0) {
+    while ($bell->get('unread') > 0) {
         $listed = $bell->get('notifications')->whereNull('read_at');
         expect($listed)->not->toBeEmpty('an unread notification the badge counts is out of reach');
 

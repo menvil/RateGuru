@@ -11,6 +11,10 @@
         @auth
             {{-- The zone Engagement counts the member's days in; the page sends their browser's when it differs (resources/js/timezone.js). --}}
             <meta name="rg-timezone" content="{{ auth()->user()->timezone ?? '' }}">
+            {{-- What the page connects with to hear of a new notice as it happens (resources/js/live-updates.js), while that is switched on. --}}
+            @if ($liveUpdates = app(\App\Support\LiveUpdates\LiveUpdates::class)->pageFor(auth()->user()))
+                <meta name="rg-live-updates" content="{{ json_encode($liveUpdates) }}">
+            @endif
         @endauth
         @include('layouts.partials.google-sign-in')
         @if ($trafficArrival = app(\App\Support\Traffic\Capture\TrafficArrival::class)->pending())

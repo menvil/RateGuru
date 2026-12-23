@@ -70,6 +70,7 @@ final class MediaVariantWriter
         private readonly ImageVariantProcessor $processor,
         private readonly MediaVariantPathGenerator $pathGenerator,
         private readonly MediaStorage $storage,
+        private readonly MediaDisks $disks,
     ) {}
 
     /**
@@ -208,7 +209,7 @@ final class MediaVariantWriter
                 ->where('media_asset_id', $asset->id)
                 ->where('name', $name)
                 ->first();
-            $moved = $previous !== null && ($previous->disk !== $current->disk || $previous->path !== $path);
+            $moved = $previous !== null && ! $this->disks->isOneFile(new MediaLocation($previous->disk, $previous->path), $location);
 
             if ($previous !== null && ! $moved) {
                 // Unknown while its file is being replaced: should the row not follow, it names no fingerprint rather
@@ -367,7 +368,7 @@ final class MediaVariantWriter
     {
         try {
             $claimed = MediaVariant::query()
-                ->where('disk', $location->disk)
+                ->whereIn('disk', $this->disks->namesOf($location->disk))
                 ->where('path', $location->path)
                 ->exists();
 
