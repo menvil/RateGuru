@@ -142,6 +142,7 @@ return [
         'hide' => 'Сакриј',
         'delete' => 'Обриши',
         'view_more' => 'Прикажи још коментара',
+        'show_more_replies' => 'Прикажи још :count одговор|Прикажи још :count одговора|Прикажи још :count одговора',
         'tombstone_deleted' => '[коментар је обрисан]',
         'tombstone_hidden' => '[коментар је уклонио модератор]',
         'count' => ':count коментар|:count коментара|:count коментара',

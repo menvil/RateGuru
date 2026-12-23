@@ -142,6 +142,7 @@ return [
         'hide' => 'Skryť',
         'delete' => 'Odstrániť',
         'view_more' => 'Zobraziť ďalšie komentáre',
+        'show_more_replies' => 'Zobraziť ďalšiu :count odpoveď|Zobraziť ďalšie :count odpovede|Zobraziť ďalších :count odpovedí',
         'tombstone_deleted' => '[komentár bol odstránený]',
         'tombstone_hidden' => '[komentár odstránil moderátor]',
         'count' => ':count komentár|:count komentáre|:count komentárov',

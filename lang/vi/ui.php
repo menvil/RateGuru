@@ -142,6 +142,7 @@ return [
         'hide' => 'Ẩn',
         'delete' => 'Xóa',
         'view_more' => 'Xem thêm bình luận',
+        'show_more_replies' => 'Xem thêm :count phản hồi',
         'tombstone_deleted' => '[bình luận đã bị xóa]',
         'tombstone_hidden' => '[bình luận đã bị người kiểm duyệt gỡ bỏ]',
         'count' => ':count bình luận',

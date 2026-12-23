@@ -16,6 +16,7 @@ use App\Models\Post;
 use App\Models\StudioPlan;
 use App\Models\User;
 use App\Services\Media\MediaStorage;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -198,6 +199,8 @@ it('does not issue a filesystem existence check while rendering the page', funct
     };
 
     MediaAsset::factory()->postImage()->create(['path' => 'media/post-images/0.jpg']);
+    // The settings are read once a request, which the two renders of a test share.
+    app(ProjectSettingsManager::class)->current();
     $withOne = $render();
 
     foreach (range(1, 20) as $i) {

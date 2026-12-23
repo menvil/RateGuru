@@ -8,6 +8,7 @@ use App\Actions\Games\ApplyGameTrafficAction;
 use App\Actions\Games\ChangeGameStatusAction;
 use App\Actions\Games\CreateContentSetAction;
 use App\Actions\Games\PublishGameVersionAction;
+use App\Actions\Media\SaveMediaStoreAction;
 use App\Actions\Push\CreatePushKeysAction;
 use App\Actions\Push\PlanDailyPushesAction;
 use App\Actions\Push\SetPushModeAction;
@@ -46,8 +47,10 @@ use App\Enums\GameEventType;
 use App\Enums\GameFlowStepType;
 use App\Enums\GameStatus;
 use App\Enums\GameVersionStatus;
+use App\Enums\MediaKind;
 use App\Enums\MediaResizeMode;
 use App\Enums\MediaStatus;
+use App\Enums\MediaStoreProvider;
 use App\Enums\MediaTool;
 use App\Enums\MediaType;
 use App\Enums\MediaVariantName;
@@ -105,6 +108,7 @@ use App\Models\GameTrafficPeriod;
 use App\Models\GameVersion;
 use App\Models\GameVersionContentSet;
 use App\Models\MediaAsset;
+use App\Models\MediaStore;
 use App\Models\MediaVariant;
 use App\Models\PersonaProfile;
 use App\Models\Post;
@@ -156,6 +160,7 @@ use App\Services\Media\ImageVariantProcessor;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaReferenceChecker;
 use App\Services\Media\MediaStorage;
+use App\Services\Media\MediaStoreDisks;
 use App\Services\Media\MediaStoreRequest;
 use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
@@ -193,12 +198,16 @@ use App\Support\LiveUpdates\LiveUpdates;
 use App\Support\Locale\LanguagePrefix;
 use App\Support\Locale\LanguageRules;
 use App\Support\Locale\LocaleManager;
+use App\Support\Media\ImageUploadStorer;
+use App\Support\Media\MediaAssetCreator;
+use App\Support\Media\MediaStoreDraft;
 use App\Support\Push\Base64Url;
 use App\Support\Push\P256;
 use App\Support\Seo\AdultContent;
 use App\Support\Seo\SearchableEditions;
 use App\Support\Settings\PresetSettingsBuilder;
 use App\Support\Settings\ProjectSettingsManager;
+use App\Support\Studio\StudioBoostThread;
 use App\Support\Studio\StudioExecutionSwitch;
 use App\Support\StudioAi\StudioClock;
 use App\Support\StudioAi\StudioSampleFile;
@@ -228,9 +237,12 @@ use GuzzleHttp\Middleware as GuzzleMiddleware;
 use Illuminate\Cache\ArrayStore;
 use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\ConnectionInterface;
+use Illuminate\Database\Eloquent\Factories\Sequence;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Filesystem\FilesystemAdapter;
+use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Http\Events\RequestHandled;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -274,6 +286,7 @@ use Symfony\Component\Mailer\SentMessage;
 use Symfony\Component\Mailer\Transport\AbstractTransport;
 use Symfony\Component\Process\Process;
 use Symfony\Component\Yaml\Yaml;
+use Tests\Fixtures\S3InMemory;
 use Tests\TestCase;
 
 /*
@@ -1180,6 +1193,34 @@ function normalizedFixture(string $bytes = 'normalized-jpeg-bytes'): NormalizedI
         width: 800,
         height: 600,
     );
+}
+
+/**
+ * A top-level comment with as many replies, a minute apart, oldest first: a thread longer than the first replies a
+ * post shows of it (CommentListQuery::FIRST_REPLIES), for the tests of "Show more replies" and of a reply a link
+ * points at, in the component and in the browser.
+ *
+ * @return array{0: Comment, 1: Collection<int, Comment>}
+ */
+function threadWithReplies(Post $post, int $replies, string $label = 'Reply'): array
+{
+    $root = Comment::factory()->for($post)->create(['created_at' => now()->subDay()]);
+    $list = collect(range(1, $replies))->map(fn (int $n): Comment => Comment::factory()->for($post)->create([
+        'parent_id' => $root->id,
+        'body' => "{$label} number {$n}.",
+        'created_at' => now()->subHours(20)->addMinutes($n),
+    ]));
+
+    return [$root, $list];
+}
+
+/**
+ * What a section answered "Show more replies" with (CommentsSection::showAllReplies()): the thread's replies, drawn
+ * for the section's script to put into the page, not a new drawing of the section.
+ */
+function repliesAnswer(Testable $section): string
+{
+    return (string) ($section->effects['returns'][0] ?? '');
 }
 
 /**
@@ -16170,7 +16211,9 @@ function saveStudioVotes(User $admin, StudioPlan $plan, array $votes): SavedStud
 }
 
 /**
- * An active rating question with active options of its own, two unless said.
+ * An active rating question with active options of its own, two unless said,
+ * listed in the order they are shown: the factory's random sort order would
+ * put them any way round on a page that lists them.
  *
  * @return array{0: RatingGroup, 1: list<RatingOption>}
  */
@@ -16178,7 +16221,7 @@ function votableRatingQuestion(int $options = 2): array
 {
     $group = RatingGroup::factory()->create();
 
-    return [$group, RatingOption::factory()->count($options)->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
+    return [$group, RatingOption::factory()->count($options)->sequence(fn (Sequence $sequence): array => ['sort_order' => $sequence->index])->create(['rating_group_id' => $group->id])->sortBy('id')->values()->all()];
 }
 
 /**
@@ -16253,6 +16296,25 @@ function postedComment(Post $post, string $at, ?User $by = null, ?Comment $answe
 }
 
 /**
+ * A runaway thread under the post: as many comments as the screens draw
+ * (StudioBoostThread::MOST_SHOWN), all by one Persona, one a minute from that
+ * moment on — so every comment written before it is past the latest drawn.
+ */
+function runawayThread(Post $post, string $from = '2026-12-01 01:00:00'): void
+{
+    $writer = User::factory()->persona()->create();
+
+    Comment::query()->insert(array_map(fn (int $minute): array => [
+        'post_id' => $post->id,
+        'user_id' => $writer->id,
+        'body' => 'Comment '.$minute,
+        'status' => CommentStatus::Visible->value,
+        'created_at' => CarbonImmutable::parse($from)->addMinutes($minute),
+        'updated_at' => CarbonImmutable::parse($from)->addMinutes($minute),
+    ], range(1, StudioBoostThread::MOST_SHOWN)));
+}
+
+/**
  * The Draft of comments for this post (a boost), the analysis of its media
  * finished unless told otherwise.
  *
@@ -16267,6 +16329,21 @@ function studioBoostOf(Post $post, array $attributes = [], bool $analysed = true
     }
 
     return $plan->fresh();
+}
+
+/**
+ * A boost of this post approved with these votes, as an editor hands them
+ * in, waiting to be cast — starting ten minutes after the post was
+ * published, as the boosts the tests prepare beside it do.
+ *
+ * @param  list<array<string, mixed>>  $votes
+ */
+function approvedBoostOf(User $admin, Post $post, array $votes): StudioPlan
+{
+    $boost = studioBoostOf($post, ['publication_mode' => StudioPlanPublicationMode::AtDate, 'publish_at' => CarbonImmutable::parse($post->published_at)->addMinutes(10)]);
+    saveStudioVotes($admin, $boost, array_map(studioVote(...), $votes));
+
+    return approveStudioPlan($admin, $boost);
 }
 
 // =============================================================================
@@ -16536,6 +16613,54 @@ function screenedSignUp(array $overrides = [], string $page = '/register'): arra
         RegistrationFormStamp::FIELD => $stamp[1] ?? null,
         ScreenRegistrationAction::HONEYPOT_FIELD => '',
     ], $overrides);
+}
+
+/** Every cloud store the test connects, kept in one S3InMemory instead of over the network; Cloudflare's cache forgets whatever it is asked to. */
+function cloudServiceInMemory(): S3InMemory
+{
+    Http::fake(['api.cloudflare.com/*' => Http::response(['success' => true])]);
+    $cloud = new S3InMemory;
+    app()->instance(MediaStoreDisks::class, new class(app(FilesystemManager::class), $cloud) extends MediaStoreDisks
+    {
+        public function __construct(FilesystemManager $filesystem, private readonly S3InMemory $cloud)
+        {
+            parent::__construct($filesystem);
+        }
+
+        public function open(MediaStore $store, MediaVisibility $visibility, array $options = []): FilesystemAdapter
+        {
+            return parent::open($store, $visibility, [...$options, 'http_handler' => $this->cloud]);
+        }
+    });
+
+    return $cloud;
+}
+
+/** A Cloudflare R2 connection as an administrator types it. */
+function r2Draft(string ...$changes): MediaStoreDraft
+{
+    return new MediaStoreDraft(...['endpoint' => S3InMemory::R2_ENDPOINT, 'publicBucket' => 'rg-media', 'privateBucket' => 'rg-private', 'publicKey' => 'key-id', 'privateKey' => 'key-id', 'publicSecret' => 'the-secret', 'privateSecret' => 'the-secret', 'cdnZone' => str_repeat('0a', 16), 'cdnToken' => 'cache-token', ...$changes]);
+}
+
+/** Connects it, asked without a key and refusing, as a closed bucket does. */
+function connectR2(User $admin): MediaStore
+{
+    return app(SaveMediaStoreAction::class)->handle($admin, MediaStoreProvider::CloudflareR2, r2Draft(), 0);
+}
+
+/** The site keeps its media there from now on, as the next request finds it. */
+function keepMediaAt(?MediaStoreProvider $provider): void
+{
+    app(ProjectSettingsManager::class)->lockedRow()->forceFill(['media_store' => $provider?->value, 'media_url' => 'https://media.example.com'])->save();
+    app(ProjectSettingsManager::class)->flush();
+}
+
+/** A picture an upload stored, with its row. */
+function uploadedPicture(User $owner): MediaAsset
+{
+    $stored = app(ImageUploadStorer::class)->store(UploadedFile::fake()->image('cat.jpg', 900, 700), MediaStoreRequest::forPostImage($owner->id));
+
+    return app(MediaAssetCreator::class)->create($stored, MediaKind::PostImage, $owner);
 }
 
 /** The security channel, swapped for a handler the test can read. */

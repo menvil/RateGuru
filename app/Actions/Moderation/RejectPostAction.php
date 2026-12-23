@@ -3,7 +3,7 @@
 namespace App\Actions\Moderation;
 
 use App\Actions\Moderation\Concerns\LocksAndAuthorizesPostModeration;
-use App\Actions\Moderation\Concerns\MovesPostPictures;
+use App\Actions\Posts\Concerns\MovesPostPictures;
 use App\Enums\ModerationActionType;
 use App\Enums\PostStatus;
 use App\Exceptions\Moderation\CannotModeratePostException;

@@ -142,6 +142,7 @@ return [
         'hide' => '非表示',
         'delete' => '削除',
         'view_more' => 'さらにコメントを表示',
+        'show_more_replies' => 'さらに :count 件の返信を表示',
         'tombstone_deleted' => '[コメントは削除されました]',
         'tombstone_hidden' => '[コメントはモデレーターによって削除されました]',
         'count' => ':count 件のコメント',

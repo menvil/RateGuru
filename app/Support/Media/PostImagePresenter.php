@@ -10,6 +10,7 @@ use App\Enums\PostImageContext;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use App\Models\Post;
+use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaUrlResolver;
@@ -117,6 +118,7 @@ final class PostImagePresenter
     public function __construct(
         private readonly MediaUrlResolver $resolver,
         private readonly MediaStorage $storage,
+        private readonly MediaDisks $disks,
     ) {}
 
     /**
@@ -126,7 +128,7 @@ final class PostImagePresenter
      */
     public function forModeration(): self
     {
-        return new self(new ModerationMediaUrlResolver($this->resolver), $this->storage);
+        return new self(new ModerationMediaUrlResolver($this->resolver, $this->disks), $this->storage, $this->disks);
     }
 
     public function url(Post $post): ?string
@@ -430,7 +432,7 @@ final class PostImagePresenter
      * and `variants` is never lazy-loaded.
      *
      * Unlike responsive(), every candidate here is also checked against
-     * physical storage (MediaStorage::exists()) before being used: a social
+     * physical storage (isThere()) before being used: a social
      * crawler that fetches a stale URL and gets a 404 is a much worse,
      * longer-lived outcome (crawlers cache OG previews) than the extra
      * existence check costs on a post-show render. A row whose file is gone
@@ -483,7 +485,7 @@ final class PostImagePresenter
 
     private function openGraphFromMaster(MediaAsset $asset, string $masterUrl): ?OpenGraphImage
     {
-        if (! $this->storage->exists(new MediaLocation($asset->disk, $asset->path))) {
+        if (! $this->isThere(new MediaLocation($asset->disk, $asset->path))) {
             return null;
         }
 
@@ -557,12 +559,22 @@ final class PostImagePresenter
         foreach ($names as $name) {
             $variant = $variants->get($name->value);
 
-            if ($variant !== null && $this->storage->exists(new MediaLocation($variant->disk, $variant->path))) {
+            if ($variant !== null && $this->isThere(new MediaLocation($variant->disk, $variant->path))) {
                 return $variant;
             }
         }
 
         return null;
+    }
+
+    /**
+     * Whether the file its row names is there. A cloud store is taken at the
+     * row's word: asking it would be a request over the network each time a
+     * post is opened, and a row is written only once its file is stored.
+     */
+    private function isThere(MediaLocation $location): bool
+    {
+        return $this->disks->isInTheCloud($location->disk) || $this->storage->exists($location);
     }
 
     /**

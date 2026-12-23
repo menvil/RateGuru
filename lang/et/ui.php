@@ -142,6 +142,7 @@ return [
         'hide' => 'Peida',
         'delete' => 'Kustuta',
         'view_more' => 'Vaata rohkem kommentaare',
+        'show_more_replies' => 'Vaata veel :count vastus|Vaata veel :count vastust',
         'tombstone_deleted' => '[kommentaar kustutatud]',
         'tombstone_hidden' => '[moderaator eemaldas kommentaari]',
         'count' => ':count kommentaar|:count kommentaari',

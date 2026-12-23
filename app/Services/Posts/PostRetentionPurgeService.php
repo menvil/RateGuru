@@ -18,8 +18,8 @@ use InvalidArgumentException;
  * author-deleted post and its graph (docs/architecture/post-lifecycle.md).
  * The RESTRICT FKs make any other physical deletion path fail by design;
  * this service deletes the child graph explicitly, bottom-up, in one
- * transaction, then releases the post's media asset reference — DB-only,
- * physical files stay for the media grace period.
+ * transaction, then releases the post's media asset reference — DB-only:
+ * the files are posts:purge's to delete, once this has committed.
  *
  * Lock order matches every other post writer: Post row first, then the
  * post's Comment rows, then child data. Comment rows are locked before any

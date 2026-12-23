@@ -20,6 +20,7 @@ use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
 use App\Services\Media\VideoAssetProcessor;
 use App\Support\Media\MediaAssetMetadata;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Cache;
@@ -265,6 +266,23 @@ it('leaves no master behind whose row could not be saved, and keeps one the row 
     expect(fn () => app(VideoAssetProcessor::class)->process($asset))->toThrow(RuntimeException::class, 'the connection is lost')
         ->and(Storage::disk('public')->allFiles())->toBe($wasSaved ? [$asset->fresh()->path] : []);
 })->with(['not saved' => false, 'saved, and not said' => true]);
+
+it('keeps the master a retry made the same once the site calls the public disk by its store', function () {
+    $this->dir = requireRealFfmpeg();
+    makeWithRealFfmpeg(['-f', 'lavfi', '-i', 'testsrc=duration=1:size=320x240:rate=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $this->dir.'/small.mp4']);
+    $asset = processingVideoAsset((string) file_get_contents($this->dir.'/small.mp4'), 'mp4');
+    app(VideoAssetProcessor::class)->process($asset);
+    $files = Storage::disk('public')->allFiles();
+    // The run before stored all it made and died before it said so.
+    $asset->update(['status' => MediaStatus::Processing]);
+    app(ProjectSettingsManager::class)->lockedRow()->forceFill(['media_store' => 'server'])->save();
+    app(ProjectSettingsManager::class)->flush();
+
+    app(VideoAssetProcessor::class)->process($asset);
+
+    expect($asset->refresh()->only('status', 'disk'))->toBe(['status' => MediaStatus::Ready, 'disk' => 'media-public'])
+        ->and(Storage::disk('public')->allFiles())->toBe($files);
+});
 
 it('leaves an asset alone unless it is a video still waiting to be processed', function () {
     $runner = bindRecordingMediaToolRunner();

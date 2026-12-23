@@ -2,7 +2,7 @@
     /*
      * Content Studio's Publications & plans (ListStudioPlans). The header band
      * with what can be counted now; one card: the search over the title, the
-     * id and the author, State and Image, read on the server; the table and
+     * id and the author, State, Kind and Image, read on the server; the table and
      * its pages. Header and rows share one grid; where the card is narrower
      * than the grid, the card scrolls sideways and every column stays (TBL-01).
      */
@@ -49,11 +49,20 @@
                     clearable
                 />
                 <x-admin.ui.filter-dropdown label="State" id="rg-admin-studio-plans-state" :options="$states" :value="$state" wire:model.live="state" />
+                <x-admin.ui.filter-dropdown label="Kind" id="rg-admin-studio-plans-kind" :options="$kinds" :value="$kind" wire:model.live="kind" />
                 <x-admin.ui.filter-dropdown label="Image" id="rg-admin-studio-plans-image" :options="$images" :value="$image" wire:model.live="image" />
                 @if ($stateName !== null)
                     <span class="rg-admin-filter-chip">
                         State: {{ $stateName }}
                         <button type="button" class="rg-admin-filter-chip__remove" aria-label="Remove filter State: {{ $stateName }}" wire:click="$set('state', '')">
+                            <x-admin.ui.icon name="x" :size="12" />
+                        </button>
+                    </span>
+                @endif
+                @if ($kindName !== null)
+                    <span class="rg-admin-filter-chip">
+                        Kind: {{ $kindName }}
+                        <button type="button" class="rg-admin-filter-chip__remove" aria-label="Remove filter Kind: {{ $kindName }}" wire:click="$set('kind', '')">
                             <x-admin.ui.icon name="x" :size="12" />
                         </button>
                     </span>

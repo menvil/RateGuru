@@ -145,6 +145,7 @@ return [
         'hide' => 'Paslēpt',
         'delete' => 'Dzēst',
         'view_more' => 'Skatīt vairāk komentāru',
+        'show_more_replies' => 'Skatīt vēl :count atbilžu|Skatīt vēl :count atbildi|Skatīt vēl :count atbildes',
         'tombstone_deleted' => '[komentārs dzēsts]',
         'tombstone_hidden' => '[komentāru noņēma moderators]',
         'count' => ':count komentāru|:count komentārs|:count komentāri',

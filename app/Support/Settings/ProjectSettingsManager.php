@@ -96,6 +96,7 @@ class ProjectSettingsManager
         // Where pictures and video are served from (docs/architecture/media.md, "The media address"): the disk's own
         // address until an administrator names another.
         'media_url' => null,
+        'media_store' => null,
     ];
 
     private ?ResolvedProjectSettings $resolved = null;

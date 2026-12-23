@@ -142,6 +142,7 @@ return [
         'hide' => 'Verbergen',
         'delete' => 'Verwijderen',
         'view_more' => 'Meer reacties bekijken',
+        'show_more_replies' => 'Nog :count antwoord bekijken|Nog :count antwoorden bekijken',
         'tombstone_deleted' => '[reactie verwijderd]',
         'tombstone_hidden' => '[reactie verwijderd door moderator]',
         'count' => ':count reactie|:count reacties',

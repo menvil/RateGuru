@@ -142,6 +142,7 @@ return [
         'hide' => 'Fela',
         'delete' => 'Eyða',
         'view_more' => 'Sjá fleiri athugasemdir',
+        'show_more_replies' => 'Sjá :count svar í viðbót|Sjá :count svör í viðbót',
         'tombstone_deleted' => '[athugasemd var eytt]',
         'tombstone_hidden' => '[stjórnandi fjarlægði athugasemdina]',
         'count' => ':count athugasemd|:count athugasemdir',

@@ -142,6 +142,7 @@ return [
         'hide' => 'Gizle',
         'delete' => 'Sil',
         'view_more' => 'Daha fazla yorum göster',
+        'show_more_replies' => ':count yanıt daha göster',
         'tombstone_deleted' => '[yorum silindi]',
         'tombstone_hidden' => '[yorum moderatör tarafından kaldırıldı]',
         'count' => ':count yorum',

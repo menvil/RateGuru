@@ -87,7 +87,7 @@ Some of these providers are outside your country, including in the United States
 
 - **Your account and profile:** as long as you have the account.
 - **Accounts never confirmed:** removed with everything they did 7 days after sign-up.
-- **Posts and comments you delete:** removed after 30 days.
+- **Posts and comments you delete:** gone from the site at once, removed for good after 21 days. A comment others replied to is kept, unseen, for as long as the replies are, and what was reported until the report is closed.
 - **Visit records:** 400 days; their details — the click identifier, the hashed address, the landing page's measurements — 90 days.
 - **Server logs:** 14 days; the security log: 30 days; a session's address and browser: until it ends, 2 hours after your last visit.
 - **Email addresses left in games:** 365 days.

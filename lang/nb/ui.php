@@ -142,6 +142,7 @@ return [
         'hide' => 'Skjul',
         'delete' => 'Slett',
         'view_more' => 'Vis flere kommentarer',
+        'show_more_replies' => 'Vis :count svar til|Vis :count svar til',
         'tombstone_deleted' => '[kommentaren er slettet]',
         'tombstone_hidden' => '[kommentaren er fjernet av en moderator]',
         'count' => ':count kommentar|:count kommentarer',

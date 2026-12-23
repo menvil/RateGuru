@@ -24,8 +24,8 @@ use Throwable;
 final readonly class MediaEraser
 {
     public function __construct(
-        private MediaStorage $storage,
-        private MediaAssetDirectory $directory,
+        private MediaRemover $remover,
+        private MediaDisks $disks,
     ) {}
 
     /** Whether its files are still being made: erased now, they would be written again. */
@@ -94,15 +94,9 @@ final readonly class MediaEraser
             // A size written since brought a fingerprint of its own, which goes with its row below.
             self::remember($erasure);
 
-            foreach ([...$erasure->locations(), ...($asset === null ? [] : $this->filesOf($asset))] as $location) {
-                $this->storage->deleteIfExists($location);
-            }
-
-            if ($asset !== null) {
-                $this->directory->clearEverywhere($asset);
-                $asset->variants()->delete();
-            }
-
+            // Not finished until every place has let it go, and the CDN has forgotten it: whoever has the address could still open it.
+            $this->remover->remove([...$erasure->locations(), ...($asset === null ? [] : $this->filesOf($asset))], $asset);
+            $asset?->variants()->delete();
             $erasure->forceFill(['finished_at' => now()])->save();
 
             return true;
@@ -145,8 +139,8 @@ final readonly class MediaEraser
 
         foreach ($files as $file) {
             $files[] = str_starts_with($file->path, $prefix)
-                ? new MediaLocation((string) config('media.disks.public'), substr($file->path, strlen($prefix)))
-                : new MediaLocation((string) config('media.disks.private'), $prefix.$file->path);
+                ? new MediaLocation($this->disks->publicBeside($file->disk), substr($file->path, strlen($prefix)))
+                : new MediaLocation($this->disks->privateBeside($file->disk), $prefix.$file->path);
         }
 
         $original = VideoOriginal::of($asset);

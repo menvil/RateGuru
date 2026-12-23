@@ -7,6 +7,7 @@ use App\Enums\StudioActionFailure;
 use App\Enums\StudioActionStatus;
 use App\Enums\StudioActionType;
 use App\Enums\StudioPlanPublicationMode;
+use App\Enums\UserRole;
 use App\Filament\Support\AdminTimeZone;
 use App\Livewire\Admin\StudioPlanDiscussionEditor;
 use App\Models\Comment;
@@ -288,7 +289,7 @@ final class StudioActionPlan
             return [];
         }
 
-        $thread = StudioBoostThread::forPlan($post, $plan);
+        $thread = StudioBoostThread::shownFor($post, $plan);
         $users = User::query()->whereKey(array_values(array_unique(array_column($thread->comments, 'user_id'))))->get()->keyBy('id');
 
         return array_map(fn (array $comment): array => [
@@ -298,8 +299,10 @@ final class StudioActionPlan
             'action' => ($comment['parent_id'] !== null ? 'Existing reply · ' : 'Existing comment · ').($labels['posted'][$comment['id']] ?? ''),
             'text' => Str::limit(trim($comment['body']), self::EXCERPT),
             'after' => $comment['parent_id'] !== null ? 'Under '.($labels['posted'][$comment['parent_id']] ?? 'its comment') : 'Already on the post',
-            'by' => $this->executor($comment['user_id'], ['users' => $users->all()] + $labels),
-        ], $thread->comments);
+            // Who wrote it, and whether a member or a Persona.
+            'by' => $this->executor($comment['user_id'], ['users' => $users->all()] + $labels)
+                .($users->get($comment['user_id'])?->role === UserRole::Persona ? ' · Persona' : ' · Member'),
+        ], array_values(array_filter($thread->comments, fn (array $comment): bool => isset($labels['posted'][$comment['id']]))));
     }
 
     /** When an entry of a final timeline happens. */
@@ -450,7 +453,8 @@ final class StudioActionPlan
 
     /**
      * The names the Discussion step gives the comments already under a
-     * boost's post — E1, E2, … in the order they came — by id.
+     * boost's post — E1, E2, … in the order they came, none for a comment
+     * the plan wrote itself (StudioBoostThread::postedLabels()) — by id.
      *
      * @return array<int, string>
      */
@@ -458,10 +462,7 @@ final class StudioActionPlan
     {
         $post = $plan->isBoost() && $plan->target_post_id !== null ? Post::query()->find($plan->target_post_id) : null;
 
-        return $post === null ? [] : array_map(
-            fn (string $alias): string => 'E'.substr($alias, strlen(StudioBoostThread::ALIAS)),
-            StudioBoostThread::forPlan($post, $plan)->aliases(),
-        );
+        return $post === null ? [] : StudioBoostThread::shownFor($post, $plan)->postedLabels(StudioBoostThread::writtenBy($plan));
     }
 
     /**
@@ -478,6 +479,8 @@ final class StudioActionPlan
         $node = is_int($payload['discussion_node_id'] ?? null) ? $payload['discussion_node_id'] : null;
         $label = $node !== null ? ($labels['nodes'][$node] ?? 'a removed comment') : null;
         $posted = is_int($payload['reply_to_comment_id'] ?? null) ? ($labels['posted'][$payload['reply_to_comment_id']] ?? 'a comment on the post') : null;
+        // A vote on a comment already under a boost's post, named as the Discussion step names it.
+        $voted = is_int($payload['comment_id'] ?? null) ? ($labels['posted'][$payload['comment_id']] ?? 'a comment on the post') : null;
         $parent = $posted ?? ($node !== null && isset($labels['parents'][$node]) ? ($labels['nodes'][$labels['parents'][$node]] ?? 'its comment') : 'its comment');
         $up = ($payload['vote_type'] ?? null) === 'up';
         $text = fn (): ?string => ($body = $payload['body'] ?? ($node !== null ? $labels['bodies'][$node] ?? null : null)) !== null ? Str::limit(trim((string) $body), self::EXCERPT) : null;
@@ -487,7 +490,7 @@ final class StudioActionPlan
             StudioActionType::CreateComment => ['icon' => 'message-square', 'action' => 'Comment · '.$label, 'title' => $text(), 'strong' => false],
             StudioActionType::CreateReply => ['icon' => 'reply', 'action' => 'Reply to '.$parent.' · '.$label, 'title' => $text(), 'strong' => false],
             StudioActionType::VotePost => ['icon' => $up ? 'thumbs-up' : 'thumbs-down', 'action' => ($up ? 'Upvote' : 'Downvote').' the post', 'title' => null, 'strong' => false],
-            StudioActionType::VoteComment => ['icon' => $up ? 'thumbs-up' : 'thumbs-down', 'action' => ($up ? 'Upvote ' : 'Downvote ').$label, 'title' => null, 'strong' => false],
+            StudioActionType::VoteComment => ['icon' => $up ? 'thumbs-up' : 'thumbs-down', 'action' => ($up ? 'Upvote ' : 'Downvote ').($voted ?? $label), 'title' => null, 'strong' => false],
             StudioActionType::VoteRating => [
                 'icon' => 'star',
                 'action' => 'Answer · '.($labels['groups'][(int) ($payload['rating_group_id'] ?? 0)] ?? 'a removed question').' · '.($labels['options'][(int) ($payload['rating_option_id'] ?? 0)] ?? 'a removed option'),
@@ -526,6 +529,10 @@ final class StudioActionPlan
             return $plan->publication_mode === StudioPlanPublicationMode::AtDate && $occursAt->lessThan($now)
                 ? 'After the start · keeps its past date'
                 : 'After the start';
+        }
+
+        if ($type === StudioActionType::VoteComment && is_int($payload['comment_id'] ?? null)) {
+            return 'After '.($labels['posted'][$payload['comment_id']] ?? 'the comment it is on');
         }
 
         if ($type === StudioActionType::VoteComment) {

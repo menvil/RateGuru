@@ -18,6 +18,7 @@ use App\Models\StudioPlanVote;
 use App\Models\User;
 use App\Queries\Personas\PersonasQuery;
 use App\Support\Studio\BuildStudioPostVotesData;
+use App\Support\Studio\StudioVoteSpread;
 use Illuminate\Support\Facades\Bus;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -283,11 +284,12 @@ it('keeps each vote\'s id when a change moves only its moment', function () {
 it('sets a vote\'s moment by hand, saved at once, the other votes keeping theirs until they are spread again', function () {
     $editor = postVotesEditor($this->plan)->set('voterCount', 4)->set('postOn', true)->set('up', 3)->assertHasNoErrors();
     $before = postVoteMoments($this->plan);
-    $middle = array_search(43_500, $before, true);
+    $laid = fn (int $count, int $spread): array => array_map(fn (int $at): int => 300 + $at, StudioVoteSpread::moments($count, $spread, BuildStudioPostVotesData::spreadSalt($this->plan)));
+    $middle = array_search($laid(3, 86_400)[1], $before, true);
     $set = $before;
     $set[$middle] = 7200;
 
-    expect(collect($before)->sort()->values()->all())->toBe([300, 43_500, 86_700]);
+    expect(collect($before)->sort()->values()->all())->toBe($laid(3, 86_400));
 
     $editor->call('setMoment', 'post', $middle, 7200)->assertHasNoErrors()->assertSet('postMoments', $set)
         ->set('tab', 'timing')->assertSee('Set by hand');
@@ -308,11 +310,11 @@ it('sets a vote\'s moment by hand, saved at once, the other votes keeping theirs
 
     expect(postVoteMoments($this->plan))->toBe($now)->and($this->plan->fresh()->lock_version)->toBe(4);
 
-    // Opened again, every vote keeps its moment; Spread over spaces them evenly again.
+    // Opened again, every vote keeps its moment; Spread over lays them out again.
     postVotesEditor($this->plan)->assertSet('postMoments', $now)
         ->call('setTiming', 'spread', 21_600)->assertHasNoErrors()->assertSet('postMoments', []);
 
-    expect(collect(postVoteMoments($this->plan))->sort()->values()->all())->toBe([300, 7500, 14_700, 21_900]);
+    expect(collect(postVoteMoments($this->plan))->sort()->values()->all())->toBe($laid(4, 21_600));
 });
 
 it('keeps a moment changed and not saved yet when another vote\'s moment is set', function () {
@@ -381,7 +383,8 @@ it('brings each voter\'s vote and answers in one visit, read back as laid out wh
     }
 
     $editor = postVotesEditor($this->plan)->assertSet('postMoments', [])->assertSet("ratings.{$this->group->id}.moments", [])
-        ->set('tab', 'timing')->assertSee('Voters come')->assertSee('2 voters · first 5 min after')->assertDontSee('Set by hand');
+        ->set('tab', 'timing')->assertSee('Voters come')->assertSee('2 voters · first 5 min after')->assertDontSee('Set by hand')
+        ->assertSee('4 votes · relative to publication ·')->assertDontSee('relative to the plan’s start');
 
     // An answer moved by hand: every vote keeps the moment it has from then on.
     $editor->call('setMoment', $this->group->id, $visits->keys()->first(), 7200)->assertHasNoErrors()

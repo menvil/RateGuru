@@ -142,6 +142,7 @@ return [
         'hide' => 'Ascunde',
         'delete' => 'Șterge',
         'view_more' => 'Vezi mai multe comentarii',
+        'show_more_replies' => 'Vezi încă :count răspuns|Vezi încă :count răspunsuri|Vezi încă :count de răspunsuri',
         'tombstone_deleted' => '[comentariu șters]',
         'tombstone_hidden' => '[comentariu eliminat de moderator]',
         'count' => ':count comentariu|:count comentarii|:count de comentarii',

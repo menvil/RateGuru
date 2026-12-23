@@ -142,6 +142,7 @@ return [
         'hide' => 'Sembunyikan',
         'delete' => 'Padam',
         'view_more' => 'Lihat lebih banyak komen',
+        'show_more_replies' => 'Lihat :count balasan lagi',
         'tombstone_deleted' => '[komen dipadam]',
         'tombstone_hidden' => '[komen dialih keluar oleh moderator]',
         'count' => ':count komen',

@@ -70,6 +70,8 @@ final class MediaVariantWriter
         private readonly ImageVariantProcessor $processor,
         private readonly MediaVariantPathGenerator $pathGenerator,
         private readonly MediaStorage $storage,
+        private readonly MediaDisks $disks,
+        private readonly MediaRemover $remover,
     ) {}
 
     /**
@@ -208,7 +210,7 @@ final class MediaVariantWriter
                 ->where('media_asset_id', $asset->id)
                 ->where('name', $name)
                 ->first();
-            $moved = $previous !== null && ($previous->disk !== $current->disk || $previous->path !== $path);
+            $moved = $previous !== null && ! $this->disks->isOneFile(new MediaLocation($previous->disk, $previous->path), $location);
 
             if ($previous !== null && ! $moved) {
                 // Unknown while its file is being replaced: should the row not follow, it names no fingerprint rather
@@ -232,7 +234,8 @@ final class MediaVariantWriter
             }
 
             if ($moved) {
-                $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path));
+                // From the copies too, unless they hold the new one by the same name.
+                $this->deleteQuietly(new MediaLocation($previous->disk, $previous->path), fromCopiesToo: $previous->path !== $path);
             }
 
             if ($whileHeld !== null) {
@@ -363,11 +366,11 @@ final class MediaVariantWriter
      * created through some other path entirely) — belt and suspenders, not
      * the primary guard.
      */
-    private function deleteQuietly(MediaLocation $location): void
+    private function deleteQuietly(MediaLocation $location, bool $fromCopiesToo = false): void
     {
         try {
             $claimed = MediaVariant::query()
-                ->where('disk', $location->disk)
+                ->whereIn('disk', $this->disks->namesOf($location->disk))
                 ->where('path', $location->path)
                 ->exists();
 
@@ -375,7 +378,7 @@ final class MediaVariantWriter
                 return;
             }
 
-            $this->storage->delete($location);
+            $fromCopiesToo ? $this->remover->remove([$location]) : $this->storage->delete($location);
         } catch (Throwable $cleanupException) {
             report($cleanupException);
         }

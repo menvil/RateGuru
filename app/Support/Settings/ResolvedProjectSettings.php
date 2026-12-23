@@ -2,6 +2,7 @@
 
 namespace App\Support\Settings;
 
+use App\Enums\MediaStoreProvider;
 use App\Enums\SocialProvider;
 use App\Support\Languages\LanguageRankingSettings;
 use App\Support\Translations\TranslatableField;
@@ -197,6 +198,12 @@ class ResolvedProjectSettings
         $url = $this->data['media_url'] ?? null;
 
         return is_string($url) && $url !== '' ? $url : null;
+    }
+
+    /** Where the site keeps its pictures and video; null while it has never chosen (App\Services\Media\MediaDisks). */
+    public function mediaStore(): ?MediaStoreProvider
+    {
+        return MediaStoreProvider::tryFrom((string) ($this->data['media_store'] ?? ''));
     }
 
     /**

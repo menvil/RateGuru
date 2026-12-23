@@ -22,6 +22,7 @@
 - `language_ranking` — JSON object of how the feed and the threads put the visitor's language first (`docs/architecture/language-ranking.md`)
 - `guest_votes` — JSON object of whether guests vote and how their waiting votes are shown: the switch, the dashed +1, when the sign-in dialog opens by itself, the taste match and how many days a guest's waiting votes are kept (`docs/architecture/guest-votes.md`); off until an administrator switches it on
 - `media_url` — the address pictures and video are served from, as `https://media.example.com`; empty, the public disk's own, which is the site's unless the disk is configured with another. Saving a new one first asks it for a picture the site has, and a site without a picture saves none (`docs/architecture/media.md`, "The media address")
+- `media_store` — where the site keeps its pictures and video: `server`, `r2`, `bunny` or `b2`; null, this server's own disks as before there were stores. Nothing in the administration writes it yet. The services themselves are connected on the same tab and kept in `media_stores`, their keys encrypted (`docs/architecture/media.md`, "Stores")
 
 ## Installation preset status
 

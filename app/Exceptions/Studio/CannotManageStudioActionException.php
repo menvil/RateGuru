@@ -12,7 +12,8 @@ use DomainException;
  */
 final class CannotManageStudioActionException extends DomainException
 {
-    private function __construct(string $message, public readonly string $reason, public readonly ?StudioActionStatus $status = null)
+    /** @param  int|null  $planId  the other plan a vote retried would compete with */
+    private function __construct(string $message, public readonly string $reason, public readonly ?StudioActionStatus $status = null, public readonly ?int $planId = null)
     {
         parent::__construct($message);
     }
@@ -42,6 +43,16 @@ final class CannotManageStudioActionException extends DomainException
     public static function becauseParentIsNotDone(): self
     {
         return new self('The action this one depends on is not done.', 'parent_not_done');
+    }
+
+    /**
+     * A vote failed holds nothing: another approved or running plan has been
+     * given its Persona's vote on the same target since, still to be cast, and
+     * the two would compete.
+     */
+    public static function becauseVoteIsScheduledElsewhere(int $planId): self
+    {
+        return new self("Plan #{$planId} still has this persona vote on the same target.", 'vote_already_scheduled', planId: $planId);
     }
 
     /** Only an approved plan, or one running, has actions left to stop. */

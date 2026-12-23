@@ -18,6 +18,7 @@ import './share.js';
 import './card-voting.js';
 import './save-post-connection.js';
 import './endless-feed.js';
+import './comment-threads.js';
 import './auth-modal.js';
 import './email-first.js';
 import './modal.js';
