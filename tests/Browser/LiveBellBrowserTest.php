@@ -72,6 +72,27 @@ function openPageWithBell(string $url, int $unread = 0): mixed
     return $page;
 }
 
+/**
+ * Counts, from now on, the page's own questions for the count, as each is asked: the browser lists a request once it is
+ * answered, which may be long after. The expression that reads the number.
+ */
+function countChecks(mixed $page): string
+{
+    $page->script(<<<'JS'
+        () => {
+            const send = window.fetch;
+            window.checksAsked = 0;
+            window.fetch = (address, ...rest) => {
+                window.checksAsked += String(address).endsWith('/live/unread') ? 1 : 0;
+
+                return send(address, ...rest);
+            };
+        }
+        JS);
+
+    return 'window.checksAsked';
+}
+
 /** Waits until this many of the site's pages are connected, by the service's own count. */
 function waitForConnections(int $connections): void
 {
@@ -160,6 +181,7 @@ it('keeps its one connection from page to page, and lets it go once nobody looks
 
 it('asks the site by itself while the service is down, and is told again once it is back', function () {
     $page = openPageWithBell(route('feed'));
+    $asked = countChecks($page);
 
     noticeArrives($this->member, 'With no service at all');
     waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '1');
@@ -169,8 +191,8 @@ it('asks the site by itself while the service is down, and is told again once it
     noticeArrives($this->member, 'Told as it happens');
     waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '2');
 
-    // Connected, it asks nothing more: twice the time between two of its checks would show one.
-    $asked = "performance.getEntriesByType('resource').filter((entry) => entry.name.endsWith('/live/unread')).length";
+    // Connected, it asks nothing more: twice the time between two of its checks would show one. What it asked on joining
+    // its channel went out before the message came.
     $before = $page->script($asked);
     expect($before)->toBeGreaterThan(0);
     proveNothingHappensFor($page, 2.0, 'a connected page checking the count by itself');
@@ -201,7 +223,7 @@ it('makes sure now and then of what it was not told, though it is connected', fu
     // One read elsewhere and another arrived: the same number, and another list when it is opened next.
     $this->member->unreadNotifications()->update(['read_at' => now()]);
     $this->member->notify(new NoticeWhileThePageIsOpen('The other one'));
-    $asked = "performance.getEntriesByType('resource').filter((entry) => entry.name.endsWith('/live/unread')).length";
+    $asked = countChecks($page);
     $before = $page->script($asked);
     waitForScript($page, "{$asked} > {$before} + 1");
     $page->click('[data-testid="notification-bell"] > button');
@@ -217,7 +239,7 @@ it('makes sure now and then of what it was not told, though it is connected', fu
 
 it('asks for nothing more once somebody else has signed in on the browser', function () {
     $page = openPageWithBell(route('feed'));
-    $asked = "performance.getEntriesByType('resource').filter((entry) => entry.name.endsWith('/live/unread')).length";
+    $asked = countChecks($page);
     waitForScript($page, "{$asked} > 0");
 
     $other = User::factory()->create();
