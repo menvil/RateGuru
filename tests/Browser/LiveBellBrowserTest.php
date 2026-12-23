@@ -93,6 +93,21 @@ function countChecks(mixed $page): string
     return 'window.checksAsked';
 }
 
+/** Counts, from now on, what the page opens or sends that starts with this. The expression that reads the number. */
+function countOf(mixed $page, string $what, string $address): string
+{
+    $page->script("() => {
+        const real = window.{$what};
+        window.counted = { ...window.counted, {$what}: 0 };
+        window.{$what} = new Proxy(real, {
+            construct: (target, args) => (window.counted.{$what} += String(args[0]).includes('{$address}') ? 1 : 0, new target(...args)),
+            apply: (target, self, args) => (window.counted.{$what} += String(args[0]?.url ?? args[0]).includes('{$address}') ? 1 : 0, target.apply(window, args)),
+        });
+    }");
+
+    return "window.counted.{$what}";
+}
+
 /** Waits until this many of the site's pages are connected, by the service's own count. */
 function waitForConnections(int $connections): void
 {
@@ -157,12 +172,14 @@ it('keeps its one connection from page to page, and lets it go once nobody looks
     $this->service = startLiveService($this->port, $this->scratch);
     $page = openPageWithBell(route('feed'));
     waitForConnections(1);
+    $opened = countOf($page, 'WebSocket', '/app/');
 
     $page->script("Livewire.navigate('".route('profile.edit')."')");
     waitForScript($page, "location.pathname === '".parse_url(route('profile.edit'), PHP_URL_PATH)."' && document.querySelector('".LIVE_BADGE."') !== null");
     waitForConnections(1);
     noticeArrives($this->member, 'On the second page');
     waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '1');
+    $page->assertScript($opened, 0);
 
     // Back: the page as it was left, with the count of now.
     $page->script('history.back()');
@@ -177,6 +194,69 @@ it('keeps its one connection from page to page, and lets it go once nobody looks
     $look(away: false);
     waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '2');
     waitForConnections(1);
+});
+
+it('knows a notice that came while the next page was on its way', function () {
+    $this->service = startLiveService($this->port, $this->scratch);
+    $page = openPageWithBell(route('feed'));
+    waitForConnections(1);
+    $path = parse_url(route('profile.edit'), PHP_URL_PATH);
+
+    // The next page is drawn, its count with it, and held back on its way.
+    $page->script("() => {
+        const send = window.fetch;
+        window.fetch = async (address, ...rest) => {
+            const answer = await send(address, ...rest);
+            if (String(address?.url ?? address).endsWith('{$path}')) {
+                await new Promise((arrive) => { window.pageArrives = arrive; });
+            }
+
+            return answer;
+        };
+        Livewire.navigate('".route('profile.edit')."');
+    }");
+    waitForScript($page, "typeof window.pageArrives === 'function'");
+    noticeArrives($this->member, 'Meanwhile');
+    waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '1');
+
+    $page->script('window.pageArrives()');
+    waitForScript($page, "location.pathname === '{$path}' && document.querySelector('".LIVE_BADGE."')?.textContent", '1');
+});
+
+it('lists what is new on a page brought back as it was left, though the number is the same', function () {
+    $this->service = startLiveService($this->port, $this->scratch);
+    noticeArrives($this->member, 'The first one');
+    $page = openPageWithBell(route('feed'), unread: 1);
+    waitForConnections(1);
+    $listed = "document.querySelector('[data-testid=\"notifications-dropdown\"]').innerText";
+    $page->click('[data-testid="notification-bell"] > button');
+    waitForScript($page, "{$listed}.includes('The first one')");
+
+    $page->script("Livewire.navigate('".route('profile.edit')."')");
+    waitForScript($page, "location.pathname === '".parse_url(route('profile.edit'), PHP_URL_PATH)."' && document.querySelector('".LIVE_BADGE."') !== null");
+
+    // Read elsewhere, and another one arrived.
+    $this->member->unreadNotifications()->update(['read_at' => now()]);
+    noticeArrives($this->member, 'The other one');
+    waitForScript($page, "document.querySelector('".LIVE_BADGE."').textContent", '1');
+
+    $page->script('history.back()');
+    waitForScript($page, "location.pathname === '/' && document.querySelector('".LIVE_BADGE."')?.checkVisibility() && {$listed} !== undefined");
+    $page->script("Alpine.\$data(document.querySelector('[data-testid=\"notification-bell\"]')).open || document.querySelector('[data-testid=\"notification-bell\"] > button').click()");
+    waitForScript($page, "{$listed}.includes('The other one')");
+});
+
+it('asks at a time of its own after a service that stopped left every page at once', function () {
+    config(['live_updates.page.spread' => 600]);
+    $this->service = startLiveService($this->port, $this->scratch);
+    $page = openPageWithBell(route('feed'));
+    waitForConnections(1);
+    $asked = countChecks($page);
+    $page->script('Math.random = () => 0.5');
+
+    $this->service->stop(1);
+    proveNothingHappensFor($page, 2.5, 'a check of the count as soon as the service is given up, a second after it stopped');
+    $page->assertScript($asked, 0);
 });
 
 it('asks the site by itself while the service is down, and is told again once it is back', function () {
@@ -234,7 +314,42 @@ it('makes sure now and then of what it was not told, though it is connected', fu
     $this->member->notify(new NoticeWhileThePageIsOpen('And one more'));
     waitForScript($page, "document.querySelector('[data-testid=\"notifications-dropdown\"]').innerText.includes('And one more')");
     $page->assertScript("document.querySelector('".LIVE_BADGE."').textContent", '1');
+
+    // Without news the open list is let be, whoever has left it open: drawing it would count as their visit.
+    $drawn = countOf($page, 'fetch', '/update');
+    $before = $page->script($asked);
+    waitForScript($page, "{$asked} > {$before} + 2");
+    $page->assertScript($drawn, 0);
     expect(app(LiveUpdatesProbe::class)->read()->connections)->toBe(1);
+});
+
+it('draws the open list again though the first try failed', function () {
+    config(['live_updates.page.look_every' => 1]);
+    $this->service = startLiveService($this->port, $this->scratch);
+    $this->member->notify(new NoticeWhileThePageIsOpen('The older one'));
+    $older = $this->member->notifications()->sole();
+    $older->forceFill(['created_at' => now()->subHour()])->save();
+    $this->member->notify(new NoticeWhileThePageIsOpen('The newer one'));
+    $page = openPageWithBell(route('feed'), unread: 2);
+    $unread = "[...document.querySelectorAll('[data-testid=\"notifications-dropdown\"] *')].filter((element) => element.hasAttribute('wire:click.prevent')).length";
+    $page->click('[data-testid="notification-bell"] > button');
+    waitForScript($page, $unread, 2);
+
+    $page->script("() => {
+        const send = window.fetch;
+        window.fetch = (address, ...rest) => {
+            if (window.lostOnce || ! String(rest[0]?.body).includes('notification-bell')) {
+                return send(address, ...rest);
+            }
+            window.lostOnce = true;
+
+            return Promise.reject(new TypeError('Failed to fetch'));
+        };
+    }");
+    // Read elsewhere: another number, and the newest one is the same.
+    $older->markAsRead();
+    waitForScript($page, 'window.lostOnce === true');
+    waitForScript($page, $unread, 1);
 });
 
 it('asks for nothing more once somebody else has signed in on the browser', function () {

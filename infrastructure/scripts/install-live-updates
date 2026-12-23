@@ -34,6 +34,15 @@
 #                                               secrets included: root 0600
 #   /etc/systemd/system/rateguru-live-updates.service
 #
+# ROOM AT NGINX. Pages reach the service through the host's Nginx, where each
+# holds two connections of one worker for as long as it is open. Nginx does not
+# spread them: while pages come one after another nearly all land on the same
+# worker, and one that is full turns every visitor away, of every site. Ubuntu
+# gives a worker 768, so some 380 open pages would close the sites. Both
+# numbers of /etc/nginx/nginx.conf that decide it are raised where they are
+# lower, tried with nginx -t before they are in place, and Nginx is reloaded,
+# never restarted. They stay when the service is taken out.
+#
 # The service is restarted only when one of these changed, or when it does not
 # answer. A restart drops every connection; the pages come back by themselves.
 # What is new is then asked, with each site's own keys. If it does not answer,
@@ -91,9 +100,12 @@ PHP_BIN="$(gated_default RATEGURU_LIVEUPDATES_PHP_BIN /usr/bin/php8.5)"
 SYSTEMCTL_BIN="$(gated_default RATEGURU_LIVEUPDATES_SYSTEMCTL_BIN systemctl)"
 JOURNALCTL_BIN="$(gated_default RATEGURU_LIVEUPDATES_JOURNALCTL_BIN journalctl)"
 FLOCK_BIN="$(gated_default RATEGURU_LIVEUPDATES_FLOCK_BIN flock)"
+NGINX_BIN="$(gated_default RATEGURU_LIVEUPDATES_NGINX_BIN nginx)"
 
 # How long the service is given to answer after a start.
 ANSWER_WAIT_SECONDS="$(gated_default RATEGURU_LIVEUPDATES_ANSWER_WAIT 20)"
+# How long Nginx is given to start workers on what it was told to read again.
+RELOAD_WAIT_SECONDS="$(gated_default RATEGURU_LIVEUPDATES_RELOAD_WAIT 10)"
 
 UNIT_NAME="rateguru-live-updates.service"
 UNIT_FILE="/etc/systemd/system/${UNIT_NAME}"
@@ -109,6 +121,16 @@ LOCK_FILE="/run/rateguru-live-updates-install.lock"
 # stops the process for every site. The rest is for what the sites publish and
 # the process opens for itself.
 MAX_CONNECTIONS=900
+
+# What one Nginx worker must hold: every page of MAX_CONNECTIONS twice, once
+# towards the page and once towards the service, and more than as much again
+# for the visitors. A connection is an open file, and so are the files served.
+NGINX_CONF="/etc/nginx/nginx.conf"
+NGINX_WORKER_CONNECTIONS=4096
+NGINX_WORKER_FILES=8192
+# The nginx.conf of before, kept until Nginx is seen to run on the new one. The
+# name is this installer's own: a .before beside it may be somebody else's.
+NGINX_CONF_BEFORE="${NGINX_CONF}.before-live-updates"
 
 # --- Output ---------------------------------------------------------------------
 
@@ -171,8 +193,9 @@ cleanup() {
     trap '' HUP INT TERM PIPE
 
     [[ "${UNFINISHED}" != true ]] || put_back
-    # Those a read-only run finds belong to an --apply that is still going.
-    [[ "${MODE}" != apply ]] || rm -f -- "$(physical "${SITES_FILE}").before" "$(physical "${UNIT_FILE}").before"
+    # Those a read-only run finds belong to an --apply that is still going, and
+    # those beside the mark are what a run that was cut off is taken back to.
+    [[ "${MODE}" != apply || -e "$(physical "${UNFINISHED_MARK}")" ]] || rm -f -- "$(physical "${SITES_FILE}").before" "$(physical "${UNIT_FILE}").before"
     [[ -z "${WORK_DIR}" ]] || rm -rf -- "${WORK_DIR}"
 }
 
@@ -244,7 +267,8 @@ build_in_use() {
 # --- The sites ------------------------------------------------------------------
 
 # env_value KEY FILE — one key of a target's environment file, which is read
-# and never executed: the last assignment, one layer of quotes taken off.
+# and never executed: the last assignment as the site reads it, without its
+# quotes, a comment after it, or the spaces around.
 env_value() {
     local line value
 
@@ -252,8 +276,11 @@ env_value() {
     value="${line#*=}"
     value="${value%$'\r'}"
 
-    if [[ "${value}" == \"*\" || "${value}" == \'*\' ]] && (( ${#value} >= 2 )); then
-        value="${value:1:${#value}-2}"
+    if [[ "${value}" =~ ^\"([^\"]*)\"[[:space:]]*(#.*)?$ || "${value}" =~ ^\'([^\']*)\'[[:space:]]*(#.*)?$ ]]; then
+        value="${BASH_REMATCH[1]}"
+    else
+        value="${value%%[[:space:]]#*}"
+        value="${value%"${value##*[![:space:]]}"}"
     fi
 
     [[ -n "${value}" ]] || return 1
@@ -295,6 +322,13 @@ load_sites() {
 
         if [[ ! -f "${env_file}" ]] || ! app_key="$(env_value APP_KEY "${env_file}")"; then
             SITES_LEFT_OUT+=("${target_id}: no APP_KEY in ${root}/shared/.env yet")
+            continue
+        fi
+
+        # A reference or an escape is for the site to work out. Taken as it stands here, the key would open nothing
+        # for the site, and the service would still answer this run.
+        if [[ ! "${app_key}" =~ ^[A-Za-z0-9+/=:._-]+$ ]]; then
+            SITES_LEFT_OUT+=("${target_id}: the APP_KEY in ${root}/shared/.env is not written out plainly, as php artisan key:generate does it")
             continue
         fi
 
@@ -359,6 +393,164 @@ wait_for_answer() {
         (( SECONDS < deadline )) || return 1
         sleep 0.5
     done
+}
+
+# --- Nginx -----------------------------------------------------------------------
+
+# nginx_number DIRECTIVE — each number nginx.conf gives it, a line apiece.
+nginx_number() {
+    sed -nE "s/^[[:space:]]*$1[[:space:]]+([0-9]+)[[:space:]]*;.*/\\1/p" "$(physical "${NGINX_CONF}")"
+}
+
+# nginx_room — what nginx.conf leaves a worker: absent, unknown when it is not
+# laid out as Ubuntu lays it out, short, or enough.
+nginx_room() {
+    local path connections files
+    path="$(physical "${NGINX_CONF}")"
+
+    [[ -e "${path}" ]] || { printf 'absent\n'; return 0; }
+
+    connections="$(nginx_number worker_connections)"
+    files="$(nginx_number worker_rlimit_nofile)"
+    if [[ -L "${path}" || ! "${connections}" =~ ^[0-9]+$ || ! "${files}" =~ ^[0-9]*$ ]] \
+        || [[ "$(grep -Ec '^events[[:space:]]*\{' "${path}")" != 1 ]]; then
+        printf 'unknown\n'
+    elif (( connections < NGINX_WORKER_CONNECTIONS || ${files:-0} < NGINX_WORKER_FILES )); then
+        printf 'short\n'
+    else
+        printf 'enough\n'
+    fi
+}
+
+# roomier_nginx_conf — nginx.conf with the two numbers raised where they are
+# lower, and every other byte as it is.
+roomier_nginx_conf() {
+    awk -v connections="${NGINX_WORKER_CONNECTIONS}" -v files="${NGINX_WORKER_FILES}" \
+        -v has_files="$(nginx_number worker_rlimit_nofile)" '
+        function raise(least,   number) {
+            number = $2
+            sub(/[^0-9].*/, "", number)
+            if (number + 0 < least) sub(/[0-9]+/, least)
+        }
+        $1 == "worker_connections" { raise(connections) }
+        $1 == "worker_rlimit_nofile" { raise(files) }
+        /^events[ \t]*\{/ && has_files == "" { print "worker_rlimit_nofile " files ";" }
+        { print }
+    ' "$(physical "${NGINX_CONF}")"
+}
+
+# nginx_reload_owed — a run left the roomier file in place and never saw Nginx
+# run on it, the copy of the one before it still beside it; or Nginx is seen to
+# run without it.
+nginx_reload_owed() {
+    [[ -e "$(physical "${NGINX_CONF_BEFORE}")" ]] || nginx_runs_short
+}
+
+# nginx_workers — the running master's workers that take new connections, a PID
+# apiece; none when they cannot be read.
+nginx_workers() {
+    local master pid title
+    master="$("${SYSTEMCTL_BIN}" show --property MainPID --value nginx 2>/dev/null)" || return 0
+    [[ "${master}" =~ ^[1-9][0-9]*$ ]] || return 0
+    for pid in $(cat "$(physical "/proc/${master}/task/${master}/children")" 2>/dev/null); do
+        title="$(tr '\0' ' ' 2>/dev/null < "$(physical "/proc/${pid}/cmdline")")" || continue
+        [[ "${title}" != "nginx: worker process"* || "${title}" == *"shutting down"* ]] || printf '%s\n' "${pid}"
+    done
+}
+
+# nginx_runs_short — a worker may open fewer files than nginx.conf gives it, so
+# it was not started on the file that is in place.
+nginx_runs_short() {
+    local pid files given
+    given="$(nginx_number worker_rlimit_nofile)"
+    [[ "${given}" =~ ^[0-9]+$ ]] || return 1
+
+    for pid in $(nginx_workers); do
+        files="$(sed -nE 's/^Max open files +([0-9]+) .*/\1/p' "$(physical "/proc/${pid}/limits")" 2>/dev/null)" || continue
+        [[ ! "${files}" =~ ^[0-9]+$ ]] || (( files >= given )) || return 0
+    done
+    return 1
+}
+
+# nginx_took_the_reload WORKERS — none of WORKERS, those of before, takes new
+# connections any more, and those that do run on the file in place. systemctl
+# is done once the master has been told; a configuration the master then
+# refuses leaves it with the workers it had, save one that ended by itself and
+# was started again on the old one. Workers nobody can read prove nothing.
+nginx_took_the_reload() {
+    local now deadline=$(( SECONDS + RELOAD_WAIT_SECONDS ))
+    [[ -n "$1" ]] || return 1
+
+    while :; do
+        now="$(nginx_workers)"
+        if [[ -n "${now}" ]] && ! grep -qxF -- "$1" <<<"${now}" && ! nginx_runs_short; then
+            return 0
+        fi
+        (( SECONDS < deadline )) || return 1
+        sleep 0.2
+    done
+}
+
+# make_room_at_nginx — tried beside the file it replaces, so what is in place
+# always passes nginx -t. A reload that fails takes back what this run wrote;
+# one that was owed from before leaves the file, which may have been edited
+# since, and stays owed.
+make_room_at_nginx() {
+    local path before workers written=false
+    path="$(physical "${NGINX_CONF}")"
+    before="$(physical "${NGINX_CONF_BEFORE}")"
+
+    if [[ "$(nginx_room)" == short ]]; then
+        action "raising what one Nginx worker holds in ${NGINX_CONF}: ${NGINX_WORKER_CONNECTIONS} connections, ${NGINX_WORKER_FILES} files"
+        cp -p -- "${path}" "${path}.new"
+        roomier_nginx_conf > "${path}.new"
+        if ! "${NGINX_BIN}" -t -q -c "${path}.new" >"${WORK_DIR}/nginx-t" 2>&1; then
+            rm -f -- "${path}.new"
+            fail "nginx -t does not take ${NGINX_CONF} with more room for a worker, so it stays as it was: $(head -n 1 "${WORK_DIR}/nginx-t")"
+        fi
+        cp -p -- "${path}" "${before}"
+        mv -f -- "${path}.new" "${path}"
+        written=true
+    elif ! nginx_reload_owed; then
+        return 0
+    fi
+
+    if "${SYSTEMCTL_BIN}" is-active --quiet nginx 2>/dev/null; then
+        action "reloading Nginx"
+        workers="$(nginx_workers)"
+        if ! "${SYSTEMCTL_BIN}" reload nginx; then
+            [[ "${written}" == true ]] || fail "Nginx could not be reloaded, and may still run without the room ${NGINX_CONF} makes — the next --apply tries again"
+            mv -f -- "${before}" "${path}"
+            fail "Nginx could not be reloaded, so ${NGINX_CONF} is as it was"
+        fi
+        nginx_took_the_reload "${workers}" \
+            || fail "Nginx was told to reload, and its workers were not seen to run on ${NGINX_CONF} within ${RELOAD_WAIT_SECONDS} seconds: it refused the configuration, and its error log says why, or systemd does not know its master (systemctl show --property MainPID nginx) — the next --apply tries again"
+    fi
+    rm -f -- "${before}"
+}
+
+# report_nginx DRIFT_STATUS
+report_nginx() {
+    local connections files
+
+    if nginx_reload_owed; then
+        item "$1" nginx "Nginx was never seen to run on the room ${NGINX_CONF} makes — --apply reloads it"
+        return 0
+    fi
+
+    case "$(nginx_room)" in
+        enough) item PASS nginx "a worker holds $(nginx_number worker_connections) connections" ;;
+        short)
+            connections="$(nginx_number worker_connections)"
+            files="$(nginx_number worker_rlimit_nofile)"
+            (( connections >= NGINX_WORKER_CONNECTIONS )) \
+                || item "$1" nginx "a worker holds ${connections} connections: a few hundred open pages would fill one, and it would turn every visitor away — --apply raises it to ${NGINX_WORKER_CONNECTIONS}"
+            (( ${files:-0} >= NGINX_WORKER_FILES )) \
+                || item "$1" nginx "a worker may open ${files:-only the default number of} files, and every connection is one — --apply raises it to ${NGINX_WORKER_FILES}"
+            ;;
+        absent) item WARN nginx "no ${NGINX_CONF}: no page reaches the service through this host" ;;
+        *) item FAIL nginx "${NGINX_CONF} is not laid out as Ubuntu lays it out, so it is left alone. It must be a file, not a link, with one events block, and hold both on lines of their own: worker_connections ${NGINX_WORKER_CONNECTIONS}; and worker_rlimit_nofile ${NGINX_WORKER_FILES};" ;;
+    esac
 }
 
 # --- Reports ---------------------------------------------------------------------
@@ -432,6 +624,8 @@ report() {
         item "${drift}" service "runs, but does not answer a site on 127.0.0.1:${PORT}: ${NO_ANSWER}"
     fi
 
+    report_nginx "${drift}"
+
     if [[ "${FAILED}" == true ]]; then
         state_line "off — not as --apply leaves it"
     else
@@ -447,12 +641,24 @@ RESTARTED=false
 RESTART_OWED=false     # an earlier run was cut off before its restart
 
 # begin — before the first change: from here to finish, the end of the run is
-# a return to what was here.
+# a return to what was here. The mark names the build that was.
 begin() {
     [[ "${UNFINISHED}" != true ]] || return 0
 
-    : > "$(physical "${UNFINISHED_MARK}")"
+    printf '%s\n' "${INSTALLED_BUILD}" > "$(physical "${UNFINISHED_MARK}")"
     UNFINISHED=true
+}
+
+# take_up — after a run that was cut off, what was here before is what that run
+# found, not what it left: the build its mark names, while the host has it.
+take_up() {
+    local earlier=""
+    CHANGED=true
+    RESTART_OWED=true
+
+    read -r earlier < "$(physical "${UNFINISHED_MARK}")" || true
+    [[ ! "${earlier}" =~ ^[0-9a-f]{12}$ || ! -f "$(physical "${BUILDS_DIR}")/${earlier}/artisan" ]] \
+        || INSTALLED_BUILD="${earlier}"
 }
 
 # finish — it works. Cut off between the two lines, a run leaves a restart too
@@ -462,11 +668,17 @@ finish() {
     rm -f -- "$(physical "${UNFINISHED_MARK}")"
 }
 
-# install_build — unpacked beside the others and moved into place whole.
+# install_build — unpacked beside the others and moved into place whole. The
+# build the host has is put there again where its service does not answer the
+# sites it was given: what is wrong may be its files.
 install_build() {
     local builds new
 
-    [[ "${BUNDLED}" == true && "${INSTALLED_BUILD}" != "${SOURCE_BUILD}" ]] || return 0
+    [[ "${BUNDLED}" == true ]] || return 0
+    if [[ "$(readlink "$(physical "${CURRENT_LINK}")")" == "builds/${SOURCE_BUILD}" && "${INSTALLED_BUILD}" == "${SOURCE_BUILD}" ]] \
+        && service_is_active && service_answers "$(physical "${SITES_FILE}")"; then
+        return 0
+    fi
 
     builds="$(physical "${BUILDS_DIR}")"
     install -d -m 0755 "${builds}"
@@ -481,8 +693,11 @@ install_build() {
 
     chmod 0755 "${new}"
     begin
-    rm -rf -- "${builds:?}/${SOURCE_BUILD}"
+    # Set aside first: deleting takes its time, and a run cut off in it would
+    # leave the link to a build that is half gone.
+    [[ ! -e "${builds}/${SOURCE_BUILD}" ]] || mv -- "${builds}/${SOURCE_BUILD}" "${new}.before"
     mv -- "${new}" "${builds}/${SOURCE_BUILD}"
+    rm -rf -- "${new}.before"
     use_build "${SOURCE_BUILD}"
     CHANGED=true
 }
@@ -494,10 +709,12 @@ use_build() {
 }
 
 # keep LOGICAL — a copy beside the file as it is now, so that going back to it
-# is a rename and needs no room on the disk.
+# is a rename and needs no room on the disk. The copy a run that was cut off
+# left is of what was here before that run, and stays the one to go back to.
 keep() {
     local path
     path="$(physical "$1")"
+    [[ "${RESTART_OWED}" != true || ! -e "${path}.before" ]] || return 0
     rm -f -- "${path}.before"
     [[ ! -e "${path}" ]] || cp -p -- "${path}" "${path}.before"
 }
@@ -600,19 +817,23 @@ run_apply() {
         return 0
     fi
 
-    ! service_is_active || WAS_ACTIVE=true
+    # Also in the second systemd waits before it starts a process that ended.
+    case "$("${SYSTEMCTL_BIN}" is-active "${UNIT_NAME}" 2>/dev/null || true)" in
+        active|activating|reloading) WAS_ACTIVE=true ;;
+    esac
+
+    # The process may have been started before what is here now was put here.
+    [[ ! -e "$(physical "${UNFINISHED_MARK}")" ]] || take_up
 
     install -d -m 0755 "$(physical "${CODE_ROOT}")"
     install -d -m 0700 "$(physical "${SITES_DIR}")"
     keep "${SITES_FILE}"
     keep "${UNIT_FILE}"
 
-    # The process may have been started before what is here now was put here.
-    if [[ -e "$(physical "${UNFINISHED_MARK}")" ]]; then
-        CHANGED=true
-        RESTART_OWED=true
+    if [[ "${RESTART_OWED}" == true && "${BUNDLED}" != true ]]; then
+        begin
+        use_build "${INSTALLED_BUILD}"
     fi
-
     install_build
     replace "${WORK_DIR}/sites.json" "${SITES_FILE}" 600
     replace "${SOURCE_UNIT}" "${UNIT_FILE}" 644
@@ -634,6 +855,7 @@ run_apply() {
     service_is_enabled || { action "enabling ${UNIT_NAME}"; "${SYSTEMCTL_BIN}" enable --quiet "${UNIT_NAME}"; }
 
     prune_builds
+    make_room_at_nginx
     [[ "${BUNDLED}" != true ]] || INSTALLED_BUILD="${SOURCE_BUILD}"
     report FAIL
 }
@@ -656,6 +878,10 @@ main() {
 
     WORK_DIR="$(mktemp -d)"
     trap cleanup EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 141' PIPE
+    trap 'exit 143' TERM
 
     load_builds
     load_sites

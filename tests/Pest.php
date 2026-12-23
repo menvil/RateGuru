@@ -14445,8 +14445,8 @@ function publicHttpStubs(): array
                         exit 1
                     fi
                     # The current public-active render alone: a live site's refresh refused.
-                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-media" ]] && grep -q 'location ^~ /storage/media/' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
-                        echo "nginx: [emerg] the media locations are refused" >&2
+                    if [[ -e "${STUB_TOGGLES}/nginx-t-fail-with-live-updates" ]] && grep -q 'location ^~ /live/app/' "${fs}/etc/nginx/sites-available/rateguru-tits-guru-public" 2>/dev/null; then
+                        echo "nginx: [emerg] the live updates location is refused" >&2
                         exit 1
                     fi
                     dump >/dev/null || exit 1
@@ -14596,28 +14596,25 @@ function publicHttpStubs(): array
                     fi
                 fi
                 if grep -q 'fastcgi_pass' "${live}"; then
-                    # Post media: files from Nginx itself, with the week's cache
-                    # only where the loaded render gives it one, typed by a
-                    # mime.types without avif, as Ubuntu 22.04 ships it,
-                    # unless the render types AVIF files itself.
-                    if [[ "${path}" == /storage/media/* ]]; then
-                        type=application/octet-stream
-                        case "${path}" in
-                            *.webp) type=image/webp ;;
-                            *.avif) ! grep -q 'default_type image/avif;' "${live}" || type=image/avif ;;
-                        esac
-                        # Post media that answers once on each address, and is unreadable after.
-                        if [[ -e "${STUB_TOGGLES}/media-unreadable-after-one" ]]; then
-                            asked="${STUB_STATE}/media-asked-${address//[^0-9A-Za-z.]/_}"
-                            [[ -e "${asked}" ]] && { respond 403 "" "Forbidden"; exit 0; }
+                    # Live updates' address: the current render answers a plain
+                    # request itself; an earlier one hands it to the
+                    # application, which knows no such page.
+                    if [[ "${path}" == /live/app/* ]]; then
+                        [[ -e "${STUB_TOGGLES}/live-address-silent" ]] && exit 52
+                        # An address that answers once on each loopback address, and never after.
+                        if [[ -e "${STUB_TOGGLES}/live-address-silent-after-one" ]]; then
+                            asked="${STUB_STATE}/live-address-asked-${address//[^0-9A-Za-z.]/_}"
+                            [[ -e "${asked}" ]] && exit 52
                             touch "${asked}"
                         fi
-                        if [[ -e "${STUB_TOGGLES}/media-unreadable" ]]; then respond 403 "" "Forbidden"
-                        elif ! grep -q 'location ^~ /storage/media/' "${live}"; then respond 200 "" "media" "" "" "${type}"
-                        elif [[ -e "${STUB_TOGGLES}/media-refused" ]]; then respond 403 "" "Forbidden"
-                        else respond 200 "" "media" "" "public, max-age=604800" "${type}"; fi
+                        if grep -q 'location ^~ /live/app/' "${live}"; then
+                            if [[ -e "${STUB_TOGGLES}/live-address-refused" ]]; then respond 403 "" "Forbidden"
+                            else respond 426 "" ""; fi
+                        elif [[ -e "${STUB_TOGGLES}/app-down" ]]; then respond 502 "" "Bad Gateway"
+                        else respond 404 "" "not found"; fi
                         exit 0
                     fi
+                    [[ -e "${STUB_TOGGLES}/app-down-with-live-updates" ]] && grep -q 'location ^~ /live/app/' "${live}" && { respond 502 "" "Bad Gateway"; exit 0; }
                     [[ -e "${STUB_TOGGLES}/app-down" ]] && { respond 502 "" "Bad Gateway"; exit 0; }
                     respond 200 "" "RateGuru"
                 else
@@ -14949,23 +14946,16 @@ function publicHttpsRender(string $state, string $render = ''): string
 
 /**
  * HOST live, as GO LIVE left it, but holding the earlier public-active RENDER:
- * a site opened before the render it would get today, with a post's PICTURES
- * deployed. The environment of an active tits-guru.
+ * a site opened before the render it would get today. The environment of an
+ * active tits-guru.
  *
- * @param  list<string>  $pictures
  * @return array<string, string>
  */
-function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-media-locations', array $pictures = ['feed.webp']): array
+function publicHttpsLiveWithEarlierRender(array $host, string $render = 'no-live-updates'): array
 {
     publicHttpsTlsReady($host);
     $env = publicHttpsActiveTarget($host);
     publicHttpsDeployed($host);
-    // A post's pictures, for the answer that tells one render from another.
-    $media = $host['fs'].'/home/www/rateguru/production/tits-guru/current/public/storage/media/posts/1';
-    @mkdir($media, 0o755, true);
-    foreach ($pictures as $picture) {
-        file_put_contents($media.'/'.$picture, pathinfo($picture, PATHINFO_EXTENSION));
-    }
     [$exit, $output] = publicHttpsRun($host, 'activate', $env, 'tits-guru', ['--confirm-public']);
     expect($exit)->toBe(0, $output);
 
