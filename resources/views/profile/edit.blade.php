@@ -63,11 +63,11 @@
                 </div>
             </div>
 
-            <div class="rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6">
-                <div class="max-w-xl" data-testid="notification-settings-section">
-                    <h2 class="text-base font-semibold text-rg-text">{{ __('ui.settings.notifications') }}</h2>
-                    <p class="mt-1 text-sm text-rg-muted">{{ __('ui.settings.notifications_description') }}</p>
-                    <a href="{{ route('push.settings') }}" class="{{ \App\Support\View\ButtonLook::classes('secondary', 'md') }} mt-4">{{ __('ui.notifications.choices.open') }}</a>
+            {{-- Where the bell and the Notifications page's address lead; the header stays above it. --}}
+            <div id="notifications" class="scroll-mt-20 rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6" data-testid="notification-settings-section">
+                <div class="max-w-xl">
+                    <livewire:notifications.notice-choices />
+                    <livewire:push.notification-settings-page :on-profile="true" />
                 </div>
             </div>
 

@@ -1,7 +1,7 @@
 <section data-testid="notice-choices" class="space-y-4" aria-labelledby="notice-choices-heading">
     <div>
         <div class="flex items-baseline justify-between gap-3">
-            <h2 id="notice-choices-heading" class="text-base font-semibold text-rg-text">{{ __('ui.notifications.choices.heading') }}</h2>
+            <h2 id="notice-choices-heading" class="text-base font-semibold text-rg-text">{{ __('ui.settings.notifications') }}</h2>
             <p class="text-sm text-rg-muted" role="status" data-testid="notice-choices-saved">@if ($saved){{ __('ui.actions.saved') }}@endif</p>
         </div>
         <p class="mt-1 text-sm text-rg-muted">{{ __('ui.notifications.choices.lead') }}</p>

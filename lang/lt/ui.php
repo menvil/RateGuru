@@ -245,7 +245,6 @@ return [
             'summary_away' => 'Kol jūsų nebuvo: :news',
         ],
         'choices' => [
-            'heading' => 'Svetainėje',
             'lead' => 'Apie ką jums praneša varpelis puslapio viršuje. Visada sužinosite, ar jūsų įrašas patvirtintas ir kada parengtas vaizdo įrašas.',
             'post_comments' => 'Komentarai prie mano įrašų',
             'comment_replies' => 'Atsakymai į mano komentarus',
@@ -272,7 +271,6 @@ return [
         'language' => 'Kalba',
         'language_description' => 'Pasirinkite pageidaujamą sąsajos kalbą.',
         'notifications' => 'Pranešimai',
-        'notifications_description' => 'Tvarkykite pranešimų svetainėje nustatymus.',
         'sizes' => 'Dydžiai ir vienetai',
         'sizes_description' => 'Atsakymai apie dydžius, atstumus ir panašiai rodomi taip, kaip įprasta pasirinktoje šalyje.',
         'sizes_automatic' => 'Automatiškai (:country)',

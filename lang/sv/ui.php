@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Medan du var borta: :news',
         ],
         'choices' => [
-            'heading' => 'På webbplatsen',
             'lead' => 'Det som klockan högst upp på sidan berättar. Du får alltid veta om ditt inlägg har godkänts och när din video är klar.',
             'post_comments' => 'Kommentarer på mina inlägg',
             'comment_replies' => 'Svar på mina kommentarer',
@@ -270,7 +269,6 @@ return [
         'language' => 'Språk',
         'language_description' => 'Välj vilket språk du vill använda i gränssnittet.',
         'notifications' => 'Notiser',
-        'notifications_description' => 'Hantera dina inställningar för notiser i appen.',
         'sizes' => 'Storlekar och enheter',
         'sizes_description' => 'Svar om storlekar, avstånd och liknande visas så som de används i landet du väljer.',
         'sizes_automatic' => 'Automatiskt (:country)',

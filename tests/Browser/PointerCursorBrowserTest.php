@@ -43,10 +43,10 @@ it('shows the pointer on every control of the feed', function () {
     expect(controlsWithoutPointer(pointerCursorPage(route('feed'))))->toBe([]);
 });
 
-it('shows the pointer on the switches of the notifications page and what they are named by', function () {
+it('shows the pointer on the switches of the notification settings and what they are named by', function () {
     actingAs(User::factory()->create());
 
-    $page = pointerCursorPage(route('push.settings'));
+    $page = pointerCursorPage(route('profile.edit'));
 
     expect(controlsWithoutPointer($page))->toBe([])
         ->and($page->script("(() => ['#notice-kind-votes', 'label[for=\"notice-kind-votes\"]'].map((control) => getComputedStyle(document.querySelector(control)).cursor))()"))

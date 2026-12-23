@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Habang wala ka: :news',
         ],
         'choices' => [
-            'heading' => 'Sa site',
             'lead' => 'Kung ano ang sinasabi sa iyo ng kampana sa itaas ng page. Lagi mong malalaman kung naaprubahan ang iyong post at kung handa na ang iyong video.',
             'post_comments' => 'Mga komento sa mga post ko',
             'comment_replies' => 'Mga tugon sa mga komento ko',
@@ -270,7 +269,6 @@ return [
         'language' => 'Wika',
         'language_description' => 'Piliin ang gusto mong wika ng interface.',
         'notifications' => 'Mga notification',
-        'notifications_description' => 'Pamahalaan ang iyong mga kagustuhan sa in-app na notification.',
         'sizes' => 'Mga sukat at yunit',
         'sizes_description' => 'Ipinapakita ang mga sagot tungkol sa sukat, layo at mga katulad nito ayon sa gamit sa bansang pipiliin mo.',
         'sizes_automatic' => 'Awtomatiko (:country)',

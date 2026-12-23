@@ -243,7 +243,6 @@ return [
             'summary_away' => '不在の間に: :news',
         ],
         'choices' => [
-            'heading' => 'サイト上',
             'lead' => 'ページ上部のベルでお知らせする内容です。投稿の承認結果と動画の準備完了は、設定に関係なくお知らせします。',
             'post_comments' => '自分の投稿へのコメント',
             'comment_replies' => '自分のコメントへの返信',
@@ -270,7 +269,6 @@ return [
         'language' => '言語',
         'language_description' => '表示言語を選択してください。',
         'notifications' => '通知',
-        'notifications_description' => 'アプリ内通知の設定を管理します。',
         'sizes' => 'サイズと単位',
         'sizes_description' => 'サイズや距離などの回答は、選んだ国で使われている形で表示されます。',
         'sizes_automatic' => '自動（:country）',

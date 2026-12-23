@@ -12,7 +12,7 @@ use Livewire\Component;
 
 /**
  * What a member's bell tells them of (docs/architecture/notifications.md, "Choices"): a switch for each kind, kept as
- * it is turned. On the Notifications page, for members alone.
+ * it is turned. Where they edit their profile.
  */
 final class NoticeChoices extends Component
 {
@@ -27,7 +27,7 @@ final class NoticeChoices extends Component
 
         // Signed out since the page was opened: in again, and back here.
         if (! $member instanceof User) {
-            redirect()->setIntendedUrl(route('push.settings'));
+            redirect()->setIntendedUrl(route('profile.edit').'#notifications');
             $this->redirectRoute('login');
 
             return;

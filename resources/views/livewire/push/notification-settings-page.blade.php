@@ -1,6 +1,6 @@
 {{--
-    Notifications: what a member's bell tells them, then what this device
-    gets. The browser's own state decides
+    What this device gets: a guest's Notifications page, and a section of a
+    member's profile. The browser's own state decides
     what shows first — notifications this browser can't receive, an iPhone
     outside its Home Screen app, notifications blocked, off, or on — and
     resources/js/push.js tells the page which subscription is this
@@ -8,33 +8,24 @@
 --}}
 <div
     data-testid="push-settings-page"
-    class="mx-auto w-full max-w-[720px] min-w-0 px-4 py-6 sm:px-6"
+    @class([
+        'mx-auto w-full max-w-[720px] min-w-0 px-4 py-6 sm:px-6' => ! $onProfile,
+        'mt-6 border-t border-rg-border pt-6' => $onProfile,
+        // Nothing to say of a device while pushes are not offered, unless it has them on.
+        'hidden' => $onProfile && ! $available && ! $cameSubscribed,
+    ])
     x-data="rgPushSettings({ publicKey: @js($publicKey), known: @js($subscription !== null), texts: @js(['failed' => __('push.settings.failed'), 'turnedOff' => __('push.settings.turned_off'), 'saved' => __('push.settings.saved')]) })"
     x-on:push-turned-off.window="state = 'off'"
     x-on:push-settings-saved.window="saved()"
 >
-    <h1 class="text-xl font-bold text-rg-text">{{ __('push.settings.title') }}</h1>
-
-    @unless ($guest)
-        <div class="mt-6 rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6">
-            <livewire:notifications.notice-choices />
-        </div>
-    @endunless
-
-    {{-- A member's page has the bell's choices whatever pushes do; a guest's has nothing else. --}}
-    <div
-        data-testid="push-settings-device"
-        @class([
-            'mt-6 rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6' => ! $guest,
-            'hidden' => ! $guest && ! $available && ! $cameSubscribed,
-        ])
-    >
-    @unless ($guest)
-        <h2 class="text-base font-semibold text-rg-text">{{ __('ui.notifications.choices.device_heading') }}</h2>
-    @endunless
+    @if ($onProfile)
+        <h3 class="text-sm font-semibold text-rg-text">{{ __('ui.notifications.choices.device_heading') }}</h3>
+    @else
+        <h1 class="text-xl font-bold text-rg-text">{{ __('push.settings.title') }}</h1>
+    @endif
     <p class="mt-1 text-sm text-rg-muted">{{ __('push.settings.lead') }}</p>
 
-    <div @class(['space-y-4', 'mt-4' => ! $guest, 'mt-6' => $guest])>
+    <div @class(['space-y-4', 'mt-4' => $onProfile, 'mt-6' => ! $onProfile])>
         @if ($available)
             <p class="text-sm text-rg-text2" x-cloak x-show="state === 'unsupported'">{{ __('push.settings.unsupported') }}</p>
             <p class="text-sm text-rg-text2" x-cloak x-show="state === 'home-screen'">{{ __('push.settings.ios_home_screen') }}</p>
@@ -55,7 +46,7 @@
                     {{ $resting ? __('push.settings.paused_until', ['date' => $subscription->paused_until->timezone($subscription->timezone)->translatedFormat('j M')]) : __($subscription->installed_app ? 'push.settings.on_app' : 'push.settings.on') }}
                 </p>
 
-                <{{ $guest ? 'h2' : 'h3' }} class="text-base font-semibold text-rg-text">{{ __('push.settings.kinds_heading') }}</{{ $guest ? 'h2' : 'h3' }}>
+                <{{ $onProfile ? 'h4' : 'h2' }} class="{{ $onProfile ? 'text-sm' : 'text-base' }} font-semibold text-rg-text">{{ __('push.settings.kinds_heading') }}</{{ $onProfile ? 'h4' : 'h2' }}>
                 <ul class="space-y-3">
                     @foreach ($kinds as $kind)
                         <li class="flex items-start gap-3" wire:key="push-kind-{{ $kind->value }}">
@@ -92,6 +83,4 @@
 
         <p class="text-sm text-rg-muted" role="status" x-cloak x-show="state !== 'on' && message !== ''" x-text="message"></p>
     </div>
-    </div>
 </div>
-

@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Mentre non c’era: :news',
         ],
         'choices' => [
-            'heading' => 'Sul sito',
             'lead' => 'Di che cosa la informa la campanella in cima alla pagina. Saprà sempre se il suo post è stato approvato e quando il suo video è pronto.',
             'post_comments' => 'Commenti ai miei post',
             'comment_replies' => 'Risposte ai miei commenti',
@@ -270,7 +269,6 @@ return [
         'language' => 'Lingua',
         'language_description' => 'Scelga la lingua dell’interfaccia.',
         'notifications' => 'Notifiche',
-        'notifications_description' => 'Scelga quali notifiche ricevere nell’app.',
         'sizes' => 'Taglie e unità',
         'sizes_description' => 'Le risposte su taglie, distanze e simili vengono mostrate come si usano nel paese che sceglie.',
         'sizes_automatic' => 'Automatico (:country)',

@@ -18,7 +18,7 @@ use App\Support\Engagement\EngagementOnSite;
 use Livewire\Livewire;
 
 /*
- * What a member switches off in their bell, on the Notifications page.
+ * What a member switches off in their bell, where they edit their profile.
  */
 
 function switchOff(User $member, NoticeKind ...$kinds): User
@@ -81,7 +81,7 @@ it('asks someone signed out meanwhile to sign in again, and brings them back', f
     auth()->logout();
 
     $page->call('choose', 'votes', false)->assertRedirect(route('login'));
-    expect(session('url.intended'))->toBe(route('push.settings'))
+    expect(session('url.intended'))->toBe(route('profile.edit').'#notifications')
         ->and($member->fresh()->notices_off)->toBeNull();
 });
 
@@ -98,13 +98,17 @@ it('offers what the site has: nothing of following or of levels while they are o
     'neither' => [['show_follow_buttons' => false, EngagementOnSite::FLAG => false], [NoticeKind::Followers, NoticeKind::FollowedPosts, NoticeKind::Engagement]],
 ]);
 
-it('shows the choices to a member on the Notifications page, linked from their profile and the bell, and to no guest', function () {
-    $this->get(route('push.settings'))->assertOk()->assertDontSee('data-testid="notice-choices"', false);
-
+it('shows the choices where a member edits their profile, linked from the bell and from no menu', function () {
+    pushReady();
     $this->actingAs(User::factory()->create());
-    $this->get(route('push.settings'))->assertOk()->assertSee('data-testid="notice-choices"', false);
-    $this->get(route('profile.edit'))->assertOk()->assertSee('href="'.route('push.settings').'"', false);
-    $this->get(route('feed'))->assertOk()->assertSee('data-testid="notification-settings-link"', false);
+    $settings = route('profile.edit').'#notifications';
+
+    $this->get(route('profile.edit'))->assertOk()
+        ->assertSeeInOrder(['id="notifications"', 'data-testid="notice-choices"', 'data-testid="push-settings-page"'], false);
+    $this->get(route('feed'))->assertOk()
+        ->assertSee('href="'.$settings.'"', false)
+        ->assertDontSee('push-settings"', false)
+        ->assertDontSee('href="'.route('push.settings').'"', false);
 });
 
 it('writes no notice of what was switched off, and leaves the one not read yet as it is', function () {

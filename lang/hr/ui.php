@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Dok vas nije bilo: :news',
         ],
         'choices' => [
-            'heading' => 'Na stranici',
             'lead' => 'O čemu vas obavještava zvonce na vrhu stranice. Uvijek ćete saznati je li vaša objava odobrena i kada je video spreman.',
             'post_comments' => 'Komentari na moje objave',
             'comment_replies' => 'Odgovori na moje komentare',
@@ -270,7 +269,6 @@ return [
         'language' => 'Jezik',
         'language_description' => 'Odaberite jezik sučelja.',
         'notifications' => 'Obavijesti',
-        'notifications_description' => 'Postavke obavijesti u aplikaciji.',
         'sizes' => 'Veličine i jedinice',
         'sizes_description' => 'Odgovori o veličinama, udaljenostima i sličnom prikazuju se kako se koriste u odabranoj zemlji.',
         'sizes_automatic' => 'Automatski (:country)',

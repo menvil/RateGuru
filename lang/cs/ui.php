@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Co se stalo, když jste tu nebyli: :news',
         ],
         'choices' => [
-            'heading' => 'Na webu',
             'lead' => 'O čem vás informuje zvonek v horní části stránky. O schválení či zamítnutí příspěvku a o tom, že je video připravené, se dozvíte vždy.',
             'post_comments' => 'Komentáře k mým příspěvkům',
             'comment_replies' => 'Odpovědi na mé komentáře',
@@ -270,7 +269,6 @@ return [
         'language' => 'Jazyk',
         'language_description' => 'Vyberte si jazyk rozhraní.',
         'notifications' => 'Oznámení',
-        'notifications_description' => 'Nastavte si oznámení v aplikaci.',
         'sizes' => 'Velikosti a jednotky',
         'sizes_description' => 'Odpovědi o velikostech, vzdálenostech a podobně se zobrazují tak, jak se používají ve zvolené zemi.',
         'sizes_automatic' => 'Automaticky (:country)',

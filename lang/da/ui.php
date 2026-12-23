@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Mens du var væk: :news',
         ],
         'choices' => [
-            'heading' => 'På webstedet',
             'lead' => 'Det, klokken øverst på siden fortæller dig. Du får altid at vide, om dit opslag er godkendt, og hvornår din video er klar.',
             'post_comments' => 'Kommentarer til mine opslag',
             'comment_replies' => 'Svar på mine kommentarer',
@@ -270,7 +269,6 @@ return [
         'language' => 'Sprog',
         'language_description' => 'Vælg dit foretrukne sprog til brugerfladen.',
         'notifications' => 'Notifikationer',
-        'notifications_description' => 'Administrer dine indstillinger for notifikationer i appen.',
         'sizes' => 'Størrelser og enheder',
         'sizes_description' => 'Svar om størrelser, afstande og lignende vises, som de bruges i det land, du vælger.',
         'sizes_automatic' => 'Automatisk (:country)',

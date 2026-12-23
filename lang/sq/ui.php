@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Ndërsa nuk ishit këtu: :news',
         ],
         'choices' => [
-            'heading' => 'Në sajt',
             'lead' => 'Për çfarë ju njofton zilja në krye të faqes. Do ta merrni vesh gjithmonë nëse postimi juaj u miratua dhe kur videoja është gati.',
             'post_comments' => 'Komentet në postimet e mia',
             'comment_replies' => 'Përgjigjet ndaj komenteve të mia',
@@ -270,7 +269,6 @@ return [
         'language' => 'Gjuha',
         'language_description' => 'Zgjidhni gjuhën e ndërfaqes.',
         'notifications' => 'Njoftimet',
-        'notifications_description' => 'Zgjidhni cilat njoftime merrni në aplikacion.',
         'sizes' => 'Masat dhe njësitë',
         'sizes_description' => 'Përgjigjet për masat, distancat dhe të ngjashme shfaqen siç përdoren në vendin që zgjidhni.',
         'sizes_automatic' => 'Automatikisht (:country)',

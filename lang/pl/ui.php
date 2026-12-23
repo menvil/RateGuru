@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Pod Twoją nieobecność: :news',
         ],
         'choices' => [
-            'heading' => 'W serwisie',
             'lead' => 'O czym informuje dzwonek u góry strony. Zawsze dowiesz się, czy Twój post został zatwierdzony i kiedy film jest gotowy.',
             'post_comments' => 'Komentarze do moich postów',
             'comment_replies' => 'Odpowiedzi na moje komentarze',
@@ -270,7 +269,6 @@ return [
         'language' => 'Język',
         'language_description' => 'Wybierz preferowany język interfejsu.',
         'notifications' => 'Powiadomienia',
-        'notifications_description' => 'Zarządzaj ustawieniami powiadomień w aplikacji.',
         'sizes' => 'Rozmiary i jednostki',
         'sizes_description' => 'Odpowiedzi dotyczące rozmiarów, odległości i podobnych są pokazywane tak, jak w wybranym kraju.',
         'sizes_automatic' => 'Automatycznie (:country)',

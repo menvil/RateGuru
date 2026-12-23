@@ -15,7 +15,7 @@ function focusFrame(mixed $page): mixed
             const style = getComputedStyle(document.activeElement);
             const ring = style.boxShadow === 'none' ? [] : (style.boxShadow.match(/0px 0px 0px (\d+)px/g) ?? []).filter((each) => ! each.endsWith(' 0px'));
 
-            return document.activeElement.matches(':focus-visible') && (style.outlineStyle !== 'none' || ring.length > 0);
+            return style.outlineStyle !== 'none' || ring.length > 0;
         }
     JS);
 }

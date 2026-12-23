@@ -29,6 +29,9 @@ use SensitiveParameter;
  * so the page shows that device's choices: the kinds it gets, a rest of
  * seven days, turning notifications off on it. A member's choices follow
  * them to every device they are signed in on.
+ *
+ * A page of its own for a guest. A member has it where they edit their
+ * profile, under what their bell tells them (NoticeChoices).
  */
 final class NotificationSettingsPage extends Component
 {
@@ -39,6 +42,10 @@ final class NotificationSettingsPage extends Component
     /** Whether this browser came with a subscription: once it is turned off, the page still has where to say so. */
     #[Locked]
     public bool $cameSubscribed = false;
+
+    /** Whether this is a member's profile's section, not the page. */
+    #[Locked]
+    public bool $onProfile = false;
 
     /**
      * The browser's subscription, as resources/js/push.js reads it from the browser.

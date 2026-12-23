@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Poissa ollessasi: :news',
         ],
         'choices' => [
-            'heading' => 'Sivustolla',
             'lead' => 'Mistä sivun yläreunan kello kertoo. Saat aina tietää, hyväksyttiinkö julkaisusi ja milloin videosi on valmis.',
             'post_comments' => 'Kommentit julkaisuihini',
             'comment_replies' => 'Vastaukset kommentteihini',
@@ -270,7 +269,6 @@ return [
         'language' => 'Kieli',
         'language_description' => 'Valitse käyttöliittymän kieli.',
         'notifications' => 'Ilmoitukset',
-        'notifications_description' => 'Hallitse sovelluksen sisäisten ilmoitusten asetuksia.',
         'sizes' => 'Koot ja yksiköt',
         'sizes_description' => 'Kokoja, etäisyyksiä ja vastaavia koskevat vastaukset näytetään niin kuin valitsemassasi maassa on tapana.',
         'sizes_automatic' => 'Automaattisesti (:country)',

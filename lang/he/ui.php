@@ -250,7 +250,6 @@ return [
             'summary_away' => 'מה קרה בינתיים: :news',
         ],
         'choices' => [
-            'heading' => 'באתר',
             'lead' => 'על מה מודיע הפעמון שבראש העמוד. תמיד תגיע הודעה אם הפוסט אושר ומתי הסרטון מוכן.',
             'post_comments' => 'תגובות לפוסטים שלי',
             'comment_replies' => 'תשובות לתגובות שלי',
@@ -277,7 +276,6 @@ return [
         'language' => 'שפה',
         'language_description' => 'בחירת שפת הממשק המועדפת.',
         'notifications' => 'התראות',
-        'notifications_description' => 'ניהול העדפות ההתראות באתר.',
         'sizes' => 'מידות ויחידות',
         'sizes_description' => 'תשובות על מידות, מרחקים וכדומה מוצגות כפי שנהוג במדינה שבחרת.',
         'sizes_automatic' => 'אוטומטית (:country)',

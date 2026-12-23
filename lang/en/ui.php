@@ -243,7 +243,6 @@ return [
             'summary_away' => 'While you were away: :news',
         ],
         'choices' => [
-            'heading' => 'On the site',
             'lead' => 'What the bell at the top of the page tells you. You always hear whether your post was approved and when your video is ready.',
             'post_comments' => 'Comments on my posts',
             'comment_replies' => 'Replies to my comments',
@@ -270,7 +269,6 @@ return [
         'language' => 'Language',
         'language_description' => 'Choose your preferred interface language.',
         'notifications' => 'Notifications',
-        'notifications_description' => 'Manage your in-app notification preferences.',
         'sizes' => 'Sizes and units',
         'sizes_description' => 'Answers about sizes, distances and the like are shown as they are used in the country you pick.',
         'sizes_automatic' => 'Automatically (:country)',

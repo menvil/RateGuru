@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Amíg Ön távol volt: :news',
         ],
         'choices' => [
-            'heading' => 'Az oldalon',
             'lead' => 'Miről értesíti Önt az oldal tetején lévő csengő. Arról mindig értesül, hogy jóváhagyták-e a bejegyzését, és mikor készült el a videója.',
             'post_comments' => 'Hozzászólások a bejegyzéseimhez',
             'comment_replies' => 'Válaszok a hozzászólásaimra',
@@ -270,7 +269,6 @@ return [
         'language' => 'Nyelv',
         'language_description' => 'Válassza ki a felület nyelvét.',
         'notifications' => 'Értesítések',
-        'notifications_description' => 'Kezelje az alkalmazáson belüli értesítési beállításait.',
         'sizes' => 'Méretek és mértékegységek',
         'sizes_description' => 'A méretekről, távolságokról és hasonlókról szóló válaszok úgy jelennek meg, ahogy a választott országban szokás.',
         'sizes_automatic' => 'Automatikusan (:country)',

@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Mens du var borte: :news',
         ],
         'choices' => [
-            'heading' => 'På nettstedet',
             'lead' => 'Det klokken øverst på siden forteller deg. Du får alltid vite om innlegget ditt er godkjent og når videoen din er klar.',
             'post_comments' => 'Kommentarer til innleggene mine',
             'comment_replies' => 'Svar på kommentarene mine',
@@ -270,7 +269,6 @@ return [
         'language' => 'Språk',
         'language_description' => 'Velg hvilket språk du vil bruke i grensesnittet.',
         'notifications' => 'Varsler',
-        'notifications_description' => 'Administrer innstillingene for varsler i appen.',
         'sizes' => 'Størrelser og enheter',
         'sizes_description' => 'Svar om størrelser, avstander og lignende vises slik de brukes i landet du velger.',
         'sizes_automatic' => 'Automatisk (:country)',

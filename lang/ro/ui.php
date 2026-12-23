@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Cât ați lipsit: :news',
         ],
         'choices' => [
-            'heading' => 'Pe site',
             'lead' => 'Despre ce vă anunță clopoțelul din partea de sus a paginii. Veți afla întotdeauna dacă postarea a fost aprobată și când este gata videoclipul.',
             'post_comments' => 'Comentarii la postările mele',
             'comment_replies' => 'Răspunsuri la comentariile mele',
@@ -270,7 +269,6 @@ return [
         'language' => 'Limbă',
         'language_description' => 'Alegeți limba interfeței.',
         'notifications' => 'Notificări',
-        'notifications_description' => 'Alegeți ce notificări primiți în aplicație.',
         'sizes' => 'Mărimi și unități',
         'sizes_description' => 'Răspunsurile despre mărimi, distanțe și altele asemenea sunt afișate așa cum se folosesc în țara aleasă.',
         'sizes_automatic' => 'Automat (:country)',

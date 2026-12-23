@@ -243,7 +243,6 @@ return [
             'summary_away' => '您不在的时候：:news',
         ],
         'choices' => [
-            'heading' => '站内',
             'lead' => '页面顶部的铃铛会通知您的内容。帖子是否通过审核、视频何时就绪，我们始终会通知您。',
             'post_comments' => '我的帖子收到的评论',
             'comment_replies' => '我的评论收到的回复',
@@ -270,7 +269,6 @@ return [
         'language' => '语言',
         'language_description' => '选择您偏好的界面语言。',
         'notifications' => '通知',
-        'notifications_description' => '管理您的站内通知偏好。',
         'sizes' => '尺码和单位',
         'sizes_description' => '关于尺码、距离等的回答会按所选国家的习惯显示。',
         'sizes_automatic' => '自动（:country）',

@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Sel ajal, kui teid polnud: :news',
         ],
         'choices' => [
-            'heading' => 'Saidil',
             'lead' => 'Millest annab teile teada kelluke lehe ülaosas. Alati saate teada, kas teie postitus kinnitati ja millal video valmis on.',
             'post_comments' => 'Kommentaarid minu postitustele',
             'comment_replies' => 'Vastused minu kommentaaridele',
@@ -270,7 +269,6 @@ return [
         'language' => 'Keel',
         'language_description' => 'Valige kasutajaliidese keel.',
         'notifications' => 'Teavitused',
-        'notifications_description' => 'Hallake saidisiseste teavituste eelistusi.',
         'sizes' => 'Suurused ja ühikud',
         'sizes_description' => 'Vastuseid suuruste, kauguste ja muu sarnase kohta näidatakse nii, nagu valitud riigis kombeks.',
         'sizes_automatic' => 'Automaatselt (:country)',

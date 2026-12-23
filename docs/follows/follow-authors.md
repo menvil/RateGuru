@@ -84,7 +84,7 @@ Deduplication: checks existing notifications before sending to prevent duplicate
 
 Column: `users.notify_followed_author_posts` (boolean, default true)
 
-UI: the Notifications page (`/notifications`), among the other choices of what the bell tells
+UI: the notifications section of the profile's edit page, among the other choices of what the bell tells
 (`docs/architecture/notifications.md`, "Choices").
 
 ## Counts

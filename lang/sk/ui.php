@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Kým ste tu neboli: :news',
         ],
         'choices' => [
-            'heading' => 'Na webe',
             'lead' => 'O čom vás informuje zvonček v hornej časti stránky. Vždy sa dozviete, či bol váš príspevok schválený a kedy je video pripravené.',
             'post_comments' => 'Komentáre k mojim príspevkom',
             'comment_replies' => 'Odpovede na moje komentáre',
@@ -270,7 +269,6 @@ return [
         'language' => 'Jazyk',
         'language_description' => 'Vyberte si jazyk rozhrania.',
         'notifications' => 'Upozornenia',
-        'notifications_description' => 'Nastavte si upozornenia v aplikácii.',
         'sizes' => 'Veľkosti a jednotky',
         'sizes_description' => 'Odpovede o veľkostiach, vzdialenostiach a podobne sa zobrazujú tak, ako sa používajú vo zvolenej krajine.',
         'sizes_automatic' => 'Automaticky (:country)',

@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Khi bạn vắng mặt: :news',
         ],
         'choices' => [
-            'heading' => 'Trên trang web',
             'lead' => 'Những điều chuông ở đầu trang báo cho bạn. Bạn luôn được biết bài đăng của mình có được duyệt không và khi nào video sẵn sàng.',
             'post_comments' => 'Bình luận về bài đăng của tôi',
             'comment_replies' => 'Trả lời bình luận của tôi',
@@ -270,7 +269,6 @@ return [
         'language' => 'Ngôn ngữ',
         'language_description' => 'Chọn ngôn ngữ giao diện bạn muốn dùng.',
         'notifications' => 'Thông báo',
-        'notifications_description' => 'Quản lý tùy chọn thông báo trong ứng dụng.',
         'sizes' => 'Kích cỡ và đơn vị',
         'sizes_description' => 'Câu trả lời về kích cỡ, khoảng cách và những thứ tương tự được hiển thị theo cách dùng ở quốc gia bạn chọn.',
         'sizes_automatic' => 'Tự động (:country)',

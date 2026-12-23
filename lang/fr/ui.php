@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Pendant votre absence : :news',
         ],
         'choices' => [
-            'heading' => 'Sur le site',
             'lead' => 'Ce que vous signale la cloche en haut de la page. Vous saurez toujours si votre publication a été approuvée et quand votre vidéo est prête.',
             'post_comments' => 'Commentaires sur mes publications',
             'comment_replies' => 'Réponses à mes commentaires',
@@ -270,7 +269,6 @@ return [
         'language' => 'Langue',
         'language_description' => 'Choisissez la langue de l\'interface.',
         'notifications' => 'Notifications',
-        'notifications_description' => 'Gérez vos préférences de notifications dans l\'application.',
         'sizes' => 'Tailles et unités',
         'sizes_description' => 'Les réponses sur les tailles, les distances et autres sont affichées comme dans le pays que vous choisissez.',
         'sizes_automatic' => 'Automatique (:country)',

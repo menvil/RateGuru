@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Enquanto você esteve fora: :news',
         ],
         'choices' => [
-            'heading' => 'No site',
             'lead' => 'O que o sino no topo da página avisa. Você sempre saberá se a sua publicação foi aprovada e quando o seu vídeo está pronto.',
             'post_comments' => 'Comentários nas minhas publicações',
             'comment_replies' => 'Respostas aos meus comentários',
@@ -270,7 +269,6 @@ return [
         'language' => 'Idioma',
         'language_description' => 'Escolha o idioma de sua preferência para a interface.',
         'notifications' => 'Notificações',
-        'notifications_description' => 'Gerencie suas preferências de notificações no aplicativo.',
         'sizes' => 'Tamanhos e unidades',
         'sizes_description' => 'Respostas sobre tamanhos, distâncias e afins são mostradas como se usam no país que você escolher.',
         'sizes_automatic' => 'Automático (:country)',

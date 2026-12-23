@@ -84,9 +84,9 @@ brought nothing says nothing.
 
 ## Choices
 
-On the Notifications page (`/notifications`, linked from the bell, the user
-menu and the profile) a member switches off what they can do without
-(`NoticeKind`, `NoticeChoices`). Everything is on until then.
+Where they edit their profile (`/profile#notifications`, linked from the bell)
+a member switches off what they can do without (`NoticeKind`,
+`NoticeChoices`). Everything is on until then.
 
 | switch | what stops |
 |---|---|
@@ -110,7 +110,7 @@ under their post is a comment on it once replies are off. The evening's
 summary goes by the switches as they are that evening: what it leaves out is
 not told on a later one.
 
-Pushes to a browser have choices of their own, further down the same page.
+Pushes to a browser have choices of their own, further down the same section.
 
 ## What a notice says
 

@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Selama Anda tidak di sini: :news',
         ],
         'choices' => [
-            'heading' => 'Di situs',
             'lead' => 'Hal yang diberitahukan lonceng di bagian atas halaman. Anda akan selalu diberi tahu apakah postingan Anda disetujui dan kapan video Anda siap.',
             'post_comments' => 'Komentar di postingan saya',
             'comment_replies' => 'Balasan untuk komentar saya',
@@ -270,7 +269,6 @@ return [
         'language' => 'Bahasa',
         'language_description' => 'Pilih bahasa tampilan.',
         'notifications' => 'Notifikasi',
-        'notifications_description' => 'Pilih notifikasi yang ingin Anda terima di aplikasi.',
         'sizes' => 'Ukuran dan satuan',
         'sizes_description' => 'Jawaban tentang ukuran, jarak, dan sejenisnya ditampilkan seperti yang dipakai di negara yang Anda pilih.',
         'sizes_automatic' => 'Otomatis (:country)',

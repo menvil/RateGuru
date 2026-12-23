@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Siz yokken: :news',
         ],
         'choices' => [
-            'heading' => 'Sitede',
             'lead' => 'Sayfanın üstündeki zilin size haber verdikleri. Gönderinizin onaylanıp onaylanmadığını ve videonuzun ne zaman hazır olduğunu her zaman öğrenirsiniz.',
             'post_comments' => 'Gönderilerime yapılan yorumlar',
             'comment_replies' => 'Yorumlarıma verilen yanıtlar',
@@ -270,7 +269,6 @@ return [
         'language' => 'Dil',
         'language_description' => 'Tercih ettiğiniz arayüz dilini seçin.',
         'notifications' => 'Bildirimler',
-        'notifications_description' => 'Uygulama içi bildirim tercihlerinizi yönetin.',
         'sizes' => 'Bedenler ve birimler',
         'sizes_description' => 'Beden, mesafe ve benzeri konulardaki yanıtlar, seçtiğiniz ülkede kullanıldığı gibi gösterilir.',
         'sizes_automatic' => 'Otomatik (:country)',

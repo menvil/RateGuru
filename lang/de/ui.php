@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Während Sie weg waren: :news',
         ],
         'choices' => [
-            'heading' => 'Auf der Website',
             'lead' => 'Worüber die Glocke oben auf der Seite Sie informiert. Ob Ihr Beitrag freigegeben wurde und wann Ihr Video fertig ist, erfahren Sie immer.',
             'post_comments' => 'Kommentare zu meinen Beiträgen',
             'comment_replies' => 'Antworten auf meine Kommentare',
@@ -270,7 +269,6 @@ return [
         'language' => 'Sprache',
         'language_description' => 'Wählen Sie die Sprache der Oberfläche.',
         'notifications' => 'Benachrichtigungen',
-        'notifications_description' => 'Verwalten Sie Ihre In-App-Benachrichtigungen.',
         'sizes' => 'Größen und Einheiten',
         'sizes_description' => 'Antworten zu Größen, Entfernungen und Ähnlichem werden so gezeigt, wie sie im gewählten Land üblich sind.',
         'sizes_automatic' => 'Automatisch (:country)',

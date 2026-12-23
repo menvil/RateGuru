@@ -64,7 +64,7 @@
 
 - [x] `users.notify_followed_author_posts` column exists (boolean, default true)
 - [x] Cast as boolean in User model
-- [x] A switch of its own on the Notifications page (`NoticeChoices`, `docs/architecture/notifications.md`)
+- [x] A switch of its own on the profile's edit page (`NoticeChoices`, `docs/architecture/notifications.md`)
 - [x] `data-testid="notice-kind-followed_posts"` present
 
 ## Notifications

@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Semasa anda tiada: :news',
         ],
         'choices' => [
-            'heading' => 'Di laman',
             'lead' => 'Perkara yang dimaklumkan oleh loceng di bahagian atas halaman. Anda akan sentiasa dimaklumkan sama ada siaran anda diluluskan dan bila video anda sedia.',
             'post_comments' => 'Komen pada siaran saya',
             'comment_replies' => 'Balasan kepada komen saya',
@@ -270,7 +269,6 @@ return [
         'language' => 'Bahasa',
         'language_description' => 'Pilih bahasa antara muka pilihan anda.',
         'notifications' => 'Pemberitahuan',
-        'notifications_description' => 'Urus pilihan pemberitahuan dalam aplikasi anda.',
         'sizes' => 'Saiz dan unit',
         'sizes_description' => 'Jawapan tentang saiz, jarak dan seumpamanya dipaparkan seperti yang digunakan di negara pilihan anda.',
         'sizes_automatic' => 'Automatik (:country)',

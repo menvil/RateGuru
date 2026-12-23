@@ -225,12 +225,15 @@ subscription to `POST /push/subscriptions` (`PushSubscriptionController`).
 guest-viewing check: notifications can always be turned off — while the mode
 is Off, or Test for someone who isn't an administrator, nobody new subscribes
 there, but a device that has notifications on still chooses, rests or turns
-them off. It is linked from
-the user menu and the sidebar for every member, who also chooses there what
-their bell tells (`docs/architecture/notifications.md`, "Choices"), and for a
-guest wherever notifications are offered (`PushSetting::offeredTo`, read from
-the cache, so a page costs no query). While pushes are not offered, a member's
-page shows nothing of this device unless it has them on.
+them off. The sidebar links to it for a guest, wherever notifications are
+offered (`PushSetting::offeredTo`, read from the cache, so a page costs no
+query).
+
+A member has the same choices where they edit their profile
+(`/profile#notifications`), under what their bell tells
+(`docs/architecture/notifications.md`, "Choices"); no menu has an entry of its
+own. While pushes are not offered, nothing of this device is shown there
+unless it has them on.
 
 The browser says which subscription is its own, and the page shows that
 device's choices:

@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Medtem ko vas ni bilo: :news',
         ],
         'choices' => [
-            'heading' => 'Na spletnem mestu',
             'lead' => 'O čem vas obvešča zvonček na vrhu strani. Vedno boste izvedeli, ali je vaša objava odobrena in kdaj je videoposnetek pripravljen.',
             'post_comments' => 'Komentarji na moje objave',
             'comment_replies' => 'Odgovori na moje komentarje',
@@ -270,7 +269,6 @@ return [
         'language' => 'Jezik',
         'language_description' => 'Izberite jezik vmesnika.',
         'notifications' => 'Obvestila',
-        'notifications_description' => 'Nastavite obvestila v aplikaciji.',
         'sizes' => 'Velikosti in enote',
         'sizes_description' => 'Odgovori o velikostih, razdaljah in podobnem so prikazani tako, kot se uporabljajo v izbrani državi.',
         'sizes_automatic' => 'Samodejno (:country)',

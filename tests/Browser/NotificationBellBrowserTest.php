@@ -74,7 +74,7 @@ it('leads from the bell to what it tells, where a switch is kept as it is turned
 
     $page = visit(route('feed'));
     openNotificationBell($page)->click('@notification-settings-link')
-        ->assertPathIs(route('push.settings', absolute: false))
+        ->assertPathIs(route('profile.edit', absolute: false))
         ->assertChecked('@notice-kind-votes')
         ->click('label[for="notice-kind-votes"]')
         ->assertSeeIn('@notice-choices-saved', 'Saved')
@@ -82,5 +82,5 @@ it('leads from the bell to what it tells, where a switch is kept as it is turned
 
     expect($member->fresh()->wantsNotice(NoticeKind::Votes))->toBeFalse();
 
-    visit(route('push.settings'))->assertNotChecked('@notice-kind-votes')->assertChecked('@notice-kind-followers');
+    visit(route('profile.edit'))->assertNotChecked('@notice-kind-votes')->assertChecked('@notice-kind-followers');
 });

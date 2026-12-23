@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Á meðan þú varst í burtu: :news',
         ],
         'choices' => [
-            'heading' => 'Á síðunni',
             'lead' => 'Það sem bjallan efst á síðunni segir þér frá. Þú færð alltaf að vita hvort færslan þín var samþykkt og hvenær myndbandið er tilbúið.',
             'post_comments' => 'Athugasemdir við færslurnar mínar',
             'comment_replies' => 'Svör við athugasemdunum mínum',
@@ -270,7 +269,6 @@ return [
         'language' => 'Tungumál',
         'language_description' => 'Veldu tungumálið sem þú vilt nota í viðmótinu.',
         'notifications' => 'Tilkynningar',
-        'notifications_description' => 'Stjórnaðu stillingum fyrir tilkynningar á vefnum.',
         'sizes' => 'Stærðir og einingar',
         'sizes_description' => 'Svör um stærðir, fjarlægðir og þess háttar eru sýnd eins og þau eru notuð í landinu sem þú velur.',
         'sizes_automatic' => 'Sjálfvirkt (:country)',

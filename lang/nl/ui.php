@@ -243,7 +243,6 @@ return [
             'summary_away' => 'Terwijl u weg was: :news',
         ],
         'choices' => [
-            'heading' => 'Op de site',
             'lead' => 'Waarover de bel boven aan de pagina u informeert. U hoort altijd of uw bericht is goedgekeurd en wanneer uw video klaar is.',
             'post_comments' => 'Reacties op mijn berichten',
             'comment_replies' => 'Antwoorden op mijn reacties',
@@ -270,7 +269,6 @@ return [
         'language' => 'Taal',
         'language_description' => 'Kies de taal van de interface.',
         'notifications' => 'Meldingen',
-        'notifications_description' => 'Beheer uw voorkeuren voor in-app-meldingen.',
         'sizes' => 'Maten en eenheden',
         'sizes_description' => 'Antwoorden over maten, afstanden en dergelijke worden getoond zoals ze in het gekozen land gebruikelijk zijn.',
         'sizes_automatic' => 'Automatisch (:country)',

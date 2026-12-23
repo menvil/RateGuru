@@ -246,7 +246,6 @@ return [
             'summary_away' => 'Kamēr jūsu nebija: :news',
         ],
         'choices' => [
-            'heading' => 'Vietnē',
             'lead' => 'Par ko jums ziņo zvaniņš lapas augšdaļā. Jūs vienmēr uzzināsiet, vai jūsu ieraksts ir apstiprināts un kad video ir gatavs.',
             'post_comments' => 'Komentāri pie maniem ierakstiem',
             'comment_replies' => 'Atbildes uz maniem komentāriem',
@@ -273,7 +272,6 @@ return [
         'language' => 'Valoda',
         'language_description' => 'Izvēlieties vēlamo saskarnes valodu.',
         'notifications' => 'Paziņojumi',
-        'notifications_description' => 'Pārvaldiet paziņojumu iestatījumus vietnē.',
         'sizes' => 'Izmēri un mērvienības',
         'sizes_description' => 'Atbildes par izmēriem, attālumiem un tamlīdzīgi tiek rādītas tā, kā pieņemts izvēlētajā valstī.',
         'sizes_automatic' => 'Automātiski (:country)',
