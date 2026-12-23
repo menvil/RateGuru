@@ -53,18 +53,19 @@ it('reads every notification at once, the badge gone with them', function () {
 
 it('says how long ago by the time the list is opened, however long the page has been open', function () {
     $member = User::factory()->create();
-    $member->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'told', 'data' => ['message' => 'Your video is ready', 'url' => '/']]);
+    // Between two whole minutes, so the seconds the test takes change neither.
+    $member->notifications()->create(['id' => (string) Str::uuid(), 'type' => 'told', 'data' => ['message' => 'Your video is ready', 'url' => '/'], 'created_at' => now()->subSeconds(330)]);
     actingAs($member);
 
     $page = visit(route('feed'));
-    openNotificationBell($page)->assertSeeIn('@notification-item', 'ago');
+    openNotificationBell($page)->assertSeeIn('@notification-item', '5 minutes ago');
     $page->click('[data-testid="feed-content-shell"]')->assertMissing('@notifications-dropdown');
 
     // Ten minutes later, by the clocks of both.
     $this->travel(10)->minutes();
     $page->script('() => { const now = Date.now; Date.now = () => now() + 600000; return true; }');
 
-    openNotificationBell($page)->assertSeeIn('@notification-item', '10 minutes ago');
+    openNotificationBell($page)->assertSeeIn('@notification-item', '15 minutes ago');
 });
 
 it('leads from the bell to what it tells, where a switch is kept as it is turned', function () {
