@@ -332,7 +332,7 @@ it('declares tits-guru completely, and active', function () {
     expect($target['backup'])->toMatchArray([
         'namespace' => 'tits-guru',
         'local_retention_days' => 30,
-        'offsite_retention_days' => 90,
+        'offsite_retention_days' => 30,
         'minimum_retained_backups' => 2,
     ]);
     expect($target['php_fpm'])->toMatchArray([

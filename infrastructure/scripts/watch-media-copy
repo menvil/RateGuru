@@ -4,6 +4,7 @@
 # Backblaze B2, asked from outside the site's own server.
 #
 #   watch-media-copy --open BUCKET --closed BUCKET [--hours HOURS]
+#   watch-media-copy --backups BUCKET [--site SITE] [--hours HOURS]
 #
 # The site's key can hide a file there and cannot destroy one: B2 does that
 # itself, days after the file was hidden (docs/architecture/media.md,
@@ -20,14 +21,23 @@
 #     long as it was, of which B2 knows no checksum, as of a large video, may be
 #     either: it counts with the hidden ones.
 #
+# --backups asks it of the bucket of the nightly backups, whose key on the host can
+# only hide as well (infrastructure/runbooks/backups.md). There the night's clean-up
+# hides what is older than the site's offsite_retention_days in the registry
+# beside this script, so one file hidden before that is not its doing and is
+# enough. So is one stored again under its name, the same or not: a night's backup
+# has a name of its own. And so is a site without a whole backup of the last 36
+# hours: somebody has stopped them, or hides each new one. --site looks at one of them alone, by the
+# name its backups are kept under there.
+#
 # It then says when that began, as the moment restore-media-copy is given. It
 # fails as well when it cannot tell: the key is refused, a bucket is not there,
-# the open one is empty, or its lifecycle rule destroys what is hidden sooner
+# the open one or the backups' is empty, or its lifecycle rule destroys what is hidden sooner
 # than in a week, or never, or hides files by itself.
 #
 # The key comes from the environment, never from an argument:
 # MEDIA_WATCH_KEY_ID and MEDIA_WATCH_KEY. It needs listBuckets and listFiles on
-# the two buckets and nothing else, so it can neither read a picture nor change
+# those buckets and nothing else, so it can neither read a picture nor change
 # anything.
 #
 # Read-only. It runs from a checkout (.github/workflows/watch-media-copy.yml),
@@ -50,6 +60,8 @@ gated_default() {
 }
 
 CURL_BIN="$(gated_default RATEGURU_MEDIAWATCH_CURL_BIN curl)"
+# Whose backups there are, and how long each is kept.
+REGISTRY_FILE="$(gated_default RATEGURU_MEDIAWATCH_REGISTRY_FILE "$(dirname -- "${BASH_SOURCE[0]}")/../config/deployment-targets.json")"
 # v4: the first version that takes a key made for more than one bucket.
 AUTHORIZE_URL="$(gated_default RATEGURU_MEDIAWATCH_AUTHORIZE_URL https://api.backblazeb2.com/b2api/v4/b2_authorize_account)"
 
@@ -61,6 +73,11 @@ HIDDEN_FILES=300
 HIDDEN_PERCENT=2
 # Of a bucket too small for that: half of it, if it has this many files at all.
 SMALL_BUCKET_FILES=10
+# Between two nights' backups, with what the second may take.
+BACKUP_AGE_HOURS=36
+# What a backup is made of (the backup format contract in infrastructure/scripts/common):
+# one that broke off on its way there has fewer, and is none.
+BACKUP_FILES="database.dump storage-app.tar.gz environment.env release.json server-configuration.tar.gz recovery-material.tar.gz manifest.json SHA256SUMS"
 
 # How long what is hidden has to be kept.
 KEPT_DAYS=7
@@ -77,12 +94,17 @@ usage() {
     cat <<'USAGE'
 Usage:
   watch-media-copy --open BUCKET --closed BUCKET [--hours HOURS]
+  watch-media-copy --backups BUCKET [--site SITE] [--hours HOURS]
 
 Fails when unusually many files of a site's copy of its media at Backblaze B2
-were hidden, or any was written over, in the last 24 hours. Read-only.
+were hidden, or any was written over, in the last 24 hours; of the nightly
+backups, when any was hidden before its time or a site has no fresh one.
+Read-only.
 
   --open    the bucket with the copy of what everybody may see
   --closed  the bucket with the copy of what is hidden
+  --backups the bucket of the nightly backups
+  --site    of those, the backups of this site alone: its backup namespace
   --hours   how far back to look, 1 to 720; 24 without it
 
 The key is read from MEDIA_WATCH_KEY_ID and MEDIA_WATCH_KEY.
@@ -91,16 +113,20 @@ USAGE
 
 OPEN_BUCKET=""
 CLOSED_BUCKET=""
+BACKUP_BUCKET=""
+SITE=""
 HOURS=24
 
 parse_args() {
     while [[ $# -gt 0 ]]; do
         case "$1" in
-            --open|--closed|--hours)
+            --open|--closed|--backups|--site|--hours)
                 [[ $# -ge 2 && -n "$2" && "$2" != -* ]] || { usage >&2; fail "$1 needs a value"; }
                 case "$1" in
                     --open) OPEN_BUCKET="$2" ;;
                     --closed) CLOSED_BUCKET="$2" ;;
+                    --backups) BACKUP_BUCKET="$2" ;;
+                    --site) SITE="$2" ;;
                     --hours) HOURS="$2" ;;
                 esac
                 shift 2
@@ -110,8 +136,13 @@ parse_args() {
         esac
     done
 
-    [[ -n "${OPEN_BUCKET}" && -n "${CLOSED_BUCKET}" ]] || { usage >&2; fail "--open and --closed are required"; }
-    [[ "${OPEN_BUCKET}" != "${CLOSED_BUCKET}" ]] || fail "--open and --closed are the same bucket"
+    if [[ -n "${BACKUP_BUCKET}" ]]; then
+        [[ -z "${OPEN_BUCKET}${CLOSED_BUCKET}" ]] || { usage >&2; fail "--backups goes without --open and --closed"; }
+    else
+        [[ -n "${OPEN_BUCKET}" && -n "${CLOSED_BUCKET}" ]] || { usage >&2; fail "--open and --closed are required, or --backups"; }
+        [[ "${OPEN_BUCKET}" != "${CLOSED_BUCKET}" ]] || fail "--open and --closed are the same bucket"
+        [[ -z "${SITE}" ]] || fail "--site is for --backups"
+    fi
     if [[ ! "${HOURS}" =~ ^[1-9][0-9]{0,2}$ ]] || (( HOURS > 720 )); then
         fail "--hours is a whole number from 1 to 720"
     fi
@@ -181,29 +212,32 @@ find_bucket() {
     [[ -n "${BUCKET_ID}" ]] || fail "the ${1} bucket is not there, or the key was not made for it"
 }
 
-# rule_problem — what is wrong with the bucket's lifecycle rules: what is hidden
-# goes too soon or never, or they hide by themselves. Nothing when all is well.
+# rule_problem DIRECTORY — what is wrong with the bucket's lifecycle rules: what is hidden
+# goes too soon or never, or they hide by themselves. Nothing when all is well with
+# what is in the directory.
 rule_problem() {
-    jq -r --argjson kept "${KEPT_DAYS}" '
+    jq -r --argjson kept "${KEPT_DAYS}" --arg directory "$1/" '
         [.buckets[0].lifecycleRules[]?
             | if .daysFromUploadingToHiding != null then "hides every file \(.daysFromUploadingToHiding) days after it was stored"
               elif .daysFromHidingToDeleting != null and .daysFromHidingToDeleting < $kept then "destroys what is hidden after \(.daysFromHidingToDeleting) days, not \($kept)"
               else empty end][0]
-        // if any(.buckets[0].lifecycleRules[]?; .daysFromHidingToDeleting != null and ((.fileNamePrefix // "") as $of | "media/" | startswith($of))) then empty
-           else "keeps what is hidden for good, and what a member deleted has to go in the end" end' "${ANSWER}"
+        // if any(.buckets[0].lifecycleRules[]?; .daysFromHidingToDeleting != null and ((.fileNamePrefix // "") as $of | $directory | startswith($of))) then empty
+           else "keeps what is hidden for good, and what was deleted has to go in the end" end' "${ANSWER}"
 }
 
-# read_versions PLACE BUCKET_ID FILE — every version of every file, one a line:
+# read_versions PLACE BUCKET_ID FILE PREFIX — every version of every file whose
+# name begins so, one a line:
 # name, upload or hide, when (ms), length, MD5, SHA-1. By name, and of one name
 # the newest first: that is how B2 lists them.
 read_versions() {
-    local place="$1" bucket_id="$2" file="$3" name="" id=""
+    local place="$1" bucket_id="$2" file="$3" prefix="$4" name="" id=""
     local -a from=()
     : >"${file}"
 
     while true; do
         ask "for the files of the ${place} bucket" "$(secret_line header "Authorization: ${TOKEN}")" "${API_URL}/b2api/v4/b2_list_file_versions" \
-            --data-urlencode "bucketId=${bucket_id}" --data-urlencode "maxFileCount=${PAGE_SIZE}" ${from[@]+"${from[@]}"}
+            --data-urlencode "bucketId=${bucket_id}" --data-urlencode "maxFileCount=${PAGE_SIZE}" \
+            --data-urlencode "prefix=${prefix}" ${from[@]+"${from[@]}"}
 
         jq -r '
             .files[] | select(.action == "upload" or .action == "hide")
@@ -258,6 +292,45 @@ judge() {
     ' "$1"
 }
 
+# backup_terms — for how many days the backups of each active site, or of ${SITE}
+# alone, are kept, "term SITE DAYS" a line.
+backup_terms() {
+    jq -er --arg site "${SITE}" '[.targets[] | select(.lifecycle == "active" and ($site == "" or .backup.namespace == $site)) | ["term", .backup.namespace, .backup.offsite_retention_days]]
+        | if length > 0 and all(.[]; (.[1] | type) == "string" and (.[2] | type) == "number") then .[] | @tsv else error("no site with a term") end' "${REGISTRY_FILE}" 2>/dev/null
+}
+
+# judge_backups TERMS FILE SINCE_MS NOW_MS — the same for the backups' bucket: "early MS"
+# for a file hidden since before its site's term was over, "again MS" for one
+# stored since under a name that was taken, and "none SITE" for each site whose
+# last whole backup is too long ago. A day less than the term, which is counted
+# from the hour the backup began.
+judge_backups() {
+    awk -F '\t' -v since="$3" -v now="$4" -v fresh="${BACKUP_AGE_HOURS}" -v set="${BACKUP_FILES}" '
+        BEGIN { wanted = split(set, file, " "); for (i in file) is_file[file[i]] = 1 }
+        function close_name(   first, older, site, backup) {
+            if (count == 0) return
+            split(name, part, "/"); site = part[2]; backup = part[2] "/" part[3]
+            for (first = 1; first <= count && action[first] != "upload"; first++);
+            for (older = first + 1; older <= count && action[older] != "upload"; older++);
+            if (older <= count && at[first] + 0 >= since + 0) printf "again %s\n", at[first]
+            if (first == 1 && part[4] in is_file && name == "rateguru/" backup "/" part[4]) {
+                site_of[backup] = site; have[backup]++
+                if (at[1] + 0 > whole_at[backup] + 0) whole_at[backup] = at[1]
+            }
+            if (first == 1 || first > count || at[first - 1] + 0 < since + 0) return
+            if (!(site in term) || at[first - 1] - at[first] < (term[site] - 1) * 86400000) printf "early %s\n", at[first - 1]
+        }
+        NR == FNR { term[$2] = $3; next }
+        $1 != name { close_name(); count = 0; name = $1 }
+        { count++; action[count] = $2; at[count] = $3 }
+        END {
+            close_name()
+            for (backup in have) if (have[backup] == wanted && whole_at[backup] + 0 > last[site_of[backup]] + 0) last[site_of[backup]] = whole_at[backup]
+            for (site in term) if (now - last[site] > fresh * 3600000) printf "none %s\n", site
+        }
+    ' "$1" "$2"
+}
+
 # too_many HIDDEN FILES
 too_many() {
     local hidden="$1" files="$2" allowed=$(( $2 * HIDDEN_PERCENT / 100 ))
@@ -299,23 +372,35 @@ print_hours() {
 main() {
     parse_args "$@"
 
-    local scratch since place bucket files hidden written unsure problem problems=()
+    local scratch now since place bucket files hidden written unsure early again site problem problems=() places=(open closed) directory prefix runbook="infrastructure/runbooks/media-restore.md"
     scratch="$(mktemp -d)"
     # shellcheck disable=SC2064
     trap "rm -rf -- '${scratch}'" EXIT
     ANSWER="${scratch}/answer"
-    since=$(( ($(date -u +%s) - HOURS * 3600) * 1000 ))
+    now=$(( $(date -u +%s) * 1000 ))
+    since=$(( now - HOURS * 3600000 ))
 
     authorize
 
-    for place in open closed; do
-        [[ "${place}" == open ]] && bucket="${OPEN_BUCKET}" || bucket="${CLOSED_BUCKET}"
+    if [[ -n "${BACKUP_BUCKET}" ]]; then
+        places=(backups) runbook="infrastructure/runbooks/backups.md, \"What the server cannot destroy\""
+        backup_terms >"${scratch}/terms" || fail "how long the backups of ${SITE:-each site} are kept could not be read from ${REGISTRY_FILE}"
+    fi
+
+    for place in "${places[@]}"; do
+        directory=media
+        prefix=""
+        case "${place}" in
+            open) bucket="${OPEN_BUCKET}" ;;
+            closed) bucket="${CLOSED_BUCKET}" ;;
+            backups) bucket="${BACKUP_BUCKET}" directory=rateguru prefix="rateguru/${SITE:+${SITE}/}" ;;
+        esac
 
         find_bucket "${place}" "${bucket}"
-        problem="$(rule_problem)"
+        problem="$(rule_problem "${directory}")"
         [[ -z "${problem}" ]] || problems+=("the ${place} bucket ${problem}: see its lifecycle settings at Backblaze")
 
-        read_versions "${place}" "${BUCKET_ID}" "${scratch}/versions"
+        read_versions "${place}" "${BUCKET_ID}" "${scratch}/versions" "${prefix}"
         judge "${scratch}/versions" "${since}" >"${scratch}/${place}"
         files="$(awk '$1 == "files" { print $2 }' "${scratch}/${place}")"
         hidden="$(grep -c '^hidden ' "${scratch}/${place}" || true)"
@@ -325,10 +410,21 @@ main() {
 
         printf '%s: %d files, %d hidden and %d written over in the last %d hours\n' "${place}" "${files}" "${hidden}" "${written}" "${HOURS}"
 
-        (( written == 0 )) || problems+=("${written} files of the ${place} bucket were written over with other ones: the site never does that")
-        if (( unsure > 0 )); then
+        [[ "${place}" == backups ]] || (( written == 0 )) || problems+=("${written} files of the ${place} bucket were written over with other ones: nothing of ours does that")
+        if [[ "${place}" != backups ]] && (( unsure > 0 )); then
             printf '%s: %d more were stored again under their names, and Backblaze knows no checksum to compare them by\n' "${place}" "${unsure}"
             hidden=$(( hidden + unsure ))
+        fi
+        if [[ "${place}" == backups ]]; then
+            judge_backups "${scratch}/terms" "${scratch}/versions" "${since}" "${now}" >"${scratch}/kept"
+            early="$(grep -c '^early ' "${scratch}/kept" || true)"
+            again="$(grep -c '^again ' "${scratch}/kept" || true)"
+            (( again == 0 )) || problems+=("${again} files of the ${place} bucket were stored again under their names: nothing of ours does that")
+            (( early == 0 )) || problems+=("${early} files of the ${place} bucket were hidden before their time: the night's clean-up does not do that")
+            while read -r site; do
+                problems+=("${site} has no whole backup of the last ${BACKUP_AGE_HOURS} hours: they have stopped, or break off, or somebody hides each new one")
+            done < <(sed -n 's/^none //p' "${scratch}/kept")
+            continue
         fi
         ! too_many "${hidden}" "${files}" || problems+=("${hidden} of the ${files} files of the ${place} bucket were hidden in ${HOURS} hours: more than a day of the site hides")
         [[ "${place}" != open ]] || (( files > 0 )) || problems+=("the open bucket has no files: the site has not filled its copy yet, or somebody with more than the site's key has emptied it")
@@ -345,7 +441,7 @@ main() {
 
     printf '\n'
     printf 'ALARM: %s\n' "${problems[@]}" >&2
-    printf 'What to do: infrastructure/runbooks/media-restore.md. Hidden files are kept for %d days.\n' "${KEPT_DAYS}" >&2
+    printf 'What to do: %s. Hidden files are kept for %d days.\n' "${runbook}" "${KEPT_DAYS}" >&2
     return 1
 }
 
