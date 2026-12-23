@@ -7,10 +7,12 @@
 @endphp
 {{-- rgCommentsSection (resources/js/comment-threads.js):
 
-     A link to a reply past the first few of its thread (`#comment-{id}`) finds it missing: the section asks for
-     it (revealComment()) and scrolls to it once it is drawn. A comment already on the page the browser found
-     itself, and an address that points at nothing here asks nothing. A reply under a thread the page has not
-     listed yet stays unshown: the server keeps only replies of the threads it lists.
+     A link to a comment the page was drawn without (`#comment-{id}`) — a reply past the first few of its thread,
+     a thread past the first ones listed, or a reply under such a thread — finds it missing: the section asks for
+     it (revealComment()), which lists the threads up to the linked one in the current order and keeps the reply,
+     and scrolls to it once it is drawn. A comment already on the page the browser found itself, and an address
+     that points at nothing here asks nothing. A thread further down than the most the section lists
+     (CommentListQuery::MOST_ROOTS) stays unshown, and so do its replies.
 
      "Show more replies" brings that thread's replies alone (showAllReplies()), put into its list by the script,
      and the focus goes to the first reply it brought, as the button leaves the page. --}}

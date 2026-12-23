@@ -45,7 +45,7 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
         array $wholeThreads = [],
         array $keptReplies = [],
     ): Collection {
-        $query = $this->renderableTopLevelForPost($postId)
+        $roots = $this->inOrder($this->renderableTopLevelForPost($postId), $sort, $viewerLanguage, $viewerId)
             ->with('user.avatarAsset.variants')
             // The replies relation carries Comment's own SoftDeletes scope,
             // so author-deleted replies are not counted; the status filter
@@ -54,21 +54,7 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
             ->withCount(['replies as visible_replies_count' => static function (Builder $reply): void {
                 $reply->where('status', CommentStatus::Visible);
             }])
-            ->withAuthorLevels();
-
-        if ($viewerLanguage !== null) {
-            $query->orderByRaw('CASE WHEN comments.language = ? OR comments.user_id = ? THEN 0 ELSE 1 END', [$viewerLanguage, $viewerId ?? 0]);
-        }
-
-        match ($sort) {
-            'top' => $query->orderByRaw('(upvotes_count - downvotes_count) DESC'),
-            'hot' => $query->orderByRaw('(upvotes_count + downvotes_count) DESC'),
-            default => null,
-        };
-
-        $roots = $query
-            ->orderByDesc('created_at')
-            ->orderByDesc('id')
+            ->withAuthorLevels()
             // However many a caller asks for, a page of a thread is bounded,
             // and so are the replies each root brings with it.
             ->limit(min(max(1, $limit), self::MOST_ROOTS))
@@ -77,6 +63,24 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
         $this->loadReplies($roots, $wholeThreads, $keptReplies);
 
         return $roots;
+    }
+
+    /**
+     * Where a top-level comment comes in the list get() draws in the same order, from 1: how many a page must list
+     * to show it. Null for one the list cannot show — not a renderable top-level comment of the post, or further
+     * down than the most one request lists (MOST_ROOTS). Reads ids alone, of MOST_ROOTS roots at most.
+     */
+    public function placeOf(int $postId, int $rootId, string $sort, ?string $viewerLanguage = null, ?int $viewerId = null): ?int
+    {
+        $ids = $this->inOrder($this->renderableTopLevelForPost($postId), $sort, $viewerLanguage, $viewerId)
+            ->limit(self::MOST_ROOTS)
+            ->pluck('id')
+            ->map(static fn (mixed $id): int => (int) $id)
+            ->all();
+
+        $index = array_search($rootId, $ids, true);
+
+        return $index === false ? null : $index + 1;
     }
 
     /**
@@ -161,6 +165,30 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
                         $reply->where('status', CommentStatus::Visible);
                     });
             });
+    }
+
+    /**
+     * The order the list is drawn in: the viewer's language first when given, then the sort, the newest first
+     * among equals.
+     *
+     * @param  Builder<Comment>  $query
+     * @return Builder<Comment>
+     */
+    private function inOrder(Builder $query, string $sort, ?string $viewerLanguage, ?int $viewerId): Builder
+    {
+        if ($viewerLanguage !== null) {
+            $query->orderByRaw('CASE WHEN comments.language = ? OR comments.user_id = ? THEN 0 ELSE 1 END', [$viewerLanguage, $viewerId ?? 0]);
+        }
+
+        match ($sort) {
+            'top' => $query->orderByRaw('(upvotes_count - downvotes_count) DESC'),
+            'hot' => $query->orderByRaw('(upvotes_count + downvotes_count) DESC'),
+            default => null,
+        };
+
+        return $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id');
     }
 
     /**

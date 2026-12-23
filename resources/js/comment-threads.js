@@ -8,8 +8,8 @@
 // what the answer adds goes around it, in the answer's order, so the list is what the section would have drawn, and
 // drawing the section again later — a new order, "View more", a reply posted — finds it so.
 //
-// A link to a reply the page was drawn without (`#comment-{id}`), past the first few of its thread, asks the component
-// for it (revealComment()). The fragment never reaches the server.
+// A link to a comment the page was drawn without (`#comment-{id}`) asks the component for it (revealComment()): a
+// reply past the first few of its thread, or a thread past those listed. The fragment never reaches the server.
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgCommentsSection', () => ({

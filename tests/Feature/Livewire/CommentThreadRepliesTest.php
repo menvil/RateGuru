@@ -220,20 +220,12 @@ it('keeps a reply a link points at, of its own post only', function () {
     expect($section->html())->toContain('x-data="rgCommentsSection"');
 });
 
-it('keeps a reply a link points at only under a thread the section lists, and only while it is not shown', function () {
+it('keeps a reply a link points at only while its thread does not show it', function () {
     $post = Post::factory()->published()->create();
-    [, $unlistedReplies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
-    $unlistedReplies->first()->parent->update(['created_at' => now()->subWeek()]);
-    foreach (range(1, 4) as $thread) {
-        threadWithReplies($post, 1);
-    }
     [$root, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
     $pastFirst = $replies[CommentListQuery::FIRST_REPLIES];
 
-    $section = Livewire::test(CommentsSection::class, ['postId' => $post->id])
-        ->call('setCommentSort', 'newest')
-        // Its thread is not listed, so there is nothing to show it under.
-        ->call('revealComment', $unlistedReplies->last()->id)
+    Livewire::test(CommentsSection::class, ['postId' => $post->id])
         // Among the first few, it is shown already.
         ->call('revealComment', $replies->first()->id)
         ->assertSet('keptReplies', [])
@@ -241,8 +233,65 @@ it('keeps a reply a link points at only under a thread the section lists, and on
         // Its thread is shown whole.
         ->call('revealComment', $pastFirst->id)
         ->assertSet('keptReplies', []);
+});
 
-    expect($section->html())->toContain('id="comment-'.$pastFirst->id.'"');
+it('lists the threads up to one a link points at, past those listed, in the order the section is in', function () {
+    $post = Post::factory()->published()->create();
+    [$linkedRoot] = threadWithReplies($post, 1, 'Far');
+    $linkedRoot->update(['created_at' => now()->subWeeks(2)]);
+    foreach (range(1, 7) as $thread) {
+        Comment::factory()->for($post)->create(['body' => "Newer thread {$thread}.", 'created_at' => now()->subDays($thread)]);
+    }
+
+    // Eighth of eight under "newest": the five first listed leave it out.
+    $section = Livewire::test(CommentsSection::class, ['postId' => $post->id])
+        ->call('setCommentSort', 'newest')
+        ->assertDontSee('id="comment-'.$linkedRoot->id.'"', false)
+        ->call('revealComment', $linkedRoot->id)
+        ->assertSet('visibleCount', 8)
+        ->assertSee('id="comment-'.$linkedRoot->id.'"', false);
+
+    // Listed now: asked for again, nothing grows.
+    $section->call('revealComment', $linkedRoot->id)
+        ->assertSet('visibleCount', 8);
+});
+
+it('lists the thread of a reply a link points at past those listed, and keeps the reply past its first few', function () {
+    $post = Post::factory()->published()->create();
+    [$linkedRoot, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2, 'Far');
+    $linkedRoot->update(['created_at' => now()->subWeeks(2)]);
+    foreach (range(1, 6) as $thread) {
+        Comment::factory()->for($post)->create(['created_at' => now()->subDays($thread)]);
+    }
+    $linked = $replies[CommentListQuery::FIRST_REPLIES];
+
+    $html = Livewire::test(CommentsSection::class, ['postId' => $post->id])
+        ->call('setCommentSort', 'newest')
+        ->call('revealComment', $linked->id)
+        ->assertSet('visibleCount', 7)
+        ->assertSet('keptReplies', [$linked->id])
+        ->html();
+
+    expect($html)->toContain('id="comment-'.$linked->id.'"')
+        // The one past it still waits behind the button.
+        ->and($html)->not->toContain($replies->last()->body)
+        ->and($html)->toContain('Show 1 more reply');
+});
+
+it('lists nothing more for a link to a thread further down than the section ever lists', function () {
+    $post = Post::factory()->published()->create();
+    [$farRoot, $farReplies] = threadWithReplies($post, 1);
+    $farRoot->update(['created_at' => now()->subYear()]);
+    Comment::factory()->for($post)->count(CommentListQuery::MOST_ROOTS)->create();
+
+    Livewire::test(CommentsSection::class, ['postId' => $post->id])
+        ->call('setCommentSort', 'newest')
+        ->call('revealComment', $farRoot->id)
+        ->call('revealComment', $farReplies->first()->id)
+        ->assertSet('visibleCount', 5)
+        ->assertSet('keptReplies', []);
+
+    expect(app(CommentListQuery::class)->placeOf($post->id, $farRoot->id, 'newest'))->toBeNull();
 });
 
 it('keeps the replies it keeps to a bounded list, the one kept longest ago going first', function () {

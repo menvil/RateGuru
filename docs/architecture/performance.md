@@ -353,15 +353,19 @@ moment it was opened.
   The fragment never reaches the server, so the section's script asks for
   that reply (`revealComment()`) when the page was drawn without it, and
   scrolls to it.
+- **A link to a thread past those listed** — past "View more", or one the
+  order puts further down — lists the threads up to and including it, in the
+  order the section is in (`CommentListQuery::placeOf()`, which reads the
+  listed order's ids alone), and the page scrolls to it; a reply under such a
+  thread is then kept as above. A thread further down than the most the
+  section ever lists (`MOST_ROOTS`, 200) is not listed for a link, and neither
+  is its reply shown: the link shows nothing and scrolls nowhere.
 - **Both lists are bounded**, as every id in them is bound into the replies'
   query. A thread is shown whole only while it is among the threads the
   section lists, a reply kept only while its thread is listed and the reply
   is not shown already; past `MOST_WHOLE_THREADS` (as many as the section
   lists, `MOST_ROOTS`) and `MOST_KEPT_REPLIES` (50) the entry added longest
-  ago goes. So a link to a reply under a thread the section has not listed
-  yet — past "View more", or a thread the sort puts further down — shows
-  nothing and scrolls nowhere: the reply comes once its thread is listed and
-  "Show more replies" is pressed, or the link followed again.
+  ago goes.
 - **A comment's menu** — report, hide, delete — is drawn into the page only
   while it is open (`x-if`); the reply form already was only for the comment
   being answered.

@@ -96,18 +96,31 @@ final class CommentsSection extends Component
     #[Computed]
     public function comments(): Collection
     {
-        // The viewer's language first while the feature is on (docs/architecture/language-ranking.md).
-        $languageFirst = app(ProjectSettingsManager::class)->current()->languageRanking()->ranksComments();
-
         return app(CommentListQuery::class)->get(
             $this->postId,
             $this->commentSort,
             $this->visibleCount,
-            viewerLanguage: $languageFirst ? app()->getLocale() : null,
-            viewerId: $languageFirst ? auth()->id() : null,
+            ...$this->languageFirst(),
             wholeThreads: $this->wholeThreads,
             keptReplies: $this->keptReplies,
         );
+    }
+
+    /**
+     * The viewer's language first while the feature is on (docs/architecture/language-ranking.md): the language and
+     * the viewer the list puts first, as CommentListQuery takes them, or nothing.
+     *
+     * @return array{viewerLanguage: ?string, viewerId: ?int}
+     */
+    private function languageFirst(): array
+    {
+        $languageFirst = app(ProjectSettingsManager::class)->current()->languageRanking()->ranksComments();
+        $viewerId = auth()->id();
+
+        return [
+            'viewerLanguage' => $languageFirst ? app()->getLocale() : null,
+            'viewerId' => $languageFirst && $viewerId !== null ? (int) $viewerId : null,
+        ];
     }
 
     #[Computed]
@@ -242,30 +255,51 @@ final class CommentsSection extends Component
     }
 
     /**
-     * A link to the page that points at a reply (`#comment-{id}`, as the
-     * admin panel's links do) past the first few of its thread: the reply is
-     * kept on the page, where the browser can scroll to it. The address's
+     * A link to the page that points at a comment (`#comment-{id}`, as the
+     * admin panel's links do) the page was drawn without. The address's
      * fragment never reaches the server, so the section's script asks for it
-     * once the page is drawn without that reply.
+     * once the page is drawn without that comment.
      *
-     * Only a reply of a thread the page shows, and one it does not show
-     * already: a reply under a thread past the loaded ones is not kept, as
-     * its thread is not drawn for it to be shown under.
+     * Its thread past the ones listed: the section lists the threads up to
+     * and including it, in the order it is in — no further than the most it
+     * lists (CommentListQuery::MOST_ROOTS), past which nothing is shown. A
+     * reply past the first few of its thread: kept on the page, where the
+     * browser can scroll to it, unless the thread shows it already.
      */
     public function revealComment(int $commentId): void
     {
-        if (in_array($commentId, $this->keptReplies, true)) {
+        // A root may be a tombstone, drawn for its replies; a reply is shown
+        // only while it is public.
+        $linked = Comment::withTrashed()
+            ->whereKey($commentId)
+            ->where('post_id', $this->postId)
+            ->first(['id', 'parent_id', 'status', 'deleted_at']);
+
+        $isReply = $linked?->parent_id !== null;
+
+        if ($linked === null || ($isReply && ($linked->trashed() || $linked->status !== CommentStatus::Visible))) {
             return;
         }
 
-        $parentId = Comment::query()
-            ->whereKey($commentId)
-            ->where('post_id', $this->postId)
-            ->whereNotNull('parent_id')
-            ->where('status', CommentStatus::Visible)
-            ->value('parent_id');
+        $rootId = $isReply ? (int) $linked->parent_id : $linked->id;
 
-        $thread = $parentId === null ? null : $this->comments->find((int) $parentId);
+        if (! in_array($rootId, $this->comments->modelKeys(), true)) {
+            $place = app(CommentListQuery::class)->placeOf($this->postId, $rootId, $this->commentSort, ...$this->languageFirst());
+
+            if ($place === null) {
+                return;
+            }
+
+            $this->visibleCount = max($this->visibleCount, $place);
+
+            unset($this->comments);
+        }
+
+        if (! $isReply || in_array($commentId, $this->keptReplies, true)) {
+            return;
+        }
+
+        $thread = $this->comments->find($rootId);
 
         if ($thread === null || in_array($commentId, $thread->replies->modelKeys(), true)) {
             return;

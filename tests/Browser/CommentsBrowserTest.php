@@ -152,6 +152,38 @@ it('shows and scrolls to a reply past the first few of its thread that a link po
     waitForScript($page, "(() => { const box = document.getElementById('comment-{$linked->id}').getBoundingClientRect(); return box.top >= 0 && box.bottom <= window.innerHeight; })()");
 });
 
+it('lists the threads up to one a link points at past the first ones, and scrolls to it', function () {
+    $post = Post::factory()->published()->create();
+    $linked = Comment::factory()->for($post)->create(['body' => 'The thread far down.', 'created_at' => now()->subWeek()]);
+    foreach (range(1, 7) as $thread) {
+        Comment::factory()->for($post)->create(['created_at' => now()->subDays($thread)]);
+    }
+
+    $page = visit(route('posts.show', $post).'#comment-'.$linked->id);
+
+    waitForScript($page, "document.getElementById('comment-{$linked->id}') !== null");
+    $page->assertSee('The thread far down.');
+    waitForScript($page, "(() => { const box = document.getElementById('comment-{$linked->id}').getBoundingClientRect(); return box.top >= 0 && box.bottom <= window.innerHeight; })()");
+});
+
+it('shows and scrolls to a reply a link points at under a thread past the first ones, past that thread\'s first replies', function () {
+    $post = Post::factory()->published()->create();
+    [$root, $replies] = threadWithReplies($post, CommentListQuery::FIRST_REPLIES + 2);
+    $root->update(['created_at' => now()->subWeek()]);
+    foreach (range(1, 6) as $thread) {
+        Comment::factory()->for($post)->create(['created_at' => now()->subDays($thread)]);
+    }
+    $linked = $replies[CommentListQuery::FIRST_REPLIES];
+
+    $page = visit(route('posts.show', $post).'#comment-'.$linked->id);
+
+    waitForScript($page, "document.getElementById('comment-{$linked->id}') !== null");
+    $page->assertSee($linked->body)
+        ->assertDontSee($replies->last()->body)
+        ->assertSee('Show 1 more reply');
+    waitForScript($page, "(() => { const box = document.getElementById('comment-{$linked->id}').getBoundingClientRect(); return box.top >= 0 && box.bottom <= window.innerHeight; })()");
+});
+
 it('lets a moderator hide a comment from its menu once the confirm is accepted', function () {
     $post = Post::factory()->published()->create();
     $comment = Comment::factory()->for($post)->create(['body' => 'A comment to take down']);
