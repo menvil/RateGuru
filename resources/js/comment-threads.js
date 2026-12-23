@@ -19,17 +19,22 @@ document.addEventListener('alpine:init', () => {
 
         revealLinked() {
             const linked = window.location.hash.match(/^#comment-(\d+)$/);
+            // In this section: the same post's comments can be on the page twice (the feed's panel beside the list,
+            // and its overlay on a narrow screen), and the other may hold the comment this one was drawn without.
+            const target = () => linked && this.$root.querySelector(`#${CSS.escape(`comment-${linked[1]}`)}`);
 
-            if (! linked || document.getElementById(`comment-${linked[1]}`)) {
+            if (! linked || target()) {
                 return;
             }
 
             this.$wire.revealComment(Number(linked[1]))
-                .then(() => document.getElementById(`comment-${linked[1]}`)?.scrollIntoView({ block: 'center' }))
+                // Only while the address still points at it: a viewer who followed another link meanwhile stays
+                // there.
+                .then(() => window.location.hash === linked[0] && target()?.scrollIntoView({ block: 'center' }))
                 .catch(() => {});
         },
 
-        async showRestOfThread(thread) {
+        async showRestOfThread(thread, button) {
             let html;
 
             try {
@@ -47,10 +52,11 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            // Only while the focus is where the button left it — on the button, or let fall to the page as it went:
-            // a viewer who went on to something else while the answer was on its way keeps their place.
+            // Only while the focus is where the button left it — on the button, or let fall to the page as the button
+            // was disabled for the answer: a viewer who went on to something else meanwhile, a reply of the same
+            // thread included, keeps their place.
             const focused = document.activeElement;
-            const focusFollows = focused === null || focused === document.body || list.contains(focused);
+            const focusFollows = focused === null || focused === document.body || focused === button;
             const first = this.put(list, html);
 
             // A thread whose every reply went meanwhile: no list, as the section draws it.

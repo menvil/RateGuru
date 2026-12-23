@@ -69,6 +69,8 @@ final class CommentListQuery implements RawSqlPersistenceBoundary
     {
         $ids = $this->inOrder($this->renderableTopLevelForPost($postId), $sort, $viewerLanguage, $viewerId)
             ->limit(self::MOST_ROOTS)
+            // The ids as read, with no model made for each: every "Show more replies" asks.
+            ->toBase()
             ->pluck('id')
             ->map(static fn (mixed $id): int => (int) $id)
             ->all();

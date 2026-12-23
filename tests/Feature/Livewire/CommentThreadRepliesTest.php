@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Queries\Comments\CommentListQuery;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Livewire\Features\SupportLockedProperties\CannotUpdateLockedPropertyException;
 use Livewire\Livewire;
 
@@ -173,7 +174,7 @@ it('answers a thread\'s button after comments posted since have moved it past th
 it('answers a thread\'s button without reading the other threads on the page, or the viewer\'s votes on them', function () {
     $viewer = User::factory()->create();
 
-    /** @return array{comments: int, votes: list<int>} */
+    /** @return array{comments: int, models: int} */
     $answeredOn = function (int $threads) use ($viewer): array {
         $post = Post::factory()->published()->create();
         [$root, $replies] = threadWithReplies($post, 6);
@@ -182,7 +183,10 @@ it('answers a thread\'s button without reading the other threads on the page, or
         }
 
         $section = Livewire::actingAs($viewer)->test(CommentsSection::class, ['postId' => $post->id]);
-        $read = ['comments' => 0, 'votes' => []];
+        $read = ['comments' => 0, 'votes' => [], 'models' => 0];
+        Event::listen('eloquent.retrieved: '.Comment::class, function () use (&$read): void {
+            $read['models']++;
+        });
         DB::listen(function (QueryExecuted $query) use (&$read): void {
             $sql = str_replace(['"', '`'], '', $query->sql);
 
@@ -197,7 +201,7 @@ it('answers a thread\'s button without reading the other threads on the page, or
 
         expect($read['votes'])->toEqualCanonicalizing([$root->id, ...$replies->pluck('id')->all()]);
 
-        return ['comments' => $read['comments']];
+        return ['comments' => $read['comments'], 'models' => $read['models']];
     };
 
     expect($answeredOn(5))->toBe($answeredOn(2));

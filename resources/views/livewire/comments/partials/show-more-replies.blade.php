@@ -5,7 +5,7 @@
 <button
     type="button"
     wire:key="show-more-replies-{{ $thread->id }}"
-    x-on:click="showRestOfThread({{ $thread->id }})"
+    x-on:click="showRestOfThread({{ $thread->id }}, $el)"
     wire:loading.attr="disabled"
     wire:target="showAllReplies({{ $thread->id }})"
     data-testid="show-more-replies"

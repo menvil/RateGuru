@@ -135,6 +135,15 @@ it('lets the replies a thread\'s button brings be voted on and moderated, and ke
     waitForScript($page, "document.querySelectorAll('#comment-replies-{$root->id} > article').length === ".$replies->count());
 
     expect($firstNew->fresh()->upvotes_count)->toBe(1);
+
+    // Hiding one of them from its menu takes it from the page. The confirm is the browser's own, which a test cannot
+    // answer; what is under test is what happens once the moderator agrees.
+    $page->script('() => { window.confirm = () => true; return true; }');
+    $page->click("#comment-{$lastNew->id} button[aria-controls=\"comment-actions-{$lastNew->id}\"]")
+        ->click("#comment-{$lastNew->id} button[wire\\:click^=\"hideComment\"]")
+        ->assertDontSee($lastNew->body);
+
+    expect($lastNew->fresh()->status)->toBe(CommentStatus::Hidden);
 });
 
 it('shows and scrolls to a reply past the first few of its thread that a link points at', function () {
