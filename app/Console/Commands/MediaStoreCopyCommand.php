@@ -20,6 +20,7 @@ final class MediaStoreCopyCommand extends Command
 {
     protected $signature = 'media:copy-to
         {store : Where to: server, r2, bunny or b2}
+        {--from= : Where from, when it is the store the site keeps its media at already: brings what was stored at the one before}
         {--compare : Only say what is missing there}
         {--seconds=3000 : No file is started after this many seconds; the next run goes on}';
 
@@ -36,16 +37,16 @@ final class MediaStoreCopyCommand extends Command
         }
 
         if (! $this->option('compare')) {
-            $from = $settings->current()->mediaStore() ?? MediaStoreProvider::Server;
+            $from = MediaStoreProvider::tryFrom((string) $this->option('from')) ?? $settings->current()->mediaStore() ?? MediaStoreProvider::Server;
 
             if ($from === $store) {
-                $this->error("The site keeps its media at {$store->label()}: there is nowhere else to copy them from.");
+                $this->error("The site keeps its media at {$store->label()} already. Name where to copy from with --from.");
 
                 return self::INVALID;
             }
 
             try {
-                $outcome = $copier->copy($from, $store, microtime(true) + max(1, (int) $this->option('seconds')), function (MediaLocation $file, ?Throwable $problem): void {
+                $outcome = $copier->copy($from, $store, max(1, (int) $this->option('seconds')), function (MediaLocation $file, ?Throwable $problem): void {
                     if ($problem !== null) {
                         $this->warn("{$file->disk}:{$file->path}: {$problem->getMessage()}");
                     }

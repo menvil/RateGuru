@@ -5,16 +5,19 @@ use App\Actions\Media\SaveMediaStoreAction;
 use App\Enums\MediaStoreProvider;
 use App\Enums\PostStatus;
 use App\Exceptions\Media\CannotManageMediaStoreException;
+use App\Filament\Pages\ProjectSettingsPage;
 use App\Livewire\Admin\MediaStores;
 use App\Models\MediaAsset;
 use App\Models\MediaErasure;
 use App\Models\MediaStore;
 use App\Models\Post;
+use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Services\Media\MediaCdn;
 use App\Services\Media\MediaEraser;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaVariantWriter;
+use App\Support\SiteOrigin;
 use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -43,7 +46,7 @@ beforeEach(function () {
 function forgottenAddresses(): array
 {
     return Http::recorded(fn (HttpRequest $request): bool => str_starts_with($request->url(), 'https://api.cloudflare.com/'))
-        ->flatMap(fn (array $asked): array => $asked[0]->data()['files'])->unique()->values()->all();
+        ->flatMap(fn (array $asked): array => array_filter($asked[0]->data()['files'], is_string(...)))->unique()->values()->all();
 }
 
 /** A picture at R2 with one size of it, and a hidden post that shows it. */
@@ -64,7 +67,9 @@ it('has Cloudflare forget a hidden picture and each of its sizes, once they are 
 
     expect(app(MediaLifecycleService::class)->withdraw($asset))->toBeTrue()
         ->and(forgottenAddresses())->toContain(...array_map(fn (string $path): string => "https://media.example.com/{$path}", $open));
-    Http::assertSent(fn (HttpRequest $request): bool => $request->url() === 'https://api.cloudflare.com/client/v4/zones/'.str_repeat('0a', 16).'/purge_cache' && $request->hasHeader('Authorization', 'Bearer cache-token'));
+    Http::assertSent(fn (HttpRequest $request): bool => $request->url() === 'https://api.cloudflare.com/client/v4/zones/'.str_repeat('0a', 16).'/purge_cache' && $request->hasHeader('Authorization', 'Bearer cache-token')
+        // What a page of the site read of it, to share it, is kept apart.
+        && in_array(['url' => "https://media.example.com/{$open[0]}", 'headers' => ['Origin' => SiteOrigin::current()]], $request['files'], true));
 });
 
 it('does not count a picture as hidden or erased until Cloudflare has forgotten it, and asks again', function () {
@@ -87,24 +92,46 @@ it('does not count a picture as hidden or erased until Cloudflare has forgotten 
     expect(MediaErasure::query()->sole()->finished_at)->not->toBeNull();
 });
 
-it('asks nothing of Cloudflare while the site keeps its media on this server', function () {
-    connectR2($this->admin);
-    Http::fake();
-    $asset = uploadedPicture($this->admin);
-    Post::factory()->create(['image_asset_id' => $asset->id, 'status' => PostStatus::Hidden]);
+it('asks Cloudflare before the site keeps its media there too, since the address may lead there by then, and waits for nothing', function () {
+    $hide = function (): bool {
+        $asset = uploadedPicture($this->admin);
+        Post::factory()->create(['image_asset_id' => $asset->id, 'status' => PostStatus::Hidden]);
 
-    expect(app(MediaLifecycleService::class)->withdraw($asset))->toBeTrue()
-        ->and(forgottenAddresses())->toBe([]);
+        return app(MediaLifecycleService::class)->withdraw($asset);
+    };
+    keepMediaAt(null);
+
+    expect($hide())->toBeTrue()->and(forgottenAddresses())->toBe([]);
+
+    connectR2($this->admin);
+    expect($hide())->toBeTrue()->and(forgottenAddresses())->toHaveCount(3);
+
+    $this->cloudflareSays = ['success' => false, 'errors' => [['message' => 'not part of your zone']]];
+    expect($hide())->toBeTrue();
 });
 
-it('forgets a hundred addresses at a time, each once', function () {
+it('has Cloudflare forget what the copying takes away from the store', function () {
+    keepMediaAt(null);
+    connectR2($this->admin);
+    $erased = uploadedPicture($this->admin);
+    $this->artisan('media:copy-to', ['store' => 'r2'])->assertSuccessful();
+    $erased->forceDelete();
+
+    $this->artisan('media:copy-to', ['store' => 'r2'])->assertSuccessful();
+
+    expect($this->cloud->in('rg-media'))->toBe([])
+        ->and(forgottenAddresses())->toContain("https://media.example.com/{$erased->path}");
+});
+
+it('forgets fifty addresses at a time, each once', function () {
     connectR2($this->admin);
     keepMediaAt(MediaStoreProvider::CloudflareR2);
 
     app(MediaCdn::class)->forget([...array_map(fn (int $number): string => "media/{$number}.jpg", range(1, 150)), 'media/1.jpg']);
 
     expect(forgottenAddresses())->toHaveCount(150);
-    Http::assertSentCount(3);
+    // One of them as the connection was made.
+    Http::assertSentCount(1 + 3);
 });
 
 it('takes the zone and its token with the connection, tries them, and keeps the media at R2 only with them', function () {
@@ -136,4 +163,22 @@ it('takes the zone and its token with the connection, tries them, and keeps the 
         ->call('save')
         ->assertSet('editing', null);
     expect(MediaStore::query()->sole()->credentials['cdn'])->toBe(['zone' => str_repeat('0b', 16), 'token' => 'typed-token']);
+});
+
+it('keeps the zone and the token, and the address, for as long as the site keeps its media at R2', function () {
+    connectR2($this->admin);
+    ProjectSettings::query()->update(['media_url' => 'https://media.example.com']);
+    keepMediaAt(MediaStoreProvider::CloudflareR2);
+    $this->actingAs($this->admin);
+
+    expect(fn () => app(SaveMediaStoreAction::class)->handle($this->admin, MediaStoreProvider::CloudflareR2, r2Draft(cdnZone: '', cdnToken: ''), MediaStore::query()->sole()->lock_version))
+        ->toThrow(CannotManageMediaStoreException::class, 'the site keeps its media here')
+        ->and(MediaStore::query()->sole()->credentials)->toHaveKey('cdn');
+
+    Livewire::test(ProjectSettingsPage::class, ['tab' => 'media'])
+        ->set('data.media_url', '')
+        ->dispatch('save-project-settings')
+        ->assertHasErrors(['data.media_url' => 'required'])
+        ->assertSee('they are served from this address alone');
+    expect(ProjectSettings::query()->sole()->media_url)->toBe('https://media.example.com');
 });

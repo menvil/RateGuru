@@ -166,6 +166,28 @@ final class MediaDisks
         return $this->isInTheCloud($chosen) ? [$server, $chosen] : [$server];
     }
 
+    /**
+     * The file wherever the site has it: where its row says, and while that is
+     * a cloud store also on this server, whose files stay behind when the site
+     * moves. What hides or deletes one goes through them all.
+     *
+     * @return non-empty-list<MediaLocation> where its row says first
+     */
+    public function everyCopyOf(MediaLocation $file): array
+    {
+        $copies = [$file];
+
+        foreach ($this->isPublic($file->disk) || $this->isPrivate($file->disk) ? $this->places($this->isPublic($file->disk) ? MediaVisibility::Public : MediaVisibility::Private) : [] as $disk) {
+            $copy = new MediaLocation($disk, $file->path);
+
+            if (! $this->isOneFile($file, $copy)) {
+                $copies[] = $copy;
+            }
+        }
+
+        return $copies;
+    }
+
     /** The cloud store the site keeps its media at, read once a request or job. */
     private function store(): MediaStore
     {

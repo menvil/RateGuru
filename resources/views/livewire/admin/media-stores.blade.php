@@ -31,9 +31,11 @@
                             Two {{ $row->placeName() }}s: one open to everybody, one closed.
                         @endif
                     </p>
-                    @if ($copy !== null && ! $inUse)
+                    @if ($copy !== null)
                         <p class="rg-admin-switch-row__hint" role="status" data-testid="media-store-copy">
-                            @if ($going)
+                            @if ($going && $inUse)
+                                Bringing what was stored at {{ $copy->source->label() }} while the site was moving: {{ number_format($copy->copied) }} files so far. It looks again {{ \App\Jobs\CopyMediaToStoreJob::LOOKS_AGAIN_AFTER_MINUTES }} minutes after the move, and is done then.
+                            @elseif ($going)
                                 Copying: {{ number_format($copy->copied) }}{{ $copy->files !== null ? ' new of '.number_format($copy->files).' files' : ' files' }} so far.
                             @elseif ($copy->finished_at === null)
                                 Copying stopped answering after {{ number_format($copy->copied) }} files. Copy again to go on.
@@ -47,6 +49,9 @@
                 </div>
                 @if ($inUse)
                     <x-admin.ui.badge tone="success">In use</x-admin.ui.badge>
+                    @if ($copy !== null && ! $going)
+                        <x-admin.ui.button size="sm" wire:click="copyTo('{{ $row->value }}')" aria-label="Copy the rest to {{ $row->label() }}">Copy the rest</x-admin.ui.button>
+                    @endif
                 @elseif ($connected)
                     @unless ($isServer)
                         <x-admin.ui.badge tone="outline">Connected</x-admin.ui.badge>

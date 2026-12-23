@@ -47,6 +47,18 @@ final readonly class MediaRowNames
         $this->rename(array_flip($this->names()));
     }
 
+    /**
+     * What was stored under this server's names by a request that began before
+     * the site chose a cloud store. Its file is copied there first
+     * (MediaStoreCopier): from here on the row means that one.
+     */
+    public function ofStragglers(): void
+    {
+        if (! in_array($this->settings->current()->mediaStore(), [null, MediaStoreProvider::Server], true) && $this->left() > 0) {
+            $this->rename($this->names());
+        }
+    }
+
     private function choose(?MediaStoreProvider $from, ?MediaStoreProvider $to): void
     {
         DB::transaction(function () use ($from, $to): void {

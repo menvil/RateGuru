@@ -7,6 +7,7 @@ use App\Services\Media\MediaFiles;
 use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaStoreCopier;
 use App\Support\Media\MediaQueue;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Throwable;
@@ -23,6 +24,13 @@ final class CopyMediaToStoreJob implements RunsOnMediaQueue, ShouldQueue
 
     private const int STRETCH_SECONDS = 120;
 
+    /**
+     * To the store the site has just moved to, it looks once more so long
+     * after: a job that began before the move may have stored a file at the
+     * one before, and none runs for longer (ProcessVideoAssetJob).
+     */
+    public const int LOOKS_AGAIN_AFTER_MINUTES = 20;
+
     public int $tries = 3;
 
     /** @var list<int> */
@@ -31,12 +39,12 @@ final class CopyMediaToStoreJob implements RunsOnMediaQueue, ShouldQueue
     /** The stretch, and the largest video begun at its very end. */
     public int $timeout = 600;
 
-    public function __construct(public readonly int $copyId)
+    public function __construct(public readonly int $copyId, public readonly bool $isLastLook = false)
     {
         $this->onConnection(MediaQueue::connection());
     }
 
-    public function handle(MediaStoreCopier $copier): void
+    public function handle(MediaStoreCopier $copier, ProjectSettingsManager $settings): void
     {
         $copy = MediaStoreCopy::query()->find($this->copyId);
 
@@ -45,20 +53,26 @@ final class CopyMediaToStoreJob implements RunsOnMediaQueue, ShouldQueue
         }
 
         $copy->update(['worked_at' => now(), 'files' => $copy->files ?? MediaFiles::count()]);
-        $outcome = $copier->copy($copy->source, $copy->target, microtime(true) + self::STRETCH_SECONDS, function (MediaLocation $file, ?Throwable $problem) use ($copy): void {
+        $outcome = $copier->copy($copy->source, $copy->target, self::STRETCH_SECONDS, function (MediaLocation $file, ?Throwable $problem) use ($copy): void {
             $problem === null
                 ? $copy->increment('copied', 1, ['worked_at' => now()])
                 : $copy->update(['problem' => "{$file->path}: {$problem->getMessage()}", 'worked_at' => now()]);
         });
 
-        // A file that would not go is not tried again by the next stretch of the same copying: it would never end.
-        if ($outcome->finished || $outcome->failed > 0) {
-            $copy->update(['failed' => $outcome->failed, 'finished_at' => now(), 'worked_at' => now()]);
+        // Each stretch passes by the files that would not go, so it ends: with the last file, or with one that got nowhere.
+        if (! $outcome->finished && $outcome->copied > 0) {
+            self::dispatch($this->copyId, $this->isLastLook);
 
             return;
         }
 
-        self::dispatch($this->copyId);
+        if ($outcome->finished && ! $this->isLastLook && $settings->current()->mediaStore() === $copy->target) {
+            self::dispatch($this->copyId, true)->delay(now()->addMinutes(self::LOOKS_AGAIN_AFTER_MINUTES));
+
+            return;
+        }
+
+        $copy->update(['failed' => $outcome->failed, 'finished_at' => now(), 'worked_at' => now(), ...($outcome->failed === 0 ? ['problem' => null] : [])]);
     }
 
     public function failed(?Throwable $exception): void

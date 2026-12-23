@@ -334,9 +334,19 @@ answering at the media address from Cloudflare's cache, for up to the week its
 `Cache-Control` gives. So whatever hides, erases or purges a picture then asks
 Cloudflare to forget its addresses (`MediaCdn`), and is not done until it has:
 hiding is tried again by its job and the daily sweep, erasing by
-`media:finish-erasures`. The zone and a token that may do nothing but that are
-part of the R2 connection, and the site keeps its media there only with them.
-Bunny's cache is not asked, and the administration says so before it is chosen.
+`media:finish-erasures`. Each address is named twice, since Cloudflare keeps
+apart what a page of the site read of a picture to share it. The zone and a
+token that may do nothing but that are part of the R2 connection. The site
+keeps its media there only with them, and while it does neither they nor the
+media address can be taken out. Before the site has moved Cloudflare is asked
+all the same, because the address may lead to it already, but nothing waits for
+its answer. Bunny's cache is not asked, and the administration says so before
+it is chosen.
+
+**This server keeps its copies.** When the site moves to a cloud store its
+files here stay, at the same paths. What hides, erases or purges a picture, or
+drops a video's original, goes through both (`MediaDisks::everyCopyOf()`):
+`/storage/media/…` of the site would answer for it otherwise.
 
 **Backblaze B2 keeps earlier versions.** A deletion there hides the file and
 leaves its bytes, until whoever deletes copies for good deletes every version.
@@ -367,9 +377,14 @@ keep its media at the store from then on (`ChooseMediaStoreAction`). It is
 refused while the store lacks a file or has one the site has no more, and while
 the media address leads elsewhere: a file put at the store has to come back from
 the address. What was uploaded between that question and the choice is copied
-right after. So a move is: copy, point the address's DNS record at the store,
-choose. For the few minutes between the last two a picture just uploaded may be
-missing for some visitors.
+right after, and once more twenty minutes later, when no job that began before
+the move can still be storing a file at the store before. **Copy the rest**, or
+`media:copy-to <store> --from=<the one before>`, does that again whenever asked.
+Rows that still name this server's disks by then are named by the store as their
+files arrive, and what was hidden or erased meanwhile is closed there. So a move
+is: copy, point the address's DNS record at the store, choose. For the few
+minutes between the last two a picture just uploaded may be missing for some
+visitors.
 
 A store is compared by listing it, a thousand files a request, against the
 length each row gives. A video's original has no length of its own in its row

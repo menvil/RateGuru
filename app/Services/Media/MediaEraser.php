@@ -99,7 +99,9 @@ final readonly class MediaEraser
             $open = [];
 
             foreach ([...$erasure->locations(), ...($asset === null ? [] : $this->filesOf($asset))] as $location) {
-                $this->storage->deleteIfExists($location);
+                foreach ($this->disks->everyCopyOf($location) as $copy) {
+                    $this->storage->deleteIfExists($copy);
+                }
 
                 if ($this->disks->isPublic($location->disk)) {
                     $open[] = $location->path;

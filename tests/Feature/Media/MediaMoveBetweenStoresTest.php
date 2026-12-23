@@ -11,11 +11,13 @@ use App\Jobs\CopyMediaToStoreJob;
 use App\Livewire\Admin\MediaStores;
 use App\Models\MediaAsset;
 use App\Models\MediaErasure;
+use App\Models\MediaStore;
 use App\Models\MediaStoreCopy;
 use App\Models\MediaVariant;
 use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Models\User;
+use App\Services\Media\MediaEraser;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaRowNames;
 use App\Services\Media\MediaStoreComparison;
@@ -23,6 +25,7 @@ use App\Support\Media\MediaQueue;
 use App\Support\Settings\ProjectSettingsManager;
 use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Http\Client\Request as HttpRequest;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
@@ -193,12 +196,12 @@ it('takes away nothing when it would be too much', function () {
 });
 
 /** The media address, answering from a store's open place. */
-function mediaAddressLeadsTo(S3InMemory $cloud, string $bucket): void
+function mediaAddressLeadsTo(S3InMemory $cloud, string $bucket, array $headers = ['Access-Control-Allow-Origin' => '*']): void
 {
-    Http::fake(['media.example.com/*' => function (HttpRequest $request) use ($cloud, $bucket) {
+    Http::fake(['media.example.com/*' => function (HttpRequest $request) use ($cloud, $bucket, $headers) {
         $file = $cloud->files[$bucket.parse_url($request->url(), PHP_URL_PATH)] ?? null;
 
-        return Http::response($file ?? '', $file === null ? 404 : 200);
+        return Http::response($file ?? '', $file === null ? 404 : 200, $headers);
     }]);
 }
 
@@ -286,6 +289,19 @@ it('leaves the site where it is while a store is not ready for it', function (Cl
         $test->artisan('media:copy-to', ['store' => 'r2']);
         $test->cloud->files['rg-media/media/post-images/erased.jpg'] = 'x';
     }, 'has 1 files the site has no more'],
+    'its pictures can’t be read by a page' => [function (TestCase $test): void {
+        mediaAddressLeadsTo($test->cloud, 'rg-media', []);
+        $test->artisan('media:copy-to', ['store' => 'r2']);
+    }, 'doesn’t let the site’s pages read its pictures'],
+    'it was connected anew meanwhile' => [function (TestCase $test): void {
+        mediaAddressLeadsTo($test->cloud, 'rg-media');
+        $test->artisan('media:copy-to', ['store' => 'r2']);
+        $test->cloud->onPut = function (string $key): ?PromiseInterface {
+            MediaStore::query()->increment('lock_version');
+
+            return null;
+        };
+    }, 'Something was stored, connected or chosen meanwhile'],
     'the address leads elsewhere' => [function (TestCase $test): void {
         mediaAddressLeadsTo($test->cloud, 'another-bucket');
         $test->artisan('media:copy-to', ['store' => 'r2']);
@@ -303,4 +319,102 @@ it('lets nobody but an administrator copy or choose', function () {
     expect(fn () => app(StartMediaCopyAction::class)->handle($moderator, MediaStoreProvider::CloudflareR2))->toThrow(CannotManageMediaStoreException::class, 'can’t change')
         ->and(fn () => app(ChooseMediaStoreAction::class)->handle($moderator, MediaStoreProvider::CloudflareR2))->toThrow(CannotManageMediaStoreException::class, 'can’t change')
         ->and(MediaStoreCopy::query()->count())->toBe(0);
+});
+
+/** R2 with every file of the site, the site keeping its media there from now on, and this server's copies left behind. */
+function movedToR2(User $admin): void
+{
+    connectR2($admin);
+    test()->artisan('media:copy-to', ['store' => 'r2'])->assertSuccessful();
+    app(MediaRowNames::class)->byStore();
+    keepMediaAt(MediaStoreProvider::CloudflareR2);
+}
+
+it('closes and deletes the copy this server kept as well, once the site has moved', function (string $what) {
+    $picture = uploadedPicture($this->admin);
+    movedToR2($this->admin);
+    $post = Post::factory()->create(['image_asset_id' => $picture->id, 'status' => PostStatus::Hidden]);
+    expect(Storage::disk('public')->exists($picture->path))->toBeTrue();
+
+    match ($what) {
+        'hidden' => app(MediaLifecycleService::class)->withdraw($picture->fresh()),
+        'erased' => app(MediaEraser::class)->finish(DB::transaction(fn () => app(MediaEraser::class)->record($picture->fresh(), null))),
+        'purged' => $post->forceDelete() && $picture->fresh()->delete() && app(MediaLifecycleService::class)->purge($picture->fresh(), graceDays: 0),
+    };
+
+    expect(Storage::disk('public')->allFiles())->toBe([])
+        ->and($this->cloud->in('rg-media'))->toBe([])
+        ->and($this->cloud->in('rg-private'))->toHaveCount($what === 'hidden' ? 1 : 0);
+})->with(['hidden', 'erased', 'purged']);
+
+it('loses no picture hidden before its copy came to the store', function () {
+    movedToR2($this->admin);
+    // Stored at this server by a request that began before the move, and named by the store's name.
+    $picture = uploadedPicture($this->admin);
+    $contents = $this->cloud->files["rg-media/{$picture->path}"];
+    unset($this->cloud->files["rg-media/{$picture->path}"]);
+    Storage::disk('public')->put($picture->path, $contents);
+    $post = Post::factory()->create(['image_asset_id' => $picture->id, 'status' => PostStatus::Hidden]);
+
+    expect(app(MediaLifecycleService::class)->withdraw($picture))->toBeTrue()
+        ->and($this->cloud->files['rg-private/'.$picture->fresh()->path])->toBe($contents)
+        ->and(Storage::disk('public')->exists($picture->path))->toBeFalse();
+
+    $post->update(['status' => PostStatus::Published]);
+    expect(app(MediaLifecycleService::class)->reinstate($picture))->toBeTrue()
+        ->and($this->cloud->files["rg-media/{$picture->path}"])->toBe($contents);
+});
+
+it('brings what was stored at the store before, as often as asked, and closes what was hidden meanwhile', function () {
+    [$hidden, $erased] = [uploadedPicture($this->admin), uploadedPicture($this->admin)];
+    movedToR2($this->admin);
+    $this->artisan('media:copy-to', ['store' => 'r2'])->expectsOutputToContain('Name where to copy from with --from')->assertFailed();
+
+    // A row that names this server still: its upload began before the move.
+    keepMediaAt(null);
+    $late = uploadedPicture($this->admin);
+    expect($late->disk)->toBe('public');
+    keepMediaAt(MediaStoreProvider::CloudflareR2);
+    // Hidden and erased, and open again at the store: copied there a moment too late.
+    Post::factory()->create(['image_asset_id' => $hidden->id, 'status' => PostStatus::Hidden]);
+    app(MediaLifecycleService::class)->withdraw($hidden->fresh());
+    app(MediaEraser::class)->finish(DB::transaction(fn () => app(MediaEraser::class)->record($erased->fresh(), null)));
+    $this->cloud->files["rg-media/{$hidden->path}"] = $this->cloud->files["rg-media/{$erased->path}"] = 'open again';
+
+    $this->artisan('media:copy-to', ['store' => 'r2', '--from' => 'server'])->expectsOutputToContain('Copied 1 files to Cloudflare R2; 0 would not go; 2 the site has no more were taken away.')->assertSuccessful();
+
+    expect($late->fresh()->disk)->toBe('media-public')
+        ->and($this->cloud->in('rg-media'))->toBe([$late->path])
+        ->and($this->cloud->in('rg-private'))->toBe([$hidden->fresh()->path])
+        ->and(MediaErasure::query()->sole()->finished_at)->not->toBeNull();
+});
+
+it('passes by any number of files that are gone, to the last one', function () {
+    connectR2($this->admin);
+    foreach (range(1, 12) as $number) {
+        Storage::disk('public')->delete(uploadedPicture($this->admin)->path);
+    }
+    $last = uploadedPicture($this->admin);
+
+    $this->artisan('media:copy-to', ['store' => 'r2'])->expectsOutputToContain('Copied 1 files to Cloudflare R2; 12 would not go;')->assertFailed();
+    expect($this->cloud->in('rg-media'))->toBe([$last->path]);
+});
+
+it('looks once more, after the longest job, for what came to the store before', function () {
+    uploadedPicture($this->admin);
+    movedToR2($this->admin);
+    $copy = StartMediaCopyAction::begin(MediaStoreProvider::Server, MediaStoreProvider::CloudflareR2, (int) $this->admin->id);
+    MediaStoreCopy::query()->update(['finished_at' => null]);
+    Queue::fake();
+
+    app()->call([new CopyMediaToStoreJob($copy->id), 'handle']);
+    Queue::assertPushed(CopyMediaToStoreJob::class, fn (CopyMediaToStoreJob $job): bool => $job->isLastLook && now()->diffInMinutes($job->delay, true) > CopyMediaToStoreJob::LOOKS_AGAIN_AFTER_MINUTES - 1);
+    expect($copy->fresh()->isGoing())->toBeTrue();
+    $this->actingAs($this->admin);
+    Livewire::test(MediaStores::class)->assertSee('Bringing what was stored at This server while the site was moving');
+
+    app()->call([new CopyMediaToStoreJob($copy->id, isLastLook: true), 'handle']);
+    expect($copy->fresh()->finished_at)->not->toBeNull();
+    Livewire::test(MediaStores::class)->assertSee('Copy the rest')->call('copyTo', 'r2')->assertDispatched('rg-admin-toast', tone: 'success');
+    expect(MediaStoreCopy::latestTo(MediaStoreProvider::CloudflareR2)->source)->toBe(MediaStoreProvider::Server);
 });

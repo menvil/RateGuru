@@ -159,7 +159,7 @@ final class MediaLifecycleService
 
             foreach ($fresh->variants as $variant) {
                 try {
-                    $this->storage->deleteIfExists(new MediaLocation($variant->disk, $variant->path));
+                    $this->deleteEveryCopy(new MediaLocation($variant->disk, $variant->path));
                 } catch (Throwable $exception) {
                     Log::error('MediaLifecycleService: variant file delete failed.', [
                         'media_asset_id' => $fresh->id,
@@ -180,7 +180,7 @@ final class MediaLifecycleService
 
             if ($original !== null) {
                 try {
-                    $this->storage->deleteIfExists($original);
+                    $this->deleteEveryCopy($original);
                 } catch (Throwable $exception) {
                     Log::error('MediaLifecycleService: video original delete failed.', [
                         'media_asset_id' => $fresh->id,
@@ -195,7 +195,7 @@ final class MediaLifecycleService
             }
 
             try {
-                $this->storage->deleteIfExists(new MediaLocation($fresh->disk, $fresh->path));
+                $this->deleteEveryCopy(new MediaLocation($fresh->disk, $fresh->path));
                 // And what no row names any more, once a file of it was made again.
                 $this->cdn->forget([...$this->openPaths($fresh), ...$this->directory->clearEverywhere($fresh)]);
             } catch (Throwable $exception) {
@@ -350,8 +350,8 @@ final class MediaLifecycleService
 
             try {
                 foreach ($moves as [$from, $to]) {
-                    if ($this->storage->exists($from)) {
-                        $this->copy($from, $to);
+                    if (($found = $this->found($from)) !== null) {
+                        $this->copy($found, $to);
                         $copied[] = $to;
                     }
                 }
@@ -368,20 +368,8 @@ final class MediaLifecycleService
                 throw $exception;
             }
 
-            $deleted = true;
-
-            foreach ($moves as [$from]) {
-                try {
-                    $this->storage->deleteIfExists($from);
-                } catch (Throwable $exception) {
-                    // The rows already name the private copy: the public one left behind is deleted on a later try (deletePublicLeftovers()).
-                    report($exception);
-                    $deleted = false;
-                }
-            }
-
-            // A public copy an earlier try could not delete, or one replaced and not deleted then, is still to go.
-            return $deleted && $this->deletePublicLeftovers($fresh);
+            // The rows name the private copies by now: a public one that would not go is deleted on a later try.
+            return $this->deletePublicLeftovers($fresh);
         } finally {
             $lock->release();
         }
@@ -436,8 +424,8 @@ final class MediaLifecycleService
 
             try {
                 foreach ($moves as [$from, $to]) {
-                    if ($this->storage->exists($from)) {
-                        $this->copy($from, $to, MediaVisibility::Public);
+                    if (($found = $this->found($from)) !== null) {
+                        $this->copy($found, $to, MediaVisibility::Public);
                         $copied[] = $to;
                     }
                 }
@@ -456,7 +444,7 @@ final class MediaLifecycleService
 
             foreach ($moves as [$from]) {
                 try {
-                    $this->storage->deleteIfExists($from);
+                    $this->deleteEveryCopy($from);
                 } catch (Throwable $exception) {
                     // The rows already name the public copy: the private one left behind is an orphan media:audit finds.
                     report($exception);
@@ -470,9 +458,9 @@ final class MediaLifecycleService
     }
 
     /**
-     * Deletes the public copies a withdrawal could not, of a picture whose
-     * rows already name the private copies: each withdrawn file's public
-     * place is its path under the withdrawn directory, on the public disk.
+     * Deletes the public copies of a picture whose rows already name the
+     * private ones: each withdrawn file's public place is its path under the
+     * withdrawn directory, on the public disk.
      * With them goes what no row names any more (MediaAssetDirectory), and
      * then the CDN is asked to forget them all.
      * Whether every one is gone.
@@ -491,7 +479,7 @@ final class MediaLifecycleService
             $closed[] = $open = substr((string) $row->path, strlen($prefix));
 
             try {
-                $this->storage->deleteIfExists(new MediaLocation($this->disks->publicBeside($row->disk), $open));
+                $this->deleteEveryCopy(new MediaLocation($this->disks->publicBeside($row->disk), $open));
             } catch (Throwable $exception) {
                 report($exception);
                 $deleted = false;
@@ -507,6 +495,19 @@ final class MediaLifecycleService
         }
 
         return $deleted;
+    }
+
+    /** Where the file is: a store the site has just moved to may have it a moment later than this server. */
+    private function found(MediaLocation $file): ?MediaLocation
+    {
+        return array_find($this->disks->everyCopyOf($file), fn (MediaLocation $copy): bool => $this->storage->exists($copy));
+    }
+
+    private function deleteEveryCopy(MediaLocation $file): void
+    {
+        foreach ($this->disks->everyCopyOf($file) as $copy) {
+            $this->storage->deleteIfExists($copy);
+        }
     }
 
     /** @return list<string> where the asset's own files and sizes are while nothing hides them */

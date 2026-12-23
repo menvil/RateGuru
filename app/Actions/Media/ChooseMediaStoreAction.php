@@ -8,6 +8,7 @@ use App\Models\Concerns\LocksActorForWrite;
 use App\Models\MediaStore;
 use App\Models\User;
 use App\Services\Media\MediaAddressLeads;
+use App\Services\Media\MediaCdn;
 use App\Services\Media\MediaRowNames;
 use App\Services\Media\MediaStoreComparison;
 use App\Support\Settings\ProjectSettingsManager;
@@ -50,12 +51,19 @@ final class ChooseMediaStoreAction
             throw CannotManageMediaStoreException::becauseOf("{$to->label()} is not connected.");
         }
 
-        if ($to->hasACdnThatForgets() && ! isset($store?->readableCredentials()['cdn'])) {
+        $cdn = $to->hasACdnThatForgets() ? MediaCdn::keptWith($store) : null;
+
+        if ($to->hasACdnThatForgets() && $cdn === null) {
             throw CannotManageMediaStoreException::becauseOf('Edit the connection first and add the zone and the token that clear Cloudflare’s cache: without them a hidden picture stays open at its address for up to a week.');
         }
 
         $address = $this->settings->current()->mediaUrl()
             ?? throw CannotManageMediaStoreException::becauseOf('Save a media address first: pictures of a store are served from it alone.');
+
+        // Tried when it was typed, unless there was no address yet to try it with; and a token can be taken back.
+        if ($cdn !== null && ($problem = MediaCdn::problemAt($address, $cdn)) !== null) {
+            throw CannotManageMediaStoreException::becauseOf($problem);
+        }
 
         $left = $this->comparison->with($to);
 
@@ -67,8 +75,8 @@ final class ChooseMediaStoreAction
             throw CannotManageMediaStoreException::becauseOf("{$to->label()} has {$left->extra} files the site has no more, hidden or erased since they were copied. Copy again, which takes them away.");
         }
 
-        if (! $this->address->to($to, $address)) {
-            throw CannotManageMediaStoreException::becauseOf("{$address} doesn’t lead to {$to->label()}. Point its DNS record there first, and try again once it has spread.");
+        if (($problem = $this->address->problem($to, $address)) !== null) {
+            throw CannotManageMediaStoreException::becauseOf($problem);
         }
 
         if ($from === MediaStoreProvider::Server) {
@@ -76,12 +84,15 @@ final class ChooseMediaStoreAction
             $this->names->byStore();
         }
 
-        DB::transaction(function () use ($admin, $from, $to): void {
+        DB::transaction(function () use ($admin, $from, $to, $store, $address): void {
             $actor = $this->allowed($admin);
             $row = $this->settings->lockedRow();
 
-            if ($row->media_store !== $from->value || $this->names->left() > 0) {
-                throw CannotManageMediaStoreException::becauseOf('Something was stored or chosen meanwhile. Try again.');
+            $still = MediaStore::query()->where('provider', $to)->lockForUpdate()->first();
+
+            // What was asked above took its time: it is the very same store and address that are chosen, or none.
+            if ($row->media_store !== $from->value || $row->media_url !== $address || $still?->lock_version !== $store?->lock_version || $this->names->left() > 0) {
+                throw CannotManageMediaStoreException::becauseOf('Something was stored, connected or chosen meanwhile. Try again.');
             }
 
             $row->forceFill(['media_store' => $to->value])->save();

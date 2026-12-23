@@ -2,6 +2,7 @@
 
 namespace App\Services\Media;
 
+use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
 use Illuminate\Support\Str;
@@ -23,13 +24,15 @@ final readonly class MediaAssetDirectory
     ) {}
 
     /**
-     * Deletes what is in it on the public disk: nothing of an asset that was hidden belongs there.
+     * Deletes what is in it wherever anybody may fetch it: nothing of an asset that was hidden belongs there.
      *
      * @return list<string> what it deleted, or found gone
      */
     public function clearPublic(MediaAsset $asset): array
     {
-        return $this->clear($asset, $this->disks->publicBeside($asset->disk), self::of(self::publicPath($asset)));
+        $directory = self::of(self::publicPath($asset));
+
+        return array_values(array_unique(array_merge(...array_map(fn (string $disk): array => $this->clear($asset, $disk, $directory), $this->disks->places(MediaVisibility::Public)))));
     }
 
     /** @return list<string> */
@@ -65,7 +68,10 @@ final readonly class MediaAssetDirectory
     public function clearEverywhere(MediaAsset $asset): array
     {
         $open = $this->clearPublic($asset);
-        $this->clear($asset, $this->disks->privateBeside($asset->disk), self::of(MediaLifecycleService::WITHDRAWN_DIRECTORY.'/'.self::publicPath($asset)));
+
+        foreach ($this->disks->places(MediaVisibility::Private) as $disk) {
+            $this->clear($asset, $disk, self::of(MediaLifecycleService::WITHDRAWN_DIRECTORY.'/'.self::publicPath($asset)));
+        }
 
         return $open;
     }

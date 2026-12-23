@@ -44,6 +44,7 @@ final class VideoMediaSweeper
     public function __construct(
         private readonly MediaStorage $storage,
         private readonly FinalizePostMediaAction $finalize,
+        private readonly MediaDisks $disks,
     ) {}
 
     /** @return int the originals deleted */
@@ -206,7 +207,9 @@ final class VideoMediaSweeper
     private function delete(MediaAsset $asset, MediaLocation $location, string $what): bool
     {
         try {
-            $this->storage->deleteIfExists($location);
+            foreach ($this->disks->everyCopyOf($location) as $copy) {
+                $this->storage->deleteIfExists($copy);
+            }
 
             return true;
         } catch (Throwable $exception) {

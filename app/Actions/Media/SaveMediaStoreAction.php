@@ -61,6 +61,10 @@ final class SaveMediaStoreAction
                 throw CannotManageMediaStoreException::becauseMediaIsThere($provider->label());
             }
 
+            if ($settings->media_store === $provider->value && $provider->hasACdnThatForgets() && MediaCdn::keptWith($store) === null) {
+                throw CannotManageMediaStoreException::becauseOf('Enter the zone and the token that clear Cloudflare’s cache: the site keeps its media here, and without them a hidden picture stays open at its address for up to a week.');
+            }
+
             $row ??= new MediaStore(['provider' => $provider]);
 
             if ($row->exists && $row->readableCredentials() === null) {
@@ -123,13 +127,11 @@ final class SaveMediaStoreAction
             throw CannotManageMediaStoreException::becauseOf('Enter the token that clears the cache.');
         }
 
-        // An address of the zone's own, whether or not anything is there: a wrong zone, or a token that may not, is told now.
+        // A wrong zone, or a token that may not, is told now.
         $address = $this->settings->current()->mediaUrl();
-        $problem = $address === null ? null : MediaCdn::problemForgetting(["{$address}/media/connection-check.txt"], $cdn['zone'], $cdn['token']);
+        $problem = $address === null ? null : MediaCdn::problemAt($address, $cdn);
 
-        return $problem === null
-            ? ['cdn' => $cdn]
-            : throw CannotManageMediaStoreException::becauseOf("Cloudflare’s cache for {$address}: {$problem}");
+        return $problem === null ? ['cdn' => $cdn] : throw CannotManageMediaStoreException::becauseOf($problem);
     }
 
     private function allowed(User $admin): User

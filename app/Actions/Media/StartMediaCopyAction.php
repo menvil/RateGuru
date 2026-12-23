@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\Gate;
 /**
  * Begins copying the site's media to a connected service, or back to this
  * server, in the background (CopyMediaToStoreJob). One at a time to a store.
- * Changes nothing visitors see.
+ * Changes nothing visitors see. To the store the site keeps its media at, it
+ * brings again what was stored at the one before.
  */
 final class StartMediaCopyAction
 {
@@ -39,15 +40,17 @@ final class StartMediaCopyAction
             // Held against a choice being made and a second press.
             $from = MediaStoreProvider::tryFrom((string) $this->settings->lockedRow()->media_store) ?? MediaStoreProvider::Server;
 
+            $latest = MediaStoreCopy::latestTo($to);
+
             if ($from === $to) {
-                throw CannotManageMediaStoreException::becauseOf("The site keeps its media at {$to->label()} already.");
+                $from = $latest->source ?? throw CannotManageMediaStoreException::becauseOf("The site keeps its media at {$to->label()} already.");
             }
 
             if ($to !== MediaStoreProvider::Server && ! MediaStore::query()->where('provider', $to)->exists()) {
                 throw CannotManageMediaStoreException::becauseOf("{$to->label()} is not connected.");
             }
 
-            if (MediaStoreCopy::latestTo($to)?->isGoing() === true) {
+            if ($latest?->isGoing() === true) {
                 throw CannotManageMediaStoreException::becauseOf("The files are being copied to {$to->label()} already.");
             }
 
