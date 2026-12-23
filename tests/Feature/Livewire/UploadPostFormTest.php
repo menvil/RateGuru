@@ -276,6 +276,7 @@ it('rejects uploaded images above configured max size', function () {
         ->set('image', $file)
         ->call('submit')
         ->assertHasErrors(['image' => 'max'])
+        ->assertSee('This image is larger than 5 MB.')
         ->assertNotDispatched('post-uploaded');
 
     expect(Post::query()->count())->toBe(0);
@@ -405,7 +406,8 @@ it('rejects submitted tag ids that do not exist', function () {
         ->set('image', UploadedFile::fake()->image('post.jpg'))
         ->set('tagIds', [PHP_INT_MAX])
         ->call('submit')
-        ->assertHasErrors(['tagIds.0' => 'exists'])
+        // Named as a tag, not by the field and its place in the list.
+        ->assertHasErrors(['tagIds.0' => 'The selected tag is invalid.'])
         ->assertNotDispatched('post-uploaded');
 });
 
@@ -459,6 +461,7 @@ it('rejects uploaded images with disallowed mime type', function () {
         ->set('image', $file)
         ->call('submit')
         ->assertHasErrors(['image'])
+        ->assertSee('This type of image is not supported. Choose JPEG, PNG, WebP.')
         ->assertNotDispatched('post-uploaded');
 
     expect(Post::query()->count())->toBe(0);
@@ -481,6 +484,7 @@ it('rejects uploaded images exceeding configured max dimensions', function () {
         ->set('image', $file)
         ->call('submit')
         ->assertHasErrors(['image' => 'dimensions'])
+        ->assertSee('This image is too large: at most 100 × 100 pixels.')
         ->assertNotDispatched('post-uploaded');
 
     expect(Post::query()->count())->toBe(0);

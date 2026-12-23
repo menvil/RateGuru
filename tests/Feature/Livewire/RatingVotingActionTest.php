@@ -66,8 +66,8 @@ it('does not allow guests to vote through rating voting, and asks them to sign i
 
     Livewire::test(RatingVoting::class, ['post' => $post, 'groupKey' => 'type'])
         ->call('vote', $option->id)
-        ->assertSet('error', 'Sign in to vote.')
-        ->assertSee('Sign in to vote.')
+        ->assertSet('error', 'Log in to vote.')
+        ->assertSee('Log in to vote.')
         ->assertDispatched('open-auth-modal', mode: 'login', trigger: 'rating');
 
     expect(RatingVote::query()->count())->toBe(0);
@@ -83,7 +83,7 @@ it('does not allow an option from a different rating group', function () {
     Livewire::actingAs($user)
         ->test(RatingVoting::class, ['post' => $post, 'groupKey' => 'type'])
         ->call('vote', $otherOption->id)
-        ->assertSee('Rating option is not available for this group.')
+        ->assertSee('This answer is not offered for this question.')
         ->assertNotDispatched('open-auth-modal');
 
     expect(RatingVote::query()->count())->toBe(0);

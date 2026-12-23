@@ -131,7 +131,7 @@ it('names the provider an account without a password signs in with, and offers t
     $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
 
     continueWithEmail($page, 'social.only@rateguru.test', 'provider')
-        ->assertSeeIn('[data-testid="modal-email-first-provider"]', 'This email signs in with Google.')
+        ->assertSeeIn('[data-testid="modal-email-first-provider"]', 'This email logs in with Google.')
         ->assertMissing('[data-testid="auth-modal-login-form"]')
         ->assertMissing('[data-testid="auth-modal-register-form"]');
 
@@ -149,7 +149,7 @@ it('starts from the email again when opened anew after a wrong password, the ref
     // Refused: back on the password, with the reason.
     submitAndWaitForNewPage($page, '[data-testid="auth-modal-login-submit"]')
         ->assertVisible('[data-testid="auth-modal-login-form"]')
-        ->assertSeeIn(SIGN_IN_PANEL, 'These credentials do not match our records.')
+        ->assertSeeIn(SIGN_IN_PANEL, 'Wrong email or password.')
         ->click(AUTH_MODAL.' [data-testid="modal-close"]');
 
     waitForScript($page, AUTH_MODAL_SHOWN, false);
@@ -159,7 +159,7 @@ it('starts from the email again when opened anew after a wrong password, the ref
         ->assertVisible('[data-testid="modal-email-step"]')
         ->assertVisible('[data-testid="auth-modal-title-register"]')
         ->assertMissing('[data-testid="auth-modal-login-form"]')
-        ->assertDontSeeIn(SIGN_IN_PANEL, 'These credentials do not match our records.')
+        ->assertDontSeeIn(SIGN_IN_PANEL, 'Wrong email or password.')
         ->assertValue('[data-testid="modal-email-first-email"]', 'known@rateguru.test');
 
     continueWithEmail($page, 'someone.else@rateguru.test', 'register')
@@ -437,7 +437,7 @@ it('opens in login mode over the same page when a guest votes on a post or answe
     $page->assertVisible('[data-testid="modal-email-step"]')
         ->assertMissing('[data-testid="auth-modal-register-form"]')
         // The reason stays on the card, for when the dialog is closed.
-        ->assertSeeIn('[data-testid="post-card-vote-error"]', 'Sign in to vote.')
+        ->assertSeeIn('[data-testid="post-card-vote-error"]', 'Log in to vote.')
         ->assertPathIs('/')
         ->assertQueryStringHas('sort', 'top')
         ->assertScript('window.__rgSameDocument', 'yes')

@@ -62,6 +62,7 @@ use App\Support\Import\Dns\HostResolver;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\Net\PublicIpClassifier;
 use App\Support\Import\PinnedImportHttpTransport;
+use App\Support\Locale\RequestLanguage;
 use App\Support\Notifications\TellBellOnNotificationSent;
 use App\Support\Observability\DomainLogger;
 use App\Support\Push\LinkPushSubscriptionsOnSignIn;
@@ -285,6 +286,11 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-engagement', [EngagementPolicy::class, 'manage']);
         Gate::define('manage-traffic-sources', [TrafficSourcePolicy::class, 'manage']);
         Gate::define('manage-push-notifications', [PushNotificationPolicy::class, 'manage']);
+
+        // Before a page for a failed request is drawn: it may have failed before its language was set.
+        View::composer('errors::*', function (): void {
+            app()->setLocale(app(RequestLanguage::class)->ofErrorPage(request()));
+        });
 
         View::composer(['layouts.app', 'layouts.guest'], function ($view): void {
             $themeManager = app(ThemeManager::class);

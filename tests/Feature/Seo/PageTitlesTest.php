@@ -84,7 +84,7 @@ it('names the pages that had only the site\'s name', function (string $path, str
     'signing in' => ['/login', 'Log in', false],
     'signing up' => ['/register', 'Sign up', false],
     'notifications' => ['/notifications', 'Notifications', false],
-    'recently deleted' => ['/account/posts/deleted', 'Recently Deleted', true],
+    'recently deleted' => ['/account/posts/deleted', 'Recently deleted', true],
     'a missing page' => ['/no-such-page', 'Page not found', false],
 ]);
 

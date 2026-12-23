@@ -7,6 +7,8 @@
 // while it is looked through. A post deleted or hidden is taken off the page here, and a count of comments put on its
 // card, for the same reason: drawing the feed again would bring the visitor back to its beginning.
 
+import { leaveUntold } from './failed-requests.js';
+
 // How far before the feed's end the next posts are asked for: about two phone screens, so that on a slow connection
 // they are in by the time the end is.
 const AHEAD = '1600px';
@@ -21,9 +23,11 @@ document.addEventListener('alpine:init', () => {
 
         init() {
             // Whoever only scrolls is told nothing of an answer that failed — a deploy under way, a session that ran
-            // out — by a dialog over the feed: the button is there to ask again, and then Livewire tells.
-            this.unhook = this.$wire.$interceptMessage('more', ({ onError }) => onError(({ preventDefault }) => {
+            // out — by a dialog over the feed: the button is there to ask again, and then it is told
+            // (failed-requests.js).
+            this.unhook = this.$wire.$interceptMessage('more', ({ onError }) => onError(({ response, preventDefault }) => {
                 if (! this.pressed) {
+                    leaveUntold(response);
                     preventDefault();
                 }
             }));

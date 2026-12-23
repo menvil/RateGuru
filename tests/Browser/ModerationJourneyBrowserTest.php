@@ -140,7 +140,7 @@ it('bans the author of a reported comment from the report, and the author can no
         ->assertVisible('@account-restriction-notice')
         ->type('@comment-body', 'Let me back in.')
         ->click('@comment-submit')
-        ->assertSeeIn('@comment-body-error', 'User is not allowed to comment.');
+        ->assertSeeIn('@comment-body-error', 'You are not allowed to comment.');
 
     expect(Comment::query()->where('body', 'Let me back in.')->exists())->toBeFalse();
 });

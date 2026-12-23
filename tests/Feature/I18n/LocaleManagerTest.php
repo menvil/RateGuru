@@ -303,6 +303,14 @@ it('skips a language the project does not offer', function () {
     expect(locales()->fromAcceptLanguage("{$withheld}-".strtoupper($withheld).",{$withheld};q=0.9,{$offered};q=0.8"))->toBe($offered);
 });
 
+it('looks among every installed language, offered or not, for a page drawn without the project\'s settings', function () {
+    [$offered, $withheld] = twoTranslatedLocales();
+    storeProjectLocales(['en', $offered]);
+
+    expect(locales()->fromAcceptLanguage("{$withheld};q=0.9,{$offered};q=0.8", amongInstalled: true))->toBe($withheld)
+        ->and(locales()->fromAcceptLanguage(unsupportedLocale(), amongInstalled: true))->toBeNull();
+});
+
 it('answers nothing, rather than the first offered language, when the browser asks for none of them', function (string $header) {
     expect(locales()->fromAcceptLanguage($header))->toBeNull();
 })->with([

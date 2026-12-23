@@ -66,7 +66,7 @@ it('names the board in the device\'s language', function () {
 
     planDailyPushesAt('2026-12-12 18:30');
 
-    expect(PushDelivery::query()->sole()->title)->toBe('Bob hat dich in der Bestenliste „Wochenpunkte“ überholt');
+    expect(PushDelivery::query()->sole()->title)->toBe('Bob hat Sie in der Rangliste „Wochenpunkte“ überholt');
 });
 
 it('tells a pass once, and a new pass by the same rival another day again', function () {

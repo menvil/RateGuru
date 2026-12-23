@@ -218,14 +218,14 @@ it('asks a guest to sign in, in the authentication modal too, only after a vote 
     $post = Post::factory()->published()->create();
 
     Livewire::test(PostVoting::class, ['postId' => $post->id])
-        ->assertDontSee('Sign in to vote.')
+        ->assertDontSee('Log in to vote.')
         ->assertNotDispatched('open-auth-modal')
         ->assertSee('wire:click.stop="vote(\'up\')"', false)
         ->assertSee('wire:click.stop="vote(\'down\')"', false)
         ->call('vote', VoteType::Up->value)
-        ->assertSet('error', 'Sign in to vote.')
-        ->assertSee('Sign in to vote.')
-        ->assertDispatched('post-vote-error', postId: $post->id, message: 'Sign in to vote.')
+        ->assertSet('error', 'Log in to vote.')
+        ->assertSee('Log in to vote.')
+        ->assertDispatched('post-vote-error', postId: $post->id, message: 'Log in to vote.')
         ->assertDispatched('open-auth-modal', mode: 'login', trigger: 'vote');
 
     $this->assertDatabaseCount('post_votes', 0);

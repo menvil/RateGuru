@@ -31,6 +31,7 @@ use App\Services\Media\Exceptions\VideoTooLargeException;
 use App\Services\Media\Exceptions\VideoTooLongException;
 use App\Support\Engagement\SiteFacts;
 use App\Support\Games\Play\GameVisitorResolver;
+use App\Support\Media\UploadRefusals;
 use App\Support\Posts\PostContentRules;
 use App\Support\Rating\RatingConfigurationManager;
 use App\Support\Rating\ViewerRatingScales;
@@ -491,7 +492,7 @@ final class UploadPostForm extends Component
     /** What the picture's own rules say of a linked picture — its type, size and dimensions — or null when it passes. */
     private function pictureRefusal(TemporaryUploadedFile $picture): ?string
     {
-        $validator = Validator::make(['image' => $picture], ['image' => Arr::except($this->rules()['image'], [0])], [], ['image' => __('ui.upload.image')]);
+        $validator = Validator::make(['image' => $picture], ['image' => Arr::except($this->rules()['image'], [0])], UploadRefusals::ofImage('image'), ['image' => __('ui.upload.image')]);
 
         return $validator->fails() ? $validator->errors()->first('image') : null;
     }
@@ -605,6 +606,18 @@ final class UploadPostForm extends Component
             'authorAnswers' => ['array'],
             'authorAnswers.*' => [Rule::in($this->authorAnswerChoices($ratingGroups))],
         ];
+    }
+
+    /** @return array<string, string> */
+    protected function messages(): array
+    {
+        return [...UploadRefusals::ofImage('image'), ...UploadRefusals::ofVideo('video')];
+    }
+
+    /** @return array<string, string> one tag or answer among several, named as one */
+    protected function validationAttributes(): array
+    {
+        return ['tagIds.*' => __('validation.attributes.tag'), 'authorAnswers.*' => __('validation.attributes.authorAnswers')];
     }
 
     /**

@@ -114,7 +114,7 @@ it('does not let the owner report their own post', function () {
     $post = Post::factory()->published()->for($owner)->create();
 
     expect(fn () => app(ReportContentAction::class)->handle($owner, $post, ReportReason::Spam))
-        ->toThrow(CannotReportContentException::class, 'User is not allowed to report content.');
+        ->toThrow(CannotReportContentException::class, 'You are not allowed to report content.');
 
     expect(Report::query()->count())->toBe(0)
         ->and($post->fresh()->reports_count)->toBe(0);
@@ -125,7 +125,7 @@ it('does not let an author report their own comment', function () {
     $comment = Comment::factory()->for(Post::factory()->published(), 'post')->for($author)->create(['status' => CommentStatus::Visible]);
 
     expect(fn () => app(ReportContentAction::class)->handle($author, $comment, ReportReason::Spam))
-        ->toThrow(CannotReportContentException::class, 'User is not allowed to report content.');
+        ->toThrow(CannotReportContentException::class, 'You are not allowed to report content.');
 
     expect(Report::query()->count())->toBe(0)
         ->and($comment->fresh()->reports_count)->toBe(0);
@@ -141,9 +141,9 @@ it('checks authorship on the rows it locks, not only on the instance it was give
     $partialComment = Comment::query()->select(['id', 'post_id', 'status', 'deleted_at'])->findOrFail($comment->id);
 
     expect(fn () => app(ReportContentAction::class)->handle($author, $partialPost, ReportReason::Spam))
-        ->toThrow(CannotReportContentException::class, 'User is not allowed to report content.')
+        ->toThrow(CannotReportContentException::class, 'You are not allowed to report content.')
         ->and(fn () => app(ReportContentAction::class)->handle($author, $partialComment, ReportReason::Spam))
-        ->toThrow(CannotReportContentException::class, 'User is not allowed to report content.');
+        ->toThrow(CannotReportContentException::class, 'You are not allowed to report content.');
 
     expect(Report::query()->count())->toBe(0);
 });
@@ -152,7 +152,7 @@ it('does not let a member report their own account', function () {
     $member = User::factory()->create();
 
     expect(fn () => app(ReportContentAction::class)->handle($member, $member, ReportReason::Spam))
-        ->toThrow(CannotReportContentException::class, 'User is not allowed to report content.');
+        ->toThrow(CannotReportContentException::class, 'You are not allowed to report content.');
 
     expect(Report::query()->count())->toBe(0);
 });
@@ -462,7 +462,7 @@ it('does not let an account report itself, whatever the modal was set to', funct
     $member = User::factory()->create();
 
     expect(fn () => app(ReportContentAction::class)->handle($member, $member, ReportReason::Spam))
-        ->toThrow(CannotReportContentException::class, 'User is not allowed to report content.');
+        ->toThrow(CannotReportContentException::class, 'You are not allowed to report content.');
 
     expect(Report::query()->count())->toBe(0);
 });

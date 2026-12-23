@@ -80,7 +80,9 @@ it('refuses a file of another type before any tool reads it', function () {
         ->set('title', 'Not a video')
         ->set('video', UploadedFile::fake()->createWithContent('notes.txt', 'plain text'))
         ->call('submit')
-        ->assertHasErrors(['video' => 'mimetypes']);
+        ->assertHasErrors(['video' => 'mimetypes'])
+        // What the site takes instead, by the names people know.
+        ->assertSee('This type of video is not supported. Choose MP4, MOV, WebM, GIF.');
 
     expect($runner->calls)->toBe([])
         ->and(Post::query()->count())->toBe(0);
@@ -119,6 +121,21 @@ it('says a file over the size limit is too large', function () {
         ->toThrow(VideoTooLargeException::class);
     expect($runner->calls)->toBe([])
         ->and(__('ui.upload.error_video_too_large', ['megabytes' => 100]))->toBe('This video is larger than 100 MB.');
+});
+
+it('says how large a video may be to an author whose file is larger', function () {
+    config(['uploads.videos.max_kilobytes' => 1536]);
+    $runner = bindRecordingMediaToolRunner();
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->set('title', 'A large clip')
+        ->set('video', UploadedFile::fake()->create('clip.mp4', 1537, 'video/mp4'))
+        ->call('submit')
+        ->assertHasErrors(['video' => 'max'])
+        ->assertSee('This video is larger than 1.5 MB.');
+
+    expect($runner->calls)->toBe([]);
 });
 
 it('asks for a picture when the video field holds no file at all', function () {

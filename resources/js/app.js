@@ -14,6 +14,7 @@
 // that names Livewire's settings.
 import '../../vendor/livewire/livewire/dist/livewire.js';
 import './livewire-parsed-answers.js';
+import './failed-requests.js';
 import './share.js';
 import './card-voting.js';
 import './save-post-connection.js';

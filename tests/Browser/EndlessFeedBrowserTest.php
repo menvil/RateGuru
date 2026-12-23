@@ -37,6 +37,9 @@ const FEED_CARDS = "document.querySelectorAll('[data-testid=\"post-card\"]').len
 /** The ids of the cards on the page, in their order; asserted free of repeats by comparing with a set of them. */
 const FEED_IDS_ONCE = "(() => { const ids = [...document.querySelectorAll('[data-testid=\"post-card\"]')].map((card) => card.dataset.postId); return new Set(ids).size === ids.length; })()";
 
+/** Whether the page says that its request failed, as the site does while a release is under way (failed-requests.js). */
+const FEED_FAILURE_TOLD = "document.querySelector('[data-testid=\"toast-container\"]').textContent.includes('The site is being updated.')";
+
 const TO_THE_END = 'window.scrollTo(0, document.body.scrollHeight)';
 
 /** How far down the screen a post's card is, to the nearest ten pixels. */
@@ -178,13 +181,12 @@ it('asks again by its button after a failure, and takes whoever pressed it to th
     $page->script("window.__fetch = window.fetch; window.__asked = 0; window.fetch = () => { window.__asked++; return Promise.resolve(new Response('Be right back', { status: 503 })); }");
     waitForScript($page, '('.TO_THE_END.', window.__asked > 0)');
     waitForScript($page, "{$feed}.loading === false && getComputedStyle({$button}).display !== 'none'");
-    // Nobody pressed anything, so no dialog tells of it.
-    expect($page->script("document.getElementById('livewire-error') === null"))->toBeTrue();
+    // Nobody pressed anything, so nothing tells of it.
+    expect($page->script(FEED_FAILURE_TOLD))->toBeFalse();
 
     // A press of the button is told that it failed too.
     $page->script("{$button}.click()");
-    waitForScript($page, "document.getElementById('livewire-error') !== null");
-    $page->script("document.getElementById('livewire-error').remove(); document.body.style.overflow = ''");
+    waitForScript($page, FEED_FAILURE_TOLD);
     waitForScript($page, "{$feed}.loading === false && getComputedStyle({$button}).display !== 'none'");
     $before = (int) $page->script(FEED_CARDS);
 
@@ -210,7 +212,7 @@ it('answers a press made while it was asking by itself', function () {
         feed.more(true);
     JS);
     waitForScript($page, 'typeof window.answerFeed === "function" && (window.answerFeed(), true)');
-    waitForScript($page, "document.getElementById('livewire-error') !== null");
+    waitForScript($page, FEED_FAILURE_TOLD);
 });
 
 it('goes back to its beginning for a post just uploaded, and goes on again from there', function () {
