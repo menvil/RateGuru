@@ -67,6 +67,7 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
                 bucketId=*) id="${1#*=}" ;;
                 startFileId=*) page="${1#*=}" ;;
                 startFileName=*) from="${1#*=}" ;;
+                prefix=) echo '{"code":"bad_request","message":"bad query string"}' > "$out"; echo -n 400; exit 0 ;;
                 prefix=*) prefix="${1#*=}" ;;
             esac
             shift
