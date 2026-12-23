@@ -116,7 +116,15 @@ checked and sent, as a sign-up requires them.
 
 The reset-link state is that panel without providers: its form
 (`<x-auth.forgot-password-form>`), its primary button, and the way back to
-login.
+login. Once the link is sent, the form gives way to a screen that says where
+it went (`<x-auth.reset-link-sent>`): Change brings the form back with the
+address in it, and Send again asks for another link for the same address. That
+second request marks itself (`_auth_resend`): once sent, the screen says it was
+sent again, and a refusal — one link a minute — comes back to the same screen.
+
+A step with no field in it — which provider an account signs in with, a link
+sent — gives the focus to its words, not to a link: a screen reader reads them
+out, and no focus ring appears that the person did not call up with Tab.
 
 The standalone pages render the very same panel, so the two surfaces cannot
 drift apart; `/login` and `/register` are the same screen. The guest layout
@@ -150,7 +158,7 @@ backslash, control character or whitespace. Anything else becomes `/`.
 |---|---|---|
 | success | as before (`intended`, or the dashboard) | the page it was opened on, through Laravel's intended URL |
 | validation failure | back to the page, default error bag | the page it was opened on, `authModal` error bag |
-| reset link sent | back to the page with the status | the page it was opened on, modal open in the reset-link state, saying so |
+| reset link sent | back to the page, saying where it went | the page it was opened on, modal open in the reset-link state, saying so |
 | expected provider failure | `/login` with the message | the page it was opened on, modal open in the mode it started in |
 | pending social link | `/login` with the message | the page it was opened on, modal open in **login** mode |
 

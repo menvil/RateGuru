@@ -59,6 +59,8 @@ return [
         'title' => 'Resetowanie hasła',
         'intro' => 'Podaj swój adres e-mail, a wyślemy Ci link do ustawienia nowego hasła.',
         'action' => 'Wyślij mi link',
+        'not_arrived' => 'Jeśli e-mail nie dotrze w ciągu kilku minut, sprawdź folder ze spamem.',
+        'sent_again' => 'Wysłaliśmy e-mail ponownie.',
     ],
 
     'reset_password' => [

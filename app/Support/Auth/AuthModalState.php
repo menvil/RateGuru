@@ -22,6 +22,9 @@ final readonly class AuthModalState
         public bool $open,
         public AuthModalMode $mode,
         public ?string $notice,
+        /** Where a reset link asked for in the modal has just been sent. */
+        public ?string $resetLinkSentTo = null,
+        public bool $resetLinkSentAgain = false,
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -30,11 +33,14 @@ final readonly class AuthModalState
 
         if (is_array($flash)) {
             $notice = $flash['notice'] ?? null;
+            $sentTo = $flash[AuthSurfaceContext::RESET_LINK_SENT_TO] ?? null;
 
             return new self(
                 true,
                 AuthModalMode::fromInput($flash['mode'] ?? null),
                 is_string($notice) && $notice !== '' ? $notice : null,
+                is_string($sentTo) && $sentTo !== '' ? $sentTo : null,
+                ($flash[AuthSurfaceContext::RESET_LINK_SENT_AGAIN] ?? null) === true,
             );
         }
 

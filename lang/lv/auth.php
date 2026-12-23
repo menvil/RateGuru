@@ -59,6 +59,8 @@ return [
         'title' => 'Paroles atiestatīšana',
         'intro' => 'Ievadiet savu e-pasta adresi, un mēs nosūtīsim saiti jaunas paroles izvēlei.',
         'action' => 'Nosūtīt saiti',
+        'not_arrived' => 'Ja e-pasts nepienāk dažu minūšu laikā, pārbaudiet surogātpasta mapi.',
+        'sent_again' => 'Mēs nosūtījām e-pastu vēlreiz.',
     ],
 
     'reset_password' => [

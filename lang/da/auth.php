@@ -59,6 +59,8 @@ return [
         'title' => 'Nulstil adgangskode',
         'intro' => 'Indtast din e-mailadresse, så sender vi dig et link, hvor du kan vælge en ny adgangskode.',
         'action' => 'Send mig et link',
+        'not_arrived' => 'Hvis e-mailen ikke kommer inden for et par minutter, så kig i din spammappe.',
+        'sent_again' => 'Vi har sendt e-mailen igen.',
     ],
 
     'reset_password' => [

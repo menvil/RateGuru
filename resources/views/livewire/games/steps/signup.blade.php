@@ -234,7 +234,8 @@
 
     {{-- The email's account was made through Google or Facebook and has no password: that provider, or a password to set. --}}
     <div class="rg-game__signup-step" x-show="step === 'provider'" style="display: none" data-testid="game-signin-provider">
-        <p class="rg-game__signup-as">
+        {{-- No field here: whose account it is takes the focus, to be read out, and a text shows no ring as a link would. --}}
+        <p class="rg-game__signup-as" tabindex="-1" data-signin-focus>
             <span dir="ltr" x-text="email"></span> ·
             <button type="button" class="rg-game__link" x-on:click="back()">{{ __('games.play.signup_change') }}</button>
         </p>
@@ -258,7 +259,7 @@
             <p class="rg-game__lead" x-text="switchedOff(provider.value)"></p>
         </template>
         <p class="rg-game__signup-login">
-            <button type="button" class="rg-game__link" x-on:click="$dispatch('open-auth-modal', { mode: @js(AuthModalMode::ForgotPassword->value) })" data-signin-focus data-testid="game-signin-set-password">{{ __('auth.social.unavailable_set_password') }}</button>
+            <button type="button" class="rg-game__link" x-on:click="$dispatch('open-auth-modal', { mode: @js(AuthModalMode::ForgotPassword->value) })" data-testid="game-signin-set-password">{{ __('auth.social.unavailable_set_password') }}</button>
         </p>
     </div>
 </form>

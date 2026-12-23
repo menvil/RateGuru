@@ -59,6 +59,8 @@ return [
         'title' => 'Resetiranje lozinke',
         'intro' => 'Upišite svoju adresu e-pošte i poslat ćemo vam poveznicu za odabir nove lozinke.',
         'action' => 'Pošalji mi poveznicu',
+        'not_arrived' => 'Ako e-poruka ne stigne za nekoliko minuta, provjerite mapu s neželjenom poštom.',
+        'sent_again' => 'Ponovno smo poslali e-poruku.',
     ],
 
     'reset_password' => [

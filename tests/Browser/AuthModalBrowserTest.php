@@ -12,6 +12,7 @@ use App\Models\User;
 use Database\Seeders\DefaultRatingConfigurationSeeder;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 use Tests\Browser\Support\MobileViewports;
 
 use function Pest\Laravel\assertAuthenticated;
@@ -135,7 +136,49 @@ it('names the provider an account without a password signs in with, and offers t
         ->assertMissing('[data-testid="auth-modal-login-form"]')
         ->assertMissing('[data-testid="auth-modal-register-form"]');
 
-    waitForScript($page, 'document.activeElement.dataset.testid', 'modal-email-first-set-password');
+    // The words take the focus, to be read out: on the link it would draw a ring around it nobody asked for.
+    waitForScript($page, 'document.activeElement.dataset.testid', 'modal-email-first-provider-lines');
+    expect($page->script('getComputedStyle(document.activeElement).outlineStyle'))->toBe('none');
+});
+
+it('says where the reset link went instead of asking for the email again, and lets it be put right', function () {
+    Notification::fake();
+    User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+
+    continueWithEmail($page, 'forgetful@rateguru.test', 'password')
+        ->click(SIGN_IN_PANEL.' [data-testid="auth-modal-login-forgot-password"]')
+        ->type('[data-testid="auth-modal-forgot-password-email"]', 'forgetful@rateguru.test');
+
+    submitAndWaitForNewPage($page, '[data-testid="auth-modal-forgot-password-submit"]')
+        ->assertVisible('[data-testid="auth-modal-reset-link-sent"]')
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-email"]', 'forgetful@rateguru.test')
+        // The question for the email, and its field, are out of sight.
+        ->assertMissing('[data-testid="auth-modal-forgot-password-form"]');
+
+    // Asked for again at once: refused, on the same screen.
+    submitAndWaitForNewPage($page, '[data-testid="auth-modal-reset-link-resend"]')
+        ->assertVisible('[data-testid="auth-modal-reset-link-sent"]')
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-refused"]', 'Please wait a little before trying again.')
+        ->click('[data-testid="auth-modal-reset-link-change"]')
+        ->assertVisible('[data-testid="auth-modal-forgot-password-form"]')
+        ->assertMissing('[data-testid="auth-modal-reset-link-sent"]')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'forgetful@rateguru.test');
+
+    waitForScript($page, 'document.activeElement.id', 'modal-forgot-password-email');
+});
+
+it('gives the focus on the page of its own to the words that the reset link was sent', function () {
+    Notification::fake();
+    User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    $page = visit(route('password.request'))->type('[data-testid="forgot-password-email"]', 'forgetful@rateguru.test');
+
+    submitAndWaitForNewPage($page, '[data-testid="forgot-password-submit"]')
+        ->assertVisible('[data-testid="reset-link-sent"]');
+
+    waitForScript($page, 'document.activeElement.textContent.trim()', __('passwords.sent'));
 });
 
 it('starts from the email again when opened anew after a wrong password, the refusal gone', function () {

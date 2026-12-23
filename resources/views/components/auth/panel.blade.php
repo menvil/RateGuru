@@ -11,9 +11,10 @@
     next, so there is no switch between them. A provider switched off while
     accounts still sign in with it is named in a notice where the providers
     are, pointing those people to setting a password. The reset-link request
-    is the same screen without providers: its form, then the way back to
-    logging in. The standalone pages and every mode of the modal are this
-    component, so the two surfaces cannot drift apart.
+    is the same screen without providers: its form — or, once the link is on
+    its way, where it went — then the way back to logging in. The standalone
+    pages and every mode of the modal are this component, so the two surfaces
+    cannot drift apart.
 
     $socialProviders and $unavailableSocialProviders come from the view
     composer in AppServiceProvider.
@@ -28,6 +29,8 @@
     'returnTo' => null,
     'active' => true,
     'notice' => null,
+    'resetLinkSentTo' => null,
+    'resetLinkSentAgain' => false,
 ])
 
 @php
@@ -41,6 +44,10 @@
     $socialErrors = $active
         ? ($errors ?? new ViewErrorBag)->getBag($isModal ? AuthSurfaceContext::ERROR_BAG : 'default')->get('social')
         : [];
+    // A link asked for again that was refused — too soon after the last — comes back to where it was asked for.
+    if ($active && $mode === AuthModalMode::ForgotPassword && old(AuthSurfaceContext::RESEND_FIELD) !== null && is_string(old('email'))) {
+        $resetLinkSentTo ??= old('email');
+    }
     $hasProviderBlock = $offersProviders || $socialErrors !== [] || $namesUnavailable;
 
     $prompt = __('auth.prompts.remembered_password');
@@ -102,7 +109,11 @@
     @endif
 
     @if ($mode === AuthModalMode::ForgotPassword)
-        <x-auth.forgot-password-form :surface="$surface" :return-to="$returnTo" :active="$active" />
+        @if (filled($resetLinkSentTo))
+            <x-auth.reset-link-sent :surface="$surface" :return-to="$returnTo" :active="$active" :email="$resetLinkSentTo" :again="$resetLinkSentAgain" />
+        @else
+            <x-auth.forgot-password-form :surface="$surface" :return-to="$returnTo" :active="$active" />
+        @endif
     @else
         <x-auth.email-first :surface="$surface" :return-to="$returnTo" :active="$active" />
     @endif

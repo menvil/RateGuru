@@ -59,6 +59,8 @@ return [
         'title' => 'Salasanan palautus',
         'intro' => 'Anna sähköpostiosoitteesi, niin lähetämme sinulle linkin uuden salasanan valitsemiseen.',
         'action' => 'Lähetä minulle linkki',
+        'not_arrived' => 'Jos viesti ei saavu muutamassa minuutissa, tarkista roskapostikansio.',
+        'sent_again' => 'Lähetimme viestin uudelleen.',
     ],
 
     'reset_password' => [

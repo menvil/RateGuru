@@ -59,6 +59,8 @@ return [
         'title' => 'Resetează parola',
         'intro' => 'Introduceți adresa de e-mail și vă vom trimite un link pentru a alege o parolă nouă.',
         'action' => 'Trimite-mi un link',
+        'not_arrived' => 'Dacă e-mailul nu ajunge în câteva minute, verificați dosarul Spam.',
+        'sent_again' => 'Am trimis din nou e-mailul.',
     ],
 
     'reset_password' => [

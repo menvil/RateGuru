@@ -87,6 +87,8 @@
                 :return-to="$returnTo"
                 :active="$state->isActive(AuthModalMode::ForgotPassword)"
                 :notice="$state->isActive(AuthModalMode::ForgotPassword) ? $state->notice : null"
+                :reset-link-sent-to="$state->resetLinkSentTo"
+                :reset-link-sent-again="$state->resetLinkSentAgain"
             />
         </div>
     </x-ui.modal>

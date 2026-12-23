@@ -59,6 +59,8 @@ return [
         'title' => 'Endurstilla lykilorð',
         'intro' => 'Sláðu inn netfangið þitt og við sendum þér tengil til að velja nýtt lykilorð.',
         'action' => 'Senda mér tengil',
+        'not_arrived' => 'Ef pósturinn berst ekki innan nokkurra mínútna skaltu athuga ruslpóstinn.',
+        'sent_again' => 'Við höfum sent póstinn aftur.',
     ],
 
     'reset_password' => [

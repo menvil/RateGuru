@@ -59,6 +59,8 @@ return [
         'title' => 'Ponastavitev gesla',
         'intro' => 'Vpišite svoj e-poštni naslov in poslali vam bomo povezavo za nastavitev novega gesla.',
         'action' => 'Pošlji mi povezavo',
+        'not_arrived' => 'Če e-pošta ne prispe v nekaj minutah, preverite mapo z vsiljeno pošto.',
+        'sent_again' => 'E-pošto smo poslali znova.',
     ],
 
     'reset_password' => [

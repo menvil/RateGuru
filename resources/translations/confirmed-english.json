@@ -20,6 +20,8 @@
     "auth.fields.username": "e3b89e9d33f88e52",
     "auth.forgot_password.action": "3759255024901bf3",
     "auth.forgot_password.intro": "43153c9726f216f1",
+    "auth.forgot_password.not_arrived": "f91680804f273616",
+    "auth.forgot_password.sent_again": "3f7f391d3f47d819",
     "auth.forgot_password.title": "e0edfeb3a71a1002",
     "auth.login.action": "c189840cf7e2d6f6",
     "auth.login.forgot_password": "afd25fdf17c7f534",

@@ -247,6 +247,9 @@ it('asks about the email first, and posts the password of an account to the site
             'data-testid="game-signin-forgot"',
             'data-testid="game-signin-submit"',
             'data-testid="game-signin-provider"',
+            // The step has no field: its words take the focus, not the link, which would draw a ring around itself.
+            'tabindex="-1" data-signin-focus',
+            'data-testid="game-signin-set-password"',
         ]);
 });
 
