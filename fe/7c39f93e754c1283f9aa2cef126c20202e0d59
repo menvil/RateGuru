@@ -1,0 +1,36 @@
+infrastructure/scripts/prepare-public-https
+  s_4b9dc6ab6b25d3::t_91673d2be02773 1097-1101,1437,1610
+tests/Feature/LiveUpdates/BellToldOfNoticesTest.php
+  s_4b9dc6ab6b25d3::t_91673d2be02773 132-133
+resources/views/livewire/notifications/notification-bell.blade.php
+  s_4b9dc6ab6b25d3::t_91673d2be02773 4,7-8,10-12,17,38
+infrastructure/scripts/install-live-updates
+  s_4b9dc6ab6b25d3::t_91673d2be02773 196-198,443-444,446,450,453-454,461-479,481-482,484-488,527,537
+tests/Feature/Architecture/InstallLiveUpdatesTest.php
+  s_4b9dc6ab6b25d3::t_b8061c62726874 49
+  s_4b9dc6ab6b25d3::t_91673d2be02773 36,434-441,689,692,710-738
+tests/Browser/LiveBellBrowserTest.php
+  s_4b9dc6ab6b25d3::t_91673d2be02773 326-333,335-340,342-354
+  s_4b9dc6ab6b25d3::t_d2d8b5646405f2 341
+  s_4b9dc6ab6b25d3::t_4512a2f7c8f838 334
+resources/js/live-updates.js
+  s_4b9dc6ab6b25d3::t_91673d2be02773 255-256,259
+tests/Feature/Architecture/PublicHttpsTest.php
+  s_4b9dc6ab6b25d3::t_91673d2be02773 956-964
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "fe7c39f93e754c1283f9aa2cef126c20202e0d59",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
