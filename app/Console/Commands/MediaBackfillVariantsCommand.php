@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Enums\MediaKind;
 use App\Enums\MediaStatus;
 use App\Models\MediaAsset;
+use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaLifecycleService;
 use App\Services\Media\MediaVariantGenerator;
 use App\Services\Media\MediaVariantSpecification;
@@ -143,7 +144,7 @@ final class MediaBackfillVariantsCommand extends Command
     /** A picture a moderator took off the public disk (MediaLifecycleService::withdraw()). */
     private static function withdrawn(MediaAsset $asset): bool
     {
-        return $asset->disk === (string) config('media.disks.private')
+        return app(MediaDisks::class)->isPrivate($asset->disk)
             || str_starts_with((string) $asset->path, MediaLifecycleService::WITHDRAWN_DIRECTORY.'/');
     }
 

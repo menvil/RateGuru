@@ -5501,6 +5501,14 @@
         padding-block: var(--rg-admin-space-1);
     }
 
+    /* A cloud service's connection, in its drawer (livewire.admin.media-stores) */
+    .rg-admin-settings__store {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-5);
+        padding: var(--rg-admin-space-5);
+    }
+
     .rg-admin-settings__field {
         display: flex;
         flex-direction: column;

@@ -4,7 +4,6 @@ namespace App\Services\Media;
 
 use App\Enums\MediaVisibility;
 use App\Services\Media\Exceptions\MediaStorageException;
-use Illuminate\Filesystem\FilesystemManager;
 use Throwable;
 
 final class FilesystemMediaStorage implements MediaStorage
@@ -17,7 +16,7 @@ final class FilesystemMediaStorage implements MediaStorage
     private const MAX_ORIGINAL_FILENAME_LENGTH = 255;
 
     public function __construct(
-        private readonly FilesystemManager $filesystem,
+        private readonly MediaDisks $disks,
         private readonly MediaPathGenerator $pathGenerator,
     ) {}
 
@@ -26,7 +25,7 @@ final class FilesystemMediaStorage implements MediaStorage
         $path = $this->pathGenerator->generate($request, $image->extension);
 
         try {
-            $written = $this->filesystem->disk($request->disk)->put(
+            $written = $this->disks->filesystem($request->disk)->put(
                 $path,
                 $image->bytes,
                 $request->visibility === MediaVisibility::Public ? 'public' : 'private',
@@ -61,7 +60,7 @@ final class FilesystemMediaStorage implements MediaStorage
     public function putContents(MediaLocation $location, string $contents, MediaVisibility $visibility): void
     {
         try {
-            $written = $this->filesystem->disk($location->disk)->put(
+            $written = $this->disks->filesystem($location->disk)->put(
                 $location->path,
                 $contents,
                 $visibility === MediaVisibility::Public ? 'public' : 'private',
@@ -84,7 +83,7 @@ final class FilesystemMediaStorage implements MediaStorage
         }
 
         try {
-            $written = $this->filesystem->disk($location->disk)->writeStream(
+            $written = $this->disks->filesystem($location->disk)->writeStream(
                 $location->path,
                 $stream,
                 ['visibility' => $visibility === MediaVisibility::Public ? 'public' : 'private'],
@@ -108,7 +107,8 @@ final class FilesystemMediaStorage implements MediaStorage
         $target = @fopen($localPath, 'wb');
 
         try {
-            if ($target === false || stream_copy_to_stream($source, $target) === false) {
+            // A download that breaks off ends the stream like its end does: a part of the file would pass for all of it.
+            if ($target === false || stream_copy_to_stream($source, $target) !== $this->size($location)) {
                 throw MediaStorageException::couldNotReadStream($location->disk, $location->path);
             }
         } finally {
@@ -123,7 +123,7 @@ final class FilesystemMediaStorage implements MediaStorage
     /** @phpstan-impure see MediaStorage::exists() */
     public function exists(MediaLocation $location): bool
     {
-        return $this->filesystem->disk($location->disk)->exists($location->path);
+        return $this->disks->filesystem($location->disk)->exists($location->path);
     }
 
     public function size(MediaLocation $location): int
@@ -132,12 +132,12 @@ final class FilesystemMediaStorage implements MediaStorage
             throw MediaStorageException::notFound($location->disk, $location->path);
         }
 
-        return $this->filesystem->disk($location->disk)->size($location->path);
+        return $this->disks->filesystem($location->disk)->size($location->path);
     }
 
     public function readStream(MediaLocation $location)
     {
-        $stream = $this->filesystem->disk($location->disk)->readStream($location->path);
+        $stream = $this->disks->filesystem($location->disk)->readStream($location->path);
 
         if ($stream === null) {
             throw MediaStorageException::notFound($location->disk, $location->path);
@@ -148,7 +148,7 @@ final class FilesystemMediaStorage implements MediaStorage
 
     public function delete(MediaLocation $location): void
     {
-        if (! $this->filesystem->disk($location->disk)->delete($location->path)) {
+        if (! $this->disks->filesystem($location->disk)->delete($location->path)) {
             throw MediaStorageException::couldNotDelete($location->disk, $location->path);
         }
     }
@@ -164,7 +164,7 @@ final class FilesystemMediaStorage implements MediaStorage
 
     public function allFiles(string $disk, string $directory): array
     {
-        return $this->filesystem->disk($disk)->allFiles($directory);
+        return $this->disks->filesystem($disk)->allFiles($directory);
     }
 
     public function lastModified(MediaLocation $location): int
@@ -174,7 +174,7 @@ final class FilesystemMediaStorage implements MediaStorage
         }
 
         try {
-            return $this->filesystem->disk($location->disk)->lastModified($location->path);
+            return $this->disks->filesystem($location->disk)->lastModified($location->path);
         } catch (Throwable $exception) {
             // The file existed a moment ago (checked above) but the actual
             // metadata read just failed — most plausibly a real race (e.g.
