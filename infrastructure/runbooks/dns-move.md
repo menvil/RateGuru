@@ -28,7 +28,8 @@ before the change.
    infrastructure/scripts/compare-dns-zones \
      --from ns10.uadns.com --to NAME.ns.cloudflare.com --domain myprojects.pp.ua \
      --name www --name mail --name ftp --name staging --name '*.staging' \
-     --name stg --name '*.stg'
+     --name stg --name '*.stg' --name rateguru.staging \
+     --name media.rateguru.staging --name static.rateguru.staging
    ```
 
    It asks each provider's own server, not the public ones, so it works before
@@ -42,17 +43,21 @@ before the change.
    changed at one is changed at the other; the comparison finds the ones that
    were not.
 
-## A name that only a wildcard answers
+## Names that only a wildcard answers
 
-A wildcard stops answering below any name that has a record. With
-`*.staging.example.com` alone, `app.staging.example.com` and
-`static.app.staging.example.com` both answer. Add a record for
-`media.app.staging.example.com`, as a bucket's own domain does, and by the
-standard (RFC 4592) neither does any more: the site is gone the moment its media
-moves. Providers differ in how far they follow it.
+A wildcard answers a name only while nothing on the way to it has a record
+(RFC 4592). With `*.staging.example.com` alone, `app.staging.example.com`,
+`media.app.staging.example.com` and `static.app.staging.example.com` all answer.
+Give any one of the three a record and the wildcard answers none of the others:
+one for the site takes its pictures away, one for the pictures takes the site.
 
-So before a name gets a record of its own, give one to the site it belongs to
-and to every other name beside it, with the address the wildcard gives now.
+So they get their records together, in one go: the site and every name under it,
+with the address the wildcard gives now. Name each of them to the comparison. A
+name neither provider has an address for is told of as `NOWHERE`: nobody can open
+it.
+
+On the day the media moves to a bucket, its record is deleted and the bucket's
+own domain attached at once.
 
 ## What it does not see
 

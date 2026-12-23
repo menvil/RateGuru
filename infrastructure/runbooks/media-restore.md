@@ -218,9 +218,9 @@ Once the copy at Backblaze has every file: an empty bucket is an alarm.
 
    Not one made in Backblaze's panel: *Read Only* there can read the pictures.
 2. **A GitHub Environment** of its own, `staging-media-watch` for staging:
-   Settings → Environments → New environment. No required reviewers, or the run
-   would wait for one. Deployment branches and tags: the branch `develop`, and
-   nothing else.
+   Settings → Environments. GitHub made it, empty and open to every branch, the
+   first time the workflow ran. No required reviewers, or the run would wait for
+   one. Deployment branches and tags: the branch `develop`, and nothing else.
    - Secrets: `MEDIA_WATCH_KEY_ID`, `MEDIA_WATCH_KEY`, `MEDIA_WATCH_OPEN_BUCKET`
      and `MEDIA_WATCH_CLOSED_BUCKET`. The buckets' names as well: the repository
      is public, and a run's log prints what is a variable.

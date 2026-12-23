@@ -12,14 +12,17 @@
 # public, media and static host names, and what its mail is received, signed and
 # judged by. --name adds one more, relative to the domain or whole, and may be
 # a wildcard. A name nobody is told of here cannot be missed by it: compare the
-# number of records in both panels too.
+# number of records in both panels too. One given with --name that neither
+# provider has a record of, of these types, is told of: whoever gave it counts on
+# it, and a wildcard answers nothing below a name with a record of its own.
 #
 # It also says whether the registry still holds a fingerprint of the domain's
 # DNSSEC key. While it does, the resolvers that check it refuse every answer of
 # a provider that signs with another key, so it is taken out first, at the
 # registrar, and has to have expired.
 #
-# Exit 0 only when every answer is the same and there is no such fingerprint.
+# Exit 0 only when every answer is the same, every --name has a record and there
+# is no such fingerprint.
 # Read-only: it asks public servers and changes nothing. Run it from a checkout,
 # anywhere; nothing of it is installed on a host.
 #
@@ -180,7 +183,8 @@ answer() {
 }
 
 main() {
-    local name type before after differ=0 same=0 whole fingerprint
+    local name type before after differ=0 same=0 nowhere=0 found whole fingerprint
+    local -A wanted=()
     parse_args "$@"
     [[ -z "${TARGET_ID}" ]] || names_of_target
 
@@ -190,6 +194,7 @@ main() {
     for name in "${EXTRA_NAMES[@],,}"; do
         [[ "${name}" == "${DOMAIN}" || "${name}" == *."${DOMAIN}" ]] && whole="${name}" || whole="${name}.${DOMAIN}"
         NAMES+=("${whole}")
+        wanted["${whole}"]=1
     done
     mapfile -t NAMES < <(printf '%s\n' "${NAMES[@]}" | tr '[:upper:]' '[:lower:]' | LC_ALL=C sort -u)
 
@@ -202,6 +207,7 @@ main() {
             continue
         fi
 
+        found=0
         for type in "${TYPES[@]}"; do
             # A wildcard is asked for by a name nobody has.
             before="$(answer "${FROM}" "${type}" "${name/#\*/no-such-host-$$}")" || exit 1
@@ -210,6 +216,7 @@ main() {
             [[ "${before}" != "(no such name)" ]] || before="(nothing)"
             [[ "${after}" != "(no such name)" ]] || after="(nothing)"
 
+            [[ "${before}${after}" == "(nothing)(nothing)" ]] || found=1
             if [[ "${before}" != "${after}" ]]; then
                 differ=$((differ + 1))
                 printf '  DIFFERS  %s %s\n' "${name}" "${type}"
@@ -220,6 +227,11 @@ main() {
                 printf '  SAME     %s %s\n' "${name}" "${type}"
             fi
         done
+
+        if [[ "${found}" == 0 && -n "${wanted[${name}]:-}" ]]; then
+            nowhere=$((nowhere + 1))
+            printf '  NOWHERE  %s has no record at either (%s): it needs one of its own\n' "${name}" "${TYPES[*]}"
+        fi
     done
 
     fingerprint="$("${DIG_BIN}" "@${PUBLIC_RESOLVER}" +time=5 +tries=2 +nocmd +noall +comments +answer DS "${DOMAIN}" 2>&1)" \
@@ -236,7 +248,7 @@ main() {
     (( same > 0 )) || fail "neither server has a single record of these names — nothing was compared"
     printf '%d the same, %d different.\n' "${same}" "${differ}"
 
-    [[ "${differ}" == 0 && -z "${fingerprint}" ]]
+    [[ "${differ}" == 0 && "${nowhere}" == 0 && -z "${fingerprint}" ]]
 }
 
 main "$@"
