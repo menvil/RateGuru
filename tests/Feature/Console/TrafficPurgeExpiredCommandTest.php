@@ -6,7 +6,9 @@ use App\Models\AnalyticsCell;
 use App\Models\AnalyticsCellAccount;
 use App\Models\AnalyticsDirtyDay;
 use App\Models\AnalyticsFirstPostCell;
+use App\Models\AnalyticsFunnelCell;
 use App\Models\AnalyticsGameDay;
+use App\Models\AnalyticsLandingPostCell;
 use App\Models\AnalyticsPerson;
 use App\Models\AnalyticsPid;
 use App\Models\AnalyticsVisit;
@@ -68,7 +70,7 @@ it('deletes what is past its retention and keeps the rest', function () {
         ->and(TrafficSpendDay::query()->pluck('id')->all())->toBe([$keptDay->id]);
 });
 
-it('deletes the cells of people and the sums of game days with their days’ visits, and a browser’s number once no visit names it, never the highest', function () {
+it('deletes the cells of people, of the registration steps and of the posts landed on and the sums of game days with their days’ visits, and a browser’s number once no visit names it, never the highest', function () {
     $cell = fn (string $day): array => ['level' => 'device', 'network_day' => $day, 'device' => 'mobile'];
     AnalyticsCell::query()->insert([$cell('2025-10-01'), $cell('2026-11-01')]);
     AnalyticsCellAccount::query()->insert([[...$cell('2025-10-01'), 'signup_day' => '2025-10-01'], [...$cell('2026-11-01'), 'signup_day' => '2026-11-01']]);
@@ -79,16 +81,22 @@ it('deletes the cells of people and the sums of game days with their days’ vis
 
     $gameDay = fn (string $day): array => ['level' => 'all', 'network_day' => $day, 'arrival_day' => $day, 'game_id' => 1, 'channel' => 'direct', 'device' => 'mobile', 'first_at' => $day.' 10:00:00'];
     AnalyticsGameDay::query()->insert([$gameDay('2025-10-01'), $gameDay('2026-11-01')]);
+    AnalyticsFunnelCell::query()->insert([['level' => AnalyticsFunnelCell::DAY, 'network_day' => '2025-10-01'], ['level' => AnalyticsFunnelCell::DAY, 'network_day' => '2026-11-01']]);
+    AnalyticsLandingPostCell::query()->insert([['network_day' => '2025-10-01', 'landing_post_id' => 7], ['network_day' => '2026-11-01', 'landing_post_id' => 7]]);
 
     $this->artisan('traffic:purge-expired', ['--chunk' => 1])->assertSuccessful()
         ->expectsOutput('Deleted 1 cells of people.')
         ->expectsOutput('Deleted 1 sums of game days.')
+        ->expectsOutput('Deleted 1 cells of registration steps.')
+        ->expectsOutput('Deleted 1 cells of landing posts.')
         ->expectsOutput('Deleted 1 browser numbers.');
 
     expect(AnalyticsCell::query()->pluck('network_day')->all())->toBe(['2026-11-01'])
         ->and(AnalyticsCellAccount::query()->pluck('network_day')->all())->toBe(['2026-11-01'])
         ->and(AnalyticsPid::query()->orderBy('pid')->pluck('pid')->all())->toBe([1, 3])
-        ->and(AnalyticsGameDay::query()->pluck('network_day')->all())->toBe(['2026-11-01']);
+        ->and(AnalyticsGameDay::query()->pluck('network_day')->all())->toBe(['2026-11-01'])
+        ->and(AnalyticsFunnelCell::query()->pluck('network_day')->all())->toBe(['2026-11-01'])
+        ->and(AnalyticsLandingPostCell::query()->pluck('network_day')->all())->toBe(['2026-11-01']);
 });
 
 it('moves a browser’s first day on to the earliest of its visits left, so the rows count who came back as the visits do', function () {
