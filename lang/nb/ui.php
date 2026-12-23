@@ -66,6 +66,8 @@ return [
         'submit' => 'Send melding',
         'sent' => 'Meldingen din er sendt til administrasjonen.',
         'undeliverable' => 'Meldingen din kunne ikke leveres akkurat nå fordi dette nettstedet ikke har noen kontaktadresse konfigurert. Prøv igjen senere.',
+        'refused' => 'Vi kunne ikke bekrefte at meldingen ble sendt av et menneske. Prøv igjen.',
+        'check_not_loaded' => 'Sikkerhetskontrollen ble ikke lastet inn. Slå på JavaScript eller last inn siden på nytt for å sende meldingen.',
     ],
     'post' => [
         'upload' => 'Last opp innlegg',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Skjul',
         'delete' => 'Slett',
         'view_more' => 'Vis flere kommentarer',
+        'show_more_replies' => 'Vis :count svar til|Vis :count svar til',
         'tombstone_deleted' => '[kommentaren er slettet]',
         'tombstone_hidden' => '[kommentaren er fjernet av en moderator]',
         'count' => ':count kommentar|:count kommentarer',

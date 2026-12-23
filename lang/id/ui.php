@@ -66,6 +66,8 @@ return [
         'submit' => 'Kirim pesan',
         'sent' => 'Pesanmu telah dikirim ke pengelola situs.',
         'undeliverable' => 'Pesanmu tidak dapat dikirim saat ini karena situs ini belum memiliki alamat kontak. Silakan coba lagi nanti.',
+        'refused' => 'Kami tidak dapat memastikan bahwa pesan ini dikirim oleh manusia. Coba lagi.',
+        'check_not_loaded' => 'Pemeriksaan keamanan tidak termuat. Aktifkan JavaScript atau muat ulang halaman untuk mengirim pesan.',
     ],
     'post' => [
         'upload' => 'Unggah postingan',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Sembunyikan',
         'delete' => 'Hapus',
         'view_more' => 'Lihat komentar lainnya',
+        'show_more_replies' => 'Lihat :count balasan lainnya',
         'tombstone_deleted' => '[komentar dihapus]',
         'tombstone_hidden' => '[komentar dihapus oleh moderator]',
         'count' => ':count komentar',

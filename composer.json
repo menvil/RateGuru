@@ -19,11 +19,13 @@
         "laravel/nightwatch": "^1.30",
         "laravel/socialite": "^5.31",
         "laravel/tinker": "^3.0",
+        "league/flysystem-aws-s3-v3": "^3.25.1",
         "livewire/livewire": "^4.3",
         "maxmind-db/reader": "^1.14",
         "nikic/php-parser": "^5.9",
         "nitotm/efficient-language-detector": "^3.2",
         "propaganistas/laravel-disposable-email": "^3.0",
+        "pusher/pusher-php-server": "^7.3",
         "sentry/sentry-laravel": "^4.27"
     },
     "require-dev": {
@@ -57,6 +59,7 @@
         }
     },
     "scripts": {
+        "pre-autoload-dump": "Aws\\Script\\Composer\\Composer::removeUnusedServices",
         "setup": [
             "composer install",
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\"",
@@ -115,6 +118,9 @@
         ]
     },
     "extra": {
+        "aws/aws-sdk-php": [
+            "S3"
+        ],
         "laravel": {
             "dont-discover": []
         }
@@ -126,6 +132,11 @@
         "allow-plugins": {
             "pestphp/pest-plugin": true,
             "php-http/discovery": true
+        },
+        "audit": {
+            "ignore": {
+                "GHSA-84qc-g7hh-cwgg": "openspout's ODS and XLSX readers run out of memory on a crafted file; 3.x and 4.x get no fix, and filament/actions still requires openspout ^4.23. Nothing here reads those files: the app never calls OpenSpout, and Filament uses it only to write XLSX exports, which the app does not use. Remove once Filament allows openspout 5.16.1 or later."
+            }
         }
     },
     "minimum-stability": "stable",

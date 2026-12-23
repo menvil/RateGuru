@@ -370,8 +370,127 @@ header's copies start shut and are filled the first time they are opened:
   count of posts — until the header's Upload opens it (`upload-modal-opened`).
 - **The bell** (`NotificationBell`, `:list-shown="false"`) counts the unread
   for its badge, and asks for its list the first time it is opened
-  (`showList`).
+  (`showList`). A notice that comes later turns the badge with no request
+  (`docs/architecture/live-updates.md`).
 
 A form or bell drawn anywhere else is drawn whole, as before. On a member's
 feed of 12 posts this took 4 queries — the all-tags count among them — and
 22 KB of HTML off every page.
+
+## Replies on demand
+
+A post's comments come a page of threads at a time ("View more", five more),
+and each thread used to bring every one of its replies with it: a post with
+one long thread drew all of them, each with its own voting component, the
+moment it was opened.
+
+- **A thread shows its first replies** (`CommentListQuery::FIRST_REPLIES`, 3),
+  oldest first as before, and a "Show N more replies" for the rest. They are
+  read for every thread on the page in one query, each numbered within its
+  thread by a `ROW_NUMBER()` window (`reply_position`); how many each has in
+  all is counted by a window beside it in the same read
+  (`visible_replies_count`), so neither grows with the number of threads, and
+  a reply hidden between two reads cannot leave a button with nothing behind
+  it. Only visible replies are read and
+  counted: a hidden or author-deleted one is neither shown nor waiting.
+- **One thread at a time.** Its button asks for that thread whole
+  (`CommentsSection::showAllReplies()`, kept in `wholeThreads`), and the
+  answer is that thread's replies alone: the method is renderless, draws the
+  thread's list as the section draws it (`livewire.comments.partials.replies`,
+  with Livewire's morph markers, as an island is drawn), and the section's
+  script puts it into the list (`rgCommentsSection`,
+  `resources/js/comment-threads.js`), as the endless feed puts its next cards
+  after the last. A reply already on the page stays the element it was, its
+  voting with it — Livewire sends a placeholder for a voting component the
+  page has — and the answer's new replies go around it in the thread's order,
+  so the list is what the section would have drawn. Every other thread, an
+  open menu and a reply being written are not touched, and drawing the section
+  again later (a new order, "View more", a reply posted) finds the thread
+  whole and every element where it would draw it. The thread is read on its
+  own (`CommentListQuery::wholeThread()`), not with the page, and the viewer's
+  votes for its comments alone: the answer costs the same however many
+  threads the page lists. Any thread the section can list answers
+  (`placeOf()`), not only those among the first it lists now, as comments
+  posted or voted on since the page was drawn move threads down, and the
+  button the viewer sees must still answer. The button leaves the page with
+  its thread whole, so the focus goes to the first reply it brought (each
+  comment's `article` takes the focus from script, `tabindex="-1"`), unless
+  the viewer moved it elsewhere while the answer was on its way. A thread
+  whose every reply went meanwhile loses its list, as the section draws it.
+
+  Of the other ways to draw one thread alone: a component per thread would
+  not be drawn again with the section (Livewire keeps a child as it is), so a
+  reply posted or a comment hidden from the section would not reach it, and
+  the section's actions on its replies would have to move into it; a Livewire
+  island is compiled into a view of its own, where the loop's thread is not in
+  scope, and every island would ride in the section's memo.
+- **Replies that must be seen** are shown wherever they fall in their thread
+  (`keptReplies`), after its button: the viewer's own just posted, and the one
+  a link to the page points at (`#comment-{id}`, the admin panel's links).
+  The fragment never reaches the server, so the section's script asks for
+  that reply (`revealComment()`) when the page was drawn without it, and
+  scrolls to it.
+- **A link to a thread past those listed** — past "View more", or one the
+  order puts further down — lists the threads up to and including it, in the
+  order the section is in (`CommentListQuery::placeOf()`, which reads the
+  listed order's ids alone), and the page scrolls to it; a reply under such a
+  thread is then kept as above. A thread further down than the most the
+  section ever lists (`MOST_ROOTS`, 200) is not listed for a link, and neither
+  is its reply shown: the link shows nothing and scrolls nowhere.
+- **Both lists are bounded**, as every id in them is bound into the replies'
+  query. A thread is shown whole only while it is among the threads the
+  section can list, a reply kept only while its thread is listed and the reply
+  is not shown already; past `MOST_WHOLE_THREADS` (as many as the section
+  lists, `MOST_ROOTS`) and `MOST_KEPT_REPLIES` (50) the entry added longest
+  ago goes.
+- **A comment's menu** — report, hide, delete — is drawn into the page only
+  while it is open (`x-if`); the reply form already was only for the comment
+  being answered.
+
+Measured on the playground with Playwright, on a post with five short threads
+(two replies each) and one of 200 replies, the long one among the five threads
+a post opens with (desktop, the median of five openings for the times):
+
+| | before | after |
+|---|---|---|
+| guest, elements the drawer adds | 5,117 | 627 |
+| guest, Livewire components it adds | 219 | 22 |
+| guest, the drawer's response | 1,382 KB | 177 KB |
+| guest, "View more" response | 633 KB | 78 KB |
+| guest, time to open the drawer | 584 ms | 323 ms |
+| guest, the post page's elements / HTML | 5,553 / 1,436 KB | 1,063 / 284 KB |
+| moderator, elements the drawer adds | 7,322 | 815 |
+| moderator, the drawer's response | 2,120 KB | 248 KB |
+| moderator, "View more" response | 1,371 KB | 148 KB |
+| moderator, time to open the drawer | 2,022 ms | 153 ms |
+
+Showing the long thread whole then adds about 4,500 elements for a guest,
+once, for whoever asks for it. Its button's response, measured the same way
+(five runs each, on the same machine one after the other):
+
+| "Show 197 more replies" | the section drawn again | the thread alone |
+|---|---|---|
+| guest, response | 1,311 KB | 1,239 KB |
+| moderator, response | 2,059 KB | 1,927 KB |
+| guest, time to show them | 1,498 ms | 589 ms |
+| moderator, time to show them | 4,647 ms | 801 ms |
+
+The answer sheds the rest of the section, but the thread itself is almost
+all of it: each of its 197 replies is about 5.7 KB of HTML, a fifth of it its
+own voting component's snapshot, and the three it had shown come back as
+well, their voting as placeholders. What would make it smaller is a lighter
+reply — its voting without a component of its own — or the thread brought a
+page at a time; neither is done. The times fell more than the size: the page
+no longer compares the whole section with the answer before it adds the
+thread, and the server draws one thread. Times move with the machine's load;
+the sizes do not.
+
+What the replies' query still costs: the window numbers every visible reply
+of the listed threads, those it then leaves out included, so a page with a
+thread of thousands of replies still reads all of them from the database to
+send three. The index `comments_parent_status_created_index` (parent, status,
+time, id) hands them over in the window's order, hidden replies skipped
+there and no sort left to do, but the rows read still grow with the threads'
+length, not with what is shown. Bounding them would take a lateral join (`LATERAL`
+on PostgreSQL, absent from MariaDB before 11 and from SQLite) or a query per
+thread; neither has been needed at the threads' lengths seen so far.

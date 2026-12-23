@@ -42,6 +42,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 
 /*
  * Erasing a post for good, with its files and every copy of them, at once and whatever holds other removals back
@@ -189,7 +190,8 @@ it('finishes later what could not be deleted at once, and writes no variant of i
     $asset = $post->imageAsset;
     $real = app(MediaStorage::class);
     $storage = Mockery::mock(MediaStorage::class);
-    $storage->shouldReceive('deleteIfExists')->once()->andThrow(new RuntimeException('no such disk'));
+    $storage->shouldReceive('deleteIfExists')->atLeast()->once()->andThrow(new RuntimeException('no such disk'));
+    $storage->shouldReceive('allFiles')->andReturn([]);
     app()->instance(MediaStorage::class, $storage);
 
     expect(erase($this->admin, $post))->toBeFalse()
@@ -380,6 +382,16 @@ it('deletes what a variant job or a moderator’s hiding wrote after the files w
     expect($eraser->finish($erasure))->toBeTrue()
         ->and([...Storage::disk('public')->allFiles(), ...Storage::disk('local')->allFiles()])->toBe([])
         ->and(MediaVariant::query()->count())->toBe(0);
+});
+
+it('erases a size replaced before and not deleted then, which no row names any more', function () {
+    $post = postWithPicture();
+    $left = Str::beforeLast($post->imageAsset->path, '.').'/post_feed_640-0a0a0a0a0a0a.webp';
+    Storage::disk('public')->put($left, 'the size before it');
+    Storage::disk('local')->put(MediaLifecycleService::WITHDRAWN_DIRECTORY.'/'.$left, 'hidden once');
+
+    expect(erase($this->admin, $post))->toBeTrue()
+        ->and([...Storage::disk('public')->allFiles(), ...Storage::disk('local')->allFiles()])->toBe([]);
 });
 
 it('leaves nothing for the audit to find', function () {

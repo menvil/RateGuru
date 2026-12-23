@@ -22,6 +22,7 @@
 - `language_ranking` — JSON object of how the feed and the threads put the visitor's language first (`docs/architecture/language-ranking.md`)
 - `guest_votes` — JSON object of whether guests vote and how their waiting votes are shown: the switch, the dashed +1, when the sign-in dialog opens by itself, the taste match and how many days a guest's waiting votes are kept (`docs/architecture/guest-votes.md`); off until an administrator switches it on
 - `media_url` — the address pictures and video are served from, as `https://media.example.com`; empty, the public disk's own, which is the site's unless the disk is configured with another. Saving a new one first asks it for a picture the site has, and a site without a picture saves none (`docs/architecture/media.md`, "The media address")
+- `media_store` — where the site keeps its pictures and video: `server`, `r2`, `bunny` or `b2`; null, this server's own disks as before there were stores. Nothing in the administration writes it yet. The services themselves are connected on the same tab and kept in `media_stores`, their keys encrypted (`docs/architecture/media.md`, "Stores")
 
 ## Installation preset status
 
@@ -128,6 +129,7 @@ Feature flags are stored in `feature_flags` JSON column:
 | `feed_votes_under_post` | false | A post card in a feed shows its up and down votes in its bottom row beside comments and sharing, as a post's own page does, and the post takes the card's whole width; off, the votes stand upright at the card's left side |
 | `endless_feed` | true | The feed goes on by itself as someone nears its last post; off, it is split into numbered pages (`docs/architecture/performance.md`, "The endless feed") |
 | `google_one_tap` | false | Google's own button takes the place of Continue with Google, in the sign-in dialog, on the sign-in pages and in a game's sign-up: it names the visitor's Google account and signs them in in Google's window over the page. A game's Full Result may also let Google offer its sign-in card by itself (**Google's sign-in card**). Needs this site in the Google client's **Authorized JavaScript origins**; the privacy page should name Google sign-in. See [Google's own button](../dev/social-login.md#googles-own-button-over-the-page) |
+| `live_updates` | false | A signed-in member's open page shows a new notification on the bell the moment it happens. Needs the live-updates service on the server (`infrastructure/runbooks/live-updates.md`); without it an open page asks the site every 30 seconds instead. See [Live updates](../architecture/live-updates.md) |
 | `keep_ip_addresses` | false | Keeps the IP address each member signed up from and the one their latest visit started from, shown to admins in the person's editor (Admin → Users). Off, only the country, the city and a one-way hash of the address are kept — enough to count the accounts sharing an address. Switching it off, or applying a preset, forgets the addresses kept so far. **Update the privacy page first** (below) |
 
 ### Before keeping IP addresses

@@ -7,7 +7,8 @@ namespace App\Data\Studio;
  * votes — `random`, as many Personas as `voterCount` drawn from the active
  * ones, or `manual`, the ones chosen in `voterIds` — and, for each prepared
  * comment or reply, how many vote it up and down and when
- * (StudioDiscussionVoteTargetSettings).
+ * (StudioDiscussionVoteTargetSettings) — and, for a boost, the same for each
+ * comment already under its post it votes on (`posted`).
  *
  * `seed` fixes every draw made of it, so the same settings give the same
  * votes; a new one is a new draw. `keepSaved` prefers the votes a plan has
@@ -22,6 +23,7 @@ final readonly class StudioDiscussionVotesSettings
     /**
      * @param  list<int>  $voterIds  the Personas chosen by hand, in the order chosen
      * @param  array<int, StudioDiscussionVoteTargetSettings>  $targets  keyed by discussion node id
+     * @param  array<int, StudioDiscussionVoteTargetSettings>  $posted  keyed by the id of the comment already under a boost's post
      */
     public function __construct(
         public string $voterMode = 'random',
@@ -30,6 +32,7 @@ final readonly class StudioDiscussionVotesSettings
         public array $targets = [],
         public int $seed = 1,
         public bool $keepSaved = true,
+        public array $posted = [],
     ) {}
 
     /** Whether the voters are the ones chosen by hand rather than drawn. */

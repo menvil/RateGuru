@@ -534,8 +534,6 @@ it('declares the content lifecycle and contact settings in both target templates
             ->toBeTrue("{$target} must declare {$key}");
     }
 })->with([
-    'POST_AUTHOR_DELETE_RETENTION_DAYS',
-    'COMMENT_AUTHOR_DELETE_RETENTION_DAYS',
     'MODERATION_CONTENT_RETENTION_DAYS',
     'MAIL_CONTACT_TO',
 ]);

@@ -14,6 +14,20 @@ updates:
           - minor
           - patch
 
+  # The host's live-updates service, an application of its own with its own
+  # lock. Prepare Host installs what is merged here.
+  - package-ecosystem: composer
+    directory: /infrastructure/live-updates
+    schedule:
+      interval: weekly
+      day: monday
+    target-branch: develop
+    open-pull-requests-limit: 1
+    groups:
+      live-updates:
+        patterns:
+          - "*"
+
   - package-ecosystem: npm
     directory: /
     schedule:

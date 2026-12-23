@@ -23,8 +23,9 @@
 
     Comments for a published post (a boost) are drawn among the comments
     already under it — E1, E2, … at their own moments, before or after the
-    start, members' and Personas' alike — which are never edited, moved or
-    written again; a comment on the post among them has Reply. Re-time places
+    start, members' and Personas' alike, every one the post shows, each
+    marked Member or Persona, and Post author for the post's own — which are
+    never edited, moved or written again; a comment on the post among them has Reply. Re-time places
     the plan's own again around them. For a member's post, Generate tree asks
     first every time, with whether everyone shown was checked to be an adult.
 --}}
@@ -192,6 +193,13 @@
         </x-admin.ui.inline-notice>
     @endif
 
+    @if ($boost !== null && $boost['shows'] > $boost['posted'])
+        {{-- Only a runaway thread: the tree draws the latest StudioBoostThread::MOST_SHOWN of what the post shows. --}}
+        <x-admin.ui.inline-notice tone="info" data-testid="studio-discussion-posted-cut">
+            The post shows {{ number_format($boost['shows']) }} comments. The tree draws the latest {{ number_format($boost['posted']) }} of them.
+        </x-admin.ui.inline-notice>
+    @endif
+
     {{-- The tree, and beside it the breakdown of the comment opened from it, which the votes editor draws in the place kept for it. --}}
     <div class="rg-admin-studio__tree-area">
     <div class="rg-admin-studio__tree-layout">
@@ -232,12 +240,21 @@
                 @foreach ($rows as $row)
                     @if ($row['posted'] ?? false)
                         {{-- A comment already under the post: fixed at its own moment, never edited or moved here. --}}
-                        <li @class(['rg-admin-studio__node', 'rg-admin-studio__node--reply' => $row['reply'], 'rg-admin-studio__node--posted']) wire:key="discussion-posted-{{ $row['commentId'] }}" data-posted="{{ $row['label'] }}">
+                        <li @class(['rg-admin-studio__node', 'rg-admin-studio__node--reply' => $row['reply'], 'rg-admin-studio__node--posted']) wire:key="discussion-posted-{{ $row['commentId'] }}" data-posted="{{ $row['label'] }}" x-bind:class="{ 'rg-admin-studio__node--selected': $store.rgCommentVotes?.selected === @js($row['id']) }">
                             <div class="rg-admin-studio__node-box">
                                 @include('livewire.admin.studio-plan-discussion-avatar', ['persona' => $row['persona']])
                                 <div class="rg-admin-studio__node-main">
                                     <div class="rg-admin-studio__node-head">
                                         <span class="rg-admin-studio__node-name">{{ $row['persona']['name'] ?? 'A member' }}</span>
+                                        {{-- Who wrote it: a member of the site, or one of Content Studio's Personas. --}}
+                                        @if ($row['writer'] === 'persona')
+                                            <span class="rg-admin-studio__node-automated" data-writer="persona"><x-admin.ui.icon name="bot" :size="11" />Persona</span>
+                                        @else
+                                            <x-admin.ui.badge tone="info" icon="user" data-writer="member">Member</x-admin.ui.badge>
+                                        @endif
+                                        @if ($row['poster'])
+                                            <x-admin.ui.badge tone="outline">Post author</x-admin.ui.badge>
+                                        @endif
                                         <x-admin.ui.badge tone="neutral">Already posted</x-admin.ui.badge>
                                         <span class="rg-admin-studio__mono rg-admin-studio__muted">{{ $row['label'] }}</span>
                                         @if ($row['reply'])
@@ -245,14 +262,29 @@
                                         @endif
                                         <span class="rg-admin-studio__node-stats">
                                             <span class="rg-admin-studio__node-time" title="{{ $row['when'] }} · {{ $zone }}"><x-admin.ui.icon name="clock" :size="12" />{{ $row['offset'] }} · {{ $row['when'] }}</span>
+                                            {{-- Its votes on the site now, then the votes the plan prepares on it. --}}
+                                            <span class="rg-admin-studio__node-live" title="Votes on {{ $row['label'] }} on the site now" data-live="{{ $row['label'] }}">▲ {{ $row['live'][0] }} ▼ {{ $row['live'][1] }}</span>
+                                            <span class="rg-admin-studio__node-vote" title="Up votes prepared on {{ $row['label'] }}"><x-admin.ui.icon name="thumbs-up" :size="12" label="Up votes prepared" /><span x-text="$store.rgCommentVotes?.nodes?.[@js($row['id'])]?.up ?? {{ $row['up'] }}">{{ $row['up'] }}</span></span>
+                                            <span class="rg-admin-studio__node-vote" title="Down votes prepared on {{ $row['label'] }}"><x-admin.ui.icon name="thumbs-down" :size="12" label="Down votes prepared" /><span x-text="$store.rgCommentVotes?.nodes?.[@js($row['id'])]?.down ?? {{ $row['down'] }}">{{ $row['down'] }}</span></span>
+                                            <span class="rg-admin-studio__node-unsaved" x-show="$store.rgCommentVotes?.nodes?.[@js($row['id'])]?.changed" x-cloak>Not saved</span>
+                                            <span class="rg-admin-studio__node-problem" x-show="$store.rgCommentVotes?.nodes?.[@js($row['id'])]?.problem" x-bind:title="$store.rgCommentVotes?.nodes?.[@js($row['id'])]?.problem ?? ''" x-cloak><x-admin.ui.icon name="circle-alert" :size="13" label="Its votes need a look" /></span>
                                         </span>
                                     </div>
                                     <div class="rg-admin-studio__node-body">{{ $row['body'] }}</div>
-                                    @if ($editable && $row['repliable'])
-                                        <div class="rg-admin-studio__node-actions">
+                                    <div class="rg-admin-studio__node-actions">
+                                        @if ($editable && $row['repliable'])
                                             <button type="button" class="rg-admin-studio__node-action" wire:click="openReplyPosted({{ $row['commentId'] }})" @disabled($underway)><x-admin.ui.icon name="reply" :size="13" />Reply</button>
-                                        </div>
-                                    @endif
+                                        @endif
+                                        {{-- Its prepared votes, set beside the tree as a plan comment's are. --}}
+                                        <button
+                                            type="button"
+                                            class="rg-admin-studio__node-action rg-admin-studio__node-breakdown"
+                                            aria-controls="rg-admin-studio-comment-breakdown"
+                                            aria-expanded="false"
+                                            x-bind:aria-expanded="$store.rgCommentVotes?.selected === @js($row['id']) ? 'true' : 'false'"
+                                            x-on:click="$dispatch(@js(\App\Livewire\Admin\StudioPlanDiscussionVotesEditor::SELECT_EVENT), { node: @js($row['id']) })"
+                                        ><x-admin.ui.icon name="panel-right-open" :size="13" />See breakdown</button>
+                                    </div>
                                 </div>
                             </div>
                         </li>
@@ -284,6 +316,10 @@
                                     @endif
                                     <span class="rg-admin-studio__node-stats">
                                         <span class="rg-admin-studio__node-time" @isset($row['when']) title="{{ $row['when'] }} · {{ $zone }}" @endisset><x-admin.ui.icon name="clock" :size="12" />{{ $row['offset'] }}@isset($row['when']) · {{ $row['when'] }}@endisset</span>
+                                        @if (($row['live'] ?? null) !== null)
+                                            {{-- Written by the plan once it ran: its votes on the site now. --}}
+                                            <span class="rg-admin-studio__node-live" title="Votes on {{ $row['label'] }} on the site now" data-live="{{ $row['label'] }}">▲ {{ $row['live'][0] }} ▼ {{ $row['live'][1] }}</span>
+                                        @endif
                                         <span class="rg-admin-studio__node-vote" title="Up votes prepared on {{ $row['label'] }}"><x-admin.ui.icon name="thumbs-up" :size="12" label="Up votes" /><span x-text="$store.rgCommentVotes?.nodes?.[{{ $row['id'] }}]?.up ?? {{ $row['up'] }}">{{ $row['up'] }}</span></span>
                                         <span class="rg-admin-studio__node-vote" title="Down votes prepared on {{ $row['label'] }}"><x-admin.ui.icon name="thumbs-down" :size="12" label="Down votes" /><span x-text="$store.rgCommentVotes?.nodes?.[{{ $row['id'] }}]?.down ?? {{ $row['down'] }}">{{ $row['down'] }}</span></span>
                                         <span class="rg-admin-studio__node-unsaved" x-show="$store.rgCommentVotes?.nodes?.[{{ $row['id'] }}]?.changed" x-cloak>Not saved</span>
@@ -347,6 +383,10 @@
                             @foreach ($dialogData['personas'] as $persona)
                                 <button type="button" role="radio" aria-checked="{{ $persona['on'] ? 'true' : 'false' }}" class="rg-admin-studio__persona-chip" wire:key="discussion-dialog-persona-{{ $persona['id'] }}" wire:click="choosePersona({{ $persona['id'] }})">
                                     <span class="rg-admin-studio__persona-chip-initials" aria-hidden="true">{{ $persona['initials'] ?? '' }}</span>{{ $persona['name'] }}
+                                    {{-- The comment's own writer, answering in its branch. --}}
+                                    @if ($persona['ownBranch'] ?? false)
+                                        · wrote it
+                                    @endif
                                 </button>
                             @endforeach
                         </div>

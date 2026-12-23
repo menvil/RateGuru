@@ -17,7 +17,7 @@ function contentRatingPrivacyLineMigration(): object
 function privacyWithoutTheContentRatingLine(): string
 {
     return implode("\n", array_filter(
-        explode("\n", (string) config('static-pages.defaults.privacy.en.content')),
+        explode("\n", (string) pageBeforeContactFormBotCheck('privacy')),
         fn (string $line): bool => ! str_starts_with($line, '- **Content rating.**'),
     ));
 }
@@ -31,7 +31,7 @@ it('adds the content rating line after the bot protection one, dropping the cont
     contentRatingPrivacyLineMigration()->up();
 
     expect(ProjectSettings::query()->sole()->static_pages['privacy'])->toBe([
-        'en' => ['title' => 'Privacy Policy', 'content' => config('static-pages.defaults.privacy.en.content')],
+        'en' => ['title' => 'Privacy Policy', 'content' => pageBeforeContactFormBotCheck('privacy')],
         'de' => ['title' => 'Datenschutz'],
     ]);
 });
@@ -59,7 +59,7 @@ it('leaves a policy that has the line already, or that the project rewrote witho
     expect(ProjectSettings::query()->sole()->static_pages['privacy']['en']['content'])->toBe($content)
         ->and(ProjectSettings::query()->sole()->static_pages['privacy']['de']['content'])->toBe('Übersetzt.');
 })->with([
-    'already there' => [fn () => config('static-pages.defaults.privacy.en.content')],
+    'already there' => [fn () => pageBeforeContactFormBotCheck('privacy')],
     'rewritten' => ['A privacy policy the project wrote itself.'],
 ]);
 

@@ -79,6 +79,9 @@ class ProjectSettingsManager
             // prefix (LanguagePrefix): off until an administrator switches it on. Off, a prefixed address leads to the
             // plain one and no link carries a prefix.
             'language_editions' => false,
+            // Pages told of a new notice the moment it happens (LiveUpdates): off until an administrator switches it on,
+            // the host's service there to connect to (infrastructure/runbooks/live-updates.md).
+            'live_updates' => false,
         ],
         // How the feed and the threads put the viewer's language first: LanguageRankingSettings::DEFAULTS, read
         // under what the row holds as the flags are, so a key added later reaches every installation.
@@ -93,6 +96,7 @@ class ProjectSettingsManager
         // Where pictures and video are served from (docs/architecture/media.md, "The media address"): the disk's own
         // address until an administrator names another.
         'media_url' => null,
+        'media_store' => null,
     ];
 
     private ?ResolvedProjectSettings $resolved = null;

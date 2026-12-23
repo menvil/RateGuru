@@ -66,6 +66,8 @@ return [
         'submit' => 'Trimite mesajul',
         'sent' => 'Mesajul tău a fost trimis administrației.',
         'undeliverable' => 'Mesajul tău nu a putut fi livrat acum, deoarece acest site nu are configurată o adresă de contact. Încearcă din nou mai târziu.',
+        'refused' => 'Nu am putut confirma că mesajul a fost trimis de o persoană. Încearcă din nou.',
+        'check_not_loaded' => 'Verificarea de securitate nu s-a încărcat. Activează JavaScript sau reîncarcă pagina pentru a trimite mesajul.',
     ],
     'post' => [
         'upload' => 'Încarcă o postare',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Ascunde',
         'delete' => 'Șterge',
         'view_more' => 'Vezi mai multe comentarii',
+        'show_more_replies' => 'Vezi încă :count răspuns|Vezi încă :count răspunsuri|Vezi încă :count de răspunsuri',
         'tombstone_deleted' => '[comentariu șters]',
         'tombstone_hidden' => '[comentariu eliminat de moderator]',
         'count' => ':count comentariu|:count comentarii|:count de comentarii',

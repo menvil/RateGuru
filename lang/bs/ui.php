@@ -66,6 +66,8 @@ return [
         'submit' => 'Pošalji poruku',
         'sent' => 'Tvoja poruka je poslana administraciji.',
         'undeliverable' => 'Tvoju poruku trenutno nije moguće dostaviti jer na ovoj stranici nije podešena kontakt adresa. Pokušaj ponovo kasnije.',
+        'refused' => 'Nismo mogli potvrditi da je poruku poslala osoba. Pokušaj ponovo.',
+        'check_not_loaded' => 'Sigurnosna provjera se nije učitala. Uključi JavaScript ili ponovo učitaj stranicu da pošalješ poruku.',
     ],
     'post' => [
         'upload' => 'Dodaj objavu',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Sakrij',
         'delete' => 'Izbriši',
         'view_more' => 'Prikaži još komentara',
+        'show_more_replies' => 'Prikaži još :count odgovor|Prikaži još :count odgovora|Prikaži još :count odgovora',
         'tombstone_deleted' => '[komentar je izbrisan]',
         'tombstone_hidden' => '[komentar je uklonio moderator]',
         'count' => ':count komentar|:count komentara|:count komentara',

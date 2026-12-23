@@ -66,6 +66,8 @@ return [
         'submit' => 'Nosūtīt ziņu',
         'sent' => 'Jūsu ziņa ir nosūtīta administrācijai.',
         'undeliverable' => 'Jūsu ziņu pašlaik nevar nogādāt, jo šai vietnei nav iestatīta saziņas adrese. Lūdzu, mēģiniet vēlreiz vēlāk.',
+        'refused' => 'Neizdevās pārliecināties, ka ziņu nosūtīja cilvēks. Mēģiniet vēlreiz.',
+        'check_not_loaded' => 'Drošības pārbaude netika ielādēta. Ieslēdziet JavaScript vai pārlādējiet lapu, lai nosūtītu ziņu.',
     ],
     'post' => [
         'upload' => 'Augšupielādēt ierakstu',
@@ -145,6 +147,7 @@ return [
         'hide' => 'Paslēpt',
         'delete' => 'Dzēst',
         'view_more' => 'Skatīt vairāk komentāru',
+        'show_more_replies' => 'Skatīt vēl :count atbilžu|Skatīt vēl :count atbildi|Skatīt vēl :count atbildes',
         'tombstone_deleted' => '[komentārs dzēsts]',
         'tombstone_hidden' => '[komentāru noņēma moderators]',
         'count' => ':count komentāru|:count komentārs|:count komentāri',

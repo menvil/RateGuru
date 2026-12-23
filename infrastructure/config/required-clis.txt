@@ -11,6 +11,7 @@ health-check
 install-bootstrap-host-layout
 install-bootstrap-runtime
 install-bootstrap-services
+install-live-updates
 install-mail-capture
 install-mail-gateway
 install-mail-signing

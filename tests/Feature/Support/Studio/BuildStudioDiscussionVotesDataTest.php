@@ -12,6 +12,7 @@ use App\Models\StudioPlanVote;
 use App\Models\User;
 use App\Support\Studio\BuildStudioDiscussionVotesData;
 use App\Support\Studio\StudioPlanValidationRules;
+use App\Support\Studio\StudioVoteSpread;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -216,16 +217,31 @@ it('shares a total among the comments by priority, the remainders by the largest
     'more than the weights' => [[51 => 'high', 52 => 'low'], 7, [51 => 5, 52 => 2]],
 ]);
 
-it('dates each comment\'s votes from the comment, the first after it and the last after the spread', function (int $count, array $offsets) {
+it('dates each comment\'s votes from the comment, the first after it and the last after the spread, the rest as the spread lays them', function (int $count, array $ends) {
     $votes = builtCommentVotes(buildCommentVotes($this->plan, [$this->comment->id => [$count, 0, 300, 3600]]));
+    $offsets = array_column($votes, 'offset');
+    // The comment at 300, its first vote 300 after it, its last 3600 after that.
+    $laid = array_map(fn (int $at): int => 600 + $at, StudioVoteSpread::moments($count, 3600, BuildStudioDiscussionVotesData::spreadSalt($this->plan, $this->comment->id)));
 
-    expect(array_column($votes, 'offset'))->toBe($offsets);
+    expect($offsets)->toBe($laid)
+        ->and($offsets === [] ? [] : [$offsets[0], end($offsets)])->toBe($ends);
 })->with([
     'none' => [0, []],
-    'one, at its first moment' => [1, [600]],
-    'three, evenly' => [3, [600, 2400, 4200]],
-    'four, rounded down' => [4, [600, 1800, 3000, 4200]],
+    'one, at its first moment' => [1, [600, 600]],
+    'three' => [3, [600, 4200]],
+    'four' => [4, [600, 4200]],
 ]);
+
+it('lays a comment\'s many votes out unevenly, most of them soon', function () {
+    User::factory()->persona()->count(30)->create();
+    $votes = builtCommentVotes(buildCommentVotes($this->plan, [$this->comment->id => [30, 0, 300, 3600]], ['voterCount' => 31]));
+    $offsets = array_column($votes, 'offset');
+    $gaps = array_map(fn (int $at, int $before): int => $at - $before, array_slice($offsets, 1), array_slice($offsets, 0, -1));
+
+    expect($offsets[0])->toBe(600)->and(end($offsets))->toBe(4200)
+        ->and(count(array_filter($offsets, fn (int $at): bool => $at < 2400)))->toBeGreaterThan(15)
+        ->and(count(array_unique($gaps)))->toBeGreaterThan(5);
+});
 
 it('brings a vote set to a moment of its own then, the others at their places, and never one before its comment', function () {
     $spread = buildCommentVotes($this->plan, [$this->comment->id => [3, 0, 300, 3600]]);
@@ -323,4 +339,33 @@ it('only reads: nothing is written', function () {
     buildCommentVotes($this->plan, [$this->comment->id => [2, 1], $this->other->id => [1, 0]]);
 
     expect($writes)->toBe([])->and(StudioPlanVote::query()->exists())->toBeFalse();
+});
+
+it('spreads many votes over comments already under a post as a thread gathers them: so many up, none past what can vote, the same for the same seed', function () {
+    $spread = BuildStudioDiscussionVotesData::spreadOverPosted(['p1' => 0, 'p2' => 0, 'p3' => 0], ['p1' => 30, 'p2' => 4, 'p3' => 30], 40, 70, 7);
+
+    expect(array_sum(array_map(fn (array $counts): int => $counts['up'] + $counts['down'], $spread)))->toBe(40)
+        ->and(array_sum(array_column($spread, 'up')))->toBe(28)
+        ->and($spread['p2']['up'] + $spread['p2']['down'])->toBeLessThanOrEqual(4)
+        ->and(BuildStudioDiscussionVotesData::spreadOverPosted(['p1' => 0, 'p2' => 0, 'p3' => 0], ['p1' => 30, 'p2' => 4, 'p3' => 30], 40, 70, 7))->toBe($spread)
+        // More than every comment can take: what fits, and no more.
+        ->and(array_sum(array_map(fn (array $counts): int => $counts['up'] + $counts['down'], BuildStudioDiscussionVotesData::spreadOverPosted(['p1' => 0, 'p2' => 0], ['p1' => 2, 'p2' => 3], 10, 50, 7))))->toBe(5)
+        ->and(BuildStudioDiscussionVotesData::spreadOverPosted(['p1' => 3], ['p1' => 5], 0, 50, 7))->toBe(['p1' => ['up' => 0, 'down' => 0]]);
+});
+
+it('gives the comments already under a post that score higher more of the votes spread over them, never an even share', function () {
+    $scores = ['p1' => 25, 'p2' => 0, 'p3' => 0, 'p4' => 0];
+    $high = 0;
+    $even = 0;
+
+    foreach (range(1, 20) as $seed) {
+        $spread = BuildStudioDiscussionVotesData::spreadOverPosted($scores, array_fill_keys(array_keys($scores), 100), 40, 100, $seed);
+        $counts = array_map(fn (array $counts): int => $counts['up'] + $counts['down'], $spread);
+        $high += $counts['p1'];
+        $even += count(array_unique($counts)) === 1 ? 1 : 0;
+    }
+
+    // An even share would be ten each; the comment already scoring 25 draws most of the forty, draw after draw.
+    expect($high / 20)->toBeGreaterThan(25)
+        ->and($even)->toBe(0);
 });

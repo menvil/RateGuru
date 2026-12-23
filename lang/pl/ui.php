@@ -66,6 +66,8 @@ return [
         'submit' => 'Wyślij wiadomość',
         'sent' => 'Twoja wiadomość została wysłana do administracji.',
         'undeliverable' => 'Nie można teraz dostarczyć Twojej wiadomości, ponieważ w tej witrynie nie skonfigurowano adresu kontaktowego. Spróbuj ponownie później.',
+        'refused' => 'Nie udało się potwierdzić, że wiadomość wysłał człowiek. Spróbuj ponownie.',
+        'check_not_loaded' => 'Nie udało się wczytać kontroli bezpieczeństwa. Włącz JavaScript lub odśwież stronę, aby wysłać wiadomość.',
     ],
     'post' => [
         'upload' => 'Dodaj post',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Ukryj',
         'delete' => 'Usuń',
         'view_more' => 'Pokaż więcej komentarzy',
+        'show_more_replies' => 'Pokaż jeszcze :count odpowiedź|Pokaż jeszcze :count odpowiedzi|Pokaż jeszcze :count odpowiedzi',
         'tombstone_deleted' => '[komentarz usunięty]',
         'tombstone_hidden' => '[komentarz usunięty przez moderatora]',
         'count' => ':count komentarz|:count komentarze|:count komentarzy',

@@ -66,6 +66,8 @@ return [
         'submit' => 'Skicka meddelande',
         'sent' => 'Ditt meddelande har skickats till administrationen.',
         'undeliverable' => 'Ditt meddelande kunde inte levereras just nu eftersom den här webbplatsen saknar en konfigurerad kontaktadress. Försök igen senare.',
+        'refused' => 'Vi kunde inte bekräfta att meddelandet skickades av en människa. Försök igen.',
+        'check_not_loaded' => 'Säkerhetskontrollen kunde inte läsas in. Aktivera JavaScript eller ladda om sidan för att skicka meddelandet.',
     ],
     'post' => [
         'upload' => 'Ladda upp inlägg',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Dölj',
         'delete' => 'Radera',
         'view_more' => 'Visa fler kommentarer',
+        'show_more_replies' => 'Visa :count svar till|Visa :count svar till',
         'tombstone_deleted' => '[kommentaren har raderats]',
         'tombstone_hidden' => '[kommentaren har tagits bort av en moderator]',
         'count' => ':count kommentar|:count kommentarer',

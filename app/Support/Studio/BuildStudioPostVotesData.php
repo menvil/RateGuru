@@ -28,7 +28,12 @@ use Illuminate\Validation\ValidationException;
  * those whose own language it is, then those that write it besides, then
  * the others, each only once those before are all drawn — so the post's
  * voters are its language's own. Never the post's author — the plan's saved one, nor the
- * one picked and not saved yet (`authorToBe`) — and a new
+ * one picked and not saved yet (`authorToBe`), nor, for a boost, the author
+ * of the post it targets (StudioPlan::postAuthorId()) — nor, for a boost, a
+ * Persona already at that post on the site, with a vote on it or an answer
+ * to any of its questions, or one another approved or running plan of that
+ * post is still to bring there (StudioBoostCastVotes::voters()): drawn or chosen,
+ * it takes no vote, and a vote saved for it goes to another. A new
  * vote only for an active Persona, able to vote. A Persona chosen earlier and
  * Limited, Shadowbanned or Banned since keeps the vote it has, as a Draft
  * may; a deleted one keeps none.
@@ -56,9 +61,11 @@ use Illuminate\Validation\ValidationException;
  * first, then the answers in the questions' order, each a little after the
  * one before (visitSteps(): 1 to 3 min, the same for the same Persona). The
  * voters come one after another in a drawn order, the first `firstSeconds`
- * after the post and the last `spreadSeconds` later:
+ * after the post and the last `spreadSeconds` later, most of them soon and
+ * fewer and fewer after, at gaps of their own (StudioVoteSpread, drawn for
+ * the plan's post):
  *
- *     visit(i) = first + floor(i * spread / (n - 1)),  i = 0 … n − 1
+ *     visit(i) = first + StudioVoteSpread::moments(n, spread, post:{plan})[i],  i = 0 … n − 1
  *
  * While the saved votes are preferred, the voters who had votes come in the
  * order they came. A vote whose Persona has a moment of its own on the target
@@ -80,7 +87,8 @@ final class BuildStudioPostVotesData
      */
     public function handle(StudioPlan $plan, StudioPostVotesSettings $settings): BuiltStudioPostVotes
     {
-        $authorId = $plan->author_user_id;
+        $authorId = $plan->postAuthorId();
+        $leftOut = StudioBoostCastVotes::voters($plan, withScheduled: true);
         $saved = StudioPlanVote::query()
             ->where('studio_plan_id', $plan->getKey())
             ->whereIn('type', [StudioActionType::VotePost, StudioActionType::VoteRating])
@@ -88,7 +96,7 @@ final class BuildStudioPostVotesData
             ->get();
         $errors = [];
 
-        [$voters, $keepers] = $this->voters($settings, $authorId, $this->personas->activeCohort($plan->language), $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
+        [$voters, $keepers] = $this->voters($settings, $authorId, $leftOut, $this->personas->activeCohort($plan->language), $saved->pluck('persona_user_id')->map(intval(...))->unique()->values()->all(), $errors);
         $blocks = [$this->postBlock($settings, $saved, $errors), ...$this->ratingBlocks($settings, $saved, $errors)];
 
         foreach ($blocks as $index => $block) {
@@ -101,7 +109,7 @@ final class BuildStudioPostVotesData
             }
         }
 
-        foreach (self::moments($blocks, $settings) as $index => $offsets) {
+        foreach (self::moments($blocks, $settings, self::spreadSalt($plan)) as $index => $offsets) {
             $blocks[$index]['offsets'] = $offsets;
         }
 
@@ -126,19 +134,21 @@ final class BuildStudioPostVotesData
 
     /**
      * Who may take a new vote — active Personas able to vote, never the
-     * post's author — in the order the seed draws them, the cohort's tiers first,
-     * those voting already first while their votes are preferred, and who
-     * chosen by hand may only keep the votes it has.
+     * post's author nor a Persona already at a boost's post — in the order the
+     * seed draws them, the cohort's tiers first, those voting already first
+     * while their votes are preferred, and who chosen by hand may only keep
+     * the votes it has.
      *
+     * @param  list<int>  $leftOut  the Personas already at a boost's post, who neither vote nor keep a vote
      * @param  list<list<int>>  $cohort  the post language's tiers: whose own language it is, then who write it besides
      * @param  list<int>  $saved  the Personas with a saved vote on the post or a question
      * @param  array<string, string>  $errors
      * @return array{0: list<int>, 1: list<int>}
      */
-    private function voters(StudioPostVotesSettings $settings, ?int $authorId, array $cohort, array $saved, array &$errors): array
+    private function voters(StudioPostVotesSettings $settings, ?int $authorId, array $leftOut, array $cohort, array $saved, array &$errors): array
     {
         if (! $settings->isManual()) {
-            $pool = array_values(array_filter($this->personas->activeIds(), fn (int $id): bool => $id !== $authorId && $id !== $settings->authorToBe));
+            $pool = array_values(array_filter($this->personas->activeIds(), fn (int $id): bool => $id !== $authorId && $id !== $settings->authorToBe && ! in_array($id, $leftOut, true)));
 
             if ($settings->voterCount < 0 || $settings->voterCount > count($pool)) {
                 $errors['voterCount'] = 'Choose from 0 to '.count($pool).' personas: that many can vote on this post.';
@@ -147,7 +157,7 @@ final class BuildStudioPostVotesData
             return [self::randomVoters($pool, $cohort, $saved, $settings->voterCount, $settings->seed, $settings->keepSaved), []];
         }
 
-        return self::chosenVoters(array_values(array_filter($settings->voterIds, fn (int $id): bool => $id !== $settings->authorToBe)), $authorId, $settings->seed, $cohort);
+        return self::chosenVoters(array_values(array_filter($settings->voterIds, fn (int $id): bool => $id !== $settings->authorToBe && ! in_array($id, $leftOut, true))), $authorId, $settings->seed, $cohort);
     }
 
     /**
@@ -275,6 +285,16 @@ final class BuildStudioPostVotesData
     }
 
     /**
+     * What a plan's voters on its post are drawn by in the spread
+     * (StudioVoteSpread): the plan, so the editor reads its own votes back
+     * as they were laid out.
+     */
+    public static function spreadSalt(StudioPlan $plan): string
+    {
+        return 'post:'.$plan->getKey();
+    }
+
+    /**
      * When each vote comes, by target and Persona: each voter at its visit —
      * its place in the spread — casting its votes in the targets' order, one
      * visit step apart; a vote with a moment of its own then instead.
@@ -282,7 +302,7 @@ final class BuildStudioPostVotesData
      * @param  list<array<string, mixed>>  $blocks
      * @return array<int, array<int, int>> by target, each by Persona in the order the voters come
      */
-    private static function moments(array $blocks, StudioPostVotesSettings $settings): array
+    private static function moments(array $blocks, StudioPostVotesSettings $settings, string $salt): array
     {
         $visits = [];
         $came = [];
@@ -303,11 +323,11 @@ final class BuildStudioPostVotesData
         }
 
         $order = self::timeOrder(array_keys($visits), $came, $settings->keepSaved, $settings->seed, 'visits');
-        $count = count($order);
+        $spread = StudioVoteSpread::moments(count($order), $settings->spreadSeconds, $salt);
         $offsets = array_fill_keys(array_keys($blocks), []);
 
         foreach ($order as $place => $persona) {
-            $visit = $settings->firstSeconds + ($count > 1 ? intdiv($place * $settings->spreadSeconds, $count - 1) : 0);
+            $visit = $settings->firstSeconds + $spread[$place];
 
             foreach (self::visitSteps($persona, count($visits[$persona])) as $step => $after) {
                 $index = $visits[$persona][$step];

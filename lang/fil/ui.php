@@ -66,6 +66,8 @@ return [
         'submit' => 'Ipadala ang mensahe',
         'sent' => 'Naipadala na ang iyong mensahe sa administrasyon.',
         'undeliverable' => 'Hindi maipadala ang iyong mensahe sa ngayon dahil walang naka-configure na contact address ang site na ito. Pakisubukang muli mamaya.',
+        'refused' => 'Hindi namin matiyak na tao ang nagpadala ng mensaheng ito. Subukan ulit.',
+        'check_not_loaded' => 'Hindi na-load ang security check. I-on ang JavaScript o i-reload ang page para maipadala ang mensahe.',
     ],
     'post' => [
         'upload' => 'Mag-upload ng post',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Itago',
         'delete' => 'I-delete',
         'view_more' => 'Tingnan ang iba pang komento',
+        'show_more_replies' => 'Tingnan ang :count pang sagot|Tingnan ang :count pang sagot',
         'tombstone_deleted' => '[na-delete ang komento]',
         'tombstone_hidden' => '[inalis ng moderator ang komento]',
         'count' => ':count komento|:count komento',

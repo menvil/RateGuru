@@ -20,6 +20,7 @@ use App\Services\Media\MediaToolResult;
 use App\Services\Media\MediaToolRunner;
 use App\Services\Media\VideoAssetProcessor;
 use App\Support\Media\MediaAssetMetadata;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\Facades\Cache;
@@ -76,7 +77,7 @@ it('turns a landscape clip with sound into a public master, its renditions and t
     expect($asset->status)->toBe(MediaStatus::Ready)
         ->and($asset->processing_error)->toBeNull()
         ->and($asset->disk)->toBe('public')
-        ->and($asset->path)->toBe('media/post-videos/2026/11/'.pathinfo($original, PATHINFO_FILENAME).'.mp4')
+        ->and($asset->path)->toBe('media/post-videos/2026/11/'.pathinfo($original, PATHINFO_FILENAME).'/master-'.substr((string) $asset->checksum_sha256, 0, 12).'.mp4')
         ->and($asset->visibility)->toBe(MediaVisibility::Public)
         ->and([$asset->mime_type, $asset->extension])->toBe(['video/mp4', 'mp4'])
         ->and([$asset->width, $asset->height])->toBe([1920, 1080])
@@ -231,6 +232,56 @@ it('names no fingerprint while a retry writes over the master of the run before 
     expect(fn () => app(VideoAssetProcessor::class)->process($asset))->toThrow(RuntimeException::class, 'the disk is full')
         ->and($first)->toBe(hash('sha256', (string) Storage::disk('public')->get($asset->path)))
         ->and($asset->refresh()->checksum_sha256)->toBeNull();
+});
+
+it('gives a master a retry made different its own address, and deletes the one before it', function () {
+    $this->dir = requireRealFfmpeg();
+    makeWithRealFfmpeg(['-f', 'lavfi', '-i', 'testsrc=duration=1:size=320x240:rate=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $this->dir.'/small.mp4']);
+    $asset = processingVideoAsset((string) file_get_contents($this->dir.'/small.mp4'), 'mp4');
+    $original = $asset->path;
+    // A run before it stored the master it made and died.
+    $asset->forceFill([
+        'metadata' => ['original' => ['disk' => 'local', 'path' => $original]],
+        'disk' => 'public',
+        'path' => $before = 'media/post-videos/2026/11/'.pathinfo($original, PATHINFO_FILENAME).'/master-0a0a0a0a0a0a.mp4',
+    ])->save();
+    Storage::disk('public')->put($before, 'made by an older ffmpeg');
+
+    app(VideoAssetProcessor::class)->process($asset);
+
+    expect($asset->refresh()->status)->toBe(MediaStatus::Ready)
+        ->and($asset->path)->not->toBe($before)
+        ->and(Storage::disk('public')->exists($asset->path))->toBeTrue()
+        ->and(Storage::disk('public')->exists($before))->toBeFalse()
+        // The original waits for its own retention.
+        ->and(Storage::disk('local')->exists($original))->toBeTrue();
+});
+
+it('leaves no master behind whose row could not be saved, and keeps one the row names after all', function (bool $wasSaved) {
+    $this->dir = requireRealFfmpeg();
+    makeWithRealFfmpeg(['-f', 'lavfi', '-i', 'testsrc=duration=1:size=320x240:rate=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $this->dir.'/small.mp4']);
+    $asset = processingVideoAsset((string) file_get_contents($this->dir.'/small.mp4'), 'mp4');
+    MediaAsset::{$wasSaved ? 'updated' : 'updating'}(fn (MediaAsset $row) => str_contains($row->path, '/master-') ? throw new RuntimeException('the connection is lost') : null);
+
+    expect(fn () => app(VideoAssetProcessor::class)->process($asset))->toThrow(RuntimeException::class, 'the connection is lost')
+        ->and(Storage::disk('public')->allFiles())->toBe($wasSaved ? [$asset->fresh()->path] : []);
+})->with(['not saved' => false, 'saved, and not said' => true]);
+
+it('keeps the master a retry made the same once the site calls the public disk by its store', function () {
+    $this->dir = requireRealFfmpeg();
+    makeWithRealFfmpeg(['-f', 'lavfi', '-i', 'testsrc=duration=1:size=320x240:rate=10', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', $this->dir.'/small.mp4']);
+    $asset = processingVideoAsset((string) file_get_contents($this->dir.'/small.mp4'), 'mp4');
+    app(VideoAssetProcessor::class)->process($asset);
+    $files = Storage::disk('public')->allFiles();
+    // The run before stored all it made and died before it said so.
+    $asset->update(['status' => MediaStatus::Processing]);
+    app(ProjectSettingsManager::class)->lockedRow()->forceFill(['media_store' => 'server'])->save();
+    app(ProjectSettingsManager::class)->flush();
+
+    app(VideoAssetProcessor::class)->process($asset);
+
+    expect($asset->refresh()->only('status', 'disk'))->toBe(['status' => MediaStatus::Ready, 'disk' => 'media-public'])
+        ->and(Storage::disk('public')->allFiles())->toBe($files);
 });
 
 it('leaves an asset alone unless it is a video still waiting to be processed', function () {

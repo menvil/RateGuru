@@ -357,18 +357,6 @@
             "value": "90"
         },
         {
-            "key": "POST_AUTHOR_DELETE_RETENTION_DAYS",
-            "section": "Content lifecycle",
-            "classification": "target",
-            "value": "30"
-        },
-        {
-            "key": "COMMENT_AUTHOR_DELETE_RETENTION_DAYS",
-            "section": "Content lifecycle",
-            "classification": "target",
-            "value": "30"
-        },
-        {
             "key": "MODERATION_CONTENT_RETENTION_DAYS",
             "section": "Content lifecycle",
             "classification": "target",

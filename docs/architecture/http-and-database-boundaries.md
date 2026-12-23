@@ -117,7 +117,7 @@ The reviewed boundaries are:
   the cells (`rb_or_agg` over the cells before, as a window function); and the
   numbers no cell holds (`NOT rb_contains`) for the purge (PostgreSQL with the
   roaringbitmap extension only).
-- `CommentListQuery` for arithmetic comment ranking and the viewer's language first (one `CASE` of bound values).
+- `CommentListQuery` for arithmetic comment ranking, the viewer's language first (one `CASE` of bound values), and each thread's replies numbered by one `ROW_NUMBER()` window, so the first few of every thread are read in one query.
 - `ComparisonPeriodsQuery` for literal LIKE searches over the titles, internal
   names and slugs of the games whose traffic periods Growth → Experiments lists.
 - `EngagementConditionPreviewQuery` for what a condition row counts for every member at once in the condition

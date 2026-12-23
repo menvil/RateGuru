@@ -23,7 +23,7 @@ final readonly class MediaStoreRequest
     public static function forPostImage(?int $ownerUserId, ?string $explicitPath = null): self
     {
         return new self(
-            disk: (string) config('media.disks.public'),
+            disk: app(MediaDisks::class)->public(),
             directory: (string) config('media.directories.post_images'),
             kind: MediaKind::PostImage,
             visibility: MediaVisibility::Public,
@@ -39,7 +39,7 @@ final readonly class MediaStoreRequest
     public static function forVideoOriginal(int $ownerUserId): self
     {
         return new self(
-            disk: (string) config('media.disks.private'),
+            disk: app(MediaDisks::class)->private(),
             directory: (string) config('media.directories.originals'),
             kind: MediaKind::PostImage,
             visibility: MediaVisibility::Private,
@@ -51,7 +51,7 @@ final readonly class MediaStoreRequest
     public static function forMedal(int $ownerUserId): self
     {
         return new self(
-            disk: (string) config('media.disks.public'),
+            disk: app(MediaDisks::class)->public(),
             directory: (string) config('media.directories.medals'),
             kind: MediaKind::Medal,
             visibility: MediaVisibility::Public,
@@ -62,7 +62,7 @@ final readonly class MediaStoreRequest
     public static function forAvatar(int $ownerUserId, ?string $explicitPath = null): self
     {
         return new self(
-            disk: (string) config('media.disks.public'),
+            disk: app(MediaDisks::class)->public(),
             directory: (string) config('media.directories.avatars'),
             kind: MediaKind::Avatar,
             visibility: MediaVisibility::Public,

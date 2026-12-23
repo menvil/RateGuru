@@ -66,6 +66,8 @@ return [
         'submit' => 'Odoslať správu',
         'sent' => 'Tvoja správa bola odoslaná administrátorom.',
         'undeliverable' => 'Tvoju správu sa teraz nepodarilo doručiť, pretože táto stránka nemá nastavenú kontaktnú adresu. Skús to znova neskôr.',
+        'refused' => 'Nepodarilo sa overiť, že správu posiela človek. Skús to znova.',
+        'check_not_loaded' => 'Bezpečnostná kontrola sa nenačítala. Zapni JavaScript alebo znova načítaj stránku a odošli správu.',
     ],
     'post' => [
         'upload' => 'Pridať príspevok',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Skryť',
         'delete' => 'Odstrániť',
         'view_more' => 'Zobraziť ďalšie komentáre',
+        'show_more_replies' => 'Zobraziť ďalšiu :count odpoveď|Zobraziť ďalšie :count odpovede|Zobraziť ďalších :count odpovedí',
         'tombstone_deleted' => '[komentár bol odstránený]',
         'tombstone_hidden' => '[komentár odstránil moderátor]',
         'count' => ':count komentár|:count komentáre|:count komentárov',

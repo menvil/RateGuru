@@ -66,6 +66,8 @@ return [
         'submit' => 'Odeslat zprávu',
         'sent' => 'Tvoje zpráva byla odeslána administraci.',
         'undeliverable' => 'Tvoji zprávu teď nelze doručit, protože tento web nemá nastavenou kontaktní adresu. Zkus to prosím později.',
+        'refused' => 'Nepodařilo se ověřit, že zprávu posílá člověk. Zkus to znovu.',
+        'check_not_loaded' => 'Bezpečnostní kontrola se nenačetla. Zapni JavaScript nebo znovu načti stránku a odešli zprávu.',
     ],
     'post' => [
         'upload' => 'Nahrát příspěvek',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Skrýt',
         'delete' => 'Smazat',
         'view_more' => 'Zobrazit další komentáře',
+        'show_more_replies' => 'Zobrazit další :count odpověď|Zobrazit další :count odpovědi|Zobrazit dalších :count odpovědí',
         'tombstone_deleted' => '[komentář smazán]',
         'tombstone_hidden' => '[komentář odstraněn moderátorem]',
         'count' => ':count komentář|:count komentáře|:count komentářů',

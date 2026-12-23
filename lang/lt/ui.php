@@ -66,6 +66,8 @@ return [
         'submit' => 'Siųsti žinutę',
         'sent' => 'Jūsų žinutė išsiųsta administracijai.',
         'undeliverable' => 'Šiuo metu jūsų žinutės pristatyti nepavyko, nes šioje svetainėje nenustatytas kontaktinis adresas. Bandykite dar kartą vėliau.',
+        'refused' => 'Nepavyko patvirtinti, kad žinutę išsiuntė žmogus. Bandykite dar kartą.',
+        'check_not_loaded' => 'Saugumo patikra neįsikėlė. Įjunkite „JavaScript“ arba iš naujo įkelkite puslapį, kad išsiųstumėte žinutę.',
     ],
     'post' => [
         'upload' => 'Įkelti įrašą',
@@ -144,6 +146,7 @@ return [
         'hide' => 'Slėpti',
         'delete' => 'Ištrinti',
         'view_more' => 'Rodyti daugiau komentarų',
+        'show_more_replies' => 'Rodyti dar :count atsakymą|Rodyti dar :count atsakymus|Rodyti dar :count atsakymų',
         'tombstone_deleted' => '[komentaras ištrintas]',
         'tombstone_hidden' => '[komentarą pašalino moderatorius]',
         'count' => ':count komentaras|:count komentarai|:count komentarų',
