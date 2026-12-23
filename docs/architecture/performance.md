@@ -161,6 +161,73 @@ reading it again:
   a vote, the buttons read the post as it is now.
 - **A profile's stats** take the total of the open tab's list (its posts, or
   its saved posts) for that count, instead of counting the same posts again.
+- **The post page** draws the post the route read (`PostShow`,
+  `PublishedPostDetailsQuery::loadedOnto()`), loading onto it what the page
+  draws, rather than reading the same row again; a later Livewire request of
+  the page reads the post as it is then.
+- **A profile's cards** are all its member's, so their author is the member
+  the page read (`UserPublicPostsQuery`): their avatar and level are loaded
+  onto that member once, for the cards and the header alike. A Livewire
+  request of the profile, which reads the member again without their follow
+  counts, counts both in one read (`ProfileStats`).
+- **The post page and the panel read every rating question's answers at
+  once** — the stored counts, in each viewer's scale, and the viewer's own
+  answers — as a list does for its cards (`RatingVotingStateLoader`), and hand
+  each question its own (`livewire:voting.rating-voting` with `:states`): the
+  page costs the same with one question as with three. A question draws from
+  it on its first drawing only; a vote, and every later request, reads its
+  answers as they are then. The page reads them on its first request, the
+  panel when a post comes into it: any other request of theirs leaves the
+  questions as drawn, so reads nothing for them.
+- **A tab without cards** — a profile's activity or medals, an empty list —
+  reads no rating questions (`ProfilePage`).
+
+## Each thing a page reads, once
+
+Measured warm (the settings and the menus cached by a page before), on a site
+with posts with pictures, comments and votes, two rating questions — one with
+a regional scale — and a member with a level, a medal and three
+notifications. `PageQueryCountsTest` holds the pages' numbers; Engagement
+on, then off. The Livewire request is a profile's tab changed, as Livewire's
+test harness makes it; `ProfilePageQueriesTest` holds its follow counts and
+the questions a tab without cards leaves unread.
+
+| Page | Guest, before | Guest, after | Member, before | Member, after |
+|---|---|---|---|---|
+| Home (12 cards) | 15 / 14 | 15 / 14 | 19 / 17 | 19 / 17 |
+| An author's profile (12 cards) | 17 / 15 | 14 / 13 | 22 / 19 | 19 / 17 |
+| The member's own profile, no posts | — | — | 11 / 9 | 7 / 5 |
+| A post with comments | 24 / 22 | 21 / 19 | 31 / 28 | 27 / 24 |
+| A profile's tab changed (a Livewire request) | — | — | 10 / 9 | 5 / 4 |
+
+By the number of rating questions, the first with a regional scale and the
+member's answer to each (`PageQueryCountsTest`, warm, no comments):
+
+| Page | 1 | 2 | 3 questions |
+|---|---|---|---|
+| The post page, a guest: before | 13 | 14 | 15 |
+| The post page, a guest: after | 12 | 12 | 12 |
+| The post page, a member: before | 17 | 19 | 21 |
+| The post page, a member: after | 16 | 16 | 16 |
+| The panel opening a post, a guest: before | 13 | 14 | 15 |
+| The panel opening a post, a guest: after | 12 | 12 | 12 |
+| The panel opening a post, a member: before | 16 | 18 | 20 |
+| The panel opening a post, a member: after | 15 | 15 | 15 |
+
+What a page still reads twice, and why it stays:
+
+- **Two `media_assets` and two `media_variants` reads** on a list: the
+  posts' pictures and their authors' avatars, two relations of different
+  rows.
+- **The post's author and the commenters** (`users`, their avatars and
+  levels): different people, read by the post and by its comments.
+- **The comments' two counts** (`CommentListQuery`): all of them, and the top
+  level ones the list pages through.
+- **The bell, once opened**: the unread count, the unread notices and the read
+  ones that fill the rest.
+
+Settings, the viewer's role, the language and the visitor's country are read
+once a request or come from the cache: none of them is read again by a page.
 
 ## One dialog per page
 
@@ -303,8 +370,127 @@ header's copies start shut and are filled the first time they are opened:
   count of posts — until the header's Upload opens it (`upload-modal-opened`).
 - **The bell** (`NotificationBell`, `:list-shown="false"`) counts the unread
   for its badge, and asks for its list the first time it is opened
-  (`showList`).
+  (`showList`). A notice that comes later turns the badge with no request
+  (`docs/architecture/live-updates.md`).
 
 A form or bell drawn anywhere else is drawn whole, as before. On a member's
 feed of 12 posts this took 4 queries — the all-tags count among them — and
 22 KB of HTML off every page.
+
+## Replies on demand
+
+A post's comments come a page of threads at a time ("View more", five more),
+and each thread used to bring every one of its replies with it: a post with
+one long thread drew all of them, each with its own voting component, the
+moment it was opened.
+
+- **A thread shows its first replies** (`CommentListQuery::FIRST_REPLIES`, 3),
+  oldest first as before, and a "Show N more replies" for the rest. They are
+  read for every thread on the page in one query, each numbered within its
+  thread by a `ROW_NUMBER()` window (`reply_position`); how many each has in
+  all is counted by a window beside it in the same read
+  (`visible_replies_count`), so neither grows with the number of threads, and
+  a reply hidden between two reads cannot leave a button with nothing behind
+  it. Only visible replies are read and
+  counted: a hidden or author-deleted one is neither shown nor waiting.
+- **One thread at a time.** Its button asks for that thread whole
+  (`CommentsSection::showAllReplies()`, kept in `wholeThreads`), and the
+  answer is that thread's replies alone: the method is renderless, draws the
+  thread's list as the section draws it (`livewire.comments.partials.replies`,
+  with Livewire's morph markers, as an island is drawn), and the section's
+  script puts it into the list (`rgCommentsSection`,
+  `resources/js/comment-threads.js`), as the endless feed puts its next cards
+  after the last. A reply already on the page stays the element it was, its
+  voting with it — Livewire sends a placeholder for a voting component the
+  page has — and the answer's new replies go around it in the thread's order,
+  so the list is what the section would have drawn. Every other thread, an
+  open menu and a reply being written are not touched, and drawing the section
+  again later (a new order, "View more", a reply posted) finds the thread
+  whole and every element where it would draw it. The thread is read on its
+  own (`CommentListQuery::wholeThread()`), not with the page, and the viewer's
+  votes for its comments alone: the answer costs the same however many
+  threads the page lists. Any thread the section can list answers
+  (`placeOf()`), not only those among the first it lists now, as comments
+  posted or voted on since the page was drawn move threads down, and the
+  button the viewer sees must still answer. The button leaves the page with
+  its thread whole, so the focus goes to the first reply it brought (each
+  comment's `article` takes the focus from script, `tabindex="-1"`), unless
+  the viewer moved it elsewhere while the answer was on its way. A thread
+  whose every reply went meanwhile loses its list, as the section draws it.
+
+  Of the other ways to draw one thread alone: a component per thread would
+  not be drawn again with the section (Livewire keeps a child as it is), so a
+  reply posted or a comment hidden from the section would not reach it, and
+  the section's actions on its replies would have to move into it; a Livewire
+  island is compiled into a view of its own, where the loop's thread is not in
+  scope, and every island would ride in the section's memo.
+- **Replies that must be seen** are shown wherever they fall in their thread
+  (`keptReplies`), after its button: the viewer's own just posted, and the one
+  a link to the page points at (`#comment-{id}`, the admin panel's links).
+  The fragment never reaches the server, so the section's script asks for
+  that reply (`revealComment()`) when the page was drawn without it, and
+  scrolls to it.
+- **A link to a thread past those listed** — past "View more", or one the
+  order puts further down — lists the threads up to and including it, in the
+  order the section is in (`CommentListQuery::placeOf()`, which reads the
+  listed order's ids alone), and the page scrolls to it; a reply under such a
+  thread is then kept as above. A thread further down than the most the
+  section ever lists (`MOST_ROOTS`, 200) is not listed for a link, and neither
+  is its reply shown: the link shows nothing and scrolls nowhere.
+- **Both lists are bounded**, as every id in them is bound into the replies'
+  query. A thread is shown whole only while it is among the threads the
+  section can list, a reply kept only while its thread is listed and the reply
+  is not shown already; past `MOST_WHOLE_THREADS` (as many as the section
+  lists, `MOST_ROOTS`) and `MOST_KEPT_REPLIES` (50) the entry added longest
+  ago goes.
+- **A comment's menu** — report, hide, delete — is drawn into the page only
+  while it is open (`x-if`); the reply form already was only for the comment
+  being answered.
+
+Measured on the playground with Playwright, on a post with five short threads
+(two replies each) and one of 200 replies, the long one among the five threads
+a post opens with (desktop, the median of five openings for the times):
+
+| | before | after |
+|---|---|---|
+| guest, elements the drawer adds | 5,117 | 627 |
+| guest, Livewire components it adds | 219 | 22 |
+| guest, the drawer's response | 1,382 KB | 177 KB |
+| guest, "View more" response | 633 KB | 78 KB |
+| guest, time to open the drawer | 584 ms | 323 ms |
+| guest, the post page's elements / HTML | 5,553 / 1,436 KB | 1,063 / 284 KB |
+| moderator, elements the drawer adds | 7,322 | 815 |
+| moderator, the drawer's response | 2,120 KB | 248 KB |
+| moderator, "View more" response | 1,371 KB | 148 KB |
+| moderator, time to open the drawer | 2,022 ms | 153 ms |
+
+Showing the long thread whole then adds about 4,500 elements for a guest,
+once, for whoever asks for it. Its button's response, measured the same way
+(five runs each, on the same machine one after the other):
+
+| "Show 197 more replies" | the section drawn again | the thread alone |
+|---|---|---|
+| guest, response | 1,311 KB | 1,239 KB |
+| moderator, response | 2,059 KB | 1,927 KB |
+| guest, time to show them | 1,498 ms | 589 ms |
+| moderator, time to show them | 4,647 ms | 801 ms |
+
+The answer sheds the rest of the section, but the thread itself is almost
+all of it: each of its 197 replies is about 5.7 KB of HTML, a fifth of it its
+own voting component's snapshot, and the three it had shown come back as
+well, their voting as placeholders. What would make it smaller is a lighter
+reply — its voting without a component of its own — or the thread brought a
+page at a time; neither is done. The times fell more than the size: the page
+no longer compares the whole section with the answer before it adds the
+thread, and the server draws one thread. Times move with the machine's load;
+the sizes do not.
+
+What the replies' query still costs: the window numbers every visible reply
+of the listed threads, those it then leaves out included, so a page with a
+thread of thousands of replies still reads all of them from the database to
+send three. The index `comments_parent_status_created_index` (parent, status,
+time, id) hands them over in the window's order, hidden replies skipped
+there and no sort left to do, but the rows read still grow with the threads'
+length, not with what is shown. Bounding them would take a lateral join (`LATERAL`
+on PostgreSQL, absent from MariaDB before 11 and from SQLite) or a query per
+thread; neither has been needed at the threads' lengths seen so far.

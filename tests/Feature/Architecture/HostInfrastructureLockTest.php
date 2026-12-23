@@ -123,6 +123,7 @@ it('is never taken by an installer a locking orchestrator invokes', function (st
     'install-target-prerequisites',
     'install-target-database',
     'install-target-perimeter',
+    'install-live-updates',
     'bootstrap-host',
 ]);
 

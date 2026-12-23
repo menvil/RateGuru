@@ -66,6 +66,8 @@ return [
         'submit' => 'Envoyer le message',
         'sent' => 'Votre message a été envoyé à l\'administration.',
         'undeliverable' => 'Votre message n\'a pas pu être distribué pour le moment, car aucune adresse de contact n\'est configurée pour ce site. Veuillez réessayer plus tard.',
+        'refused' => 'Nous n\'avons pas pu confirmer que ce message vient d\'une personne. Réessayez.',
+        'check_not_loaded' => 'La vérification de sécurité ne s\'est pas chargée. Activez JavaScript ou rechargez la page pour envoyer votre message.',
     ],
     'post' => [
         'upload' => 'Ajouter une publication',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Masquer',
         'delete' => 'Supprimer',
         'view_more' => 'Voir plus de commentaires',
+        'show_more_replies' => 'Voir :count autre réponse|Voir :count autres réponses',
         'tombstone_deleted' => '[commentaire supprimé]',
         'tombstone_hidden' => '[commentaire retiré par un modérateur]',
         'count' => ':count commentaire|:count commentaires',

@@ -269,7 +269,7 @@ function prepWriteChildStubs(string $scratch): void
         echo "recovery material staged for staging-main from offsite backup (stub)"
         STUB);
 
-    foreach (['runtime', 'bootstrap', 'database'] as $child) {
+    foreach (['runtime', 'bootstrap', 'database', 'live-updates'] as $child) {
         prepWriteStub($scratch.'/bin/'.$child, <<<'STUB'
             #!/bin/bash
             me="$(basename "$0")"
@@ -377,6 +377,7 @@ function prepFixture(string $scratch, array $options = []): array
         'RATEGURU_PREPAREHOST_PREREQUISITES_INSTALLER_BIN' => $scratch.'/bin/prerequisites',
         'RATEGURU_PREPAREHOST_BOOTSTRAP_HOST_BIN' => $scratch.'/bin/bootstrap',
         'RATEGURU_PREPAREHOST_DATABASE_INSTALLER_BIN' => $scratch.'/bin/database',
+        'RATEGURU_PREPAREHOST_LIVE_UPDATES_INSTALLER_BIN' => $scratch.'/bin/live-updates',
         'RATEGURU_PREPAREHOST_RECOVERY_MATERIAL_BIN' => $scratch.'/bin/fetch',
         // Where a recovery preparation stages the effective material: root's
         // home on a real host, a scratch directory here.
@@ -428,6 +429,7 @@ function prepPreparedFixture(string $scratch): array
             'bootstrap',
             'prerequisites-target',
             'database',
+            'live-updates',
         ],
     ]);
 }
@@ -605,14 +607,16 @@ it('runs the slices in the only order that can succeed on a clean host', functio
         // Host-scope material before bootstrap, because install-bootstrap-services fails closed
         // without it; target-scope material after, because its parent
         // directories and owning accounts are created by install-bootstrap-host-layout; the
-        // database last, because it needs both PostgreSQL and the credentials
-        // inside shared/.env.
+        // database after that, because it needs both PostgreSQL and the
+        // credentials inside shared/.env; the live-updates service last, because
+        // the keys it knows a site by are derived from that same file.
         expect($order)->toBe([
             'runtime',
             'prerequisites-host',
             'bootstrap',
             'prerequisites-target',
             'database',
+            'live-updates',
         ]);
     } finally {
         prepCleanup($scratch);
@@ -634,6 +638,7 @@ it('reuses bootstrap-host rather than duplicating its slices', function () {
         'install-target-prerequisites',
         'bootstrap-host',
         'install-target-database',
+        'install-live-updates',
         'targets',
         'fetch-recovery-material',
     ]);
@@ -702,16 +707,17 @@ it('converges host-global infrastructure for staging without touching a planned 
     }
 });
 
-it('passes --target only to the target-aware children, never to bootstrap-host', function () {
+it('passes --target only to the target-aware children, never to the host-global ones', function () {
     $scratch = prepScratchDir();
 
     try {
         prepRun(['--apply', '--target', 'staging-main'], prepFixture($scratch));
 
         foreach (prepLog($scratch, 'children') as $call) {
-            if (str_starts_with($call, 'bootstrap ') || str_starts_with($call, 'runtime ')) {
+            if (preg_match('/^(bootstrap|runtime|live-updates) /', $call) === 1) {
                 // Host-global children take no target: a host is
-                // bootstrapped once and can carry several targets.
+                // bootstrapped once, runs one live-updates service, and can
+                // carry several targets.
                 expect($call)->not->toContain('--target');
 
                 continue;
@@ -728,7 +734,7 @@ it('hands --restart-postgresql to the host bootstrap alone, for its verify and i
     $scratch = prepScratchDir();
 
     try {
-        $env = prepFixture($scratch, ['compliant' => ['runtime', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database']]);
+        $env = prepFixture($scratch, ['compliant' => ['runtime', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database', 'live-updates']]);
         touch($scratch.'/toggles/bootstrap-restart-pending');
         touch($scratch.'/toggles/database-restart-pending');
 
@@ -808,7 +814,7 @@ it('skips a slice whose own verify already passes instead of reapplying it', fun
             prepLog($scratch, 'mutations'),
         );
 
-        expect($order)->toBe(['prerequisites-target', 'database']);
+        expect($order)->toBe(['prerequisites-target', 'database', 'live-updates']);
     } finally {
         prepCleanup($scratch);
     }
@@ -847,7 +853,7 @@ it('is idempotent: a second run on a prepared host mutates nothing at all', func
 
         [$firstExit] = prepRun(['--apply', '--target', 'staging-main'], $env);
         expect($firstExit)->toBe(0);
-        expect(prepLog($scratch, 'mutations'))->toHaveCount(5);
+        expect(prepLog($scratch, 'mutations'))->toHaveCount(6);
 
         // The convergence the whole safe-to-press-twice contract rests on.
         @unlink($scratch.'/log/mutations.log');
@@ -857,7 +863,7 @@ it('is idempotent: a second run on a prepared host mutates nothing at all', func
         expect($secondExit)->toBe(0);
         expect(prepLog($scratch, 'mutations'))->toBe([],
             'a second prepare run must reinstall nothing');
-        expect(substr_count($secondOutput, 'SKIP — already satisfied'))->toBe(5);
+        expect(substr_count($secondOutput, 'SKIP — already satisfied'))->toBe(6);
         expect($secondOutput)->toContain('TARGET PREPARED: YES');
     } finally {
         prepCleanup($scratch);
@@ -1168,9 +1174,7 @@ it('refuses to apply while a data operation owns the target, and runs no child',
 
         // Refused before ANY child ran — not one installer, not even the
         // target-agnostic runtime slice.
-        foreach (['runtime', 'prerequisites', 'bootstrap', 'database'] as $child) {
-            expect(prepLog($scratch, $child))->toBe([]);
-        }
+        expect(prepLog($scratch, 'children'))->toBe([]);
     } finally {
         prepCleanup($scratch);
     }
@@ -1276,9 +1280,7 @@ it('refuses to apply while a data operation holds its lock, before its guard exi
             expect(file_exists($scratch.'/run/recoveries/staging-main/recovery-guard'))->toBeFalse();
 
             // And not one child ran.
-            foreach (['runtime', 'prerequisites', 'bootstrap', 'database'] as $child) {
-                expect(prepLog($scratch, $child))->toBe([]);
-            }
+            expect(prepLog($scratch, 'children'))->toBe([]);
         } finally {
             proc_terminate($holder);
             proc_close($holder);
@@ -1382,9 +1384,7 @@ it('refuses a second preparation of the same namespace', function () {
             expect($exit)->not->toBe(0);
             expect($output)->toContain('another host preparation is already running for backup namespace staging');
 
-            foreach (['runtime', 'prerequisites', 'bootstrap', 'database'] as $child) {
-                expect(prepLog($scratch, $child))->toBe([]);
-            }
+            expect(prepLog($scratch, 'children'))->toBe([]);
         } finally {
             proc_terminate($holder);
             proc_close($holder);
@@ -1452,7 +1452,10 @@ it('prepares a replacement host in the only order that can succeed: runtime, mat
             prepLog($scratch, 'mutations'),
         );
 
+        // The live-updates service is the one slice a recovery leaves out: a
+        // site works without it, so it may not keep one from coming back.
         expect($order)->toBe(['runtime', 'prerequisites-host', 'bootstrap', 'prerequisites-target', 'database']);
+        expect(prepLog($scratch, 'children'))->each->not->toStartWith('live-updates');
 
         // The fetch runs after the runtime slice (rclone and jq exist only
         // then) and before the first prerequisite slice consumes its result.

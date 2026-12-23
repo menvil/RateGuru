@@ -2,6 +2,7 @@
 
 namespace App\Actions\Posts;
 
+use App\Actions\Posts\Concerns\MovesPostPictures;
 use App\Enums\PostStatus;
 use App\Exceptions\Posts\CannotDeletePostException;
 use App\Models\Concerns\LocksActorForWrite;
@@ -21,6 +22,7 @@ use Illuminate\Support\Facades\Gate;
 final class DeletePostAction
 {
     use LocksActorForWrite;
+    use MovesPostPictures;
 
     public function __construct(
         private readonly PostListCacheManager $postListCache,
@@ -70,6 +72,8 @@ final class DeletePostAction
             ])->save();
 
             $locked->delete();
+            // Its picture's address stops answering now, not once the post is purged; restoring brings it back.
+            $this->reconcilePictureAfterCommit($locked);
 
             $post->setRawAttributes($locked->getAttributes(), true);
         });

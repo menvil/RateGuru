@@ -32,25 +32,7 @@ function feedPageSql(?User $viewer, int $cards): array
 {
     Post::factory()->count($cards - Post::query()->count())->published()->create();
 
-    if ($viewer !== null) {
-        test()->actingAs($viewer);
-    }
-
-    // Measured warm, as most pages are drawn: the menus' and the settings' caches filled by a page before.
-    test()->get('/')->assertOk();
-
-    DB::flushQueryLog();
-    DB::enableQueryLog();
-    test()->get('/')->assertOk();
-    DB::disableQueryLog();
-
-    return array_map(fn (array $query): string => $query['query'], DB::getQueryLog());
-}
-
-/** @param  list<string>  $sql */
-function readsOf(array $sql, string $table): int
-{
-    return count(array_filter($sql, fn (string $query): bool => preg_match('/^select\b.*\bfrom\W+'.$table.'\b/i', $query) === 1));
+    return warmPageSql('/', $viewer);
 }
 
 it('reads the rating questions once a page, however many cards and copies draw them', function (string $who) {

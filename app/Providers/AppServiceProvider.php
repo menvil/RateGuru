@@ -36,6 +36,7 @@ use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaToolRunner;
 use App\Services\Media\MediaUrlResolver;
 use App\Services\Media\ProcessMediaToolRunner;
+use App\Support\Assets\BuiltFiles;
 use App\Support\Auth\DisposableDomainList;
 use App\Support\Auth\RecordMemberPlaceOnSignIn;
 use App\Support\Auth\RememberSessionGenerationOnLogin;
@@ -61,6 +62,7 @@ use App\Support\Import\Dns\HostResolver;
 use App\Support\Import\ImportHttpTransport;
 use App\Support\Import\Net\PublicIpClassifier;
 use App\Support\Import\PinnedImportHttpTransport;
+use App\Support\Notifications\TellBellOnNotificationSent;
 use App\Support\Observability\DomainLogger;
 use App\Support\Push\LinkPushSubscriptionsOnSignIn;
 use App\Support\Push\PushServiceHosts;
@@ -96,11 +98,13 @@ use Illuminate\Auth\Listeners\SendEmailVerificationNotification;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Http\Request;
+use Illuminate\Notifications\Events\NotificationSent;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\View;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Livewire\Livewire;
@@ -207,6 +211,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Read as each tag is made: the address is the site's setting, not the deployment's.
+        Vite::createAssetPathsUsing(fn (string $path, ?bool $secure = null): string => app(BuiltFiles::class)->url($path, $secure));
+        Vite::useStyleTagAttributes(fn (): array => app(BuiltFiles::class)->styleAttributes());
+
         // Stamps every signed-in session with its account's session
         // generation; EnsureSessionGenerationIsCurrent ends older ones.
         Event::listen(Login::class, RememberSessionGenerationOnLogin::class);
@@ -229,6 +237,8 @@ class AppServiceProvider extends ServiceProvider
         Event::listen([Registered::class, Login::class], SyncScaleCountryOnSignIn::class);
         // A browser's push subscriptions follow who is signed in on it (docs/architecture/push.md).
         Event::listen([Registered::class, Login::class, Logout::class], LinkPushSubscriptionsOnSignIn::class);
+        // A notice in a member's list reaches the bell of the pages they have open (docs/architecture/live-updates.md).
+        Event::listen(NotificationSent::class, TellBellOnNotificationSent::class);
         // A moment of a play becomes its visit's mark, conversion and
         // postbacks, inside the game action's own transaction.
         Event::listen(GameMilestoneReached::class, RecordGameMilestoneOnVisit::class);

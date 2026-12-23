@@ -66,6 +66,8 @@ return [
         'submit' => 'Gửi tin nhắn',
         'sent' => 'Tin nhắn của bạn đã được gửi đến ban quản trị.',
         'undeliverable' => 'Hiện không thể gửi tin nhắn của bạn vì trang web này chưa cấu hình địa chỉ liên hệ. Vui lòng thử lại sau.',
+        'refused' => 'Chúng tôi không xác nhận được tin nhắn này do người gửi. Hãy thử lại.',
+        'check_not_loaded' => 'Không tải được bước kiểm tra bảo mật. Hãy bật JavaScript hoặc tải lại trang để gửi tin nhắn.',
     ],
     'post' => [
         'upload' => 'Đăng bài',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Ẩn',
         'delete' => 'Xóa',
         'view_more' => 'Xem thêm bình luận',
+        'show_more_replies' => 'Xem thêm :count phản hồi',
         'tombstone_deleted' => '[bình luận đã bị xóa]',
         'tombstone_hidden' => '[bình luận đã bị người kiểm duyệt gỡ bỏ]',
         'count' => ':count bình luận',

@@ -11,11 +11,12 @@ health-check
 install-bootstrap-host-layout
 install-bootstrap-runtime
 install-bootstrap-services
+install-file-host
+install-live-updates
 install-mail-capture
 install-mail-gateway
 install-mail-signing
 install-media-fetch-isolation
-install-media-host
 install-nginx-brotli
 install-nightwatch-agent
 install-public-storage-access

@@ -66,6 +66,8 @@ return [
         'submit' => 'Saada sõnum',
         'sent' => 'Sinu sõnum saadeti administratsioonile.',
         'undeliverable' => 'Sinu sõnumit ei saanud praegu edastada, sest sellel saidil pole kontaktaadressi seadistatud. Proovi hiljem uuesti.',
+        'refused' => 'Me ei saanud kinnitada, et sõnumi saatis inimene. Proovi uuesti.',
+        'check_not_loaded' => 'Turvakontroll ei laadinud. Sõnumi saatmiseks lülita JavaScript sisse või laadi leht uuesti.',
     ],
     'post' => [
         'upload' => 'Laadi postitus üles',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Peida',
         'delete' => 'Kustuta',
         'view_more' => 'Vaata rohkem kommentaare',
+        'show_more_replies' => 'Vaata veel :count vastus|Vaata veel :count vastust',
         'tombstone_deleted' => '[kommentaar kustutatud]',
         'tombstone_hidden' => '[moderaator eemaldas kommentaari]',
         'count' => ':count kommentaar|:count kommentaari',

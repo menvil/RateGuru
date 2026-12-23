@@ -5,7 +5,23 @@
         'hot' => __('ui.comments.sort.hot'),
     ];
 @endphp
-<section data-testid="comments-section" class="min-w-0 rounded-rgCard border border-rg-border bg-rg-card p-5">
+{{-- rgCommentsSection (resources/js/comment-threads.js):
+
+     A link to a comment the page was drawn without (`#comment-{id}`) — a reply past the first few of its thread,
+     a thread past the first ones listed, or a reply under such a thread — finds it missing: the section asks for
+     it (revealComment()), which lists the threads up to the linked one in the current order and keeps the reply,
+     and scrolls to it once it is drawn. A comment already on the page the browser found itself, and an address
+     that points at nothing here asks nothing. A thread further down than the most the section lists
+     (CommentListQuery::MOST_ROOTS) stays unshown, and so do its replies.
+
+     "Show more replies" brings that thread's replies alone (showAllReplies()), put into its list by the script,
+     and the focus goes to the first reply it brought, as the button leaves the page. --}}
+<section
+    data-testid="comments-section"
+    class="min-w-0 rounded-rgCard border border-rg-border bg-rg-card p-5"
+    x-data="rgCommentsSection"
+    x-on:hashchange.window="revealLinked()"
+>
     @if ($showHeader)
         <div class="flex items-center justify-between gap-3">
             <h3 class="text-base font-bold text-rg-text">{{ __('ui.comments.title_with_count', ['count' => $this->totalComments]) }}</h3>
@@ -130,17 +146,7 @@
                 @endif
 
                 @if($comment->replies->isNotEmpty())
-                    <div class="ms-4 space-y-4 border-s border-rg-border ps-4" data-testid="comment-replies">
-                        @foreach($comment->replies as $reply)
-                            <x-comments.comment-item
-                                :comment="$reply"
-                                :voting-state="$this->votingStateFor($reply)"
-                                :can-delete="$this->canDeleteComment($reply)"
-                                :can-hide="$this->userCanHideComments()"
-                                wire:key="comment-reply-{{ $reply->id }}"
-                            />
-                        @endforeach
-                    </div>
+                    <div id="comment-replies-{{ $comment->id }}" class="ms-4 space-y-4 border-s border-rg-border ps-4" data-testid="comment-replies">@include('livewire.comments.partials.replies', ['thread' => $comment, 'section' => $this])</div>
                 @endif
             @endforeach
         </div>

@@ -805,6 +805,12 @@
         white-space: nowrap;
     }
 
+    /* A value that may run long — a title, a name — wraps under itself, breaking a word too long for the row, instead of leaving the card. */
+    .rg-admin-detail-row__value--wrap {
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
     .rg-admin-detail-row__value--mono {
         overflow: hidden;
         font-family: var(--rg-admin-font-mono);
@@ -5509,6 +5515,14 @@
         padding-block: var(--rg-admin-space-1);
     }
 
+    /* A cloud service's connection, in its drawer (livewire.admin.media-stores) */
+    .rg-admin-settings__store {
+        display: flex;
+        flex-direction: column;
+        gap: var(--rg-admin-space-5);
+        padding: var(--rg-admin-space-5);
+    }
+
     .rg-admin-settings__field {
         display: flex;
         flex-direction: column;
@@ -8155,6 +8169,15 @@
         gap: 3px;
     }
 
+    /* A comment already under the post: its votes on the site now, before the ones prepared on it. */
+    .rg-admin-studio__node-live {
+        padding: 0 6px;
+        border-radius: 5px;
+        background: var(--rg-admin-surface-pill);
+        font-size: var(--rg-admin-text-micro);
+        white-space: nowrap;
+    }
+
     /* Votes changed on the step and not saved yet, and votes that need a look, marked beside the counts. */
     .rg-admin-studio__node-unsaved {
         height: 18px;
@@ -9366,6 +9389,19 @@
         white-space: pre-line;
         -webkit-box-orient: vertical;
         -webkit-line-clamp: 4;
+        color: var(--rg-admin-text-secondary);
+        font-size: var(--rg-admin-text-caption);
+        line-height: var(--rg-admin-leading-caption);
+    }
+
+    /* A boost's post: the answers to each of its rating questions, a line each. */
+    .rg-admin-studio__target-ratings {
+        display: grid;
+        gap: var(--rg-admin-space-1);
+        margin: var(--rg-admin-space-1) 0 0;
+        padding: 0;
+        list-style: none;
+        overflow-wrap: anywhere;
         color: var(--rg-admin-text-secondary);
         font-size: var(--rg-admin-text-caption);
         line-height: var(--rg-admin-leading-caption);

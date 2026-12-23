@@ -66,6 +66,8 @@ return [
         'submit' => 'Dërgo mesazhin',
         'sent' => 'Mesazhi yt iu dërgua administratës.',
         'undeliverable' => 'Mesazhi yt nuk mund të dërgohej tani, sepse kjo faqe nuk ka të konfiguruar një adresë kontakti. Provo sërish më vonë.',
+        'refused' => 'Nuk mundëm të konfirmojmë që mesazhin e dërgoi një person. Provo përsëri.',
+        'check_not_loaded' => 'Kontrolli i sigurisë nuk u ngarkua. Aktivizo JavaScript ose ringarko faqen për të dërguar mesazhin.',
     ],
     'post' => [
         'upload' => 'Ngarko postim',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Fshih',
         'delete' => 'Fshi',
         'view_more' => 'Shiko më shumë komente',
+        'show_more_replies' => 'Shiko edhe :count përgjigje|Shiko edhe :count përgjigje',
         'tombstone_deleted' => '[komenti u fshi]',
         'tombstone_hidden' => '[komenti u hoq nga moderatori]',
         'count' => ':count koment|:count komente',

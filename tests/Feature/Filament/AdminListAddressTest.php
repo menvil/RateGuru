@@ -65,6 +65,8 @@ it('reads a filter given as a list as no filter at all', function (string $page,
     'users role' => [ListUsers::class, ['role' => ['admin']]],
     'reports status' => [ListReports::class, ['status' => ['open']]],
     'reports type' => [ListReports::class, ['type' => ['post']]],
+    'plans kind' => [ListStudioPlans::class, ['kind' => ['boost']]],
+    'queue plan kind' => [StudioActionQueue::class, ['plan_kind' => ['boost']]],
     'project settings tab' => [ProjectSettingsPage::class, ['tab' => ['identity']]],
 ]);
 

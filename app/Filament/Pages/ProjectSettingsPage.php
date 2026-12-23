@@ -3,6 +3,7 @@
 namespace App\Filament\Pages;
 
 use App\Actions\Settings\SaveProjectSettingsAction;
+use App\Enums\MediaStoreProvider;
 use App\Enums\SocialProvider;
 use App\Filament\Support\AdminNavigationGroup;
 use App\Filament\Support\ContentTranslationStatus;
@@ -10,12 +11,15 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Queries\Languages\LanguageStatusQuery;
 use App\Queries\SocialProvidersInUseQuery;
+use App\Services\Media\MediaAddressLeads;
 use App\Services\Media\MediaAddressProbe;
+use App\Services\Media\MediaCdn;
 use App\Services\Settings\ProjectPresetStatusService;
+use App\Support\Assets\StaticAddressProbe;
 use App\Support\Auth\SocialProviderAvailability;
 use App\Support\Import\BlockedImportDomains;
 use App\Support\Languages\LanguageRankingSettings;
-use App\Support\Media\MediaAddress;
+use App\Support\Settings\HostAddress;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\StudioAi\StudioProjectProfile;
 use App\Support\Translations\ProjectContentSection;
@@ -123,6 +127,7 @@ final class ProjectSettingsPage extends Page
         'google_one_tap' => 'Google’s own button takes the place of Continue with Google, in the sign-in dialog, on the sign-in pages and on a game’s sign-up: it names the visitor’s Google account and signs them in in a small Google window over the page, never sending them to Google and back. A game’s Full Result may also offer Google’s sign-in card by itself. Google’s script loads only where the button is shown. Needs this site in the Google client’s Authorized JavaScript origins; the privacy page should name Google sign-in. Off, Continue with Google goes to Google and back, as before.',
         'allow_games' => 'Live games can be played at /games/… Off, every game page answers that it does not exist; games are still edited, published and previewed here.',
         'language_editions' => 'Each language the site offers besides English has an edition of its own at /de/…, /ru/… — the same pages, whose links keep the prefix. Someone who chose a language reads every edition in it; someone who never chose, a search engine among them, reads an edition in its language. Entering through one changes nothing anyone chose, and nobody is sent elsewhere by their language; the language switcher moves a reader of an edition to the same page in the chosen language’s. /en/… leads to the plain address for good. Off, every /de/… address leads to the plain one and no link carries a prefix.',
+        'live_updates' => 'A signed-in member’s open page shows a new notification on the bell the moment it happens, with no reload. Needs the live-updates service on the server, which Prepare Host installs; without it a page asks every half a minute instead, which costs the server more. Off, the bell counts when a page is opened, as before.',
         'allow_engagement' => 'Members see Engagement: their level by their name, My Guru Journey, and the moment they reach a new level. Off, nobody sees any of it, while Engagement keeps recording what members do and counting their XP.',
         'keep_ip_addresses' => 'Keeps the IP address each member signed up from and the one their latest visit started from, for admins to see who shares an address. Update the privacy page first: it may say the site keeps no IP address. Off, only the country, the city and a one-way hash of the address are kept, which still finds the accounts that share one. Switching it off forgets the addresses kept so far.',
     ];
@@ -144,6 +149,9 @@ final class ProjectSettingsPage extends Page
     protected static ?string $slug = 'project-settings';
 
     protected static ?int $navigationSort = 10;
+
+    /** The hosts the site's files are served from, each tried before it is saved, and what one looks like. */
+    private const array ADDRESSES = ['media_url' => 'https://media.example.com', 'static_url' => 'https://static.example.com'];
 
     /** The open tab, in the address so a link or a reload opens it. Typed loosely: anything else opens the first. */
     #[Url(except: 'identity')]
@@ -226,7 +234,9 @@ final class ProjectSettingsPage extends Page
         // One domain a line, as the field shows them; saved as the list BlockedImportDomains reads.
         $data['blocked_import_domains'] = implode("\n", array_filter(is_array($stored['blocked_import_domains'] ?? null) ? $stored['blocked_import_domains'] : [], is_string(...)));
 
-        $data['media_url'] = is_string($stored['media_url'] ?? null) ? $stored['media_url'] : '';
+        foreach (self::ADDRESSES as $address => $example) {
+            $data[$address] = is_string($stored[$address] ?? null) ? $stored[$address] : '';
+        }
 
         $data['language_ranking'] = LanguageRankingSettings::fromArray(is_array($stored['language_ranking'] ?? null) ? $stored['language_ranking'] : [])->toArray();
 
@@ -378,16 +388,21 @@ final class ProjectSettingsPage extends Page
         $rules['data.content_studio_profile'] = ['nullable', 'string', 'max:'.StudioProjectProfile::MAX_CHARS];
         $messages['data.content_studio_profile.max'] = 'Keep it to '.number_format(StudioProjectProfile::MAX_CHARS).' characters or fewer.';
 
+        // Pictures of a cloud store come from the address alone.
+        $cloud = in_array($store = app(ProjectSettingsManager::class)->current()->mediaStore(), [null, MediaStoreProvider::Server], true) ? null : $store;
+        $messages['data.media_url.required'] = "The site keeps its pictures and video at {$cloud?->label()}, and they are served from this address alone. Keep them on this server again first.";
         // An address already saved is not asked again: a service that is down now must not keep every other setting from being saved.
-        $rules['data.media_url'] = ['nullable', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail): void {
-            $address = MediaAddress::normalise((string) $value);
+        foreach (self::ADDRESSES as $setting => $example) {
+            $rules["data.{$setting}"] = [$setting === 'media_url' && $cloud !== null ? 'required' : 'nullable', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail) use ($setting, $example, $cloud): void {
+                $address = HostAddress::normalise((string) $value);
 
-            if ($address === null) {
-                $fail('Enter https:// and a host with nothing after it, as https://media.example.com.');
-            } elseif ($address !== $this->saved['media_url'] && ($problem = app(MediaAddressProbe::class)->problem($address)) !== null) {
-                $fail($problem);
-            }
-        }];
+                if ($address === null) {
+                    $fail("Enter https:// and a host with nothing after it, as {$example}.");
+                } elseif ($address !== $this->saved[$setting] && ($problem = $setting === 'media_url' ? self::mediaAddressProblem($address, $cloud) : app(StaticAddressProbe::class)->problem($address)) !== null) {
+                    $fail($problem);
+                }
+            }];
+        }
 
         // A page's title is application text (ui.page_titles): the page gives its content alone.
         [$limit] = $fields['static_pages']['content'];
@@ -426,7 +441,9 @@ final class ProjectSettingsPage extends Page
 
         $validated['content_studio_profile'] = trim((string) ($validated['content_studio_profile'] ?? ''));
 
-        $validated['media_url'] = (string) MediaAddress::normalise((string) ($validated['media_url'] ?? ''));
+        foreach (array_keys(self::ADDRESSES) as $address) {
+            $validated[$address] = (string) HostAddress::normalise((string) ($validated[$address] ?? ''));
+        }
 
         // Kept as typed until it is compared with what was read, so a list
         // that was not touched is not written back.
@@ -446,8 +463,8 @@ final class ProjectSettingsPage extends Page
             $changed['content_studio_profile'] = $changed['content_studio_profile'] !== '' ? $changed['content_studio_profile'] : null;
         }
 
-        if (array_key_exists('media_url', $changed)) {
-            $changed['media_url'] = $changed['media_url'] !== '' ? $changed['media_url'] : null;
+        foreach (array_intersect_key($changed, self::ADDRESSES) as $setting => $address) {
+            $changed[$setting] = $address !== '' ? $address : null;
         }
 
         if (array_key_exists('open_after', $changed['guest_votes'] ?? [])) {
@@ -493,6 +510,14 @@ final class ProjectSettingsPage extends Page
         }
 
         return $changed;
+    }
+
+    /** What keeps the address from being the one the site's pictures come from: at a cloud store, from no other place. */
+    private static function mediaAddressProblem(string $address, ?MediaStoreProvider $cloud): ?string
+    {
+        return app(MediaAddressProbe::class)->problem($address)
+            ?? app(MediaCdn::class)->problem($address)
+            ?? ($cloud === null ? null : app(MediaAddressLeads::class)->problem($cloud, $address));
     }
 
     /**

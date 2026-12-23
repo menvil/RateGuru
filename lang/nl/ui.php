@@ -66,6 +66,8 @@ return [
         'submit' => 'Bericht versturen',
         'sent' => 'Je bericht is naar de beheerders verzonden.',
         'undeliverable' => 'Je bericht kan nu niet worden bezorgd, omdat er voor deze site geen contactadres is ingesteld. Probeer het later opnieuw.',
+        'refused' => 'We konden niet bevestigen dat een mens dit bericht heeft verstuurd. Probeer het opnieuw.',
+        'check_not_loaded' => 'De beveiligingscontrole is niet geladen. Zet JavaScript aan of laad de pagina opnieuw om je bericht te versturen.',
     ],
     'post' => [
         'upload' => 'Bericht uploaden',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Verbergen',
         'delete' => 'Verwijderen',
         'view_more' => 'Meer reacties bekijken',
+        'show_more_replies' => 'Nog :count antwoord bekijken|Nog :count antwoorden bekijken',
         'tombstone_deleted' => '[reactie verwijderd]',
         'tombstone_hidden' => '[reactie verwijderd door moderator]',
         'count' => ':count reactie|:count reacties',

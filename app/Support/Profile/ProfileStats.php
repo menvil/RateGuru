@@ -22,8 +22,13 @@ final class ProfileStats
             ->where('user_id', $profileUser->id)
             ->count();
 
-        $followersCount = $profileUser->follower_relations_count ?? $profileUser->followerRelations()->count();
-        $followingCount = $profileUser->following_relations_count ?? $profileUser->followingRelations()->count();
+        // Both in one read when the member was read without them — as a Livewire request reads its profile again.
+        if ($profileUser->getAttribute('follower_relations_count') === null || $profileUser->getAttribute('following_relations_count') === null) {
+            $profileUser->loadCount(['followerRelations', 'followingRelations']);
+        }
+
+        $followersCount = $profileUser->follower_relations_count;
+        $followingCount = $profileUser->following_relations_count;
 
         $savedPostsCount = $isOwner && app(ProjectSettingsManager::class)->featureEnabled('show_saved_posts')
             // What the Saved tab lists: a saved post since hidden or deleted

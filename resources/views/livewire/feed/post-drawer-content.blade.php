@@ -20,33 +20,7 @@
             class="relative rounded-rgCard border border-rg-border bg-rg-card p-3 sm:p-4 lg:p-5"
         >
             <section class="flex min-w-0 items-start gap-3" data-testid="post-drawer-meta">
-                @if($post->user?->public_username)
-                    <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate class="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">
-                        <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user->resolved_display_name" size="lg" />
-                    </a>
-                @else
-                    <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
-                @endif
-
-                <div class="min-w-0">
-                    @if($post->user?->public_username)
-                        <span class="flex min-w-0 items-center gap-1.5">
-                            <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate {{ \App\Support\Locale\WrittenText::dir($post->user->resolved_display_name) }} class="block w-fit max-w-full truncate text-sm font-semibold text-rg-text hover:underline focus-visible:outline-none">{{ $post->user->resolved_display_name }}</a>
-                            <x-user.level :user="$post->user" />
-                        </span>
-                    @else
-                        <div {{ \App\Support\Locale\WrittenText::dir($post->user?->resolved_display_name ?? __('ui.user.unknown')) }} class="w-fit max-w-full truncate text-sm font-semibold text-rg-text">{{ $post->user?->resolved_display_name ?? __('ui.user.unknown') }}</div>
-                    @endif
-
-                    <div class="truncate text-xs text-rg-muted">
-                        @if($post->user?->public_username)
-                            <bdi>{{ '@' . $post->user->public_username }}</bdi>
-                        @endif
-                        @if($post->published_at)
-                            {{ $post->user?->public_username ? ' · ' : '' }}{{ $post->published_at->diffForHumans() }}
-                        @endif
-                    </div>
-                </div>
+                <x-posts.author-byline :post="$post" />
 
                 {{-- Follow and the close button on one line, at the end of the author's row. --}}
                 <div class="ms-auto flex shrink-0 items-center gap-2">
@@ -250,6 +224,7 @@
                         :post="$post"
                         :group-key="$ratingGroup->key"
                         :group="$ratingGroup"
+                        :states="$ratingVotingStates"
                         :variant="$ratingGroup->options->count() <= 2 ? 'default' : 'compact'"
                         :key="'drawer-rating-'.$ratingGroup->key.'-'.$post->id"
                     />

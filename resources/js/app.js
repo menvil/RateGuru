@@ -18,6 +18,7 @@ import './share.js';
 import './card-voting.js';
 import './save-post-connection.js';
 import './endless-feed.js';
+import './comment-threads.js';
 import './auth-modal.js';
 import './email-first.js';
 import './modal.js';
@@ -83,6 +84,23 @@ document.addEventListener('livewire:navigated', () => {
     if (pushTold()) {
         import('./push.js').then(({ pageIn }) => pageIn());
     }
+});
+
+// Live updates (live-updates.js), only on a page that names its settings: a signed-in member's, while they are switched
+// on. Once the page has nothing better to do: it is told of what happens next, not of what it shows. One that comes
+// after without them — signed out — lets the connection go.
+let liveUpdates = null;
+
+whenPageIs(() => {
+    if (liveUpdates === null && ! document.querySelector('meta[name="rg-live-updates"]')) {
+        return;
+    }
+
+    (window.requestIdleCallback ?? ((then) => setTimeout(then, 1000)))(() => {
+        liveUpdates ??= import('./live-updates.js');
+        // A chunk that could not be fetched: the bell is as it was before there were live updates, until the next page.
+        liveUpdates.then(({ pageIn }) => pageIn(), () => { liveUpdates = null; });
+    }, { timeout: 3000 });
 });
 
 // Installed from the browser's own menu as much as from the offer: kept on any page.

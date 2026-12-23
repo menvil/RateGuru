@@ -37,6 +37,8 @@ class ProjectSettings extends Model
         'blocked_import_domains',
         'content_studio_profile',
         'media_url',
+        'media_store',
+        'static_url',
     ];
 
     protected $casts = [

@@ -14,8 +14,7 @@ return [
     |
     | comments.author_delete_retention_days: how long a purely author-deleted
     | leaf comment stays in the database before the daily cleanup may
-    | physically remove it. Distinct from post author retention
-    | (POST_AUTHOR_DELETE_RETENTION_DAYS) and from the media grace.
+    | physically remove it. The same term as a post's (config/posts.php).
     |
     | moderation.content_retention_days: how long FINALIZED moderation
     | removals (Hidden + moderation_removed_at) are retained before physical
@@ -27,7 +26,7 @@ return [
     */
 
     'comments' => [
-        'author_delete_retention_days' => env('COMMENT_AUTHOR_DELETE_RETENTION_DAYS', 30),
+        'author_delete_retention_days' => 21,
     ],
 
     'moderation' => [

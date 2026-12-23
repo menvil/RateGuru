@@ -1,0 +1,111 @@
+# The file hosts
+
+Two kinds of a target's files can be served from a host name of their own
+instead of from the site's:
+
+| Host | Files | Staging's name |
+|---|---|---|
+| `media` | pictures and video, at the site's `/storage/media/` otherwise | `media.rateguru.staging.myprojects.pp.ua` |
+| `static` | the scripts, styles and fonts a page loads, at the site's `/build/assets/` otherwise | `static.rateguru.staging.myprojects.pp.ua` |
+
+A name is kept whatever serves it, so a CDN can be put behind it, changed or
+taken away by its DNS record alone. For `media` it is also what keeps a link to
+a picture that someone shared working.
+
+Two switches for each, in this order:
+
+| Switch | Where | What it does |
+|---|---|---|
+| `media_hostname`, `static_hostname` of the target | `infrastructure/config/deployment-targets.json` | this host's Nginx answers the name: a certificate and a site of its own. Nothing a visitor sees changes |
+| **Media address**, **Address of scripts and styles** | the site's administration, Settings → Media | the pages point at the name. Saving first asks it for a file the site has, and is refused when the answer is not that file |
+
+A target without the name, and a site whose address is empty, serve those files
+as they always did.
+
+## What the sites serve
+
+`install-file-host` renders `/etc/nginx/sites-available/<site_name>-media` and
+`-static`:
+
+- `https://<media name>/media/…` — the release's public media, at the paths the
+  public disk keeps them under, with the week's cache every other site of the
+  host gives them;
+- `https://<static name>/build/assets/…` — what Vite built, to be kept for good:
+  a changed file has another name;
+- both with `Access-Control-Allow-Origin: *`: a page of the site reads a
+  picture's bytes to share it, and a browser runs a page's script and draws with
+  its font from another host only where that host lets it;
+- anything else — 404. No application, no other file;
+- no password, on staging too: a browser does not ask for one for a file that a
+  page of another host loads. On staging the files say `X-Robots-Tag: noindex`.
+
+`/storage/media/…` and `/build/assets/…` on the site itself are served as
+before. The administration always loads its own from there, so an address that
+stops answering can still be taken out.
+
+## Turning it on for a target
+
+1. **DNS.** An A record (and AAAA, if the host has IPv6) for the name, to this
+   host.
+2. **The registry.** `media_hostname` or `static_hostname` in the target's
+   entry, by a pull request.
+3. **Prepare Host** (**Prepare staging host**, or **Prepare tits.guru host**).
+   It ends with a line for each of the target's two hosts:
+
+   | The line | What it means |
+   |---|---|
+   | `enabled — https://…, certificate until …` | the name answers |
+   | `waiting — … does not lead to this host over port 80` | the DNS record is missing, has not spread yet, or names another host. Run Prepare Host again later |
+   | `waiting — Certbot has no account on this host` | `sudo certbot register`, once, on the host: the account accepts the issuer's terms, which a script does not do |
+   | `waiting — Certbot was refused a certificate` | its answer is in the log above the line |
+   | `off` | the registry names no such host |
+
+   Waiting never fails the run: the rest of the host is prepared all the same,
+   and the reason shows as a `WARN`. A run within fifteen minutes of one that
+   ended waiting does not ask again; after that, once the name leads to this
+   host, the next Prepare Host asks, and until it does **Verify staging
+   infrastructure** says the certificate is missing.
+4. **The site.** Settings → Media, the address of the host: `https://<name>`,
+   Save.
+
+## Turning it off
+
+Empty the address and save: the pages point at the site's own from the next
+page load. Then, if the name is not to be answered at all, take it out of the
+registry and run Prepare Host, which removes the site. The certificate is left to Certbot (`sudo certbot delete --cert-name
+<name>` removes it).
+
+Take the address out of the site first. The other way round every picture, or
+every style and script, is gone from the pages until it is done.
+
+## The certificate
+
+Certbot gets it over HTTP-01, from the webroot `/var/www/html` the host's other
+certificates are issued over, and renews it by itself, reloading Nginx after.
+Both need the name to lead to this host. The run asks that first, with a file
+of its own in the webroot, so an issuer is never asked for a name that leads
+elsewhere — it counts its refusals.
+
+If the certificate expires while the name leads elsewhere, the site stays, for a
+CDN that still takes its files, and Prepare Host reports it as waiting. Only a
+site whose certificate files are gone is taken out: Nginx refuses its whole
+configuration over one.
+
+A CDN that takes the visitors' requests shows them a certificate of its own.
+Cloudflare's free one covers a zone's own name and one level below it:
+`static.example.com` in the zone `example.com`, and not
+`static.app.staging.example.com`. A deeper name stays unproxied there, answered
+by this host, or needs a paid certificate.
+
+Behind a CDN the renewal goes through it. The files of the challenge are served
+over HTTP and HTTPS alike, for one that sends every request on to HTTPS.
+
+## By hand, on the host
+
+From an extracted bundle, as root:
+
+```bash
+sudo infrastructure/scripts/install-file-host --check  --host static --target staging-main
+sudo infrastructure/scripts/install-file-host --apply  --host static --target staging-main
+sudo infrastructure/scripts/install-file-host --verify --host static --target staging-main
+```

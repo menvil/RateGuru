@@ -5,14 +5,17 @@ namespace App\Livewire\Posts;
 use App\Enums\PostStatus;
 use App\Livewire\Concerns\CountsPostViews;
 use App\Models\Post;
+use App\Models\User;
 use App\Queries\Posts\PublishedPostDetailsQuery;
 use App\Services\Feed\FeedPostDeletionService;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\RatingVotingStateLoader;
 use App\Support\Seo\PostOpenGraph;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\Traffic\Capture\TrafficArrival;
 use App\Support\View\AppLayoutData;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Livewire\Attributes\Locked;
 use Livewire\Component;
 
@@ -24,6 +27,18 @@ final class PostShow extends Component
     private PublishedPostDetailsQuery $publishedPostDetails;
 
     public int $postId;
+
+    /**
+     * The post the route read, for the page's first drawing: not read again for it. Protected, so it lives for that
+     * request only — every later one reads the post as it is then.
+     */
+    protected ?Post $routePost = null;
+
+    /**
+     * Whether this request draws the post's questions: the first only. A later request of the page leaves its
+     * question components as they are, so their answers are not read for them.
+     */
+    protected bool $drawsQuestions = false;
 
     public ?string $deleteError = null;
 
@@ -51,6 +66,8 @@ final class PostShow extends Component
         abort_if($post->trashed(), $post->deleted_from_status === PostStatus::Published ? 410 : 404);
 
         $this->postId = $post->id;
+        $this->routePost = $post;
+        $this->drawsQuestions = true;
         $this->askVote = request()->query('vote') === '1';
         $ask = request()->query('ask');
         $this->askGroups = is_string($ask)
@@ -66,7 +83,11 @@ final class PostShow extends Component
 
     public function getPostProperty(): Post
     {
-        return $this->publishedPostDetails->findOrFail($this->postId);
+        $routePost = $this->routePost !== null && $this->routePost->id === $this->postId
+            ? $this->publishedPostDetails->loadedOnto($this->routePost)
+            : null;
+
+        return $routePost ?? $this->publishedPostDetails->findOrFail($this->postId);
     }
 
     public function deletePost(FeedPostDeletionService $feedPostDeletionService): void
@@ -98,12 +119,13 @@ final class PostShow extends Component
             && app(ProjectSettingsManager::class)->featureEnabled('show_follow_buttons');
     }
 
-    public function render(RatingConfigurationManager $configuration, ProjectSettingsManager $projectSettings): View
+    public function render(RatingConfigurationManager $configuration, ProjectSettingsManager $projectSettings, RatingVotingStateLoader $ratingVotingStates): View
     {
         $post = $this->post;
         $openGraph = app(PostOpenGraph::class);
         $ogImage = $openGraph->image($post);
         $user = auth()->user();
+        $ratingGroups = $configuration->activeGroups();
 
         return view('livewire.posts.post-show', [
             'ogDescription' => $openGraph->description($post),
@@ -114,7 +136,11 @@ final class PostShow extends Component
             'searchDescription' => $openGraph->searchDescription($post),
             'pageTitle' => $openGraph->title($post).' · '.$openGraph->siteName(),
             'post' => $post,
-            'activeRatingGroups' => $configuration->activeGroups(),
+            'activeRatingGroups' => $ratingGroups,
+            // Every question's answers in one read, handed to each question (RatingVoting).
+            'ratingVotingStates' => $this->drawsQuestions && $ratingGroups->isNotEmpty()
+                ? $ratingVotingStates->forPosts(new Collection([$post]), $user instanceof User ? $user : null, $ratingGroups)
+                : [],
             'projectSettings' => $projectSettings,
             'canReportPost' => $user?->can('report', $post) ?? false,
             'canDeletePost' => $user?->can('deleteFromFeed', $post) ?? false,

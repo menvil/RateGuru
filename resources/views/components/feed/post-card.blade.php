@@ -55,31 +55,7 @@
     <div class="min-w-0">
         {{-- The author as under a post on its own page: the same size of picture beside the name. --}}
         <div class="flex min-w-0 items-start gap-3">
-            @if($post->user?->public_username)
-                <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate x-on:click.stop class="shrink-0 rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent">
-                    <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user->resolved_display_name" size="lg" />
-                </a>
-            @else
-                <x-ui.avatar :src="$post->user?->resolved_avatar_url" :srcset="$post->user?->resolved_avatar_srcset" :avif-srcset="$post->user?->resolved_avatar_avif_srcset" :name="$post->user?->resolved_display_name ?? __('ui.user.unknown')" size="lg" />
-            @endif
-            <div class="min-w-0 flex-1">
-                @if($post->user?->public_username)
-                    <span class="flex min-w-0 items-center gap-1.5">
-                        <a href="{{ route('profile.show', $post->user->public_username) }}" wire:navigate x-on:click.stop {{ \App\Support\Locale\WrittenText::dir($post->user->resolved_display_name) }} class="block w-fit max-w-full truncate text-[13px] font-semibold text-rg-text hover:underline focus-visible:outline-none">{{ $post->user->resolved_display_name }}</a>
-                        <x-user.level :user="$post->user" />
-                    </span>
-                @else
-                    <span {{ \App\Support\Locale\WrittenText::dir($post->user?->resolved_display_name ?? __('ui.user.unknown')) }} class="block w-fit max-w-full truncate text-[13px] font-semibold text-rg-text">{{ $post->user?->resolved_display_name ?? __('ui.user.unknown') }}</span>
-                @endif
-                <span class="block truncate text-xs text-rg-muted">
-                    @if($post->user?->public_username)
-                        <bdi>{{ '@' . $post->user->public_username }}</bdi>
-                    @endif
-                    @if($post->published_at)
-                        {{ $post->user?->public_username ? ' · ' : '' }}{{ $post->published_at->diffForHumans() }}
-                    @endif
-                </span>
-            </div>
+            <x-posts.author-byline :post="$post" in-card />
         </div>
 
         <h3 data-testid="post-card-title" {{ \App\Support\Locale\WrittenText::dir($post->title) }} class="mt-3 break-words text-base font-bold leading-snug text-rg-text">

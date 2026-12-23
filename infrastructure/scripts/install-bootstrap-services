@@ -68,10 +68,11 @@
 #                                target-scoped run never touches it;
 #   install-public-storage-access owns the narrow www-data POSIX ACL on
 #                                shared and shared/storage;
-#   install-media-host           owns the host name a target's pictures and
-#                                video are served from: its certificate and
-#                                its Nginx site. A target whose name does not
-#                                lead to this host yet waits, a WARN here.
+#   install-file-host            owns the host names a target's pictures and
+#                                video, and its built scripts, styles and
+#                                fonts, are served from: the certificate and
+#                                the Nginx site of each. One whose name does
+#                                not lead to this host yet waits, a WARN here.
 #                                Before the sites' nginx -t its
 #                                --disable-unfit takes out a site whose
 #                                certificate is gone;
@@ -303,7 +304,9 @@ HOSTLAYOUT_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_HOSTLAYOUT_INSTA
 OPERATIONS_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_OPERATIONS_INSTALLER_BIN "${SCRIPT_DIR}/install-target-operations")"
 PERIMETER_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_PERIMETER_INSTALLER_BIN "${SCRIPT_DIR}/install-target-perimeter")"
 MEDIA_FETCH_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_MEDIA_FETCH_INSTALLER_BIN "${SCRIPT_DIR}/install-media-fetch-isolation")"
-MEDIA_HOST_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_MEDIA_HOST_INSTALLER_BIN "${SCRIPT_DIR}/install-media-host")"
+FILE_HOST_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_FILE_HOST_INSTALLER_BIN "${SCRIPT_DIR}/install-file-host")"
+# The host names of its own a target's files can have (install-file-host --host).
+FILE_HOSTS=(media static)
 PUBLIC_STORAGE_INSTALLER_BIN="$(gated_default RATEGURU_BOOTSTRAPSVC_PUBLIC_STORAGE_INSTALLER_BIN "${SCRIPT_DIR}/install-public-storage-access")"
 # Brotli for the host's Nginx: one configuration for every site, so host scope
 # only, like yt-dlp's isolation.
@@ -2378,7 +2381,7 @@ report_child_contracts() {
     done
 
     for target_id in "${ACTIVE_TARGETS[@]}"; do
-        provisioning || report_media_host "${target_id}"
+        provisioning || report_file_hosts "${target_id}"
     done
 
     # The deploy channel's own authorization: read-only, and only for the
@@ -2500,33 +2503,38 @@ report_nginx_brotli() {
     fi
 }
 
-# report_media_host — the child's own verdict for one target, and the state it
-# names: enabled, off, or waiting for the reason it states. Waiting passes, as a
-# WARN the callers show: the name leads here once its DNS record does, and
-# nothing on this host does.
-report_media_host() {
-    local target_id="$1" name="media-host:$1" output state verdict=0
+# report_file_hosts — the child's own verdict for each file host of one target,
+# and the state it names: enabled, off, or waiting for the reason it states.
+# Waiting passes, as a WARN the callers show: the name leads here once its DNS
+# record does, and nothing on this host does.
+report_file_hosts() {
+    local target_id="$1" host name output state verdict
 
-    if [[ ! -x "${MEDIA_HOST_INSTALLER_BIN}" ]]; then
-        item CONFLICT "${name}" "not executable: ${MEDIA_HOST_INSTALLER_BIN} (the media host)" \
-            "run from a full repository checkout"
-        return 0
-    fi
+    for host in "${FILE_HOSTS[@]}"; do
+        name="${host}-host:${target_id}"
+        verdict=0
 
-    output="$("${MEDIA_HOST_INSTALLER_BIN}" --verify --target "${target_id}" 2>&1)" || verdict=$?
-    state="$(sed -n 's/^MEDIA-HOST //p' <<<"${output}" | head -n 1)"
+        if [[ ! -x "${FILE_HOST_INSTALLER_BIN}" ]]; then
+            item CONFLICT "${name}" "not executable: ${FILE_HOST_INSTALLER_BIN} (the ${host} host)" \
+                "run from a full repository checkout"
+            continue
+        fi
 
-    if (( verdict == 0 )) && [[ "${state}" == waiting* ]]; then
-        item WARN "${name}" "${state}"
-    elif (( verdict == 0 )); then
-        item PASS "${name}" "child verify passed — ${state:-state not reported}"
-    elif [[ "${MODE}" == check ]]; then
-        item MISSING "${name}" "child verify does not pass yet — ${state:-state not reported}" \
-            "invoke install-media-host --apply --target ${target_id} once the Nginx sites converge"
-    else
-        item CONFLICT "${name}" "child verify failed — ${state:-state not reported}" \
-            "re-run install-bootstrap-services --apply, or install-media-host --apply --target ${target_id}, after review"
-    fi
+        output="$("${FILE_HOST_INSTALLER_BIN}" --verify --host "${host}" --target "${target_id}" 2>&1)" || verdict=$?
+        state="$(sed -n "s/^FILE-HOST ${host} //p" <<<"${output}" | head -n 1)"
+
+        if (( verdict == 0 )) && [[ "${state}" == waiting* ]]; then
+            item WARN "${name}" "${state}"
+        elif (( verdict == 0 )); then
+            item PASS "${name}" "child verify passed — ${state:-state not reported}"
+        elif [[ "${MODE}" == check ]]; then
+            item MISSING "${name}" "child verify does not pass yet — ${state:-state not reported}" \
+                "invoke install-file-host --apply --host ${host} --target ${target_id} once the Nginx sites converge"
+        else
+            item CONFLICT "${name}" "child verify failed — ${state:-state not reported}" \
+                "re-run install-bootstrap-services --apply, or install-file-host --apply --host ${host} --target ${target_id}, after review"
+        fi
+    done
 }
 
 # report_mail_gateway_plan — whether --apply could converge the gateway at all:
@@ -2834,7 +2842,7 @@ contract_satisfied() {
 
 run_contract_report() {
     printf 'RateGuru bootstrap services installer (%s mode)\n' "${MODE}"
-    printf 'Coordinates: target operations, perimeter, media fetch isolation, Nginx brotli, public-storage ACL, media host, mail capture, mail signing, mail gateway; directly owns the active-target service files\n'
+    printf 'Coordinates: target operations, perimeter, media fetch isolation, Nginx brotli, public-storage ACL, file hosts, mail capture, mail signing, mail gateway; directly owns the active-target service files\n'
 
     if provisioning; then
         printf 'Scope: planned production target %s only — host-wide families are out of scope entirely, base services are inspected and never started, and this run never activates the target\n' "${TARGET_SCOPE}"
@@ -3781,40 +3789,44 @@ converge_public_storage_access() {
         || fail "install-public-storage-access --apply ${acl_args[*]} failed — aborting before any later component"
 }
 
-# disable_unfit_media_host — before the target's site is tested: one site
+# disable_unfit_file_hosts — before the target's site is tested: one site
 # naming a certificate that is gone fails nginx -t for every site of the host.
-disable_unfit_media_host() {
-    local target_id="$1"
+disable_unfit_file_hosts() {
+    local target_id="$1" host
 
     if provisioning; then
         return 0
     fi
 
-    action "child:install-media-host --disable-unfit --target ${target_id} (a media site whose certificate is gone comes out before the sites' nginx -t)"
-    "${MEDIA_HOST_INSTALLER_BIN}" --disable-unfit --target "${target_id}" \
-        || fail "install-media-host --disable-unfit --target ${target_id} failed — aborting before the Nginx sites are touched (it puts back what it changed)"
+    for host in "${FILE_HOSTS[@]}"; do
+        action "child:install-file-host --disable-unfit --host ${host} --target ${target_id} (a site whose certificate is gone comes out before the sites' nginx -t)"
+        "${FILE_HOST_INSTALLER_BIN}" --disable-unfit --host "${host}" --target "${target_id}" \
+            || fail "install-file-host --disable-unfit --host ${host} --target ${target_id} failed — aborting before the Nginx sites are touched (it puts back what it changed)"
+    done
 }
 
-# converge_media_host — the host name the target's pictures and video are
-# served from. A target whose name does not lead here yet waits, which the
-# child's --verify passes; once the name does, it fails, and the child is asked
-# for the certificate. Never while provisioning: a planned target has no public
-# site to serve pictures to.
-converge_media_host() {
-    local target_id="$1"
+# converge_file_hosts — the host names the target's files are served from. One
+# whose name does not lead here yet waits, which the child's --verify passes;
+# once the name does, it fails, and the child is asked for the certificate.
+# Never while provisioning: a planned target has no public site to serve files
+# to.
+converge_file_hosts() {
+    local target_id="$1" host
 
     if provisioning; then
         return 0
     fi
 
-    if "${MEDIA_HOST_INSTALLER_BIN}" --verify --target "${target_id}" >/dev/null 2>&1; then
-        action "child:install-media-host --target ${target_id} already compliant (its own --verify passes) — skipped"
-        return 0
-    fi
+    for host in "${FILE_HOSTS[@]}"; do
+        if "${FILE_HOST_INSTALLER_BIN}" --verify --host "${host}" --target "${target_id}" >/dev/null 2>&1; then
+            action "child:install-file-host --host ${host} --target ${target_id} already compliant (its own --verify passes) — skipped"
+            continue
+        fi
 
-    action "child:install-media-host --apply --target ${target_id} (owns the media host's certificate and Nginx site)"
-    "${MEDIA_HOST_INSTALLER_BIN}" --apply --target "${target_id}" \
-        || fail "install-media-host --apply --target ${target_id} failed — aborting before any later component (it puts back what it changed)"
+        action "child:install-file-host --apply --host ${host} --target ${target_id} (owns the ${host} host's certificate and Nginx site)"
+        "${FILE_HOST_INSTALLER_BIN}" --apply --host "${host}" --target "${target_id}" \
+            || fail "install-file-host --apply --host ${host} --target ${target_id} failed — aborting before any later component (it puts back what it changed)"
+    done
 }
 
 # converge_deployment_marker — the authorization the deploy channel needs, on
@@ -4163,10 +4175,10 @@ perform_apply() {
         disable_unfit_nginx_brotli
     fi
 
-    # A media host whose certificate is gone, for the same reason; the rest of
-    # it converges after the sites.
+    # A file host whose certificate is gone, for the same reason; the rest of it
+    # converges after the sites.
     for target_id in "${ACTIVE_TARGETS[@]}"; do
-        disable_unfit_media_host "${target_id}"
+        disable_unfit_file_hosts "${target_id}"
     done
 
     NGINX_FILES_CHANGED=false
@@ -4217,10 +4229,10 @@ perform_apply() {
         converge_deployment_marker "${target_id}"
     done
 
-    # 13c. The media host of each target that names one, on an Nginx whose sites
-    # have converged and with the ACL its files are read through.
+    # 13c. The file hosts of each target that names them, on an Nginx whose sites
+    # have converged and with the ACL their files are read through.
     for target_id in "${ACTIVE_TARGETS[@]}"; do
-        converge_media_host "${target_id}"
+        converge_file_hosts "${target_id}"
     done
 
     # 14-15. Shared mail capture, the mail signer, the mail gateway in front of

@@ -66,6 +66,8 @@ return [
         'submit' => 'Enviar mensagem',
         'sent' => 'Sua mensagem foi enviada para a administração.',
         'undeliverable' => 'Não foi possível entregar sua mensagem agora porque este site não tem um endereço de contato configurado. Tente novamente mais tarde.',
+        'refused' => 'Não conseguimos confirmar que a mensagem foi enviada por uma pessoa. Tente novamente.',
+        'check_not_loaded' => 'A verificação de segurança não carregou. Ative o JavaScript ou recarregue a página para enviar a mensagem.',
     ],
     'post' => [
         'upload' => 'Enviar publicação',
@@ -142,6 +144,7 @@ return [
         'hide' => 'Ocultar',
         'delete' => 'Excluir',
         'view_more' => 'Ver mais comentários',
+        'show_more_replies' => 'Ver mais :count resposta|Ver mais :count respostas',
         'tombstone_deleted' => '[comentário excluído]',
         'tombstone_hidden' => '[comentário removido por um moderador]',
         'count' => ':count comentário|:count comentários',
