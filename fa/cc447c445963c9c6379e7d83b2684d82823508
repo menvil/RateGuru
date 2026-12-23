@@ -1,0 +1,24 @@
+resources/js/comment-threads.js
+  s_7f3b20ddfe5511::t_8b7a6a07e71aa5 1-10,13-95
+resources/views/livewire/comments/partials/replies.blade.php
+  s_7f3b20ddfe5511::t_2d808b35a8d823 1-27
+resources/views/livewire/comments/comments-section.blade.php
+  s_7f3b20ddfe5511::t_87df06fcb7a2db 8,15-16,20
+  s_7f3b20ddfe5511::t_b020384b8db69d 147
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "facc447c445963c9c6379e7d83b2684d82823508",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,22 @@
+tests/Feature/ViewComponents/PostAuthorBylineTest.php
+  s_7f3b20ddfe5511::t_ee70b8f7ff0a5d 1-19,23-26,28-67
+  s_7f3b20ddfe5511::t_5a1f5a23c669a7 20-22,27
+resources/views/components/posts/author-byline.blade.php
+  s_7f3b20ddfe5511::t_245f7c8f0ff7f0 1-42
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "c77021f7e4a595c76820c6eb6be20bffa2d797d3",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
