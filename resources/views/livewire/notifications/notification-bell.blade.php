@@ -1,19 +1,20 @@
 <div>
     @if(auth()->check())
         <div
-            {{-- A live update turns the badge (resources/js/live-updates.js); the list follows at once while it is read, and else when it is next opened or looked at. Never without news: drawing it is a request, and a request is the member's visit. --}}
+            {{-- A live update turns the badge (resources/js/live-updates.js); the list follows at once while it is read, and else when it is next opened or looked at. Never without news: drawing it is a request, and a request is the member's visit. The news is told apart from the drawn list by when each was counted, so a request that failed is made again. --}}
             x-data="{
                 open: false,
-                stale: false,
-                told({ unread, newest, older }) {
+                news: 0,
+                told({ unread, at, newest, older }) {
                     const listed = this.$root.dataset.newest;
-                    this.stale ||= older || unread !== this.$wire.unread || (newest ?? listed) !== listed;
+                    if (older || unread !== this.$wire.unread || (newest ?? listed) !== listed) {
+                        this.news = at;
+                    }
                     this.$wire.unread = unread;
                     this.follow();
                 },
                 follow() {
-                    if (this.open && this.stale && ! document.hidden) {
-                        this.stale = false;
+                    if (this.open && this.news > Number(this.$root.dataset.countedAt) && ! document.hidden) {
                         this.$wire.$refresh();
                     }
                 },
@@ -34,7 +35,7 @@
                 aria-label="{{ __('ui.notifications.title') }}"
                 aria-controls="notifications-dropdown"
                 :aria-expanded="open"
-                @click="$dispatch('close-header-user-menu'); open = ! open; if (open && ! $wire.listShown) { stale = false; $wire.showList() } else { follow() }"
+                @click="$dispatch('close-header-user-menu'); open = ! open; if (open && ! $wire.listShown) { $wire.showList() } else { follow() }"
                 class="relative grid size-9 cursor-pointer place-items-center rounded-rgControl border border-rg-border bg-rg-card text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
             >
                 <x-ui.icon name="bell" class="size-4" data-testid="notification-bell-icon" />

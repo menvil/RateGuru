@@ -129,7 +129,8 @@ it('tells nothing more to who listened before the account’s sessions were ende
 });
 
 it('tells nothing while live updates are off, nor of a notice the site’s bell does not show', function () {
-    liveServiceAnswers($this->sent);
+    // Answers for what must not be asked: without one, a message sent would leave no trace here.
+    liveServiceAnswers($this->sent, new Response(200, body: '{}'), new Response(200, body: '{}'), new Response(200, body: '{}'));
 
     $this->member->notify(new class extends Notification
     {

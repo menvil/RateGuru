@@ -323,6 +323,35 @@ it('makes sure now and then of what it was not told, though it is connected', fu
     expect(app(LiveUpdatesProbe::class)->read()->connections)->toBe(1);
 });
 
+it('draws the open list again though the first try failed', function () {
+    config(['live_updates.page.look_every' => 1]);
+    $this->service = startLiveService($this->port, $this->scratch);
+    $this->member->notify(new NoticeWhileThePageIsOpen('The older one'));
+    $older = $this->member->notifications()->sole();
+    $older->forceFill(['created_at' => now()->subHour()])->save();
+    $this->member->notify(new NoticeWhileThePageIsOpen('The newer one'));
+    $page = openPageWithBell(route('feed'), unread: 2);
+    $unread = "[...document.querySelectorAll('[data-testid=\"notifications-dropdown\"] *')].filter((element) => element.hasAttribute('wire:click.prevent')).length";
+    $page->click('[data-testid="notification-bell"] > button');
+    waitForScript($page, $unread, 2);
+
+    $page->script("() => {
+        const send = window.fetch;
+        window.fetch = (address, ...rest) => {
+            if (window.lostOnce || ! String(rest[0]?.body).includes('notification-bell')) {
+                return send(address, ...rest);
+            }
+            window.lostOnce = true;
+
+            return Promise.reject(new TypeError('Failed to fetch'));
+        };
+    }");
+    // Read elsewhere: another number, and the newest one is the same.
+    $older->markAsRead();
+    waitForScript($page, 'window.lostOnce === true');
+    waitForScript($page, $unread, 1);
+});
+
 it('asks for nothing more once somebody else has signed in on the browser', function () {
     $page = openPageWithBell(route('feed'));
     $asked = countChecks($page);

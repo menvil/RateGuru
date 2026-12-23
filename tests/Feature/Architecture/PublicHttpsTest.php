@@ -953,6 +953,15 @@ it('tells a live site whose Nginx still serves the earlier render, and reloads i
     expect(publicHttpsRun($this->host, 'verify', $env)[0])->toBe(0);
 });
 
+it('takes no refresh for done where nothing says which render Nginx serves', function () {
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    expect(publicHttpsRun($this->host, 'refresh', $env)[0])->toBe(0);
+    publicHttpToggle($this->host, 'live-address-silent');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->not->toBe(0)->and($output)->not->toContain('no-op')->toContain('Nginx does not serve the current render');
+});
+
 it('puts a live site\'s earlier render back when its refresh fails', function (string $toggle, string $reported, string $mutations) {
     $env = publicHttpsLiveWithEarlierRender($this->host);
     publicHttpToggle($this->host, $toggle);

@@ -30,10 +30,10 @@ function liveUpdatesHost(): array
     file_put_contents($root.'/etc/nginx/nginx.conf', LIVE_UPDATES_NGINX_CONF);
 
     // Its master and two workers, one more of which is on its way out.
-    file_put_contents($root.'/run/nginx.pid', "100\n");
     foreach ([100 => 'master process', 101 => 'worker process', 102 => 'worker process', 103 => 'worker process is shutting down', 201 => 'worker process', 202 => 'worker process', 203 => 'worker process', 204 => 'worker process'] as $pid => $title) {
         mkdir($root.'/proc/'.$pid, 0o755, true);
         file_put_contents($root.'/proc/'.$pid.'/cmdline', "nginx: {$title}\0\0");
+        file_put_contents($root.'/proc/'.$pid.'/limits', "Max processes             31195                31195                processes\nMax open files            ".($pid > 200 ? 65536 : 1024)."                 524288               files\n");
     }
     mkdir($root.'/proc/100/task/100', 0o755, true);
     file_put_contents($root.'/proc/100/task/100/children', '101 102 103 ');
@@ -46,6 +46,7 @@ function liveUpdatesHost(): array
     $write('systemctl', <<<'BASH'
         state="${STUB_ROOT}/service"
         case "$*" in
+            "show --property MainPID --value nginx") [[ ! -e "${STUB_ROOT}/nginx-stopped" ]] && echo "${STUB_NGINX_MASTER-100}" || echo 0 ;;
             "is-active --quiet nginx") [[ ! -e "${STUB_ROOT}/nginx-stopped" ]] ;;
             "reload nginx")
                 echo reload >> "${STUB_ROOT}/nginx.log"
@@ -430,6 +431,14 @@ it('goes back to the build of before a run that was cut off, when the new one do
     liveUpdatesRun($this->host, 'apply');
     expect(readlink($current))->toBe('builds/'.liveUpdatesBuildId($this->host))->and(file_get_contents($file))->not->toBe($sites);
 
+    // Nor does a run that fails before it has changed anything lose what there is to go back to.
+    $manifest = $this->host['scratch'].'/bundle/manifest.json';
+    file_put_contents($archive = $this->host['scratch'].'/bundle/live-updates.tar.gz', 'no archive');
+    file_put_contents($manifest, json_encode(['build' => liveUpdatesBuildId($this->host), 'sha256' => hash_file('sha256', $archive)]));
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1)->and($output)->toContain('the bundled build cannot be unpacked');
+    liveUpdatesBundle($this->host);
+
     touch($this->host['scratch'].'/broken-build');
     $bundled || File::deleteDirectory($this->host['scratch'].'/bundle');
     [$exit, $output] = liveUpdatesRun($this->host, 'apply');
@@ -677,10 +686,10 @@ it('owes Nginx a reload until its workers run on the room made for them', functi
     touch($this->host['scratch'].'/nginx-keeps-its-workers');
 
     [$exit, $output] = liveUpdatesRun($this->host, 'apply');
-    expect($exit)->toBe(1)->and($output)->toContain('still runs the workers of before after 1 seconds');
+    expect($exit)->toBe(1)->and($output)->toContain('were not seen to run on /etc/nginx/nginx.conf within 1 seconds');
 
     [$exit, $output] = liveUpdatesRun($this->host, 'verify');
-    expect($exit)->toBe(1)->and($output)->toContain('never saw Nginx run on the room')->not->toContain('a worker holds 4096');
+    expect($exit)->toBe(1)->and($output)->toContain('Nginx was never seen to run on the room')->not->toContain('a worker holds 4096');
 
     // Edited since, and the reload that is owed fails: the edit stays, and so does what is owed.
     unlink($this->host['scratch'].'/nginx-keeps-its-workers');
@@ -696,6 +705,37 @@ it('owes Nginx a reload until its workers run on the room made for them', functi
         ->and(liveUpdatesNginx($this->host))->toBe([$edited, 3])
         ->and(liveUpdatesRun($this->host, 'verify')[0])->toBe(0)
         ->and(glob($nginx.'*'))->toBe([$nginx]);
+});
+
+it('takes no other worker for one that runs on the room made for it', function (string $trouble) {
+    liveUpdatesBundle($this->host);
+    $proc = $this->host['root'].'/proc';
+    if ($trouble === 'one ended by itself') {
+        // The master refuses the file: one worker of before goes on, and another was started on what was there before.
+        touch($this->host['scratch'].'/nginx-keeps-its-workers');
+        file_put_contents($this->host['scratch'].'/bin/sleep', "#!/usr/bin/env bash\nprintf '101 201 ' > {$proc}/100/task/100/children\n/usr/bin/sleep \"\$1\"\n");
+        chmod($this->host['scratch'].'/bin/sleep', 0o755);
+    } elseif ($trouble === 'the new ones hold no more') {
+        file_put_contents($proc.'/201/limits', "Max open files            1024                 524288               files\n");
+    } else {
+        $this->host['env']['STUB_NGINX_MASTER'] = '0';
+    }
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('were not seen to run on /etc/nginx/nginx.conf within 1 seconds');
+    [$exit, $output] = liveUpdatesRun($this->host, 'verify');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('Nginx was never seen to run on the room');
+})->with(['one ended by itself', 'the new ones hold no more', 'systemd knows no master']);
+
+it('sees an Nginx that runs without the room its file makes, whoever wrote the file', function () {
+    liveUpdatesBundle($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    file_put_contents($this->host['root'].'/proc/100/task/100/children', '101 102 ');
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'verify');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('Nginx was never seen to run on the room');
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)->and(liveUpdatesNginx($this->host)[1])->toBe(2);
 });
 
 it('leaves alone a copy of nginx.conf that somebody else put beside it', function () {

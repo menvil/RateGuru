@@ -1094,6 +1094,11 @@ render_answers() {
     done
 }
 
+# current_answers — render_answers where Nginx serves the current render.
+current_answers() {
+    printf '%s|current\n' "${PROBE_ADDRESSES[@]}"
+}
+
 # report_render_proof — before a refresh, that Nginx serves the earlier render
 # the file holds. Both renders are public-active, so nothing else would tell
 # whether the change was taken, or a return from it: a live site that already
@@ -1429,7 +1434,7 @@ transition() {
     # answers now: what a return from the change is held to.
     if [[ "${from}" == public-active && "$(site_render)" == current ]]; then
         # The return reloads the file as it is, whichever render Nginx serves now.
-        BEFORE_RENDER="$(printf '%s|current\n' "${PROBE_ADDRESSES[@]}")"
+        BEFORE_RENDER="$(current_answers)"
     elif [[ -z "${BEFORE_RENDER}" ]]; then
         BEFORE_RENDER="$(render_answers)"
     fi
@@ -1602,7 +1607,7 @@ no_op_if() {
     wait_for_state "${state}" || return 1
     # The file is current, and Nginx may still serve the render it held before:
     # a run cut off between writing it and the reload leaves that.
-    [[ "${state}" != public-active || "$(render_answers)" != *'|other'* ]] || return 1
+    [[ "${state}" != public-active || "$(render_answers)" == "$(current_answers)" ]] || return 1
 
     section "ANSWERS"
     judge_answers "${state}"

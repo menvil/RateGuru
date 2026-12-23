@@ -252,11 +252,11 @@ function tell(count) {
 }
 
 /**
- * The same number may stand for other notices than the page lists: the site names the newest where it was asked, and a
- * page older than the count cannot tell.
+ * With when it was counted: a list drawn later has it. The same number may stand for other notices than the page
+ * lists: the site names the newest where it was asked, and a page older than the count cannot tell.
  */
 function show({ newest, older = false }) {
-    window.dispatchEvent(new CustomEvent('rg-unread-notices', { detail: { unread, newest, older } }));
+    window.dispatchEvent(new CustomEvent('rg-unread-notices', { detail: { unread, at: shown, newest, older } }));
 }
 
 document.addEventListener('visibilitychange', () => {
