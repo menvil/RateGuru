@@ -693,8 +693,11 @@ install_build() {
 
     chmod 0755 "${new}"
     begin
-    rm -rf -- "${builds:?}/${SOURCE_BUILD}"
+    # Set aside first: deleting takes its time, and a run cut off in it would
+    # leave the link to a build that is half gone.
+    [[ ! -e "${builds}/${SOURCE_BUILD}" ]] || mv -- "${builds}/${SOURCE_BUILD}" "${new}.before"
     mv -- "${new}" "${builds}/${SOURCE_BUILD}"
+    rm -rf -- "${new}.before"
     use_build "${SOURCE_BUILD}"
     CHANGED=true
 }

@@ -126,7 +126,8 @@ it('counts a page’s own questions for no visit of the member, nor for their co
 
     actingAs($member);
     getJson('/live/unread')->assertOk()->assertSessionMissing('traffic.return_checked_on');
-    postJson('/live/authorize', ['channel_name' => 'private-'.app(LiveUpdates::class)->channelOf($member), 'socket_id' => '1.2'])->assertOk();
+    postJson('/live/authorize', ['channel_name' => 'private-'.app(LiveUpdates::class)->channelOf($member), 'socket_id' => '1.2'])
+        ->assertOk()->assertSessionMissing('traffic.return_checked_on');
     expect($member->refresh()->last_seen_at)->toBeNull();
 
     get(route('feed'))->assertOk()->assertSessionHas('traffic.return_checked_on');

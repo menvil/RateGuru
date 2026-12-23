@@ -468,6 +468,22 @@ it('puts the build it has in place again when its files are damaged', function (
     expect($exit)->toBe(0, $output)->and(file_get_contents($artisan))->toBe('');
 });
 
+it('leaves a build to run when it is cut off while it deletes the one it replaced', function () {
+    liveUpdatesBundle($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    unlink($this->host['scratch'].'/service.running');
+
+    $rm = $this->host['scratch'].'/bin/rm';
+    file_put_contents($rm, "#!/usr/bin/env bash\n/usr/bin/rm \"\$@\"\n[[ \"\$*\" != *'/opt/rateguru-live-updates/builds/'* ]] || kill -KILL \"\${PPID}\"\n");
+    chmod($rm, 0o755);
+    expect(liveUpdatesRun($this->host, 'apply')[0])->not->toBe(0);
+    unlink($rm);
+
+    File::deleteDirectory($this->host['scratch'].'/bundle');
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)->and($output)->toContain('LIVE-UPDATES on — build '.liveUpdatesBuildId($this->host));
+});
+
 it('runs the build of before again when that one is asked for after an upgrade that was cut off', function () {
     liveUpdatesBundle($this->host);
     liveUpdatesRun($this->host, 'apply');
