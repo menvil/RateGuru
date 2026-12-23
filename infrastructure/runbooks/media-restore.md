@@ -117,11 +117,29 @@ looks as far as thirty (`--hours 168`).
    the database does not name, of what was erased since: run it without
    `--compare` to take them away. It asks for `--take-away-all` when they are
    many; look at what they are first.
+
+   **Do not go on to step 8 before *the site has no more* is 0.** Among those
+   files are pictures hidden *after* the moment, by a moderator while all this
+   went on: their open file came back with the others. Once the media address
+   leads here, anybody who has its address can open it, whatever the site says
+   of it. Their closed file was stored after the moment, so this open one may be
+   the last: copy it aside first if the post may come back.
 8. **Serve from this host.** The media address leads here, the certificate, and
    Settings → Media → *Keep media there* at **This server**: steps 1 to 3 of
    [`media-stores.md`](media-stores.md), "Going on without it". Then
    `media:audit` says what is still missing, by name.
 9. **The other stores again**, under new keys: Settings → Media → *Edit* at each.
+   Backblaze's has to be made without `deleteFiles` again, or the next one who
+   gets it can destroy the copy at once. The panel cannot make such a key; on
+   your own computer:
+
+   ```bash
+   b2 account authorize
+   b2 key create --bucket OPEN_BUCKET --bucket CLOSED_BUCKET \
+     media-site listBuckets,listFiles,readFiles,writeFiles
+   b2 account clear
+   ```
+
    The site fills them by itself within the night, or at once:
 
    ```bash
@@ -180,7 +198,8 @@ Before production's pictures move to a cloud store, and once a year. It proves t
 the way back works, not only that the files are there.
 
 1. Wait until Settings → Media says that every copy has every file, and the
-   watch passes.
+   watch passes. The site may be small: that everything is hidden at once is
+   noticed in a bucket of ten files or more.
 2. Note the time, in UTC, and hide a post: its picture is the legitimate
    deletion that has to stay hidden.
 3. Ten minutes later note the time again: this is the moment. Then empty the

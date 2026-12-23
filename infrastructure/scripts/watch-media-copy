@@ -16,7 +16,9 @@
 #     formats, and over 2% of it; or over half of a small one;
 #   - a file was written over with another one: a media file's name is never
 #     used twice, so nothing the site does looks like that. The same file under
-#     its name again, as a hidden picture put back is, is no other file.
+#     its name again, as a hidden picture put back is, is no other file. One as
+#     long as it was, of which B2 knows no checksum, as of a large video, may be
+#     either: it counts with the hidden ones.
 #
 # It then says when that began, as the moment restore-media-copy is given. It
 # fails as well when it cannot tell: the key is refused, a bucket is not there,
@@ -217,15 +219,17 @@ read_versions() {
 
 # --- What happened to them -----------------------------------------------------------
 
-# judge FILE SINCE_MS — "files N" and then an event a line, "hidden MS" or
-# "written MS", for each file hidden since and still so, or written over since.
+# judge FILE SINCE_MS — "files N" and then an event a line for each file:
+# "hidden MS", hidden since and still so; "written MS", written over since;
+# "unsure MS", stored again since, with nothing to tell whether as another.
 judge() {
     awk -F '\t' -v since="$2" '
         function known(value) { return value != "" && value != "-" }
         function another(a, b) {
             return size[a] != size[b] || (known(md5[a]) && known(md5[b]) && md5[a] != md5[b]) || (known(sha[a]) && known(sha[b]) && sha[a] != sha[b])
         }
-        function close_name(   newest, older, written) {
+        function same(a, b) { return (known(md5[a]) && known(md5[b])) || (known(sha[a]) && known(sha[b])) }
+        function close_name(   newest, older, written, unsure) {
             if (count == 0) return
             if (action[1] == "upload") files++
             else if (at[1] + 0 >= since + 0) {
@@ -234,10 +238,15 @@ judge() {
             }
             for (newest = 1; newest <= count; newest++) {
                 if (action[newest] != "upload" || at[newest] + 0 < since + 0) continue
-                for (older = newest + 1; older <= count; older++)
-                    if (action[older] == "upload" && another(newest, older)) { written = at[newest]; break }
+                for (older = newest + 1; older <= count; older++) {
+                    if (action[older] != "upload") continue
+                    if (another(newest, older)) { written = at[newest]; break }
+                    if (!same(newest, older)) unsure = at[newest]
+                }
             }
             if (written != "") printf "written %s\n", written
+            # Hidden since as well: counted with those already.
+            else if (unsure != "" && action[1] == "upload") printf "unsure %s\n", unsure
         }
         $1 != name || NR == 1 { close_name(); count = 0; name = $1 }
         { count++; action[count] = $2; at[count] = $3; size[count] = $4; md5[count] = $5; sha[count] = $6 }
@@ -286,7 +295,7 @@ print_hours() {
 main() {
     parse_args "$@"
 
-    local scratch since place bucket files hidden written problem problems=()
+    local scratch since place bucket files hidden written unsure problem problems=()
     scratch="$(mktemp -d)"
     # shellcheck disable=SC2064
     trap "rm -rf -- '${scratch}'" EXIT
@@ -307,11 +316,16 @@ main() {
         files="$(awk '$1 == "files" { print $2 }' "${scratch}/${place}")"
         hidden="$(grep -c '^hidden ' "${scratch}/${place}" || true)"
         written="$(grep -c '^written ' "${scratch}/${place}" || true)"
-        grep -v '^files ' "${scratch}/${place}" >>"${scratch}/events" || true
+        unsure="$(grep -c '^unsure ' "${scratch}/${place}" || true)"
+        sed -n 's/^unsure /hidden /; /^files /!p' "${scratch}/${place}" >>"${scratch}/events"
 
         printf '%s: %d files, %d hidden and %d written over in the last %d hours\n' "${place}" "${files}" "${hidden}" "${written}" "${HOURS}"
 
         (( written == 0 )) || problems+=("${written} files of the ${place} bucket were written over with other ones: the site never does that")
+        if (( unsure > 0 )); then
+            printf '%s: %d more were stored again under their names, and Backblaze knows no checksum to compare them by\n' "${place}" "${unsure}"
+            hidden=$(( hidden + unsure ))
+        fi
         ! too_many "${hidden}" "${files}" || problems+=("${hidden} of the ${files} files of the ${place} bucket were hidden in ${HOURS} hours: more than a day of the site hides")
         [[ "${place}" != open ]] || (( files > 0 )) || problems+=("the open bucket has no files: the site has not filled its copy yet, or somebody with more than the site's key has emptied it")
     done

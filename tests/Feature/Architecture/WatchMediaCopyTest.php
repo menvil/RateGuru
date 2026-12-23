@@ -40,7 +40,7 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
         $files = array_map(fn (array $version): array => [
             'fileName' => $version[0],
             'action' => $version[1],
-            'uploadTimestamp' => (int) ((time() - $version[2] * 3600) * 1000),
+            'uploadTimestamp' => (int) ((copyWatchedAt() - $version[2] * 3600) * 1000),
             'contentLength' => strlen($version[3] ?? $version[0]) * (int) ($version[1] === 'upload'),
             'contentSha1' => $version[1] === 'hide' ? null : (($options['hashes'] ?? true) ? sha1($version[3] ?? $version[0]) : 'none'),
             'contentMd5' => null,
@@ -64,6 +64,7 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
                 bucketName=*) bucket="${1#*=}" ;;
                 bucketId=*) id="${1#*=}" ;;
                 startFileId=*) page="${1#*=}" ;;
+                startFileName=*) from="${1#*=}" ;;
             esac
             shift
         done
@@ -74,6 +75,8 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
             *) exit 6 ;;
         esac
         [[ "$secret" == "$want" ]] || { echo '{"code":"bad_auth_token","message":"Invalid key"}' > "$out"; echo -n 401; exit 0; }
+        # The two go together: B2 takes no ID without the name it is of.
+        if [[ "$page" != 0 && "$(jq -r '.files[0].fileName' "$B2/$file")" != "$from" ]]; then echo '{"code":"bad_request"}' > "$out"; echo -n 400; exit 0; fi
         cp "$B2/$file" "$out"; echo -n 200
         SH);
     chmod($root.'/bin/curl', 0o755);
@@ -90,6 +93,14 @@ function watchMediaCopy(array $open, array $closed = [], array $options = []): a
     removeScratchDir($root);
 
     return ['exit' => (int) $process->getExitCode(), 'output' => $process->getOutput().$process->getErrorOutput(), 'asked' => $asked];
+}
+
+/** The moment the hours are counted back from: one for all, whatever the clock does meanwhile. */
+function copyWatchedAt(): int
+{
+    static $now;
+
+    return $now ??= time();
 }
 
 /** @return list<array{0: string, 1: string, 2: float}> so many pictures, stored a month ago */
@@ -161,8 +172,22 @@ it('raises it for one file written over with another, whatever was between', fun
     'as long, and nothing known of either' => [[['media/post-images/00001.jpg', 'upload', 2, strrev('media/post-images/00001.jpg')]], false, false],
 ]);
 
+it('counts files stored again with nothing to compare them by with the hidden ones', function () {
+    $again = fn (int $count): array => array_map(fn (array $picture): array => [$picture[0], 'upload', 5.0], copiedPictures($count));
+
+    $few = watchMediaCopy([...copiedPictures(1000), ...$again(300)], options: ['hashes' => false]);
+    expect($few['exit'])->toBe(0, $few['output'])->and($few['output'])->toContain('open: 300 more were stored again under their names');
+
+    // Stored again and then hidden: one file, counted once.
+    $both = watchMediaCopy([...copiedPictures(1000), ...$again(200), ...hiddenPictures(200, 3)], options: ['hashes' => false]);
+    expect($both['exit'])->toBe(0, $both['output'])->and($both['output'])->toContain('open: 1000 files, 200 hidden')->not->toContain('stored again');
+
+    $many = watchMediaCopy([...copiedPictures(1000), ...$again(301)], options: ['hashes' => false]);
+    expect($many['exit'])->toBe(1, $many['output'])->and($many['output'])->toContain('ALARM: 301 of the 1000 files')->toContain('Just before it began: ');
+});
+
 it('says when it began, by the hour and as the moment to go back to', function () {
-    $began = time() - 5 * 3600;
+    $began = copyWatchedAt() - 5 * 3600;
     $result = watchMediaCopy([
         ...copiedPictures(400),
         // What moderators hid earlier in the day is no part of it.
@@ -176,7 +201,7 @@ it('says when it began, by the hour and as the moment to go back to', function (
     // The first of the three hundred was hidden a fifth of a second after it began.
     expect(strtotime($said[1]) - $began)->toBeGreaterThanOrEqual(-3)->toBeLessThanOrEqual(0)
         ->and($result['output'])->toMatch('/^  '.preg_quote(gmdate('Y-m-d H:00', $began), '/').' +\d+ +0$/m')
-        ->and($result['output'])->toMatch('/^  '.preg_quote(gmdate('Y-m-d H:00', time() - 20 * 3600), '/').' +1 +0$/m');
+        ->and($result['output'])->toMatch('/^  '.preg_quote(gmdate('Y-m-d H:00', copyWatchedAt() - 20 * 3600), '/').' +1 +0$/m');
 });
 
 it('reads every page, and tells nobody the key', function () {

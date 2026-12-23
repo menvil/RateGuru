@@ -74,7 +74,11 @@ function restoreMediaCopy(string $scratch, string $mode, array $env = [], ?strin
 
 function mediaCopyMoment(int $hoursAgo = 5): string
 {
-    return gmdate('Y-m-d\TH:i:s\Z', intdiv(time(), 3600) * 3600 - $hoursAgo * 3600);
+    // One for a test and what it expects, whatever hour begins meanwhile.
+    static $hour;
+    $hour ??= intdiv(time(), 3600) * 3600;
+
+    return gmdate('Y-m-d\TH:i:s\Z', $hour - $hoursAgo * 3600);
 }
 
 function mediaCopyApp(string $scratch): string
