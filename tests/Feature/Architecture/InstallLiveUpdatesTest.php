@@ -3,6 +3,8 @@
 use Illuminate\Support\Facades\File;
 use Symfony\Component\Yaml\Yaml;
 
+const LIVE_UPDATES_NGINX_CONF = "user www-data;\nworker_processes auto;\npid /run/nginx.pid;\ninclude /etc/nginx/modules-enabled/*.conf;\n\nevents {\n\tworker_connections 768;\n\t# multi_accept on;\n}\n\nhttp {\n\tsendfile on;\n}\n";
+
 /**
  * The host's one live-updates service: Laravel Reverb in an application of its
  * own (infrastructure/live-updates), installed by install-live-updates.
@@ -17,12 +19,15 @@ function liveUpdatesHost(): array
     $scratch = sys_get_temp_dir().'/live-updates-'.uniqid('', true).'-'.getmypid();
     $root = $scratch.'/root';
 
-    foreach (['/bin', '/bundle', '/root/run', '/root/etc/systemd/system', '/root/home/www/rateguru/staging/shared', '/root/home/www/rateguru/production/tits-guru/shared'] as $directory) {
+    foreach (['/bin', '/bundle', '/root/run', '/root/etc/systemd/system', '/root/etc/nginx', '/root/home/www/rateguru/staging/shared', '/root/home/www/rateguru/production/tits-guru/shared'] as $directory) {
         mkdir($scratch.$directory, 0o755, true);
     }
 
     file_put_contents($root.'/home/www/rateguru/staging/shared/.env', "APP_NAME=RateGuru\nAPP_KEY=base64:c3RhZ2luZw==\n");
     file_put_contents($root.'/home/www/rateguru/production/tits-guru/shared/.env', "APP_KEY=\"base64:cHJvZHVjdGlvbg==\"\n");
+
+    // As Ubuntu ships it: 768 connections for each worker.
+    file_put_contents($root.'/etc/nginx/nginx.conf', LIVE_UPDATES_NGINX_CONF);
 
     $write = static function (string $name, string $script) use ($scratch): void {
         file_put_contents($scratch.'/bin/'.$name, "#!/usr/bin/env bash\n".$script);
@@ -32,6 +37,10 @@ function liveUpdatesHost(): array
     $write('systemctl', <<<'BASH'
         state="${STUB_ROOT}/service"
         case "$*" in
+            "is-active --quiet nginx") [[ ! -e "${STUB_ROOT}/nginx-stopped" ]] ;;
+            "reload nginx")
+                echo reload >> "${STUB_ROOT}/nginx.log"
+                [[ ! -e "${STUB_ROOT}/nginx-reload-fails" ]] || { echo 'Job for nginx.service failed.' >&2; exit 1; } ;;
             "stop "*) echo stop >> "${state}.log"; rm -f "${state}.running" ;;
             "is-enabled "*) [[ -e "${state}.enabled" ]] ;;
             "is-active "*) [[ -e "${state}.running" ]] ;;
@@ -46,6 +55,11 @@ function liveUpdatesHost(): array
                 [[ ! -e "${STUB_ROOT}/broken-build" || "$(readlink "${STUB_ROOT}/root/opt/rateguru-live-updates/current")" == builds/aaaaaaaaaaaa ]] || { echo broken > "${state}.running"; exit 0; }
                 cp "${STUB_ROOT}/root/etc/rateguru-live-updates/sites.json" "${state}.running" ;;
         esac
+        BASH);
+
+    $write('nginx', <<<'BASH'
+        [[ "$*" == "-t -q -c ${STUB_ROOT}/root/etc/nginx/nginx.conf.new" ]] || exit 2
+        [[ ! -e "${STUB_ROOT}/nginx-t-fails" ]] || { echo 'nginx: [emerg] host not found in upstream' >&2; exit 1; }
         BASH);
 
     // Another --apply holds the lock when told so, and the disk has no room for the unit.
@@ -79,6 +93,7 @@ function liveUpdatesHost(): array
         'RATEGURU_LIVEUPDATES_PHP_BIN' => $scratch.'/bin/php',
         'RATEGURU_LIVEUPDATES_SYSTEMCTL_BIN' => $scratch.'/bin/systemctl',
         'RATEGURU_LIVEUPDATES_FLOCK_BIN' => $scratch.'/bin/flock',
+        'RATEGURU_LIVEUPDATES_NGINX_BIN' => $scratch.'/bin/nginx',
         'RATEGURU_LIVEUPDATES_ANSWER_WAIT' => '1',
     ]];
 }
@@ -480,23 +495,126 @@ it('reads every site as an application of its own and listens on the host\'s own
         ->and($config['apps']['apps'][1]['allowed_origins'])->toBe(['two.test', 'www.two.test']);
 });
 
+/** The Nginx configuration of HOST, and how often Nginx was told to read it again. @return array{0: string, 1: int} */
+function liveUpdatesNginx(array $host): array
+{
+    $log = $host['scratch'].'/nginx.log';
+
+    return [file_get_contents($host['root'].'/etc/nginx/nginx.conf'), is_file($log) ? substr_count(file_get_contents($log), "reload\n") : 0];
+}
+
+it('raises what one Nginx worker holds, so that open pages never turn the visitors away', function () {
+    liveUpdatesBundle($this->host);
+    $roomy = str_replace(["events {\n", 'worker_connections 768;'], ["worker_rlimit_nofile 8192;\nevents {\n", 'worker_connections 4096;'], LIVE_UPDATES_NGINX_CONF);
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'check');
+    expect($exit)->toBe(1)->and($output)->toContain('a worker holds 768 connections: a few hundred open pages would fill one');
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)
+        ->and($output)->toContain('a worker holds 4096 connections')
+        ->and(liveUpdatesNginx($this->host))->toBe([$roomy, 1])
+        ->and(glob($this->host['root'].'/etc/nginx/*'))->toBe([$this->host['root'].'/etc/nginx/nginx.conf']);
+
+    // Once is enough, and what somebody raised further stays.
+    expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(0);
+    $further = str_replace(['8192', '4096'], ['65536', '10000'], $roomy);
+    file_put_contents($this->host['root'].'/etc/nginx/nginx.conf', $further);
+    expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(0)
+        ->and(liveUpdatesNginx($this->host))->toBe([$further, 1]);
+
+    // Only the lower of the two is raised.
+    file_put_contents($this->host['root'].'/etc/nginx/nginx.conf', str_replace('65536', '1024', $further));
+    expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(0)
+        ->and(liveUpdatesNginx($this->host))->toBe([str_replace('65536', '8192', $further), 2]);
+
+    // Every page twice, and at least as much again for the visitors.
+    preg_match_all('/^(MAX_CONNECTIONS|NGINX_WORKER_CONNECTIONS|NGINX_WORKER_FILES)=(\d+)$/m', File::get(base_path('infrastructure/scripts/install-live-updates')), $numbers);
+    [$pages, $connections, $files] = array_map(intval(...), $numbers[2]);
+    expect($connections)->toBeGreaterThanOrEqual(4 * $pages)->and($files)->toBeGreaterThanOrEqual(2 * $connections);
+});
+
+it('leaves Nginx as it was when it does not take more room', function (string $trouble, string $said, int $reloads) {
+    liveUpdatesBundle($this->host);
+    touch($this->host['scratch'].'/'.$trouble);
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+
+    expect($exit)->toBe(1)
+        ->and($output)->toContain($said)
+        ->and(liveUpdatesNginx($this->host))->toBe([LIVE_UPDATES_NGINX_CONF, $reloads])
+        ->and(glob($this->host['root'].'/etc/nginx/*'))->toHaveCount(1);
+
+    // The service itself is up, and the next run makes up for it.
+    unlink($this->host['scratch'].'/'.$trouble);
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)->and($output)->toContain('LIVE-UPDATES on')->not->toContain('restarting');
+})->with([
+    'nginx -t refuses the file' => ['nginx-t-fails', 'so it stays as it was: nginx: [emerg] host not found in upstream', 0],
+    'the reload fails' => ['nginx-reload-fails', 'Nginx could not be reloaded, so /etc/nginx/nginx.conf is as it was', 1],
+]);
+
+it('reloads Nginx after a run that was cut off before it had', function () {
+    liveUpdatesBundle($this->host);
+    expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(0);
+    file_put_contents($this->host['root'].'/etc/nginx/nginx.conf.before', LIVE_UPDATES_NGINX_CONF);
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'verify');
+    expect($exit)->toBe(1)->and($output)->toContain('cut off before it had reloaded Nginx');
+
+    expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(0)
+        ->and(liveUpdatesNginx($this->host)[1])->toBe(2)
+        ->and(liveUpdatesRun($this->host, 'verify')[0])->toBe(0);
+});
+
+it('says so where it cannot tell what an Nginx worker holds, and changes nothing', function (?string $conf, int $exit, string $said) {
+    liveUpdatesBundle($this->host);
+    $file = $this->host['root'].'/etc/nginx/nginx.conf';
+    $conf === null ? unlink($file) : file_put_contents($file, $conf);
+
+    [$status, $output] = liveUpdatesRun($this->host, 'apply');
+
+    expect($status)->toBe($exit, $output)
+        ->and($output)->toContain($said)
+        ->and(is_file($file) ? file_get_contents($file) : null)->toBe($conf)
+        ->and(is_file($this->host['scratch'].'/nginx.log'))->toBeFalse();
+})->with([
+    'the number in a file of its own' => [str_replace("\tworker_connections 768;\n", "\tinclude events.conf;\n", LIVE_UPDATES_NGINX_CONF), 1, 'set worker_connections to 4096 and worker_rlimit_nofile to 8192 by hand'],
+    'the number twice' => [LIVE_UPDATES_NGINX_CONF."worker_connections 1024;\n", 1, 'is not laid out as Ubuntu lays it out'],
+    'no Nginx' => [null, 0, 'no page reaches the service through this host'],
+]);
+
+it('makes the room while Nginx is stopped, for when it starts', function () {
+    liveUpdatesBundle($this->host);
+    touch($this->host['scratch'].'/nginx-stopped');
+
+    expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(0)
+        ->and(liveUpdatesNginx($this->host)[0])->toContain('worker_connections 4096;')
+        ->and(liveUpdatesNginx($this->host)[1])->toBe(0);
+});
+
 it('keeps every site together below what one process can watch, at Nginx too', function () {
     $config = json_decode(File::get(base_path('infrastructure/config/live-updates.json')), true);
-    $site = File::get(base_path('infrastructure/config/nginx/rateguru-staging'));
-
-    preg_match('/limit_conn rateguru_staging_live (\d+);/', $site, $limit);
+    // Each site's own Nginx, as its host serves it.
+    $sites = ['staging-main' => stagingVhost(), 'tits-guru' => publicHttpsRender('public-active')];
 
     // stream_select() stops the process at descriptor 1024.
     expect(array_sum($config['connections']))->toBeLessThanOrEqual(900)
-        ->and((int) $limit[1])->toBe($config['connections']['staging-main'] + 10)
-        ->and($site)->toContain("proxy_pass http://127.0.0.1:{$config['port']}/app/;");
+        ->and(array_keys($sites))->toEqualCanonicalizing(array_keys($config['connections']));
 
-    // The password and the cookies a browser sends stop at Nginx.
-    expect($site)->toContain('proxy_set_header Authorization "";')->toContain('proxy_set_header Cookie "";');
+    foreach ($sites as $name => $site) {
+        preg_match('/limit_conn \w+ (\d+);/', $site, $limit);
 
-    // The address Reverb is published to through never leaves the host.
-    expect($site)->not->toContain("{$config['port']}/apps")
-        ->and(substr_count($site, (string) $config['port']))->toBe(1);
+        expect((int) $limit[1])->toBe($config['connections'][$name] + 10, $name)
+            ->and($site)->toContain("proxy_pass http://127.0.0.1:{$config['port']}/app/;");
+
+        // The password and the cookies a browser sends stop at Nginx.
+        expect($site)->toContain('proxy_set_header Authorization "";')->toContain('proxy_set_header Cookie "";');
+
+        // The address Reverb is published to through never leaves the host.
+        expect($site)->not->toContain("{$config['port']}/apps")
+            ->and(substr_count($site, (string) $config['port']))->toBe(1);
+    }
 });
 
 it('is installed and spoken to for real in CI, whose result decides the run', function () {
@@ -511,7 +629,8 @@ it('is installed and spoken to for real in CI, whose result decides the run', fu
 
     // The build Prepare Host makes, not one of the check's own.
     expect($run)->toContain('.github/actions/prepare-rateguru-host/build-live-updates --output infrastructure/build/live-updates')
-        ->toContain('tests/Support/real-live-updates/scenario.sh "${GITHUB_WORKSPACE}"');
+        ->toContain('tests/Support/real-live-updates/scenario.sh "${GITHUB_WORKSPACE}"')
+        ->toContain('sudo systemctl restart nginx');
 
     $summary = $ci['jobs']['ci-summary'];
     $verdict = collect($summary['steps'])->first(

@@ -34,6 +34,15 @@
 #                                               secrets included: root 0600
 #   /etc/systemd/system/rateguru-live-updates.service
 #
+# ROOM AT NGINX. Pages reach the service through the host's Nginx, where each
+# holds two connections of one worker for as long as it is open. Nginx does not
+# spread them: while pages come one after another nearly all land on the same
+# worker, and one that is full turns every visitor away, of every site. Ubuntu
+# gives a worker 768, so some 380 open pages would close the sites. Both
+# numbers of /etc/nginx/nginx.conf that decide it are raised where they are
+# lower, tried with nginx -t before they are in place, and Nginx is reloaded,
+# never restarted. They stay when the service is taken out.
+#
 # The service is restarted only when one of these changed, or when it does not
 # answer. A restart drops every connection; the pages come back by themselves.
 # What is new is then asked, with each site's own keys. If it does not answer,
@@ -91,6 +100,7 @@ PHP_BIN="$(gated_default RATEGURU_LIVEUPDATES_PHP_BIN /usr/bin/php8.5)"
 SYSTEMCTL_BIN="$(gated_default RATEGURU_LIVEUPDATES_SYSTEMCTL_BIN systemctl)"
 JOURNALCTL_BIN="$(gated_default RATEGURU_LIVEUPDATES_JOURNALCTL_BIN journalctl)"
 FLOCK_BIN="$(gated_default RATEGURU_LIVEUPDATES_FLOCK_BIN flock)"
+NGINX_BIN="$(gated_default RATEGURU_LIVEUPDATES_NGINX_BIN nginx)"
 
 # How long the service is given to answer after a start.
 ANSWER_WAIT_SECONDS="$(gated_default RATEGURU_LIVEUPDATES_ANSWER_WAIT 20)"
@@ -109,6 +119,13 @@ LOCK_FILE="/run/rateguru-live-updates-install.lock"
 # stops the process for every site. The rest is for what the sites publish and
 # the process opens for itself.
 MAX_CONNECTIONS=900
+
+# What one Nginx worker must hold: every page of MAX_CONNECTIONS twice, once
+# towards the page and once towards the service, and more than as much again
+# for the visitors. A connection is an open file, and so are the files served.
+NGINX_CONF="/etc/nginx/nginx.conf"
+NGINX_WORKER_CONNECTIONS=4096
+NGINX_WORKER_FILES=8192
 
 # --- Output ---------------------------------------------------------------------
 
@@ -361,6 +378,101 @@ wait_for_answer() {
     done
 }
 
+# --- Nginx -----------------------------------------------------------------------
+
+# nginx_number DIRECTIVE — each number nginx.conf gives it, a line apiece.
+nginx_number() {
+    sed -nE "s/^[[:space:]]*$1[[:space:]]+([0-9]+)[[:space:]]*;.*/\\1/p" "$(physical "${NGINX_CONF}")"
+}
+
+# nginx_room — what nginx.conf leaves a worker: absent, unknown when it is not
+# laid out as Ubuntu lays it out, short, or enough.
+nginx_room() {
+    local path connections files
+    path="$(physical "${NGINX_CONF}")"
+
+    [[ -e "${path}" ]] || { printf 'absent\n'; return 0; }
+
+    connections="$(nginx_number worker_connections)"
+    files="$(nginx_number worker_rlimit_nofile)"
+    if [[ -L "${path}" || ! "${connections}" =~ ^[0-9]+$ || ! "${files}" =~ ^[0-9]*$ ]] \
+        || [[ "$(grep -Ec '^events[[:space:]]*\{' "${path}")" != 1 ]]; then
+        printf 'unknown\n'
+    elif (( connections < NGINX_WORKER_CONNECTIONS || ${files:-0} < NGINX_WORKER_FILES )); then
+        printf 'short\n'
+    else
+        printf 'enough\n'
+    fi
+}
+
+# roomier_nginx_conf — nginx.conf with the two numbers raised where they are
+# lower, and every other byte as it is.
+roomier_nginx_conf() {
+    awk -v connections="${NGINX_WORKER_CONNECTIONS}" -v files="${NGINX_WORKER_FILES}" \
+        -v has_files="$(nginx_number worker_rlimit_nofile)" '
+        function raise(least,   number) {
+            number = $2
+            sub(/[^0-9].*/, "", number)
+            if (number + 0 < least) sub(/[0-9]+/, least)
+        }
+        $1 == "worker_connections" { raise(connections) }
+        $1 == "worker_rlimit_nofile" { raise(files) }
+        /^events[ \t]*\{/ && has_files == "" { print "worker_rlimit_nofile " files ";" }
+        { print }
+    ' "$(physical "${NGINX_CONF}")"
+}
+
+# nginx_reload_owed — a run was cut off with the roomier file in place, and
+# perhaps not yet loaded: the copy of the one before it is still beside it.
+nginx_reload_owed() {
+    [[ -e "$(physical "${NGINX_CONF}").before" ]]
+}
+
+# make_room_at_nginx — tried beside the file it replaces, so what is in place
+# always passes nginx -t. Only a reload can then fail, and it takes it back.
+make_room_at_nginx() {
+    local path
+    path="$(physical "${NGINX_CONF}")"
+
+    if [[ "$(nginx_room)" == short ]]; then
+        action "raising what one Nginx worker holds in ${NGINX_CONF}: ${NGINX_WORKER_CONNECTIONS} connections, ${NGINX_WORKER_FILES} files"
+        cp -p -- "${path}" "${path}.new"
+        roomier_nginx_conf > "${path}.new"
+        if ! "${NGINX_BIN}" -t -q -c "${path}.new" >"${WORK_DIR}/nginx-t" 2>&1; then
+            rm -f -- "${path}.new"
+            fail "nginx -t does not take ${NGINX_CONF} with more room for a worker, so it stays as it was: $(head -n 1 "${WORK_DIR}/nginx-t")"
+        fi
+        cp -p -- "${path}" "${path}.before"
+        mv -f -- "${path}.new" "${path}"
+    elif ! nginx_reload_owed; then
+        return 0
+    fi
+
+    if "${SYSTEMCTL_BIN}" is-active --quiet nginx 2>/dev/null; then
+        action "reloading Nginx"
+        if ! "${SYSTEMCTL_BIN}" reload nginx; then
+            mv -f -- "${path}.before" "${path}"
+            fail "Nginx could not be reloaded, so ${NGINX_CONF} is as it was"
+        fi
+    fi
+    rm -f -- "${path}.before"
+}
+
+# report_nginx DRIFT_STATUS
+report_nginx() {
+    if nginx_reload_owed; then
+        item "$1" nginx "an --apply was cut off before it had reloaded Nginx — --apply reloads it"
+        return 0
+    fi
+
+    case "$(nginx_room)" in
+        enough) item PASS nginx "a worker holds $(nginx_number worker_connections) connections" ;;
+        short) item "$1" nginx "a worker holds $(nginx_number worker_connections) connections: a few hundred open pages would fill one, and it would turn every visitor away — --apply raises it to ${NGINX_WORKER_CONNECTIONS}" ;;
+        absent) item WARN nginx "no ${NGINX_CONF}: no page reaches the service through this host" ;;
+        *) item FAIL nginx "${NGINX_CONF} is not laid out as Ubuntu lays it out: set worker_connections to ${NGINX_WORKER_CONNECTIONS} and worker_rlimit_nofile to ${NGINX_WORKER_FILES} by hand" ;;
+    esac
+}
+
 # --- Reports ---------------------------------------------------------------------
 
 # report DRIFT_STATUS — what the host has against what --apply leaves:
@@ -431,6 +543,8 @@ report() {
     else
         item "${drift}" service "runs, but does not answer a site on 127.0.0.1:${PORT}: ${NO_ANSWER}"
     fi
+
+    report_nginx "${drift}"
 
     if [[ "${FAILED}" == true ]]; then
         state_line "off — not as --apply leaves it"
@@ -634,6 +748,7 @@ run_apply() {
     service_is_enabled || { action "enabling ${UNIT_NAME}"; "${SYSTEMCTL_BIN}" enable --quiet "${UNIT_NAME}"; }
 
     prune_builds
+    make_room_at_nginx
     [[ "${BUNDLED}" != true ]] || INSTALLED_BUILD="${SOURCE_BUILD}"
     report FAIL
 }

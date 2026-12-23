@@ -26,6 +26,9 @@ failed() {
 }
 process() { systemctl show "${UNIT}" --property MainPID --value; }
 
+nginx_master="$(cat /run/nginx.pid)" || failed "Nginx does not run here"
+nginx_files() { sed -n 's/^Max open files *\([0-9]*\).*/\1/p' "/proc/$1/limits"; }
+
 for site in staging production/tits-guru; do
     mkdir -p "/home/www/rateguru/${site}/shared"
     printf 'APP_KEY=base64:%s\n' "$(head -c 32 /dev/urandom | base64)" > "/home/www/rateguru/${site}/shared/.env"
@@ -34,6 +37,19 @@ done
 output="$("${INSTALLER}" --apply)" || failed "the service was not installed: ${output}"
 grep -q '^LIVE-UPDATES on ' <<<"${output}" || failed "installed, but not on: ${output}"
 passed "installed: $(grep '^LIVE-UPDATES' <<<"${output}")"
+
+# The workers of before finish what they hold and leave.
+for _ in $(seq 1 20); do
+    room=true
+    for worker in $(pgrep -P "${nginx_master}"); do
+        [[ "$(nginx_files "${worker}")" == 8192 ]] || room=false
+    done
+    [[ "${room}" == false ]] || break
+    sleep 0.5
+done
+[[ "${room}" == true && "$(cat /run/nginx.pid)" == "${nginx_master}" ]] || failed "Nginx was not reloaded with room for the pages"
+grep -Eq '^[[:space:]]*worker_connections 4096;' /etc/nginx/nginx.conf || failed "Nginx has no room for the pages"
+passed "Nginx has room for the pages, reloaded and never restarted"
 
 pid="$(process)"
 "${INSTALLER}" --apply >/dev/null || failed "a second run fails"
