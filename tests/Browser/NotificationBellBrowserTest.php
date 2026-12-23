@@ -82,5 +82,8 @@ it('leads from the bell to what it tells, where a switch is kept as it is turned
 
     expect($member->fresh()->wantsNotice(NoticeKind::Votes))->toBeFalse();
 
+    // On the page itself the link only scrolls: the list goes out of its way.
+    openNotificationBell($page)->click('@notification-settings-link')->assertMissing('@notification-settings-link');
+
     visit(route('profile.edit'))->assertNotChecked('@notice-kind-votes')->assertChecked('@notice-kind-followers');
 });

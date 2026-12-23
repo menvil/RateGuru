@@ -95,8 +95,9 @@ along anyway.
 
 ## People's own settings
 
-**Notifications** in the user menu and the sidebar is open to guests too.
-On it, someone chooses which kinds they get, pauses for 7 days, or turns
+A member finds them in **Notifications** where they edit their profile, under
+what the bell tells them; a guest, on the **Notifications** page linked from the
+sidebar. There someone chooses which kinds they get, pauses for 7 days, or turns
 notifications off on that device. Every notification opens the site; turning
 it off in the browser works as well.
 

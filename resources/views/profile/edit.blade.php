@@ -63,7 +63,7 @@
                 </div>
             </div>
 
-            {{-- Where the bell and the Notifications page's address lead; the header stays above it. --}}
+            {{-- Where the bell's list leads; the site's header stays above it. --}}
             <div id="notifications" class="scroll-mt-20 rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6" data-testid="notification-settings-section">
                 <div class="max-w-xl">
                     <livewire:notifications.notice-choices />

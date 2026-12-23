@@ -78,8 +78,8 @@ brought nothing says nothing.
   zones say. A vote taken back and given again after the evening is news
   again.
 - **Not read yet**, it gives way to the new one, which counts both and says
-  "While you were away: …", under the same id. In one notice nobody is counted
-  twice.
+  "While you were away: …", under the same id. It says no more than there is by
+  then: a vote taken back and given again meanwhile is one.
 - It leads to the member's own profile, under the name they have now.
 
 ## Choices
