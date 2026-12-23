@@ -105,7 +105,8 @@ after another nearly all of them land on the same worker. Ubuntu gives a worker
 768: at about 380 open pages that worker is full, and Nginx turns away every
 visitor of every site. So the installer raises `worker_connections` to 4096 and
 `worker_rlimit_nofile` to 8192 in `/etc/nginx/nginx.conf`, where they are lower,
-and reloads Nginx. With them one worker carried 900 pages and the visitors as
+reloads Nginx, and waits until it has started workers on them. With them one
+worker carried 900 pages and the visitors as
 well. It changes nothing else in that file. One that is not laid out as Ubuntu
 lays it out is left alone, and the run fails until it is: a file and not a
 link, with one `events` block, and both numbers on lines of their own in the
@@ -122,6 +123,8 @@ sudo infrastructure/scripts/install-live-updates --verify
 ```
 
 One `--apply` runs at a time: while Prepare Host is at it, this one is refused.
+It may edit `nginx.conf`, so not while a public site is being opened, refreshed
+or closed: that run sees a file it did not write and stops.
 
 What it has been doing: `journalctl -u rateguru-live-updates`. A restart:
 `systemctl restart rateguru-live-updates`.

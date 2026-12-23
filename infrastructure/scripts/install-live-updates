@@ -104,6 +104,8 @@ NGINX_BIN="$(gated_default RATEGURU_LIVEUPDATES_NGINX_BIN nginx)"
 
 # How long the service is given to answer after a start.
 ANSWER_WAIT_SECONDS="$(gated_default RATEGURU_LIVEUPDATES_ANSWER_WAIT 20)"
+# How long Nginx is given to start workers on what it was told to read again.
+RELOAD_WAIT_SECONDS="$(gated_default RATEGURU_LIVEUPDATES_RELOAD_WAIT 10)"
 
 UNIT_NAME="rateguru-live-updates.service"
 UNIT_FILE="/etc/systemd/system/${UNIT_NAME}"
@@ -126,6 +128,10 @@ MAX_CONNECTIONS=900
 NGINX_CONF="/etc/nginx/nginx.conf"
 NGINX_WORKER_CONNECTIONS=4096
 NGINX_WORKER_FILES=8192
+# The nginx.conf of before, kept until Nginx is seen to run on the new one. The
+# name is this installer's own: a .before beside it may be somebody else's.
+NGINX_CONF_BEFORE="${NGINX_CONF}.before-live-updates"
+NGINX_PID_FILE="/run/nginx.pid"
 
 # --- Output ---------------------------------------------------------------------
 
@@ -261,7 +267,8 @@ build_in_use() {
 # --- The sites ------------------------------------------------------------------
 
 # env_value KEY FILE — one key of a target's environment file, which is read
-# and never executed: the last assignment, one layer of quotes taken off.
+# and never executed: the last assignment as the site reads it, without its
+# quotes, a comment after it, or the spaces around.
 env_value() {
     local line value
 
@@ -269,8 +276,11 @@ env_value() {
     value="${line#*=}"
     value="${value%$'\r'}"
 
-    if [[ "${value}" == \"*\" || "${value}" == \'*\' ]] && (( ${#value} >= 2 )); then
-        value="${value:1:${#value}-2}"
+    if [[ "${value}" =~ ^\"([^\"]*)\"[[:space:]]*(#.*)?$ || "${value}" =~ ^\'([^\']*)\'[[:space:]]*(#.*)?$ ]]; then
+        value="${BASH_REMATCH[1]}"
+    else
+        value="${value%%[[:space:]]#*}"
+        value="${value%"${value##*[![:space:]]}"}"
     fi
 
     [[ -n "${value}" ]] || return 1
@@ -312,6 +322,12 @@ load_sites() {
 
         if [[ ! -f "${env_file}" ]] || ! app_key="$(env_value APP_KEY "${env_file}")"; then
             SITES_LEFT_OUT+=("${target_id}: no APP_KEY in ${root}/shared/.env yet")
+            continue
+        fi
+
+        # Read otherwise than the site reads it, a key would open nothing, and the service would still answer here.
+        if [[ ! "${app_key}" =~ ^base64:[A-Za-z0-9+/]+=*$ ]]; then
+            SITES_LEFT_OUT+=("${target_id}: the APP_KEY in ${root}/shared/.env is not one as php artisan key:generate writes it")
             continue
         fi
 
@@ -422,17 +438,46 @@ roomier_nginx_conf() {
     ' "$(physical "${NGINX_CONF}")"
 }
 
-# nginx_reload_owed — a run was cut off with the roomier file in place, and
-# perhaps not yet loaded: the copy of the one before it is still beside it.
+# nginx_reload_owed — a run left the roomier file in place and never saw Nginx
+# run on it: the copy of the one before it is still beside it.
 nginx_reload_owed() {
-    [[ -e "$(physical "${NGINX_CONF}").before" ]]
+    [[ -e "$(physical "${NGINX_CONF_BEFORE}")" ]]
+}
+
+# nginx_workers — the running master's workers that take new connections, a PID
+# apiece; none when no master can be read.
+nginx_workers() {
+    local master pid title
+    read -r master 2>/dev/null < "$(physical "${NGINX_PID_FILE}")" || return 0
+    [[ "${master}" =~ ^[0-9]+$ ]] || return 0
+    for pid in $(cat "$(physical "/proc/${master}/task/${master}/children")" 2>/dev/null); do
+        title="$(tr '\0' ' ' 2>/dev/null < "$(physical "/proc/${pid}/cmdline")")" || continue
+        [[ "${title}" != "nginx: worker process"* || "${title}" == *"shutting down"* ]] || printf '%s\n' "${pid}"
+    done
+}
+
+# nginx_took_the_reload WORKERS — Nginx has started a worker that is none of
+# WORKERS, those of before. systemctl is done once the master has been told; a
+# configuration the master then refuses leaves it with the workers it had.
+# Without WORKERS there is nothing to tell it by, and nothing is waited for.
+nginx_took_the_reload() {
+    local deadline=$(( SECONDS + RELOAD_WAIT_SECONDS ))
+    [[ -n "$1" ]] || return 0
+
+    while ! nginx_workers | grep -vxF -- "$1" >/dev/null; do
+        (( SECONDS < deadline )) || return 1
+        sleep 0.2
+    done
 }
 
 # make_room_at_nginx — tried beside the file it replaces, so what is in place
-# always passes nginx -t. Only a reload can then fail, and it takes it back.
+# always passes nginx -t. A reload that fails takes back what this run wrote;
+# one that was owed from before leaves the file, which may have been edited
+# since, and stays owed.
 make_room_at_nginx() {
-    local path
+    local path before workers written=false
     path="$(physical "${NGINX_CONF}")"
+    before="$(physical "${NGINX_CONF_BEFORE}")"
 
     if [[ "$(nginx_room)" == short ]]; then
         action "raising what one Nginx worker holds in ${NGINX_CONF}: ${NGINX_WORKER_CONNECTIONS} connections, ${NGINX_WORKER_FILES} files"
@@ -442,20 +487,25 @@ make_room_at_nginx() {
             rm -f -- "${path}.new"
             fail "nginx -t does not take ${NGINX_CONF} with more room for a worker, so it stays as it was: $(head -n 1 "${WORK_DIR}/nginx-t")"
         fi
-        cp -p -- "${path}" "${path}.before"
+        cp -p -- "${path}" "${before}"
         mv -f -- "${path}.new" "${path}"
+        written=true
     elif ! nginx_reload_owed; then
         return 0
     fi
 
     if "${SYSTEMCTL_BIN}" is-active --quiet nginx 2>/dev/null; then
         action "reloading Nginx"
+        workers="$(nginx_workers)"
         if ! "${SYSTEMCTL_BIN}" reload nginx; then
-            mv -f -- "${path}.before" "${path}"
+            [[ "${written}" == true ]] || fail "Nginx could not be reloaded, and may still run without the room ${NGINX_CONF} makes — the next --apply tries again"
+            mv -f -- "${before}" "${path}"
             fail "Nginx could not be reloaded, so ${NGINX_CONF} is as it was"
         fi
+        nginx_took_the_reload "${workers}" \
+            || fail "Nginx was told to reload and still runs the workers of before after ${RELOAD_WAIT_SECONDS} seconds: it refused the configuration, its error log says why, and it has no more room than it had — the next --apply tries again"
     fi
-    rm -f -- "${path}.before"
+    rm -f -- "${before}"
 }
 
 # report_nginx DRIFT_STATUS
@@ -463,7 +513,7 @@ report_nginx() {
     local connections files
 
     if nginx_reload_owed; then
-        item "$1" nginx "an --apply was cut off before it had reloaded Nginx — --apply reloads it"
+        item "$1" nginx "an --apply never saw Nginx run on the room ${NGINX_CONF} makes — --apply reloads it"
         return 0
     fi
 
@@ -570,12 +620,24 @@ RESTARTED=false
 RESTART_OWED=false     # an earlier run was cut off before its restart
 
 # begin — before the first change: from here to finish, the end of the run is
-# a return to what was here.
+# a return to what was here. The mark names the build that was.
 begin() {
     [[ "${UNFINISHED}" != true ]] || return 0
 
-    : > "$(physical "${UNFINISHED_MARK}")"
+    printf '%s\n' "${INSTALLED_BUILD}" > "$(physical "${UNFINISHED_MARK}")"
     UNFINISHED=true
+}
+
+# take_up — after a run that was cut off, what was here before is what that run
+# found, not what it left: the build its mark names, while the host has it.
+take_up() {
+    local earlier=""
+    CHANGED=true
+    RESTART_OWED=true
+
+    read -r earlier < "$(physical "${UNFINISHED_MARK}")" || true
+    [[ ! "${earlier}" =~ ^[0-9a-f]{12}$ || ! -f "$(physical "${BUILDS_DIR}")/${earlier}/artisan" ]] \
+        || INSTALLED_BUILD="${earlier}"
 }
 
 # finish — it works. Cut off between the two lines, a run leaves a restart too
@@ -585,11 +647,16 @@ finish() {
     rm -f -- "$(physical "${UNFINISHED_MARK}")"
 }
 
-# install_build — unpacked beside the others and moved into place whole.
+# install_build — unpacked beside the others and moved into place whole. The
+# build the host has is put there again where its service does not answer: what
+# is wrong may be its files.
 install_build() {
     local builds new
 
-    [[ "${BUNDLED}" == true && "${INSTALLED_BUILD}" != "${SOURCE_BUILD}" ]] || return 0
+    [[ "${BUNDLED}" == true ]] || return 0
+    if [[ "${INSTALLED_BUILD}" == "${SOURCE_BUILD}" ]] && service_is_active && service_answers; then
+        return 0
+    fi
 
     builds="$(physical "${BUILDS_DIR}")"
     install -d -m 0755 "${builds}"
@@ -617,10 +684,12 @@ use_build() {
 }
 
 # keep LOGICAL — a copy beside the file as it is now, so that going back to it
-# is a rename and needs no room on the disk.
+# is a rename and needs no room on the disk. The copy a run that was cut off
+# left is of what was here before that run, and stays the one to go back to.
 keep() {
     local path
     path="$(physical "$1")"
+    [[ "${RESTART_OWED}" != true || ! -e "${path}.before" ]] || return 0
     rm -f -- "${path}.before"
     [[ ! -e "${path}" ]] || cp -p -- "${path}" "${path}.before"
 }
@@ -723,19 +792,23 @@ run_apply() {
         return 0
     fi
 
-    ! service_is_active || WAS_ACTIVE=true
+    # Also in the second systemd waits before it starts a process that ended.
+    case "$("${SYSTEMCTL_BIN}" is-active "${UNIT_NAME}" 2>/dev/null || true)" in
+        active|activating|reloading) WAS_ACTIVE=true ;;
+    esac
+
+    # The process may have been started before what is here now was put here.
+    [[ ! -e "$(physical "${UNFINISHED_MARK}")" ]] || take_up
 
     install -d -m 0755 "$(physical "${CODE_ROOT}")"
     install -d -m 0700 "$(physical "${SITES_DIR}")"
     keep "${SITES_FILE}"
     keep "${UNIT_FILE}"
 
-    # The process may have been started before what is here now was put here.
-    if [[ -e "$(physical "${UNFINISHED_MARK}")" ]]; then
-        CHANGED=true
-        RESTART_OWED=true
+    if [[ "${RESTART_OWED}" == true && "${BUNDLED}" != true ]]; then
+        begin
+        use_build "${INSTALLED_BUILD}"
     fi
-
     install_build
     replace "${WORK_DIR}/sites.json" "${SITES_FILE}" 600
     replace "${SOURCE_UNIT}" "${UNIT_FILE}" 644
@@ -780,6 +853,10 @@ main() {
 
     WORK_DIR="$(mktemp -d)"
     trap cleanup EXIT
+    trap 'exit 129' HUP
+    trap 'exit 130' INT
+    trap 'exit 141' PIPE
+    trap 'exit 143' TERM
 
     load_builds
     load_sites

@@ -719,6 +719,11 @@ render_public_active no-live-updates
 "${WORK}/bin/systemctl" reload nginx
 sleep 1
 expect "HTTPS: an earlier render hands the live updates' address to the application" "$(live_address 127.0.0.1)" 404
+# The current render written, and Nginx never told: what a refresh killed
+# before its reload leaves.
+render_public_active
+run_public_https verify
+expect "HTTPS: --verify tells that Nginx does not serve the render its file holds" "$(grep -c 'Nginx does not serve the current render' <<<"${OUTPUT}" | sed 's/^[1-9].*/told/')" told
 cp -p "${WORK}/tls-ready-render" "${PUBLIC_FILE}"
 "${WORK}/bin/systemctl" reload nginx
 sleep 1

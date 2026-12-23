@@ -1595,6 +1595,9 @@ no_op_if() {
         [[ "$(hook_file_state)" == ours ]] || return 1
     fi
     wait_for_state "${state}" || return 1
+    # The file is current, and Nginx may still serve the render it held before:
+    # a run cut off between writing it and the reload leaves that.
+    [[ "${state}" != public-active || "$(render_answers)" != *'|other'* ]] || return 1
 
     section "ANSWERS"
     judge_answers "${state}"
@@ -1684,6 +1687,7 @@ run_https_verify() {
     case "${HOST_STATE}" in
         http-acme-ready|tls-ready|public-active) judge_answers "${HOST_STATE}" ;;
     esac
+    [[ "${HOST_STATE}" != public-active || "$(site_render)" != current ]] || judge_current_render
 
     section "RESULT"
     if (( COUNT_FAIL == 0 )); then
@@ -1811,7 +1815,7 @@ run_https_refresh() {
     no_op_if public-active || true
 
     if [[ "$(site_render)" == current ]]; then
-        log "the live site holds the current render but does not answer as public-active: it is reloaded and proved again"
+        log "the live site holds the current render, and Nginx does not answer by it: it is reloaded and proved again"
     else
         log "the live site holds the earlier render $(site_render); the current one replaces it"
     fi

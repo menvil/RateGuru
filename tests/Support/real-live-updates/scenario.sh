@@ -27,6 +27,7 @@ failed() {
 process() { systemctl show "${UNIT}" --property MainPID --value; }
 
 nginx_master="$(cat /run/nginx.pid)" || failed "Nginx does not run here"
+nginx_workers="$(pgrep -P "${nginx_master}" | sort)"
 nginx_files() { sed -n 's/^Max open files *\([0-9]*\).*/\1/p' "/proc/$1/limits"; }
 
 for site in staging production/tits-guru; do
@@ -36,6 +37,7 @@ done
 
 output="$("${INSTALLER}" --apply)" || failed "the service was not installed: ${output}"
 grep -q '^LIVE-UPDATES on ' <<<"${output}" || failed "installed, but not on: ${output}"
+[[ -n "$(comm -13 <(printf '%s\n' "${nginx_workers}") <(pgrep -P "${nginx_master}" | sort))" ]] || failed "the installer did not wait for Nginx's new workers"
 passed "installed: $(grep '^LIVE-UPDATES' <<<"${output}")"
 
 # The workers of before finish what they hold and leave.

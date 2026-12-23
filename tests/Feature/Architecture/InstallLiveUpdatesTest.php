@@ -29,6 +29,15 @@ function liveUpdatesHost(): array
     // As Ubuntu ships it: 768 connections for each worker.
     file_put_contents($root.'/etc/nginx/nginx.conf', LIVE_UPDATES_NGINX_CONF);
 
+    // Its master and two workers, one more of which is on its way out.
+    file_put_contents($root.'/run/nginx.pid', "100\n");
+    foreach ([100 => 'master process', 101 => 'worker process', 102 => 'worker process', 103 => 'worker process is shutting down', 201 => 'worker process', 202 => 'worker process', 203 => 'worker process', 204 => 'worker process'] as $pid => $title) {
+        mkdir($root.'/proc/'.$pid, 0o755, true);
+        file_put_contents($root.'/proc/'.$pid.'/cmdline', "nginx: {$title}\0\0");
+    }
+    mkdir($root.'/proc/100/task/100', 0o755, true);
+    file_put_contents($root.'/proc/100/task/100/children', '101 102 103 ');
+
     $write = static function (string $name, string $script) use ($scratch): void {
         file_put_contents($scratch.'/bin/'.$name, "#!/usr/bin/env bash\n".$script);
         chmod($scratch.'/bin/'.$name, 0o755);
@@ -40,10 +49,15 @@ function liveUpdatesHost(): array
             "is-active --quiet nginx") [[ ! -e "${STUB_ROOT}/nginx-stopped" ]] ;;
             "reload nginx")
                 echo reload >> "${STUB_ROOT}/nginx.log"
-                [[ ! -e "${STUB_ROOT}/nginx-reload-fails" ]] || { echo 'Job for nginx.service failed.' >&2; exit 1; } ;;
+                [[ ! -e "${STUB_ROOT}/nginx-reload-fails" ]] || { echo 'Job for nginx.service failed.' >&2; exit 1; }
+                # The master is told, and may refuse what it reads.
+                [[ -e "${STUB_ROOT}/nginx-keeps-its-workers" ]] || printf '103 %s ' $(( 200 + $(wc -l < "${STUB_ROOT}/nginx.log") )) > "${STUB_ROOT}/root/proc/100/task/100/children" ;;
             "stop "*) echo stop >> "${state}.log"; rm -f "${state}.running" ;;
             "is-enabled "*) [[ -e "${state}.enabled" ]] ;;
-            "is-active "*) [[ -e "${state}.running" ]] ;;
+            "is-active "*)
+                [[ "$2" == --quiet || ! -e "${STUB_ROOT}/starts-again" ]] || { echo activating; exit 3; }
+                [[ -e "${state}.running" ]] || exit 3
+                [[ "$2" == --quiet ]] || echo active ;;
             "enable "*) echo enable >> "${state}.log"; touch "${state}.enabled" ;;
             "disable "*) echo disable >> "${state}.log"; rm -f "${state}.enabled" "${state}.running" ;;
             restart*)
@@ -95,6 +109,7 @@ function liveUpdatesHost(): array
         'RATEGURU_LIVEUPDATES_FLOCK_BIN' => $scratch.'/bin/flock',
         'RATEGURU_LIVEUPDATES_NGINX_BIN' => $scratch.'/bin/nginx',
         'RATEGURU_LIVEUPDATES_ANSWER_WAIT' => '1',
+        'RATEGURU_LIVEUPDATES_RELOAD_WAIT' => '1',
     ]];
 }
 
@@ -124,7 +139,7 @@ function liveUpdatesBundle(array $host, ?string $build = null): void
     $service = $host['scratch'].'/service';
     @mkdir($service.'/vendor', 0o755, true);
     touch($service.'/artisan');
-    touch($service.'/vendor/autoload.php');
+    file_put_contents($service.'/vendor/autoload.php', "<?php\n");
 
     $archive = $host['scratch'].'/bundle/live-updates.tar.gz';
     exec('tar -czf '.escapeshellarg($archive).' -C '.escapeshellarg($service).' .');
@@ -402,6 +417,80 @@ it('does not take the earlier process for the new build after a run that was cut
     expect($exit)->toBe(0, $output);
 });
 
+it('goes back to the build of before a run that was cut off, when the new one does not work', function (bool $bundled) {
+    liveUpdatesEarlierBuild($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    $sites = file_get_contents($file = $this->host['root'].'/etc/rateguru-live-updates/sites.json');
+    $current = $this->host['root'].'/opt/rateguru-live-updates/current';
+
+    // Cut off with the new build and another key in place, and the new build answers nobody.
+    liveUpdatesBundle($this->host);
+    file_put_contents($this->host['root'].'/home/www/rateguru/staging/shared/.env', "APP_KEY=base64:YW5vdGhlcg==\n");
+    touch($this->host['scratch'].'/cut-off');
+    liveUpdatesRun($this->host, 'apply');
+    expect(readlink($current))->toBe('builds/'.liveUpdatesBuildId($this->host))->and(file_get_contents($file))->not->toBe($sites);
+
+    touch($this->host['scratch'].'/broken-build');
+    $bundled || File::deleteDirectory($this->host['scratch'].'/bundle');
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+
+    expect($exit)->toBe($bundled ? 1 : 0, $output)
+        ->and(readlink($current))->toBe('builds/aaaaaaaaaaaa')
+        ->and(is_file($this->host['root'].'/opt/rateguru-live-updates/unfinished'))->toBeFalse()
+        ->and(file_get_contents($this->host['scratch'].'/service.running'))->toBe(file_get_contents($file))
+        ->and(file_get_contents($file) === $sites)->toBe($bundled);
+})->with(['its build is bundled again' => true, 'no build is bundled' => false]);
+
+it('puts the build it has in place again when its files are damaged', function () {
+    liveUpdatesBundle($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    $artisan = $this->host['root'].'/opt/rateguru-live-updates/current/vendor/autoload.php';
+    $whole = file_get_contents($artisan);
+    file_put_contents($artisan, '');
+    unlink($this->host['scratch'].'/service.running');
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)->and(file_get_contents($artisan))->toBe($whole)->not->toBe('');
+
+    // One that answers is left as it is.
+    file_put_contents($artisan, '');
+    liveUpdatesRun($this->host, 'apply');
+    expect(file_get_contents($artisan))->toBe('');
+});
+
+it('starts the earlier service again though it was between two starts of its own', function () {
+    liveUpdatesEarlierBuild($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    liveUpdatesBundle($this->host);
+    touch($this->host['scratch'].'/broken-build');
+    touch($this->host['scratch'].'/starts-again');
+    unlink($this->host['scratch'].'/service.running');
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1, $output)->and($output)->toContain('The earlier service answers its sites again.');
+});
+
+it('reads an APP_KEY as the site does, and leaves out a site whose key it cannot', function (string $line, bool $read) {
+    liveUpdatesBundle($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    $sites = file_get_contents($file = $this->host['root'].'/etc/rateguru-live-updates/sites.json');
+    file_put_contents($this->host['root'].'/home/www/rateguru/staging/shared/.env', $line."\n");
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)->and(file_get_contents($file) === $sites)->toBe($read)
+        ->and(str_contains($output, 'left out — staging-main: the APP_KEY in /home/www/rateguru/staging/shared/.env is not one as'))->toBe(! $read)
+        ->and($output)->not->toContain('c3RhZ2luZw');
+
+    // The site's own reader makes the same of the line.
+    expect(Dotenv\Dotenv::parse($line)['APP_KEY'] === 'base64:c3RhZ2luZw==')->toBe($read);
+})->with([
+    'spaces after it' => ["APP_KEY=base64:c3RhZ2luZw== \t", true],
+    'a comment after it' => ['APP_KEY=base64:c3RhZ2luZw== # of staging', true],
+    'quotes, and a comment after them' => ['APP_KEY="base64:c3RhZ2luZw==" # of staging', true],
+    'single quotes' => ["APP_KEY='base64:c3RhZ2luZw=='", true],
+    'no key at all' => ['APP_KEY=base64:', false],
+]);
+
 it('changes nothing while another --apply is running, and can still be asked', function () {
     liveUpdatesBundle($this->host);
     liveUpdatesRun($this->host, 'apply');
@@ -555,17 +644,45 @@ it('leaves Nginx as it was when it does not take more room', function (string $t
     'the reload fails' => ['nginx-reload-fails', 'Nginx could not be reloaded, so /etc/nginx/nginx.conf is as it was', 1],
 ]);
 
-it('reloads Nginx after a run that was cut off before it had', function () {
+it('owes Nginx a reload until its workers run on the room made for them', function () {
     liveUpdatesBundle($this->host);
-    expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(0);
-    file_put_contents($this->host['root'].'/etc/nginx/nginx.conf.before', LIVE_UPDATES_NGINX_CONF);
+    $nginx = $this->host['root'].'/etc/nginx/nginx.conf';
+    touch($this->host['scratch'].'/nginx-keeps-its-workers');
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1)->and($output)->toContain('still runs the workers of before after 1 seconds');
 
     [$exit, $output] = liveUpdatesRun($this->host, 'verify');
-    expect($exit)->toBe(1)->and($output)->toContain('cut off before it had reloaded Nginx');
+    expect($exit)->toBe(1)->and($output)->toContain('never saw Nginx run on the room')->not->toContain('a worker holds 4096');
 
+    // Edited since, and the reload that is owed fails: the edit stays, and so does what is owed.
+    unlink($this->host['scratch'].'/nginx-keeps-its-workers');
+    file_put_contents($nginx, $edited = str_replace('sendfile on;', 'sendfile off;', file_get_contents($nginx)));
+    touch($this->host['scratch'].'/nginx-reload-fails');
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1)->and($output)->toContain('the next --apply tries again')
+        ->and(liveUpdatesNginx($this->host))->toBe([$edited, 2])
+        ->and(liveUpdatesRun($this->host, 'verify')[0])->toBe(1);
+
+    unlink($this->host['scratch'].'/nginx-reload-fails');
     expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(0)
-        ->and(liveUpdatesNginx($this->host)[1])->toBe(2)
-        ->and(liveUpdatesRun($this->host, 'verify')[0])->toBe(0);
+        ->and(liveUpdatesNginx($this->host))->toBe([$edited, 3])
+        ->and(liveUpdatesRun($this->host, 'verify')[0])->toBe(0)
+        ->and(glob($nginx.'*'))->toBe([$nginx]);
+});
+
+it('leaves alone a copy of nginx.conf that somebody else put beside it', function () {
+    liveUpdatesBundle($this->host);
+    $copy = $this->host['root'].'/etc/nginx/nginx.conf.before';
+    file_put_contents($copy, "# an administrator's own\n");
+    touch($this->host['scratch'].'/nginx-reload-fails');
+
+    expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(1)
+        ->and(liveUpdatesNginx($this->host)[0])->toBe(LIVE_UPDATES_NGINX_CONF);
+
+    unlink($this->host['scratch'].'/nginx-reload-fails');
+    expect(liveUpdatesRun($this->host, 'apply')[0])->toBe(0)
+        ->and(file_get_contents($copy))->toBe("# an administrator's own\n");
 });
 
 it('says so where it cannot tell what an Nginx worker holds, and changes nothing', function (?string $conf, int $exit, string $said) {

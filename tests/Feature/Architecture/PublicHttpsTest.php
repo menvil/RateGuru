@@ -927,6 +927,24 @@ it('refreshes a live site from an earlier render to the current one with one val
     expect($exit)->toBe(0, $output);
 })->with(['no-media-locations', 'no-avif-type', 'no-live-updates']);
 
+it('tells a live site whose Nginx still serves the earlier render, and reloads it', function () {
+    // The current render written and Nginx never told, as a refresh killed before its reload leaves it.
+    $env = publicHttpsLiveWithEarlierRender($this->host);
+    file_put_contents($this->host['fs'].PUBLIC_HTTP_FILE, publicHttpsRender('public-active'));
+
+    [$exit, $output] = publicHttpsRun($this->host, 'verify', $env);
+    expect($exit)->toBe(1, $output);
+    expect($output)->toContain('Nginx does not serve the current render')->not->toContain('DRIFT    file:');
+
+    [$exit, $output] = publicHttpsRun($this->host, 'refresh', $env);
+    expect($exit)->toBe(0, $output);
+    expect(publicHttpsResult($output))->toMatchArray(['mode' => 'refresh', 'status' => 'pass', 'state' => 'public-active', 'reloaded' => true]);
+    expect($output)->toContain('Nginx does not answer by it: it is reloaded and proved again')->toContain('the current render is served');
+    expect(publicHttpLog($this->host, 'mutations.log'))->toBe("systemctl reload nginx\n");
+
+    expect(publicHttpsRun($this->host, 'verify', $env)[0])->toBe(0);
+});
+
 it('puts a live site\'s earlier render back when its refresh fails', function (string $toggle, string $reported, string $mutations) {
     $env = publicHttpsLiveWithEarlierRender($this->host);
     publicHttpToggle($this->host, $toggle);
