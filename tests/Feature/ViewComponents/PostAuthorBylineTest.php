@@ -8,18 +8,27 @@ use Illuminate\Support\Facades\File;
 
 it('draws the author on a feed card, a post\'s page and its panel from the one byline', function () {
     $views = [
-        'components/feed/post-card.blade.php' => '<x-posts.author-byline :post="$post" in-card />',
-        'livewire/posts/post-show.blade.php' => '<x-posts.author-byline :post="$post" />',
-        'livewire/feed/post-drawer-content.blade.php' => '<x-posts.author-byline :post="$post" />',
+        'components/feed/post-card.blade.php' => true,
+        'livewire/posts/post-show.blade.php' => false,
+        'livewire/feed/post-drawer-content.blade.php' => false,
     ];
 
-    foreach ($views as $view => $byline) {
-        expect(File::get(resource_path('views/'.$view)))->toContain($byline);
+    foreach ($views as $view => $inCard) {
+        preg_match_all('/<x-posts\.author-byline\b[^>]*>/', File::get(resource_path('views/'.$view)), $bylines);
+
+        expect($bylines[0])->toHaveCount(1)
+            ->and($bylines[0][0])->toMatch('/:post="\$post"/')
+            ->and(preg_match('/\bin-card\b/', $bylines[0][0]))->toBe($inCard ? 1 : 0);
     }
 
-    // The byline's own line, "@name · time of the post", is written in no other view: a copy is a byline that drifts.
+    // The byline's own line, "@name · time of the post", in no other public view: a copy is a byline that drifts.
+    // Blade comments aside, and the admin panel's views, which keep to a design system of their own.
     $writers = collect(File::allFiles(resource_path('views')))
-        ->filter(fn ($file): bool => preg_match("/' · '\\s*:\\s*''\\s*}}\\s*{{\\s*\\\$post->published_at->diffForHumans\\(\\)/", $file->getContents()) === 1)
+        ->reject(fn ($file): bool => preg_match('#^(filament|livewire/admin|components/admin)/#', $file->getRelativePathname()) === 1)
+        ->filter(fn ($file): bool => preg_match(
+            '/[\'"]\s*·\s*[\'"].{0,80}?published_at\??->diffForHumans\(/s',
+            preg_replace('/\{\{--.*?--\}\}/s', '', $file->getContents()),
+        ) === 1)
         ->map(fn ($file): string => $file->getRelativePathname())
         ->values()
         ->all();
@@ -64,4 +73,17 @@ it('names an author without a public name, or a post without one, with no link',
 
     expect($named)->toContain('No Handle')->not->toContain('<a ')->not->toContain('<bdi>')
         ->and($unknown)->toContain(__('ui.user.unknown'))->not->toContain('<a ');
+});
+
+it('gives the time alone to an author without a public name, and no time to a post not yet published', function () {
+    Carbon::setTestNow('2026-12-20 12:00:00');
+    $author = User::factory()->create(['name' => 'No Handle', 'username' => null]);
+    $published = Post::factory()->published()->for($author)->create(['published_at' => now()->subHours(3)]);
+    $unpublished = Post::factory()->for($author)->create(['published_at' => null]);
+
+    $timeAlone = Blade::render('<x-posts.author-byline :post="$post" />', ['post' => $published]);
+    $noTime = Blade::render('<x-posts.author-byline :post="$post" />', ['post' => $unpublished]);
+
+    expect($timeAlone)->toContain('3 hours ago')->not->toContain('·')
+        ->and($noTime)->toContain('No Handle')->not->toContain('ago');
 });
