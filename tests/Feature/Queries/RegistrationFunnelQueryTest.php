@@ -146,6 +146,28 @@ it('leaves out the steps and the landings of the days just before and just after
         ->and($week->read(analyticsFilter('7d'), FunnelLanding::post(47))->people()['landed'])->toBe(0);
 });
 
+it('counts a step taken on a visit whose page never ran: the day before the landing, a day of nobody else’s before it, and one after it', function () {
+    // uma: the day before her page first ran, a visit of hers whose page never did opened the dialog from the header, showed the
+    // registration form, sent it and was refused as screened.
+    analyticsVisit('uma', ['network_day' => '2026-11-14', 'arrived_at' => '2026-11-14 10:00:00', 'opened_at' => null, 'auth_opened_at' => '2026-11-14 10:01:00', 'auth_trigger' => 'header_signup', 'register_form_at' => '2026-11-14 10:01:00', 'signup_submitted_at' => '2026-11-14 10:02:00', 'signup_refused_at' => '2026-11-14 10:02:00', 'signup_refusals' => 8]);
+    analyticsVisit('uma', ['source_key' => 'news:organic', 'landing_key' => 'feed']);
+    // vic: on the period's first day, which no other visit has, such a visit opened the dialog from a vote, went on to Google and signed up.
+    analyticsVisit('vic', ['network_day' => '2026-11-12', 'arrived_at' => '2026-11-12 10:00:00', 'opened_at' => null, 'auth_opened_at' => '2026-11-12 10:01:00', 'auth_trigger' => 'vote', 'social_started_at' => '2026-11-12 10:01:30', 'social_provider' => 'google', 'signup_at' => '2026-11-12 10:02:00']);
+    analyticsVisit('vic', ['network_day' => '2026-11-16', 'arrived_at' => '2026-11-16 10:00:00', 'source_key' => 'news:organic', 'landing_key' => 'feed']);
+    // wyn: two days after landing, on a day of no other visit, the whole way by email, then confirmed.
+    analyticsVisit('wyn', ['source_key' => 'news:organic', 'landing_key' => 'feed']);
+    analyticsVisit('wyn', ['network_day' => '2026-11-17', 'arrived_at' => '2026-11-17 10:00:00', 'opened_at' => null, 'auth_opened_at' => '2026-11-17 10:01:00', 'auth_trigger' => 'page', 'register_form_at' => '2026-11-17 10:01:00', 'signup_submitted_at' => '2026-11-17 10:02:00', 'signup_at' => '2026-11-17 10:02:00', 'account_at' => '2026-11-17 10:20:00']);
+
+    $funnel = readRowsAndCells(RegistrationFunnelQuery::class)->read(analyticsFilter('7d', source: 'news:organic'), FunnelLanding::any());
+
+    expect($funnel->people())->toBe([
+        'landed' => 3, 'opened' => 3, 'register_form' => 2, 'started' => 3, 'sent_email' => 2, 'started_social' => 1,
+        'signed_up' => 2, 'confirmed' => 1, 'activated' => 0,
+    ])
+        ->and($funnel->triggers)->toBe(['header_signup' => 1, 'page' => 1, 'vote' => 1])
+        ->and($funnel->refusals)->toBe(['screened' => 1]);
+});
+
 it('counts the openers and the reasons of the people who landed only, each person under every one their visits met', function () {
     // Opened by a vote and refused for two reasons at once; back as a known browser, opened from the header and refused by the challenge.
     analyticsVisit('kim', ['landing_key' => 'feed', 'auth_opened_at' => '2026-11-15 10:01:00', 'auth_trigger' => 'vote', 'register_form_at' => '2026-11-15 10:01:00', 'signup_submitted_at' => '2026-11-15 10:02:00', 'signup_refused_at' => '2026-11-15 10:02:00', 'signup_refusals' => 3]);
