@@ -64,18 +64,22 @@ looks as far as thirty (`--hours 720`).
    The older one names posts hidden, deleted or erased since that backup, **up
    to this minute**, as if nothing had happened, and nothing below can tell:
    step 7 goes by what the database says. So before you replace it, write down
-   what it knows, on the host as root:
+   what left the site since, on the host as root:
 
    ```bash
-   sudo -u postgres psql TARGET_DATABASE -c "select id, path, updated_at from media_assets \
-     where updated_at > 'BACKUP_TIME' and (deleted_at is not null or path like 'media/withdrawn/%') order by id"
-   sudo -u postgres psql TARGET_DATABASE -c "select media_asset_id, requested_at from media_erasures \
-     where requested_at > 'BACKUP_TIME'"
+   sudo -u postgres psql TARGET_DATABASE <<'SQL'
+   select id, status, deleted_at, updated_at from posts where updated_at > 'BACKUP_TIME'
+     and (deleted_at is not null or status in ('hidden', 'rejected', 'deleted')) order by updated_at;
+   select id, path, deleted_at, updated_at from media_assets where updated_at > 'BACKUP_TIME'
+     and (deleted_at is not null or path like 'media/withdrawn/%') order by updated_at;
+   select media_asset_id, requested_at from media_erasures where requested_at > 'BACKUP_TIME';
+   SQL
    ```
 
-   and hide, delete or erase each of them again in the older one before the end
-   of step 7. The restore keeps a backup of what it replaces, so the list can
-   still be made from that.
+   In the older one, before the end of step 7, hide, delete or erase again what
+   was done **before the moment**. Look at each one after it first: it may be
+   their work, and erasing it again would finish that. The restore keeps a
+   backup of what it replaces, so the list can still be made from that.
 5. **A key to read the copy with**, for this once. In a terminal on your own
    computer:
 
@@ -134,10 +138,23 @@ looks as far as thirty (`--hours 720`).
    ```
 
    *Missing* are the pictures stored after the moment, or, with an older
-   database, the ones hidden just before it. *The site has no more* are files
-   the database does not name, of what was erased since: run it without
-   `--compare` to take them away. It asks for `--take-away-all` when they are
-   many; look at what they are first.
+   database, the ones hidden just before it.
+
+   *The site has no more* are files the database does not name. Most were erased
+   since. Some are pictures a moderator hid *after* the moment, while all this
+   went on: their open file came back with the others, and once it is open
+   anybody who has its address can see it, whatever the site says of it. Their
+   closed file was stored after the moment, so this open one may be the last.
+   **Copy aside first what may be shown again one day.** The second query of
+   step 4 names them, with the moment in place of the backup's time; each lies at
+   its path without `media/withdrawn/`.
+
+   Then take them away. It asks for `--take-away-all` when they are many; look at
+   what they are first.
+
+   ```bash
+   sudo -u RUNTIME_USER HOME=/tmp php artisan media:copy-to server
+   ```
 
    A site that keeps its media at this server already refuses that. There it is
 
@@ -151,14 +168,8 @@ looks as far as thirty (`--hours 720`).
    nothing to copy from is no matter. The other two name, and take away, files
    no row names; not one stored within a day.
 
-   **Do not open them before *the site has no more* is 0.** Among those files
-   are pictures hidden *after* the moment, by a moderator while all this went
-   on: their open file came back with the others, and once it is open anybody
-   who has its address can see it, whatever the site says of it. Their closed
-   file was stored after the moment, so this open one may be the last: copy it
-   aside first if the post may come back.
-
-   Then, as root:
+   Compare once more. **Only when *the site has no more* is 0**, let the web
+   server read them again, as root:
 
    ```bash
    chmod =2750 /home/www/rateguru/TARGET_ROOT/shared/storage/app/public/media

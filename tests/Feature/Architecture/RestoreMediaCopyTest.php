@@ -271,6 +271,14 @@ it('refuses what it cannot do safely, before anything is brought', function (Clo
         rename($app.'/public/media', $scratch.'/elsewhere');
         symlink($scratch.'/elsewhere', $app.'/public/media');
     }, [], 'is a link: nothing is restored through it'],
+    'an open place that is not the site’s own' => [function (string $scratch, string $app): void {
+        chmod($app.'/public/media', 0o755);
+        writeExecutable($scratch.'/bin/id', <<<'BASH'
+            #!/usr/bin/env bash
+            [[ "$1" != -u || $# != 2 ]] || { echo 4242; exit; }
+            exec /usr/bin/id "$@"
+            BASH);
+    }, [], 'is not the site\'s own'],
     'no key' => [fn (string $scratch) => unlink($scratch.'/media-copy'), [], 'no key for the copy'],
     'a key others can read' => [fn (string $scratch) => chmod($scratch.'/media-copy', 0o640), [], 'chmod 600 it'],
     'something else in its file' => [fn (string $scratch) => file_put_contents($scratch.'/media-copy', "rm -rf /\n"), [], 'has a line it should not have'],
