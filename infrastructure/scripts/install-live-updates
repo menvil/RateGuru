@@ -455,9 +455,11 @@ begin() {
     UNFINISHED=true
 }
 
+# finish — it works. Cut off between the two lines, a run leaves a restart too
+# many behind, never a working service taken back.
 finish() {
-    rm -f -- "$(physical "${UNFINISHED_MARK}")"
     UNFINISHED=false
+    rm -f -- "$(physical "${UNFINISHED_MARK}")"
 }
 
 # install_build — unpacked beside the others and moved into place whole.
