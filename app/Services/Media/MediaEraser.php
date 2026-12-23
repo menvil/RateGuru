@@ -25,6 +25,7 @@ final readonly class MediaEraser
 {
     public function __construct(
         private MediaStorage $storage,
+        private MediaAssetDirectory $directory,
     ) {}
 
     /** Whether its files are still being made: erased now, they would be written again. */
@@ -71,7 +72,7 @@ final readonly class MediaEraser
     /**
      * Deletes the files written down, and any the asset has got since: a
      * variant whose job was under way, or a picture a moderator's hiding was
-     * just moving. Under the lock both are written under, so once it is held
+     * just moving, and those no row names any more. Under the lock both are written under, so once it is held
      * nothing more comes.
      *
      * @return bool whether every file is gone
@@ -97,7 +98,11 @@ final readonly class MediaEraser
                 $this->storage->deleteIfExists($location);
             }
 
-            $asset?->variants()->delete();
+            if ($asset !== null) {
+                $this->directory->clearEverywhere($asset);
+                $asset->variants()->delete();
+            }
+
             $erasure->forceFill(['finished_at' => now()])->save();
 
             return true;

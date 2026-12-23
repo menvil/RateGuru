@@ -64,8 +64,7 @@ Two SHA-256 fingerprints are recorded as a file is stored:
 
 - `checksum_sha256`, on an asset and on each of its variants: the stored file.
   It says that two rows hold the same picture, and that a copy kept elsewhere
-  is the file it copies. A file stored over another brings its own; a file
-  moved between disks keeps it.
+  is the file it copies. A file moved between disks keeps it.
 - `source_sha256`, on an asset: the file as it was uploaded. A picture is
   decoded and encoded again on its way in and a video is transcoded, so the
   same file uploaded twice is known by this one, not by what was stored. A
@@ -75,6 +74,26 @@ Files stored before the fingerprints were have theirs read by
 `media:record-checksums`, daily: it reads each such file once, and a run finds
 nothing to do once all have theirs. What such a file was uploaded as is not
 known any more, so its `source_sha256` stays empty.
+
+### File names
+
+No file is written over with another: a CDN, a browser and a copy of the
+storage may keep what they were given for good. An upload has a UUID of its
+own, and what is made of it is named by its own fingerprint too, its first
+twelve characters:
+
+- a variant — `<master without its extension>/post_feed_640-8da16411f166.webp`
+  (`MediaVariantPathGenerator`);
+- a video's master — `media/post-videos/Y/m/<uuid>/master-44c554d1e0aa.mp4`.
+
+Made again and different, a file gets another name, the row follows it, and
+the file before it is deleted; made again and the same, it is where it was.
+Should that deletion fail, no row names the file any more, and it still answers
+at its address. So whatever hides, erases or purges an asset also clears the
+asset's own directory (`MediaAssetDirectory`), where all of them are.
+Files stored before they were named so keep the names they have, until they
+are made again. A page open in someone's browser since before that still asks
+for the old name, and gets a 404 for the pictures it had not loaded yet.
 
 ## Post and User reference assets, not files
 
@@ -506,7 +525,7 @@ the original (private disk, media/originals/Y/m/<uuid>.<ext>), asset Processing
   -> copied to a work directory (MediaStorage::copyToFile)
   -> VideoProbe + VideoIngestPolicy
   -> the master: H.264/AAC MP4 at most 1080 on the short side, <= 30 fps,
-     public at media/post-videos/Y/m/<uuid>.mp4 (MediaStorage::putFile)
+     public at media/post-videos/Y/m/<uuid>/master-<fingerprint>.mp4 (MediaStorage::putFile)
   -> renditions below it: video_720, video_480 (only those smaller than the master)
   -> a PNG poster frame -> the photo variants (post_feed_640/960/1280,
      post_detail_1920, open_graph; no AVIF copies — see "Not for a video's
@@ -528,8 +547,8 @@ the original (private disk, media/originals/Y/m/<uuid>.<ext>), asset Processing
   master's picture is skipped, as for a photo.
 - **Retries:** the original's location is recorded in `metadata.original`
   before anything else, because the asset's disk and path move to the master
-  partway through; a retry reads the same original and rewrites the same
-  master path (named after the original). One run per asset at a time (a
+  partway through; a retry reads the same original, and the master of the run
+  before it goes once another is stored. One run per asset at a time (a
   `database` cache lock that expires at 930 s, past the job's timeout and
   before the media connection's retry window); a job that finds another run
   holding the asset is released to come back two minutes later instead of
@@ -831,18 +850,17 @@ plus a centered crop to the target's own aspect ratio) — `CoverSquare`'s
 width/height target, not a separately-implemented case.
 
 **Storage and idempotency** (`MediaVariantPathGenerator`, `MediaVariantWriter`):
-a variant's path is derived deterministically from its master's own,
-already-immutable path (never a new UUID), so retrying a failed generation or
-regenerating an existing variant always lands on the same file. The DB row is
+a variant's path is its master's own, its name and the first of its
+fingerprint ("File names" above), so a variant regenerated differently is
+another file. The DB row is
 upserted on `(media_asset_id, name)`. There's no atomic file-move primitive on
 `MediaStorage`, so ordering is best-effort rather than transactional: generate/
 encode/validate fully in memory first, write the file, then upsert the row. A
-DB failure after a *first-time* write deletes the now-orphaned file
-(best-effort, reported but never replacing the original exception, the same
-shape as `StoredMediaCleaner`); a DB failure after *overwriting* an existing
-variant does not delete the file — the previously-working file has already
-been replaced, so deleting would leave nothing, and the row's metadata may be
-transiently stale until a successful retry.
+DB failure after the write deletes the new file (best-effort, reported but
+never replacing the original exception, the same shape as
+`StoredMediaCleaner`) and leaves the row its previous one; a success deletes
+the previous one. A variant that came out the same is written to where it is,
+and a DB failure leaves it there.
 
 **Dispatch** (`MediaVariantGenerator`, `GenerateMediaVariantsJob`): generation
 is a plain service
@@ -1215,9 +1233,8 @@ demo seeder's own 800x600 generated placeholder images never get an
 `open_graph` variant, only the three `Contain` feed/detail variants, exactly
 as expected.
 
-**Path**: deterministic, exactly like every other variant —
-`MediaVariantPathGenerator` derives `.../variants/open_graph.jpg` from the
-master's own path, nested under it.
+**Path**: like every other variant, under the master's own path
+(see "File names" above).
 
 **SEO presentation** (`PostImagePresenter::openGraph()`, `PostOpenGraph::image()`):
 fallback chain is `open_graph -> post_detail_1920 -> master -> the static
