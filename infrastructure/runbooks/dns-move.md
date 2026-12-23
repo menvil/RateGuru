@@ -42,6 +42,18 @@ before the change.
    changed at one is changed at the other; the comparison finds the ones that
    were not.
 
+## A name that only a wildcard answers
+
+A wildcard stops answering below any name that has a record. With
+`*.staging.example.com` alone, `app.staging.example.com` and
+`static.app.staging.example.com` both answer. Add a record for
+`media.app.staging.example.com`, as a bucket's own domain does, and by the
+standard (RFC 4592) neither does any more: the site is gone the moment its media
+moves. Providers differ in how far they follow it.
+
+So before a name gets a record of its own, give one to the site it belongs to
+and to every other name beside it, with the address the wildcard gives now.
+
 ## What it does not see
 
 A zone cannot be listed from outside. A record under a name that neither the
