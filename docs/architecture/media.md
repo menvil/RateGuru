@@ -412,6 +412,10 @@ of this runs.
 A picture the site's own store has lost is read from a copy when it is hidden
 or put back.
 
+When the store the site is at does not answer at all, the site goes on from
+another as it moves between any two: neither the comparison nor the choice asks
+the one it leaves. The steps are in `infrastructure/runbooks/media-stores.md`.
+
 **Backblaze B2 lets nothing be destroyed from here.** Its key is made without
 the right to delete (`deleteFiles`), so a deletion only hides the file. B2 keeps
 what is hidden and deletes it by its own clock, by the bucket's lifecycle rule:

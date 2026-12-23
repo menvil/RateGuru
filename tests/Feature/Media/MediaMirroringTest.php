@@ -14,9 +14,12 @@ use App\Notifications\MediaCopyIncompleteNotification;
 use App\Services\Media\MediaDisks;
 use App\Services\Media\MediaEraser;
 use App\Services\Media\MediaLifecycleService;
+use App\Services\Media\MediaLocation;
 use App\Services\Media\MediaMirroring;
+use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaVariantWriter;
 use App\Support\Media\MediaStoreDraft;
+use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -313,3 +316,38 @@ it('puts a picture back with all its files, or not yet while a copy that may hav
     expect($media->reinstate($picture))->toBeTrue()
         ->and($this->cloud->in('rg-media'))->toBe([$picture->path]);
 });
+
+it('goes back to this server, or on to another store, while the one it is at does not answer at all', function (MediaStoreProvider $next, string $public) {
+    Exceptions::fake();
+    copiesAreKept($this->admin);
+    $picture = uploadedPicture($this->admin);
+    $this->artisan('media:mirror')->assertSuccessful();
+    // R2 closed the account, and the media address was pointed at the next place.
+    $this->cloud->silent = ['rg-media', 'rg-private'];
+    Http::fake(['media.example.com/*' => function ($request) use ($next, $public) {
+        $path = ltrim((string) parse_url($request->url(), PHP_URL_PATH), '/');
+        $file = $next === MediaStoreProvider::Server ? Storage::disk('public')->get($path) : $this->cloud->files["{$public}/{$path}"] ?? null;
+
+        return Http::response($file ?? '', $file === null ? 404 : 200, ['Access-Control-Allow-Origin' => '*']);
+    }]);
+    $this->actingAs($this->admin);
+
+    Livewire::test(MediaStores::class)
+        ->call('askToChoose', $next->value)
+        ->call('choose')
+        ->assertSet('problem', null)
+        ->assertDispatched('rg-admin-toast', tone: 'success');
+
+    expect(app(ProjectSettingsManager::class)->current()->mediaStore())->toBe($next)
+        ->and(app(MediaStorage::class)->exists(new MediaLocation($picture->fresh()->disk, $picture->path)))->toBeTrue();
+
+    // The site lives on: a picture comes in, and one is hidden.
+    $new = uploadedPicture($this->admin);
+    Post::factory()->create(['image_asset_id' => $picture->id, 'status' => PostStatus::Hidden]);
+    app(MediaLifecycleService::class)->withdraw($picture);
+    $open = $next === MediaStoreProvider::Server ? Storage::disk('public')->allFiles() : $this->cloud->in($public);
+    expect($open)->toBe([$new->path]);
+})->with([
+    'this server' => [MediaStoreProvider::Server, ''],
+    'Bunny' => [MediaStoreProvider::Bunny, 'zone-media'],
+]);
