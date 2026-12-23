@@ -1,14 +1,18 @@
 <?php
 
 use App\Actions\Analytics\RefreshAnalyticsVisitsAction;
+use App\Enums\TrafficDevice;
 use App\Models\AnalyticsCell;
 use App\Models\AnalyticsFunnelCell;
 use App\Models\AnalyticsLandingPostCell;
 use App\Models\AnalyticsPid;
 use App\Models\AnalyticsRollupState;
 use App\Queries\Analytics\AnalyticsRollupGate;
+use App\Queries\Analytics\RegistrationFunnelQuery;
 use App\Support\Analytics\AnalyticsCellLevel;
+use App\Support\Analytics\AnalyticsSource;
 use App\Support\Analytics\AnalyticsVisitRow;
+use App\Support\Analytics\FunnelLanding;
 use App\Support\Traffic\Capture\BotSignals;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -47,6 +51,20 @@ function registrationFunnelFixture(): void
     analyticsVisit('eve', ['network_day' => '2026-11-16', 'arrived_at' => '2026-11-16 10:00:00', 'landing_key' => 'posts.show', 'landing_post_id' => 42, 'bot_flags' => BotSignals::CRAWLER, 'auth_opened_at' => '2026-11-16 10:01:00', 'auth_trigger' => 'vote']);
 }
 
+/** @return list<string> every table a call read, each once */
+function tablesRead(Closure $call): array
+{
+    app()->forgetScopedInstances();
+    DB::flushQueryLog();
+    DB::enableQueryLog();
+    $call();
+    $sql = collect(DB::getQueryLog())->pluck('query')->implode(' ');
+    DB::disableQueryLog();
+    preg_match_all('/"(analytics_[a-z_]+)"/', $sql, $tables);
+
+    return array_values(array_unique($tables[1]));
+}
+
 it('writes each day’s registration steps of the visits no crawler made — whole, by opener and by the reasons refused — and the people of each post landed on', function () {
     registrationFunnelFixture();
     fillAnalyticsRollup();
@@ -73,6 +91,96 @@ it('writes each day’s registration steps of the visits no crawler made — who
         ->and($people('analytics_cells', $device->id, 'landed'))->toBe([$pid('cat')])
         // A day of no visit has no cell of steps.
         ->and(AnalyticsFunnelCell::query()->where('network_day', '2026-11-17')->exists())->toBeFalse();
+});
+
+it('reads the cells, never the rows, for a funnel and the posts landed on that fit them', function () {
+    registrationFunnelFixture();
+    fillAnalyticsRollup();
+    $query = app(RegistrationFunnelQuery::class);
+    $week = analyticsFilter('7d');
+    $reads = [
+        'anywhere' => fn () => $query->read($week, FunnelLanding::any()),
+        'a device' => fn () => $query->read(analyticsFilter('7d', TrafficDevice::Desktop), FunnelLanding::any()),
+        'a source and a campaign' => fn () => $query->read(analyticsFilter('7d', null, 'reddit:organic', 'tag:spring'), FunnelLanding::any()),
+        'the home feed' => fn () => $query->read($week, FunnelLanding::feed()),
+        'any post on a device' => fn () => $query->read(analyticsFilter('7d', TrafficDevice::Mobile), FunnelLanding::anyPost()),
+        'other pages' => fn () => $query->read($week, FunnelLanding::other()),
+        'one post' => fn () => $query->read($week, FunnelLanding::post(42)),
+        'one post on a device' => fn () => $query->read(analyticsFilter('7d', TrafficDevice::Desktop), FunnelLanding::post(42)),
+        'the posts landed on' => fn () => $query->landingPosts($week, 12),
+        'the posts landed on on a device' => fn () => $query->landingPosts(analyticsFilter('7d', TrafficDevice::Desktop), 12),
+    ];
+
+    foreach ($reads as $read => $call) {
+        $tables = tablesRead($call);
+
+        expect(in_array('analytics_visits', $tables, true))->toBeFalse("{$read} reads no row of the visits")
+            ->and(in_array('analytics_funnel_cells', $tables, true) || $read === 'the posts landed on' || $read === 'the posts landed on on a device')->toBeTrue("{$read} reads the cells of the steps")
+            ->and(array_intersect($tables, ['analytics_cells', 'analytics_landing_post_cells']))->not->toBe([], "{$read} reads the cells");
+    }
+
+    expect(tablesRead($reads['one post']))->toContain('analytics_landing_post_cells')->toContain('analytics_funnel_cells');
+});
+
+it('reads the rows for a filter or a landing no cell holds, for a period cut short, and while the cells aren’t read for the funnel', function () {
+    registrationFunnelFixture();
+    fillAnalyticsRollup();
+    $week = analyticsFilter('7d');
+    $rows = function (Closure $call, string $read): void {
+        $tables = tablesRead($call);
+
+        expect(in_array('analytics_visits', $tables, true))->toBeTrue("{$read} reads the rows")
+            ->and(array_intersect($tables, ['analytics_cells', 'analytics_funnel_cells', 'analytics_landing_post_cells']))->toBe([], "{$read} reads no cell");
+    };
+
+    $rows(fn () => app(RegistrationFunnelQuery::class)->read(analyticsFilter('7d', null, AnalyticsSource::DIRECT), FunnelLanding::feed()), 'a source with a landing');
+    $rows(fn () => app(RegistrationFunnelQuery::class)->read(analyticsFilter('7d', null, AnalyticsSource::DIRECT), FunnelLanding::post(42)), 'a source with a post');
+    $rows(fn () => app(RegistrationFunnelQuery::class)->landingPosts(analyticsFilter('7d', null, 'reddit:organic'), 12), 'the posts landed on from a source');
+
+    // Yesterday as far into it as today has gone: a day cut short.
+    $soFar = analyticsFilter('today')->previous();
+    expect($soFar?->countsWholeDays())->toBeFalse();
+    $rows(fn () => app(RegistrationFunnelQuery::class)->read($soFar, FunnelLanding::any()), 'a day cut short');
+
+    config(['analytics.rollup.funnel_cells' => false]);
+    $rows(fn () => app(RegistrationFunnelQuery::class)->read($week, FunnelLanding::any()), 'the funnel’s cells switched off');
+
+    config(['analytics.rollup.funnel_cells' => true, 'analytics.rollup.cells' => false]);
+    $rows(fn () => app(RegistrationFunnelQuery::class)->read($week, FunnelLanding::any()), 'every cell switched off');
+
+    config(['analytics.rollup.cells' => true]);
+    AnalyticsRollupState::query()->whereKey(AnalyticsRollupState::ID)->update(['funnel_cells_filled_at' => null]);
+    $rows(fn () => app(RegistrationFunnelQuery::class)->read($week, FunnelLanding::any()), 'the steps not filled yet');
+});
+
+it('writes every day’s cells again once they are filled until each has its registration steps, the earliest first, the funnel reading the rows meanwhile', function () {
+    registrationFunnelFixture();
+    fillAnalyticsRollup();
+    $expected = serialize(app(RegistrationFunnelQuery::class)->read(analyticsFilter('7d'), FunnelLanding::any()));
+
+    // As the cells were before the steps were kept.
+    AnalyticsFunnelCell::query()->delete();
+    AnalyticsLandingPostCell::query()->delete();
+    AnalyticsCell::query()->update(['landed' => null]);
+    AnalyticsRollupState::query()->whereKey(AnalyticsRollupState::ID)->update(['funnel_cells_through' => null, 'funnel_cells_filled_at' => null]);
+    app()->forgetScopedInstances();
+
+    expect(app(AnalyticsRollupGate::class)->readsFunnelCells())->toBeFalse()
+        ->and(serialize(app(RegistrationFunnelQuery::class)->read(analyticsFilter('7d'), FunnelLanding::any())))->toBe($expected);
+
+    // No time left: the days that still change are read, and no day's steps written.
+    app(RefreshAnalyticsVisitsAction::class)->handle(microtime(true) - 1);
+
+    expect(AnalyticsRollupState::current())->funnel_cells_through->toBeNull()->funnel_cells_filled_at->toBeNull();
+
+    app(RefreshAnalyticsVisitsAction::class)->handle(microtime(true) + 30);
+    app()->forgetScopedInstances();
+
+    expect(AnalyticsRollupState::current())->funnel_cells_through->toBe('2026-11-19')->funnel_cells_filled_at->not->toBeNull()
+        ->and(AnalyticsFunnelCell::query()->distinct()->orderBy('network_day')->pluck('network_day')->all())->toBe(['2026-11-14', '2026-11-15', '2026-11-16'])
+        ->and(app(AnalyticsRollupGate::class)->readsFunnelCells())->toBeTrue()
+        ->and(tablesRead(fn () => app(RegistrationFunnelQuery::class)->read(analyticsFilter('7d'), FunnelLanding::any())))->not->toContain('analytics_visits')
+        ->and(serialize(app(RegistrationFunnelQuery::class)->read(analyticsFilter('7d'), FunnelLanding::any())))->toBe($expected);
 });
 
 it('counts the registration steps filled with the cells while they were as far as the cells, and otherwise writes every day again for them', function () {

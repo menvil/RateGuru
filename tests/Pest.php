@@ -17710,6 +17710,45 @@ function readBothWays(string $query): object
     };
 }
 
+/**
+ * A query that reads nothing until Analytics' own rows of the visits are
+ * ready — the registration funnel — read from those rows filled just then
+ * (fillAnalyticsRollup()), and again from the cells of each day's people
+ * where the funnel reads them: what the two reads return must be the same,
+ * in the same order, and is what the call returns. What the visits make of
+ * it is what each test expects.
+ *
+ * @template TQuery of object
+ *
+ * @param  class-string<TQuery>  $query
+ * @return TQuery
+ */
+function readRowsAndCells(string $query): object
+{
+    return new class($query)
+    {
+        /** @param  class-string  $query */
+        public function __construct(private readonly string $query) {}
+
+        /** @param  array<int, mixed>  $arguments */
+        public function __call(string $method, array $arguments): mixed
+        {
+            config(['analytics.rollup.read' => true, 'analytics.rollup.funnel_cells' => false]);
+            fillAnalyticsRollup();
+            $fromRows = app($this->query)->{$method}(...$arguments);
+
+            config(['analytics.rollup.funnel_cells' => true]);
+            app()->forgetScopedInstances();
+
+            if (app(AnalyticsRollupGate::class)->readsFunnelCells()) {
+                expect(serialize(app($this->query)->{$method}(...$arguments)))->toBe(serialize($fromRows), class_basename($this->query)."::{$method}() reads the cells of each day's people differently from Analytics' own rows");
+            }
+
+            return $fromRows;
+        }
+    };
+}
+
 /** The visits given as one session: each sharing the first's entry, as a later visit of the session goes on from it. */
 function analyticsSession(TrafficVisit ...$visits): void
 {
