@@ -17,7 +17,7 @@ function liveUpdatesHost(): array
     $scratch = sys_get_temp_dir().'/live-updates-'.uniqid('', true).'-'.getmypid();
     $root = $scratch.'/root';
 
-    foreach (['/bin', '/bundle', '/root/etc/systemd/system', '/root/home/www/rateguru/staging/shared', '/root/home/www/rateguru/production/tits-guru/shared'] as $directory) {
+    foreach (['/bin', '/bundle', '/root/run', '/root/etc/systemd/system', '/root/home/www/rateguru/staging/shared', '/root/home/www/rateguru/production/tits-guru/shared'] as $directory) {
         mkdir($scratch.$directory, 0o755, true);
     }
 
@@ -39,10 +39,20 @@ function liveUpdatesHost(): array
             "disable "*) echo disable >> "${state}.log"; rm -f "${state}.enabled" "${state}.running" ;;
             restart*)
                 echo restart >> "${state}.log"
+                # The installer is killed at the moment it restarts the service.
+                [[ ! -e "${STUB_ROOT}/cut-off" ]] || { rm "${STUB_ROOT}/cut-off"; kill -KILL "${PPID}"; exit 0; }
+                [[ ! -e "${STUB_ROOT}/broken-host" ]] || { echo broken > "${state}.running"; exit 0; }
                 # A broken build runs on and answers nobody.
                 [[ ! -e "${STUB_ROOT}/broken-build" || "$(readlink "${STUB_ROOT}/root/opt/rateguru-live-updates/current")" == builds/aaaaaaaaaaaa ]] || { echo broken > "${state}.running"; exit 0; }
                 cp "${STUB_ROOT}/root/etc/rateguru-live-updates/sites.json" "${state}.running" ;;
         esac
+        BASH);
+
+    // Another --apply holds the lock when told so, and the disk has no room for the unit.
+    $write('flock', '[[ ! -e "${STUB_ROOT}/lock-is-held" ]]');
+    $write('install', <<<'BASH'
+        [[ ! -e "${STUB_ROOT}/disk-full" || "${*: -1}" != *.service.new ]] || { echo 'install: No space left on device' >&2; exit 1; }
+        exec "${REAL_INSTALL}" "$@"
         BASH);
 
     // ask-sites.php is answered from what the "process" was started with.
@@ -56,17 +66,19 @@ function liveUpdatesHost(): array
         BASH);
 
     return ['scratch' => $scratch, 'root' => $root, 'env' => [
-        'PATH' => getenv('PATH'),
+        'PATH' => $scratch.'/bin:'.getenv('PATH'),
         'HOME' => $scratch,
         'TMPDIR' => $scratch,
         'STUB_ROOT' => $scratch,
         'REAL_PHP' => PHP_BINARY,
+        'REAL_INSTALL' => '/usr/bin/install',
         'RATEGURU_ALLOW_TEST_OVERRIDES' => 'true',
         'RATEGURU_LIVEUPDATES_EUID' => '0',
         'RATEGURU_LIVEUPDATES_FS_ROOT' => $root,
         'RATEGURU_LIVEUPDATES_BUNDLE_DIR' => $scratch.'/bundle',
         'RATEGURU_LIVEUPDATES_PHP_BIN' => $scratch.'/bin/php',
         'RATEGURU_LIVEUPDATES_SYSTEMCTL_BIN' => $scratch.'/bin/systemctl',
+        'RATEGURU_LIVEUPDATES_FLOCK_BIN' => $scratch.'/bin/flock',
         'RATEGURU_LIVEUPDATES_ANSWER_WAIT' => '1',
     ]];
 }
@@ -286,7 +298,8 @@ it('puts back what was running when the new build does not come up', function ()
 
     [$exit, $output] = liveUpdatesRun($this->host, 'apply');
     expect($exit)->toBe(1, $output)
-        ->and($output)->toContain('what was here before goes back')->toContain('did not come up as this checkout makes it')
+        ->and($output)->toContain('What was here before goes back')->toContain('did not come up as this checkout makes it')
+        ->toContain('The earlier service answers its sites again.')
         ->and(readlink($this->host['root'].'/opt/rateguru-live-updates/current'))->toBe('builds/aaaaaaaaaaaa')
         ->and(file_get_contents($this->host['root'].'/etc/rateguru-live-updates/sites.json'))->toBe($sites)
         ->and(is_file($this->host['scratch'].'/service.running'))->toBeTrue();
@@ -309,6 +322,107 @@ it('puts back what was running when the new build does not come up', function ()
     File::deleteDirectory($new['scratch']);
 });
 
+it('says so when the earlier service does not answer either, and stays in need of another run', function () {
+    liveUpdatesEarlierBuild($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    liveUpdatesBundle($this->host);
+    touch($this->host['scratch'].'/broken-host');
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1, $output)
+        ->and($output)->toContain('The earlier service does not answer either (site 1 (example.test): HTTP/1.1 401 Unauthorized)')
+        ->toContain('/opt/rateguru-live-updates/unfinished stays until one succeeds')
+        ->and(readlink($this->host['root'].'/opt/rateguru-live-updates/current'))->toBe('builds/aaaaaaaaaaaa');
+
+    unlink($this->host['scratch'].'/broken-host');
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)
+        ->and(is_file($this->host['root'].'/opt/rateguru-live-updates/unfinished'))->toBeFalse();
+});
+
+it('goes back when a file cannot be written, and leaves the running service alone', function () {
+    liveUpdatesEarlierBuild($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    $etc = $this->host['root'].'/etc';
+    $before = [file_get_contents($etc.'/rateguru-live-updates/sites.json'), $unit = "[Unit]\nDescription=The one before\n"];
+    file_put_contents($etc.'/systemd/system/rateguru-live-updates.service', $unit);
+
+    liveUpdatesBundle($this->host);
+    touch($this->host['scratch'].'/disk-full');
+    file_put_contents($this->host['root'].'/home/www/rateguru/staging/shared/.env', "APP_KEY=base64:YW5vdGhlcg==\n");
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1, $output)
+        ->and($output)->toContain('No space left on device')->toContain('The earlier service answers its sites again.')
+        ->and(readlink($this->host['root'].'/opt/rateguru-live-updates/current'))->toBe('builds/aaaaaaaaaaaa')
+        ->and([
+            file_get_contents($etc.'/rateguru-live-updates/sites.json'),
+            file_get_contents($etc.'/systemd/system/rateguru-live-updates.service'),
+        ])->toBe($before)
+        ->and(glob($etc.'/{rateguru-live-updates,systemd/system}/*.{new,before}', GLOB_BRACE))->toBe([])
+        ->and(is_file($this->host['root'].'/opt/rateguru-live-updates/unfinished'))->toBeFalse()
+        // No connection was dropped for a run that came to nothing.
+        ->and(liveUpdatesServiceLog($this->host))->toBe(['restart', 'enable']);
+});
+
+it('does not take the earlier process for the new build after a run that was cut off', function () {
+    liveUpdatesEarlierBuild($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    liveUpdatesBundle($this->host);
+    touch($this->host['scratch'].'/cut-off');
+
+    [$exit] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->not->toBe(0)
+        ->and(readlink($this->host['root'].'/opt/rateguru-live-updates/current'))->toBe('builds/'.liveUpdatesBuildId($this->host));
+
+    // Its files are the new build's, and the earlier process answers with the same keys.
+    [$exit, $output] = liveUpdatesRun($this->host, 'verify');
+    expect($exit)->toBe(1, $output)->and($output)->toMatch('/FAIL +run +an --apply was cut off/');
+
+    $restarts = count(liveUpdatesServiceLog($this->host));
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)->and(liveUpdatesServiceLog($this->host))->toHaveCount($restarts + 1);
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'verify');
+    expect($exit)->toBe(0, $output);
+});
+
+it('changes nothing while another --apply is running, and can still be asked', function () {
+    liveUpdatesBundle($this->host);
+    liveUpdatesRun($this->host, 'apply');
+    touch($this->host['scratch'].'/lock-is-held');
+    file_put_contents($this->host['root'].'/home/www/rateguru/staging/shared/.env', "APP_KEY=base64:YW5vdGhlcg==\n");
+    // A copy the running one keeps is not this run's to clear away.
+    touch($kept = $this->host['root'].'/etc/rateguru-live-updates/sites.json.before');
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1, $output)
+        ->and($output)->toContain('another --apply of the live-updates service is running')
+        ->and(liveUpdatesServiceLog($this->host))->toBe(['restart', 'enable']);
+
+    [, $output] = liveUpdatesRun($this->host, 'verify');
+    expect($output)->toContain('LIVE-UPDATES off — not as --apply leaves it')->and(is_file($kept))->toBeTrue();
+});
+
+it('refuses a configuration one process cannot serve before anything is touched', function (int $port, array $connections) {
+    liveUpdatesBundle($this->host);
+    $config = $this->host['scratch'].'/live-updates.json';
+    file_put_contents($config, json_encode(['schema_version' => 1, 'port' => $port, 'connections' => $connections]));
+    $this->host['env']['RATEGURU_LIVEUPDATES_SOURCE_CONFIG'] = $config;
+
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(1, $output)
+        ->and($output)->toContain('is not the live-updates configuration: a port from 1024 to 32767')
+        ->and(is_dir($this->host['root'].'/opt'))->toBeFalse()
+        ->and(is_dir($this->host['root'].'/etc/rateguru-live-updates'))->toBeFalse()
+        ->and(liveUpdatesServiceLog($this->host))->toBe([]);
+})->with([
+    'a port of the system' => [1023, ['staging-main' => 50]],
+    'a port connections go out from' => [32768, ['staging-main' => 50]],
+    'a site with no connection' => [18090, ['staging-main' => 0, 'tits-guru' => 850]],
+    'more connections than one process watches' => [18090, ['staging-main' => 51, 'tits-guru' => 850]],
+]);
+
 it('keeps the build before the one in use, and no older one', function () {
     liveUpdatesEarlierBuild($this->host);
     $builds = $this->host['root'].'/opt/rateguru-live-updates/builds';
@@ -323,6 +437,10 @@ it('keeps the build before the one in use, and no older one', function () {
     sort($expected);
 
     expect($exit)->toBe(0, $output)->and($kept)->toBe($expected);
+
+    // Nor does the next run, which replaces nothing, take the one before it away.
+    [$exit, $output] = liveUpdatesRun($this->host, 'apply');
+    expect($exit)->toBe(0, $output)->and(is_dir($builds.'/aaaaaaaaaaaa'))->toBeTrue();
 });
 
 it('changes nothing in its read-only modes, and refuses anyone but root', function () {
@@ -372,6 +490,9 @@ it('keeps every site together below what one process can watch, at Nginx too', f
     expect(array_sum($config['connections']))->toBeLessThanOrEqual(900)
         ->and((int) $limit[1])->toBe($config['connections']['staging-main'] + 10)
         ->and($site)->toContain("proxy_pass http://127.0.0.1:{$config['port']}/app/;");
+
+    // The password and the cookies a browser sends stop at Nginx.
+    expect($site)->toContain('proxy_set_header Authorization "";')->toContain('proxy_set_header Cookie "";');
 
     // The address Reverb is published to through never leaves the host.
     expect($site)->not->toContain("{$config['port']}/apps")

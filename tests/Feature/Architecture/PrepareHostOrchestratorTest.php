@@ -1174,9 +1174,7 @@ it('refuses to apply while a data operation owns the target, and runs no child',
 
         // Refused before ANY child ran — not one installer, not even the
         // target-agnostic runtime slice.
-        foreach (['runtime', 'prerequisites', 'bootstrap', 'database', 'live-updates'] as $child) {
-            expect(prepLog($scratch, $child))->toBe([]);
-        }
+        expect(prepLog($scratch, 'children'))->toBe([]);
     } finally {
         prepCleanup($scratch);
     }
@@ -1282,9 +1280,7 @@ it('refuses to apply while a data operation holds its lock, before its guard exi
             expect(file_exists($scratch.'/run/recoveries/staging-main/recovery-guard'))->toBeFalse();
 
             // And not one child ran.
-            foreach (['runtime', 'prerequisites', 'bootstrap', 'database', 'live-updates'] as $child) {
-                expect(prepLog($scratch, $child))->toBe([]);
-            }
+            expect(prepLog($scratch, 'children'))->toBe([]);
         } finally {
             proc_terminate($holder);
             proc_close($holder);
@@ -1388,9 +1384,7 @@ it('refuses a second preparation of the same namespace', function () {
             expect($exit)->not->toBe(0);
             expect($output)->toContain('another host preparation is already running for backup namespace staging');
 
-            foreach (['runtime', 'prerequisites', 'bootstrap', 'database', 'live-updates'] as $child) {
-                expect(prepLog($scratch, $child))->toBe([]);
-            }
+            expect(prepLog($scratch, 'children'))->toBe([]);
         } finally {
             proc_terminate($holder);
             proc_close($holder);

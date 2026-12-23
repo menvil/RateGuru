@@ -40,6 +40,18 @@ pid="$(process)"
 [[ "$(process)" == "${pid}" ]] || failed "a second run restarted the service"
 passed "a second run changes nothing"
 
+: > /opt/rateguru-live-updates/unfinished
+! "${INSTALLER}" --verify >/dev/null || failed "a run that was cut off is taken for a finished one"
+exec {lock}>>/run/rateguru-live-updates-install.lock
+flock -n "${lock}"
+! "${INSTALLER}" --apply >/dev/null 2>&1 || failed "two runs at once"
+exec {lock}>&-
+[[ "$(process)" == "${pid}" ]] || failed "a refused run restarted the service"
+"${INSTALLER}" --apply >/dev/null || failed "the run after one that was cut off fails"
+[[ "$(process)" != "${pid}" ]] || failed "the process from before the run that was cut off is still there"
+pid="$(process)"
+passed "one run at a time, and what was cut off is finished"
+
 [[ "$(ps -o user= -p "${pid}")" != root ]] || failed "the service runs as root"
 ! runuser -u nobody -- cat /etc/rateguru-live-updates/sites.json >/dev/null 2>&1 || failed "anyone can read the sites' secrets"
 passed "it runs as an account of its own, and the secrets are root's alone"
