@@ -66,6 +66,9 @@ function mediaOfEveryKind(User $owner): array
 }
 
 it('has rows name the site’s store without moving a file, and names them back', function () {
+    // An older one whose original is gone: nothing to rename there, and no reason to stop.
+    $old = MediaAsset::factory()->create(['media_type' => MediaType::Video, 'disk' => 'public', 'path' => 'media/post-videos/old/master-0b0b0b0b0b0b.mp4', 'byte_size' => 5, 'metadata' => ['original_deleted_at' => '2026-12-01']]);
+    Storage::disk('public')->put($old->path, 'video');
     $media = mediaOfEveryKind($this->admin);
     $erasure = MediaErasure::query()->create(['media_asset_id' => 999, 'files' => [['disk' => 'public', 'path' => 'media/post-images/gone.jpg']], 'requested_at' => now()]);
     $before = MediaAsset::query()->orderBy('id')->get()->toArray();
