@@ -119,11 +119,22 @@ it('keeps every admin page still under its dialogs and drawers with one counted 
 
     expect(substr_count($html, "Alpine.directive('admin-scroll-lock'"))->toBe(1);
 
-    // A lock of its own on the document, the focus trap's noscroll among them, notes the overflow it found and puts
-    // it back as it lets go: two overlays removed by one answer let go in the wrong order and leave the page still.
+    // A lock of its own on the document notes the overflow it found and puts it back as it lets go: two overlays
+    // removed by one answer let go in the wrong order and leave the page still. The focus trap's noscroll is one,
+    // brought in directly or with the public site's x-ui.modal; an overflow, or a class that hides it, written on the
+    // root or the body is another. Other classes on them are none of this guard's business.
+    $locks = '/x-trap(\.[a-z]+)*\.noscroll|<x-ui\.modal\b|(documentElement|body)\.(style\.overflow|style\.setProperty\(\s*[\'"]overflow|classList\.(add|toggle)\(\s*[\'"][^\'"]*(overflow|scroll)[^\'"]*[\'"])/';
+
+    expect(preg_match($locks, '<div x-trap.inert.noscroll="open">'))->toBe(1)
+        ->and(preg_match($locks, '<x-ui.modal name="report">'))->toBe(1)
+        ->and(preg_match($locks, "document.documentElement.classList.add('overflow-hidden')"))->toBe(1)
+        ->and(preg_match($locks, "document.body.style.overflow = 'hidden'"))->toBe(1)
+        ->and(preg_match($locks, "document.body.classList.add('rg-admin-dragging')"))->toBe(0)
+        ->and(preg_match($locks, '<div x-trap.inert="! closing">'))->toBe(0);
+
     $own = collect(File::allFiles(resource_path('views')))
         ->filter(fn (SplFileInfo $view): bool => preg_match('#^(components/admin|filament|livewire/admin)/#', $view->getRelativePathname()) === 1)
-        ->filter(fn (SplFileInfo $view): bool => preg_match('/x-trap(\.[a-z]+)*\.noscroll|(documentElement|body)\.(style\.overflow|classList\.(add|toggle)\()/', (string) file_get_contents($view->getPathname())) === 1)
+        ->filter(fn (SplFileInfo $view): bool => preg_match($locks, (string) file_get_contents($view->getPathname())) === 1)
         ->map(fn (SplFileInfo $view): string => $view->getRelativePathname())
         ->values()
         ->all();

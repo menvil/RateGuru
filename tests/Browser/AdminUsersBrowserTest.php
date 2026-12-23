@@ -122,8 +122,10 @@ it('saves a change of role from the drawer once it is confirmed over it', functi
     expect($this->member->fresh()->role->value)->toBe('moderator');
 });
 
-it('keeps the list still under the drawer and the role confirmation over it, and scrolls again once the save has closed both', function () {
-    // Enough people for the list to be taller than the window.
+it('keeps the list still under the drawer once the role confirmation over it has gone, and scrolls again once the save has closed the drawer too', function () {
+    // A regression check of the counted lock where two overlays go one answer apart: the confirmation with the
+    // editor's own answer, the drawer with the list's after it. Both going with one answer, which once left the page
+    // locked for good, is the sample library's test.
     User::factory()->count(30)->create();
     $page = visitAdminEditor("/admin/users?user={$this->member->id}");
 
@@ -135,10 +137,12 @@ it('keeps the list still under the drawer and the role confirmation over it, and
 
     expect($page->script(adminPageScrollLocked()))->toBeTrue();
 
-    // Closed by the answers to the confirmation: the editor's, then the list's.
+    // Noted as the editor's answer is drawn, before the list's can be: the confirmation gone, the drawer still there.
+    $page->script("() => { window.__rgBetweenAnswers = null; Livewire.hook('morphed', ({ component }) => { if (component.name === 'admin.user-editor' && window.__rgBetweenAnswers === null && ! document.querySelector('.rg-admin-dialog')) { window.__rgBetweenAnswers = { drawer: !! document.getElementById('rg-admin-user-editor'), locked: ".adminPageScrollLocked().' } } }); return true }');
     confirmAdminDialog($page);
     waitForScript($page, "document.getElementById('rg-admin-user-editor') === null");
 
+    expect($page->script('window.__rgBetweenAnswers'))->toBe(['drawer' => true, 'locked' => true]);
     assertAdminPageScrolls($page);
     expect($this->member->fresh()->role->value)->toBe('moderator');
 });

@@ -15,11 +15,15 @@
     puts back the page's own overflow, then the confirmation the hidden one
     it found over the drawer, and the page never scrolls again until it is
     reloaded. Here the overlays holding the lock are counted instead, and
-    the lock is a mark on the document that the admin theme turns into
-    overflow: hidden. Nothing else that sets the document's overflow, such as
-    a Filament modal, can lift it or be lifted by it.
+    the lock is a class on the document (.rg-admin-scroll-locked) that the
+    admin theme turns into overflow: hidden. Nothing else that sets the
+    document's overflow, such as a Filament modal, can lift it or be lifted
+    by it.
+
+    Run once: a page wire:navigate brings in keeps this script and its
+    hooks rather than adding them again.
 --}}
-<script>
+<script data-navigate-once>
     (() => {
         const root = document.documentElement
         const holders = new Set()
@@ -28,14 +32,14 @@
             // An overlay no longer on the page holds nothing, even one whose clean-up never ran.
             holders.forEach((holder) => holder.isConnected || holders.delete(holder))
 
-            const locked = root.hasAttribute('data-rg-admin-scroll-locked')
+            const locked = root.classList.contains('rg-admin-scroll-locked')
 
             if (holders.size > 0 && ! locked) {
                 // The scrollbar's room is kept as padding, so the page does not shift sideways under the overlay.
                 root.style.setProperty('--rg-admin-scrollbar-width', `${Math.max(0, window.innerWidth - root.clientWidth)}px`)
-                root.setAttribute('data-rg-admin-scroll-locked', '')
+                root.classList.toggle('rg-admin-scroll-locked', true)
             } else if (holders.size === 0 && locked) {
-                root.removeAttribute('data-rg-admin-scroll-locked')
+                root.classList.toggle('rg-admin-scroll-locked', false)
                 root.style.removeProperty('--rg-admin-scrollbar-width')
             }
         }
@@ -58,8 +62,9 @@
 
         window.Alpine ? register(window.Alpine) : document.addEventListener('alpine:init', () => register(window.Alpine), { once: true })
 
-        // After every answer the server sends and every page wire:navigate brings in, before Alpine has cleaned up
-        // what they took away.
+        // A net for an overlay whose clean-up never ran: checked again once each answer from the server is drawn —
+        // after Alpine's own clean-up of what it took away, which runs first — and once each page wire:navigate
+        // brings in is in, which no morph reports.
         const watch = () => window.Livewire.hook('morphed', update)
 
         window.Livewire ? watch() : document.addEventListener('livewire:init', watch, { once: true })
