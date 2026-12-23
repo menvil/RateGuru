@@ -1,0 +1,9 @@
+tests/Feature/Architecture/ProductionControlPlaneTest.php
+  s_0a5cecf498a4dd::t_dfa3d8f7b15147 847
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0a2973e5676d08f22179c91e9b0789e7c2f0a08e",
+  "prompts": {}
+}
