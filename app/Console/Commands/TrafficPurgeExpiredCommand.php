@@ -6,7 +6,9 @@ use App\Actions\Analytics\MarkAnalyticsDayAction;
 use App\Models\AnalyticsCell;
 use App\Models\AnalyticsCellAccount;
 use App\Models\AnalyticsFirstPostCell;
+use App\Models\AnalyticsFunnelCell;
 use App\Models\AnalyticsGameDay;
+use App\Models\AnalyticsLandingPostCell;
 use App\Models\AnalyticsPerson;
 use App\Models\AnalyticsPid;
 use App\Models\AnalyticsPostCell;
@@ -33,7 +35,8 @@ use Illuminate\Support\Facades\DB;
  * (config/traffic.php): visits after traffic.retention_days.visits (400) with
  * their conversions and Analytics' own rows of them — each browser's first
  * day moved on to the earliest of its visits left, or gone with the last of
- * them — and the cells of each day's people, posts and first posts and the sums of
+ * them — and the cells of each day's people, posts, first posts, registration
+ * steps and posts landed on and the sums of
  * its games' visits once every visit of their day is gone — a day the cutoff
  * runs through is marked for analytics:refresh-visits to write again from the
  * visits left — and a browser's number once no visit of it is left; a
@@ -114,6 +117,8 @@ final class TrafficPurgeExpiredCommand extends Command
             'sums of game days' => $this->purge(AnalyticsGameDay::query()->where('network_day', '<=', $lastGone), $chunk),
             'cells of posts' => $this->purge(AnalyticsPostCell::query()->where('network_day', '<=', $lastGone), $chunk),
             'cells of first posts' => $this->purge(AnalyticsFirstPostCell::query()->where('network_day', '<=', $lastGone), $chunk),
+            'cells of registration steps' => $this->purge(AnalyticsFunnelCell::query()->where('network_day', '<=', $lastGone), $chunk),
+            'cells of landing posts' => $this->purge(AnalyticsLandingPostCell::query()->where('network_day', '<=', $lastGone), $chunk),
             'browser numbers' => $this->purge(AnalyticsPid::query()
                 ->where('pid', '<', (int) AnalyticsPid::query()->max('pid'))
                 ->whereNotExists(fn ($visit) => $visit->from((new AnalyticsVisit)->getTable())->whereColumn('analytics_visits.visitor_key', 'analytics_pids.visitor_key')), $chunk, 'visitor_key'),
