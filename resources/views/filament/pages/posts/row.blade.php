@@ -6,7 +6,8 @@
      * and how many posts they have, the status (STS-01) with its note, the
      * reports (STS-02), when it came in and, while pending, how long it has
      * waited. The status's one or two actions are inline; the rest is in the
-     * row menu (TBL-04). A finalized removal has nothing left to do.
+     * row menu (TBL-04). A finalized removal can only be erased, by an
+     * administrator.
      */
     $id = 'rg-admin-post-'.$row['id'];
 @endphp
@@ -118,6 +119,11 @@
             <span class="rg-admin-table__final" title="Removal finalized. No further actions.">
                 <x-admin.ui.icon name="lock" :size="14" />Final
             </span>
+            @if ($row['erase'])
+                <x-admin.ui.row-menu :id="$id.'-actions'" :label="'More actions for '.$row['title']">
+                    <x-admin.ui.menu-item icon="trash-2" tone="danger" hint="Irreversible" wire:click="askToErase({{ $row['id'] }})">Erase everywhere</x-admin.ui.menu-item>
+                </x-admin.ui.row-menu>
+            @endif
         @elseif ($row['menu'])
             <x-admin.ui.row-menu :id="$id.'-actions'" :label="'More actions for '.$row['title']">
                 @if ($row['url'] !== null)
@@ -139,6 +145,12 @@
                 @elseif ($row['finalize'] === 'hide first')
                     <div class="rg-admin-menu__separator" role="separator"></div>
                     <x-admin.ui.menu-item icon="trash-2" tone="danger" hint="Hide the post first" disabled>Finalize removal</x-admin.ui.menu-item>
+                @endif
+                @if ($row['erase'])
+                    @if ($row['finalize'] === null)
+                        <div class="rg-admin-menu__separator" role="separator"></div>
+                    @endif
+                    <x-admin.ui.menu-item icon="trash-2" tone="danger" hint="Irreversible" wire:click="askToErase({{ $row['id'] }})">Erase everywhere</x-admin.ui.menu-item>
                 @endif
             </x-admin.ui.row-menu>
         @endif

@@ -347,6 +347,7 @@ return [
         'success_published' => 'Julkaisusi on julkaistu.',
         'error_generic' => 'Julkaisun luomisessa tapahtui virhe.',
         'error_invalid_image' => 'Kuvaa ei voitu käsitellä. Kokeile toista tiedostoa.',
+        'error_erased' => 'Ylläpitäjät ovat poistaneet tämän tiedoston sivustolta, eikä sitä voi julkaista uudelleen.',
         'media_drop_hint_video' => 'Video tai GIF: enintään :seconds sekuntia ja :megabytes Mt',
         'selected_video_label' => 'Valittu video',
         'success_video_processing' => 'Videotasi käsitellään. Kerromme, kun julkaisusi on valmis.',

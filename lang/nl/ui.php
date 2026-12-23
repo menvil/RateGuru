@@ -347,6 +347,7 @@ return [
         'success_published' => 'Je bericht is geplaatst.',
         'error_generic' => 'Er is iets misgegaan bij het aanmaken van je bericht.',
         'error_invalid_image' => 'Deze afbeelding kon niet worden verwerkt. Probeer een ander bestand.',
+        'error_erased' => 'De beheerders hebben dit bestand van de site verwijderd. Het kan niet opnieuw worden geplaatst.',
         'media_drop_hint_video' => 'Video of GIF: tot :seconds seconden en :megabytes MB',
         'selected_video_label' => 'Geselecteerde video',
         'success_video_processing' => 'Je video wordt verwerkt. We laten het je weten zodra je bericht klaar is.',

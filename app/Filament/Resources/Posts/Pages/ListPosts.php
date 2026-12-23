@@ -3,6 +3,7 @@
 namespace App\Filament\Resources\Posts\Pages;
 
 use App\Actions\Moderation\ApprovePostAction;
+use App\Actions\Moderation\ErasePostAction;
 use App\Actions\Moderation\FinalizePostRemovalAction;
 use App\Actions\Moderation\HidePostAction;
 use App\Actions\Moderation\MarkUserTrustedAction;
@@ -15,11 +16,13 @@ use App\Enums\ClassificationStatus;
 use App\Enums\ContentCategory;
 use App\Enums\ContentRating;
 use App\Enums\ContentRatingSource;
+use App\Enums\MediaStatus;
 use App\Enums\MediaType;
 use App\Enums\PostImageContext;
 use App\Enums\PostStatus;
 use App\Enums\ReportReason;
 use App\Enums\UserRole;
+use App\Exceptions\Moderation\CannotEraseException;
 use App\Exceptions\Moderation\CannotFinalizeRemovalException;
 use App\Exceptions\Moderation\CannotModeratePostException;
 use App\Exceptions\Studio\CannotManageStudioPlanException;
@@ -35,7 +38,9 @@ use App\Models\MediaClassification;
 use App\Models\Post;
 use App\Models\User;
 use App\Queries\Games\GamesLosingPostsQuery;
+use App\Queries\Posts\ErasurePlanQuery;
 use App\Queries\Posts\ModerationPostsQuery;
+use App\Support\Games\GameLosingPosts;
 use App\Support\Media\PostImagePresenter;
 use App\Support\Moderation\ModerationReason;
 use Filament\Resources\Pages\Page;
@@ -56,7 +61,8 @@ use Livewire\Attributes\Url;
  * published ones are hidden with a required reason, hidden ones restored at
  * once — both with Undo. Rows can be selected to approve or hide together.
  * An administrator finalizes the removal of a hidden post, which nothing
- * takes back. Every change goes through the moderation action that checks
+ * takes back, or erases a post in any state for good, with its files and
+ * every copy of them, once shown all that goes with it. Every change goes through the moderation action that checks
  * the moderator, locks the post and writes the moderation log.
  *
  * An administrator who manages Content Studio's plans may have comments
@@ -117,7 +123,7 @@ final class ListPosts extends Page
     /**
      * The confirmation on screen: what it confirms and for which posts.
      *
-     * @var array{action: 'reject'|'hide'|'finalize', ids: list<int>}|null
+     * @var array{action: 'reject'|'hide'|'finalize'|'erase', ids: list<int>, plan?: string}|null
      */
     #[Locked]
     public ?array $confirming = null;
@@ -241,6 +247,25 @@ final class ListPosts extends Page
         }
     }
 
+    public function askToErase(int $id): void
+    {
+        $post = $this->find($id);
+
+        if ($post !== null && $this->moderator()->can('erase', $post)) {
+            try {
+                // What is confirmed is what is on screen: something that joins it meanwhile is shown first.
+                $plan = app(ErasePostAction::class)->plan($post)->signature();
+            } catch (CannotEraseException $exception) {
+                $this->toast($exception->getMessage(), tone: 'error');
+
+                return;
+            }
+
+            $this->ask('erase', [$id]);
+            $this->confirming['plan'] = $plan;
+        }
+    }
+
     public function closeConfirmation(): void
     {
         $this->confirming = null;
@@ -262,13 +287,15 @@ final class ListPosts extends Page
         // As it is stored (ModerationReason): what renders as nothing at either end, not only ASCII blanks.
         $this->reason = ModerationReason::normalize($this->reason);
 
+        $irreversible = in_array($action, ['finalize', 'erase'], true);
+
         $this->validate(
             [
                 'reason' => [$action === 'reject' ? 'nullable' : 'required', 'string', 'min:3', 'max:'.self::REASON_LIMIT],
-                'acknowledged' => $action === 'finalize' ? ['accepted'] : [],
+                'acknowledged' => $irreversible ? ['accepted'] : [],
             ],
             [
-                'reason.required' => $action === 'finalize' ? 'Give the internal reason.' : 'Give the reason, or choose one above.',
+                'reason.required' => $irreversible ? 'Give the internal reason.' : 'Give the reason, or choose one above.',
                 'reason.min' => 'Say a little more: at least 3 characters.',
                 'reason.max' => 'Keep it to '.number_format(self::REASON_LIMIT).' characters or fewer.',
                 'acknowledged.accepted' => 'Tick the box to confirm this can’t be undone.',
@@ -276,6 +303,13 @@ final class ListPosts extends Page
         );
 
         $reason = $this->reason !== '' ? $this->reason : null;
+
+        if ($action === 'erase') {
+            $this->erase($ids[0], (string) $reason, (string) ($this->confirming['plan'] ?? ''));
+
+            return;
+        }
+
         $posts = app(ModerationPostsQuery::class)->among($ids)->get();
         $done = [];
 
@@ -315,6 +349,31 @@ final class ListPosts extends Page
                 ['label' => 'Undo', 'event' => 'restore-posts', 'params' => ['ids' => $doneIds]],
             ),
         };
+    }
+
+    private function erase(int $id, string $reason, string $plan): void
+    {
+        try {
+            $finished = app(ErasePostAction::class)->handle($this->moderator(), $id, $reason, $plan);
+        } catch (CannotEraseException $exception) {
+            $this->toast($exception->getMessage(), tone: 'error');
+            // Shown again as it is now, the reason kept: what changed may be exactly what stops them.
+            $this->acknowledged = false;
+            $post = $this->find($id);
+
+            try {
+                $post === null ? $this->closeConfirmation() : $this->confirming = ['action' => 'erase', 'ids' => [$id], 'plan' => app(ErasePostAction::class)->plan($post)->signature()];
+            } catch (CannotEraseException) {
+                // Its files are being moved right now, as the toast says: asked for again once they are at rest.
+                $this->closeConfirmation();
+            }
+
+            return;
+        }
+
+        $this->closeConfirmation();
+        $this->selected = [];
+        $this->toast('#'.$id.' is erased'.($finished ? '' : '. Some of its files are still being deleted: they are tried again every hour'));
     }
 
     public function restore(int $id): void
@@ -535,7 +594,8 @@ final class ListPosts extends Page
             'finalize' => $finalize,
             // Comments written for it by Personas, Content Studio's: a published post only.
             'comments' => $url !== null && $this->writesComments(),
-            'menu' => $url !== null || $post->imageAsset !== null || $authorUrl !== null || $finalize !== null,
+            'erase' => $this->moderator()->can('erase', $post),
+            'menu' => $url !== null || $post->imageAsset !== null || $authorUrl !== null || $finalize !== null || $this->moderator()->can('erase', $post),
             'selected' => in_array((int) $post->id, $this->selectedIds(), true),
         ];
     }
@@ -588,6 +648,7 @@ final class ListPosts extends Page
             'action' => $this->confirming['action'],
             // Hiding takes a post from the live games that show it; the others are out of view already.
             'games' => $this->confirming['action'] === 'hide' ? app(GamesLosingPostsQuery::class)->ifTheyLeft(array_map(intval(...), $posts->modelKeys())) : [],
+            'erases' => $this->confirming['action'] === 'erase' ? $this->whatErasingTakes($posts->firstOrFail()) : null,
             'posts' => $posts->map(fn (Post $post): array => [
                 'id' => (int) $post->id,
                 'title' => $post->title,
@@ -599,6 +660,29 @@ final class ListPosts extends Page
                         : ($this->confirming['action'] === 'finalize' ? self::status($post)['label'] : ($post->created_at !== null ? ModerationListFormat::when($post->created_at) : null)),
                 ])),
             ])->all(),
+        ];
+    }
+
+    /**
+     * All that goes with a post erased for good, for the confirmation: the
+     * other posts with the same picture, whose avatar it is, the games those
+     * posts stop, what else shows it, and how many files have no fingerprint
+     * to be found by yet.
+     *
+     * @return array{files: int, posts: list<string>, avatars: list<string>, games: list<GameLosingPosts>, uses: list<string>, unknown: int}
+     */
+    private function whatErasingTakes(Post $post): array
+    {
+        $plan = app(ErasurePlanQuery::class)->forPost($post);
+        $others = array_values(array_diff($plan->postIds, [(int) $post->id]));
+
+        return [
+            'files' => count($plan->assetIds),
+            'posts' => Post::withTrashed()->whereKey($others)->orderBy('id')->get(['id', 'title'])->map(fn (Post $other): string => '#'.$other->id.' '.$other->title)->values()->all(),
+            'avatars' => User::query()->whereKey($plan->avatarUserIds)->orderBy('id')->get(['id', 'username', 'name'])->map(fn (User $user): string => (string) ($user->username ?? $user->name))->values()->all(),
+            'games' => app(GamesLosingPostsQuery::class)->ifTheyLeft($plan->postIds),
+            'uses' => $plan->otherUses,
+            'unknown' => $plan->assetIds === [] ? 0 : MediaAsset::withTrashed()->where('status', MediaStatus::Ready)->whereNull('checksum_sha256')->whereNull('metadata->files_removed_at')->count(),
         ];
     }
 

@@ -78,7 +78,12 @@ final class NotifyFollowersAboutNewPostAction
             // By id, not by offset: a follower who turns notifications off or
             // unfollows mid-send leaves the filter, and an offset would then
             // step over someone who never got the notification.
-            ->chunkById(500, function ($followers) use ($post, $author, &$sentCount, &$skippedCount, &$failedCount): void {
+            ->chunkById(500, function ($followers) use ($post, $author, &$sentCount, &$skippedCount, &$failedCount): bool {
+                // Gone since it was loaded, erased perhaps: nobody else is told its title.
+                if (! Post::query()->whereKey($post->id)->exists()) {
+                    return false;
+                }
+
                 $alreadyNotifiedIds = $this->getAlreadyNotifiedFollowerIds($followers, $post);
 
                 foreach ($followers as $follower) {
@@ -126,6 +131,8 @@ final class NotifyFollowersAboutNewPostAction
                         ]);
                     }
                 }
+
+                return true;
             });
 
         if ($sentCount > 0) {

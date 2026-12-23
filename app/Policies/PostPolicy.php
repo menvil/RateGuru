@@ -128,6 +128,17 @@ class PostPolicy
             && $user->canAccessPrivilegedPanel();
     }
 
+    /**
+     * Erasing a post for good, with its files and every copy of them, is an
+     * active administrator's, whatever state the post is in
+     * (docs/architecture/moderation-content-lifecycle.md).
+     */
+    public function erase(User $user, Post $post): bool
+    {
+        return $user->isAdmin()
+            && $user->canAccessPrivilegedPanel();
+    }
+
     private function canModerate(User $user): bool
     {
         // Role AND lifecycle: a sanctioned moderator/admin loses

@@ -350,6 +350,7 @@ return [
         'success_published' => 'Jūsu ieraksts ir publicēts.',
         'error_generic' => 'Veidojot ierakstu, radās kļūda.',
         'error_invalid_image' => 'Šo attēlu neizdevās apstrādāt. Lūdzu, izmēģiniet citu failu.',
+        'error_erased' => 'Administratori šo failu ir noņēmuši no vietnes, un to nevar publicēt atkārtoti.',
         'media_drop_hint_video' => 'Video vai GIF: līdz :seconds sekundēm un :megabytes MB',
         'selected_video_label' => 'Izvēlētais video',
         'success_video_processing' => 'Jūsu video tiek apstrādāts. Mēs paziņosim, kad ieraksts būs gatavs.',

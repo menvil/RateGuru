@@ -347,6 +347,7 @@ return [
         'success_published' => 'Tvoj príspevok bol zverejnený.',
         'error_generic' => 'Pri vytváraní príspevku sa niečo pokazilo.',
         'error_invalid_image' => 'Tento obrázok sa nepodarilo spracovať. Skús iný súbor.',
+        'error_erased' => 'Správcovia tento súbor z webu odstránili a nemožno ho znova zverejniť.',
         'media_drop_hint_video' => 'Video alebo GIF: až :seconds sekúnd a :megabytes MB',
         'selected_video_label' => 'Vybrané video',
         'success_video_processing' => 'Tvoje video sa spracúva. Dáme ti vedieť, keď bude príspevok pripravený.',

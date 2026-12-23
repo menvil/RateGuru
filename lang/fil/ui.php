@@ -347,6 +347,7 @@ return [
         'success_published' => 'Na-publish na ang iyong post.',
         'error_generic' => 'Nagkaproblema habang ginagawa ang iyong post.',
         'error_invalid_image' => 'Hindi maproseso ang larawang ito. Sumubok ng ibang file.',
+        'error_erased' => 'Inalis ng mga administrator ang file na ito sa site at hindi na ito maaaring i-post muli.',
         'media_drop_hint_video' => 'Video o GIF: hanggang :seconds segundo at :megabytes MB',
         'selected_video_label' => 'Napiling video',
         'success_video_processing' => 'Pinoproseso ang iyong video. Sasabihan ka namin kapag handa na ang iyong post.',
