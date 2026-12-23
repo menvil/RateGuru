@@ -1,0 +1,19 @@
+database/migrations/2026_12_23_010000_add_reply_order_index_to_comments_table.php
+  s_7f3b20ddfe5511::t_6e426ba2a8f11b 10-24,28-29,31-39,42-46,51-56,68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1fc3c207328c46e8bb181f1038f9e75f4598bc7c",
+  "prompts": {},
+  "sessions": {
+    "s_7f3b20ddfe5511": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8f3837ec-406e-4061-8cf3-df33244809a5",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

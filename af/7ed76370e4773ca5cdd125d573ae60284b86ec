@@ -1,0 +1,93 @@
+infrastructure/runbooks/media-stores.md
+  s_b888557d4d545d::t_eb454eafff4156 36-37
+  s_b888557d4d545d::t_19b3932d9f6b8f 9-12,28,31-35
+app/Services/Media/MediaLifecycleService.php
+  s_b888557d4d545d::t_ec1029860fd735 349,439-440,442,451
+  s_b888557d4d545d::t_1e3162077a12aa 10,315,318-330,404,464,466,468,470,484,488
+app/Services/Media/MediaAssetDirectory.php
+  s_b888557d4d545d::t_5d804a68eedc6b 26,28,30,32,35-36,38,45,53,55,58
+app/Services/Media/Exceptions/SilentMediaCopyException.php
+  s_b888557d4d545d::t_1e3162077a12aa 1-15
+app/Services/Media/MediaLeftOvers.php
+  s_b888557d4d545d::t_5d804a68eedc6b 1-44
+app/Services/Media/MediaMirroring.php
+  s_b888557d4d545d::t_1e3162077a12aa 56-58,90-92,97,101,103,107-108
+app/Filament/Pages/ProjectSettingsPage.php
+  s_b888557d4d545d::t_1e3162077a12aa 14,394
+  s_b888557d4d545d::t_eaf611889341e9 389
+app/Services/Media/MediaCopyOutcome.php
+  s_b888557d4d545d::t_1e3162077a12aa 19-20
+app/Services/Media/MediaStoreCopier.php
+  s_b888557d4d545d::t_6f164696415b5a 62-63,122
+  s_b888557d4d545d::t_1e3162077a12aa 78,96-98,100-101,103-104,125,155,175-176,178,181,197-201,266-289
+docs/architecture/media.md
+  s_b888557d4d545d::t_eb454eafff4156 401-402,414-420,423-428
+tests/Feature/Media/MediaCdnTest.php
+  s_b888557d4d545d::t_995ef6df2c9f7d 10,27
+  s_b888557d4d545d::t_ec1029860fd735 122,131-136,142
+  s_b888557d4d545d::t_19b3932d9f6b8f 130,137-141,143-145
+app/Services/Media/MediaStoreDifference.php
+  s_b888557d4d545d::t_f6e2649cc71049 18-23
+tests/Fixtures/S3InMemory.php
+  s_b888557d4d545d::t_6f164696415b5a 79,86
+app/Services/Media/MediaRemover.php
+  s_b888557d4d545d::t_5d804a68eedc6b 57,62,64,97-100,105,112,114-115
+app/Services/Media/MediaCdn.php
+  s_b888557d4d545d::t_5d804a68eedc6b 6,15,72-90
+tests/Feature/Media/MediaStoresTest.php
+  s_b888557d4d545d::t_6f164696415b5a 196-198
+app/Services/Media/MediaStoreComparison.php
+  s_b888557d4d545d::t_5d804a68eedc6b 27,34
+  s_b888557d4d545d::t_f6e2649cc71049 6-7,16-18,28,39-42,49-73,75-78
+resources/views/livewire/admin/media-stores.blade.php
+  s_b888557d4d545d::t_6f164696415b5a 36
+  s_b888557d4d545d::t_f6e2649cc71049 147
+app/Actions/Media/ChooseMediaStoreAction.php
+  s_b888557d4d545d::t_f6e2649cc71049 37-43,75-79
+tests/Feature/Media/MediaMoveBetweenStoresTest.php
+  s_b888557d4d545d::t_ec1029860fd735 21,428,438-491,503-516
+  s_b888557d4d545d::t_6f164696415b5a 180-181,183,185-186
+app/Console/Commands/MediaStoreCopyCommand.php
+  s_b888557d4d545d::t_1e3162077a12aa 48-49,75,82
+tests/Feature/Support/SiteOriginTest.php
+  ai_agent 1-16
+app/Services/Media/MediaDisks.php
+  s_b888557d4d545d::t_5d804a68eedc6b 196-208,210,217-218,228
+app/Jobs/ForgetMediaAddressesJob.php
+  s_b888557d4d545d::t_5d804a68eedc6b 1-33
+app/Support/SiteOrigin.php
+  s_b888557d4d545d::t_5d804a68eedc6b 11-12,14-15
+app/Jobs/CopyMediaToStoreJob.php
+  s_b888557d4d545d::t_1e3162077a12aa 81-97
+app/Console/Commands/MediaMirrorCommand.php
+  s_b888557d4d545d::t_1e3162077a12aa 14,27-31,44,46,66,74-84
+app/Exceptions/Media/CannotManageMediaStoreException.php
+  s_b888557d4d545d::t_f6e2649cc71049 28-39
+tests/Feature/Media/MediaMirroringTest.php
+  s_b888557d4d545d::t_6f164696415b5a 64-65
+  s_b888557d4d545d::t_ec1029860fd735 12,26,325-417
+  s_b888557d4d545d::t_995ef6df2c9f7d 7,14,418-440
+app/Services/Media/MediaRowNames.php
+  s_b888557d4d545d::t_6f164696415b5a 12-13,82-86,90-91,94
+  s_b888557d4d545d::t_f6e2649cc71049 55-57,59,62
+app/Livewire/Admin/MediaStores.php
+  s_b888557d4d545d::t_f6e2649cc71049 63-66,76,149,202,204
+app/Services/Media/MediaFiles.php
+  s_b888557d4d545d::t_5d804a68eedc6b 48-49
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "af7ed76370e4773ca5cdd125d573ae60284b86ec",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

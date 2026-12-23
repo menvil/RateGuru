@@ -1,0 +1,9 @@
+infrastructure/runbooks/file-hosts.md
+  ai_agent 94-99
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "b5028747d3a3d24313bdec9183bd9d75003ee7c5",
+  "prompts": {}
+}
