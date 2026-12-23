@@ -1,0 +1,9 @@
+app/Support/Assets/StaticAddressProbe.php
+  ai_agent 5,12-15,33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "05e558b7fd419d0b04249b9f7cefa02c1bf58330",
+  "prompts": {}
+}
