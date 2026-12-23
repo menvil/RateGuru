@@ -108,7 +108,7 @@
                             @endif
 
                             <time class="mt-1 block text-xs text-rg-muted">
-                                {{ $notification->created_at->diffForHumans() }}
+                                {{ $notification->created_at->diffForHumans(['options' => \Carbon\CarbonInterface::JUST_NOW]) }}
                             </time>
 
                             @if($notification->read_at === null)

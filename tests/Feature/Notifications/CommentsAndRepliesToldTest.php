@@ -201,3 +201,13 @@ it('names a deleted account in no notice', function () {
     expect(DatabaseNotification::query()->whereIn('type', [PostCommentedNotification::class, CommentRepliedNotification::class])->get()
         ->filter(fn (DatabaseNotification $notice): bool => str_contains((string) json_encode($notice->data), 'Bob')))->toBeEmpty();
 });
+
+it('keeps the notice of the others when one of them deletes their account, who is no more than a number in it', function () {
+    $comment = says($this->ann, $this->post);
+    says($this->bob, $this->post, 'Hello', $comment);
+    says($this->cid, $this->post, 'Hello too', $comment);
+    app(AnonymizeUserAccountAction::class)->execute($this->bob);
+
+    expect(bellSays($this->ann))->toBe(['Cid and 1 other replied to your comment'])
+        ->and(json_encode($this->ann->notifications()->sole()->data))->not->toContain('Bob')->not->toContain($this->bob->username);
+});

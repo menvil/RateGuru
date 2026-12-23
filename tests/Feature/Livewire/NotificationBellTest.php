@@ -289,6 +289,15 @@ it('leaves somebody else\'s notification unread when it is opened, and asks a gu
     expect($owner->unreadNotifications()->count())->toBe(1);
 });
 
+it('says "just now" of a notification that has only just come, in the reader\'s language', function (string $locale, string $expected) {
+    $this->freezeSecond();
+    app()->setLocale($locale);
+    $user = User::factory()->create(['locale' => $locale]);
+    $user->notify(new TestDatabaseNotification(['message' => 'Your video is ready']));
+
+    Livewire::actingAs($user)->test(NotificationBell::class)->assertSee($expected);
+})->with([['en', 'just now'], ['ru', 'только что'], ['cnr', 'upravo sada']]);
+
 it('draws a notification that leads nowhere as words, with no link', function () {
     $user = User::factory()->create();
     $user->notify(new TestDatabaseNotification(['message' => 'Your video could not be processed', 'url' => '#']));
