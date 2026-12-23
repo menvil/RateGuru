@@ -343,6 +343,33 @@ it('lists the thread of a reply a link points at past those listed, and keeps th
         ->and($html)->toContain('Show 1 more reply');
 });
 
+it('lists a linked thread that a comment posted between its two reads moved further down', function () {
+    $post = Post::factory()->published()->create();
+    [$linked] = threadWithReplies($post, 1);
+    foreach (range(1, 6) as $hoursAgo) {
+        Comment::factory()->for($post)->create(['created_at' => now()->subHours($hoursAgo)]);
+    }
+
+    $section = Livewire::test(CommentsSection::class, ['postId' => $post->id]);
+
+    // Someone else's comment, just after the linked thread's place is read: it is the eighth now, not the seventh.
+    $posted = false;
+    DB::listen(function (QueryExecuted $query) use (&$posted, $post): void {
+        if ($posted || ! str_contains($query->sql, 'limit 200')) {
+            return;
+        }
+
+        $posted = true;
+        Comment::factory()->for($post)->create();
+    });
+
+    $section->call('revealComment', $linked->id);
+
+    expect($posted)->toBeTrue()
+        ->and($section->get('visibleCount'))->toBe(8)
+        ->and($section->html())->toContain('id="comment-'.$linked->id.'"');
+});
+
 it('lists nothing more for a link to a thread further down than the section ever lists', function () {
     $post = Post::factory()->published()->create();
     [$farRoot, $farReplies] = threadWithReplies($post, 1);

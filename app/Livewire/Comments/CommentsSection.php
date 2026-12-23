@@ -299,32 +299,46 @@ final class CommentsSection extends Component
         }
 
         $rootId = $isReply ? (int) $linked->parent_id : $linked->id;
+        $thread = $this->listedUpTo($rootId);
 
-        $place = app(CommentListQuery::class)->placeOf($this->postId, $rootId, $this->commentSort, ...$this->languageFirst());
-
-        if ($place === null) {
-            return;
-        }
-
-        if ($place > $this->visibleCount) {
-            $this->visibleCount = $place;
-
-            unset($this->comments);
-        }
-
-        if (! $isReply || in_array($commentId, $this->keptReplies, true)) {
-            return;
-        }
-
-        $thread = $this->comments->find($rootId);
-
-        if ($thread === null || in_array($commentId, $thread->replies->modelKeys(), true)) {
+        if ($thread === null || ! $isReply || in_array($commentId, $this->keptReplies, true)
+            || in_array($commentId, $thread->replies->modelKeys(), true)) {
             return;
         }
 
         $this->keepReply($commentId);
 
         unset($this->comments);
+    }
+
+    /**
+     * The threads listed up to and including one, as revealComment() asks: the thread as listed, or null for one
+     * the section cannot list. Its place is read once more if comments posted or voted on between the two reads
+     * moved it further down.
+     */
+    private function listedUpTo(int $rootId): ?Comment
+    {
+        foreach ([1, 2] as $read) {
+            $place = app(CommentListQuery::class)->placeOf($this->postId, $rootId, $this->commentSort, ...$this->languageFirst());
+
+            if ($place === null) {
+                return null;
+            }
+
+            if ($place > $this->visibleCount) {
+                $this->visibleCount = $place;
+
+                unset($this->comments);
+            }
+
+            $thread = $this->comments->find($rootId);
+
+            if ($thread !== null) {
+                return $thread;
+            }
+        }
+
+        return null;
     }
 
     private function keepReply(int $replyId): void
