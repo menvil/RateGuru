@@ -390,22 +390,22 @@ build_manifest() {
 
 # --- pictures and video ----------------------------------------------------
 
-# find_where_media_is — sets BACKUP_MEDIA: in-copies when the site keeps its
-# pictures and video at a cloud store, with whole copies of them elsewhere, this
-# host's own among them; in-archive when this host has the only ones. The site
+# where_media_is — in-copies when the site keeps its pictures and video at a
+# cloud store, with whole copies of them elsewhere, this host's own among them;
+# in-archive when this host has the only ones. The site
 # is asked itself, so moving it, or moving it back, changes the next archive
 # with nothing here to switch. Whatever it does not answer, a release from
 # before there were stores included, is in-archive.
-find_where_media_is() {
+where_media_is() {
     local store
-    BACKUP_MEDIA=in-archive
 
     store="$(runuser -u postgres -- "${PSQL_BIN}" --no-psqlrc --tuples-only --no-align \
         --dbname "${DATABASE_NAME}" \
-        --command 'SELECT media_store FROM project_settings ORDER BY id LIMIT 1' 2>/dev/null)" || return 0
+        --command 'SELECT media_store FROM project_settings ORDER BY id LIMIT 1' 2>/dev/null)" || store=""
 
     case "${store}" in
-        r2|bunny|b2) BACKUP_MEDIA=in-copies ;;
+        r2|bunny|b2) printf 'in-copies\n' ;;
+        *) printf 'in-archive\n' ;;
     esac
 }
 
@@ -456,6 +456,10 @@ perform_backup() {
 
     CURRENT_RELEASE="${BACKUP_RELEASE}"
 
+    # Asked on both sides of the dump: moved meanwhile, the site is one the dump
+    # and the answer may disagree about, and the archive then has everything.
+    BACKUP_MEDIA="$(where_media_is)"
+
     log "Backing up PostgreSQL database ${DATABASE_NAME}"
 
     runuser -u postgres -- \
@@ -467,7 +471,7 @@ perform_backup() {
             "${DATABASE_NAME}" \
         > "${TEMP_ROOT}/database.dump"
 
-    find_where_media_is
+    [[ "$(where_media_is)" == "${BACKUP_MEDIA}" ]] || BACKUP_MEDIA=in-archive
 
     # Of what is kept elsewhere the archive has the directories, empty, and the
     # manifest says so.

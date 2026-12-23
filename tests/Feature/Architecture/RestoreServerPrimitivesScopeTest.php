@@ -710,7 +710,8 @@ it('confines every restore concern in the shared library to its own sections', f
     // A property is read, and nothing else is done with it here.
     expect(executableSourceLines($propertiesSection))
         ->not->toMatch('/^\s*(rm|mv|cp|install|touch|mkdir|chmod|chown|setfacl|psql|systemctl|rclone)\s/m')
-        ->not->toMatch('/>\s*"/')
+        // Nor written anywhere, quoted or not.
+        ->not->toContain('>')
         ->not->toContain('curl');
 
     // And what it IS: every gate in it resolves the target through the same

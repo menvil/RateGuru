@@ -246,6 +246,11 @@ carry_live_media() {
         live="${LIVE_APP}/${place}/media"
         staged="${STAGED_APP}/${place}/media"
 
+        # Followed as root, a link put here by the application would bring
+        # another target's files into this one's.
+        [[ ! -L "${LIVE_APP}/${place}" ]] \
+            || fail "${LIVE_APP}/${place} is a link — nothing was changed"
+
         if [[ ! -d "${live}" ]] || [[ -L "${live}" ]]; then
             log "WARNING: neither the backup nor this host has ${place} media: the site fills its copy here again from the store it keeps them at"
             continue

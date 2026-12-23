@@ -520,7 +520,8 @@ function backupOpsRunFullBackup(string $scratch, int $localRetentionDays = 14, b
 function backupOpsPsqlStub(string $scratch, ?string $mediaStore): string
 {
     $path = $scratch.'/psql-stub-'.uniqid('', true);
-    file_put_contents($path, "#!/usr/bin/env bash\n".($mediaStore === null
+    // It answers the one question it is to be asked, of the one database, and no other.
+    file_put_contents($path, "#!/usr/bin/env bash\n[[ \"$*\" == *'--dbname parity_db '* && \"$*\" == *'SELECT media_store FROM project_settings '* ]] || exit 64\n".($mediaStore === null
         ? "echo 'ERROR:  column \"media_store\" does not exist' >&2\nexit 1\n"
         : 'printf \'%s\\n\' '.escapeshellarg($mediaStore)."\n"));
     chmod($path, 0o755);
@@ -1248,6 +1249,23 @@ it('leaves the pictures and video out of the archive of a site that keeps them a
     'Bunny' => ['bunny', false],
     'Backblaze' => ['b2', false],
 ]);
+
+it('keeps the pictures and video in the archive of a site that moved while its database was being dumped', function () {
+    $scratch = backupOpsScratchDir();
+
+    try {
+        $asked = $scratch.'/asked';
+        $psql = $scratch.'/psql-moving';
+        file_put_contents($psql, "#!/usr/bin/env bash\nif [[ -e {$asked} ]]; then echo r2; else touch {$asked}; echo server; fi\n");
+        chmod($psql, 0o755);
+        $result = backupOpsRunFullBackup($scratch, extraEnv: ['RATEGURU_PSQL_BIN' => $psql]);
+        expect($result['exit'])->toBe(0, $result['output'])
+            ->and(is_file($asked))->toBeTrue()
+            ->and(json_decode(File::get(backupOpsLatestBackupDir($result['backupBase'], 'parity').'/manifest.json'), true)['media'])->toBe('in-archive');
+    } finally {
+        backupOpsCleanup($scratch);
+    }
+});
 
 it('copies .env and release metadata into the backup', function () {
     $scratch = backupOpsScratchDir();

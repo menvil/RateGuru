@@ -1374,6 +1374,8 @@ it('takes for how many months a target keeps a monthly backup, or none', functio
 })->with([
     'none' => ['del(.targets["staging-main"].backup.offsite_monthly_months)', null],
     'three months' => ['.targets["staging-main"].backup.offsite_monthly_months = 3', null],
+    'one month' => ['.targets["staging-main"].backup.offsite_monthly_months = 1', null],
+    'half a month' => ['.targets["staging-main"].backup.offsite_monthly_months = 0.5', '.backup.offsite_monthly_months must be a positive integer'],
     'no months' => ['.targets["staging-main"].backup.offsite_monthly_months = 0', '.backup.offsite_monthly_months must be a positive integer'],
     'months in words' => ['.targets["staging-main"].backup.offsite_monthly_months = "3"', '.backup.offsite_monthly_months must be a positive integer'],
     'null months' => ['.targets["staging-main"].backup.offsite_monthly_months = null', '.backup.offsite_monthly_months must be a positive integer'],

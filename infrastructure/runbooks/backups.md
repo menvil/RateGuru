@@ -82,9 +82,16 @@ sudo -u RUNTIME_USER HOME=/tmp php artisan media:mirror --whole --seconds=20000
 ```
 
 **On a host that only rehearses a recovery** the restored site has the real
-store's keys, and would write to it and take away from its copies what it does
-not know of. Disconnect the copies in Settings → Media first, or rehearse with
-staging.
+store's keys and works with the real pictures: an upload, an erasure or the
+night's clean-up there changes them for visitors too. Rehearse with staging, or
+take the stores away from the restored site before its scheduler and workers run:
+
+```bash
+sudo -u postgres psql -d DATABASE_NAME \
+  -c "UPDATE project_settings SET media_store = 'server'" -c 'DELETE FROM media_stores'
+```
+
+Its pictures are then missing, which a rehearsal of the database can live with.
 
 On the day a site moves, take one last full backup by hand before the choice in
 Settings → Media, and one after it, which also proves itself by a restore into a

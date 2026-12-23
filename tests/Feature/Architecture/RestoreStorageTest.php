@@ -432,6 +432,29 @@ it('swaps nothing in when a link is found among the live tree’s media', functi
     }
 });
 
+it('follows no link the application put where its public files are', function () {
+    $scratch = restoreScratchDir();
+
+    try {
+        $operation = restoreStorageFixture($scratch, ['backup' => backupWithoutMedia()]);
+        $storage = restoreStorageRoot($scratch);
+        mkdir($scratch.'/another-target/media', 0o750, true);
+        file_put_contents($scratch.'/another-target/media/secret.jpg', 'x');
+        expect(restoreStorageRun($scratch, $operation, 'stage')['exit'])->toBe(0);
+        is_dir($storage.'/app/public') && rename($storage.'/app/public', $storage.'/app/public-before');
+        symlink($scratch.'/another-target', $storage.'/app/public');
+        setRestoreOperationPhase($scratch.'/run/restores/parity-target/'.$operation, 'database-activated');
+
+        $result = restoreStorageRun($scratch, $operation, 'activate');
+        expect($result['exit'])->not->toBe(0)
+            ->and($result['output'])->toContain('is a link')
+            ->and(is_file($storage.'/app/live-marker.txt'))->toBeTrue()
+            ->and(file_exists($storage.'/.restore-'.$operation.'/app/public/media/secret.jpg'))->toBeFalse();
+    } finally {
+        removeScratchDir($scratch);
+    }
+});
+
 it('says so when neither the backup nor the host has the pictures and video', function () {
     $scratch = restoreScratchDir();
 
