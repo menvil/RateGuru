@@ -1,4 +1,7 @@
-name: Watch the media copy
+# Every watch over the sites begins with these two words, and nothing else does:
+# whoever reads GitHub's mail keeps those by them and puts the other failed runs
+# away.
+name: "RateGuru watch: pictures and backups"
 
 # Whether somebody is emptying a site's copy of its pictures and video at
 # Backblaze B2: infrastructure/scripts/watch-media-copy, every three hours.
@@ -10,12 +13,17 @@ name: Watch the media copy
 # the schedule below, and the run says what was hidden, since when, and which
 # runbook to open (infrastructure/runbooks/media-restore.md).
 #
-# It holds one key, made for this: it lists the names of the two buckets' files
-# and can neither read one nor change anything. The key and the buckets' names
-# are secrets of an Environment of their own, so a run that nobody started never
-# holds what reaches a host, and the log of a public repository, which prints a
-# step's variables, does not name the buckets. An Environment without them is a site that is not watched, and
-# the run says so and passes.
+# It asks the same of the nightly backups of each site
+# (infrastructure/runbooks/backups.md, "What the server cannot destroy").
+#
+# The sites are the active ones of infrastructure/config/deployment-targets.json.
+# Each has a watcher of its own: an Environment with one key, made for this, that
+# lists the names of those buckets' files and can neither read one nor change
+# anything. The key and the buckets' names are secrets, so a run that nobody
+# started never holds what reaches a host, and the log of a public repository,
+# which prints a step's variables, does not name the buckets. Production's runs
+# from develop like the rest: a schedule knows no other branch, and there is
+# nothing it could change.
 on:
   schedule:
     - cron: '23 */3 * * *'
@@ -99,13 +107,17 @@ jobs:
 
           echo "Control plane: ${RUN_REF}"
   # --- develop-only control-plane gate (end) ---
-  staging:
-    name: Watch staging's copy
+  # The sites are those of the registry, so one that is added there is watched from
+  # its first day on: by an Environment named after it, which asks for its keys.
+  sites:
+    name: Sites to watch
     runs-on: ubuntu-24.04
 
     needs: [validate-ref]
-    environment: staging-media-watch
-    timeout-minutes: 20
+    timeout-minutes: 5
+
+    outputs:
+      watches: ${{ steps.registry.outputs.watches }}
 
     steps:
       - name: Checkout trusted tooling
@@ -115,28 +127,104 @@ jobs:
           fetch-depth: 1
           persist-credentials: false
 
-      - name: Ask what was hidden or written over
+      - name: Read them from the registry
+        id: registry
         shell: bash
-        env:
-          MEDIA_WATCH_KEY_ID: ${{ secrets.MEDIA_WATCH_KEY_ID }}
-          MEDIA_WATCH_KEY: ${{ secrets.MEDIA_WATCH_KEY }}
-          OPEN_BUCKET: ${{ secrets.MEDIA_WATCH_OPEN_BUCKET }}
-          CLOSED_BUCKET: ${{ secrets.MEDIA_WATCH_CLOSED_BUCKET }}
         run: |
           set -Eeuo pipefail
 
-          if [[ -z "${MEDIA_WATCH_KEY_ID}${MEDIA_WATCH_KEY}${OPEN_BUCKET}${CLOSED_BUCKET}" ]]; then
-            echo "::notice title=Not watched::The staging-media-watch Environment has no key and no buckets, so nobody watches staging's media copy (infrastructure/runbooks/media-restore.md)."
+          watches="$(jq -ce '
+            [ .targets | to_entries[] | select(.value.lifecycle == "active")
+              | { site: .value.backup.namespace,
+                  label: (if .value.environment_class == "production" then .value.public_hostnames[0] else .value.backup.namespace end),
+                  environment: (if .value.environment_class == "production" then "production-\(.key)-watcher" else "\(.value.backup.namespace)-watcher" end) }
+              | . + { what: ("backups", "pictures") } ]
+            | if length > 0 then . else error("no active site") end' infrastructure/config/deployment-targets.json)"
+          echo "watches=${watches}" >> "${GITHUB_OUTPUT}"
+
+  # A job for each site and each thing that is watched of it, so that the mail and
+  # the list of jobs say which it is.
+  watch:
+    name: "${{ matrix.label }}: ${{ matrix.what }}"
+    runs-on: ubuntu-24.04
+
+    needs: [sites]
+    environment: ${{ matrix.environment }}
+    timeout-minutes: 20
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.sites.outputs.watches) }}
+
+    steps:
+      - name: Checkout trusted tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: develop
+          fetch-depth: 1
+          persist-credentials: false
+
+      # Every site has nightly backups, so one without a key for them is not
+      # watched and the run fails until it has it. Its pictures may well be on its
+      # own server alone: that is said, and is no fault.
+      - name: See whether its keys are there
+        id: setup
+        shell: bash
+        env:
+          WHAT: ${{ matrix.what }}
+          WATCHER: ${{ matrix.environment }}
+          HAS_KEY: ${{ secrets.B2_KEY_ID != '' && secrets.B2_KEY != '' }}
+          HAS_BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET != '' }}
+          HAS_OPEN_BUCKET: ${{ secrets.MEDIA_OPEN_BUCKET != '' }}
+          HAS_CLOSED_BUCKET: ${{ secrets.MEDIA_CLOSED_BUCKET != '' }}
+        run: |
+          set -Eeuo pipefail
+
+          if [[ "${WHAT}" == pictures && "${HAS_OPEN_BUCKET}${HAS_CLOSED_BUCKET}" == falsefalse ]]; then
+            echo "::notice title=Pictures not watched::The Environment ${WATCHER} has no MEDIA_OPEN_BUCKET and no MEDIA_CLOSED_BUCKET: this site's pictures have no copy at Backblaze yet, or nobody watches it (infrastructure/runbooks/media-restore.md)."
             exit 0
           fi
 
-          if [[ -z "${MEDIA_WATCH_KEY_ID}" || -z "${MEDIA_WATCH_KEY}" || -z "${OPEN_BUCKET}" || -z "${CLOSED_BUCKET}" ]]; then
-            echo "The staging-media-watch Environment is half set up: it needs the secrets MEDIA_WATCH_KEY_ID, MEDIA_WATCH_KEY, MEDIA_WATCH_OPEN_BUCKET and MEDIA_WATCH_CLOSED_BUCKET." >&2
+          missing=()
+          [[ "${HAS_KEY}" == true ]] || missing+=(B2_KEY_ID B2_KEY)
+          if [[ "${WHAT}" == backups ]]; then
+            [[ "${HAS_BACKUP_BUCKET}" == true ]] || missing+=(BACKUP_BUCKET)
+          else
+            [[ "${HAS_OPEN_BUCKET}" == true ]] || missing+=(MEDIA_OPEN_BUCKET)
+            [[ "${HAS_CLOSED_BUCKET}" == true ]] || missing+=(MEDIA_CLOSED_BUCKET)
+          fi
+
+          if (( ${#missing[@]} > 0 )); then
+            echo "::error title=Keys needed::Add these secrets to the Environment ${WATCHER} (Settings, Environments): ${missing[*]}. Until then nobody watches this site's ${WHAT}. How to make the key: infrastructure/runbooks/media-restore.md, \"Setting the watch up\"."
             exit 1
           fi
 
+          echo 'watched=yes' >> "${GITHUB_OUTPUT}"
+
+      - name: Ask what was hidden
+        if: steps.setup.outputs.watched == 'yes'
+        shell: bash
+        env:
+          WHAT: ${{ matrix.what }}
+          SITE: ${{ matrix.site }}
+          LABEL: ${{ matrix.label }}
+          MEDIA_WATCH_KEY_ID: ${{ secrets.B2_KEY_ID }}
+          MEDIA_WATCH_KEY: ${{ secrets.B2_KEY }}
+          BACKUP_BUCKET: ${{ secrets.BACKUP_BUCKET }}
+          OPEN_BUCKET: ${{ secrets.MEDIA_OPEN_BUCKET }}
+          CLOSED_BUCKET: ${{ secrets.MEDIA_CLOSED_BUCKET }}
+        run: |
+          set -Eeuo pipefail
+
+          if [[ "${WHAT}" == backups ]]; then
+            asked=(--backups "${BACKUP_BUCKET}" --site "${SITE}")
+          else
+            asked=(--open "${OPEN_BUCKET}" --closed "${CLOSED_BUCKET}")
+          fi
+
           status=0
-          said="$(infrastructure/scripts/watch-media-copy --open "${OPEN_BUCKET}" --closed "${CLOSED_BUCKET}" 2>&1)" || status=$?
+          said="$(infrastructure/scripts/watch-media-copy "${asked[@]}" 2>&1)" || status=$?
           printf '%s\n' "${said}"
-          { echo '## staging: the media copy at Backblaze'; echo; echo '```'; printf '%s\n' "${said}"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
+          { echo "## ${LABEL}: ${WHAT} at Backblaze"; echo; echo '```'; printf '%s\n' "${said}"; echo '```'; } >> "${GITHUB_STEP_SUMMARY}"
           exit "${status}"

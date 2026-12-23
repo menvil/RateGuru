@@ -109,7 +109,7 @@ parse_offsite_retention_args() {
 # --- target resolution (mirrors offsite-backup) ------------------------------
 #
 # require_active_target runs first thing — before the rclone config check,
-# any remote listing, the lock, or any candidate computation or purge.
+# any remote listing, the lock, or any candidate computation or deletion.
 resolve_offsite_retention_subject() {
     require_active_target "${TARGET_ID}"
 
@@ -274,9 +274,9 @@ compute_candidates() {
 
 # --- dry-run: genuinely side-effect free -------------------------------------
 #
-# No lock, no filesystem mutation, and — unlike the prior implementation —
-# no `rclone purge --dry-run` call at all: dry-run's own correctness must
-# never depend on rclone's own --dry-run flag behaving as documented. Backup
+# No lock, no filesystem mutation, and no `rclone delete --dry-run` call at all:
+# dry-run's own correctness must never depend on rclone's own --dry-run flag
+# behaving as documented. Backup
 # candidates are computed purely from a read-only listing and printed.
 
 run_dry_run() {
@@ -299,16 +299,24 @@ run_dry_run() {
     log "No data was deleted. Run with --apply to perform deletion."
 }
 
-# --- apply: locked, recomputed, purges -------------------------------------
+# --- apply: locked, recomputed, deletes -----------------------------------
 #
 # An initial, unlocked listing/computation runs first, purely so an operator
 # sees a preview before the lock is even acquired — its result is never used
-# to decide what gets purged. The lock is acquired only afterward, and the
+# to decide what gets deleted. The lock is acquired only afterward, and the
 # authoritative listing and candidate computation both run again, fresh,
 # while holding it — protecting against a backup uploaded concurrently
-# between the preview pass and the purge (network-bound offsite operations
+# between the preview pass and the deletion (network-bound offsite operations
 # have a far larger race window than the local-filesystem-only equivalent in
-# cleanup). purge only ever acts on this second, locked computation.
+# cleanup). Only this second, locked computation is ever acted on.
+#
+# At Backblaze a file is hidden, never destroyed: the bucket's own lifecycle rule
+# does that a week later. So the key on this host needs no right to destroy, and
+# whoever takes the host can hide every backup and take none away for good
+# (infrastructure/runbooks/backups.md, "What the server cannot destroy"). That is
+# why this is not `rclone purge`, which destroys every version whatever it is
+# told, and why the option is given here: it overrules a hard_delete left in the
+# configuration.
 
 run_apply() {
     list_remote_backups
@@ -352,7 +360,8 @@ run_apply() {
 
         "${RCLONE_BIN}" \
             --config "${RCLONE_CONFIG}" \
-            purge \
+            delete \
+            --b2-hard-delete=false \
             "${REMOTE_ROOT}/${backup}"
     done
 

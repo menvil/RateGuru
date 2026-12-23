@@ -288,7 +288,7 @@ perform_backup_cycle() {
     fi
 
     # Only reached once local backup, local restore-test and the offsite
-    # upload have all already succeeded — old B2 backups are never purged on
+    # upload have all already succeeded — old B2 backups are never deleted on
     # the strength of a local backup or upload that did not actually happen.
     if [[ -z "${FAILED_STEP}" ]]; then
         log ""
