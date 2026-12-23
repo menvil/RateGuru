@@ -1,0 +1,47 @@
+infrastructure/config/deployment-targets.json
+  s_b888557d4d545d::t_a861500c16d0fc 27
+tests/Feature/Architecture/InstallBootstrapServicesTest.php
+  s_b888557d4d545d::t_4a9a10c22a2737 280-284,976,1139,1745,1753,1755,1758-1759,1762,1766-1768,1773-1774,1779,1782,1784,1787,1791
+infrastructure/scripts/install-file-host
+  s_b888557d4d545d::t_a861500c16d0fc 107-109
+  s_b888557d4d545d::t_26d9642a002976 3-4,6-17,20-21,42,50-51,54,76-79,81-85,87-88,92,111,133,139-142,144-148,162-167,169,188-195,204,211,228,230-231,241-257,259,264,280-309,321,335-336,339,356,364,367,369-371,378,387,393,407,439,443,445,448,532,544,546,550,558,568,573,575,579,589,604,607,609-610,612,629,635,643,659-664,683
+infrastructure/scripts/install-bootstrap-services
+  s_b888557d4d545d::t_a861500c16d0fc 71-75,307-309,2384,2506-2511,2513-2521,2523-2524,2526-2537,2845,3792,3794-3795,3801-3805,3808-3814,3820-3824,3826-3829,4178-4179,4181,4232-4233,4235
+docs/architecture/media.md
+  s_b888557d4d545d::t_12112dcfe0ee60 271
+tests/Feature/Architecture/DeploymentTargetRegistryTest.php
+  s_b888557d4d545d::t_4a9a10c22a2737 1323-1324,1341-1342,1346,1348-1359
+infrastructure/scripts/targets
+  s_b888557d4d545d::t_a861500c16d0fc 64-67,102-104,106,901-905,907-910
+tests/Pest.php
+  s_b888557d4d545d::t_4a9a10c22a2737 13068,13085-13089,13380
+  s_b888557d4d545d::t_b1e833d853dc67 11263,11511,11578,13032,13416
+infrastructure/runbooks/file-hosts.md
+  s_b888557d4d545d::t_12112dcfe0ee60 1,3-4,6-15,19-20,22-23,25,27-28,30,32-37,39-40,42-44,50-51,53,61,68-69,73-75,78-79,97-99
+infrastructure/README.md
+  s_b888557d4d545d::t_12112dcfe0ee60 181-183
+infrastructure/config/required-clis.txt
+  s_b888557d4d545d::t_b1e833d853dc67 14
+infrastructure/runbooks/bootstrap-services.md
+  s_b888557d4d545d::t_12112dcfe0ee60 48,380-382
+tests/Feature/Architecture/InstallFileHostTest.php
+  s_b888557d4d545d::t_4a9a10c22a2737 29-31,39,138-143,156,162,164,167-168,174-175,178,180-181,185-186,203-240,243,248,261,266-267,270,272,274-275,283,286,288,290,293,296,298,303-304,307,310,314,319,327-328,331,333-334,338,343,346,357,360,368,373,385-386,389-391,394,400-401,404,407-408,413,415,424-426,429,432,434,437-438,445-446,448,455-456
+infrastructure/runbooks/deployment-targets.md
+  s_b888557d4d545d::t_12112dcfe0ee60 569-570,573-575
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "1c286e83532207ebe75bb823c6b82efbfdfaee66",
+  "prompts": {},
+  "sessions": {
+    "s_b888557d4d545d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "8a5e1730-6811-4163-a7e9-0f99825f7b41",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
