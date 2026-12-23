@@ -424,7 +424,15 @@ none of them:
 once the cells are filled the refresh writes every day's cells again, the
 earliest first, until each has them (`funnel_cells_through`,
 `funnel_cells_filled_at`), the funnel reading the rows meanwhile; while the
-cells are filled for the first time the steps go with them. Measured on
+cells are filled for the first time the steps go with them. A code-only
+rollback is survived the same way: every run here stamps the moment it
+brought the rows up to date twice, as `refreshed_at`, which every release's
+refresh stamps, and as `funnel_refreshed_at`. The release before stamps only
+the first, so from its first run the funnel reads the rows, and the next run
+here, finding the two apart, writes every day's cells again — the people who
+landed, which the release before left out, and the steps and the posts landed
+on, which it left stale or past their 90 days — before the funnel reads them.
+Measured on
 450,000 visits over 45 days (10,000 a day, 306,000 in the last 30), nothing
 kept from an earlier read: the funnel of 30 days 0.8 seconds to 8
 milliseconds, of all 45 days 1.1 seconds to 10, landed on a post or the feed
