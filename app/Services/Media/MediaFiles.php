@@ -45,7 +45,8 @@ final class MediaFiles
                 yield new MediaFile(new MediaLocation($asset->disk, $asset->path), $asset->byte_size, $asset->checksum_sha256);
             }
 
-            $original = $asset->media_type === MediaType::Image ? null : VideoOriginal::of($asset);
+            // Of a failed upload its original went with the rest, though the row still says where it was.
+            $original = $asset->media_type === MediaType::Image || isset(($asset->metadata ?? [])['files_removed_at']) ? null : VideoOriginal::of($asset);
 
             if ($original !== null) {
                 yield new MediaFile($original, null, null);

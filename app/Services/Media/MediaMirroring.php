@@ -53,7 +53,9 @@ final readonly class MediaMirroring
             $outcome = $this->copier->bring(MediaFiles::changedSince($mirror->followed_until), $from, $mirror->provider, $seconds);
 
             if ($outcome->finished) {
-                $mirror->update(['followed_until' => $until, 'problem' => $mirror->missing > 0 ? $mirror->problem : null]);
+                // What the last comparison of the whole found wrong stays said until the next one.
+                $wasWhole = $mirror->checked_at !== null && $mirror->complete_at?->eq($mirror->checked_at) === true;
+                $mirror->update(['followed_until' => $until, 'problem' => $wasWhole ? null : $mirror->problem]);
             } else {
                 // So much changed that asking for each file takes the whole time: the next run goes on from a listing.
                 $mirror->update(['followed_until' => null]);
@@ -85,21 +87,25 @@ final readonly class MediaMirroring
                 $first ??= $problem === null || $problem instanceof UnfitMediaFileException ? null : "{$file->path}: {$problem->getMessage()}";
             });
             $isWhole = $outcome->finished && $outcome->failed === $outcome->unfit && $outcome->notRemoved === null;
+            $checkedAt = now();
+            // Files the store would not take this once: asked for again in minutes, not in a night.
+            $isToGoOn = ! $outcome->finished || $outcome->failed > $outcome->unfit + $outcome->taken;
             // Of one cut short by its time how much is still to come takes another listing to say.
             $left = $outcome->finished ? null : $this->comparison->with($mirror->provider);
 
             $mirror->update([
-                'checked_at' => now(),
+                'checked_at' => $checkedAt,
                 'files' => $left->files ?? $outcome->files,
                 'missing' => $left === null ? $outcome->failed - $outcome->unfit : $left->missing + $left->different,
                 'problem' => $isWhole ? null : ($first ?? $outcome->notRemoved),
-                ...($isWhole ? ['complete_at' => now()] : []),
+                ...($isWhole ? ['complete_at' => $checkedAt] : []),
                 // From here on what comes is followed; one cut short goes on in the next run, minutes later.
-                'followed_until' => $outcome->finished ? $began : null,
+                'followed_until' => $isToGoOn ? null : $began,
             ]);
         } catch (Throwable $exception) {
             report($exception);
-            $mirror->update(['checked_at' => now(), 'problem' => $exception->getMessage()]);
+            // Compared again in the next run, until the store answers.
+            $mirror->update(['checked_at' => now(), 'problem' => $exception->getMessage(), 'followed_until' => null]);
         }
     }
 }

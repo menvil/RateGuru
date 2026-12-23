@@ -54,14 +54,14 @@ final readonly class MediaRemover
 
             if ($number === 0) {
                 // Not before the files are gone: it could keep one again. And whatever would not go: the rest has.
-                $unforgotten = $this->forgotten($open);
+                $unforgotten = $this->cdn->forgetOrLater($open);
                 $failure ??= $unforgotten;
             }
         }
 
-        if ($copiesToo && in_array(MediaStoreProvider::CloudflareR2, $this->disks->copies(), true)) {
+        if ($copiesToo && in_array(MediaStoreProvider::CloudflareR2, $this->disks->others(), true)) {
             // The media address leads to R2 for a while before the site keeps its media there, and may have given one meanwhile.
-            $unforgotten = $this->forgotten($open);
+            $unforgotten = $this->cdn->forgetOrLater($open);
             $failure ??= $unforgotten;
         }
 
@@ -94,26 +94,25 @@ final readonly class MediaRemover
 
         if ($asset !== null) {
             $steps[] = function () use ($asset, $public, &$open): void {
-                array_push($open, ...$this->directory->clearPublic($asset, $public));
+                // Known before the first of them goes: once gone they are listed no more.
+                $files = $this->directory->publicFiles($asset, $public);
+                array_push($open, ...$files);
+                $this->deleteAll($public, $files);
             };
         }
 
         if ($asset !== null && $isGone) {
-            $steps[] = fn () => $this->directory->clearHidden($asset, $private);
+            $steps[] = fn () => $this->deleteAll($private, $this->directory->hiddenFiles($asset, $private));
         }
 
         return $steps;
     }
 
     /** @param  list<string>  $paths */
-    private function forgotten(array $paths): ?Throwable
+    private function deleteAll(string $disk, array $paths): void
     {
-        try {
-            $this->cdn->forget($paths);
-
-            return null;
-        } catch (Throwable $exception) {
-            return $exception;
+        foreach ($paths as $path) {
+            $this->storage->deleteIfExists(new MediaLocation($disk, $path));
         }
     }
 }

@@ -193,7 +193,9 @@ it('takes a hidden post’s picture to the closed place of the same store, shows
 
     $shown = $this->actingAs(User::factory()->moderator()->create())->get(route('moderation.withdrawn-media', ['path' => $asset->path]));
     $link = (string) $shown->assertRedirect()->headers->get('Location');
-    expect($link)->toStartWith(S3InMemory::R2_ENDPOINT.'/rg-private/'.$asset->path)->toContain('X-Amz-Signature=')->toContain('X-Amz-Expires=1800')
+    expect($link)->toStartWith(S3InMemory::R2_ENDPOINT.'/rg-private/'.$asset->path)->toContain('X-Amz-Signature=')
+        // Counted by the clock of whoever signs, so a second may have passed.
+        ->toMatch('/X-Amz-Expires=(1800|1799)&/')
         ->and($shown->headers->get('Cache-Control'))->toContain('no-store');
     $this->actingAs(User::factory()->create())->get(route('moderation.withdrawn-media', ['path' => $asset->path]))->assertForbidden();
 

@@ -23,26 +23,26 @@ final readonly class MediaAssetDirectory
     ) {}
 
     /**
-     * Deletes what is in it on a public disk: nothing of an asset that was hidden, erased or purged belongs there.
+     * What is in it on a public disk: nothing of an asset that was hidden, erased or purged belongs there.
      *
-     * @return list<string> what it deleted, or found gone
+     * @return list<string> paths, whether or not each is there
      */
-    public function clearPublic(MediaAsset $asset, string $disk): array
+    public function publicFiles(MediaAsset $asset, string $disk): array
     {
-        return $this->clear($asset, $disk, $this->disks->publicNames(), self::of(self::publicPath($asset)));
+        return $this->files($asset, $disk, $this->disks->publicNames(), self::of(self::publicPath($asset)));
     }
 
-    /** Deletes what a moderator's hiding put on a closed disk. */
-    public function clearHidden(MediaAsset $asset, string $disk): void
+    /** @return list<string> what a moderator's hiding put on a closed disk */
+    public function hiddenFiles(MediaAsset $asset, string $disk): array
     {
-        $this->clear($asset, $disk, $this->disks->privateNames(), self::of(MediaLifecycleService::WITHDRAWN_DIRECTORY.'/'.self::publicPath($asset)));
+        return $this->files($asset, $disk, $this->disks->privateNames(), self::of(MediaLifecycleService::WITHDRAWN_DIRECTORY.'/'.self::publicPath($asset)));
     }
 
     /**
      * @param  list<string>  $names  what rows call a disk of this kind
      * @return list<string>
      */
-    private function clear(MediaAsset $asset, string $disk, array $names, ?string $directory): array
+    private function files(MediaAsset $asset, string $disk, array $names, ?string $directory): array
     {
         if ($directory === null) {
             return [];
@@ -50,18 +50,12 @@ final readonly class MediaAssetDirectory
 
         // A video's master stored before masters were in the directory is beside it, under the directory's name.
         $files = [...$this->storage->allFiles($disk, $directory), "{$directory}.mp4"];
+
         // Named by another asset: not this one's to delete, however it came to be here.
-        $others = [
+        return array_values(array_diff($files, [
             ...MediaVariant::query()->whereIn('disk', $names)->whereIn('path', $files)->where('media_asset_id', '!=', $asset->id)->pluck('path'),
             ...MediaAsset::withTrashed()->whereIn('disk', $names)->whereIn('path', $files)->whereKeyNot($asset->id)->pluck('path'),
-        ];
-        $its = array_values(array_diff($files, $others));
-
-        foreach ($its as $path) {
-            $this->storage->deleteIfExists(new MediaLocation($disk, $path));
-        }
-
-        return $its;
+        ]));
     }
 
     /** What a video's master is called in the directory it shares with what is made of it. */

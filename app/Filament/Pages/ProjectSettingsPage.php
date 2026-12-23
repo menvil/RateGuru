@@ -11,6 +11,7 @@ use App\Models\Post;
 use App\Models\ProjectSettings;
 use App\Queries\Languages\LanguageStatusQuery;
 use App\Queries\SocialProvidersInUseQuery;
+use App\Services\Media\MediaAddressLeads;
 use App\Services\Media\MediaAddressProbe;
 use App\Services\Media\MediaCdn;
 use App\Services\Settings\ProjectPresetStatusService;
@@ -385,12 +386,12 @@ final class ProjectSettingsPage extends Page
         $cloud = in_array($store = app(ProjectSettingsManager::class)->current()->mediaStore(), [null, MediaStoreProvider::Server], true) ? null : $store;
         $messages['data.media_url.required'] = "The site keeps its pictures and video at {$cloud?->label()}, and they are served from this address alone. Keep them on this server again first.";
         // An address already saved is not asked again: a service that is down now must not keep every other setting from being saved.
-        $rules['data.media_url'] = [$cloud === null ? 'nullable' : 'required', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail): void {
+        $rules['data.media_url'] = [$cloud === null ? 'nullable' : 'required', 'string', 'max:255', function (string $attribute, mixed $value, \Closure $fail) use ($cloud): void {
             $address = MediaAddress::normalise((string) $value);
 
             if ($address === null) {
                 $fail('Enter https:// and a host with nothing after it, as https://media.example.com.');
-            } elseif ($address !== $this->saved['media_url'] && ($problem = app(MediaAddressProbe::class)->problem($address) ?? app(MediaCdn::class)->problem($address)) !== null) {
+            } elseif ($address !== $this->saved['media_url'] && ($problem = app(MediaAddressProbe::class)->problem($address) ?? app(MediaCdn::class)->problem($address) ?? ($cloud === null ? null : app(MediaAddressLeads::class)->problem($cloud, $address))) !== null) {
                 $fail($problem);
             }
         }];

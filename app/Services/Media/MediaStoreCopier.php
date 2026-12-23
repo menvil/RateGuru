@@ -59,6 +59,8 @@ final readonly class MediaStoreCopier
      */
     public function copy(MediaStoreProvider $from, MediaStoreProvider $to, float $seconds, ?Closure $told = null, bool $takeAll = false): MediaCopyOutcome
     {
+        // A row is saved a moment before others see it.
+        $began = now()->subMinute();
         // As they are now: a run through several stores takes its time, and the site may have moved meanwhile.
         app(ProjectSettingsManager::class)->flush();
         $there = $this->contents->of($to);
@@ -73,7 +75,7 @@ final readonly class MediaStoreCopier
             $notRemoved = $exception->getMessage();
         }
 
-        [$files, $copied, $failed, $unfit, $inARow, $until] = [0, 0, 0, 0, 0, null];
+        [$files, $copied, $failed, $unfit, $taken, $inARow, $until] = [0, 0, 0, 0, 0, 0, null];
 
         foreach (MediaFiles::all() as $file) {
             $files++;
@@ -91,20 +93,15 @@ final readonly class MediaStoreCopier
                 return new MediaCopyOutcome($copied, $failed, $removed, finished: false, notRemoved: $notRemoved);
             }
 
+            if ($bytes !== null) {
+                [$failed, $taken] = [$failed + 1, $taken + 1];
+                $told !== null && $told($file->location, new RuntimeException("There is another file at the store under this name, {$bytes} bytes long where {$file->bytes} are expected."));
+
+                continue;
+            }
+
             try {
-                if ($bytes !== null) {
-                    throw new UnfitMediaFileException("There is another file at the store under this name, {$bytes} bytes long where {$file->bytes} are expected.");
-                }
-
-                if (! $this->copyFile($file, $source[$place], $target[$place], $isPublic, $to === MediaStoreProvider::Server)) {
-                    continue;
-                }
-
-                if ($isPublic && ! $this->isStillNamed($file->location)) {
-                    // Hidden or erased while it was being copied: nobody may open it, there or in the CDN.
-                    self::deleteFrom($target[$place], $path);
-                    $this->cdn->forget([$path]);
-
+                if (! $this->copyUnlessHidden($file, $source[$place], $target[$place], $isPublic, $to === MediaStoreProvider::Server)) {
                     continue;
                 }
 
@@ -122,10 +119,10 @@ final readonly class MediaStoreCopier
         }
 
         if ($inUse && $failed === 0) {
-            $this->names->ofStragglers();
+            $this->names->ofStragglers($began);
         }
 
-        return new MediaCopyOutcome($copied, $failed, $removed, finished: true, notRemoved: $notRemoved, files: $files, unfit: $unfit);
+        return new MediaCopyOutcome($copied, $failed, $removed, finished: true, notRemoved: $notRemoved, files: $files, unfit: $unfit, taken: $taken);
     }
 
     /**
@@ -155,17 +152,7 @@ final readonly class MediaStoreCopier
                     continue;
                 }
 
-                $isNew = $this->copyFile($file, $source[$place], $target[$place], $isPublic, $to === MediaStoreProvider::Server);
-
-                // Hidden or erased while it was being copied: the copy was closed before this came.
-                if ($isPublic && ! $this->isStillNamed($file->location)) {
-                    self::deleteFrom($target[$place], $file->location->path);
-                    $this->cdn->forget([$file->location->path]);
-
-                    continue;
-                }
-
-                $copied += (int) $isNew;
+                $copied += (int) $this->copyUnlessHidden($file, $source[$place], $target[$place], $isPublic, $to === MediaStoreProvider::Server);
             } catch (UnfitMediaFileException) {
                 $failed++;
             }
@@ -185,11 +172,13 @@ final readonly class MediaStoreCopier
     {
         $all = count($there['public']) + count($there['private']);
 
+        $leftOvers = new MediaLeftOvers($this->disks, $there);
+
         foreach (MediaFiles::all() as $file) {
-            unset($there[$this->disks->isPublic($file->location->disk) ? 'public' : 'private'][$file->location->path]);
+            $leftOvers->named($file);
         }
 
-        [$public, $private] = array_map(fn (string $place): array => array_map(strval(...), array_keys(array_filter($there[$place], fn (array $file): bool => MediaStoreContents::hasSettled($file[1])))), ['public', 'private']);
+        ['public' => $public, 'private' => $private] = $leftOvers->paths();
         $count = count($public) + count($private);
 
         if (! $takeAll && $count > max(self::REMOVED_AT_ONCE, intdiv($all, 20))) {
@@ -205,7 +194,11 @@ final readonly class MediaStoreCopier
         } finally {
             // The media address may lead there already, its CDN with a copy of its own. Of what is gone too, should one
             // not go: the next run no longer finds it to ask for.
-            $this->cdn->forget($public);
+            $unforgotten = $this->cdn->forgetOrLater($public);
+        }
+
+        if ($unforgotten !== null) {
+            throw $unforgotten;
         }
 
         return $count;
@@ -268,6 +261,32 @@ final readonly class MediaStoreCopier
     private function placesOf(MediaStoreProvider $provider): array
     {
         return ['public' => $this->disks->at($provider, MediaVisibility::Public), 'private' => $this->disks->at($provider, MediaVisibility::Private)];
+    }
+
+    /**
+     * Copies the file, unless it was hidden or erased meanwhile: the copy was
+     * closed before this one came, and nobody may open it, there or in the
+     * CDN. Looked at however the copying went, since a store may have taken
+     * the file and failed on what was asked of it next.
+     *
+     * @return bool whether it is a new file there
+     */
+    private function copyUnlessHidden(MediaFile $file, Filesystem $from, Filesystem $to, bool $isPublic, bool $toServer): bool
+    {
+        $path = $file->location->path;
+        $isHidden = false;
+
+        try {
+            $isNew = $this->copyFile($file, $from, $to, $isPublic, $toServer);
+        } finally {
+            if ($isPublic && ! $this->isStillNamed($file->location)) {
+                $isHidden = true;
+                self::deleteFrom($to, $path);
+                $this->cdn->forgetOrLater([$path]);
+            }
+        }
+
+        return $isNew && ! $isHidden;
     }
 
     /** Of a cloud store asked for the file alone: exists() asks for a directory of the name too, which is another request. */

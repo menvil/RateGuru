@@ -3,6 +3,7 @@
 namespace App\Services\Media;
 
 use App\Enums\MediaStoreProvider;
+use App\Jobs\ForgetMediaAddressesJob;
 use App\Models\MediaStore;
 use App\Support\Settings\ProjectSettingsManager;
 use App\Support\SiteOrigin;
@@ -11,6 +12,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use RuntimeException;
 use SensitiveParameter;
+use Throwable;
 
 /**
  * The CDN in front of the site's store, asked to forget files it may have
@@ -64,6 +66,28 @@ final readonly class MediaCdn
                 // The address may not be Cloudflare's yet, or not any more: then it has nothing of it, and nothing waits for it.
                 Log::warning('Cloudflare was asked to forget a file the site does not keep behind it, and did not.', ['problem' => $problem]);
             }
+        }
+    }
+
+    /**
+     * The same, asked again in the background until it does: whoever deleted
+     * the files may not find their addresses a second time.
+     *
+     * @param  list<string>  $paths
+     * @return Throwable|null what kept it from forgetting them now
+     */
+    public function forgetOrLater(array $paths): ?Throwable
+    {
+        try {
+            $this->forget($paths);
+
+            return null;
+        } catch (Throwable $exception) {
+            foreach (array_chunk(array_values(array_unique($paths)), self::AT_ONCE) as $some) {
+                rescue(fn () => ForgetMediaAddressesJob::dispatch($some));
+            }
+
+            return $exception;
         }
     }
 

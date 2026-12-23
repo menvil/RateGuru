@@ -193,17 +193,29 @@ final class MediaDisks
      */
     public function copies(): array
     {
-        $chosen = $this->chosen();
+        return $this->chosen() === null ? [] : $this->others();
+    }
 
-        return $chosen === null ? [] : array_values(array_filter(
+    /**
+     * Every store beside the site's own that may have a file of it: the ones
+     * that hold copies, and before the site has chosen a store the connected
+     * ones, which its files are being copied to.
+     *
+     * @return list<MediaStoreProvider>
+     */
+    public function others(): array
+    {
+        $chosen = $this->chosen() ?? MediaStoreProvider::Server;
+
+        return array_values(array_filter(
             [MediaStoreProvider::Server, ...MediaStoreProvider::services()],
             fn (MediaStoreProvider $provider): bool => $provider !== $chosen && ($provider === MediaStoreProvider::Server || isset($this->connected()[$provider->value])),
         ));
     }
 
     /**
-     * Every place the site has its media at, as the names of its public and
-     * its closed disk: first the one rows mean, then each copy's. What hides
+     * Every place the site may have its media at, as the names of its public and
+     * its closed disk: first the one rows mean, then each other store's. What hides
      * or deletes a file goes through them all (MediaRemover). A cloud copy's
      * name is known here alone: no row ever holds one.
      *
@@ -213,7 +225,7 @@ final class MediaDisks
     {
         return [[$this->public(), $this->private()], ...array_map(
             fn (MediaStoreProvider $provider): array => $provider === MediaStoreProvider::Server ? $this->serversOwn() : [self::PUBLIC.self::AT.$provider->value, self::PRIVATE.self::AT.$provider->value],
-            $this->copies(),
+            $this->others(),
         )];
     }
 

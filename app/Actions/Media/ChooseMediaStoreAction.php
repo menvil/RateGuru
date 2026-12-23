@@ -34,8 +34,13 @@ final class ChooseMediaStoreAction
         private readonly MediaAddressLeads $address,
     ) {}
 
-    /** @throws CannotManageMediaStoreException */
-    public function handle(User $admin, MediaStoreProvider $to): void
+    /**
+     * @param  int|null  $without  how many files the administrator agreed to go without, once told the store the site is
+     *                             at does not give them any more: never more than that
+     *
+     * @throws CannotManageMediaStoreException
+     */
+    public function handle(User $admin, MediaStoreProvider $to, ?int $without = null): void
     {
         DB::transaction(fn () => $this->allowed($admin));
 
@@ -67,7 +72,11 @@ final class ChooseMediaStoreAction
 
         $left = $this->comparison->with($to);
 
-        if (! $left->isNone()) {
+        if ($left->different === 0 && $left->missing > 0 && ! $this->comparison->canStillCome($left, $from)) {
+            if ($without === null || $left->missing > $without) {
+                throw CannotManageMediaStoreException::becauseFilesCannotBeHad($left->missing, $to->label(), $from->label());
+            }
+        } elseif (! $left->isNone()) {
             throw CannotManageMediaStoreException::becauseOf(($left->missing + $left->different)." of the site’s {$left->files} files aren’t at {$to->label()} yet. Copy them there first.");
         }
 

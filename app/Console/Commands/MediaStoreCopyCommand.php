@@ -45,6 +45,8 @@ final class MediaStoreCopyCommand extends Command
             return self::INVALID;
         }
 
+        $isClean = true;
+
         if (! $this->option('compare')) {
             $from = MediaStoreProvider::tryFrom((string) $named) ?? $settings->current()->mediaStore() ?? MediaStoreProvider::Server;
 
@@ -70,12 +72,13 @@ final class MediaStoreCopyCommand extends Command
 
             if ($outcome->notRemoved !== null) {
                 $this->error($outcome->notRemoved);
+                $isClean = false;
             }
         }
 
         $left = $comparison->with($store);
         $this->info("{$store->label()} has ".($left->files - $left->missing - $left->different)." of the site’s {$left->files} files; {$left->missing} are missing, {$left->different} are of another length, {$left->extra} the site has no more.".($left->first !== null ? " The first: {$left->first}." : ''));
 
-        return $left->isNone() && $left->extra === 0 ? self::SUCCESS : self::FAILURE;
+        return $isClean && $left->isNone() && $left->extra === 0 ? self::SUCCESS : self::FAILURE;
     }
 }

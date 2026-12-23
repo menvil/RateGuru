@@ -33,7 +33,7 @@
                     </p>
                     @if ($mirror !== null && ! $inUse && ! $going)
                         <p class="rg-admin-switch-row__hint" data-testid="media-store-mirror">
-                            @if ($mirror->followed_until === null)
+                            @if ($mirror->followed_until === null && $mirror->complete_at === null)
                                 A copy of every file is being made here{{ $mirror->checked_at !== null ? ': '.number_format($mirror->files - $mirror->missing).' of '.number_format($mirror->files).' so far' : '' }}. {{ $mirror->problem }}
                             @elseif ($mirror->problem === null && $mirror->missing === 0)
                                 A copy is kept here: every one of {{ number_format($mirror->files) }} files, compared on {{ $mirror->checked_at?->format('j M Y H:i') }}.
@@ -144,7 +144,7 @@
             @endif
             <x-slot:actions>
                 <x-admin.ui.button x-on:click="dismiss()">Cancel</x-admin.ui.button>
-                <x-admin.ui.button variant="primary" wire:click="choose" wire:loading.attr="disabled" wire:target="choose">Keep media there</x-admin.ui.button>
+                <x-admin.ui.button variant="primary" wire:click="choose" wire:loading.attr="disabled" wire:target="choose">{{ $without === null ? 'Keep media there' : 'Keep media there without '.trans_choice('{1} that file|[2,*] those :count files', $without) }}</x-admin.ui.button>
             </x-slot:actions>
         </x-admin.ui.confirm-dialog>
     @endif

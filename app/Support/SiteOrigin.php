@@ -8,7 +8,10 @@ final class SiteOrigin
     public static function current(): string
     {
         $url = parse_url((string) config('app.url'));
+        $scheme = strtolower($url['scheme'] ?? 'https');
+        $port = $url['port'] ?? null;
 
-        return ($url['scheme'] ?? 'https').'://'.($url['host'] ?? 'localhost').(isset($url['port']) ? ':'.$url['port'] : '');
+        // The scheme's own port is never said.
+        return $scheme.'://'.strtolower($url['host'] ?? 'localhost').($port === null || $port === (['http' => 80, 'https' => 443][$scheme] ?? null) ? '' : ":{$port}");
     }
 }

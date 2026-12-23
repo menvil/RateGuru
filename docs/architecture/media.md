@@ -398,7 +398,8 @@ of this runs.
   first, in as many runs as it takes, and so is one whose place was changed.
 - **What is hidden, erased or purged** leaves every place in one go
   (`MediaRemover`, over `MediaDisks::everyPlace()`): the store the site serves
-  from, then the CDN, then the copies. A copy that does not answer never keeps
+  from, then the CDN, then the copies. Before the site has chosen a store, from
+  the connected ones too: its files may be on their way there. A copy that does not answer never keeps
   the picture open, but the hiding or erasing is not done until it has let the
   file go too, and is tried again. A cloud copy that fails once is asked nothing
   more that time.
@@ -410,11 +411,21 @@ of this runs.
   no copy incomplete: that is `media:audit`'s to tell.
 
 A picture the site's own store has lost is read from a copy when it is hidden
-or put back.
+or put back. One found nowhere while a copy does not answer stays named where it
+is until that copy does, and the hiding is tried again: the copy may have the
+only one.
+
+A deleted file's address is known only while the file is there to be listed. So
+an address the CDN did not forget is asked for again in the background for a day
+(`ForgetMediaAddressesJob`), whatever becomes of the picture meanwhile.
 
 When the store the site is at does not answer at all, the site goes on from
-another as it moves between any two: neither the comparison nor the choice asks
-the one it leaves. The steps are in `infrastructure/runbooks/media-stores.md`.
+another as it moves between any two: neither the comparison nor the choice needs
+the one it leaves. What was uploaded in its last minutes may be missing at the
+next one. While it can still be copied the choice is refused; once the store it
+is at does not give it any more, the administrator is told how many files and
+may go on without them. The steps are in
+`infrastructure/runbooks/media-stores.md`.
 
 **Backblaze B2 lets nothing be destroyed from here.** Its key is made without
 the right to delete (`deleteFiles`), so a deletion only hides the file. B2 keeps

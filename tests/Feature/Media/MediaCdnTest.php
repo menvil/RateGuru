@@ -7,6 +7,7 @@ use App\Enums\MediaStoreProvider;
 use App\Enums\PostStatus;
 use App\Exceptions\Media\CannotManageMediaStoreException;
 use App\Filament\Pages\ProjectSettingsPage;
+use App\Jobs\ForgetMediaAddressesJob;
 use App\Livewire\Admin\MediaStores;
 use App\Models\MediaAsset;
 use App\Models\MediaErasure;
@@ -23,6 +24,7 @@ use Illuminate\Http\Client\Request as HttpRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 
@@ -117,11 +119,29 @@ it('has Cloudflare forget what the copying takes away from the store', function 
     $erased = uploadedPicture($this->admin);
     $this->artisan('media:copy-to', ['store' => 'r2'])->assertSuccessful();
     $erased->forceDelete();
+    $this->travel(2)->hours();
 
     $this->artisan('media:copy-to', ['store' => 'r2'])->assertSuccessful();
 
     expect($this->cloud->in('rg-media'))->toBe([])
         ->and(forgottenAddresses())->toContain("https://media.example.com/{$erased->path}");
+});
+
+it('asks Cloudflare again later when it did not forget what is gone already', function () {
+    Exceptions::fake();
+    $asset = hiddenPostsPictureAtR2($this->admin, $this->cloud);
+    $open = $asset->path;
+    $this->cloudflareSays = ['success' => false, 'errors' => [['message' => 'try again later']]];
+    Queue::fake();
+
+    expect(app(MediaLifecycleService::class)->withdraw($asset))->toBeFalse()
+        ->and($this->cloud->in('rg-media'))->toBe([]);
+    $job = Queue::pushed(ForgetMediaAddressesJob::class)->first(fn (ForgetMediaAddressesJob $job): bool => in_array($open, $job->paths, true));
+    // Until it does: the job fails with it, and is tried again.
+    expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class, 'did not forget');
+
+    $this->cloudflareSays = ['success' => true];
+    app()->call([$job, 'handle']);
 });
 
 it('forgets fifty addresses at a time, each once', function () {

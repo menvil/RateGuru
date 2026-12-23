@@ -4,11 +4,14 @@ use App\Actions\Media\DisconnectMediaStoreAction;
 use App\Actions\Media\SaveMediaStoreAction;
 use App\Enums\MediaStoreProvider;
 use App\Enums\PostStatus;
+use App\Filament\Pages\ProjectSettingsPage;
 use App\Livewire\Admin\MediaStores;
 use App\Models\MediaErasure;
 use App\Models\MediaMirror;
 use App\Models\MediaStore;
+use App\Models\MediaStoreCopy;
 use App\Models\Post;
+use App\Models\ProjectSettings;
 use App\Models\User;
 use App\Notifications\MediaCopyIncompleteNotification;
 use App\Services\Media\MediaDisks;
@@ -20,6 +23,7 @@ use App\Services\Media\MediaStorage;
 use App\Services\Media\MediaVariantWriter;
 use App\Support\Media\MediaStoreDraft;
 use App\Support\Settings\ProjectSettingsManager;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -57,7 +61,8 @@ it('keeps no copy on a site that never chose a store', function () {
     $this->artisan('media:mirror', ['--whole' => true])->assertSuccessful();
 
     expect(app(MediaDisks::class)->copies())->toBe([])
-        ->and(app(MediaDisks::class)->everyPlace())->toBe([['public', 'local']])
+        // What is hidden or erased goes from there all the same: the files may be on their way there.
+        ->and(app(MediaDisks::class)->everyPlace())->toBe([['public', 'local'], ['media-public@r2', 'media-private@r2']])
         ->and(MediaMirror::query()->count())->toBe(0)
         ->and($this->cloud->in('rg-media'))->toBe([]);
 });
@@ -315,6 +320,124 @@ it('puts a picture back with all its files, or not yet while a copy that may hav
     $this->cloud->silent = [];
     expect($media->reinstate($picture))->toBeTrue()
         ->and($this->cloud->in('rg-media'))->toBe([$picture->path]);
+});
+
+it('waits with a file only a silent copy may have, and hides the rest of the picture meanwhile', function () {
+    Exceptions::fake();
+    copiesAreKept($this->admin);
+    $picture = uploadedPicture($this->admin);
+    $size = app(MediaVariantWriter::class)->write($picture, $this->cloud->files["rg-media/{$picture->path}"], variantSpec());
+    $this->artisan('media:mirror')->assertSuccessful();
+    Post::factory()->create(['image_asset_id' => $picture->id, 'status' => PostStatus::Hidden]);
+    // The site's own store and this server have lost the size: Bunny alone has it.
+    $bytes = $this->cloud->files["zone-media/{$size->path}"];
+    unset($this->cloud->files["rg-media/{$size->path}"]);
+    Storage::disk('public')->delete($size->path);
+    $this->cloud->silent = ['zone-media', 'zone-private'];
+    $this->cloud->onDelete = fn () => $this->cloud->silent = [];
+
+    expect(app(MediaLifecycleService::class)->withdraw($picture))->toBeFalse()
+        ->and($this->cloud->in('rg-media'))->toBe([])
+        ->and($this->cloud->in('rg-private'))->toHaveCount(1)
+        // It answered again a moment later, and still has what nobody else does.
+        ->and($this->cloud->files["zone-media/{$size->path}"])->toBe($bytes)
+        ->and($size->fresh()->path)->toBe($size->path);
+
+    expect(app(MediaLifecycleService::class)->withdraw($picture->fresh()))->toBeTrue()
+        ->and($this->cloud->files['rg-private/'.$size->fresh()->path])->toBe($bytes)
+        ->and($this->cloud->in('zone-media'))->toBe([]);
+});
+
+it('goes on in minutes with a file the store would not take, though it is an old one', function () {
+    copiesAreKept($this->admin);
+    $old = uploadedPicture($this->admin);
+    $this->travel(3)->days();
+    $this->cloud->onPut = fn (string $key): ?PromiseInterface => str_starts_with($key, 'zone-') ? $this->cloud->refused(503, 'SlowDown') : null;
+
+    $this->artisan('media:mirror')->assertSuccessful();
+    $bunny = MediaMirror::query()->where('provider', MediaStoreProvider::Bunny)->sole();
+    expect($bunny->missing)->toBe(1)->and($bunny->problem)->toContain($old->path);
+
+    $this->cloud->onPut = null;
+    $this->travel(5)->minutes();
+    $this->artisan('media:mirror')->assertSuccessful();
+    expect($this->cloud->in('zone-media'))->toBe([$old->path])
+        ->and($bunny->fresh()->only('missing', 'problem'))->toBe(['missing' => 0, 'problem' => null]);
+});
+
+it('calls no copy whole that has another file under a picture’s name, and goes on saying so', function () {
+    copiesAreKept($this->admin);
+    $picture = uploadedPicture($this->admin);
+    $this->cloud->files["zone-media/{$picture->path}"] = 'another file';
+
+    foreach (['--whole' => true, '--seconds' => 5] as $option => $value) {
+        $this->artisan('media:mirror', [$option => $value])->assertSuccessful();
+        $bunny = MediaMirror::query()->where('provider', MediaStoreProvider::Bunny)->sole();
+
+        expect($bunny->complete_at)->toBeNull()
+            ->and($bunny->missing)->toBe(1)
+            ->and($bunny->problem)->toContain('There is another file at the store under this name');
+    }
+});
+
+it('goes on without the last uploads when the store that has them does not answer, and only once told', function () {
+    Exceptions::fake();
+    copiesAreKept($this->admin);
+    $copied = uploadedPicture($this->admin);
+    $this->artisan('media:mirror')->assertSuccessful();
+    // Stored a moment before R2 went.
+    $lost = uploadedPicture($this->admin);
+    Http::fake(['media.example.com/*' => function ($request) {
+        $file = $this->cloud->files['zone-media'.parse_url($request->url(), PHP_URL_PATH)] ?? null;
+
+        return Http::response($file ?? '', $file === null ? 404 : 200, ['Access-Control-Allow-Origin' => '*']);
+    }]);
+    $this->actingAs($this->admin);
+
+    // While it answers they are to be copied, and there is nothing to go without.
+    Livewire::test(MediaStores::class)->call('askToChoose', 'bunny')->call('choose')
+        ->assertSee('1 of the site’s 2 files aren’t at Bunny Storage yet. Copy them there first.')
+        ->assertSet('without', null);
+
+    $this->cloud->silent = ['rg-media', 'rg-private'];
+    $dialog = Livewire::test(MediaStores::class)->call('askToChoose', 'bunny')->call('choose')
+        ->assertSee('One file isn’t at Bunny Storage, and Cloudflare R2 doesn’t give it now.')
+        ->assertSee('Keep media there without that file');
+    expect(app(ProjectSettingsManager::class)->current()->mediaStore())->toBe(MediaStoreProvider::CloudflareR2);
+
+    $dialog->call('choose')->assertSet('problem', null)->assertDispatched('rg-admin-toast', tone: 'success');
+    app(ProjectSettingsManager::class)->flush();
+    expect(app(ProjectSettingsManager::class)->current()->mediaStore())->toBe(MediaStoreProvider::Bunny)
+        ->and($this->cloud->in('zone-media'))->toBe([$copied->path]);
+
+    // R2 answers again: the button brings it.
+    $this->cloud->silent = [];
+    MediaStoreCopy::query()->update(['finished_at' => now()]);
+    Livewire::test(MediaStores::class)->assertSee('Copy the rest')->call('copyTo', 'bunny');
+    expect($this->cloud->in('zone-media'))->toEqualCanonicalizing([$copied->path, $lost->path]);
+});
+
+it('takes no new address that leads to a copy, whose pictures are the same, and not to the store', function () {
+    copiesAreKept($this->admin);
+    $picture = uploadedPicture($this->admin);
+    $this->artisan('media:mirror')->assertSuccessful();
+    keepMediaAt(MediaStoreProvider::Bunny);
+    $leads = 'the server';
+    Http::fake(['pictures.example.com/*' => function ($request) use (&$leads) {
+        $path = ltrim((string) parse_url($request->url(), PHP_URL_PATH), '/');
+        $file = $leads === 'the server' ? Storage::disk('public')->get($path) : $this->cloud->files["zone-media/{$path}"] ?? null;
+
+        return Http::response($file ?? '', $file === null ? 404 : 200, ['Content-Type' => 'image/jpeg', 'Access-Control-Allow-Origin' => '*']);
+    }]);
+    $this->actingAs($this->admin);
+    $save = fn () => Livewire::test(ProjectSettingsPage::class, ['tab' => 'media'])->set('data.media_url', 'https://pictures.example.com')->dispatch('save-project-settings');
+
+    $save()->assertHasErrors(['data.media_url'])->assertSee('https://pictures.example.com doesn’t lead to Bunny Storage');
+
+    $leads = 'Bunny';
+    $save()->assertHasNoErrors();
+    expect(ProjectSettings::query()->sole()->media_url)->toBe('https://pictures.example.com')
+        ->and($this->cloud->in('zone-media'))->toBe([$picture->path]);
 });
 
 it('goes back to this server, or on to another store, while the one it is at does not answer at all', function (MediaStoreProvider $next, string $public) {

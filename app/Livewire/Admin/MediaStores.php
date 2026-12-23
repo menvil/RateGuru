@@ -60,6 +60,10 @@ final class MediaStores extends Component
 
     public ?string $problem = null;
 
+    /** How many files the next store lacks and the one before does not give: what is agreed to by going on. */
+    #[Locked]
+    public ?int $without = null;
+
     public function boot(): void
     {
         abort_unless(Gate::allows('manage-project-settings'), 403);
@@ -69,7 +73,7 @@ final class MediaStores extends Component
     {
         $service = $this->service($provider);
         $store = MediaStore::query()->where('provider', $service)->first();
-        [$this->editing, $this->disconnecting, $this->choosing, $this->problem] = [$service->value, null, null, null];
+        [$this->editing, $this->disconnecting, $this->choosing, $this->problem, $this->without] = [$service->value, null, null, null, null];
         $this->lockVersion = $store->lock_version ?? 0;
         $keys = $store?->readableCredentials();
         $this->hasKeys = $keys !== null;
@@ -142,7 +146,7 @@ final class MediaStores extends Component
 
     public function close(): void
     {
-        $this->reset('editing', 'disconnecting', 'choosing', 'lockVersion', 'hasKeys', 'form', 'problem');
+        $this->reset('editing', 'disconnecting', 'choosing', 'lockVersion', 'hasKeys', 'form', 'problem', 'without');
         $this->resetValidation();
     }
 
@@ -195,9 +199,9 @@ final class MediaStores extends Component
         $this->problem = null;
 
         try {
-            $action->handle($this->viewer(), $store);
+            $action->handle($this->viewer(), $store, $this->without);
         } catch (CannotManageMediaStoreException $exception) {
-            $this->problem = $exception->getMessage();
+            [$this->problem, $this->without] = [$exception->getMessage(), $exception->without];
 
             return;
         }

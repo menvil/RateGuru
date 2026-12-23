@@ -9,6 +9,8 @@ use App\Models\MediaErasure;
 use App\Models\MediaVariant;
 use App\Support\Media\MediaAssetMetadata;
 use App\Support\Settings\ProjectSettingsManager;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -50,12 +52,14 @@ final readonly class MediaRowNames
     /**
      * What was stored under this server's names by a request that began before
      * the site chose a cloud store. Its file is copied there first
-     * (MediaStoreCopier): from here on the row means that one.
+     * (MediaStoreCopier): from here on the row means that one. A row saved
+     * after the copier began may name a file it has not seen, and waits for
+     * the next look.
      */
-    public function ofStragglers(): void
+    public function ofStragglers(CarbonInterface $savedBefore): void
     {
         if (! in_array($this->settings->current()->mediaStore(), [null, MediaStoreProvider::Server], true) && $this->left() > 0) {
-            $this->rename($this->names());
+            $this->rename($this->names(), $savedBefore);
         }
     }
 
@@ -75,16 +79,19 @@ final readonly class MediaRowNames
         $this->settings->flush();
     }
 
-    /** @param  array<string, string>  $names  a disk's name => what it is called from now on */
-    private function rename(array $names): void
+    /**
+     * @param  array<string, string>  $names  a disk's name => what it is called from now on
+     * @param  CarbonInterface|null  $savedBefore  of the rows last saved by then alone; of all of them when null
+     */
+    private function rename(array $names, ?CarbonInterface $savedBefore = null): void
     {
         foreach ($names as $from => $to) {
             // Straight to the tables: what a row calls its disk is no change to the picture.
-            MediaAsset::withTrashed()->where('disk', $from)->toBase()->update(['disk' => $to]);
-            MediaVariant::query()->where('disk', $from)->toBase()->update(['disk' => $to]);
+            MediaAsset::withTrashed()->where('disk', $from)->when($savedBefore, fn (Builder $rows) => $rows->where('updated_at', '<=', $savedBefore))->toBase()->update(['disk' => $to]);
+            MediaVariant::query()->where('disk', $from)->when($savedBefore, fn (Builder $rows) => $rows->where('updated_at', '<=', $savedBefore))->toBase()->update(['disk' => $to]);
         }
 
-        MediaAsset::withTrashed()->where('media_type', '!=', MediaType::Image)->select(['id', 'metadata'])->lazyById(500)
+        MediaAsset::withTrashed()->where('media_type', '!=', MediaType::Image)->when($savedBefore, fn (Builder $rows) => $rows->where('updated_at', '<=', $savedBefore))->select(['id', 'metadata'])->lazyById(500)
             ->each(fn (MediaAsset $asset) => MediaAssetMetadata::change((int) $asset->id, function (array $metadata) use ($names): ?array {
                 $to = $names[$metadata['original']['disk'] ?? ''] ?? null;
 

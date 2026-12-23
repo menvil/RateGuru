@@ -7,6 +7,7 @@ use App\Enums\MediaStatus;
 use App\Enums\MediaVisibility;
 use App\Models\MediaAsset;
 use App\Models\MediaVariant;
+use App\Services\Media\Exceptions\SilentMediaCopyException;
 use App\Support\ContentLifecycle\RetentionDays;
 use Illuminate\Cache\DatabaseLock;
 use Illuminate\Contracts\Cache\Lock;
@@ -311,10 +312,22 @@ final class MediaLifecycleService
             }
 
             $copied = [];
+            $isWhole = true;
 
             try {
-                foreach ($moves as [$from, $to]) {
-                    if (($found = $this->found($from)) !== null) {
+                foreach ($moves as $number => [$from, $to]) {
+                    try {
+                        $found = $this->found($from);
+                    } catch (SilentMediaCopyException $exception) {
+                        // Its address answers with nothing already. It waits for its copy, and the others for nothing.
+                        report($exception);
+                        unset($moves[$number]);
+                        $isWhole = false;
+
+                        continue;
+                    }
+
+                    if ($found !== null) {
                         $this->copy($found, $to);
                         $copied[] = $to;
                     }
@@ -333,7 +346,7 @@ final class MediaLifecycleService
             }
 
             // The rows name the private copies by now: a public one that would not go is deleted on a later try.
-            return $this->deletePublicLeftovers($fresh);
+            return $this->deletePublicLeftovers($fresh, ofItsDirectoryToo: $isWhole) && $isWhole;
         } finally {
             $lock->release();
         }
@@ -388,7 +401,7 @@ final class MediaLifecycleService
 
             try {
                 foreach ($moves as [$from, $to]) {
-                    if (($found = $this->found($from, isSought: true)) !== null) {
+                    if (($found = $this->found($from)) !== null) {
                         $this->copy($found, $to, MediaVisibility::Public);
                         $copied[] = $to;
                     }
@@ -423,8 +436,10 @@ final class MediaLifecycleService
      * Deletes the public copies of a picture whose rows already name the
      * private ones: each withdrawn file's public place is its path under the
      * withdrawn directory. Whether every one is gone, and forgotten by the CDN.
+     *
+     * @param  bool  $ofItsDirectoryToo  whatever else its public directory has: not while a file of it is still to be moved from there
      */
-    private function deletePublicLeftovers(MediaAsset $asset, bool $copiesToo = true): bool
+    private function deletePublicLeftovers(MediaAsset $asset, bool $copiesToo = true, bool $ofItsDirectoryToo = true): bool
     {
         $prefix = self::WITHDRAWN_DIRECTORY.'/';
         $withdrawn = array_filter([$asset, ...$asset->variants], fn (MediaAsset|MediaVariant $row): bool => str_starts_with((string) $row->path, $prefix));
@@ -433,7 +448,7 @@ final class MediaLifecycleService
             $this->remover->remove(array_values(array_map(
                 fn (MediaAsset|MediaVariant $row): MediaLocation => new MediaLocation($this->disks->publicBeside($row->disk), substr((string) $row->path, strlen($prefix))),
                 $withdrawn,
-            )), $asset, isGone: false, copiesToo: $copiesToo);
+            )), $ofItsDirectoryToo ? $asset : null, isGone: false, copiesToo: $copiesToo);
 
             return true;
         } catch (Throwable $exception) {
@@ -446,14 +461,13 @@ final class MediaLifecycleService
     /**
      * Where the file is: a store the site has just moved to may have it a
      * moment later than the one before, and one the site's store has lost may
-     * be at a copy.
+     * be at a copy. Null when it is nowhere.
      *
-     * @param  bool  $isSought  whether it has to be known where it is: a picture is put back with all its files or not
-     *                          yet. A copy that does not answer has nothing otherwise: it must not keep a picture open.
+     * @throws SilentMediaCopyException when a copy that may have it does not answer
      */
-    private function found(MediaLocation $file, bool $isSought = false): ?MediaLocation
+    private function found(MediaLocation $file): ?MediaLocation
     {
-        $silent = null;
+        $silence = null;
 
         foreach ($this->disks->everyPlace() as $number => $place) {
             $there = new MediaLocation($place[$this->disks->isPublic($file->disk) ? 0 : 1], $file->path);
@@ -467,15 +481,11 @@ final class MediaLifecycleService
                     throw $exception;
                 }
 
-                $silent = $exception;
+                $silence = $exception;
             }
         }
 
-        if ($silent !== null) {
-            $isSought ? throw $silent : report($silent);
-        }
-
-        return null;
+        return $silence === null ? null : throw SilentMediaCopyException::of($file->path, $silence);
     }
 
     /**

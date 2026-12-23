@@ -16,5 +16,7 @@ final readonly class MediaCopyOutcome
         /** Of a finished one: how many files the site has, and how many of those that would not go no store could take. */
         public int $files = 0,
         public int $unfit = 0,
+        /** And how many others found another file under their name there. */
+        public int $taken = 0,
     ) {}
 }

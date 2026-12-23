@@ -78,9 +78,22 @@ final class CopyMediaToStoreJob implements RunsOnMediaQueue, ShouldQueue
 
     public function failed(?Throwable $exception): void
     {
-        MediaStoreCopy::query()->whereKey($this->copyId)->whereNull('finished_at')->update([
-            'problem' => $exception?->getMessage() ?? 'The copying was cut off.',
-            'finished_at' => now(),
-        ]);
+        $copy = MediaStoreCopy::query()->whereKey($this->copyId)->whereNull('finished_at')->first();
+
+        if ($copy === null) {
+            return;
+        }
+
+        $problem = $exception?->getMessage() ?? 'The copying was cut off.';
+
+        if (! $this->isLastLook && app(ProjectSettingsManager::class)->current()->mediaStore() === $copy->target) {
+            // What came to the store before is still to be looked for once, all the more.
+            $copy->update(['problem' => $problem, 'worked_at' => now()]);
+            self::dispatch($this->copyId, true)->delay(now()->addMinutes(self::LOOKS_AGAIN_AFTER_MINUTES));
+
+            return;
+        }
+
+        $copy->update(['problem' => $problem, 'finished_at' => now()]);
     }
 }

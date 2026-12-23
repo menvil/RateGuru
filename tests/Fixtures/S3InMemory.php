@@ -76,13 +76,14 @@ final class S3InMemory
     private function stored(string $key, string $contents): PromiseInterface
     {
         $this->files[$key] = $contents;
+        $this->storedAt[$key] = now()->utc()->format('Y-m-d\TH:i:s.v\Z');
 
         return Create::promiseFor(new Response(200));
     }
 
     private function deleted(string $key): PromiseInterface
     {
-        unset($this->files[$key]);
+        unset($this->files[$key], $this->storedAt[$key]);
         $this->onDelete === null ?: ($this->onDelete)($key);
 
         return Create::promiseFor(new Response(204));

@@ -15,6 +15,12 @@ final readonly class MediaStoreDifference
         public int $extra,
         /** One of them, to look at. */
         public ?string $first,
+        /**
+         * The first of the missing ones.
+         *
+         * @var list<MediaLocation>
+         */
+        public array $lacking = [],
     ) {}
 
     public function isNone(): bool
