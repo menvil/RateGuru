@@ -122,6 +122,7 @@
                             :post="$post"
                             :group-key="$ratingGroup->key"
                             :group="$ratingGroup"
+                            :states="$ratingVotingStates"
                             :variant="$ratingGroup->options->count() <= 2 ? 'default' : 'compact'"
                             :key="'post-show-rating-'.$ratingGroup->key.'-'.$post->id"
                         />

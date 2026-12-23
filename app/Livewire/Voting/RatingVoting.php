@@ -22,6 +22,7 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
+/** @phpstan-import-type RatingVotingState from RatingVotingStateLoader */
 class RatingVoting extends Component
 {
     use AnswersRatingQuestions, CreditsGameSiteActivity, OpensAuthModal;
@@ -44,6 +45,15 @@ class RatingVoting extends Component
     protected ?RatingGroup $drawnGroup = null;
 
     /**
+     * The post's answers to every question, as the page that draws this read them for all its questions at once
+     * (RatingVotingStateLoader::forPosts(): post id => question key => state), so each question asks nothing more.
+     * Protected, as the group is: the first render draws from it, a vote and every later request read anew.
+     *
+     * @var array<int, array<string, RatingVotingState>>
+     */
+    protected array $drawnStates = [];
+
+    /**
      * The post this copy hears votes for, fixed when it is drawn: its event
      * name must not change, nor fail, when the post it holds goes away and
      * comes back (onRatingVoted).
@@ -51,9 +61,11 @@ class RatingVoting extends Component
     #[Locked]
     public int $listenPostId = 0;
 
-    public function mount(?RatingGroup $group = null): void
+    /** @param  array<int, array<string, RatingVotingState>>  $states */
+    public function mount(?RatingGroup $group = null, array $states = []): void
     {
         $this->drawnGroup = $group;
+        $this->drawnStates = $states;
         $this->listenPostId = (int) $this->post?->id;
     }
 
@@ -69,12 +81,15 @@ class RatingVoting extends Component
     {
         // By the post it was drawn for, so a copy whose post went away finds it again once it is back.
         if ($this->listenPostId === $postId && $this->groupKey === $groupKey) {
+            $this->drawnStates = [];
             $this->post = Post::query()->published()->find($postId);
         }
     }
 
     public function vote(int $optionId): void
     {
+        // What the page read before this vote is not what is drawn after it.
+        $this->drawnStates = [];
         $this->error = $this->answerRatingQuestion($this->post?->id, $this->post, $this->groupKey, $optionId) ?? '';
     }
 
@@ -98,32 +113,49 @@ class RatingVoting extends Component
         // no longer implies "own post".
         $isOwnPost = $this->post !== null && $user !== null
             && (int) $this->post->user_id === (int) $user->id;
-        // The question as this viewer sees it: their scale's buttons, every answer read into them
-        // (docs/rating/configurable-voting.md, "Regional scales").
-        $scale = $group === null ? null : $scales->scaleOf($group, $user);
-        $buttons = $group === null ? new Collection : $scales->buttonsOf($group, $user);
-        $distribution = $group === null || $this->post === null
-            ? []
-            : $voteDistribution->forPostAndGroup($this->post, $group, $buttons);
+        // Handed by the page for the question it handed: read for this post and this group alone.
+        $state = $group !== null && $group === $this->drawnGroup && $this->post !== null
+            ? ($this->drawnStates[(int) $this->post->id][$this->groupKey] ?? null)
+            : null;
+        $this->drawnStates = [];
 
-        $waiter = $waits && $group !== null && $this->post !== null ? $voters->current($user) : null;
+        if ($state !== null) {
+            $scale = $state['scale'];
+            $buttons = $state['options'];
+            $distribution = $state['distribution'];
+            $selectedOptionId = $state['selected_option_id'];
+            $waiting = $state['waiting'];
+            $reading = $state['reading'];
+        } else {
+            // The question as this viewer sees it: their scale's buttons, every answer read into them
+            // (docs/rating/configurable-voting.md, "Regional scales").
+            $scale = $group === null ? null : $scales->scaleOf($group, $user);
+            $buttons = $group === null ? new Collection : $scales->buttonsOf($group, $user);
+            $distribution = $group === null || $this->post === null
+                ? []
+                : $voteDistribution->forPostAndGroup($this->post, $group, $buttons);
 
-        if ($waiter !== null) {
-            $selectedOptionId = $waitingVotes->ratingAnswers($waiter->owner, [(int) $this->post->id])[$this->post->id.':'.$group->id] ?? null;
-            $waiting = $selectedOptionId !== null;
-        } elseif (! $waits && $group !== null && $this->post !== null && auth()->check()) {
-            $selectedOptionId = RatingVote::query()
-                ->where('user_id', auth()->id())
-                ->where('post_id', $this->post->id)
-                ->where('rating_group_id', $group->id)
-                ->value('rating_option_id');
+            $waiter = $waits && $group !== null && $this->post !== null ? $voters->current($user) : null;
+
+            if ($waiter !== null) {
+                $selectedOptionId = $waitingVotes->ratingAnswers($waiter->owner, [(int) $this->post->id])[$this->post->id.':'.$group->id] ?? null;
+                $waiting = $selectedOptionId !== null;
+            } elseif (! $waits && $group !== null && $this->post !== null && auth()->check()) {
+                $selectedOptionId = RatingVote::query()
+                    ->where('user_id', auth()->id())
+                    ->where('post_id', $this->post->id)
+                    ->where('rating_group_id', $group->id)
+                    ->value('rating_option_id');
+            }
+
+            $reading = $group === null ? [] : RatingVotingStateLoader::reading(RatingScaleLine::forGroup($group), $selectedOptionId === null ? null : (int) $selectedOptionId, $buttons);
         }
 
         return view($this->viewName, [
             'distribution' => $distribution,
             'group' => $group,
             'options' => $buttons,
-            'reading' => $group === null ? [] : RatingVotingStateLoader::reading(RatingScaleLine::forGroup($group), $selectedOptionId === null ? null : (int) $selectedOptionId, $buttons),
+            'reading' => $reading,
             'scale' => $scale,
             // The buttons' size follows how many there are in a regional scale the viewer sees, not the page's
             // guess from the question's own (a public property, which would win over this under its own name).

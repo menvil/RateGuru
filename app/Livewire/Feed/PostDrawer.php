@@ -7,10 +7,13 @@ use App\Enums\PostStatus;
 use App\Exceptions\Posts\CannotDeletePostException;
 use App\Livewire\Concerns\CountsPostViews;
 use App\Models\Post;
+use App\Models\User;
 use App\Queries\Posts\PublishedPostDetailsQuery;
 use App\Support\Rating\RatingConfigurationManager;
+use App\Support\Rating\RatingVotingStateLoader;
 use App\Support\Settings\ProjectSettingsManager;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Gate;
 use Livewire\Attributes\On;
 use Livewire\Component;
@@ -33,6 +36,19 @@ final class PostDrawer extends Component
     // Split mode keeps its inline detail column on desktop, but uses this
     // dedicated overlay below the desktop breakpoint.
     public bool $mobileOnly = false;
+
+    /**
+     * The post whose questions this request draws anew — the one the panel is mounted with, or one just selected
+     * into it — read for all of them at once (RatingVotingStateLoader). Any other request of the panel leaves its
+     * question components as they are, so their answers are not read for them.
+     */
+    protected ?int $drawsQuestionsOf = null;
+
+    public function mount(?int $postId = null): void
+    {
+        $this->postId = $postId;
+        $this->drawsQuestionsOf = $postId;
+    }
 
     // Vote events are handled by the nested post-voting / rating-voting
     // components, which self-update in place. The drawer intentionally does
@@ -60,6 +76,12 @@ final class PostDrawer extends Component
     // counted opened.
     public function setSelectedPost(int $postId, ?string $focus = null): void
     {
+        // The same post again keeps its questions on the page; another, or one opened after the panel was emptied,
+        // draws them anew.
+        if ($postId !== $this->postId) {
+            $this->drawsQuestionsOf = $postId;
+        }
+
         $this->postId = $postId;
         $this->isOpen = true;
         $this->countPostView($postId);
@@ -127,6 +149,7 @@ final class PostDrawer extends Component
     public function render(
         RatingConfigurationManager $configuration,
         PublishedPostDetailsQuery $publishedPostDetails,
+        RatingVotingStateLoader $ratingVotingStates,
     ): View {
         $post = null;
 
@@ -139,10 +162,17 @@ final class PostDrawer extends Component
             $post = $publishedPostDetails->find($this->postId);
         }
 
+        // An empty panel draws no questions.
+        $ratingGroups = $post === null ? new Collection : $configuration->activeGroups();
+        $user = auth()->user();
+
         return view('livewire.feed.post-drawer', [
             'post' => $post,
-            // An empty panel draws no questions.
-            'activeRatingGroups' => $post === null ? collect() : $configuration->activeGroups(),
+            'activeRatingGroups' => $ratingGroups,
+            // Every question's answers in one read, handed to each question (RatingVoting).
+            'ratingVotingStates' => $post !== null && $post->id === $this->drawsQuestionsOf && $ratingGroups->isNotEmpty()
+                ? $ratingVotingStates->forPosts(new Collection([$post]), $user instanceof User ? $user : null, $ratingGroups)
+                : [],
             'canDeletePost' => $post ? (auth()->user()?->can('deleteFromFeed', $post) ?? false) : false,
             'canReportPost' => $post ? (auth()->user()?->can('report', $post) ?? false) : false,
             'canModeratePost' => $post ? (auth()->user()?->can('hide', $post) ?? false) : false,
