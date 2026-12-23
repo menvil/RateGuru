@@ -204,26 +204,44 @@ it('says when it began, by the hour and as the moment to go back to', function (
         ->and($result['output'])->toMatch('/^  '.preg_quote(gmdate('Y-m-d H:00', copyWatchedAt() - 20 * 3600), '/').' +1 +0$/m');
 });
 
-it('looks over the nightly backups as well, whose clean-up hides a set for each site', function () {
-    $set = fn (int $day, string $action, float $hoursAgo): array => array_map(
-        fn (int $file): array => ["rateguru/staging/202611{$day}-023005/{$file}", $action, $hoursAgo],
-        range(1, 8),
-    );
-    $sets = array_merge(...array_map(fn (int $day): array => $set($day, 'upload', 720), range(10, 29)));
-    $hidden = fn (int $count): array => ['backups' => [...$sets, ...array_merge(...array_map(fn (int $day): array => $set($day, 'hide', 5), range(10, 9 + $count)))]];
+it('looks over the nightly backups as well: none may go before its time, and each site has a fresh one', function (Closure $change, ?string $alarm) {
+    // A set of files a night for each site, by the day it was made: staging's are kept for 14 days, tits.guru's for longer.
+    $backups = [];
+    $set = function (string $site, int $day, string $action, float $hoursAgo) use (&$backups): void {
+        foreach (['database.dump', 'manifest.json'] as $file) {
+            $backups[] = ["rateguru/{$site}/{$day}-nights-ago/{$file}", $action, $hoursAgo];
+        }
+    };
 
-    $night = watchMediaCopy(copiedPictures(20), options: $hidden(5));
-    expect($night['exit'])->toBe(0, $night['output'])->and($night['output'])->toContain('backups: 160 files, 40 hidden');
+    foreach (['staging' => 15, 'tits-guru' => 40] as $site => $nights) {
+        foreach (range(0, $nights) as $day) {
+            $set($site, $day, 'upload', $day * 24 + 12);
+        }
+    }
 
-    $more = watchMediaCopy(copiedPictures(20), options: $hidden(6));
-    expect($more['exit'])->toBe(1)->and($more['output'])->toContain("ALARM: 48 of the 160 files of the backups bucket were hidden in 24 hours: more than a night's clean-up hides")
-        ->toContain('What the server cannot destroy')->toContain('Just before it began: ');
+    // The night's clean-up: the one whose time is over.
+    $set('staging', 15, 'hide', 12);
+    $change($set, $backups);
+    $result = watchMediaCopy(copiedPictures(20), options: ['backups' => array_values($backups)]);
 
-    $none = watchMediaCopy(copiedPictures(20), options: ['backups' => []]);
-    expect($none['exit'])->toBe(1)->and($none['output'])->toContain('ALARM: the backups bucket has no files');
+    expect($result['exit'])->toBe($alarm === null ? 0 : 1, $result['output'])->and($result['output'])->toContain('backups: ');
+    $alarm === null
+        ? expect($result['output'])->not->toContain('ALARM')
+        : expect($result['output'])->toContain("ALARM: {$alarm}")->toContain('What the server cannot destroy')->and(substr_count($result['output'], 'ALARM: '))->toBe(1);
+})->with([
+    'an ordinary night' => [fn () => null, null],
+    'one of last week' => [fn (Closure $set) => $set('staging', 6, 'hide', 2), '2 files of the backups bucket were hidden before their time'],
+    'one that staging would be done with, of the other site' => [fn (Closure $set) => $set('tits-guru', 20, 'hide', 2), '2 files of the backups bucket were hidden before their time'],
+    'the newest, before today' => [function (Closure $set, array &$backups): void {
+        $backups = array_filter($backups, fn (array $file): bool => ! str_starts_with($file[0], 'rateguru/tits-guru/') || $file[2] > 40);
+    }, 'tits-guru has no backup of the last 36 hours'],
+    'a site without any' => [function (Closure $set, array &$backups): void {
+        $backups = array_filter($backups, fn (array $file): bool => ! str_starts_with($file[0], 'rateguru/staging/'));
+    }, 'staging has no backup of the last 36 hours'],
+]);
 
-    // Its files lie elsewhere than the pictures, so its rule is another's.
-    $rule = watchMediaCopy(copiedPictures(20), options: [...$hidden(0), 'rules' => [['fileNamePrefix' => 'media/', 'daysFromHidingToDeleting' => 7, 'daysFromUploadingToHiding' => null]]]);
+it('holds each bucket to a rule for the files it has', function () {
+    $rule = watchMediaCopy(copiedPictures(20), options: ['backups' => [], 'rules' => [['fileNamePrefix' => 'media/', 'daysFromHidingToDeleting' => 7, 'daysFromUploadingToHiding' => null]]]);
     expect($rule['exit'])->toBe(1)->and($rule['output'])->toContain('ALARM: the backups bucket keeps what is hidden for good')->not->toContain('the open bucket keeps');
 });
 

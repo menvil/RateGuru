@@ -203,6 +203,7 @@ function offsiteRetentionOpsRcloneWrapper(string $scratch): string
                 && [[ -n "${RCLONE_INJECT_ON_LSF_PATH:-}" ]]
             then
                 mkdir -p "${RCLONE_INJECT_ON_LSF_PATH}"
+                printf 'just uploaded' > "${RCLONE_INJECT_ON_LSF_PATH}/manifest.json"
             fi
         fi
 
@@ -586,7 +587,7 @@ it('deletes a 20-day-old backup under a 17-day retention cutoff but retains the 
         expect(glob("{$shortBucketRoot}/rateguru/parity/{$shortOldTs}/*"))
             ->toBe([], 'a 20-day-old backup must be deleted under a 17-day retention window');
         expect($shortOutput)->toContain('SKIP malformed: 20200199-000000');
-        expect(is_dir("{$shortBucketRoot}/rateguru/parity/20200199-000000"))
+        expect(is_file("{$shortBucketRoot}/rateguru/parity/20200199-000000/database.dump"))
             ->toBeTrue('a calendar-invalid timestamp name must never be deleted');
 
         // The same-age backup under a 30-day window: still beyond the
@@ -613,7 +614,7 @@ it('deletes a 20-day-old backup under a 17-day retention cutoff but retains the 
 
         expect($longExit)->toBe(0, $longOutput);
         expect($longOutput)->toContain("KEEP recent: {$longOldTs}");
-        expect(is_dir("{$longBucketRoot}/rateguru/parity/{$longOldTs}"))
+        expect(is_file("{$longBucketRoot}/rateguru/parity/{$longOldTs}/database.dump"))
             ->toBeTrue('the same-age backup must be retained under a 30-day retention window');
     } finally {
         offsiteRetentionOpsCleanup($scratch);
@@ -730,8 +731,8 @@ it('protects the newest two backups as the minimum, keeps recent backups beyond 
             ->toContain('Retention candidates: 2');
 
         // Dry-run: nothing actually removed.
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$tsOld1}"))->toBeTrue();
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$tsOld2}"))->toBeTrue();
+        expect(is_file("{$bucketRoot}/rateguru/staging/{$tsOld1}/database.dump"))->toBeTrue();
+        expect(is_file("{$bucketRoot}/rateguru/staging/{$tsOld2}/database.dump"))->toBeTrue();
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }
@@ -815,8 +816,8 @@ it('never deletes the newest two backups under --apply, no matter how old they a
             ->toContain("KEEP minimum: {$tsAncient1}")
             ->toContain("KEEP minimum: {$tsAncient2}")
             ->toContain('Retention candidates: 0');
-        expect(is_dir("{$bucketRoot}/rateguru/parity/{$tsAncient1}"))->toBeTrue('minimum count has priority over the age cutoff');
-        expect(is_dir("{$bucketRoot}/rateguru/parity/{$tsAncient2}"))->toBeTrue('minimum count has priority over the age cutoff');
+        expect(is_file("{$bucketRoot}/rateguru/parity/{$tsAncient1}/database.dump"))->toBeTrue('minimum count has priority over the age cutoff');
+        expect(is_file("{$bucketRoot}/rateguru/parity/{$tsAncient2}/database.dump"))->toBeTrue('minimum count has priority over the age cutoff');
         expect(File::get($invocationLog))->not->toContain('delete');
     } finally {
         offsiteRetentionOpsCleanup($scratch);
@@ -850,7 +851,7 @@ it('never deletes a single remaining backup under --apply, no matter how old it 
 
         expect($exit)->toBe(0, $output);
         expect($output)->toContain("KEEP minimum: {$tsAncient}");
-        expect(is_dir("{$bucketRoot}/rateguru/parity/{$tsAncient}"))->toBeTrue('the last backup must never be deleted');
+        expect(is_file("{$bucketRoot}/rateguru/parity/{$tsAncient}/database.dump"))->toBeTrue('the last backup must never be deleted');
         expect(File::get($invocationLog))->not->toContain('delete');
     } finally {
         offsiteRetentionOpsCleanup($scratch);
@@ -943,7 +944,7 @@ it('dry-run never invokes a deletion, not even with --dry-run, and acquires no l
         expect($invocations)->toBe(['lsf'], 'dry-run must call rclone exactly once, and only lsf — never a deletion in any form');
 
         expect(is_dir($runRoot))->toBeFalse('dry-run must never create the lock directory — it acquires no lock at all');
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$oldTs}"))->toBeTrue('dry-run must delete nothing');
+        expect(is_file("{$bucketRoot}/rateguru/staging/{$oldTs}/database.dump"))->toBeTrue('dry-run must delete nothing');
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }
@@ -1035,8 +1036,8 @@ it('protects a backup uploaded concurrently between the preview pass and the loc
         // backup that only *looked* latest during the unlocked preview must
         // never be deleted either, since it is younger than the retention
         // cutoff on its own.
-        expect(is_dir($injectedDuringLock))->toBeTrue('a backup uploaded concurrently during the locked pass must never be deleted');
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$wouldBeLatestAtPreview}"))->toBeTrue();
+        expect(@file_get_contents($injectedDuringLock.'/manifest.json'))->toBe('just uploaded', 'a backup uploaded concurrently during the locked pass must never be deleted');
+        expect(glob("{$bucketRoot}/rateguru/staging/{$wouldBeLatestAtPreview}/*"))->not->toBe([]);
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }
@@ -1170,7 +1171,7 @@ it('refuses to prune, or even to compute a prune, while offsite writes are held'
         // Not one rclone call: a held machine does not even list the namespace
         // it must not prune.
         expect(File::exists($invocationLog) ? trim(File::get($invocationLog)) : '')->toBe('');
-        expect(is_dir("{$bucketRoot}/rateguru/staging/{$oldTs}"))->toBeTrue();
+        expect(is_file("{$bucketRoot}/rateguru/staging/{$oldTs}/database.dump"))->toBeTrue();
     } finally {
         offsiteRetentionOpsCleanup($scratch);
     }

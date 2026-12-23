@@ -21,8 +21,11 @@
 #     either: it counts with the hidden ones.
 #
 # --backups adds the bucket of the nightly backups, whose key on the host can only
-# hide as well (infrastructure/runbooks/backups.md). There a night's clean-up
-# hides one set of eight files for each site, so more than five sets are too many.
+# hide as well (infrastructure/runbooks/backups.md). There the night's clean-up
+# hides what is older than the site's offsite_retention_days in the registry
+# beside this script, so one file hidden before that is not its doing and is
+# enough. So is a site without a backup of the last 36 hours: somebody has
+# stopped them, or hides each new one.
 #
 # It then says when that began, as the moment restore-media-copy is given. It
 # fails as well when it cannot tell: the key is refused, a bucket is not there,
@@ -54,6 +57,8 @@ gated_default() {
 }
 
 CURL_BIN="$(gated_default RATEGURU_MEDIAWATCH_CURL_BIN curl)"
+# Whose backups there are, and how long each is kept.
+REGISTRY_FILE="$(gated_default RATEGURU_MEDIAWATCH_REGISTRY_FILE "$(dirname -- "${BASH_SOURCE[0]}")/../config/deployment-targets.json")"
 # v4: the first version that takes a key made for more than one bucket.
 AUTHORIZE_URL="$(gated_default RATEGURU_MEDIAWATCH_AUTHORIZE_URL https://api.backblazeb2.com/b2api/v4/b2_authorize_account)"
 
@@ -65,8 +70,8 @@ HIDDEN_FILES=300
 HIDDEN_PERCENT=2
 # Of a bucket too small for that: half of it, if it has this many files at all.
 SMALL_BUCKET_FILES=10
-# And of the backups: five sets of eight files.
-HIDDEN_BACKUP_FILES=40
+# Between two nights' backups, with what the second may take.
+BACKUP_AGE_HOURS=36
 
 # How long what is hidden has to be kept.
 KEPT_DAYS=7
@@ -269,10 +274,31 @@ judge() {
     ' "$1"
 }
 
-# too_many PLACE HIDDEN FILES
+# judge_backups FILE SINCE_MS NOW_MS — the same for the backups' bucket: "early MS"
+# for a file hidden since before its site's term was over, and "none SITE" for
+# each site whose last backup is too long ago. A day less than the term, which is
+# counted from the hour the backup began.
+judge_backups() {
+    { jq -r '.targets[] | select(.lifecycle == "active") | ["term", .backup.namespace, .backup.offsite_retention_days] | @tsv' "${REGISTRY_FILE}"; cat "$1"; } \
+        | awk -F '\t' -v since="$2" -v now="$3" -v fresh="${BACKUP_AGE_HOURS}" '
+            function close_name(   first, site) {
+                if (count == 0) return
+                split(name, part, "/"); site = part[2]
+                for (first = 1; first <= count && action[first] != "upload"; first++);
+                if (first == 1 && at[1] + 0 > last[site] + 0) last[site] = at[1]
+                if (first == 1 || first > count || at[first - 1] + 0 < since + 0) return
+                if (!(site in term) || at[first - 1] - at[first] < (term[site] - 1) * 86400000) printf "early %s\n", at[first - 1]
+            }
+            $1 == "term" && NF == 3 { term[$2] = $3; next }
+            $1 != name { close_name(); count = 0; name = $1 }
+            { count++; action[count] = $2; at[count] = $3 }
+            END { close_name(); for (site in term) if (now - last[site] > fresh * 3600000) printf "none %s\n", site }
+        '
+}
+
+# too_many HIDDEN FILES
 too_many() {
-    local hidden="$2" files="$3" allowed=$(( $3 * HIDDEN_PERCENT / 100 ))
-    [[ "$1" != backups ]] || { (( hidden > HIDDEN_BACKUP_FILES )); return; }
+    local hidden="$1" files="$2" allowed=$(( $2 * HIDDEN_PERCENT / 100 ))
     (( allowed > HIDDEN_FILES )) || allowed="${HIDDEN_FILES}"
 
     (( hidden > allowed )) || (( files >= SMALL_BUCKET_FILES && hidden * 2 > files ))
@@ -311,23 +337,24 @@ print_hours() {
 main() {
     parse_args "$@"
 
-    local scratch since place bucket files hidden written unsure problem problems=() places=(open closed) directory usual
+    local scratch now since place bucket files hidden written unsure early site problem problems=() places=(open closed) directory
     scratch="$(mktemp -d)"
     # shellcheck disable=SC2064
     trap "rm -rf -- '${scratch}'" EXIT
     ANSWER="${scratch}/answer"
-    since=$(( ($(date -u +%s) - HOURS * 3600) * 1000 ))
+    now=$(( $(date -u +%s) * 1000 ))
+    since=$(( now - HOURS * 3600000 ))
 
     authorize
 
     [[ -z "${BACKUP_BUCKET}" ]] || places+=(backups)
 
     for place in "${places[@]}"; do
-        directory=media usual="a day of the site hides"
+        directory=media
         case "${place}" in
             open) bucket="${OPEN_BUCKET}" ;;
             closed) bucket="${CLOSED_BUCKET}" ;;
-            backups) bucket="${BACKUP_BUCKET}" directory=rateguru usual="a night's clean-up hides" ;;
+            backups) bucket="${BACKUP_BUCKET}" directory=rateguru ;;
         esac
 
         find_bucket "${place}" "${bucket}"
@@ -349,8 +376,16 @@ main() {
             printf '%s: %d more were stored again under their names, and Backblaze knows no checksum to compare them by\n' "${place}" "${unsure}"
             hidden=$(( hidden + unsure ))
         fi
-        ! too_many "${place}" "${hidden}" "${files}" || problems+=("${hidden} of the ${files} files of the ${place} bucket were hidden in ${HOURS} hours: more than ${usual}")
-        [[ "${place}" != backups ]] || (( files > 0 )) || problems+=("the backups bucket has no files: somebody with more than the host's key has emptied it")
+        if [[ "${place}" == backups ]]; then
+            judge_backups "${scratch}/versions" "${since}" "${now}" >"${scratch}/kept"
+            early="$(grep -c '^early ' "${scratch}/kept" || true)"
+            (( early == 0 )) || problems+=("${early} files of the ${place} bucket were hidden before their time: the night's clean-up does not do that")
+            while read -r site; do
+                problems+=("${site} has no backup of the last ${BACKUP_AGE_HOURS} hours: they have stopped, or somebody hides each new one")
+            done < <(sed -n 's/^none //p' "${scratch}/kept")
+            continue
+        fi
+        ! too_many "${hidden}" "${files}" || problems+=("${hidden} of the ${files} files of the ${place} bucket were hidden in ${HOURS} hours: more than a day of the site hides")
         [[ "${place}" != open ]] || (( files > 0 )) || problems+=("the open bucket has no files: the site has not filled its copy yet, or somebody with more than the site's key has emptied it")
     done
 

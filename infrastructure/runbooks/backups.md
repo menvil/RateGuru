@@ -438,15 +438,19 @@ away for good. That holds once three things are so:
    ```
 
    After a night in which both sites' backups went through, delete the old key at
-   Backblaze. Not while a GitHub Environment still has it in
-   `RECOVERY_RCLONE_CONFIG` or `PREPARE_RCLONE_CONFIG`: give those the new one
-   first, or one that only reads.
+   Backblaze. Not while a GitHub Environment still has it: give
+   `PREPARE_RCLONE_CONFIG` the new one first, since a new host makes its nightly
+   backups with it, and `RECOVERY_RCLONE_CONFIG` the new one or one that only
+   reads.
 
 **Seven days are worth something only when somebody notices.** The watch over the
 media copy looks over this bucket too once its key was made for it and
 `MEDIA_WATCH_BACKUP_BUCKET` is set
-([`media-restore.md`](media-restore.md), "Setting the watch up"). More than five
-backups hidden in a day is an alarm: a night hides one for each site.
+([`media-restore.md`](media-restore.md), "Setting the watch up"). The clean-up
+hides only what is older than the site's `offsite_retention_days`, so one file
+hidden sooner is an alarm. So is a site without a backup of the last 36 hours:
+somebody has stopped them, or hides each new one. Deleting younger ones by hand
+sets it off as well; it goes quiet once that is a day old.
 
 **When they were hidden**, first stop the clock: Lifecycle Settings → *Keep all
 versions of the file*, and delete the host's key. Then, on your own computer or a
