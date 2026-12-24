@@ -247,9 +247,9 @@ it('logs a returning player in from the result: the email first, then their pass
     $page->assertNoJavaScriptErrors();
 });
 
-it('emails a player without a password the link to set one, and says so over the result they come back to', function () {
+it('emails a player the link to choose a password, and says so over the result they come back to', function (?string $password, string $step, string $button, string $words) {
     Notification::fake();
-    $user = User::factory()->withoutPassword()->create(['email' => 'social.only@example.test']);
+    $user = User::factory()->create(['email' => 'returning@example.test', 'password' => $password]);
     SocialAccount::factory()->google()->for($user)->create();
     buttonPacedGame($this->draft);
     liveGame($this->draft);
@@ -262,17 +262,20 @@ it('emails a player without a password the link to set one, and says so over the
     pickInGame($page, 0);
     nextInGame($page, "!! document.querySelector('[data-testid=\"game-signup-email\"]')");
 
-    $page->type('[data-testid="game-signup-email"]', 'social.only@example.test');
+    $page->type('[data-testid="game-signup-email"]', 'returning@example.test');
     $page->click('[data-testid="game-signup-continue"]');
-    waitForScript($page, "document.querySelector('[data-testid=\"game-signup\"]').dataset.signupStep", 'provider');
+    waitForScript($page, "document.querySelector('[data-testid=\"game-signup\"]').dataset.signupStep", $step);
 
-    submitAndWaitForNewPage($page, '[data-testid="game-signin-set-password"]')
+    submitAndWaitForNewPage($page, "[data-testid=\"{$button}\"]")
         ->assertPathIs('/games/'.$this->draft['game']->slug)
-        ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', 'We sent a link to set your password to social.only@example.test.')
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', $words)
         ->assertPresent('[data-testid="game-signup"]');
     Notification::assertSentTo($user, ResetPassword::class);
     $page->assertNoJavaScriptErrors();
-});
+})->with([
+    'a first one' => [null, 'provider', 'game-signin-set-password', 'We sent a link to set your password to returning@example.test.'],
+    'one forgotten' => ['a-long-enough-password', 'password', 'game-signin-forgot', 'returning@example.test'],
+]);
 
 it('counts a copied link only once the clipboard took it, and offers the link to copy by hand when it refused', function () {
     buttonPacedGame($this->draft);

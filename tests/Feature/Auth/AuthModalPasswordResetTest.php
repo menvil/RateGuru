@@ -63,6 +63,7 @@ it('speaks of setting a password to an account that signs in with a provider, fr
 
     $this->travel(2)->minutes();
     $send(['_auth_resend' => '1']);
+    Notification::assertSentToTimes($user, ResetPassword::class, 2);
     $screen = $page();
 
     expect(trim($screen->evaluate("string({$sent}//*[@role='status'])")))->toBe(trans('auth.forgot_password.sent_again'))

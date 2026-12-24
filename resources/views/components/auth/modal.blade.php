@@ -7,10 +7,11 @@
     and knows nothing else about it. Login and registration are one screen
     of this dialog — the email first, then what it needs (x-auth.email-first)
     — named by the state it is in: Log in, or Create account once the email
-    turns out to have no account. The reset-link request is its other screen,
-    switched to by its own links — not tabs, and not a second dialog. /login,
-    /register and /forgot-password are the same screens on a page of their
-    own.
+    turns out to have no account. The reset-link request is its other screen:
+    the dialog comes back on it once a link is sent to the address typed, and
+    the notice of a switched-off provider switches to it — not tabs, and not
+    a second dialog. /login, /register and /forgot-password are the same
+    screens on a page of their own.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthModalState')

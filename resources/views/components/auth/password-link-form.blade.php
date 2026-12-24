@@ -26,5 +26,5 @@
         <input type="hidden" name="{{ AuthSurfaceContext::MODE_FIELD }}" value="{{ AuthModalMode::ForgotPassword->value }}">
         <input type="hidden" name="{{ AuthSurfaceContext::RETURN_FIELD }}" value="{{ $returnTo }}" data-auth-return-input>
     @endif
-    <input type="hidden" name="email" value="{{ $email }}" data-password-link-email>
+    <input type="hidden" name="email" value="{{ $email }}">
 </form>

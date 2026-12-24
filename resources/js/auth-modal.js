@@ -49,14 +49,7 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
                 this.screen()?.change?.();
             }
 
-            // An address typed on the sign-in screen is not asked for again.
-            if (this.mode === 'forgot-password') {
-                const address = this.$root.querySelector('[data-auth-panel="forgot-password"] input[type="email"]');
-
-                if (address && address.value === '') {
-                    address.value = this.screen()?.email ?? '';
-                }
-            }
+            this.carryAddress();
 
             this.nameForStep(this.step());
             this.syncReturnPath();
@@ -64,6 +57,19 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
             this.focusFirstField();
             this.tellTraffic();
             this.showChallenge();
+        },
+
+        // The reset-link form does not ask again for an address typed on the sign-in screen: it starts with the one there
+        // now, unless the person has typed another into the form itself.
+        carryAddress() {
+            const field = this.$root.querySelector('[data-auth-panel="forgot-password"] input[type="email"]');
+
+            if (this.mode !== 'forgot-password' || ! field || ! ['', field.dataset.carried].includes(field.value)) {
+                return;
+            }
+
+            field.dataset.carried = this.screen()?.email ?? '';
+            field.value = field.dataset.carried;
         },
 
         // The sign-in screen moved on from the email: the dialog is named for what it now asks — the password of an

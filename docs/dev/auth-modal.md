@@ -87,11 +87,13 @@ and the dialog comes back in that state, saying where the link went: nobody
 types an address twice. "Set a password" marks its request (`_auth_set_password`),
 and the screen speaks of setting a password, not of resetting one. A game's
 sign-up does the same. "Set a password" in the notice of a switched-off
-provider, shown before any address is known, switches to the state's form
-without navigation, reload or URL change, with whatever address was typed so
-far in it; the link at the bottom leads back. There are no tabs, and nothing
-switches between login and registration: the email decides. The screen is `<x-auth.panel>`, in a
-fixed order:
+provider switches to the state's form without navigation, reload or URL
+change, with whatever address was typed so far in it (on the standalone page
+it is a link to `/forgot-password`); the link at the bottom leads back. The
+notice goes once the address turns out to be an account's with no password:
+the provider step says the same, and sends the link. There are no tabs, and
+nothing switches between login and registration: the email decides. The screen
+is `<x-auth.panel>`, in a fixed order:
 
 1. Google, then Facebook (`<x-auth.social-buttons>`)
 2. the `or` divider
@@ -180,7 +182,7 @@ backslash, control character or whitespace. Anything else becomes `/`.
 |---|---|---|
 | success | as before (`intended`, or the dashboard) | the page it was opened on, through Laravel's intended URL |
 | validation failure | back to the page, default error bag | the page it was opened on, `authModal` error bag |
-| reset link sent | back to the page, saying where it went | the page it was opened on, modal open in the reset-link state, saying so |
+| reset link sent | `/forgot-password`, saying where it went | the page it was opened on, modal open in the reset-link state, saying so |
 | expected provider failure | `/login` with the message | the page it was opened on, modal open in the mode it started in |
 | pending social link | `/login` with the message | the page it was opened on, modal open in **login** mode |
 

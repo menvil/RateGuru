@@ -125,6 +125,33 @@ it('asks for a reset link in the same dialog, with the address typed so far, and
         ->assertScript('window.__rgSameDocument', 'yes');
 
     waitForScript($page, 'document.activeElement.id', 'modal-email-first');
+
+    // The address put right there is the one the form has the next time.
+    $page->type('[data-testid="modal-email-first-email"]', 'remembered@rateguru.test')
+        ->click(SIGN_IN_PANEL.' [data-testid="social-unavailable-set-password"]')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'remembered@rateguru.test');
+
+    // One typed into the form itself stays; a field left empty takes the sign-in screen's again.
+    foreach (['another@rateguru.test' => 'another@rateguru.test', '' => 'remembered@rateguru.test'] as $typed => $kept) {
+        $page->type('[data-testid="auth-modal-forgot-password-email"]', $typed)
+            ->click(FORGOT_PASSWORD_PANEL.' [data-testid="auth-switch-to-login"]')
+            ->click(SIGN_IN_PANEL.' [data-testid="social-unavailable-set-password"]')
+            ->assertValue('[data-testid="auth-modal-forgot-password-email"]', $kept);
+    }
+});
+
+it('offers to set a password once, in the step of an account whose provider is switched off', function () {
+    $user = User::factory()->withoutPassword()->create(['email' => 'social.only@rateguru.test']);
+    SocialAccount::factory()->facebook()->for($user)->create();
+    switchSignInProviders(['facebook' => false]);
+
+    $page = visit(route('login'))->assertVisible('[data-testid="social-unavailable-notice"]');
+
+    continueWithEmail($page, 'social.only@rateguru.test', 'provider', 'page')
+        ->assertVisible('[data-testid="page-email-first-set-password"]')
+        ->assertMissing('[data-testid="social-unavailable-notice"]')
+        ->click('[data-testid="page-email-first-change"]')
+        ->assertVisible('[data-testid="social-unavailable-notice"]');
 });
 
 it('names the provider an account without a password signs in with, and emails the link to set one at a press', function () {

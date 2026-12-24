@@ -265,4 +265,4 @@
     </div>
 </form>
 {{-- Where those two send the link from: the site's dialog says that it was sent, over the game the person comes back to. --}}
-<x-auth.password-link-form id="game-password-link-{{ $stepKey }}" :surface="AuthSurfaceContext::MODAL" :return-to="$signup['returnTo']" wire:ignore wire:key="game-password-link-{{ $stepKey }}" data-testid="game-password-link" />
+<x-auth.password-link-form id="game-password-link-{{ $stepKey }}" :surface="AuthSurfaceContext::MODAL" :return-to="$signup['returnTo']" :email="$failed ? old('email') : ''" wire:ignore wire:key="game-password-link-{{ $stepKey }}" data-testid="game-password-link" />
