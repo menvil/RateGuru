@@ -106,7 +106,8 @@ it('puts the cursor in the reply\'s field when Reply is pressed, and keeps what 
 })->with(['at a computer' => [false], 'on a phone' => [true]]);
 
 it('puts a member\'s cursor in the comment field from the comment button of a post, and leaves a guest to read', function (string $where, bool $member) {
-    ProjectSettings::factory()->create(['feature_flags' => ['post_detail_overlay_mode' => true]]);
+    // The feed opens a post beside itself, unless it opens it in a panel over the page.
+    ProjectSettings::factory()->create(['feature_flags' => ['post_detail_overlay_mode' => $where !== 'its card, beside the feed']]);
     $post = Post::factory()->published()->create();
     Comment::factory()->for($post)->create();
 
@@ -114,13 +115,16 @@ it('puts a member\'s cursor in the comment field from the comment button of a po
         actingAs(User::factory()->create());
     }
 
-    $page = visit($where === 'its page' ? route('posts.show', $post) : route('feed'));
+    $page = visit($where === 'its page' ? route('posts.show', $post) : route('feed'))->resize(1440, 900);
+    $button = '[data-testid="post-card"][data-post-id="'.$post->id.'"] button:has([data-comments-count])';
 
     if ($where === 'its page') {
         $page->click('[data-testid="post-show-comments-scroll"]');
-    } elseif ($where === 'its card') {
+    } elseif ($where === 'its card, beside the feed') {
+        $page->click($button);
+    } elseif ($where === 'its card, over the feed') {
         waitForPostDetailOverlay($page);
-        $page->click('[data-testid="post-card"][data-post-id="'.$post->id.'"] button:has([data-comments-count])');
+        $page->click($button);
     } else {
         openPostInOverlay($page, $post);
         $page->click('[data-testid="post-detail-overlay"] [data-testid="post-drawer-comments"]');
@@ -135,7 +139,19 @@ it('puts a member\'s cursor in the comment field from the comment button of a po
     $page->assertVisible('[data-testid="comment-body"]');
     proveNothingHappensFor($page, 0.6, 'the cursor going into a field that takes nothing from a guest')
         ->assertScript('document.activeElement.dataset.testid !== "comment-body"');
-})->with(['its page', 'its card', 'its panel'])->with(['a member' => [true], 'a guest' => [false]]);
+})->with(['its page', 'its card, beside the feed', 'its card, over the feed', 'its panel'])->with(['a member' => [true], 'a guest' => [false]]);
+
+it('leaves the cursor to a member who went on to search while the post was opening', function () {
+    $post = Post::factory()->published()->create();
+    actingAs(User::factory()->create());
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertPresent('[data-testid="post-card"][data-post-id="'.$post->id.'"]');
+    $page->script("() => { document.querySelector('[data-testid=\"post-card\"] button:has([data-comments-count])').click(); const search = [...document.querySelectorAll('header input[type=\"search\"], header input[name=\"q\"]')].find((field) => field.checkVisibility()); search.dataset.typedIn = 'yes'; search.focus(); return true; }");
+    waitForScript($page, "!! document.querySelector('[data-testid=\"post-detail-column\"] [data-comment-field]')");
+
+    proveNothingHappensFor($page, 0.6, 'the comment field taking the cursor from the search')
+        ->assertScript('document.activeElement.dataset.typedIn', 'yes');
+});
 
 it('shows the rest of a thread on its button and hands the focus to the first reply it brings', function () {
     $post = Post::factory()->published()->create();

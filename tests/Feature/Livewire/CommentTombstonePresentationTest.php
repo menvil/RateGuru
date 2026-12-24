@@ -43,7 +43,8 @@ function tombstoneThread(string $kind): array
 it('renders an author-deleted parent as a neutral tombstone above its reply', function () {
     [$post, $parent, $reply] = tombstoneThread('deleted');
 
-    Livewire::test(CommentsSection::class, ['postId' => $post->id])
+    // A member, who is offered Reply wherever there is one.
+    Livewire::actingAs(User::factory()->create())->test(CommentsSection::class, ['postId' => $post->id])
         ->assertSee('[comment deleted]')
         ->assertSee('Reply that must survive')
         ->assertDontSee('Sensitive original body')
@@ -59,7 +60,8 @@ it('renders an author-deleted parent as a neutral tombstone above its reply', fu
 it('renders a moderator-hidden parent as a removed-by-moderator tombstone', function () {
     [$post, $parent] = tombstoneThread('hidden');
 
-    Livewire::test(CommentsSection::class, ['postId' => $post->id])
+    // A member, who is offered Reply wherever there is one.
+    Livewire::actingAs(User::factory()->create())->test(CommentsSection::class, ['postId' => $post->id])
         ->assertSee('[comment removed by moderator]')
         ->assertSee('Reply that must survive')
         ->assertDontSee('Sensitive original body')

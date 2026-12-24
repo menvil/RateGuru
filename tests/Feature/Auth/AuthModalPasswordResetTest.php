@@ -62,7 +62,8 @@ it('says that the link was sent, and when another can be, to a second request wi
         ->and($page->evaluate("string({$screen})"))->toContain('ivan@example.com')
         ->and($page->evaluate("string({$screen}//*[@data-testid=\"{$testId}-wait\"])"))->toBe(trans('auth.verify_email.throttled', ['minutes' => 1]))
         // Read out with the words that take the focus.
-        ->and($page->evaluate("string({$screen}//*[@role=\"status\"]/@aria-describedby)"))->toBe($page->evaluate("string({$screen}//*[@data-testid=\"{$testId}-wait\"]/@id)"))
+        ->and($page->evaluate("string({$screen}//*[@role=\"status\"]/@aria-describedby)"))->toBe("{$testId}-wait")
+        ->and($page->evaluate("string({$screen}//*[@data-testid=\"{$testId}-wait\"]/@id)"))->toBe("{$testId}-wait")
         ->and($page->query("{$screen}//*[@data-testid=\"{$testId}-refused\"]")->length)->toBe(0);
     Notification::assertCount(1);
 })->with(['the dialog', 'the page'])->with([

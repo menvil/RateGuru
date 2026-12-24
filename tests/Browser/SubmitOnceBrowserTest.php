@@ -50,10 +50,12 @@ it('sends a form pressed twice once, and takes a press again when the first led 
 
 it('shows a double click the screen of the link sent, and sends one', function () {
     Notification::fake();
+    // As the site answers, no sooner than 200 ms (PasswordBroker), so that the second click finds the page still there.
+    config(['auth.timebox_duration' => 200_000]);
     User::factory()->create(['email' => 'forgetful@rateguru.test']);
 
     $page = visit(route('password.request'))->type('[data-testid="forgot-password-email"]', 'forgetful@rateguru.test');
-    $page->script("() => { window.__rgPageBeforeSubmit = true; const button = document.querySelector('[data-testid=\"forgot-password-submit\"]'); button.click(); button.click(); return true; }");
+    $page->script("() => { window.__rgPageBeforeSubmit = true; const button = document.querySelector('[data-testid=\"forgot-password-submit\"]'); button.click(); window.setTimeout(() => button.click(), 100); return true; }");
     waitForScript($page, 'window.__rgPageBeforeSubmit !== true && document.readyState === "complete"');
 
     $page->assertVisible('[data-testid="reset-link-sent"]')

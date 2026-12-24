@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\Post;
 use App\Models\User;
+use App\Support\Votes\WaitingVoter;
 
 /*
  * Every form that signs in, signs up, sets a password or emails a link takes one press at a time
@@ -38,6 +40,14 @@ it('marks the forms about a password and about confirming an address', function 
     'a first password, in the profile' => ['/profile', '/password/set-link', fn () => User::factory()->withoutPassword()->create()],
     'a first password, to confirm it is them' => ['/confirm-password', '/password/set-link', fn () => User::factory()->withoutPassword()->create()],
     'the password, to confirm it is them' => ['/confirm-password', '/confirm-password', fn () => User::factory()->create()],
+    'a password changed, in the profile' => ['/profile', '/password', fn () => User::factory()->create()],
     'an address to confirm' => ['/verify-email', '/email/verification-notification', fn () => User::factory()->unverified()->create()],
+    'an address to confirm, where votes wait for it' => ['/', '/email/verification-notification', function (): User {
+        turnGuestVotesOn();
+        $account = User::factory()->unverified()->create();
+        makeWaitingVote(WaitingVoter::ownerOfAccount($account->id), Post::factory()->published()->create(), ['user_id' => $account->id]);
+
+        return $account;
+    }],
     'an address to confirm, in the profile' => ['/profile', '/email/verification-notification', fn () => User::factory()->unverified()->create()],
 ]);

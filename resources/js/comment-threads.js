@@ -1,3 +1,5 @@
+import { typingIn } from './email-first.js';
+
 // A post's comments (livewire.comments.comments-section; docs/architecture/performance.md, "Replies on demand"): what
 // the section asks of its component beyond drawing itself again.
 //
@@ -43,8 +45,14 @@ const holdKeyboard = (button) => {
 };
 
 // The comment button leads to the comments, and a member goes on to write one: the cursor goes into their field, the
-// scroll there left to the button. A guest's field takes no words from them (comment-form), and is not marked.
-window.rgWriteComment = (within) => within?.querySelector('[data-comment-field]')?.focus({ preventScroll: true });
+// scroll there left to the button. A guest's field takes no words from them (comment-form), and is not marked. A post
+// opened from its card comes with the server's answer, and whoever is typing elsewhere by then — in the search — types
+// on there.
+window.rgWriteComment = (within) => {
+    if (! typingIn(document.body)) {
+        within?.querySelector('[data-comment-field]')?.focus({ preventScroll: true });
+    }
+};
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgCommentsSection', () => ({

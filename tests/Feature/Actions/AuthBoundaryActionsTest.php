@@ -72,10 +72,11 @@ it('sends password reset links through the reset link action', function () {
     Notification::fake();
     $user = User::factory()->create();
 
-    $status = app(SendPasswordResetLinkAction::class)->execute($user->email);
-
-    expect($status)->toBe(Password::RESET_LINK_SENT);
-    Notification::assertSentTo($user, ResetPassword::class);
+    // Sent now; asked for again within the minute, the minutes until another can be.
+    expect(app(SendPasswordResetLinkAction::class)->execute($user->email))->toBeNull()
+        ->and(app(SendPasswordResetLinkAction::class)->execute($user->email))->toBe(1)
+        ->and(fn () => app(SendPasswordResetLinkAction::class)->execute('nobody@example.com'))->toThrow(ValidationException::class);
+    Notification::assertSentToTimes($user, ResetPassword::class, 1);
 });
 
 it('resets passwords and dispatches the framework event through the reset action', function () {

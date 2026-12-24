@@ -58,7 +58,7 @@ const FOCUS_ATTEMPTS = 33;
 
 // Whether the focus is in a field someone types in — not a button, a box or a link — inside this container, and on
 // screen: the field of the step just left, hidden now, may hold the focus a moment longer.
-const typingIn = (container) => {
+export const typingIn = (container) => {
     const active = document.activeElement;
 
     return !! active && container.contains(active) && active.getClientRects().length > 0
