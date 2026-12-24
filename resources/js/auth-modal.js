@@ -17,6 +17,8 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
         trigger: 'other',
         // The sign-in screen's address the reset-link form last took; both start with the one a link has just been sent to.
         carried,
+        // Counts the screens shown, one after another: an answer is for the one it was asked on (password-link.js).
+        visit: 0,
 
         init() {
             // Opened by the server: a failed submission or a provider round
@@ -29,7 +31,7 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
             }
         },
 
-        // Opens the dialog, or switches the state of the one already open.
+        // Opens the dialog, or switches the state of the one already open — to what was just `sent`, where a link was.
         show(detail) {
             // Opened anew, in whichever state, the sign-in screen starts from the email again, whatever step it was
             // left on: a person who closed it on a password and pressed Sign up wants the start, not that password.
@@ -40,6 +42,7 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
             this.trigger = detail?.trigger ?? (this.open ? this.trigger : 'other');
             this.mode = normalize(detail?.mode);
             this.opened = this.mode;
+            this.visit++;
 
             // What the server said of the last try was drawn with the page, and stays in it until it is taken away: it no
             // longer stands once the person has closed the dialog or gone to its other screen.
@@ -49,6 +52,11 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
 
             if (fresh) {
                 this.screen()?.change?.();
+            }
+
+            // After the last try's words are gone: the new screen comes with its own.
+            if (detail?.sent) {
+                this.draw(detail.sent);
             }
 
             this.carryAddress();
@@ -61,8 +69,26 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
             this.showChallenge();
         },
 
+        // The screen that says a link was sent, drawn by the server (password-link.js), takes the place of the form that
+        // asked for it. Logging in goes on with the address the link went to: on the step it was on or, for another one,
+        // anew.
+        draw({ email, title, panel }) {
+            this.$root.querySelector('[data-auth-panel="forgot-password"]').innerHTML = panel;
+            this.$root.querySelector('[data-auth-title="forgot-password"]').textContent = title;
+
+            const screen = this.screen();
+
+            if (screen && screen.email !== email) {
+                screen.change();
+                screen.email = email;
+            }
+
+            this.carried = email;
+        },
+
         // The reset-link form does not ask again for an address typed on the sign-in screen: it takes the one there, and
-        // takes it again once another is typed there. One typed into the form itself since then stays.
+        // takes it again once another is typed there — a link sent to the one before is no answer for it, and the form is
+        // back. One typed into the form itself since then stays.
         carryAddress() {
             const field = this.$root.querySelector('[data-auth-panel="forgot-password"] input[type="email"]');
 
@@ -72,8 +98,17 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
 
             const typed = this.screen()?.email ?? '';
 
-            if (field.value === '' || (typed !== '' && typed !== this.carried)) {
+            const another = typed !== '' && typed !== this.carried;
+
+            if (field.value === '' || another) {
                 field.value = typed;
+            }
+
+            // The screen that says where a link went shows the form it holds (reset-link-sent.blade.php).
+            const screen = window.Alpine.$data(field);
+
+            if (another && 'changing' in screen) {
+                screen.changing = true;
             }
 
             this.carried = typed;
@@ -82,6 +117,8 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
         // The sign-in screen moved on from the email: the dialog is named for what it now asks — the password of an
         // account, or the rest of a new one — and the sign-up form, now really shown, is counted.
         stepped(step) {
+            this.visit++;
+
             if (! this.open || this.mode === 'forgot-password') {
                 return;
             }

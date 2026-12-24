@@ -23,7 +23,7 @@
     $bag = ($errors ?? new ViewErrorBag)->getBag($isModal ? AuthSurfaceContext::ERROR_BAG : 'default');
 @endphp
 
-<form method="POST" action="{{ route('password.email') }}" data-testid="{{ $testId }}-form" data-submit-once x-data {{ $attributes }}>
+<form method="POST" action="{{ route('password.email') }}" data-testid="{{ $testId }}-form" data-submit-once @if ($isModal) data-password-link @endif x-data {{ $attributes }}>
     @csrf
 
     @if ($isModal)
@@ -52,6 +52,10 @@
             x-on:input="if ($el.value !== $el.defaultValue) { $root.querySelectorAll('[data-server-error]').forEach((error) => error.remove()) }"
         />
         <x-input-error :messages="$active ? $bag->get('email') : []" class="mt-2" />
+        @if ($isModal)
+            {{-- For password-link.js, which has the answer without a reload: what was refused, said here. --}}
+            <template data-refusal data-too-many="{{ __('auth.email_first.too_many') }}"><x-input-error :messages="['']" class="mt-2" role="alert" /></template>
+        @endif
     </div>
 
     <x-primary-button class="mt-6 w-full" data-testid="{{ $testId }}-submit">

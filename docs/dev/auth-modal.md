@@ -8,8 +8,8 @@ direct URL, a new tab, a browser without JavaScript and an error page.
 The modal is presentation only. It posts to the same `POST /login`,
 `POST /register` and `POST /forgot-password`, links to the same
 `/auth/google` and `/auth/facebook`, and runs the same controllers and
-actions as the standalone pages. It adds no endpoint, no JSON API and no
-second way to authenticate.
+actions as the standalone pages. It adds no endpoint and no second way to
+authenticate.
 
 ## Opening it
 
@@ -129,6 +129,18 @@ it went (`<x-auth.reset-link-sent>`): Change brings the form back with the
 address in it, and Send again asks for another link for the same address. That
 second request marks itself (`_auth_resend`): once sent, the screen says it was
 sent again, and a refusal comes back to the same screen.
+
+In the dialog, and in a game's sign-up, these forms are answered without a
+reload (`data-password-link`, `resources/js/password-link.js`), so the page
+under the dialog stays as the person left it. The script asks for JSON, and
+`PasswordResetLinkController` answers with the dialog's title and the very
+panel a whole page would have drawn (`auth.password-link-sent`), which the
+dialog puts in its place (`rgAuthModal.draw`). What was refused is said under
+the address of a form that has a field for it. Anything else — a refusal of
+the buttons without one, no answer, a session run out — is posted by the
+browser, as it is on the standalone pages and without a script. A person who
+closed the dialog, went on to another of its screens or typed another address
+meanwhile is left where they are.
 
 An address is sent one link a minute. Asked for sooner — a second click on the
 button, more often than not — no other is sent, and that is no error: the same
