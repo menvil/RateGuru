@@ -49,6 +49,28 @@ it('leads to a comment with a wash of colour and no frame, though the browser ga
         ->and($page->script("getComputedStyle(document.querySelector('#comment-{$comment->id}')).backgroundColor"))->toBe('rgba(0, 0, 0, 0)');
 })->with(['drawn with the page' => [true], 'asked for by the page' => [false]]);
 
+it('washes each comment a link on the same page leads to, one led to before as well', function () {
+    $post = Post::factory()->published()->create();
+    [$first, $second] = Comment::factory()->count(2)->for($post)->create()->map(fn (Comment $comment): string => "comment-{$comment->id}")->all();
+
+    $page = visit(route('posts.show', $post))->assertPresent("#{$first}");
+    $page->script(<<<'JS'
+        () => {
+            window.washed = [];
+            document.addEventListener('animationstart', (event) => event.animationName === 'rg-comment-arrived' && window.washed.push(event.target.id));
+
+            return true;
+        }
+    JS);
+
+    $washed = [];
+    foreach ([$first, $second, $first] as $comment) {
+        $washed[] = $comment;
+        $page->script("() => { window.location.hash = '{$comment}'; return true; }");
+        waitForScript($page, "window.washed.join(' ') === '".implode(' ', $washed)."'");
+    }
+});
+
 it('frames what has the focus from the first Tab to the next press of a pointer', function () {
     Post::factory()->published()->create();
     $page = visit(route('feed'));

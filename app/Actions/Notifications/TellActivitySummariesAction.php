@@ -96,8 +96,10 @@ final readonly class TellActivitySummariesAction
             // Counted, told or not: what is switched off this evening is not told on a later one.
             User::query()->whereKey($locked->id)->toBase()->update(['activity_told_until' => $until->utc()]);
 
-            $votes = $locked->wantsNotice(NoticeKind::Votes) ? $votes : 0;
-            $followers = $follows && $locked->wantsNotice(NoticeKind::Followers) ? $followers : 0;
+            $votesWanted = $locked->wantsNotice(NoticeKind::Votes);
+            $followersWanted = $follows && $locked->wantsNotice(NoticeKind::Followers);
+            $votes = $votesWanted ? $votes : 0;
+            $followers = $followersWanted ? $followers : 0;
 
             if ($votes + $followers === 0) {
                 return false;
@@ -106,10 +108,11 @@ final readonly class TellActivitySummariesAction
             $unread = $locked->unreadNotifications()->where('type', ActivitySummaryNotification::class)->first();
 
             if ($unread !== null) {
-                // Both in one, and no more than there is by now: a vote taken back and given again is one.
+                // Both in one, and no more than there is by now: a vote taken back and given again is one. What was
+                // switched off since is not said again.
                 $since = CarbonImmutable::parse((string) $unread->data['since']);
-                $votes = min($votes + (int) $unread->data['votes'], $this->activity->votes($locked, $since, $until));
-                $followers = min($followers + (int) $unread->data['followers'], $this->activity->followers($locked, $since, $until));
+                $votes = $votesWanted ? min($votes + (int) $unread->data['votes'], $this->activity->votes($locked, $since, $until)) : 0;
+                $followers = $followersWanted ? min($followers + (int) $unread->data['followers'], $this->activity->followers($locked, $since, $until)) : 0;
             }
 
             $summary = new ActivitySummaryNotification($votes, $followers, overDays: $unread !== null, since: $since);

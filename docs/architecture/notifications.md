@@ -73,13 +73,15 @@ brought nothing says nothing.
   a downvote the downvote's.
 - **On one evening.** `users.activity_told_until` keeps up to which moment a
   member's news was counted; the next evening goes on from there, so one the
-  scheduler missed loses nothing. The first counts three days back. Between
-  two there are 18 hours at least, whatever the days of someone who moves time
-  zones say. A vote taken back and given again after the evening is news
-  again.
+  scheduler missed loses nothing. The first counts three days back, and whoever
+  had news in the last three days is looked at: what came before a longer
+  outage is told with the next news. Between two there are 18 hours at least,
+  whatever the days of someone who moves time zones say. A vote taken back and
+  given again after the evening is news again.
 - **Not read yet**, it gives way to the new one, which counts both and says
   "While you were away: …", under the same id. It says no more than there is by
-  then: a vote taken back and given again meanwhile is one.
+  then: a vote taken back and given again meanwhile is one. What the member
+  switched off since is left out of it.
 - It leads to the member's own profile, under the name they have now.
 
 ## Choices
@@ -103,8 +105,9 @@ processed, a challenge's prize, a change to how they sign in.
 The kinds switched off are kept in `users.notices_off`; that of followed
 authors in `users.notify_followed_author_posts`, by which followers are looked
 for thousands at a time. Each notice asks in its `via()`
-(`NoticeKind::channelsTo()`), so nothing is written for one switched off; an
-unread one written before stays as it is. A post's author who switched one of
+(`NoticeKind::channelsTo()`) of the member as they are saved at that moment,
+so nothing is written for one switched off; an unread one written before stays
+as it is. A post's author who switched one of
 two overlapping kinds off hears by the other: a reply to their own comment
 under their post is a comment on it once replies are off. The evening's
 summary goes by the switches as they are that evening: what it leaves out is

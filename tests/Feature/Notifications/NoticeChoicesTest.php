@@ -14,6 +14,7 @@ use App\Notifications\ChallengeCompletedNotification;
 use App\Notifications\CommentRepliedNotification;
 use App\Notifications\LevelReachedNotification;
 use App\Notifications\PostCommentedNotification;
+use App\Notifications\QuestCompletedNotification;
 use App\Support\Engagement\EngagementOnSite;
 use Livewire\Livewire;
 
@@ -156,6 +157,21 @@ it('says nothing of levels and tasks once switched off, except of a prize that w
 
     $member->notify(new ChallengeCompletedNotification(1, EngagementChallengeEntry::IN_REVIEW));
     expect(noticesWrittenTo($member))->toBe([ChallengeCompletedNotification::class => 1]);
+});
+
+it('goes by the choice as it is saved, not as whoever tells read it before', function () {
+    $member = User::factory()->create();
+    $readBefore = User::query()->find($member->id);
+    $member->chooseNotice(NoticeKind::Engagement, false)->save();
+
+    $readBefore->notify(new QuestCompletedNotification(1));
+    expect($member->notifications()->count())->toBe(0);
+
+    $readBefore = User::query()->find($member->id);
+    $member->chooseNotice(NoticeKind::Engagement, true)->save();
+
+    $readBefore->notify(new QuestCompletedNotification(1));
+    expect($member->notifications()->count())->toBe(1);
 });
 
 it('forgets the choices of a deleted account', function () {

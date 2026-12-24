@@ -128,6 +128,7 @@ it('leaves out a vote taken back and what a deleted post had', function () {
     PostVote::query()->first()->delete();
     $gone = Post::factory()->published()->for($this->member)->create();
     votesFor($gone, 5);
+    votesFor(Comment::factory()->for($this->member)->for($gone)->create(), 4);
     $gone->delete();
 
     tellSummaries('2027-01-10 18:00:00');
@@ -211,6 +212,20 @@ it('tells later nothing that came while it was switched off', function () {
     expect(tellSummaries('2027-01-11 18:00:00'))->toBe(1)
         ->and(summaries($this->member))->toBe(['1 upvote']);
 });
+
+it('says nothing again of what was switched off since the summary not read yet', function (string $off, string $expected) {
+    votesFor($this->post, 2);
+    followersOf($this->member, 3);
+    tellSummaries('2027-01-10 18:00:00');
+
+    $this->member->forceFill(['notices_off' => [$off]])->save();
+    $this->travelTo(CarbonImmutable::parse('2027-01-11 09:00:00', 'UTC'));
+    votesFor($this->post, 1);
+    followersOf($this->member, 1);
+    tellSummaries('2027-01-11 18:00:00');
+
+    expect(summaries($this->member))->toBe([$expected]);
+})->with([['votes', 'While you were away: 4 new followers'], ['followers', 'While you were away: 3 upvotes']]);
 
 it('counts nobody twice in one notice, nor what was taken back since', function () {
     $fan = User::factory()->create();

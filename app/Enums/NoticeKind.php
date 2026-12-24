@@ -25,9 +25,18 @@ enum NoticeKind: string
         return ! $notifiable instanceof User || $notifiable->wantsNotice($this);
     }
 
-    /** @return list<string> the channels of a notice of this kind to them: their bell, or none */
+    /**
+     * Asked of the member as they are saved now: whoever tells may have read them, and hundreds of others with them, a
+     * while ago.
+     *
+     * @return list<string> the channels of a notice of this kind to them: their bell, or none
+     */
     public function channelsTo(object $notifiable): array
     {
-        return $this->isWantedBy($notifiable) ? ['database'] : [];
+        $member = $notifiable instanceof User
+            ? User::query()->select(['id', 'notices_off', 'notify_followed_author_posts'])->find($notifiable->getKey()) ?? $notifiable
+            : $notifiable;
+
+        return $this->isWantedBy($member) ? ['database'] : [];
     }
 }

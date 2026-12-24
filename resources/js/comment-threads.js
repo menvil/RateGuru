@@ -15,7 +15,14 @@
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgCommentsSection', () => ({
         init() {
+            this.follow = () => this.revealLinked();
+            // Another comment's link on the same page changes the address alone.
+            window.addEventListener('hashchange', this.follow);
             this.revealLinked();
+        },
+
+        destroy() {
+            window.removeEventListener('hashchange', this.follow);
         },
 
         revealLinked() {
@@ -23,7 +30,13 @@ document.addEventListener('alpine:init', () => {
             // In this section: the same post's comments can be on the page twice (the feed's panel beside the list,
             // and its overlay on a narrow screen), and the other may hold the comment this one was drawn without.
             const target = () => linked && this.$root.querySelector(`#${CSS.escape(`comment-${linked[1]}`)}`);
-            const wash = () => target()?.classList.add('rg-comment-arrived');
+            const wash = () => {
+                const comment = target();
+                comment?.classList.remove('rg-comment-arrived');
+                // Laid out without it, so one washed before is washed anew.
+                void comment?.offsetWidth;
+                comment?.classList.add('rg-comment-arrived');
+            };
 
             if (! linked) {
                 return;
