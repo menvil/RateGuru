@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Tämä käyttäjä ei ole vielä julkaissut mitään.',
     'no_activity' => 'Ei vielä toimintaa',
     'activity_private' => 'Tämän käyttäjän toiminta on yksityistä.',
-    'rating_activity_visibility' => 'Arviointitoiminnan näkyvyys',
-    'visibility_private' => 'Yksityinen (vain sinä)',
-    'visibility_public' => 'Julkinen',
+    'rating_activity_visibility' => 'Kuka näkee arvioni',
+    'visibility_private' => 'Vain minä',
+    'visibility_public' => 'Kaikki',
     'joined' => 'Liittynyt',
     'public_posts' => 'Julkaisut',
     'stats' => 'Tilastot',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Poista tili',
-        'description' => 'Tilisi ja kaikki sen sisältö poistetaan pysyvästi. Lataa ensin talteen kaikki, minkä haluat säilyttää.',
+        'description' => 'Profiilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Jos haluat poistaa myös julkaisut ja kommentit, poista ne ensin.',
         'action' => 'Poista tili',
         'confirm_title' => 'Poistetaanko tilisi?',
-        'confirm_with_password' => 'Tilisi ja kaikki sen sisältö poistetaan pysyvästi. Vahvista antamalla salasanasi.',
-        'confirm_with_email' => 'Tilisi ja kaikki sen sisältö poistetaan pysyvästi. Tililläsi ei ole salasanaa, joten vahvista kirjoittamalla sähköpostiosoitteesi (:email).',
+        'confirm_with_password' => 'Profiilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Vahvista antamalla salasanasi.',
+        'confirm_with_email' => 'Profiilisi poistetaan pysyvästi. Julkaisusi, kommenttisi ja äänesi jäävät sivustolle ilman nimeäsi. Tililläsi ei ole salasanaa, joten vahvista kirjoittamalla sähköpostiosoitteesi (:email).',
         'email_mismatch' => 'Tämä ei ole tilisi sähköpostiosoite.',
     ],
 

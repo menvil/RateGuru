@@ -12,7 +12,7 @@ return [
         'subject' => 'Kinnitage oma e-posti aadress',
         'line' => 'Konto seadistamise lõpetamiseks kinnitage oma e-posti aadress.',
         'action' => 'Kinnita e-posti aadress',
-        'expires' => 'Konto, mida ei kinnitata :days päeva jooksul, kustutatakse.',
+        'expires' => 'Konto, mida ei kinnitata :days päeva jooksul pärast registreerumist, kustutatakse.',
         'ignore' => 'Kui te kontot ei loonud, ei pea te midagi tegema.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Uus kontaktisõnum: :subject',
-        'heading' => 'Uus kontaktisõnum',
+        'subject' => 'Uus sõnum saidilt: :subject',
+        'heading' => 'Uus sõnum kontaktivormilt',
         'name' => 'Nimi',
         'email' => 'E-post',
         'message_subject' => 'Teema',

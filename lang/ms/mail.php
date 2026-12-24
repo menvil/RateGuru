@@ -6,13 +6,13 @@ return [
     'fallback_greeting' => 'Helo!',
     'error_greeting' => 'Alamak!',
     'rights_reserved' => 'Hak cipta terpelihara.',
-    'action_fallback' => 'Jika butang “:action” tidak berfungsi, salin pautan ini ke dalam pelayar anda:',
+    'action_fallback' => 'Jika butang “:action” tidak berfungsi, salin pautan ini dan tampal pada bar alamat pelayar anda:',
 
     'verify' => [
         'subject' => 'Sahkan alamat e-mel anda',
         'line' => 'Sila sahkan alamat e-mel anda untuk melengkapkan persediaan akaun anda.',
         'action' => 'Sahkan alamat e-mel',
-        'expires' => 'Akaun yang tidak disahkan dalam tempoh :days hari akan dipadamkan.',
+        'expires' => 'Akaun yang tidak disahkan dalam tempoh :days hari selepas pendaftaran akan dipadamkan.',
         'ignore' => 'Jika anda tidak mencipta akaun, anda tidak perlu berbuat apa-apa.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Mesej hubungan baharu: :subject',
-        'heading' => 'Mesej hubungan baharu',
+        'subject' => 'Mesej baharu daripada laman: :subject',
+        'heading' => 'Mesej baharu daripada laman',
         'name' => 'Nama',
         'email' => 'E-mel',
         'message_subject' => 'Subjek',

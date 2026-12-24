@@ -100,7 +100,7 @@ return [
         'gate_eyebrow' => 'Boss a létra tetején',
         'gate_title' => 'Mentse el a haladását, mielőtt :rival ellen játszik',
         'gate_text' => 'Fiók nélkül a győzelmei nem lesznek elmentve.',
-        'gate_account_only' => ':rival ellen csak fiókkal lehet játszani.',
+        'gate_account_only' => 'Fiókra van szüksége, hogy :rival ellen játszhasson.',
         'gate_skip' => 'Most nem',
         'champion_title' => 'Legyőzte a bosst!',
         'champion_text' => 'Legyőzött :count ellenfelet egymás után.|Mind a(z) :count ellenfelet legyőzte egymás után.',

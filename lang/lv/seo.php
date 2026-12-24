@@ -5,8 +5,8 @@ return [
         'page_title' => ':page. lapa',
     ],
     'sfw_feed' => [
-        'title' => 'Droši darbā',
-        'description' => ':site ieraksti, kas ir droši darbā.',
+        'title' => 'SFW ieraksti',
+        'description' => 'SFW ieraksti vietnē :site: bez atklāta satura attēliem un video.',
     ],
     'post' => [
         'description' => ':title — apskatiet un novērtējiet šo ierakstu vietnē :site.',

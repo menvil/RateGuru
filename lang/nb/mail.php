@@ -12,7 +12,7 @@ return [
         'subject' => 'Bekreft e-postadressen din',
         'line' => 'Bekreft e-postadressen din for å fullføre oppsettet av kontoen.',
         'action' => 'Bekreft e-postadressen',
-        'expires' => 'En konto som ikke er bekreftet innen :days dager, blir slettet.',
+        'expires' => 'En konto som ikke er bekreftet innen :days dager etter registreringen, blir slettet.',
         'ignore' => 'Hvis du ikke har opprettet en konto, trenger du ikke gjøre noe.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Ny kontaktmelding: :subject',
-        'heading' => 'Ny kontaktmelding',
+        'subject' => 'Ny melding via kontaktskjemaet: :subject',
+        'heading' => 'Ny melding via kontaktskjemaet',
         'name' => 'Navn',
         'email' => 'E-post',
         'message_subject' => 'Emne',

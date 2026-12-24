@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Bảng xếp hạng', 'description' => 'Khi có người vượt bạn trên bảng xếp hạng.'],
         'new_duel' => ['title' => 'Trận đấu tay đôi mới', 'description' => 'Khi có trận đấu tay đôi mới.'],
         'rematch' => ['title' => 'Tái đấu', 'description' => 'Khi đối thủ từng thắng bạn sẵn sàng tái đấu.'],
-        'votes_waiting' => ['title' => 'Lượt bình chọn đang chờ', 'description' => 'Khi những lượt bình chọn của bạn lúc còn là khách vẫn cần có tài khoản để được tính.'],
+        'votes_waiting' => ['title' => 'Lượt bình chọn chưa được tính', 'description' => 'Khi lượt bình chọn của bạn vẫn chưa được tính.'],
         'come_back' => ['title' => 'Có gì mới', 'description' => 'Khi bạn đã vài ngày chưa ghé qua.'],
         'top_of_day' => ['title' => 'Nổi bật hôm nay', 'description' => 'Những bài đăng được bình chọn nhiều nhất trong ngày.'],
     ],

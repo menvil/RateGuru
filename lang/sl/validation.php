@@ -5,7 +5,7 @@ return [
     'required' => 'Polje :attribute je obvezno.',
     'string' => 'Polje :attribute mora biti besedilo.',
     'max' => [
-        'array' => 'Število elementov v polju :attribute ne sme presegati :max.',
+        'array' => 'V polju :attribute izberite največ :max.',
         'file' => 'Datoteka v polju :attribute ne sme biti večja od :max KB.',
         'string' => 'Število znakov v polju :attribute ne sme presegati :max.',
     ],
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Oblika polja :attribute je neveljavna.',
     'regex' => 'Oblika polja :attribute je neveljavna.',
     'uploaded' => 'Datoteke v polju :attribute ni bilo mogoče naložiti.',
-    'url' => 'Polje :attribute mora biti veljaven URL.',
+    'url' => 'Polje :attribute mora vsebovati veljavno povezavo.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'geslo',
         'profile_website_url' => 'spletna stran',
         'reason' => 'razlog',
-        'sourceUrl' => 'URL vira',
+        'sourceUrl' => 'povezava do vira',
         'subject' => 'zadeva',
         'tagIds' => 'oznake',
         'title' => 'naslov',
-        'url' => 'URL',
+        'url' => 'povezava',
         'username' => 'uporabniško ime',
         'authorAnswers' => 'odgovor',
         'avatar' => 'profilna slika',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Polje :attribute mora biti datoteka.',
     'mimetypes' => 'Polje :attribute mora biti datoteka vrste: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Gesli se ne ujemata.',
+        ],
+        'email' => [
+            'unique' => 'Račun s tem e-poštnim naslovom že obstaja.',
+        ],
+        'username' => [
+            'unique' => 'To uporabniško ime je že zasedeno.',
+        ],
+    ],
 ];

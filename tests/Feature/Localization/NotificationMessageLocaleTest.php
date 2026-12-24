@@ -33,7 +33,7 @@ it('renders a stored key in the reader language', function (string $locale, stri
     expect($message)->toBe($expected);
 })->with([
     ['en', 'Kate Moss commented on your post'],
-    ['ru', 'Kate Moss прокомментировал ваш пост'],
+    ['ru', 'Новый комментарий к вашему посту от пользователя Kate Moss'],
     ['bg', 'Kate Moss коментира вашия пост'],
 ]);
 
@@ -89,13 +89,13 @@ it('substitutes every parameter a message declares', function () {
     expect(NotificationMessage::for(notificationWith([
         'message_key' => 'ui.notifications.messages.followed_author_posted',
         'message_params' => ['name' => 'Kate Moss', 'title' => 'Закат'],
-    ])))->toBe('Kate Moss опубликовал Закат')
+    ])))->toBe('Новый пост от пользователя Kate Moss: Закат')
         // A dropped :placeholder in a translation is the classic way this
         // breaks, and it shows up as the raw token surviving the render.
         ->and(NotificationMessage::for(notificationWith([
             'message_key' => 'ui.notifications.messages.followed_author_posted',
             'message_params' => ['name' => 'Kate Moss', 'title' => 'Закат'],
-        ])))->not->toContain(':');
+        ])))->not->toMatch('/:[a-z_]+/');
 });
 
 it('still renders rows written before the switch', function () {
@@ -185,7 +185,7 @@ it('rebuilds keys from structured fields, not from English prose', function () {
         ->and($data['message'])->toBe('@kate posted Sunset');
 
     app()->setLocale('ru');
-    expect(NotificationMessage::for(notificationWith($data)))->toBe('kate опубликовал Sunset');
+    expect(NotificationMessage::for(notificationWith($data)))->toBe('Новый пост от пользователя kate: Sunset');
 });
 
 it('is idempotent', function () {

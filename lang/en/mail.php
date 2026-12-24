@@ -12,7 +12,7 @@ return [
         'subject' => 'Confirm your email address',
         'line' => 'Please confirm your email address to finish setting up your account.',
         'action' => 'Confirm email address',
-        'expires' => 'An account that is not confirmed within :days days is deleted.',
+        'expires' => 'An account that is not confirmed within :days days of signing up is deleted.',
         'ignore' => 'If you did not create an account, you do not need to do anything.',
     ],
 

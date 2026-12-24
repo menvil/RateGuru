@@ -5,8 +5,8 @@ return [
     'required' => 'Medan :attribute diperlukan.',
     'string' => 'Medan :attribute mestilah rentetan.',
     'max' => [
-        'array' => 'Medan :attribute tidak boleh mempunyai lebih daripada :max item.',
-        'file' => 'Medan :attribute tidak boleh melebihi :max kilobait.',
+        'array' => 'Pilih tidak lebih daripada :max item dalam medan :attribute.',
+        'file' => 'Medan :attribute tidak boleh melebihi :max KB.',
         'string' => 'Medan :attribute tidak boleh melebihi :max aksara.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Format medan :attribute tidak sah.',
     'regex' => 'Format medan :attribute tidak sah.',
     'uploaded' => 'Fail :attribute gagal dimuat naik.',
-    'url' => 'Medan :attribute mestilah URL yang sah.',
+    'url' => 'Medan :attribute mestilah pautan yang sah.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'kata laluan',
         'profile_website_url' => 'laman web',
         'reason' => 'sebab',
-        'sourceUrl' => 'URL sumber',
+        'sourceUrl' => 'pautan sumber',
         'subject' => 'subjek',
         'tagIds' => 'tag',
         'title' => 'tajuk',
-        'url' => 'URL',
+        'url' => 'pautan',
         'username' => 'nama pengguna',
         'authorAnswers' => 'jawapan',
         'avatar' => 'avatar',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Medan :attribute mestilah fail.',
     'mimetypes' => 'Medan :attribute mestilah fail jenis: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Kata laluan tidak sepadan.',
+        ],
+        'email' => [
+            'unique' => 'Akaun dengan e-mel ini sudah wujud.',
+        ],
+        'username' => [
+            'unique' => 'Nama pengguna ini telah pun digunakan.',
+        ],
+    ],
 ];

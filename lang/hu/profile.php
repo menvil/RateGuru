@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Ez a felhasználó még nem tett közzé bejegyzést.',
     'no_activity' => 'Még nincs tevékenység',
     'activity_private' => 'Ennek a felhasználónak a tevékenysége privát.',
-    'rating_activity_visibility' => 'Értékelési tevékenység láthatósága',
-    'visibility_private' => 'Privát (csak Ön)',
-    'visibility_public' => 'Nyilvános',
+    'rating_activity_visibility' => 'Ki láthatja az értékeléseimet',
+    'visibility_private' => 'Csak én',
+    'visibility_public' => 'Mindenki',
     'joined' => 'Csatlakozott',
     'public_posts' => 'Bejegyzések',
     'stats' => 'Statisztika',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Fiók törlése',
-        'description' => 'A fiókja és minden, ami hozzá tartozik, véglegesen törlődik. Előbb töltse le, amit meg szeretne tartani.',
+        'description' => 'A profilja véglegesen törlődik. A bejegyzései, hozzászólásai és szavazatai a neve nélkül az oldalon maradnak. Ha a bejegyzéseit és a hozzászólásait is el szeretné távolítani, előbb törölje őket.',
         'action' => 'Fiók törlése',
         'confirm_title' => 'Törli a fiókját?',
-        'confirm_with_password' => 'A fiókja és minden, ami hozzá tartozik, véglegesen törlődik. A megerősítéshez adja meg a jelszavát.',
-        'confirm_with_email' => 'A fiókja és minden, ami hozzá tartozik, véglegesen törlődik. A fiókjának nincs jelszava, ezért a megerősítéshez írja be az e-mail-címét (:email).',
+        'confirm_with_password' => 'A profilja véglegesen törlődik. A bejegyzései, hozzászólásai és szavazatai a neve nélkül az oldalon maradnak. A megerősítéshez adja meg a jelszavát.',
+        'confirm_with_email' => 'A profilja véglegesen törlődik. A bejegyzései, hozzászólásai és szavazatai a neve nélkül az oldalon maradnak. A fiókjának nincs jelszava, ezért a megerősítéshez írja be az e-mail-címét (:email).',
         'email_mismatch' => 'Ez nem az Ön fiókjának e-mail-címe.',
     ],
 

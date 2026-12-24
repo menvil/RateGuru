@@ -2,11 +2,11 @@
 
 return [
     'feed' => [
-        'page_title' => 'পৃষ্ঠা :page',
+        'page_title' => 'পেজ :page',
     ],
     'sfw_feed' => [
-        'title' => 'কাজের জন্য নিরাপদ',
-        'description' => ':site-এ কাজের জন্য নিরাপদ পোস্ট।',
+        'title' => 'SFW পোস্ট',
+        'description' => ':site-এ SFW পোস্ট: অ্যাডাল্ট ছবি ও ভিডিও ছাড়া।',
     ],
     'post' => [
         'description' => ':title — :site-এ এই পোস্টটি দেখুন ও রেটিং দিন।',

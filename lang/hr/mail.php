@@ -6,13 +6,13 @@ return [
     'fallback_greeting' => 'Pozdrav!',
     'error_greeting' => 'Ups!',
     'rights_reserved' => 'Sva prava pridržana.',
-    'action_fallback' => 'Ako gumb „:action“ ne radi, kopirajte ovu poveznicu u svoj preglednik:',
+    'action_fallback' => 'Ako gumb „:action“ ne radi, kopirajte ovu poveznicu i zalijepite je u adresnu traku preglednika:',
 
     'verify' => [
         'subject' => 'Potvrdite svoju adresu e-pošte',
         'line' => 'Potvrdite svoju adresu e-pošte da dovršite izradu računa.',
         'action' => 'Potvrdi adresu e-pošte',
-        'expires' => 'Račun koji nije potvrđen u roku od :days dana briše se.',
+        'expires' => 'Račun koji nije potvrđen u roku od :days dana od registracije briše se.',
         'ignore' => 'Ako niste izradili račun, ne trebate ništa učiniti.',
     ],
 

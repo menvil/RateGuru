@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Ljestvice', 'description' => 'Kad vas netko prestigne na ljestvici.'],
         'new_duel' => ['title' => 'Novi dvoboji', 'description' => 'Kad stigne novi dvoboj.'],
         'rematch' => ['title' => 'Revanši', 'description' => 'Kad je suparnik od kojeg ste izgubili spreman za revanš.'],
-        'votes_waiting' => ['title' => 'Glasovi na čekanju', 'description' => 'Kad glasovi koje ste dali kao gost još čekaju da budu povezani s računom.'],
+        'votes_waiting' => ['title' => 'Neuračunati glasovi', 'description' => 'Kad vaši glasovi još nisu uračunati.'],
         'come_back' => ['title' => 'Što je novo', 'description' => 'Kad vas nema nekoliko dana.'],
         'top_of_day' => ['title' => 'Najbolje objave dana', 'description' => 'Objave za koje je tog dana glasalo najviše ljudi.'],
     ],

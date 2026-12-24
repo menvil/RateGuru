@@ -5,8 +5,8 @@ return [
     'required' => 'Fältet :attribute är obligatoriskt.',
     'string' => 'Fältet :attribute måste vara en text.',
     'max' => [
-        'array' => 'Fältet :attribute får inte innehålla fler än :max objekt.',
-        'file' => 'Fältet :attribute får inte vara större än :max kilobyte.',
+        'array' => 'Välj högst :max i fältet :attribute.',
+        'file' => 'Fältet :attribute får inte vara större än :max KB.',
         'string' => 'Fältet :attribute får inte vara längre än :max tecken.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Formatet för :attribute är ogiltigt.',
     'regex' => 'Formatet för :attribute är ogiltigt.',
     'uploaded' => 'Det gick inte att ladda upp :attribute.',
-    'url' => 'Fältet :attribute måste vara en giltig webbadress.',
+    'url' => 'Fältet :attribute måste innehålla en giltig länk.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'lösenord',
         'profile_website_url' => 'webbplats',
         'reason' => 'anledning',
-        'sourceUrl' => 'källadress',
+        'sourceUrl' => 'länk till källan',
         'subject' => 'ämne',
         'tagIds' => 'taggar',
         'title' => 'titel',
-        'url' => 'webbadress',
+        'url' => 'länk',
         'username' => 'användarnamn',
         'authorAnswers' => 'svar',
         'avatar' => 'profilbild',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Fältet :attribute måste vara en fil.',
     'mimetypes' => 'Fältet :attribute måste vara en fil av typen :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Lösenorden stämmer inte överens.',
+        ],
+        'email' => [
+            'unique' => 'Det finns redan ett konto med den här e-postadressen.',
+        ],
+        'username' => [
+            'unique' => 'Användarnamnet är redan upptaget.',
+        ],
+    ],
 ];

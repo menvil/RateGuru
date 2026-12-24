@@ -47,7 +47,7 @@ return [
 
         'change' => '更改',
 
-        'signs_in_with' => '此邮箱通过 :provider 登录。',
+        'signs_in_with' => '请使用 :provider 登录此邮箱关联的账号。',
 
         'failed' => '无法检查此邮箱，请重试。',
 

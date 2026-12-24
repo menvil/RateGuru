@@ -36,6 +36,22 @@ test('new users can register', function () {
     ]);
 });
 
+test('a taken email and two passwords that differ are told in their own words, in the reader\'s language', function (string $locale, string $taken, string $differ) {
+    offerEveryInstalledLocale();
+    User::factory()->create(['email' => 'test@example.com']);
+
+    $this->withSession(['locale' => $locale])->post('/register', [
+        'name' => 'Test User',
+        'email' => 'test@example.com',
+        'password' => 'password',
+        'password_confirmation' => 'another-password',
+        'age_terms' => '1',
+    ])->assertSessionHasErrors(['email' => $taken, 'password' => $differ]);
+})->with([
+    'en' => ['en', 'An account with this email already exists.', 'The passwords do not match.'],
+    'ru' => ['ru', 'Аккаунт с такой почтой уже есть.', 'Пароли не совпадают.'],
+]);
+
 test('registration never takes a role, a status, a trust level or a confirmed address from the form', function () {
     $this->post('/register', [
         'name' => 'Test User',

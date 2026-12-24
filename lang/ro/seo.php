@@ -5,8 +5,8 @@ return [
         'page_title' => 'Pagina :page',
     ],
     'sfw_feed' => [
-        'title' => 'Sigur la locul de muncă',
-        'description' => 'Postări de pe :site sigure la locul de muncă.',
+        'title' => 'Postări SFW',
+        'description' => 'Postări SFW pe :site: fără fotografii sau videoclipuri explicite.',
     ],
     'post' => [
         'description' => ':title — vedeți și evaluați această postare pe :site.',

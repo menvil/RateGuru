@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'from_url' => 'Importovať z URL',
-    'paste_url' => 'Vložte URL…',
+    'from_url' => 'Nahrať z odkazu',
+    'paste_url' => 'Vložte odkaz…',
     'import' => 'Importovať',
     'preview' => 'Náhľad',
     'use_this' => 'Použiť',
     'cancel' => 'Zrušiť',
     'loading' => 'Načítava sa…',
 
-    'unsupported_reason_download_and_upload' => 'Túto URL nemožno importovať automaticky. Stiahnite obrázok a nahrajte ho ručne.',
+    'unsupported_reason_download_and_upload' => 'Z tohto odkazu nemožno súbor stiahnuť automaticky. Stiahnite obrázok a nahrajte ho ručne.',
 
     'errors' => [
-        'invalid_url' => 'Zadajte platnú URL.',
-        'unsafe_url' => 'Túto URL nie je bezpečné načítať.',
+        'invalid_url' => 'Zadajte platný odkaz.',
+        'unsafe_url' => 'Sťahovanie z tohto odkazu nie je bezpečné.',
         'domain_blocked' => 'Odkazy z tejto stránky nie sú podporované. Stiahnite si súbor a nahrajte ho zo svojho zariadenia.',
-        'timeout' => 'Načítanie trvalo príliš dlho. Skúste to znova.',
+        'timeout' => 'Web neodpovedal včas. Skúste to znova.',
         'too_large' => 'Tento obrázok je na import príliš veľký.',
-        'unsupported' => 'Túto URL nemožno importovať automaticky.',
+        'unsupported' => 'Z tohto odkazu nemožno súbor stiahnuť automaticky.',
         'provider_blocked' => 'Tento web načítanie zablokoval.',
-        'feature_disabled' => 'Import z URL je momentálne vypnutý.',
-        'fetch_failed' => 'Túto URL sa nepodarilo načítať. Skúste to znova.',
-        'site_refusing' => 'Web teraz tento súbor nevydá. Stiahnite si ho a nahrajte zo svojho zariadenia.',
+        'feature_disabled' => 'Nahrávanie z odkazu je momentálne vypnuté.',
+        'fetch_failed' => 'Súbor z tohto odkazu sa nepodarilo stiahnuť. Skúste to znova.',
+        'site_refusing' => 'Web teraz neumožňuje stiahnuť tento súbor automaticky. Stiahnite si ho a nahrajte zo svojho zariadenia.',
     ],
 
     'manual_upload_hint' => 'Stiahnite obrázok a nahrajte ho ručne.',

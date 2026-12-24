@@ -5,8 +5,8 @@ return [
     'required' => 'จำเป็นต้องกรอก :attribute',
     'string' => ':attribute ต้องเป็นข้อความ',
     'max' => [
-        'array' => ':attribute ต้องมีไม่เกิน :max รายการ',
-        'file' => ':attribute ต้องมีขนาดไม่เกิน :max กิโลไบต์',
+        'array' => 'เลือก :attribute ได้ไม่เกิน :max รายการ',
+        'file' => ':attribute ต้องมีขนาดไม่เกิน :max KB',
         'string' => ':attribute ต้องมีความยาวไม่เกิน :max ตัวอักษร',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'รูปแบบของ :attribute ไม่ถูกต้อง',
     'regex' => 'รูปแบบของ :attribute ไม่ถูกต้อง',
     'uploaded' => 'อัปโหลด :attribute ไม่สำเร็จ',
-    'url' => ':attribute ต้องเป็น URL ที่ถูกต้อง',
+    'url' => ':attribute ต้องเป็นลิงก์ที่ถูกต้อง',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'รหัสผ่าน',
         'profile_website_url' => 'เว็บไซต์',
         'reason' => 'เหตุผล',
-        'sourceUrl' => 'URL ต้นทาง',
+        'sourceUrl' => 'ลิงก์ต้นทาง',
         'subject' => 'หัวข้อ',
         'tagIds' => 'แท็ก',
         'title' => 'ชื่อเรื่อง',
-        'url' => 'URL',
+        'url' => 'ลิงก์',
         'username' => 'ชื่อผู้ใช้',
         'authorAnswers' => 'คำตอบ',
         'avatar' => 'รูปโปรไฟล์',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => ':attribute ต้องเป็นไฟล์',
     'mimetypes' => ':attribute ต้องเป็นไฟล์ประเภท: :values',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'รหัสผ่านไม่ตรงกัน',
+        ],
+        'email' => [
+            'unique' => 'มีบัญชีที่ใช้อีเมลนี้อยู่แล้ว',
+        ],
+        'username' => [
+            'unique' => 'ชื่อผู้ใช้นี้ถูกใช้งานแล้ว',
+        ],
+    ],
 ];

@@ -5,7 +5,7 @@ return [
     'required' => ':attribute სავალდებულოა.',
     'string' => ':attribute უნდა იყოს ტექსტი.',
     'max' => [
-        'array' => ':attribute უნდა შეიცავდეს არაუმეტეს :max ელემენტს.',
+        'array' => 'ველში :attribute შეგიძლიათ აირჩიოთ არაუმეტეს :max.',
         'file' => ':attribute არ უნდა აღემატებოდეს :max კბ-ს.',
         'string' => ':attribute არ უნდა აღემატებოდეს :max სიმბოლოს.',
     ],
@@ -29,7 +29,7 @@ return [
     'not_regex' => ':attribute არასწორი ფორმატითაა მითითებული.',
     'regex' => ':attribute არასწორი ფორმატითაა მითითებული.',
     'uploaded' => ':attribute ვერ აიტვირთა.',
-    'url' => ':attribute უნდა იყოს სწორი URL.',
+    'url' => ':attribute უნდა იყოს სწორი ბმული.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,7 +47,7 @@ return [
         'password' => 'პაროლი',
         'profile_website_url' => 'ვებსაიტი',
         'reason' => 'მიზეზი',
-        'sourceUrl' => 'წყაროს URL',
+        'sourceUrl' => 'წყაროს ბმული',
         'subject' => 'თემა',
         'tagIds' => 'თეგები',
         'title' => 'სათაური',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => ':attribute უნდა იყოს ფაილი.',
     'mimetypes' => ':attribute უნდა იყოს შემდეგი ტიპის ფაილი: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'პაროლები ერთმანეთს არ ემთხვევა.',
+        ],
+        'email' => [
+            'unique' => 'ამ ელფოსტით ანგარიში უკვე არსებობს.',
+        ],
+        'username' => [
+            'unique' => 'ეს მომხმარებლის სახელი უკვე დაკავებულია.',
+        ],
+    ],
 ];

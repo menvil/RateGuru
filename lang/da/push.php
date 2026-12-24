@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Ranglister', 'description' => 'Når nogen overhaler dig på en rangliste.'],
         'new_duel' => ['title' => 'Nye dueller', 'description' => 'Når en ny duel er klar.'],
         'rematch' => ['title' => 'Omkampe', 'description' => 'Når en rival, du har tabt til, er klar til en omkamp.'],
-        'votes_waiting' => ['title' => 'Stemmer venter', 'description' => 'Når dine stemmer som gæst stadig venter på at blive knyttet til en konto.'],
+        'votes_waiting' => ['title' => 'Stemmer, der ikke tæller endnu', 'description' => 'Når dine stemmer endnu ikke er talt med.'],
         'come_back' => ['title' => 'Nyt siden sidst', 'description' => 'Når du ikke har været her i et par dage.'],
         'top_of_day' => ['title' => 'Dagens top', 'description' => 'De opslag, der fik flest stemmer den dag.'],
     ],

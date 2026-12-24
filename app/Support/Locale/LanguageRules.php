@@ -26,10 +26,27 @@ final class LanguageRules
         'cnr' => 'sr',
     ];
 
+    /**
+     * Installed languages where a number ending in 1 takes the first form, 11 and those ending in it aside, as the
+     * Unicode rules (CLDR) have it, by code: what Laravel gives the first form to instead.
+     */
+    public const FIRST_FORM_BUT_ELEVEN = [
+        'is' => '1 alone',
+        'mk' => '11 and 111 too',
+    ];
+
     /** Installed languages whose dates Carbon writes under another locale, by code. */
     public const DATE_LOCALES = [
         'sr' => 'sr_Cyrl',
         'cnr' => 'sr_Latn_ME',
+    ];
+
+    /** What stands between the things of a list where it is not a Latin comma, by code. */
+    public const LIST_SEPARATORS = [
+        'ar' => '، ',
+        'ur' => '، ',
+        'ja' => '、',
+        'zh' => '、',
     ];
 
     /** The tag a translation into an installed language is asked for under, by code. */
@@ -141,6 +158,16 @@ final class LanguageRules
     public static function pluralLocale(string $locale): string
     {
         return self::PLURAL_RULES[$locale] ?? $locale;
+    }
+
+    /**
+     * Several things one after another, as the reader's language separates them: "votes, comments".
+     *
+     * @param  array<array-key, string>  $things
+     */
+    public static function listed(array $things): string
+    {
+        return implode(self::LIST_SEPARATORS[app()->getLocale()] ?? ', ', $things);
     }
 
     public static function dateLocale(string $locale): string

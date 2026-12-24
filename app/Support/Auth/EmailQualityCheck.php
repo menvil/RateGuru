@@ -45,10 +45,8 @@ final class EmailQualityCheck
      */
     public function refusal(array $reasons): array
     {
-        $attribute = ['attribute' => __('validation.attributes.email')];
-
         return ['email' => in_array(self::GMAIL_ALIAS, $reasons, true)
-            ? __('validation.unique', $attribute)
-            : __('validation.email', $attribute)];
+            ? __('validation.custom.email.unique')
+            : __('validation.email', ['attribute' => __('validation.attributes.email')])];
     }
 }

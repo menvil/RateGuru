@@ -185,6 +185,14 @@ it('renders a dropzone that takes pictures and videos, sends each to its own fie
         ->toContain("\$wire.cancelUpload('video')");
 });
 
+it('says before a picture is chosen which ones it takes and how large, as the settings have it', function () {
+    config(['uploads.images.mimes' => ['jpg', 'jpeg', 'webp'], 'uploads.images.max_kilobytes' => 8192]);
+
+    Livewire::actingAs(User::factory()->create())
+        ->test(UploadPostForm::class)
+        ->assertSeeInOrder(['data-testid="upload-image-hint"', 'JPEG, WebP up to 8 MB'], false);
+});
+
 it('lets Livewire take a file as large as a video, and no faster than a person sends them', function () {
     expect(config('livewire.temporary_file_upload.rules'))->toContain('max:'.config('uploads.videos.max_kilobytes'))
         ->and(config('livewire.temporary_file_upload.middleware'))->toBe('throttle:20,1')

@@ -47,7 +47,7 @@ return [
 
         'change' => 'Değiştir',
 
-        'signs_in_with' => 'Bu e-posta :provider ile giriş yapıyor.',
+        'signs_in_with' => 'Bu e-posta adresiyle giriş yapmak için :provider kullanın.',
 
         'failed' => 'Bu e-postayı kontrol edemedik. Tekrar deneyin.',
 

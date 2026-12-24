@@ -5,8 +5,8 @@ return [
     'required' => ':attributeは必須です。',
     'string' => ':attributeは文字列で指定してください。',
     'max' => [
-        'array' => ':attributeは :max 個以下にしてください。',
-        'file' => ':attributeは :max キロバイト以下のファイルにしてください。',
+        'array' => ':attributeは :max 個まで選択できます。',
+        'file' => ':attributeは :max KB 以下のファイルにしてください。',
         'string' => ':attributeは :max 文字以下で入力してください。',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => ':attributeの形式が正しくありません。',
     'regex' => ':attributeの形式が正しくありません。',
     'uploaded' => ':attributeのアップロードに失敗しました。',
-    'url' => ':attributeには有効なURLを指定してください。',
+    'url' => ':attributeには有効なリンクを指定してください。',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'パスワード',
         'profile_website_url' => 'ウェブサイト',
         'reason' => '理由',
-        'sourceUrl' => '出典URL',
+        'sourceUrl' => '出典のリンク',
         'subject' => '件名',
         'tagIds' => 'タグ',
         'title' => 'タイトル',
-        'url' => 'URL',
+        'url' => 'リンク',
         'username' => 'ユーザー名',
         'authorAnswers' => '回答',
         'avatar' => 'アバター',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => ':attributeにはファイルを指定してください。',
     'mimetypes' => ':attributeには次の形式のファイルを指定してください：:values。',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'パスワードが一致しません。',
+        ],
+        'email' => [
+            'unique' => 'このメールアドレスのアカウントはすでに存在します。',
+        ],
+        'username' => [
+            'unique' => 'このユーザー名はすでに使用されています。',
+        ],
+    ],
 ];

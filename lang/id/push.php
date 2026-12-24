@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Papan peringkat', 'description' => 'Saat seseorang menyalip Anda di papan peringkat.'],
         'new_duel' => ['title' => 'Duel baru', 'description' => 'Saat duel baru tersedia.'],
         'rematch' => ['title' => 'Tanding ulang', 'description' => 'Saat lawan yang mengalahkan Anda siap tanding ulang.'],
-        'votes_waiting' => ['title' => 'Suara menunggu', 'description' => 'Saat suara yang Anda berikan sebagai tamu masih menunggu akun.'],
+        'votes_waiting' => ['title' => 'Suara yang belum dihitung', 'description' => 'Saat suara Anda masih belum dihitung.'],
         'come_back' => ['title' => 'Ada yang baru', 'description' => 'Saat Anda sudah beberapa hari tidak mampir.'],
         'top_of_day' => ['title' => 'Terpopuler hari ini', 'description' => 'Postingan yang paling banyak mendapat suara hari itu.'],
     ],

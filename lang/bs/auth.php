@@ -76,7 +76,7 @@ return [
         'intro' => 'Radi vaše sigurnosti potvrdite da ste to vi: ponovo se prijavite računom povezanim s vašim profilom.',
         'continue_with' => 'Nastavi putem :provider računa',
         'mismatch' => 'Taj :provider račun nije onaj koji je povezan s vašim profilom.',
-        'no_method' => 'Vaš račun nema lozinku ni drugi način prijave koji trenutno radi. Prvo postavite lozinku — poslat ćemo vam link e-mailom.',
+        'no_method' => 'Vaš račun nema lozinku ni drugi način prijave koji trenutno radi. Prvo postavite lozinku pomoću linka koji ćemo vam poslati e-mailom.',
         'confirmed' => 'Potvrđeno. Sada možete nastaviti.',
     ],
 

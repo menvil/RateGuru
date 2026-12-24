@@ -5,7 +5,7 @@ return [
     'required' => 'Lauks „:attribute” ir obligāts.',
     'string' => 'Laukam „:attribute” jābūt tekstam.',
     'max' => [
-        'array' => 'Laukā „:attribute” nedrīkst būt vairāk par :max elementiem.',
+        'array' => 'Laukā „:attribute” izvēlieties ne vairāk kā :max.',
         'file' => 'Lauka „:attribute” fails nedrīkst būt lielāks par :max KB.',
         'string' => 'Lauks „:attribute” nedrīkst būt garāks par :max rakstzīmēm.',
     ],
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Lauka „:attribute” formāts nav derīgs.',
     'regex' => 'Lauka „:attribute” formāts nav derīgs.',
     'uploaded' => 'Lauka „:attribute” augšupielāde neizdevās.',
-    'url' => 'Laukā „:attribute” jābūt derīgam URL.',
+    'url' => 'Laukā „:attribute” jābūt derīgai saitei.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'parole',
         'profile_website_url' => 'vietne',
         'reason' => 'iemesls',
-        'sourceUrl' => 'avota URL',
+        'sourceUrl' => 'avota saite',
         'subject' => 'temats',
         'tagIds' => 'birkas',
         'title' => 'virsraksts',
-        'url' => 'URL',
+        'url' => 'saite',
         'username' => 'lietotājvārds',
         'authorAnswers' => 'atbilde',
         'avatar' => 'profila attēls',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Laukā „:attribute” jābūt failam.',
     'mimetypes' => 'Laukā „:attribute” jābūt šāda tipa failam: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Paroles nesakrīt.',
+        ],
+        'email' => [
+            'unique' => 'Konts ar šo e-pasta adresi jau pastāv.',
+        ],
+        'username' => [
+            'unique' => 'Šis lietotājvārds jau ir aizņemts.',
+        ],
+    ],
 ];

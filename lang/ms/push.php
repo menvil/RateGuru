@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Papan pendahulu', 'description' => 'Apabila seseorang memintas anda di papan pendahulu.'],
         'new_duel' => ['title' => 'Duel baharu', 'description' => 'Apabila duel baharu tersedia.'],
         'rematch' => ['title' => 'Perlawanan semula', 'description' => 'Apabila lawan yang pernah mengalahkan anda sedia untuk perlawanan semula.'],
-        'votes_waiting' => ['title' => 'Undian menunggu', 'description' => 'Apabila undian anda sebagai tetamu masih menunggu akaun.'],
+        'votes_waiting' => ['title' => 'Undian yang belum dikira', 'description' => 'Apabila undian anda masih belum dikira.'],
         'come_back' => ['title' => 'Apa yang baharu', 'description' => 'Apabila anda sudah beberapa hari tidak ke sini.'],
         'top_of_day' => ['title' => 'Teratas hari ini', 'description' => 'Siaran yang paling banyak menerima undian pada hari itu.'],
     ],

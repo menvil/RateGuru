@@ -38,7 +38,9 @@ none.
   cookie (`rg_game_visitor`, `GameVisitorResolver`), which the first vote gives
   the browser when it has none — anywhere on the site, not only in a game.
 - An account's are kept under `u:` and its id, with `user_id` set.
-- The person is told "saved on this device": the votes are the browser's.
+- The person is told that the votes are not counted yet and how long they are
+  kept, never that they are on the device: they are kept here, and the browser
+  only holds the cookie that leads to them.
 - Besides the browser's own limit, a guest's votes meet a generous limit for
   their network (`rate_limits.guest_vote_network`), so a script that drops
   its cookie to start afresh still meets one.

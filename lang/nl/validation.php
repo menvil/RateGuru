@@ -5,8 +5,8 @@ return [
     'required' => 'Het veld :attribute is verplicht.',
     'string' => 'Het veld :attribute moet een tekst zijn.',
     'max' => [
-        'array' => 'Het veld :attribute mag niet meer dan :max items bevatten.',
-        'file' => 'Het veld :attribute mag niet groter zijn dan :max kilobytes.',
+        'array' => 'Kies niet meer dan :max in het veld :attribute.',
+        'file' => 'Het veld :attribute mag niet groter zijn dan :max KB.',
         'string' => 'Het veld :attribute mag niet meer dan :max tekens bevatten.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Het formaat van het veld :attribute is ongeldig.',
     'regex' => 'Het formaat van het veld :attribute is ongeldig.',
     'uploaded' => 'Het uploaden van :attribute is mislukt.',
-    'url' => 'Het veld :attribute moet een geldige URL zijn.',
+    'url' => 'Het veld :attribute moet een geldige link bevatten.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'wachtwoord',
         'profile_website_url' => 'website',
         'reason' => 'reden',
-        'sourceUrl' => 'bron-URL',
+        'sourceUrl' => 'link naar de bron',
         'subject' => 'onderwerp',
         'tagIds' => 'tags',
         'title' => 'titel',
-        'url' => 'URL',
+        'url' => 'link',
         'username' => 'gebruikersnaam',
         'authorAnswers' => 'antwoord',
         'avatar' => 'profielfoto',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Het veld :attribute moet een bestand zijn.',
     'mimetypes' => 'Het veld :attribute moet een bestand zijn van het type: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'De wachtwoorden komen niet overeen.',
+        ],
+        'email' => [
+            'unique' => 'Er bestaat al een account met dit e-mailadres.',
+        ],
+        'username' => [
+            'unique' => 'Deze gebruikersnaam is al in gebruik.',
+        ],
+    ],
 ];

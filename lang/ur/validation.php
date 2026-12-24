@@ -5,8 +5,8 @@ return [
     'required' => ':attribute کا خانہ لازمی ہے۔',
     'string' => ':attribute کے خانے میں متن ہونا چاہیے۔',
     'max' => [
-        'array' => ':attribute کے خانے میں :max سے زیادہ آئٹمز نہیں ہونے چاہئیں۔',
-        'file' => ':attribute کی فائل :max کلوبائٹ سے بڑی نہیں ہونی چاہیے۔',
+        'array' => ':attribute کے خانے میں :max سے زیادہ منتخب نہ کریں۔',
+        'file' => ':attribute کی فائل :max KB سے بڑی نہیں ہونی چاہیے۔',
         'string' => ':attribute کے خانے میں :max سے زیادہ حروف نہیں ہونے چاہئیں۔',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => ':attribute کے خانے کا فارمیٹ درست نہیں ہے۔',
     'regex' => ':attribute کے خانے کا فارمیٹ درست نہیں ہے۔',
     'uploaded' => ':attribute کی فائل اپ لوڈ نہیں ہو سکی۔',
-    'url' => ':attribute کے خانے میں درست URL ہونا چاہیے۔',
+    'url' => 'خانے ”:attribute“ میں درست لنک ہونا چاہیے۔',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'پاس ورڈ',
         'profile_website_url' => 'ویب سائٹ',
         'reason' => 'وجہ',
-        'sourceUrl' => 'ماخذ کا URL',
+        'sourceUrl' => 'ماخذ کا لنک',
         'subject' => 'موضوع',
         'tagIds' => 'ٹیگز',
         'title' => 'عنوان',
-        'url' => 'URL',
+        'url' => 'لنک',
         'username' => 'صارف نام',
         'authorAnswers' => 'جواب',
         'avatar' => 'پروفائل تصویر',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => ':attribute کے خانے میں فائل ہونی چاہیے۔',
     'mimetypes' => ':attribute کے خانے میں ان اقسام کی فائل ہونی چاہیے: :values۔',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'دونوں پاس ورڈ ایک جیسے نہیں ہیں۔',
+        ],
+        'email' => [
+            'unique' => 'اس ای میل سے پہلے ہی ایک اکاؤنٹ موجود ہے۔',
+        ],
+        'username' => [
+            'unique' => 'یہ صارف نام پہلے ہی لیا جا چکا ہے۔',
+        ],
+    ],
 ];

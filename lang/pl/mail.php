@@ -12,7 +12,7 @@ return [
         'subject' => 'Potwierdź swój adres e-mail',
         'line' => 'Potwierdź swój adres e-mail, aby dokończyć konfigurację konta.',
         'action' => 'Potwierdź adres e-mail',
-        'expires' => 'Konto niepotwierdzone w ciągu :days dni zostaje usunięte.',
+        'expires' => 'Konto niepotwierdzone w ciągu :days dni od rejestracji zostaje usunięte.',
         'ignore' => 'Jeśli to nie Ty zakładasz konto, nie musisz nic robić.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nowa wiadomość kontaktowa: :subject',
-        'heading' => 'Nowa wiadomość kontaktowa',
+        'subject' => 'Nowa wiadomość ze strony: :subject',
+        'heading' => 'Nowa wiadomość z formularza kontaktowego',
         'name' => 'Imię',
         'email' => 'E-mail',
         'message_subject' => 'Temat',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Twoja wygrana z :site jest gotowa',
-        'line' => 'Brawo: ukończyłeś :challenge. Oto Twoja wygrana:',
+        'line' => 'Brawo! Wyzwanie ukończone: :challenge. Oto Twoja wygrana:',
         'action' => 'Zobacz wygraną',
     ],
     'email_changed' => [

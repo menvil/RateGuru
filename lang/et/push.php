@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Edetabelid', 'description' => 'Kui keegi teist edetabelis möödub.'],
         'new_duel' => ['title' => 'Uued duellid', 'description' => 'Kui uus duell on saadaval.'],
         'rematch' => ['title' => 'Kordusmatšid', 'description' => 'Kui vastane, kellele kaotasite, on kordusmatšiks valmis.'],
-        'votes_waiting' => ['title' => 'Ootel hääled', 'description' => 'Kui teie külalisena antud hääled ootavad veel kontot.'],
+        'votes_waiting' => ['title' => 'Veel arvestamata hääled', 'description' => 'Kui teie hääled pole veel arvesse läinud.'],
         'come_back' => ['title' => 'Mis on uut', 'description' => 'Kui te pole siin paar päeva käinud.'],
         'top_of_day' => ['title' => 'Päeva populaarseimad', 'description' => 'Postitused, mis said sel päeval kõige rohkem hääli.'],
     ],

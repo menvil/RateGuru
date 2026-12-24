@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Denne brukeren har ikke publisert noen innlegg ennå.',
     'no_activity' => 'Ingen aktivitet ennå',
     'activity_private' => 'Aktiviteten til denne brukeren er privat.',
-    'rating_activity_visibility' => 'Synlighet for vurderingsaktivitet',
-    'visibility_private' => 'Privat (bare deg)',
-    'visibility_public' => 'Offentlig',
+    'rating_activity_visibility' => 'Hvem kan se vurderingene mine',
+    'visibility_private' => 'Bare jeg',
+    'visibility_public' => 'Alle',
     'joined' => 'Ble medlem',
     'public_posts' => 'Innlegg',
     'stats' => 'Statistikk',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Slett konto',
-        'description' => 'Kontoen din og alt i den blir slettet permanent. Last først ned det du vil beholde.',
+        'description' => 'Profilen din blir slettet permanent. Innleggene, kommentarene og stemmene dine blir værende på nettstedet uten navnet ditt. Vil du også fjerne innleggene og kommentarene dine, må du slette dem først.',
         'action' => 'Slett konto',
         'confirm_title' => 'Vil du slette kontoen din?',
-        'confirm_with_password' => 'Kontoen din og alt i den blir slettet permanent. Skriv inn passordet ditt for å bekrefte.',
-        'confirm_with_email' => 'Kontoen din og alt i den blir slettet permanent. Kontoen din har ikke noe passord, så skriv inn e-postadressen din (:email) for å bekrefte.',
+        'confirm_with_password' => 'Profilen din blir slettet permanent. Innleggene, kommentarene og stemmene dine blir værende på nettstedet uten navnet ditt. Skriv inn passordet ditt for å bekrefte.',
+        'confirm_with_email' => 'Profilen din blir slettet permanent. Innleggene, kommentarene og stemmene dine blir værende på nettstedet uten navnet ditt. Kontoen din har ikke noe passord, så skriv inn e-postadressen din (:email) for å bekrefte.',
         'email_mismatch' => 'Dette er ikke e-postadressen til kontoen din.',
     ],
 

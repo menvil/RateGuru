@@ -5,8 +5,8 @@ return [
         'page_title' => 'Страница :page',
     ],
     'sfw_feed' => [
-        'title' => 'Безопасно за работа',
-        'description' => 'Постове в :site, безопасни за работа.',
+        'title' => 'SFW постове',
+        'description' => 'SFW постове в :site: без откровени снимки и видеа.',
     ],
     'post' => [
         'description' => ':title — вижте и оценете този пост в :site.',

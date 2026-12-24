@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => '排行榜', 'description' => '有人在排行榜上超过您时。'],
         'new_duel' => ['title' => '新对决', 'description' => '有新对决时。'],
         'rematch' => ['title' => '再战', 'description' => '曾击败您的对手准备好再战时。'],
-        'votes_waiting' => ['title' => '待计入的投票', 'description' => '您以访客身份投的票仍在等待账号时。'],
+        'votes_waiting' => ['title' => '尚未计入的投票', 'description' => '您的投票尚未计入时。'],
         'come_back' => ['title' => '新内容', 'description' => '您有几天没来时。'],
         'top_of_day' => ['title' => '今日热门', 'description' => '当天获得最多投票的帖子。'],
     ],

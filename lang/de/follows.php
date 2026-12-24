@@ -2,10 +2,10 @@
 
 return [
     'follow' => 'Folgen',
-    'following' => 'Folge ich',
+    'following' => 'Gefolgt',
     'unfollow' => 'Entfolgen',
     'followers' => 'Follower',
-    'following_count' => 'Folge ich',
+    'following_count' => 'Gefolgt',
     'login_required' => 'Melden Sie sich an, um Autoren zu folgen.',
     'cannot_follow_self' => 'Sie können sich nicht selbst folgen.',
     'cannot_follow_author' => 'Diesem Autor kann man nicht folgen.',

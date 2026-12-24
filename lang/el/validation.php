@@ -5,8 +5,8 @@ return [
     'required' => 'Το πεδίο :attribute είναι υποχρεωτικό.',
     'string' => 'Το πεδίο :attribute πρέπει να είναι κείμενο.',
     'max' => [
-        'array' => 'Το πεδίο :attribute δεν πρέπει να έχει περισσότερα από :max στοιχεία.',
-        'file' => 'Το πεδίο :attribute δεν πρέπει να είναι μεγαλύτερο από :max KB.',
+        'array' => 'Επιλέξτε το πολύ :max στο πεδίο :attribute.',
+        'file' => 'Το αρχείο στο πεδίο :attribute δεν πρέπει να είναι μεγαλύτερο από :max KB.',
         'string' => 'Το πεδίο :attribute δεν πρέπει να υπερβαίνει τους :max χαρακτήρες.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Η μορφή του πεδίου :attribute δεν είναι έγκυρη.',
     'regex' => 'Η μορφή του πεδίου :attribute δεν είναι έγκυρη.',
     'uploaded' => 'Το ανέβασμα του αρχείου στο πεδίο :attribute απέτυχε.',
-    'url' => 'Το πεδίο :attribute πρέπει να είναι έγκυρο URL.',
+    'url' => 'Το πεδίο :attribute πρέπει να περιέχει έναν έγκυρο σύνδεσμο.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'κωδικός πρόσβασης',
         'profile_website_url' => 'ιστότοπος',
         'reason' => 'λόγος',
-        'sourceUrl' => 'URL πηγής',
+        'sourceUrl' => 'σύνδεσμος πηγής',
         'subject' => 'θέμα',
         'tagIds' => 'ετικέτες',
         'title' => 'τίτλος',
-        'url' => 'URL',
+        'url' => 'σύνδεσμος',
         'username' => 'όνομα χρήστη',
         'authorAnswers' => 'απάντηση',
         'avatar' => 'εικόνα προφίλ',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Το πεδίο :attribute πρέπει να είναι αρχείο.',
     'mimetypes' => 'Το πεδίο :attribute πρέπει να είναι αρχείο τύπου: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Οι κωδικοί πρόσβασης δεν ταιριάζουν.',
+        ],
+        'email' => [
+            'unique' => 'Υπάρχει ήδη λογαριασμός με αυτό το email.',
+        ],
+        'username' => [
+            'unique' => 'Αυτό το όνομα χρήστη χρησιμοποιείται ήδη.',
+        ],
+    ],
 ];

@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Šis lietotājs vēl nav publicējis nevienu ierakstu.',
     'no_activity' => 'Vēl nav aktivitātes',
     'activity_private' => 'Šī lietotāja aktivitāte ir privāta.',
-    'rating_activity_visibility' => 'Vērtēšanas aktivitātes redzamība',
-    'visibility_private' => 'Privāta (tikai jums)',
-    'visibility_public' => 'Publiska',
+    'rating_activity_visibility' => 'Kas redz manus vērtējumus',
+    'visibility_private' => 'Tikai es',
+    'visibility_public' => 'Visi',
     'joined' => 'Pievienojās',
     'public_posts' => 'Ieraksti',
     'stats' => 'Statistika',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Konta dzēšana',
-        'description' => 'Jūsu konts un viss, kas tajā ir, tiks neatgriezeniski dzēsts. Vispirms lejupielādējiet to, ko vēlaties saglabāt.',
+        'description' => 'Jūsu profils tiks neatgriezeniski dzēsts. Jūsu ieraksti, komentāri un balsis paliks vietnē bez jūsu vārda. Ja vēlaties noņemt arī ierakstus un komentārus, vispirms izdzēsiet tos.',
         'action' => 'Dzēst kontu',
         'confirm_title' => 'Dzēst kontu?',
-        'confirm_with_password' => 'Jūsu konts un viss, kas tajā ir, tiks neatgriezeniski dzēsts. Ievadiet paroli, lai apstiprinātu.',
-        'confirm_with_email' => 'Jūsu konts un viss, kas tajā ir, tiks neatgriezeniski dzēsts. Kontam nav paroles, tāpēc ievadiet savu e-pasta adresi (:email), lai apstiprinātu.',
+        'confirm_with_password' => 'Jūsu profils tiks neatgriezeniski dzēsts. Jūsu ieraksti, komentāri un balsis paliks vietnē bez jūsu vārda. Ievadiet paroli, lai apstiprinātu.',
+        'confirm_with_email' => 'Jūsu profils tiks neatgriezeniski dzēsts. Jūsu ieraksti, komentāri un balsis paliks vietnē bez jūsu vārda. Kontam nav paroles, tāpēc ievadiet savu e-pasta adresi (:email), lai apstiprinātu.',
         'email_mismatch' => 'Šī nav jūsu konta e-pasta adrese.',
     ],
 

@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'This user has not published any posts yet.',
     'no_activity' => 'No activity yet',
     'activity_private' => 'This user\'s activity is private.',
-    'rating_activity_visibility' => 'Rating activity visibility',
-    'visibility_private' => 'Private (only you)',
-    'visibility_public' => 'Public',
+    'rating_activity_visibility' => 'Who can see my ratings',
+    'visibility_private' => 'Only me',
+    'visibility_public' => 'Everyone',
     'joined' => 'Joined',
     'public_posts' => 'Posts',
     'stats' => 'Stats',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Delete account',
-        'description' => 'Your account and everything in it will be permanently deleted. Download anything you want to keep first.',
+        'description' => 'Your profile will be deleted for good. Your posts, comments and votes stay on the site without your name. To remove your posts and comments too, delete them first.',
         'action' => 'Delete account',
         'confirm_title' => 'Delete your account?',
-        'confirm_with_password' => 'Your account and everything in it will be permanently deleted. Enter your password to confirm.',
-        'confirm_with_email' => 'Your account and everything in it will be permanently deleted. Your account has no password, so type your email address (:email) to confirm.',
+        'confirm_with_password' => 'Your profile will be deleted for good. Your posts, comments and votes stay on the site without your name. Enter your password to confirm.',
+        'confirm_with_email' => 'Your profile will be deleted for good. Your posts, comments and votes stay on the site without your name. Your account has no password, so type your email address (:email) to confirm.',
         'email_mismatch' => 'This is not the email address of your account.',
     ],
 

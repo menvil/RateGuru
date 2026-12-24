@@ -40,7 +40,7 @@ it('renders the upload form fields, loading state and image preview for an authe
         ->assertSee('Image')
         ->assertSee('type="file"', false)
         ->assertSee('name="image"', false)
-        ->assertSee('Source URL')
+        ->assertSee('Source link')
         ->assertSee('name="source_url"', false)
         ->html();
 

@@ -5,8 +5,8 @@ return [
     'required' => 'Il campo :attribute è obbligatorio.',
     'string' => 'Il campo :attribute deve essere un testo.',
     'max' => [
-        'array' => 'Il campo :attribute non può avere più di :max elementi.',
-        'file' => 'Il campo :attribute non può superare :max kilobyte.',
+        'array' => 'Scelga al massimo :max nel campo :attribute.',
+        'file' => 'Il file del campo :attribute non può superare :max KB.',
         'string' => 'Il campo :attribute non può superare :max caratteri.',
     ],
     'min' => [
@@ -19,17 +19,17 @@ return [
     'array' => 'Il campo :attribute deve essere un elenco.',
     'boolean' => 'Il campo :attribute deve essere vero o falso.',
     'current_password' => 'La password non è corretta.',
-    'dimensions' => 'Il campo :attribute ha dimensioni dell\'immagine non valide.',
+    'dimensions' => 'Il campo :attribute ha dimensioni dell’immagine non valide.',
     'enum' => 'Il valore selezionato per :attribute non è valido.',
     'exists' => 'Il valore selezionato per :attribute non è valido.',
-    'image' => 'Il campo :attribute deve essere un\'immagine.',
+    'image' => 'Il campo :attribute deve essere un’immagine.',
     'integer' => 'Il campo :attribute deve essere un numero intero.',
     'lowercase' => 'Il campo :attribute deve contenere solo lettere minuscole.',
     'mimes' => 'Il campo :attribute deve essere un file di tipo :values.',
     'not_regex' => 'Il formato del campo :attribute non è valido.',
     'regex' => 'Il formato del campo :attribute non è valido.',
     'uploaded' => 'Il caricamento del campo :attribute non è riuscito.',
-    'url' => 'Il campo :attribute deve essere un URL valido.',
+    'url' => 'Il campo :attribute deve contenere un link valido.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'password',
         'profile_website_url' => 'sito web',
         'reason' => 'motivo',
-        'sourceUrl' => 'URL di origine',
+        'sourceUrl' => 'link di origine',
         'subject' => 'oggetto',
         'tagIds' => 'tag',
         'title' => 'titolo',
-        'url' => 'URL',
+        'url' => 'link',
         'username' => 'nome utente',
         'authorAnswers' => 'risposta',
         'avatar' => 'immagine del profilo',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Il campo :attribute deve essere un file.',
     'mimetypes' => 'Il campo :attribute deve essere un file di tipo :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Le password non coincidono.',
+        ],
+        'email' => [
+            'unique' => 'Esiste già un account con questo indirizzo e-mail.',
+        ],
+        'username' => [
+            'unique' => 'Questo nome utente è già in uso.',
+        ],
+    ],
 ];

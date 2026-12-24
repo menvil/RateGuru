@@ -12,7 +12,7 @@ return [
         'subject' => 'Bestätigen Sie Ihre E-Mail-Adresse',
         'line' => 'Bitte bestätigen Sie Ihre E-Mail-Adresse, um die Einrichtung Ihres Kontos abzuschließen.',
         'action' => 'E-Mail-Adresse bestätigen',
-        'expires' => 'Ein Konto, das nicht innerhalb von :days Tagen bestätigt wird, wird gelöscht.',
+        'expires' => 'Ein Konto, das nicht innerhalb von :days Tagen nach der Registrierung bestätigt wird, wird gelöscht.',
         'ignore' => 'Falls Sie kein Konto erstellt haben, müssen Sie nichts tun.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Neue Kontaktnachricht: :subject',
-        'heading' => 'Neue Kontaktnachricht',
+        'subject' => 'Neue Nachricht über das Kontaktformular: :subject',
+        'heading' => 'Neue Nachricht über das Kontaktformular',
         'name' => 'Name',
         'email' => 'E-Mail',
         'message_subject' => 'Betreff',

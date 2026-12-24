@@ -5,8 +5,8 @@ return [
     'required' => 'حقل :attribute مطلوب.',
     'string' => 'يجب أن يكون حقل :attribute نصًا.',
     'max' => [
-        'array' => 'يجب ألا يزيد عدد عناصر حقل :attribute على :max.',
-        'file' => 'يجب ألا يتجاوز حجم حقل :attribute :max كيلوبايت.',
+        'array' => 'اختر ما لا يزيد على :max في حقل :attribute.',
+        'file' => 'يجب ألا يزيد حجم الملف في حقل :attribute على :max كيلوبايت.',
         'string' => 'يجب ألا يتجاوز عدد أحرف حقل :attribute :max.',
     ],
     'min' => [
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'يجب أن يكون حقل :attribute ملفًا.',
     'mimetypes' => 'يجب أن يكون حقل :attribute ملفًا من نوع: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'كلمتا المرور غير متطابقتين.',
+        ],
+        'email' => [
+            'unique' => 'يوجد بالفعل حساب بهذا البريد الإلكتروني.',
+        ],
+        'username' => [
+            'unique' => 'اسم المستخدم هذا محجوز بالفعل.',
+        ],
+    ],
 ];

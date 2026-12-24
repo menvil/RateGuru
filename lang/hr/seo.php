@@ -5,8 +5,8 @@ return [
         'page_title' => 'Stranica :page',
     ],
     'sfw_feed' => [
-        'title' => 'Sigurno za posao',
-        'description' => 'Objave na :site koje su sigurne za posao.',
+        'title' => 'SFW objave',
+        'description' => 'SFW objave na :site: bez eksplicitnih slika i videozapisa.',
     ],
     'post' => [
         'description' => ':title — pogledajte i ocijenite ovu objavu na :site.',

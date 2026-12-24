@@ -5,8 +5,8 @@ return [
         'page_title' => 'Síða :page',
     ],
     'sfw_feed' => [
-        'title' => 'Öruggt í vinnunni',
-        'description' => 'Færslur á :site sem eru öruggar í vinnunni.',
+        'title' => 'SFW-færslur',
+        'description' => 'SFW-færslur á :site: án djarfra mynda og myndbanda.',
     ],
     'post' => [
         'description' => ':title — skoðaðu og gefðu þessari færslu einkunn á :site.',

@@ -244,7 +244,7 @@
 
                 <x-ui.modal title="{{ __('ui.post.delete_confirm_title') }}" :title-key="$post->id" state="deleteOpen" size="sm" close-on-escape>
                     <div class="space-y-4">
-                        <p class="text-sm leading-6 text-rg-muted">{{ __('ui.post.delete_confirm_description', ['days' => \App\Support\Posts\PostRetention::days()]) }}</p>
+                        <p class="text-sm leading-6 text-rg-muted">{{ trans_choice('ui.post.delete_confirm_description', \App\Support\Posts\PostRetention::days(), ['days' => \App\Support\Posts\PostRetention::days()]) }}</p>
 
                         <div class="flex justify-end gap-2">
                             <x-ui.button type="button" variant="ghost" x-on:click="deleteOpen = false">{{ __('ui.actions.cancel') }}</x-ui.button>

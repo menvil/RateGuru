@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'from_url' => 'Uvezi s URL-a',
-    'paste_url' => 'Nalijepite URL…',
+    'from_url' => 'Uvezi s linka',
+    'paste_url' => 'Nalijepite link…',
     'import' => 'Uvezi',
     'preview' => 'Pregled',
     'use_this' => 'Koristi ovo',
     'cancel' => 'Otkaži',
     'loading' => 'Učitavanje…',
 
-    'unsupported_reason_download_and_upload' => 'Ovaj URL nije moguće automatski uvesti. Preuzmite sliku i otpremite je ručno.',
+    'unsupported_reason_download_and_upload' => 'Fajl s ovog linka ne može automatski da se preuzme. Preuzmite sliku i otpremite je sa svog uređaja.',
 
     'errors' => [
-        'invalid_url' => 'Unesite ispravan URL.',
-        'unsafe_url' => 'Preuzimanje sa ovog URL-a nije bezbjedno.',
+        'invalid_url' => 'Unesite ispravan link.',
+        'unsafe_url' => 'Preuzimanje fajla s ovog linka nije bezbjedno.',
         'domain_blocked' => 'Linkovi sa ovog sajta nijesu podržani. Preuzmite fajl i otpremite ga sa svog uređaja.',
-        'timeout' => 'Zahtjev je istekao. Pokušajte ponovo.',
+        'timeout' => 'Sajt nije odgovorio na vrijeme. Pokušajte ponovo.',
         'too_large' => 'Ova slika je prevelika za uvoz.',
-        'unsupported' => 'Ovaj URL nije moguće automatski uvesti.',
+        'unsupported' => 'Fajl s ovog linka ne može automatski da se preuzme.',
         'provider_blocked' => 'Ovaj servis je blokirao zahtjev.',
-        'feature_disabled' => 'Uvoz s URL-a je trenutno isključen.',
-        'fetch_failed' => 'Nije moguće preuzeti sadržaj s ovog URL-a. Pokušajte ponovo.',
-        'site_refusing' => 'Sajt trenutno ne daje ovaj fajl. Preuzmite ga i otpremite sa svog uređaja.',
+        'feature_disabled' => 'Uvoz s linka trenutno je isključen.',
+        'fetch_failed' => 'Preuzimanje fajla s ovog linka nije uspjelo. Pokušajte ponovo.',
+        'site_refusing' => 'Sajt ne dozvoljava automatsko preuzimanje ovog fajla. Preuzmite ga i otpremite sa svog uređaja.',
     ],
 
     'manual_upload_hint' => 'Preuzmite sliku i otpremite je ručno.',

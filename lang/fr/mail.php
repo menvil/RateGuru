@@ -11,8 +11,8 @@ return [
     'verify' => [
         'subject' => 'Confirmez votre adresse e-mail',
         'line' => 'Veuillez confirmer votre adresse e-mail pour terminer la configuration de votre compte.',
-        'action' => 'Confirmer l\'adresse e-mail',
-        'expires' => 'Un compte non confirmé dans les :days jours est supprimé.',
+        'action' => 'Confirmer l’adresse e-mail',
+        'expires' => 'Un compte non confirmé dans les :days jours suivant l’inscription est supprimé.',
         'ignore' => 'Si vous n’avez pas créé de compte, vous n’avez rien à faire.',
     ],
 
@@ -51,12 +51,12 @@ return [
         'connected' => [
             'subject' => ':provider a été associé à votre compte',
             'line' => 'Un compte :provider a été associé à votre compte :site. Il peut désormais être utilisé pour vous connecter.',
-            'not_you' => 'Si ce n\'était pas vous, ouvrez votre profil et dissociez-le immédiatement.',
+            'not_you' => 'Si ce n’était pas vous, ouvrez votre profil et dissociez-le immédiatement.',
         ],
         'disconnected' => [
             'subject' => ':provider a été dissocié de votre compte',
             'line' => 'Un compte :provider a été dissocié de votre compte :site. Il ne peut plus être utilisé pour vous connecter.',
-            'not_you' => 'Si ce n\'était pas vous, connectez-vous et vérifiez vos comptes associés ainsi que votre mot de passe.',
+            'not_you' => 'Si ce n’était pas vous, connectez-vous et vérifiez vos comptes associés ainsi que votre mot de passe.',
         ],
     ],
 ];

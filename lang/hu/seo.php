@@ -5,8 +5,8 @@ return [
         'page_title' => ':page. oldal',
     ],
     'sfw_feed' => [
-        'title' => 'Munkahelyen is biztonságos',
-        'description' => 'Munkahelyen is biztonságos bejegyzések a(z) :site oldalon.',
+        'title' => 'SFW-bejegyzések',
+        'description' => ':site: SFW-bejegyzések explicit képek és videók nélkül.',
     ],
     'post' => [
         'description' => ':title – nézze meg és értékelje ezt a bejegyzést a(z) :site oldalon.',

@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Renditjet', 'description' => 'Kur dikush ju kalon në një renditje.'],
         'new_duel' => ['title' => 'Duele të reja', 'description' => 'Kur del një duel i ri.'],
         'rematch' => ['title' => 'Revanshe', 'description' => 'Kur një rival që ju mundi është gati për revansh.'],
-        'votes_waiting' => ['title' => 'Vota në pritje', 'description' => 'Kur votat tuaja si vizitor ende presin një llogari.'],
+        'votes_waiting' => ['title' => 'Vota ende të panumëruara', 'description' => 'Kur votat tuaja ende nuk janë numëruar.'],
         'come_back' => ['title' => 'Të rejat', 'description' => 'Kur s’keni hyrë prej disa ditësh.'],
         'top_of_day' => ['title' => 'Më të votuarat e ditës', 'description' => 'Postimet që morën më shumë vota atë ditë.'],
     ],

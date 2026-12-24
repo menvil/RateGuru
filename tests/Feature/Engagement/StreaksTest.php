@@ -22,7 +22,9 @@ use App\Notifications\StreakAtRiskNotification;
 use App\Support\Engagement\BackfillWriter;
 use App\Support\Engagement\EngagementSubject;
 use App\Support\Engagement\StreakSettings;
+use App\Support\Notifications\NotificationMessage;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
@@ -231,6 +233,32 @@ it('reminds a member in their evening of a streak that counted yesterday, once, 
         ->and(app(RunStreaksAction::class)->remind($evening))->toBe(1)
         ->and(app(RunStreaksAction::class)->remind($evening->addMinutes(15)))->toBe(0)
         ->and($this->member->notifications()->sole()->type)->toBe(StreakAtRiskNotification::class);
+});
+
+it('names in the reminder what a day counts for, by the rules as they were that evening, in the language it is read in', function () {
+    allowEngagementOnSite();
+    StreakSettings::fromArray(['acts' => ['vote', 'comment']])->save();
+    $this->member->notify(new StreakAtRiskNotification(4, '2026-12-10'));
+    // Changed after it was told: the reminder keeps what it asked for that evening.
+    StreakSettings::fromArray(['acts' => ['game']])->save();
+
+    $notice = $this->member->notifications()->sole();
+
+    expect(NotificationMessage::for($notice))->toBe('Your streak ends at midnight. To keep it, do at least one of these today: vote on a post, leave a comment. Days in a row: 4');
+
+    app()->setLocale('ru');
+
+    expect(NotificationMessage::for($notice))->toContain('хотя бы одно из этого: проголосуйте, напишите комментарий.');
+});
+
+it('names what a day counts for now in a reminder written before reminders named it', function () {
+    StreakSettings::fromArray(['acts' => ['game']])->save();
+    $this->member->notify(new StreakAtRiskNotification(4, '2026-12-10'));
+    $notice = $this->member->notifications()->sole();
+    $notice->forceFill(['data' => Arr::except($notice->data, 'acts')])->save();
+
+    expect(NotificationMessage::for($notice->refresh()))->toContain('do at least one of these today: finish a game.')
+        ->and($notice->data['message_params'])->toBe(['days' => 4]);
 });
 
 it('earns the Loyalty medals by the streak, a day a freeze kept counting', function () {

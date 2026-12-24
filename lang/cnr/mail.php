@@ -6,13 +6,13 @@ return [
     'fallback_greeting' => 'Zdravo!',
     'error_greeting' => 'Ups!',
     'rights_reserved' => 'Sva prava zadržana.',
-    'action_fallback' => 'Ako dugme „:action“ ne radi, kopirajte ovaj link u svoj pregledač:',
+    'action_fallback' => 'Ako dugme „:action“ ne radi, kopirajte ovaj link i nalijepite ga u adresnu traku pregledača:',
 
     'verify' => [
         'subject' => 'Potvrdite svoju e-mail adresu',
         'line' => 'Potvrdite svoju e-mail adresu da završite podešavanje naloga.',
         'action' => 'Potvrdi e-mail adresu',
-        'expires' => 'Nalog koji nije potvrđen u roku od :days dana se briše.',
+        'expires' => 'Nalog koji nije potvrđen u roku od :days dana od registracije briše se.',
         'ignore' => 'Ako nijeste napravili nalog, ne morate ništa da radite.',
     ],
 

@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Người dùng này chưa đăng bài nào.',
     'no_activity' => 'Chưa có hoạt động nào',
     'activity_private' => 'Hoạt động của người dùng này được đặt ở chế độ riêng tư.',
-    'rating_activity_visibility' => 'Chế độ hiển thị hoạt động đánh giá',
-    'visibility_private' => 'Riêng tư (chỉ mình bạn)',
-    'visibility_public' => 'Công khai',
+    'rating_activity_visibility' => 'Ai có thể xem các đánh giá của tôi',
+    'visibility_private' => 'Chỉ mình tôi',
+    'visibility_public' => 'Mọi người',
     'joined' => 'Ngày tham gia',
     'public_posts' => 'Bài đăng',
     'stats' => 'Thống kê',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Xóa tài khoản',
-        'description' => 'Tài khoản của bạn và mọi thứ trong đó sẽ bị xóa vĩnh viễn. Trước tiên, hãy tải xuống những gì bạn muốn giữ lại.',
+        'description' => 'Hồ sơ của bạn sẽ bị xóa vĩnh viễn. Bài đăng, bình luận và lượt bình chọn của bạn vẫn ở lại trên trang web nhưng không còn kèm tên bạn. Nếu muốn xóa cả bài đăng và bình luận, hãy xóa chúng trước.',
         'action' => 'Xóa tài khoản',
         'confirm_title' => 'Xóa tài khoản của bạn?',
-        'confirm_with_password' => 'Tài khoản của bạn và mọi thứ trong đó sẽ bị xóa vĩnh viễn. Hãy nhập mật khẩu để xác nhận.',
-        'confirm_with_email' => 'Tài khoản của bạn và mọi thứ trong đó sẽ bị xóa vĩnh viễn. Tài khoản của bạn không có mật khẩu, vì vậy hãy nhập địa chỉ email của bạn (:email) để xác nhận.',
+        'confirm_with_password' => 'Hồ sơ của bạn sẽ bị xóa vĩnh viễn. Bài đăng, bình luận và lượt bình chọn của bạn vẫn ở lại trên trang web nhưng không còn kèm tên bạn. Hãy nhập mật khẩu để xác nhận.',
+        'confirm_with_email' => 'Hồ sơ của bạn sẽ bị xóa vĩnh viễn. Bài đăng, bình luận và lượt bình chọn của bạn vẫn ở lại trên trang web nhưng không còn kèm tên bạn. Tài khoản của bạn không có mật khẩu, vì vậy hãy nhập địa chỉ email của bạn (:email) để xác nhận.',
         'email_mismatch' => 'Đây không phải là địa chỉ email của tài khoản bạn.',
     ],
 

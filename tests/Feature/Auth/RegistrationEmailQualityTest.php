@@ -101,7 +101,7 @@ it('refuses another spelling of a Gmail mailbox, as a taken address', function (
     User::factory()->create(['email' => 'ivan@gmail.com']);
 
     $this->post('/register', screenedSignUp(['email' => $spelling]))
-        ->assertSessionHasErrors(['email' => __('validation.unique', ['attribute' => __('validation.attributes.email')])]);
+        ->assertSessionHasErrors(['email' => __('validation.custom.email.unique')]);
 
     $this->assertGuest();
 })->with(['i.van@gmail.com', 'ivan+new@gmail.com', 'ivan@googlemail.com']);
@@ -160,7 +160,7 @@ it('refuses a throwaway address or an alias on the profile', function (string $e
     expect($user->fresh()->email)->toBe('kept@example.com');
 })->with([
     'throwaway' => ['someone@mailinator.com', 'validation.email'],
-    'alias' => ['i.van@gmail.com', 'validation.unique'],
+    'alias' => ['i.van@gmail.com', 'validation.custom.email.unique'],
 ]);
 
 it('lets someone change the spelling of their own Gmail address', function () {

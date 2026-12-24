@@ -5,8 +5,8 @@ return [
         'page_title' => 'Pagina :page',
     ],
     'sfw_feed' => [
-        'title' => 'Veilig voor op het werk',
-        'description' => 'Berichten op :site die veilig zijn voor op het werk.',
+        'title' => 'SFW-berichten',
+        'description' => 'SFW-berichten op :site: zonder expliciete foto’s en video’s.',
     ],
     'post' => [
         'description' => ':title – bekijk en beoordeel dit bericht op :site.',

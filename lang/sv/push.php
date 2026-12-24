@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Topplistor', 'description' => 'När någon går om dig på en topplista.'],
         'new_duel' => ['title' => 'Nya dueller', 'description' => 'När en ny duell dyker upp.'],
         'rematch' => ['title' => 'Returmatcher', 'description' => 'När en rival du förlorat mot är redo för en returmatch.'],
-        'votes_waiting' => ['title' => 'Väntande röster', 'description' => 'När dina röster som gäst fortfarande väntar på att kopplas till ett konto.'],
+        'votes_waiting' => ['title' => 'Röster som inte räknas än', 'description' => 'När dina röster ännu inte har räknats.'],
         'come_back' => ['title' => 'Nytt', 'description' => 'När du inte har varit här på några dagar.'],
         'top_of_day' => ['title' => 'Dagens populäraste', 'description' => 'Inläggen som fick flest röster den dagen.'],
     ],

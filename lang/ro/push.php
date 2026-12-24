@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Clasamente', 'description' => 'Când cineva vă depășește într-un clasament.'],
         'new_duel' => ['title' => 'Dueluri noi', 'description' => 'Când apare un duel nou.'],
         'rematch' => ['title' => 'Revanșe', 'description' => 'Când un adversar care v-a învins e gata de revanșă.'],
-        'votes_waiting' => ['title' => 'Voturi în așteptare', 'description' => 'Când voturile date ca vizitator încă așteaptă un cont.'],
+        'votes_waiting' => ['title' => 'Voturi încă nenumărate', 'description' => 'Când voturile dumneavoastră nu sunt încă numărate.'],
         'come_back' => ['title' => 'Noutăți', 'description' => 'Când n-ați mai intrat de câteva zile.'],
         'top_of_day' => ['title' => 'Cele mai votate ale zilei', 'description' => 'Postările care au primit cele mai multe voturi în ziua respectivă.'],
     ],

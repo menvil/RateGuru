@@ -40,7 +40,7 @@ return [
     ],
     'install' => [
         'title' => 'Asenna sovellus',
-        'body' => 'Uudet duelit ja postaukset yhden napautuksen päässä – koko näytöllä ilman selainta.',
+        'body' => 'Uudet kaksintaistelut ja julkaisut yhden napautuksen päässä – koko näytöllä ilman selainta.',
         'ios_body' => 'Lisää sivusto Koti-valikkoon: se avautuu yhdellä napautuksella koko näytön tilassa, kuin sovellus.',
         'mac_body' => 'Lisää sivusto Dockiin: se avautuu yhdellä napautuksella omaan ikkunaansa.',
         'install' => 'Asenna',
@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Tulostaulut', 'description' => 'Kun joku ohittaa sinut tulostaululla.'],
         'new_duel' => ['title' => 'Uusia kaksintaisteluja', 'description' => 'Kun uusi kaksintaistelu on pelattavissa.'],
         'rematch' => ['title' => 'Uusintaottelut', 'description' => 'Kun vastustaja, jolle hävisit, on valmis uusintaotteluun.'],
-        'votes_waiting' => ['title' => 'Ääniä odottamassa', 'description' => 'Kun vierastilassa antamasi äänet odottavat vielä tiliä.'],
+        'votes_waiting' => ['title' => 'Vielä laskemattomat äänet', 'description' => 'Kun ääniäsi ei ole vielä laskettu.'],
         'come_back' => ['title' => 'Mitä uutta', 'description' => 'Kun et ole käynyt täällä muutamaan päivään.'],
         'top_of_day' => ['title' => 'Päivän suosituimmat', 'description' => 'Päivän eniten ääniä saaneet julkaisut.'],
     ],

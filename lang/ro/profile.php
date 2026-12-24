@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Acest utilizator nu a publicat încă nicio postare.',
     'no_activity' => 'Nicio activitate încă',
     'activity_private' => 'Activitatea acestui utilizator este privată.',
-    'rating_activity_visibility' => 'Vizibilitatea activității de evaluare',
-    'visibility_private' => 'Privat (doar dumneavoastră)',
-    'visibility_public' => 'Public',
+    'rating_activity_visibility' => 'Cine îmi poate vedea evaluările',
+    'visibility_private' => 'Doar eu',
+    'visibility_public' => 'Toată lumea',
     'joined' => 'Membru din',
     'public_posts' => 'Postări',
     'stats' => 'Statistici',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Șterge contul',
-        'description' => 'Contul și tot ce conține vor fi șterse definitiv. Descărcați mai întâi tot ce vreți să păstrați.',
+        'description' => 'Profilul va fi șters definitiv. Postările, comentariile și voturile rămân pe site fără numele dumneavoastră. Ca să eliminați și postările, și comentariile, ștergeți-le mai întâi.',
         'action' => 'Șterge contul',
         'confirm_title' => 'Ștergeți contul?',
-        'confirm_with_password' => 'Contul și tot ce conține vor fi șterse definitiv. Introduceți parola pentru a confirma.',
-        'confirm_with_email' => 'Contul și tot ce conține vor fi șterse definitiv. Contul nu are parolă, așa că scrieți adresa de e-mail (:email) pentru a confirma.',
+        'confirm_with_password' => 'Profilul va fi șters definitiv. Postările, comentariile și voturile rămân pe site fără numele dumneavoastră. Introduceți parola pentru a confirma.',
+        'confirm_with_email' => 'Profilul va fi șters definitiv. Postările, comentariile și voturile rămân pe site fără numele dumneavoastră. Contul nu are parolă, așa că scrieți adresa de e-mail (:email) pentru a confirma.',
         'email_mismatch' => 'Aceasta nu este adresa de e-mail a contului dumneavoastră.',
     ],
 

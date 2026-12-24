@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Mga leaderboard', 'description' => 'Kapag may lumampas sa iyo sa isang leaderboard.'],
         'new_duel' => ['title' => 'Mga bagong duel', 'description' => 'Kapag may bagong duel.'],
         'rematch' => ['title' => 'Mga rematch', 'description' => 'Kapag handa nang makipag-rematch ang kalaban na tumalo sa iyo.'],
-        'votes_waiting' => ['title' => 'Mga botong naghihintay', 'description' => 'Kapag hindi pa naiuugnay sa account ang mga boto mo bilang guest.'],
+        'votes_waiting' => ['title' => 'Mga botong hindi pa nabibilang', 'description' => 'Kapag hindi pa nabibilang ang mga boto mo.'],
         'come_back' => ['title' => 'Mga bago', 'description' => 'Kapag ilang araw ka nang hindi bumibisita.'],
         'top_of_day' => ['title' => 'Pinakamataas sa araw na ito', 'description' => 'Mga post na pinakamaraming boto ang natanggap noong araw na iyon.'],
     ],

@@ -12,7 +12,7 @@ return [
         'subject' => 'Potvrďte svoju e-mailovú adresu',
         'line' => 'Potvrďte svoju e-mailovú adresu a dokončite nastavenie účtu.',
         'action' => 'Potvrdiť e-mailovú adresu',
-        'expires' => 'Účet, ktorý nebude potvrdený do :days dní, bude odstránený.',
+        'expires' => 'Účet, ktorý nebude potvrdený do :days dní od registrácie, bude odstránený.',
         'ignore' => 'Ak ste si účet nevytvorili, nemusíte nič robiť.',
     ],
 

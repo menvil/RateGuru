@@ -5,7 +5,7 @@ return [
     'required' => 'Полето :attribute е задолжително.',
     'string' => 'Полето :attribute мора да биде текст.',
     'max' => [
-        'array' => 'Полето :attribute не смее да има повеќе од :max ставки.',
+        'array' => 'Изберете најмногу :max во полето :attribute.',
         'file' => 'Датотеката во полето :attribute не смее да биде поголема од :max KB.',
         'string' => 'Полето :attribute не смее да има повеќе од :max знаци.',
     ],
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Форматот на полето :attribute е невалиден.',
     'regex' => 'Форматот на полето :attribute е невалиден.',
     'uploaded' => 'Прикачувањето на полето :attribute не успеа.',
-    'url' => 'Полето :attribute мора да биде валиден URL.',
+    'url' => 'Полето :attribute мора да биде валиден линк.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'лозинка',
         'profile_website_url' => 'веб-страница',
         'reason' => 'причина',
-        'sourceUrl' => 'URL на изворот',
+        'sourceUrl' => 'линк до изворот',
         'subject' => 'тема',
         'tagIds' => 'ознаки',
         'title' => 'наслов',
-        'url' => 'URL',
+        'url' => 'линк',
         'username' => 'корисничко име',
         'authorAnswers' => 'одговор',
         'avatar' => 'аватар',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Полето :attribute мора да биде датотека.',
     'mimetypes' => 'Полето :attribute мора да биде датотека од тип: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Лозинките не се совпаѓаат.',
+        ],
+        'email' => [
+            'unique' => 'Веќе постои сметка со оваа е-пошта.',
+        ],
+        'username' => [
+            'unique' => 'Ова корисничко име е веќе зафатено.',
+        ],
+    ],
 ];

@@ -3,13 +3,14 @@
 namespace App\Notifications;
 
 use App\Enums\NoticeKind;
+use App\Support\Engagement\StreakSettings;
 use Illuminate\Notifications\Notification;
 
 /**
  * A member's streak ends at their midnight unless they act today
  * (docs/architecture/engagement.md, "Streaks"): told once that evening, in the
- * bell, with how many days it is at and the way to their journey — and
- * gone from it once that day is over (RunStreaksAction).
+ * bell, with what keeps it, how many days it is at and the way to
+ * their journey — and gone from it once that day is over (RunStreaksAction).
  */
 final class StreakAtRiskNotification extends Notification
 {
@@ -33,6 +34,8 @@ final class StreakAtRiskNotification extends Notification
             'day' => $this->day,
             'message_key' => 'engagement.streak_at_risk',
             'message_params' => ['days' => $this->days],
+            // What would keep it, by the rules of this evening: named in the language the bell is read in (NotificationMessage).
+            'acts' => StreakSettings::current()->acts,
             'url' => route('account.journey'),
         ];
     }

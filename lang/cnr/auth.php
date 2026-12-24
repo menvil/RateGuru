@@ -76,7 +76,7 @@ return [
         'intro' => 'Radi vaše bezbjednosti potvrdite da ste to vi: ponovo se prijavite nalogom povezanim s vašim profilom.',
         'continue_with' => 'Nastavi preko :provider naloga',
         'mismatch' => 'Taj :provider nalog nije onaj koji je povezan s vašim profilom.',
-        'no_method' => 'Vaš nalog nema lozinku ni drugi način prijave koji trenutno radi. Prvo postavite lozinku — poslaćemo vam link e-mailom.',
+        'no_method' => 'Vaš nalog nema lozinku ni drugi način prijave koji trenutno radi. Prvo postavite lozinku pomoću linka koji ćemo vam poslati e-mailom.',
         'confirmed' => 'Potvrđeno. Sada možete da nastavite.',
     ],
 

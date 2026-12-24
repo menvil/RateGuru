@@ -5,8 +5,8 @@ return [
     'required' => 'Kolom :attribute wajib diisi.',
     'string' => 'Kolom :attribute harus berupa teks.',
     'max' => [
-        'array' => 'Kolom :attribute tidak boleh memiliki lebih dari :max item.',
-        'file' => 'Kolom :attribute tidak boleh lebih dari :max kilobyte.',
+        'array' => 'Pilih paling banyak :max item di kolom :attribute.',
+        'file' => 'Kolom :attribute tidak boleh lebih dari :max KB.',
         'string' => 'Kolom :attribute tidak boleh lebih dari :max karakter.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Format kolom :attribute tidak valid.',
     'regex' => 'Format kolom :attribute tidak valid.',
     'uploaded' => 'File :attribute gagal diunggah.',
-    'url' => 'Kolom :attribute harus berupa URL yang valid.',
+    'url' => 'Kolom :attribute harus berupa tautan yang valid.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'kata sandi',
         'profile_website_url' => 'situs web',
         'reason' => 'alasan',
-        'sourceUrl' => 'URL sumber',
+        'sourceUrl' => 'tautan sumber',
         'subject' => 'subjek',
         'tagIds' => 'tag',
         'title' => 'judul',
-        'url' => 'URL',
+        'url' => 'tautan',
         'username' => 'nama pengguna',
         'authorAnswers' => 'jawaban',
         'avatar' => 'avatar',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Kolom :attribute harus berupa file.',
     'mimetypes' => 'Kolom :attribute harus berupa file dengan tipe: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Kata sandi tidak cocok.',
+        ],
+        'email' => [
+            'unique' => 'Akun dengan email ini sudah ada.',
+        ],
+        'username' => [
+            'unique' => 'Nama pengguna ini sudah dipakai.',
+        ],
+    ],
 ];

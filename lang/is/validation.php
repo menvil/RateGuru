@@ -5,8 +5,8 @@ return [
     'required' => 'Reiturinn „:attribute“ er nauðsynlegur.',
     'string' => 'Reiturinn „:attribute“ verður að vera texti.',
     'max' => [
-        'array' => 'Reiturinn „:attribute“ má ekki innihalda fleiri en :max atriði.',
-        'file' => 'Reiturinn „:attribute“ má ekki vera stærri en :max kílóbæti.',
+        'array' => 'Veldu ekki fleiri en :max í reitnum „:attribute“.',
+        'file' => 'Skráin í reitnum „:attribute“ má ekki vera stærri en :max KB.',
         'string' => 'Reiturinn „:attribute“ má ekki vera lengri en :max stafir.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Snið reitsins „:attribute“ er ógilt.',
     'regex' => 'Snið reitsins „:attribute“ er ógilt.',
     'uploaded' => 'Upphleðsla í reitinn „:attribute“ mistókst.',
-    'url' => 'Reiturinn „:attribute“ verður að vera gild vefslóð.',
+    'url' => 'Reiturinn „:attribute“ verður að vera gildur tengill.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'lykilorð',
         'profile_website_url' => 'vefsíða',
         'reason' => 'ástæða',
-        'sourceUrl' => 'vefslóð heimildar',
+        'sourceUrl' => 'tengill á heimild',
         'subject' => 'efni',
         'tagIds' => 'merki',
         'title' => 'titill',
-        'url' => 'vefslóð',
+        'url' => 'tengill',
         'username' => 'notandanafn',
         'authorAnswers' => 'svar',
         'avatar' => 'prófílmynd',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Reiturinn „:attribute“ verður að vera skrá.',
     'mimetypes' => 'Reiturinn „:attribute“ verður að vera skrá af gerðinni: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Lykilorðin passa ekki saman.',
+        ],
+        'email' => [
+            'unique' => 'Það er nú þegar til aðgangur með þessu netfangi.',
+        ],
+        'username' => [
+            'unique' => 'Þetta notandanafn er þegar í notkun.',
+        ],
+    ],
 ];

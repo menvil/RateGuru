@@ -5,8 +5,8 @@ return [
         'page_title' => 'पृष्ठ :page',
     ],
     'sfw_feed' => [
-        'title' => 'काम के लिए सुरक्षित',
-        'description' => ':site पर काम के लिए सुरक्षित पोस्ट।',
+        'title' => 'SFW पोस्ट',
+        'description' => ':site पर SFW पोस्ट: बिना एडल्ट तस्वीरों और वीडियो के।',
     ],
     'post' => [
         'description' => ':title — :site पर यह पोस्ट देखें और रेट करें।',

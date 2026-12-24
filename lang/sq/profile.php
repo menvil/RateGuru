@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Ky përdorues nuk ka publikuar ende asnjë postim.',
     'no_activity' => 'Ende nuk ka aktivitet',
     'activity_private' => 'Aktiviteti i këtij përdoruesi është privat.',
-    'rating_activity_visibility' => 'Dukshmëria e aktivitetit të vlerësimeve',
-    'visibility_private' => 'Privat (vetëm ju)',
-    'visibility_public' => 'Publik',
+    'rating_activity_visibility' => 'Kush mund t’i shohë vlerësimet e mia',
+    'visibility_private' => 'Vetëm unë',
+    'visibility_public' => 'Të gjithë',
     'joined' => 'Anëtar që nga',
     'public_posts' => 'Postime',
     'stats' => 'Statistika',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Fshi llogarinë',
-        'description' => 'Llogaria juaj dhe gjithçka në të do të fshihen përgjithmonë. Më parë shkarkoni atë që doni të ruani.',
+        'description' => 'Profili juaj do të fshihet përgjithmonë. Postimet, komentet dhe votat tuaja do të mbeten në faqe pa emrin tuaj. Për të hequr edhe postimet dhe komentet, fshijini ato më parë.',
         'action' => 'Fshi llogarinë',
         'confirm_title' => 'Të fshihet llogaria juaj?',
-        'confirm_with_password' => 'Llogaria juaj dhe gjithçka në të do të fshihen përgjithmonë. Shkruani fjalëkalimin për ta konfirmuar.',
-        'confirm_with_email' => 'Llogaria juaj dhe gjithçka në të do të fshihen përgjithmonë. Llogaria juaj nuk ka fjalëkalim, ndaj shkruani adresën tuaj të email-it (:email) për ta konfirmuar.',
+        'confirm_with_password' => 'Profili juaj do të fshihet përgjithmonë. Postimet, komentet dhe votat tuaja do të mbeten në faqe pa emrin tuaj. Shkruani fjalëkalimin për ta konfirmuar.',
+        'confirm_with_email' => 'Profili juaj do të fshihet përgjithmonë. Postimet, komentet dhe votat tuaja do të mbeten në faqe pa emrin tuaj. Llogaria juaj nuk ka fjalëkalim, ndaj shkruani adresën tuaj të email-it (:email) për ta konfirmuar.',
         'email_mismatch' => 'Kjo nuk është adresa e email-it e llogarisë suaj.',
     ],
 

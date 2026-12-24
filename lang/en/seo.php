@@ -6,8 +6,8 @@ return [
         'page_title' => 'Page :page',
     ],
     'sfw_feed' => [
-        'title' => 'Safe for work',
-        'description' => 'Posts on :site that are safe for work.',
+        'title' => 'SFW posts',
+        'description' => 'SFW posts on :site: no explicit photos or videos.',
     ],
     'post' => [
         'description' => ':title — see and rate this post on :site.',

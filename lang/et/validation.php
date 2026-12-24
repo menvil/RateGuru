@@ -5,8 +5,8 @@ return [
     'required' => 'Väli „:attribute“ on kohustuslik.',
     'string' => 'Väli „:attribute“ peab olema tekst.',
     'max' => [
-        'array' => 'Väljal „:attribute“ ei tohi olla rohkem kui :max elementi.',
-        'file' => 'Väli „:attribute“ ei tohi olla suurem kui :max kilobaiti.',
+        'array' => 'Valige väljal „:attribute“ mitte rohkem kui :max.',
+        'file' => 'Välja „:attribute“ fail ei tohi olla suurem kui :max KB.',
         'string' => 'Väli „:attribute“ ei tohi olla pikem kui :max tähemärki.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Välja „:attribute“ vorming on vigane.',
     'regex' => 'Välja „:attribute“ vorming on vigane.',
     'uploaded' => 'Välja „:attribute“ üleslaadimine ebaõnnestus.',
-    'url' => 'Väli „:attribute“ peab olema kehtiv URL.',
+    'url' => 'Väli „:attribute“ peab olema kehtiv link.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'parool',
         'profile_website_url' => 'veebileht',
         'reason' => 'põhjus',
-        'sourceUrl' => 'allika URL',
+        'sourceUrl' => 'allika link',
         'subject' => 'teema',
         'tagIds' => 'sildid',
         'title' => 'pealkiri',
-        'url' => 'URL',
+        'url' => 'link',
         'username' => 'kasutajanimi',
         'authorAnswers' => 'vastus',
         'avatar' => 'profiilipilt',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Väli „:attribute“ peab olema fail.',
     'mimetypes' => 'Väli „:attribute“ peab olema järgmist tüüpi fail: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Paroolid ei ühti.',
+        ],
+        'email' => [
+            'unique' => 'Selle e-posti aadressiga konto on juba olemas.',
+        ],
+        'username' => [
+            'unique' => 'See kasutajanimi on juba kasutusel.',
+        ],
+    ],
 ];

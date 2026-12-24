@@ -5,8 +5,8 @@ return [
         'page_title' => 'หน้า :page',
     ],
     'sfw_feed' => [
-        'title' => 'ปลอดภัยสำหรับที่ทำงาน',
-        'description' => 'โพสต์บน :site ที่ปลอดภัยสำหรับที่ทำงาน',
+        'title' => 'โพสต์ SFW',
+        'description' => 'โพสต์ SFW บน :site ไม่มีภาพหรือวิดีโอโจ่งแจ้ง',
     ],
     'post' => [
         'description' => ':title — ดูและให้คะแนนโพสต์นี้บน :site',

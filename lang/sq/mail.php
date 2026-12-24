@@ -12,7 +12,7 @@ return [
         'subject' => 'Konfirmoni adresën tuaj të email-it',
         'line' => 'Konfirmoni adresën tuaj të email-it për të përfunduar konfigurimin e llogarisë.',
         'action' => 'Konfirmo adresën e email-it',
-        'expires' => 'Një llogari që nuk konfirmohet brenda :days ditëve fshihet.',
+        'expires' => 'Një llogari që nuk konfirmohet brenda :days ditëve nga regjistrimi fshihet.',
         'ignore' => 'Nëse nuk keni krijuar llogari, nuk keni nevojë të bëni asgjë.',
     ],
 

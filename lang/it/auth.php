@@ -93,7 +93,7 @@ return [
     'social' => [
         'continue_with' => 'Continua con :provider',
         'age_terms' => 'Continuando, conferma di avere almeno 18 anni e di accettare i :terms e l’:privacy.',
-        'unavailable' => 'L\'accesso con :provider non è al momento disponibile.',
+        'unavailable' => 'L’accesso con :provider non è al momento disponibile.',
         'unavailable_notice' => 'L’accesso con :provider è disattivato. Se finora accedeva con :provider, imposti una password per il suo account: le invieremo un link via e-mail.',
         'unavailable_set_password' => 'Imposta una password',
         'cancelled' => 'L’accesso con :provider è stato annullato. Riprovi.',
