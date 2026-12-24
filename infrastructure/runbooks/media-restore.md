@@ -185,11 +185,18 @@ pictures and the backup, and a second try of both.
    **When the store the site keeps its media at still answers**, and was only
    emptied, nothing has to be switched. Give every store its new keys first, as
    step 9 says: Backblaze's without `deleteFiles`. Then fill the site's own store
-   from here, by its name, `r2` or `bunny`, the others from it, and go on at
-   step 10.
+   from here, by its name, `r2`, `bunny` or `b2`, as often as it takes until it
+   ends with `0 are missing, 0 are of another length`:
 
    ```bash
    sudo -u RUNTIME_USER HOME=/tmp php artisan media:copy-to STORE --from=server --seconds=20000
+   ```
+
+   Not before that the others, which are filled from it and would be as short as it
+   is. Again until the command says of each that it has every file, and go on at
+   step 10:
+
+   ```bash
    sudo -u RUNTIME_USER HOME=/tmp php artisan media:mirror --whole --seconds=20000
    ```
 8. **Serve from this host.** The media address leads here, the certificate, and
