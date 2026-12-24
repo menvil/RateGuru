@@ -70,6 +70,8 @@
       "public_hostnames": [
         "tits.guru"
       ],
+      "media_hostname": "media.tits.guru",
+      "static_hostname": "static.tits.guru",
       "backup": {
         "namespace": "tits-guru",
         "local_retention_days": 30,
