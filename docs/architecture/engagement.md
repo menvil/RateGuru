@@ -604,8 +604,8 @@ A member's streak is the days in a row — their own days — on which they did 
   told, with the day), while members see Engagement. Once the member's midnight has passed it leaves the bell — each
   run first takes out the reminders whose day is over on their member's own day, whether reminders are on or not,
   never one told for today: it said what is no longer so. It names what would keep the streak, by the rules as they
-  are that evening, as things to do (`engagement.journey.streak_do.*`): each kept by its key, and named in the
-  language the bell is read in.
+  are that evening, as things to do (`engagement.journey.streak_do.*`): the row keeps which acts, and they are named
+  in the language the bell is read in.
 - **Brought in**: each day of the history (`engagement:backfill`) on which the member did something the rules count
   now — a comment or a post on the day it was sent, a day the site was only opened where opening it counts — is a
   streak day too, and a guest's counted days are counted for the account that claims them as its own actions are

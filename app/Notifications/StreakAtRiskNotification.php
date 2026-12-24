@@ -33,11 +33,9 @@ final class StreakAtRiskNotification extends Notification
             'days' => $this->days,
             'day' => $this->day,
             'message_key' => 'engagement.streak_at_risk',
-            'message_params' => [
-                'days' => $this->days,
-                // Each by its key: named in the language the bell is read in.
-                'acts' => array_map(fn (string $act): array => ['key' => 'engagement.journey.streak_do.'.$act], StreakSettings::current()->acts),
-            ],
+            'message_params' => ['days' => $this->days],
+            // What would keep it, by the rules of this evening: named in the language the bell is read in (NotificationMessage).
+            'acts' => StreakSettings::current()->acts,
             'url' => route('account.journey'),
         ];
     }

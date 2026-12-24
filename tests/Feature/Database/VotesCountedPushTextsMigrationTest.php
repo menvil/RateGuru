@@ -38,12 +38,12 @@ it('leaves out of date the translation a project wrote from the English that pro
     $old = 'Log in and they count right away.';
     $message->forceFill(['body' => $old, 'body_translations' => ['ru' => 'Войдите в аккаунт — и они сразу засчитаются.', 'pl' => 'Nasz własny tekst.']])->save();
 
-    foreach (['ru', 'pl'] as $locale) {
-        ProjectTranslationSource::query()->create([
-            'unit_id' => "push_messages:{$message->id}:body", 'locale' => $locale, 'reference' => $old,
-            'fingerprint' => ProjectTranslationSourceFingerprint::for("push_messages:{$message->id}:body", $old),
-        ]);
-    }
+    $madeFromOld = fn (string $locale) => ProjectTranslationSource::query()->create([
+        'unit_id' => "push_messages:{$message->id}:body", 'locale' => $locale, 'reference' => $old,
+        'fingerprint' => ProjectTranslationSourceFingerprint::for("push_messages:{$message->id}:body", $old),
+    ]);
+    $madeFromOld('ru');
+    $madeFromOld('pl');
 
     votesCountedPushTextsMigration()->up();
 

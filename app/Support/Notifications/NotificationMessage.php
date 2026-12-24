@@ -2,6 +2,8 @@
 
 namespace App\Support\Notifications;
 
+use App\Notifications\StreakAtRiskNotification;
+use App\Support\Engagement\StreakSettings;
 use App\Support\Locale\IsolatedTranslation;
 use App\Support\Locale\LanguageRules;
 use Illuminate\Notifications\DatabaseNotification;
@@ -102,7 +104,9 @@ final class NotificationMessage
      * What the sentence names, as the row has it. One written before members
      * were named by the name they show has their username, and keeps it: the
      * name beside it in the row is the account's own, which a member may never
-     * have shown on the site.
+     * have shown on the site. A streak's reminder names what keeps the streak,
+     * by the acts the row has — by the rules of now where it was written before
+     * reminders named them.
      *
      * @param  array<string, mixed>  $data
      * @return array<string, mixed>
@@ -115,20 +119,20 @@ final class NotificationMessage
             $params['name'] ??= (string) $params['username'];
         }
 
+        if (($data['type'] ?? null) === StreakAtRiskNotification::TYPE) {
+            $acts = is_array($data['acts'] ?? null) ? array_filter($data['acts'], is_string(...)) : StreakSettings::current()->acts;
+            $params['acts'] = LanguageRules::listed(array_map(fn (string $act): string => __('engagement.journey.streak_do.'.$act), $acts));
+        }
+
         return array_map(self::piece(...), $params);
     }
 
     /**
      * A parameter as the sentence takes it: as it is, or put together first where it is a piece of the sentence with a
-     * key of its own — "12 upvotes" in "12 upvotes and 3 new followers", each number with its own plural form. A list of
-     * pieces is told one after another: "votes, comments".
+     * key of its own — "12 upvotes" in "12 upvotes and 3 new followers", each number with its own plural form.
      */
     private static function piece(mixed $param): mixed
     {
-        if (is_array($param) && array_is_list($param)) {
-            return LanguageRules::listed(array_map(fn (mixed $one): string => (string) self::piece($one), $param));
-        }
-
         if (! is_array($param) || ! is_string($param['key'] ?? null)) {
             return $param;
         }

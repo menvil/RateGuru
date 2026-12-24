@@ -24,7 +24,7 @@ it('picks Montenegrin plural forms by Serbian rule, not always the first', funct
 
 it('gives a number ending in 1 the first form in Icelandic and Macedonian, and 11 the other', function (string $locale, int $number, string $form) {
     expect(pluralForm('one|other', $number, $locale))->toBe($form);
-})->with(['is', 'mk'])->with([
+})->with(array_keys(LanguageRules::FIRST_FORM_BUT_ELEVEN))->with([
     [1, 'one'], [21, 'one'], [31, 'one'], [101, 'one'],
     [0, 'other'], [2, 'other'], [11, 'other'], [12, 'other'], [111, 'other'], [211, 'other'],
 ]);

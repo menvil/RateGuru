@@ -24,9 +24,9 @@ use App\Support\Engagement\EngagementSubject;
 use App\Support\Engagement\StreakSettings;
 use App\Support\Notifications\NotificationMessage;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Lang;
 use Livewire\Livewire;
 
 /*
@@ -242,18 +242,23 @@ it('names in the reminder what a day counts for, by the rules as they were that 
     // Changed after it was told: the reminder keeps what it asked for that evening.
     StreakSettings::fromArray(['acts' => ['game']])->save();
 
-    foreach (['en', 'ru'] as $locale) {
-        Lang::get('engagement.streak_at_risk', [], $locale); // The catalog read first: a line added before would stand for all of it.
-        Lang::addLines(['engagement.streak_at_risk' => ':days — :acts'], $locale);
-    }
-
     $notice = $this->member->notifications()->sole();
 
-    expect(NotificationMessage::for($notice))->toBe('4 — vote on a post, leave a comment');
+    expect(NotificationMessage::for($notice))->toBe('Your streak ends at midnight. To keep it, do at least one of these today: vote on a post, leave a comment. Days in a row: 4');
 
     app()->setLocale('ru');
 
-    expect(NotificationMessage::for($notice))->toBe('4 — проголосуйте, напишите комментарий');
+    expect(NotificationMessage::for($notice))->toContain('хотя бы одно из этого: проголосуйте, напишите комментарий.');
+});
+
+it('names what a day counts for now in a reminder written before reminders named it', function () {
+    StreakSettings::fromArray(['acts' => ['game']])->save();
+    $this->member->notify(new StreakAtRiskNotification(4, '2026-12-10'));
+    $notice = $this->member->notifications()->sole();
+    $notice->forceFill(['data' => Arr::except($notice->data, 'acts')])->save();
+
+    expect(NotificationMessage::for($notice->refresh()))->toContain('do at least one of these today: finish a game.')
+        ->and($notice->data['message_params'])->toBe(['days' => 4]);
 });
 
 it('earns the Loyalty medals by the streak, a day a freeze kept counting', function () {

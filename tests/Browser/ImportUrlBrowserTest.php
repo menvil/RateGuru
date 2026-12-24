@@ -127,5 +127,5 @@ it('sends a source link a typed link hides, and shows it with what is wrong', fu
         ->click('[data-testid="upload-form"] button[type="submit"]');
 
     waitForScript($page, "document.querySelector('#source_url').checkVisibility()");
-    $page->assertSeeIn('[data-testid="field-error-source-url"]', __('validation.url', ['attribute' => 'source url']));
+    $page->assertSeeIn('[data-testid="field-error-source-url"]', __('validation.url', ['attribute' => __('validation.attributes.sourceUrl')]));
 });
