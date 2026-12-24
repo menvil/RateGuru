@@ -48,8 +48,9 @@ looks as far as thirty (`--hours 720`).
 Before anything is downloaded, look at **Caps & Alerts** at Backblaze. Once a
 day's cap on downloads is reached it refuses every one until midnight GMT
 (`403 download_cap_exceeded`), a restore like any other, while uploads and
-listings go on. It has to be above what comes back: all the pictures and the
-backup.
+listings go on. The cap is in dollars, a gigabyte is $0.01, and what was
+downloaded earlier that day counts: what is left of it has to cover all the
+pictures and the backup, and a second try of both.
 
 1. **Stop the clock.** At Backblaze, for both buckets of the copy: Lifecycle
    Settings → *Keep all versions of the file*. From here on nothing is
@@ -182,12 +183,13 @@ backup.
    chmod =2750 /home/www/rateguru/TARGET_ROOT/shared/storage/app/public/media
    ```
    **When the store the site keeps its media at still answers**, and was only
-   emptied, nothing has to be switched: fill it from here, then the others from
-   it, and go on at step 10. The keys have to be new ones first (step 2), in
-   Settings → Media → *Edit*.
+   emptied, nothing has to be switched. Give every store its new keys first, as
+   step 9 says: Backblaze's without `deleteFiles`. Then fill the site's own store
+   from here, by its name, `r2` or `bunny`, the others from it, and go on at
+   step 10.
 
    ```bash
-   sudo -u RUNTIME_USER HOME=/tmp php artisan media:copy-to r2 --from=server --seconds=20000
+   sudo -u RUNTIME_USER HOME=/tmp php artisan media:copy-to STORE --from=server --seconds=20000
    sudo -u RUNTIME_USER HOME=/tmp php artisan media:mirror --whole --seconds=20000
    ```
 8. **Serve from this host.** The media address leads here, the certificate, and
