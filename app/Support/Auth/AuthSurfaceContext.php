@@ -55,8 +55,14 @@ final readonly class AuthSurfaceContext
     public const string RESET_LINK_SENT_AGAIN = 'reset_link_sent_again';
 
     /**
+     * Beside it, when the link had already gone out within the last minute
+     * and no other was sent: the minutes until another can be asked for.
+     */
+    public const string RESET_LINK_WAIT = 'reset_link_wait';
+
+    /**
      * Marks a reset link asked for again from the screen saying it was sent:
-     * a refusal comes back to that screen, and one sent is told from the first.
+     * one sent is told from the first.
      */
     public const string RESEND_FIELD = '_auth_resend';
 
@@ -201,19 +207,23 @@ final readonly class AuthSurfaceContext
      * for on says so instead of asking for the email again
      * (x-auth.reset-link-sent); the modal comes back open to do it. A second
      * link asked for there is said to be one, or the screen would look as if
-     * nothing had happened.
+     * nothing had happened. One asked for within a minute of the last is not
+     * sent ($wait, in minutes): the screen stands for the last one and says
+     * when another can be asked for.
      */
-    public function redirectAfterPasswordResetLinkRequest(string $email, bool $again = false): RedirectResponse
+    public function redirectAfterPasswordResetLinkRequest(string $email, bool $again = false, ?int $wait = null): RedirectResponse
     {
+        $sent = [
+            self::RESET_LINK_SENT_TO => $email,
+            self::RESET_LINK_SENT_AGAIN => $again && $wait === null,
+            self::RESET_LINK_WAIT => $wait,
+        ];
+
         if (! $this->returnsToPage) {
-            return back()->with([self::RESET_LINK_SENT_TO => $email, self::RESET_LINK_SENT_AGAIN => $again]);
+            return back()->with($sent);
         }
 
-        return redirect($this->returnPath)->with(self::FLASH_KEY, [
-            'mode' => AuthModalMode::ForgotPassword->value,
-            self::RESET_LINK_SENT_TO => $email,
-            self::RESET_LINK_SENT_AGAIN => $again,
-        ]);
+        return redirect($this->returnPath)->with(self::FLASH_KEY, ['mode' => AuthModalMode::ForgotPassword->value] + $sent);
     }
 
     /** An expected social sign-in failure, shown on the surface it started from. */

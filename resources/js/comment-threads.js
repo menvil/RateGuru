@@ -1,3 +1,5 @@
+import { typingIn } from './email-first.js';
+
 // A post's comments (livewire.comments.comments-section; docs/architecture/performance.md, "Replies on demand"): what
 // the section asks of its component beyond drawing itself again.
 //
@@ -11,6 +13,46 @@
 // A link to a comment the page was drawn without (`#comment-{id}`) asks the component for it (revealComment()): a
 // reply past the first few of its thread, or a thread past those listed. The fragment never reaches the server.
 // Whether asked for or there already, it is washed with colour for a moment, to be found at a glance (app.css).
+//
+// Reply, and the comment button under a post, put the cursor where the words go: whoever presses one goes on to write.
+
+// Whether the focus is still where pressing the button left it: on the button, or on whatever holds it — the page, a
+// panel, the comment — in a browser that gives a pressed button no focus, or once the button is disabled or gone. A
+// viewer who went on to something else meanwhile keeps their place.
+const stillAt = (button) => [null, document.body].includes(document.activeElement) || document.activeElement.contains(button);
+
+// A phone brings up its keyboard only for a field given the focus in the tap itself, and keeps it up while the focus
+// goes on to another field. The field of a reply comes with the server's answer, so this one, out of sight, holds the
+// keyboard until then. It stands level with the button, for the page not to scroll, and in the panel that keeps the
+// focus to itself, if there is one.
+const holdKeyboard = (button) => {
+    if (! window.matchMedia('(pointer: coarse)').matches) {
+        return null;
+    }
+
+    const holder = button.closest('[role="dialog"]') ?? document.body;
+    const field = document.createElement('input');
+
+    field.tabIndex = -1;
+    field.setAttribute('aria-hidden', 'true');
+    // 16 px: a smaller field makes an iPhone zoom in.
+    field.style.cssText = 'position: absolute; inset-inline-start: 0; width: 1px; height: 1px; opacity: 0; font-size: 16px; pointer-events: none;';
+    field.style.top = `${button.getBoundingClientRect().top - holder.getBoundingClientRect().top + holder.scrollTop}px`;
+    holder.append(field);
+    field.focus({ preventScroll: true });
+
+    return field;
+};
+
+// The comment button leads to the comments, and a member goes on to write one: the cursor goes into their field, the
+// scroll there left to the button. A guest's field takes no words from them (comment-form), and is not marked. A post
+// opened from its card comes with the server's answer, and whoever is typing elsewhere by then — in the search — types
+// on there.
+window.rgWriteComment = (within) => {
+    if (! typingIn(document.body)) {
+        within?.querySelector('[data-comment-field]')?.focus({ preventScroll: true });
+    }
+};
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgCommentsSection', () => ({
@@ -60,6 +102,39 @@ document.addEventListener('alpine:init', () => {
                 .catch(() => {});
         },
 
+        async reply(comment, button) {
+            // The section by the button, not this.$root: the comment around the button has data of its own.
+            const section = button.closest('[data-testid="comments-section"]');
+            const field = () => section.querySelector(`[data-reply-field="${Number(comment)}"]`);
+
+            // Open already: on with what is being written, which opening it anew would wipe.
+            if (field()) {
+                field().focus();
+
+                return;
+            }
+
+            const keyboard = holdKeyboard(button);
+
+            try {
+                await this.$wire.startReply(Number(comment));
+
+                // The first letters, typed before the field was there.
+                if (field() && keyboard?.value) {
+                    field().value = keyboard.value;
+                    field().dispatchEvent(new Event('input', { bubbles: true }));
+                }
+
+                if (document.activeElement === keyboard || stillAt(button)) {
+                    field()?.focus();
+                }
+            } catch (_) {
+                // Nothing opened: the button stays, to ask again.
+            } finally {
+                keyboard?.remove();
+            }
+        },
+
         async showRestOfThread(thread, button) {
             let html;
 
@@ -78,11 +153,8 @@ document.addEventListener('alpine:init', () => {
                 return;
             }
 
-            // Only while the focus is where the button left it — on the button, or let fall to the page as the button
-            // was disabled for the answer: a viewer who went on to something else meanwhile, a reply of the same
-            // thread included, keeps their place.
-            const focused = document.activeElement;
-            const focusFollows = focused === null || focused === document.body || focused === button;
+            // Asked before the answer takes the button away.
+            const focusFollows = stillAt(button);
             const first = this.put(list, html);
 
             // A thread whose every reply went meanwhile: no list, as the section draws it.

@@ -33,10 +33,17 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
             // left on: a person who closed it on a password and pressed Sign up wants the start, not that password.
             // Moving between the dialog's own states, from the reset-link request back to the password, keeps the step.
             const fresh = ! this.open;
+            const left = panelOf(this.mode);
 
             this.trigger = detail?.trigger ?? (this.open ? this.trigger : 'other');
             this.mode = normalize(detail?.mode);
             this.opened = this.mode;
+
+            // What the server said of the last try was drawn with the page, and stays in it until it is taken away: it no
+            // longer stands once the person has closed the dialog or gone to its other screen.
+            if (fresh || panelOf(this.mode) !== left) {
+                this.$root.querySelectorAll('[data-server-error]').forEach((element) => element.remove());
+            }
 
             if (fresh) {
                 this.screen()?.change?.();

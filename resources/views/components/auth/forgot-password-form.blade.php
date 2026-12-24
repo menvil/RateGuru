@@ -2,7 +2,8 @@
     The one form that emails a password reset link, shared by the standalone
     /forgot-password page and the authentication modal. See login-form for
     what the surface changes. `email` is the address a link was just sent to,
-    behind the screen that says so (reset-link-sent), to be put right.
+    behind the screen that says so (reset-link-sent), to be put right. What the
+    server refused goes once another address is typed.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthSurfaceContext')
@@ -22,7 +23,7 @@
     $bag = ($errors ?? new ViewErrorBag)->getBag($isModal ? AuthSurfaceContext::ERROR_BAG : 'default');
 @endphp
 
-<form method="POST" action="{{ route('password.email') }}" data-testid="{{ $testId }}-form" {{ $attributes }}>
+<form method="POST" action="{{ route('password.email') }}" data-testid="{{ $testId }}-form" data-submit-once x-data {{ $attributes }}>
     @csrf
 
     @if ($isModal)
@@ -48,6 +49,7 @@
             required
             :autofocus="! $isModal && $email === null"
             autocomplete="username"
+            x-on:input="if ($el.value !== $el.defaultValue) { $root.querySelectorAll('[data-server-error]').forEach((error) => error.remove()) }"
         />
         <x-input-error :messages="$active ? $bag->get('email') : []" class="mt-2" />
     </div>

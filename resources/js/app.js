@@ -21,6 +21,7 @@ import './save-post-connection.js';
 import './endless-feed.js';
 import './comment-threads.js';
 import './auth-modal.js';
+import './submit-once.js';
 import './keyboard-focus.js';
 import './email-first.js';
 import './modal.js';

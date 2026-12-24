@@ -56,6 +56,7 @@
 
                         if (detail && targetEl) {
                             detail.scrollTo({ top: targetEl.offsetTop - 12, behavior: 'smooth' });
+                            window.rgWriteComment(targetEl);
                         }
                     });
                 }, 80);

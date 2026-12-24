@@ -120,7 +120,23 @@ login. Once the link is sent, the form gives way to a screen that says where
 it went (`<x-auth.reset-link-sent>`): Change brings the form back with the
 address in it, and Send again asks for another link for the same address. That
 second request marks itself (`_auth_resend`): once sent, the screen says it was
-sent again, and a refusal — one link a minute — comes back to the same screen.
+sent again, and a refusal comes back to the same screen.
+
+An address is sent one link a minute. Asked for sooner — a second click on the
+button, more often than not — no other is sent, and that is no error: the same
+screen comes up, with when another can be asked for (`<x-auth.link-wait>`).
+"Set a password" in the profile and on the confirmation page answers the same
+way (`SendPasswordResetLinkAction`). A link whose mail failed to go out is
+forgotten, so that trying again sends one.
+
+The forms of these screens are marked `data-submit-once`: a second press while
+the first is on its way is not taken (`resources/js/submit-once.js`), or the
+browser would show the answer to the second and never the first one's.
+
+What the server refused is drawn with the page (`data-server-error`). It goes
+when the dialog is closed and opened anew, when the person moves to its other
+screen, goes back to the email, or types another address for a reset link —
+the page may stay open long after the refusal stopped being true.
 
 A step with no field in it — which provider an account signs in with, a link
 sent — gives the focus to its words, not to a link: a screen reader reads them

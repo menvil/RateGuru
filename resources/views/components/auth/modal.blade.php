@@ -89,6 +89,7 @@
                 :notice="$state->isActive(AuthModalMode::ForgotPassword) ? $state->notice : null"
                 :reset-link-sent-to="$state->resetLinkSentTo"
                 :reset-link-sent-again="$state->resetLinkSentAgain"
+                :reset-link-wait="$state->resetLinkWait"
             />
         </div>
     </x-ui.modal>

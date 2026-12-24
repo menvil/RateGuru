@@ -25,6 +25,8 @@ final readonly class AuthModalState
         /** Where a reset link asked for in the modal has just been sent. */
         public ?string $resetLinkSentTo = null,
         public bool $resetLinkSentAgain = false,
+        /** The minutes until another can be asked for, when it had gone out within the last one. */
+        public ?int $resetLinkWait = null,
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -34,6 +36,7 @@ final readonly class AuthModalState
         if (is_array($flash)) {
             $notice = $flash['notice'] ?? null;
             $sentTo = $flash[AuthSurfaceContext::RESET_LINK_SENT_TO] ?? null;
+            $wait = $flash[AuthSurfaceContext::RESET_LINK_WAIT] ?? null;
 
             return new self(
                 true,
@@ -41,6 +44,7 @@ final readonly class AuthModalState
                 is_string($notice) && $notice !== '' ? $notice : null,
                 is_string($sentTo) && $sentTo !== '' ? $sentTo : null,
                 ($flash[AuthSurfaceContext::RESET_LINK_SENT_AGAIN] ?? null) === true,
+                is_int($wait) ? $wait : null,
             );
         }
 

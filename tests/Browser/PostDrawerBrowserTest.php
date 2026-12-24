@@ -220,13 +220,6 @@ it('draws a selected post once: in the detail column on a desktop, in the overla
 /** The overlay panel is out, as a JavaScript expression. */
 const OVERLAY_OPEN = 'document.querySelector(\'[data-testid="post-detail-overlay"]\').classList.contains(\'translate-x-0\')';
 
-/** Opens a post in the overlay panel at a laptop's size, from its card's keyboard. */
-function openPostInOverlay(mixed $page, Post $post): void
-{
-    $page->keys('[data-testid="post-card"][data-post-id="'.$post->id.'"] [data-testid="post-card-link"]', 'Enter');
-    waitForPostDetailOverlayOpen($page);
-}
-
 it('answers Escape only while it is open, and with a dialog over it lets the dialog take it', function () {
     ProjectSettings::factory()->create(['feature_flags' => ['post_detail_overlay_mode' => true, 'show_share_buttons' => true]]);
     $post = Post::factory()->published()->create(['title' => 'A post with a share dialog']);

@@ -2066,6 +2066,13 @@ function waitForPostDetailOverlayOpen(mixed $page): void
     JS);
 }
 
+/** Opens a post in the overlay panel at a laptop's size, from its card's keyboard. */
+function openPostInOverlay(mixed $page, Post $post): void
+{
+    $page->keys('[data-testid="post-card"][data-post-id="'.$post->id.'"] [data-testid="post-card-link"]', 'Enter');
+    waitForPostDetailOverlayOpen($page);
+}
+
 /**
  * Opens the menu drawer with the header's menu button and waits until it has
  * stopped sliding in — the state its geometry is measured in.

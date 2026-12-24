@@ -1,5 +1,5 @@
 <x-guest-layout :title="__('auth.forgot_password.title')">
-    <form method="POST" action="{{ route('password.store') }}">
+    <form method="POST" action="{{ route('password.store') }}" data-submit-once>
         @csrf
 
         <!-- Password Reset Token -->

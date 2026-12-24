@@ -73,8 +73,89 @@ it('closes a comment\'s menu with Escape or a reply, and the page\'s report dial
 
     $page->click($menuButton);
     waitForScript($page, $menuShown);
-    $page->click($comment.' button[wire\\:click^="startReply"]');
+    $page->click($comment.' [data-testid="comment-reply"]');
     waitForScript($page, $menuShown, false);
+});
+
+it('puts the cursor in the reply\'s field when Reply is pressed, and keeps what is written when it is pressed again', function (bool $phone) {
+    $post = Post::factory()->published()->create();
+    [$first, $second] = Comment::factory()->count(2)->for($post)->create()->all();
+    actingAs(User::factory()->create());
+
+    $page = visit(route('posts.show', $post))->assertVisible("#comment-{$second->id}");
+    $focusedReply = 'document.activeElement.dataset.replyField';
+
+    if ($phone) {
+        $page->script("() => { const ask = window.matchMedia.bind(window); window.matchMedia = (query) => query === '(pointer: coarse)' ? { matches: true } : ask(query); return true; }");
+    }
+
+    // In the very tap a phone has a field to keep its keyboard up for; elsewhere the focus stays where it is.
+    expect($page->script("() => { document.querySelector('#comment-{$second->id} [data-testid=\"comment-reply\"]').click(); const held = document.activeElement; if (held.tagName === 'INPUT') { held.value = 'Yes, '; } return held.tagName; }"))
+        ->toBe($phone ? 'INPUT' : 'BODY');
+    waitForScript($page, $focusedReply, (string) $second->id);
+    $page->assertScript("document.querySelectorAll('input[aria-hidden=\"true\"][style*=\"opacity\"]').length", 0);
+
+    // What was typed before the field was there is in it, and goes to the server with the rest.
+    $written = $phone ? 'Yes, ' : '';
+    $page->assertValue('[data-testid="reply-form"] input[name="replyBody"]', $written)
+        ->assertScript("Livewire.find(document.querySelector('[data-testid=\"comments-section\"]').closest('[wire\\\\:id]').getAttribute('wire:id')).get('replyBody')", $written);
+
+    $page->type('[data-testid="reply-form"] input[name="replyBody"]', 'Half a reply')
+        ->click("#comment-{$second->id} [data-testid=\"comment-reply\"]");
+    waitForScript($page, $focusedReply, (string) $second->id);
+    $page->assertValue('[data-testid="reply-form"] input[name="replyBody"]', 'Half a reply');
+
+    // Another comment's Reply moves it there.
+    $page->click("#comment-{$first->id} [data-testid=\"comment-reply\"]");
+    waitForScript($page, $focusedReply, (string) $first->id);
+})->with(['at a computer' => [false], 'on a phone' => [true]]);
+
+it('puts a member\'s cursor in the comment field from the comment button of a post, and leaves a guest to read', function (string $where, bool $member) {
+    // The feed opens a post beside itself, unless it opens it in a panel over the page.
+    ProjectSettings::factory()->create(['feature_flags' => ['post_detail_overlay_mode' => $where !== 'its card, beside the feed']]);
+    $post = Post::factory()->published()->create();
+    Comment::factory()->for($post)->create();
+
+    if ($member) {
+        actingAs(User::factory()->create());
+    }
+
+    $page = visit($where === 'its page' ? route('posts.show', $post) : route('feed'))->resize(1440, 900);
+    $button = '[data-testid="post-card"][data-post-id="'.$post->id.'"] button:has([data-comments-count])';
+
+    if ($where === 'its page') {
+        $page->click('[data-testid="post-show-comments-scroll"]');
+    } elseif ($where === 'its card, beside the feed') {
+        $page->click($button);
+    } elseif ($where === 'its card, over the feed') {
+        waitForPostDetailOverlay($page);
+        $page->click($button);
+    } else {
+        openPostInOverlay($page, $post);
+        $page->click('[data-testid="post-detail-overlay"] [data-testid="post-drawer-comments"]');
+    }
+
+    if ($member) {
+        waitForScript($page, 'document.activeElement.dataset.testid', 'comment-body');
+
+        return;
+    }
+
+    $page->assertVisible('[data-testid="comment-body"]');
+    proveNothingHappensFor($page, 0.6, 'the cursor going into a field that takes nothing from a guest')
+        ->assertScript('document.activeElement.dataset.testid !== "comment-body"');
+})->with(['its page', 'its card, beside the feed', 'its card, over the feed', 'its panel'])->with(['a member' => [true], 'a guest' => [false]]);
+
+it('leaves the cursor to a member who went on to search while the post was opening', function () {
+    $post = Post::factory()->published()->create();
+    actingAs(User::factory()->create());
+
+    $page = visit(route('feed'))->resize(1440, 900)->assertPresent('[data-testid="post-card"][data-post-id="'.$post->id.'"]');
+    $page->script("() => { document.querySelector('[data-testid=\"post-card\"] button:has([data-comments-count])').click(); const search = [...document.querySelectorAll('header input[type=\"search\"], header input[name=\"q\"]')].find((field) => field.checkVisibility()); search.dataset.typedIn = 'yes'; search.focus(); return true; }");
+    waitForScript($page, "!! document.querySelector('[data-testid=\"post-detail-column\"] [data-comment-field]')");
+
+    proveNothingHappensFor($page, 0.6, 'the comment field taking the cursor from the search')
+        ->assertScript('document.activeElement.dataset.typedIn', 'yes');
 });
 
 it('shows the rest of a thread on its button and hands the focus to the first reply it brings', function () {

@@ -108,6 +108,8 @@ it('lets no guest past a preview that needs an account, and offers no Not now', 
 
     playToPreview($this->draft['game']->slug)
         ->assertSee('data-testid="game-signup"', false)
+        // Pressed twice, it signs up once (resources/js/submit-once.js).
+        ->assertSee('data-submit-once', false)
         ->assertDontSee('data-testid="game-continue"', false)
         ->assertDontSee('Not now — show my result')
         // A request that goes round the page moves nothing, and is told nothing about an email.

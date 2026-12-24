@@ -49,6 +49,7 @@
             const comments = this.$refs.postComments;
             if (comments) {
                 comments.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                window.rgWriteComment(comments);
             }
         }
     }"
