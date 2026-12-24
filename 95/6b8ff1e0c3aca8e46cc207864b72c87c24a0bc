@@ -1,0 +1,109 @@
+lang/da/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/fil/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/ja/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/ka/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/ro/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/sl/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/is/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/mk/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/hi/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/th/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/ur/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/sq/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/en/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/it/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/de/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/bn/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/fi/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/nb/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/pl/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/ar/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/bg/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/el/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/hu/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+resources/translations/confirmed-english.json
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 367-370
+lang/es/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/et/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/he/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/ms/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/ru/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/zh/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/cs/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/sk/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/sv/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/bs/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/pt/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/lv/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/id/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/fr/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/tr/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/nl/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/hr/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/vi/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/cnr/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/uk/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/sr/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+lang/lt/mail.php
+  s_4b9dc6ab6b25d3::t_9b3bf6fdb53b9c 62-67
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "956b8ff1e0c3aca8e46cc207864b72c87c24a0bc",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
