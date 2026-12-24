@@ -68,6 +68,16 @@ it('speaks of setting a password to an account that signs in with a provider, fr
 
     expect(trim($screen->evaluate("string({$sent}//*[@role='status'])")))->toBe(trans('auth.forgot_password.sent_again'))
         ->and($screen->evaluate("string({$sent}//*[@data-testid='{$testId}-email'])"))->toBe('ivan@example.com');
+
+    // Refused, the account's address having changed meanwhile: still about setting one.
+    $user->update(['email' => 'petr@example.com']);
+    $this->travel(2)->minutes();
+    $this->from($lands)->post('/forgot-password', ['email' => 'ivan@example.com', '_auth_set_password' => '1', '_auth_resend' => '1'] + $surface)->assertRedirect($lands);
+    $screen = $page();
+
+    expect($screen->evaluate("string({$sent}//*[@data-testid='{$testId}-refused'])"))->toContain(trans('passwords.user'))
+        ->and(trim($screen->evaluate("string({$title})")))->toContain(trans('profile.password.set_title'))
+        ->and($screen->evaluate("string({$sent}//form//input[@name='_auth_set_password']/@value)"))->toBe('1');
 })->with([
     'the dialog' => fn (): array => [authModalFields('forgot-password', '/?sort=top'), '/?sort=top', '/?sort=top', 'auth-modal-reset-link', '//*[@data-testid="auth-modal-title-forgot-password"]'],
     'the sign-in page' => fn (): array => [[], '/login', '/forgot-password', 'reset-link', '//title'],

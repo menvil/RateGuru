@@ -138,6 +138,14 @@ it('asks for a reset link in the same dialog, with the address typed so far, and
             ->click(SIGN_IN_PANEL.' [data-testid="social-unavailable-set-password"]')
             ->assertValue('[data-testid="auth-modal-forgot-password-email"]', $kept);
     }
+
+    // The same on the page a refused address comes back to.
+    submitAndWaitForNewPage($page, '[data-testid="auth-modal-forgot-password-submit"]')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'remembered@rateguru.test')
+        ->click(FORGOT_PASSWORD_PANEL.' [data-testid="auth-switch-to-login"]')
+        ->type('[data-testid="modal-email-first-email"]', 'forgetful@rateguru.test')
+        ->click(SIGN_IN_PANEL.' [data-testid="social-unavailable-set-password"]')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'forgetful@rateguru.test');
 });
 
 it('offers to set a password once, in the step of an account whose provider is switched off', function () {

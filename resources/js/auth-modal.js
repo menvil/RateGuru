@@ -1,6 +1,6 @@
 // Alpine.js component data for the global authentication modal
 // (resources/views/components/auth/modal.blade.php).
-window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
+window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = {}) {
     // The states of the dialog (App\Enums\AuthModalMode); anything else is login.
     const modes = ['login', 'register', 'forgot-password'];
     const normalize = (value) => (modes.includes(value) ? value : 'login');
@@ -15,6 +15,8 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
         // What opened the dialog (App\Enums\AuthTrigger), kept while it stays open: a switch between its states inside
         // it names no opener of its own. The tracker keeps the first opener of a visit.
         trigger: 'other',
+        // The sign-in screen's address the reset-link form last took; both start with the one a link has just been sent to.
+        carried,
 
         init() {
             // Opened by the server: a failed submission or a provider round
@@ -59,17 +61,22 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
             this.showChallenge();
         },
 
-        // The reset-link form does not ask again for an address typed on the sign-in screen: it starts with the one there
-        // now, unless the person has typed another into the form itself.
+        // The reset-link form does not ask again for an address typed on the sign-in screen: it takes the one there, and
+        // takes it again once another is typed there. One typed into the form itself since then stays.
         carryAddress() {
             const field = this.$root.querySelector('[data-auth-panel="forgot-password"] input[type="email"]');
 
-            if (this.mode !== 'forgot-password' || ! field || ! ['', field.dataset.carried].includes(field.value)) {
+            if (this.mode !== 'forgot-password' || ! field) {
                 return;
             }
 
-            field.dataset.carried = this.screen()?.email ?? '';
-            field.value = field.dataset.carried;
+            const typed = this.screen()?.email ?? '';
+
+            if (field.value === '' || (typed !== '' && typed !== this.carried)) {
+                field.value = typed;
+            }
+
+            this.carried = typed;
         },
 
         // The sign-in screen moved on from the email: the dialog is named for what it now asks — the password of an

@@ -52,7 +52,12 @@ final readonly class AuthModalState
         }
 
         if ($request->hasSession() && $request->old(AuthSurfaceContext::SURFACE_FIELD) === AuthSurfaceContext::MODAL) {
-            return new self(true, AuthModalMode::fromInput($request->old(AuthSurfaceContext::MODE_FIELD)), null);
+            return new self(
+                true,
+                AuthModalMode::fromInput($request->old(AuthSurfaceContext::MODE_FIELD)),
+                null,
+                resetLinkSetsPassword: $request->old(AuthSurfaceContext::SET_FIELD) !== null,
+            );
         }
 
         return new self(false, AuthModalMode::Login, null);

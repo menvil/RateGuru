@@ -37,7 +37,7 @@
 @endphp
 
 <div
-    x-data="rgAuthModal({ open: @js($state->open), mode: @js($state->mode->value) })"
+    x-data="rgAuthModal({ open: @js($state->open), mode: @js($state->mode->value), carried: @js((string) $state->resetLinkSentTo) })"
     x-on:open-auth-modal.window="show($event.detail)"
     x-on:auth-email-step="stepped($event.detail.step)"
     data-auth-modal

@@ -1,6 +1,7 @@
 @use('App\Support\Auth\AuthSurfaceContext')
 
-@php($setsPassword = session(AuthSurfaceContext::RESET_LINK_SETS_PASSWORD) === true)
+{{-- A request that was refused says so with what it sent. --}}
+@php($setsPassword = session(AuthSurfaceContext::RESET_LINK_SETS_PASSWORD) === true || old(AuthSurfaceContext::SET_FIELD) !== null)
 
 <x-guest-layout :title="$setsPassword ? __('profile.password.set_title') : __('auth.forgot_password.title')">
     <x-auth.panel
