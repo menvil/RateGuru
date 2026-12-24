@@ -28,7 +28,8 @@ it('styles a letter with nothing that many mail programs leave out', function (s
         ->and(implode(';', $styles[1]))->not->toMatch('/(^|[;\s])'.$property.'\s*:/');
 })->with(['position', 'float', 'overflow', 'overflow-wrap', 'word-wrap', 'box-shadow', 'max-width']);
 
-it('breaks the long address under the button, where a phone would have to scroll to it', function () {
+it('breaks a word longer than the line, and the address under the button anywhere', function () {
     expect(renderedMail(new ResetPassword('a-token'), User::factory()->create())['body'])
+        ->toMatch('/<td class="content-cell" style="[^"]*word-break: break-word/')
         ->toMatch('/<span class="break-all" style="[^"]*word-break: break-all/');
 });

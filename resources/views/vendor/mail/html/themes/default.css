@@ -1,8 +1,9 @@
 /*
  * Laravel's theme of an email, less what many mail programs leave out and the
- * letter does without: every element's position, the clipped and floated
- * button, the width of a cell given by the window, and the wrapping of a link,
- * which the long one under the button has from .break-all. The card's edge is
+ * letter does without: every element's position, and the clipped and floated
+ * button. The width of the body's cell given by the window, and the wrapping
+ * of a link, are left to one rule: a word longer than the line — a file's
+ * path, a name written without a space — breaks at its end. The card's edge is
  * a line, drawn everywhere, where the theme had a shadow few programs show.
  */
 
@@ -213,6 +214,7 @@ img {
 
 .content-cell {
     padding: 32px;
+    word-break: break-word;
 }
 
 /* Buttons */
