@@ -1,0 +1,40 @@
+resources/js/submit-once.js
+  s_4b9dc6ab6b25d3::t_cfec60948b3942 5-6,17
+resources/views/components/auth/forgot-password-form.blade.php
+  s_4b9dc6ab6b25d3::t_cfec60948b3942 26,55-58
+resources/views/components/auth/modal.blade.php
+  s_4b9dc6ab6b25d3::t_cfec60948b3942 43,54
+resources/views/components/auth/reset-link-sent.blade.php
+  s_4b9dc6ab6b25d3::t_cfec60948b3942 64,83-86
+resources/js/password-link.js
+  s_4b9dc6ab6b25d3::t_26dc180fcabe90 36-40,42,57-58
+  s_4b9dc6ab6b25d3::t_cfec60948b3942 1-14,16,18,20-28,31-35,41,43-56,59-83,85-89
+resources/js/app.js
+  s_4b9dc6ab6b25d3::t_cfec60948b3942 25
+resources/js/auth-modal.js
+  s_4b9dc6ab6b25d3::t_cfec60948b3942 64-86
+resources/views/auth/password-link-sent.blade.php
+  s_4b9dc6ab6b25d3::t_cfec60948b3942 1-18
+app/Http/Controllers/Auth/PasswordResetLinkController.php
+  s_4b9dc6ab6b25d3::t_cfec60948b3942 10,25-28,33,40-57
+resources/views/components/auth/password-link-form.blade.php
+  s_4b9dc6ab6b25d3::t_cfec60948b3942 10-11,22
+tests/Browser/AuthModalBrowserTest.php
+  s_4b9dc6ab6b25d3::t_26dc180fcabe90 304,311-319,333-334
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "cc35506dd3abba9cbd0deb4fff91af4a53cc5b94",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
