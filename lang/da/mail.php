@@ -59,4 +59,10 @@ return [
             'not_you' => 'Hvis det ikke var dig, så log ind, og tjek dine forbundne konti og din adgangskode.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Opret din adgangskode',
+        'line' => 'Du har bedt om at oprette en adgangskode til din konto. Derefter kan du også logge ind med din e-mail og adgangskode.',
+        'action' => 'Opret en adgangskode',
+        'expire' => 'Dette link udløber om :count minutter.',
+    ],
 ];

@@ -59,4 +59,10 @@ return [
             'not_you' => 'Kung hindi ikaw ito, mag-log in at suriin ang iyong mga nakakonektang account at ang iyong password.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Itakda ang iyong password',
+        'line' => 'Humiling kang magtakda ng password para sa iyong account. Kapag naitakda na ito, makakapag-log in ka rin gamit ang iyong email at password.',
+        'action' => 'Magtakda ng password',
+        'expire' => 'Mag-e-expire ang link na ito sa loob ng :count minuto.',
+    ],
 ];

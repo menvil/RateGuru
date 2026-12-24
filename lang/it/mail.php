@@ -59,4 +59,10 @@ return [
             'not_you' => 'Se non riconosce questa modifica, acceda e controlli gli account collegati e la password.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Impostazione della password',
+        'line' => 'Ha chiesto di impostare una password per il suo account. Una volta impostata, potrà accedere anche con il suo indirizzo e-mail e la password.',
+        'action' => 'Imposta una password',
+        'expire' => 'Questo link scadrà tra :count minuti.',
+    ],
 ];

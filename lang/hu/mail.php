@@ -59,4 +59,10 @@ return [
             'not_you' => 'Ha nem Ön volt, jelentkezzen be, és ellenőrizze a kapcsolt fiókjait és a jelszavát.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Jelszó beállítása',
+        'line' => 'Jelszó beállítását kérte a fiókjához. A beállítás után e-mail-címmel és jelszóval is bejelentkezhet.',
+        'action' => 'Jelszó beállítása',
+        'expire' => 'Ez a link :count perc múlva lejár.',
+    ],
 ];

@@ -59,4 +59,10 @@ return [
             'not_you' => 'Hvis dette ikke var deg, logger du inn og kontrollerer de tilkoblede kontoene og passordet ditt.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Angi et passord for kontoen din',
+        'line' => 'Du har bedt om å få angi et passord for kontoen din. Etter det kan du også logge inn med e-postadressen og passordet ditt.',
+        'action' => 'Angi et passord',
+        'expire' => 'Denne lenken utløper om :count minutter.',
+    ],
 ];

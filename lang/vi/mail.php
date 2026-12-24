@@ -59,4 +59,10 @@ return [
             'not_you' => 'Nếu đây không phải là bạn, hãy đăng nhập và kiểm tra các tài khoản đã liên kết cũng như mật khẩu của bạn.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Đặt mật khẩu của bạn',
+        'line' => 'Bạn đã yêu cầu đặt mật khẩu cho tài khoản của mình. Sau khi đặt, bạn cũng có thể đăng nhập bằng email và mật khẩu.',
+        'action' => 'Đặt mật khẩu',
+        'expire' => 'Liên kết này sẽ hết hạn sau :count phút.',
+    ],
 ];

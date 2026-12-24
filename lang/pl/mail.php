@@ -59,4 +59,10 @@ return [
             'not_you' => 'Jeśli to nie Ty, zaloguj się i sprawdź połączone konta oraz swoje hasło.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Ustaw hasło',
+        'line' => 'Otrzymaliśmy Twoją prośbę o ustawienie hasła do konta. Po jego ustawieniu możesz logować się także za pomocą adresu e-mail i hasła.',
+        'action' => 'Ustaw hasło',
+        'expire' => 'Ten link wygaśnie za :count min.',
+    ],
 ];

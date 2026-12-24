@@ -59,4 +59,10 @@ return [
             'not_you' => 'Was u dit niet? Log dan in en controleer uw gekoppelde accounts en uw wachtwoord.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Stel uw wachtwoord in',
+        'line' => 'U hebt gevraagd om een wachtwoord voor uw account in te stellen. Daarna kunt u ook inloggen met uw e-mailadres en wachtwoord.',
+        'action' => 'Wachtwoord instellen',
+        'expire' => 'Deze link verloopt over :count minuten.',
+    ],
 ];

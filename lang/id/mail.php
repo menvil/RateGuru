@@ -59,4 +59,10 @@ return [
             'not_you' => 'Jika ini bukan Anda, masuk lalu periksa akun terhubung dan kata sandi Anda.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Buat kata sandi Anda',
+        'line' => 'Anda meminta untuk membuat kata sandi bagi akun Anda. Setelah itu Anda juga bisa masuk dengan email dan kata sandi.',
+        'action' => 'Buat kata sandi',
+        'expire' => 'Tautan ini akan kedaluwarsa dalam :count menit.',
+    ],
 ];

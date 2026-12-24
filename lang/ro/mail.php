@@ -59,4 +59,10 @@ return [
             'not_you' => 'Dacă nu ați fost dumneavoastră, autentificați-vă și verificați conturile conectate și parola.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Setarea parolei',
+        'line' => 'Ați cerut să setați o parolă pentru contul dumneavoastră. După ce o setați, vă veți putea autentifica și cu adresa de e-mail și parola.',
+        'action' => 'Setează o parolă',
+        'expire' => 'Acest link va expira în :count min.',
+    ],
 ];

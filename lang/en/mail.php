@@ -59,4 +59,10 @@ return [
             'not_you' => 'If this was not you, log in and check your connected accounts and your password.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Set your password',
+        'line' => 'You asked to set a password for your account. After that you can also log in with your email and password.',
+        'action' => 'Set a password',
+        'expire' => 'This link will expire in :count minutes.',
+    ],
 ];
