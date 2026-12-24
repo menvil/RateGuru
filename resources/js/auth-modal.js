@@ -49,6 +49,15 @@ window.rgAuthModal = function ({ open = false, mode = 'login' } = {}) {
                 this.screen()?.change?.();
             }
 
+            // An address typed on the sign-in screen is not asked for again.
+            if (this.mode === 'forgot-password') {
+                const address = this.$root.querySelector('[data-auth-panel="forgot-password"] input[type="email"]');
+
+                if (address && address.value === '') {
+                    address.value = this.screen()?.email ?? '';
+                }
+            }
+
             this.nameForStep(this.step());
             this.syncReturnPath();
             this.open = true;

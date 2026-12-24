@@ -27,7 +27,7 @@ class PasswordResetLinkController extends Controller
         SendPasswordResetLinkRequest $request,
         SendPasswordResetLinkAction $sendResetLink,
     ): RedirectResponse {
-        /** @var array{email: string, _auth_resend?: string|null} $validated */
+        /** @var array{email: string, _auth_resend?: string|null, _auth_set_password?: string|null} $validated */
         $validated = $request->validated();
         $surface = AuthSurfaceContext::fromInput($validated, AuthModalMode::ForgotPassword);
 
@@ -37,6 +37,7 @@ class PasswordResetLinkController extends Controller
             $validated['email'],
             again: isset($validated[AuthSurfaceContext::RESEND_FIELD]),
             wait: $wait,
+            setsPassword: isset($validated[AuthSurfaceContext::SET_FIELD]),
         );
     }
 }

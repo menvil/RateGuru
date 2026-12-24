@@ -8,10 +8,13 @@ use App\Models\GameAttempt;
 use App\Models\GameEmailCapture;
 use App\Models\GameEvent;
 use App\Models\ProjectSettings;
+use App\Models\SocialAccount;
 use App\Models\User;
 use App\Support\Games\Flow\GameFlowTemplate;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Event;
+use Illuminate\Support\Facades\Notification;
 
 /*
  * A live game in a real browser: a guest plays it through at every width,
@@ -241,6 +244,33 @@ it('logs a returning player in from the result: the email first, then their pass
     expect(GameAttempt::query()->sole()->user_id)->toBe($user->id)
         ->and(GameEvent::query()->where('type', GameEventType::RegistrationCtaClicked)->pluck('provider')->all())->toBe(['email']);
     $page->assertSeeIn('[data-testid="game-byline"]', '@returning');
+    $page->assertNoJavaScriptErrors();
+});
+
+it('emails a player without a password the link to set one, and says so over the result they come back to', function () {
+    Notification::fake();
+    $user = User::factory()->withoutPassword()->create(['email' => 'social.only@example.test']);
+    SocialAccount::factory()->google()->for($user)->create();
+    buttonPacedGame($this->draft);
+    liveGame($this->draft);
+    $page = visitGame($this->draft['game']->slug, 390);
+
+    $page->click('[data-testid="game-start"]');
+    waitForScript($page, "!! document.querySelector('[data-testid=\"game-option-0\"]')", true, 10.0);
+    pickInGame($page, 0);
+    nextInGame($page, "document.querySelector('[data-testid=\"game-step-game\"]')?.dataset.round === '1'");
+    pickInGame($page, 0);
+    nextInGame($page, "!! document.querySelector('[data-testid=\"game-signup-email\"]')");
+
+    $page->type('[data-testid="game-signup-email"]', 'social.only@example.test');
+    $page->click('[data-testid="game-signup-continue"]');
+    waitForScript($page, "document.querySelector('[data-testid=\"game-signup\"]').dataset.signupStep", 'provider');
+
+    submitAndWaitForNewPage($page, '[data-testid="game-signin-set-password"]')
+        ->assertPathIs('/games/'.$this->draft['game']->slug)
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', 'We sent a link to set your password to social.only@example.test.')
+        ->assertPresent('[data-testid="game-signup"]');
+    Notification::assertSentTo($user, ResetPassword::class);
     $page->assertNoJavaScriptErrors();
 });
 

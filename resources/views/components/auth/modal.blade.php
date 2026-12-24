@@ -31,7 +31,7 @@
     $titles = [
         AuthModalMode::Login->value => __('auth.login.title'),
         AuthModalMode::Register->value => __('auth.register.title'),
-        AuthModalMode::ForgotPassword->value => __('auth.forgot_password.title'),
+        AuthModalMode::ForgotPassword->value => $state->resetLinkSetsPassword ? __('profile.password.set_title') : __('auth.forgot_password.title'),
     ];
 @endphp
 
@@ -73,6 +73,7 @@
                 :return-to="$returnTo"
                 :active="$signingIn"
                 :notice="$signingIn ? $state->notice : null"
+                :email="$state->resetLinkSentTo"
             />
         </div>
         <div
@@ -90,6 +91,7 @@
                 :reset-link-sent-to="$state->resetLinkSentTo"
                 :reset-link-sent-again="$state->resetLinkSentAgain"
                 :reset-link-wait="$state->resetLinkWait"
+                :reset-link-sets-password="$state->resetLinkSetsPassword"
             />
         </div>
     </x-ui.modal>

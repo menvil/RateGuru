@@ -43,6 +43,44 @@ it('emails the link and comes back to the page with the modal saying so', functi
         ->and($xpath->evaluate('string(.//input[@id="modal-forgot-password-email"]/@value)', $modal))->toBe('ivan@example.com');
 });
 
+it('speaks of setting a password to an account that signs in with a provider, from the dialog and from the sign-in page', function (array $surface, string $from, string $lands, string $testId, string $title) {
+    Notification::fake();
+    $user = User::factory()->withoutPassword()->create(['email' => 'ivan@example.com']);
+    $send = fn (array $extra = []) => $this->from($from)->post('/forgot-password', ['email' => 'ivan@example.com', '_auth_set_password' => '1'] + $surface + $extra)->assertRedirect($lands);
+    $page = fn (): DOMXPath => livewireDom($this->get($lands)->assertOk()->getContent());
+    $sent = '//*[@data-testid="'.$testId.'-sent"]';
+
+    $send();
+    Notification::assertSentTo($user, ResetPassword::class);
+    $screen = $page();
+
+    expect(trim($screen->evaluate("string({$sent}//*[@role='status'])")))->toBe(trans('profile.password.set_sent', ['email' => 'ivan@example.com']))
+        ->and(trim($screen->evaluate("string({$title})")))->toContain(trans('profile.password.set_title'))
+        // The address is in those words: it is not said again beside Change.
+        ->and($screen->query("{$sent}//*[@data-testid='{$testId}-email']")->length)->toBe(0)
+        // Another one asked for there is for setting a password as well.
+        ->and($screen->evaluate("string({$sent}//form//input[@name='_auth_set_password']/@value)"))->toBe('1');
+
+    $this->travel(2)->minutes();
+    $send(['_auth_resend' => '1']);
+    $screen = $page();
+
+    expect(trim($screen->evaluate("string({$sent}//*[@role='status'])")))->toBe(trans('auth.forgot_password.sent_again'))
+        ->and($screen->evaluate("string({$sent}//*[@data-testid='{$testId}-email'])"))->toBe('ivan@example.com');
+})->with([
+    'the dialog' => fn (): array => [authModalFields('forgot-password', '/?sort=top'), '/?sort=top', '/?sort=top', 'auth-modal-reset-link', '//*[@data-testid="auth-modal-title-forgot-password"]'],
+    'the sign-in page' => fn (): array => [[], '/login', '/forgot-password', 'reset-link', '//title'],
+]);
+
+it('has the address the link went to ready when the person goes back to logging in', function () {
+    Notification::fake();
+    User::factory()->create(['email' => 'ivan@example.com']);
+
+    $this->post('/forgot-password', ['email' => 'ivan@example.com'] + authModalFields('forgot-password'));
+
+    expect($this->get('/')->assertOk()->getContent())->toContain("rgEmailFirst({ step: 'email', email: 'ivan@example.com'");
+});
+
 it('says that the link was sent, and when another can be, to a second request within the minute', function (string $where, array $second) {
     [$surface, $from, $testId] = $where === 'the dialog'
         ? [authModalFields('forgot-password', '/?sort=top'), '/?sort=top', 'auth-modal-reset-link']

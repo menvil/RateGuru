@@ -32,6 +32,8 @@
     'resetLinkSentTo' => null,
     'resetLinkSentAgain' => false,
     'resetLinkWait' => null,
+    'resetLinkSetsPassword' => false,
+    'email' => null,
 ])
 
 @php
@@ -111,12 +113,12 @@
 
     @if ($mode === AuthModalMode::ForgotPassword)
         @if (filled($resetLinkSentTo))
-            <x-auth.reset-link-sent :surface="$surface" :return-to="$returnTo" :active="$active" :email="$resetLinkSentTo" :again="$resetLinkSentAgain" :wait="$resetLinkWait" />
+            <x-auth.reset-link-sent :surface="$surface" :return-to="$returnTo" :active="$active" :email="$resetLinkSentTo" :again="$resetLinkSentAgain" :wait="$resetLinkWait" :sets-password="$resetLinkSetsPassword" />
         @else
             <x-auth.forgot-password-form :surface="$surface" :return-to="$returnTo" :active="$active" />
         @endif
     @else
-        <x-auth.email-first :surface="$surface" :return-to="$returnTo" :active="$active" />
+        <x-auth.email-first :surface="$surface" :return-to="$returnTo" :active="$active" :email="$email" />
     @endif
 
     @if ($mode === AuthModalMode::ForgotPassword)

@@ -81,10 +81,16 @@ write the log never changes the refusal.
 Login and registration are one screen of the one dialog: the email first,
 then what it needs (`<x-auth.email-first>`). The reset-link request is the
 dialog's other state (`App\Enums\AuthModalMode::ForgotPassword`). "Forgot
-your password?" in the login step, and "Set a password" for a switched-off
-provider, switch to it without navigation, reload or URL change; its link at
-the bottom leads back. There are no tabs, and nothing switches between login
-and registration: the email decides. The screen is `<x-auth.panel>`, in a
+your password?" in the login step and "Set a password" in the provider step
+email the link at once to the address on screen (`<x-auth.password-link-form>`),
+and the dialog comes back in that state, saying where the link went: nobody
+types an address twice. "Set a password" marks its request (`_auth_set_password`),
+and the screen speaks of setting a password, not of resetting one. A game's
+sign-up does the same. "Set a password" in the notice of a switched-off
+provider, shown before any address is known, switches to the state's form
+without navigation, reload or URL change, with whatever address was typed so
+far in it; the link at the bottom leads back. There are no tabs, and nothing
+switches between login and registration: the email decides. The screen is `<x-auth.panel>`, in a
 fixed order:
 
 1. Google, then Facebook (`<x-auth.social-buttons>`)

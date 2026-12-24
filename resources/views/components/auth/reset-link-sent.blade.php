@@ -5,8 +5,9 @@
     right; Send again asks for another link for the same address, said to be
     another once it is sent. An address is sent one a minute: asked for sooner,
     by Send again or by a second press on the form, it comes back here all the
-    same, `wait` being the minutes until another can be asked for. Shared by
-    the standalone /forgot-password page and the authentication modal.
+    same, `wait` being the minutes until another can be asked for. An account
+    without a password is told of setting one (`setsPassword`). Shared by the
+    standalone /forgot-password page and the authentication modal.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthSurfaceContext')
@@ -19,6 +20,7 @@
     'active' => true,
     'again' => false,
     'wait' => null,
+    'setsPassword' => false,
 ])
 
 @php
@@ -36,11 +38,18 @@
         {{-- Takes the focus as the first field of a form does, by the dialog's script or on the page of its own by
              itself, so it is read out; a text shows no ring. --}}
         <p class="mt-4 text-sm font-semibold text-rg-text focus:outline-none" role="status" tabindex="-1" data-auth-initial-focus @unless($isModal) autofocus @endunless @if ($wait !== null) aria-describedby="{{ $testId }}-wait" @endif>
-            {{ $again ? __('auth.forgot_password.sent_again') : __('passwords.sent') }}
+            {{ match (true) {
+                $again => __('auth.forgot_password.sent_again'),
+                $setsPassword => __('profile.password.set_sent', ['email' => $email]),
+                default => __('passwords.sent'),
+            } }}
         </p>
 
         <p class="mt-2 flex flex-wrap items-center justify-center gap-x-2 text-sm">
-            <span class="min-w-0 break-all text-rg-text2" dir="ltr" data-testid="{{ $testId }}-email">{{ $email }}</span>
+            {{-- Said with the words above, where a first password is set. --}}
+            @if ($again || ! $setsPassword)
+                <span class="min-w-0 break-all text-rg-text2" dir="ltr" data-testid="{{ $testId }}-email">{{ $email }}</span>
+            @endif
             {{-- On the page, a link to the empty form where there is no script. --}}
             <a
                 href="{{ route('password.request') }}"
@@ -61,6 +70,9 @@
                 <input type="hidden" name="{{ AuthSurfaceContext::RETURN_FIELD }}" value="{{ $returnTo }}" data-auth-return-input>
             @endif
             <input type="hidden" name="{{ AuthSurfaceContext::RESEND_FIELD }}" value="1">
+            @if ($setsPassword)
+                <input type="hidden" name="{{ AuthSurfaceContext::SET_FIELD }}" value="1">
+            @endif
             <input type="hidden" name="email" value="{{ $email }}">
 
             <x-secondary-button type="submit" class="w-full" data-testid="{{ $testId }}-resend">

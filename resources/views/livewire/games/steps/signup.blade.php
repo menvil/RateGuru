@@ -228,7 +228,7 @@
             @endforeach
         @endif
         <p class="rg-game__signup-login">
-            <button type="button" class="rg-game__link" x-on:click="$dispatch('open-auth-modal', { mode: @js(AuthModalMode::ForgotPassword->value) })" data-testid="game-signin-forgot">{{ __('auth.login.forgot_password') }}</button>
+            <button type="submit" form="game-password-link-{{ $stepKey }}" class="rg-game__link" x-on:click="$el.form.elements.email.value = email" data-testid="game-signin-forgot">{{ __('auth.login.forgot_password') }}</button>
         </p>
         <button type="submit" class="rg-game__button rg-game__button--primary rg-game__button--wide" data-testid="game-signin-submit">{{ __('games.play.log_in') }}</button>
     </div>
@@ -260,7 +260,9 @@
             <p class="rg-game__lead" x-text="switchedOff(provider.value)"></p>
         </template>
         <p class="rg-game__signup-login">
-            <button type="button" class="rg-game__link" x-on:click="$dispatch('open-auth-modal', { mode: @js(AuthModalMode::ForgotPassword->value) })" data-testid="game-signin-set-password">{{ __('auth.social.unavailable_set_password') }}</button>
+            <button type="submit" form="game-password-link-{{ $stepKey }}" name="{{ AuthSurfaceContext::SET_FIELD }}" value="1" class="rg-game__link" x-on:click="$el.form.elements.email.value = email" data-testid="game-signin-set-password">{{ __('auth.social.unavailable_set_password') }}</button>
         </p>
     </div>
 </form>
+{{-- Where those two send the link from: the site's dialog says that it was sent, over the game the person comes back to. --}}
+<x-auth.password-link-form id="game-password-link-{{ $stepKey }}" :surface="AuthSurfaceContext::MODAL" :return-to="$signup['returnTo']" wire:ignore wire:key="game-password-link-{{ $stepKey }}" data-testid="game-password-link" />

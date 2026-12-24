@@ -18,6 +18,7 @@ final class SendPasswordResetLinkRequest extends FormRequest
         return [
             'email' => ['required', 'string', 'email', 'max:255'],
             AuthSurfaceContext::RESEND_FIELD => ['sometimes', 'nullable', 'string'],
+            AuthSurfaceContext::SET_FIELD => ['sometimes', 'nullable', 'string'],
             ...$this->authSurfaceRules(),
         ];
     }
