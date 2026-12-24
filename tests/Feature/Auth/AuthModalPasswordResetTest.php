@@ -6,6 +6,7 @@ use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Notifications\Events\NotificationSending;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Password;
 
 /*
  * A reset link requested from the authentication modal: the same
@@ -114,6 +115,20 @@ it('sends the link to someone who tries again within the minute after its mail f
         ->assertSessionMissing('reset_link_wait');
 
     Notification::assertSentToTimes($user, ResetPassword::class, 1);
+});
+
+it('keeps a newer link that was mailed while the mail of an earlier one was still failing', function () {
+    $user = User::factory()->create(['email' => 'ivan@example.com']);
+    $newer = null;
+    Event::listen(NotificationSending::class, function () use ($user, &$newer): never {
+        $newer = Password::createToken($user);
+
+        throw new RuntimeException('The mail server is down.');
+    });
+
+    $this->post('/forgot-password', ['email' => 'ivan@example.com'])->assertServerError();
+
+    expect(Password::tokenExists($user, $newer))->toBeTrue();
 });
 
 it('says that a link asked for again was sent again, not the same as before', function (array $surface, string $from, string $testId) {

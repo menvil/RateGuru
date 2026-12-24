@@ -119,6 +119,12 @@ document.addEventListener('alpine:init', () => {
             try {
                 await this.$wire.startReply(Number(comment));
 
+                // The first letters, typed before the field was there.
+                if (field() && keyboard?.value) {
+                    field().value = keyboard.value;
+                    field().dispatchEvent(new Event('input', { bubbles: true }));
+                }
+
                 if (document.activeElement === keyboard || stillAt(button)) {
                     field()?.focus();
                 }

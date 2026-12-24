@@ -90,10 +90,15 @@ it('puts the cursor in the reply\'s field when Reply is pressed, and keeps what 
     }
 
     // In the very tap a phone has a field to keep its keyboard up for; elsewhere the focus stays where it is.
-    expect($page->script("() => { document.querySelector('#comment-{$second->id} [data-testid=\"comment-reply\"]').click(); return document.activeElement.tagName; }"))
+    expect($page->script("() => { document.querySelector('#comment-{$second->id} [data-testid=\"comment-reply\"]').click(); const held = document.activeElement; if (held.tagName === 'INPUT') { held.value = 'Yes, '; } return held.tagName; }"))
         ->toBe($phone ? 'INPUT' : 'BODY');
     waitForScript($page, $focusedReply, (string) $second->id);
     $page->assertScript("document.querySelectorAll('input[aria-hidden=\"true\"][style*=\"opacity\"]').length", 0);
+
+    // What was typed before the field was there is in it, and goes to the server with the rest.
+    $written = $phone ? 'Yes, ' : '';
+    $page->assertValue('[data-testid="reply-form"] input[name="replyBody"]', $written)
+        ->assertScript("Livewire.find(document.querySelector('[data-testid=\"comments-section\"]').closest('[wire\\\\:id]').getAttribute('wire:id')).get('replyBody')", $written);
 
     $page->type('[data-testid="reply-form"] input[name="replyBody"]', 'Half a reply')
         ->click("#comment-{$second->id} [data-testid=\"comment-reply\"]");

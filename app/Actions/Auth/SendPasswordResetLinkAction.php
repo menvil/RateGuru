@@ -2,8 +2,10 @@
 
 namespace App\Actions\Auth;
 
+use App\Models\User;
 use Illuminate\Support\Facades\Password;
 use Illuminate\Validation\ValidationException;
+use SensitiveParameter;
 use Throwable;
 
 final class SendPasswordResetLinkAction
@@ -22,14 +24,7 @@ final class SendPasswordResetLinkAction
      */
     public function execute(string $email): ?int
     {
-        try {
-            $status = Password::sendResetLink(['email' => $email]);
-        } catch (Throwable $exception) {
-            // Whatever becomes of this, the failure to send is the one to tell of.
-            rescue(fn () => $this->forgetUnsentLink($email));
-
-            throw $exception;
-        }
+        $status = Password::sendResetLink(['email' => $email], $this->mail(...));
 
         return match ($status) {
             Password::RESET_LINK_SENT => null,
@@ -41,14 +36,23 @@ final class SendPasswordResetLinkAction
     /**
      * The link is recorded before it is mailed. One whose mail failed must not
      * count as sent for the next minute: the person who tries again would read
-     * that it is in their mailbox.
+     * that it is in their mailbox. A mail server can take longer than that
+     * minute to fail, though, and by then the address may have a newer link,
+     * mailed all right: that one stays.
      */
-    private function forgetUnsentLink(string $email): void
+    private function mail(User $user, #[SensitiveParameter] string $token): void
     {
-        $user = Password::getUser(['email' => $email]);
+        try {
+            $user->sendPasswordResetNotification($token);
+        } catch (Throwable $exception) {
+            // Whatever becomes of this, the failure to send is the one to tell of.
+            rescue(function () use ($user, $token): void {
+                if (Password::tokenExists($user, $token)) {
+                    Password::deleteToken($user);
+                }
+            });
 
-        if ($user !== null) {
-            Password::deleteToken($user);
+            throw $exception;
         }
     }
 

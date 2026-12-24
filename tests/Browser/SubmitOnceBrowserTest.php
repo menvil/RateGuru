@@ -14,9 +14,20 @@ function watchPresses(mixed $page): void
     $page->script(<<<'JS'
         () => {
             window.__rgPresses = [];
-            window.__rgLater = [];
+            window.__rgLater = new Map();
             const later = window.setTimeout.bind(window);
-            window.setTimeout = (callback, ms, ...rest) => (ms >= 5000 ? window.__rgLater.push(callback) : later(callback, ms, ...rest));
+            const never = window.clearTimeout.bind(window);
+            let count = 0;
+            window.setTimeout = (callback, ms, ...rest) => {
+                if (ms < 5000) {
+                    return later(callback, ms, ...rest);
+                }
+
+                window.__rgLater.set(`held-${++count}`, callback);
+
+                return `held-${count}`;
+            };
+            window.clearTimeout = (timer) => window.__rgLater.delete(timer) || never(timer);
             window.addEventListener('submit', (event) => {
                 window.__rgPresses.push(event.defaultPrevented ? 'held' : 'sent');
                 event.preventDefault();
@@ -42,9 +53,11 @@ it('sends a form pressed twice once, and takes a press again when the first led 
     $page->script($wayBack);
     $page->script($press);
 
-    expect($page->script('window.__rgPresses'))->toBe(['sent', 'held', 'sent']);
+    // The last press has its own time to wait: what is left of the first one's would end it early.
+    expect($page->script('window.__rgPresses'))->toBe(['sent', 'held', 'sent'])
+        ->and($page->script('window.__rgLater.size'))->toBe(1);
 })->with([
-    'the page never loaded' => ['() => { window.__rgLater.forEach((callback) => callback()); return true; }'],
+    'the page never loaded' => ['() => { [...window.__rgLater.values()].forEach((callback) => callback()); return true; }'],
     'the browser brought the page back as it was left' => ["() => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); return true; }"],
 ]);
 
