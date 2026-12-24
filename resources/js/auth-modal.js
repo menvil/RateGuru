@@ -17,6 +17,8 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
         trigger: 'other',
         // The sign-in screen's address the reset-link form last took; both start with the one a link has just been sent to.
         carried,
+        // Counts the screens shown, one after another: an answer is for the one it was asked on (password-link.js).
+        visit: 0,
 
         init() {
             // Opened by the server: a failed submission or a provider round
@@ -40,6 +42,7 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
             this.trigger = detail?.trigger ?? (this.open ? this.trigger : 'other');
             this.mode = normalize(detail?.mode);
             this.opened = this.mode;
+            this.visit++;
 
             // What the server said of the last try was drawn with the page, and stays in it until it is taken away: it no
             // longer stands once the person has closed the dialog or gone to its other screen.
@@ -114,6 +117,8 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
         // The sign-in screen moved on from the email: the dialog is named for what it now asks — the password of an
         // account, or the rest of a new one — and the sign-up form, now really shown, is counted.
         stepped(step) {
+            this.visit++;
+
             if (! this.open || this.mode === 'forgot-password') {
                 return;
             }

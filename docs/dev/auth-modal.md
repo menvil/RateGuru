@@ -139,8 +139,8 @@ dialog puts in its place (`rgAuthModal.draw`). What was refused is said under
 the address of a form that has a field for it. Anything else — a refusal of
 the buttons without one, no answer, a session run out — is posted by the
 browser, as it is on the standalone pages and without a script. A person who
-closed the dialog or went on to another of its screens meanwhile is left where
-they are.
+closed the dialog, went on to another of its screens or typed another address
+meanwhile is left where they are.
 
 An address is sent one link a minute. Asked for sooner — a second click on the
 button, more often than not — no other is sent, and that is no error: the same

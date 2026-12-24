@@ -38,8 +38,11 @@ const AUTH_MODAL_SHOWN = 'getComputedStyle(document.querySelector(\'[data-testid
 const RESET_LINK_SENT = '!! document.querySelector(\'[data-testid="auth-modal-reset-link-sent"]\')?.getClientRects().length';
 const RESET_LINK_WAIT = '!! document.querySelector(\'[data-testid="auth-modal-reset-link-wait"]\')?.getClientRects().length';
 
-/** Holds back the answers to the page's own requests until window.__rgLetIn(), and counts those that asked for a link. */
-const HOLD_THE_ANSWERS = '() => { const ask = window.fetch.bind(window); window.__rgAsked = 0; window.fetch = async (...request) => { window.__rgAsked += String(request[0]).endsWith("/forgot-password") ? 1 : 0; const answer = await ask(...request); await new Promise((go) => { window.__rgLetIn = go; }); return answer; }; return true; }';
+/**
+ * Holds back the answers to requests for a link, in the order of the requests, each until window.__rgHeld.shift()(), and
+ * counts the requests and the answers that are in.
+ */
+const HOLD_THE_ANSWERS = '() => { const ask = window.fetch.bind(window); window.__rgAsked = window.__rgAnswered = 0; window.__rgHeld = []; window.fetch = async (...request) => { if (! String(request[0]).endsWith("/forgot-password")) { return ask(...request); } window.__rgAsked++; const held = new Promise((go) => window.__rgHeld.push(go)); const answer = await ask(...request); window.__rgAnswered++; await held; return answer; }; return true; }';
 
 /** The vertical position of an element inside one of the modal's panels. */
 function topOf(string $panel, string $testId): string
@@ -204,14 +207,15 @@ it('names the provider an account without a password signs in with, and emails t
 it('asks for one link at a double press, and leaves a person who has moved on meanwhile where they are', function (string $movedOn, string $answer) {
     Notification::fake();
     User::factory()->create(['email' => 'forgetful@rateguru.test']);
+    $forgot = '[data-testid="auth-modal-login-forgot-password"]';
 
     $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
-    continueWithEmail($page, 'forgetful@rateguru.test', 'password');
+    continueWithEmail($page, 'forgetful@rateguru.test', 'password')->assertVisible($forgot);
 
     $page->script(HOLD_THE_ANSWERS);
-    $button = 'document.querySelector(\'[data-testid="auth-modal-login-forgot-password"]\')';
+    $button = "document.querySelector('{$forgot}')";
     $page->script("() => { {$button}.click(); {$button}.click(); return true; }");
-    waitForScript($page, 'typeof window.__rgLetIn === "function"', true);
+    waitForScript($page, 'window.__rgAnswered', 1);
     expect($page->script("{$button}.getAttribute('aria-busy')"))->toBe('true');
 
     if ($movedOn === 'puts the address right') {
@@ -222,18 +226,66 @@ it('asks for one link at a double press, and leaves a person who has moved on me
         waitForScript($page, AUTH_MODAL_SHOWN, false);
     }
 
-    $page->script('() => { window.__rgSameDocument = true; window.__rgLetIn('.($answer === 'lost' ? 'Promise.reject(new TypeError("Failed to fetch"))' : '').'); return true; }');
+    if ($movedOn === 'comes back to the same screen') {
+        $page->click('[data-testid="header-login-link"]');
+        continueWithEmail($page, 'forgetful@rateguru.test', 'password')->assertVisible($forgot);
+    }
+
+    $page->script('() => { window.__rgSameDocument = true; window.__rgHeld.shift()('.($answer === 'lost' ? 'Promise.reject(new TypeError("Failed to fetch"))' : '').'); return true; }');
     waitForScript($page, "{$button}.hasAttribute('aria-busy')", false);
 
     // The dialog draws within a frame or two of the answer, and a new page would be on its way by then.
     proveNothingHappensFor($page, 0.5, 'the dialog on the screen of the link sent, or a new page');
     expect($page->script('window.__rgSameDocument === true'))->toBeTrue()
         ->and($page->script(RESET_LINK_SENT))->toBeFalse()
-        ->and($page->script(AUTH_MODAL_SHOWN))->toBe($movedOn === 'puts the address right')
+        ->and($page->script(AUTH_MODAL_SHOWN))->toBe($movedOn !== 'closes the dialog')
         ->and($page->script('document.querySelector(\'[data-testid="modal-email-first-email"]\').value'))->toBe($movedOn === 'puts the address right' ? 'another@rateguru.test' : 'forgetful@rateguru.test')
         ->and($page->script('window.__rgAsked'))->toBe(1);
     Notification::assertCount(1);
-})->with(['closes the dialog', 'puts the address right'])->with(['came', 'lost']);
+})->with(['closes the dialog', 'puts the address right', 'comes back to the same screen'])->with(['came', 'lost']);
+
+it('keeps the address typed into the reset form while the answer about another was on its way', function (string $asked) {
+    Notification::fake();
+    User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    $page = visit(route('feed'));
+    $page->script("() => { window.dispatchEvent(new CustomEvent('open-auth-modal', { detail: { mode: 'forgot-password' } })); return true; }");
+    $page->script(HOLD_THE_ANSWERS);
+    $page->type('[data-testid="auth-modal-forgot-password-email"]', $asked)
+        ->click('[data-testid="auth-modal-forgot-password-submit"]');
+    waitForScript($page, 'window.__rgAnswered', 1);
+
+    $page->type('[data-testid="auth-modal-forgot-password-email"]', 'another@rateguru.test');
+    $page->script('() => { window.__rgHeld.shift()(); return true; }');
+    waitForScript($page, 'document.querySelector(\'[data-testid="auth-modal-forgot-password-form"]\').hasAttribute("aria-busy")', false);
+
+    // The dialog draws within a frame or two of the answer.
+    proveNothingHappensFor($page, 0.5, 'the screen of the link sent, or a refusal of the other address')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'another@rateguru.test')
+        ->assertScript("document.querySelectorAll('".FORGOT_PASSWORD_PANEL." [data-server-error]').length", 0);
+})->with(['one with an account' => 'forgetful@rateguru.test', 'one without' => 'nobody@rateguru.test']);
+
+it('waits for the answer to the last request of a form sent again after a long wait', function () {
+    Notification::fake();
+    User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+    continueWithEmail($page, 'forgetful@rateguru.test', 'password')->assertVisible('[data-testid="auth-modal-login-forgot-password"]');
+    $page->script(HOLD_THE_ANSWERS);
+
+    // Let go of in between, as after its ten seconds.
+    $press = 'document.querySelector(\'[data-testid="auth-modal-login-forgot-password"]\').click();';
+    $page->script("() => { {$press} document.dispatchEvent(new CustomEvent('livewire:navigated')); {$press} return true; }");
+    waitForScript($page, 'window.__rgAnswered', 2);
+
+    $page->script('() => { window.__rgHeld.shift()(); return true; }');
+    // The first answer would have been taken within a frame or two.
+    proveNothingHappensFor($page, 0.5, 'the screen of the link sent, or the button let go of')
+        ->assertScript('document.querySelector(\'[data-testid="auth-modal-login-forgot-password"]\').getAttribute("aria-busy")', 'true');
+
+    $page->script('() => { window.__rgHeld.shift()(); return true; }');
+    waitForScript($page, RESET_LINK_SENT);
+});
 
 it('says when another link can be asked for to a person who comes back for one, and has the form ready for another address', function () {
     Notification::fake();

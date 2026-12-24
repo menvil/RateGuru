@@ -13,10 +13,23 @@ const FORM = 'form[data-password-link]';
 const TOO_MANY = 429;
 const REFUSED = 422;
 
-// Whether the person is still where they pressed: the dialog not closed, nor gone to another of its screens; the game on
-// the same step.
-const stillThere = (dialog, form, pressed) => pressed.getClientRects().length > 0
-    && (! dialog.contains(form) || window.Alpine.$data(dialog).open);
+// The last request of each form: a form let go of before its answer came (submit-once.js) may be sent again, and the
+// answer to the first is then no longer waited for.
+const latest = new WeakMap();
+
+// Where the person is as they press: on this visit to this screen of the dialog, or this step of the game, with this
+// address. An answer is for them while they are there still. Nowhere, once the screen or the dialog is gone.
+const placeOf = (dialog, form, pressed) => {
+    const { open, visit } = window.Alpine.$data(dialog);
+    const inDialog = dialog.contains(form);
+
+    if (pressed.getClientRects().length === 0 || (inDialog && ! open)) {
+        return null;
+    }
+
+    // The address stands on the sign-in screen the button is on, or in the form's own field.
+    return JSON.stringify([inDialog ? visit : null, window.Alpine.$data(pressed).email ?? form.elements.email.value]);
+};
 
 // Says what the server refused under the form's own field, drawn as the server would have drawn it. The button that sends
 // the link straight from the sign-in screen has no field, and nothing to say it in.
@@ -74,6 +87,9 @@ document.addEventListener('submit', async (event) => {
         body.append(button.name, button.value);
     }
 
+    const place = placeOf(dialog, form, button ?? form);
+
+    latest.set(form, body);
     form.querySelectorAll('[data-server-error]').forEach((element) => element.remove());
 
     let response = null;
@@ -91,7 +107,13 @@ document.addEventListener('submit', async (event) => {
         // No answer, or not one for this script.
     }
 
-    if (! stillThere(dialog, form, button ?? form)) {
+    if (latest.get(form) !== body) {
+        return;
+    }
+
+    const now = placeOf(dialog, form, button ?? form);
+
+    if (now === null || now !== place) {
         letGo(form);
     } else if (response?.ok && typeof answer?.panel === 'string') {
         letGo(form);
