@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Valgfrie detaljer',
         'image' => 'Billede, GIF eller video',
         'image_drop_text' => 'Vælg en fil, eller træk og slip den her',
-        'image_drop_hint' => 'JPEG, PNG, GIF op til 5 MB',
+        'image_drop_hint' => ':types op til :megabytes MB',
         'image_browse' => 'Vælg fil',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'eller indsæt et link',

@@ -354,7 +354,7 @@ return [
         'description_placeholder' => 'Необязательно',
         'image' => 'Картинка, GIF или видео',
         'image_drop_text' => 'Выберите файл или перетащите его сюда',
-        'image_drop_hint' => 'JPEG, PNG, GIF до 5 МБ',
+        'image_drop_hint' => ':types до :megabytes МБ',
         'image_browse' => 'Выбрать файл',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'или вставьте ссылку',

@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Podrobnosti (nepovinné)',
         'image' => 'Obrázok, GIF alebo video',
         'image_drop_text' => 'Vyberte súbor alebo ho sem presuňte',
-        'image_drop_hint' => 'JPEG, PNG, GIF do 5 MB',
+        'image_drop_hint' => ':types do :megabytes MB',
         'image_browse' => 'Vybrať súbor',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'alebo vložte odkaz',

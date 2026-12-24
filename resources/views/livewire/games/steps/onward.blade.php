@@ -38,15 +38,15 @@
                         @if ($post['likes'] !== null || $post['votes'] !== null)
                             <span class="rg-game__onward-stats">
                                 @if ($post['likes'] !== null)
-                                    <span class="rg-game__onward-stat" title="{{ __('ui.voting.up') }}"><x-ui.icon name="arrow-up" class="size-4" /><span class="sr-only">{{ __('ui.voting.up') }}</span>{{ number_format($post['likes']) }}</span>
+                                    <span class="rg-game__onward-stat" title="{{ __('ui.voting.up') }}"><x-ui.icon name="arrow-up" class="size-4" /><span class="sr-only">{{ __('ui.voting.up') }}</span>{{ \App\Support\Locale\LocalNumber::format($post['likes']) }}</span>
                                 @endif
                                 @if ($post['votes'] !== null)
-                                    <span class="rg-game__onward-stat">{{ trans_choice('ui.voting.votes_count', $post['votes'], ['count' => number_format($post['votes'])]) }}</span>
+                                    <span class="rg-game__onward-stat">{{ trans_choice('ui.voting.votes_count', $post['votes'], ['count' => \App\Support\Locale\LocalNumber::format($post['votes'])]) }}</span>
                                 @endif
                             </span>
                         @endif
                         @if ($post['comments'] !== null)
-                            <span class="rg-game__onward-stat"><x-ui.icon name="comment" class="size-4" />{{ trans_choice('ui.comments.count', $post['comments'], ['count' => number_format($post['comments'])]) }}</span>
+                            <span class="rg-game__onward-stat"><x-ui.icon name="comment" class="size-4" />{{ trans_choice('ui.comments.count', $post['comments'], ['count' => \App\Support\Locale\LocalNumber::format($post['comments'])]) }}</span>
                         @endif
                     </span>
                 @endif

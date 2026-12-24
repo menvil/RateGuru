@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Lisateave (valikuline)',
         'image' => 'Pilt, GIF või video',
         'image_drop_text' => 'Valige fail või lohistage see siia',
-        'image_drop_hint' => 'JPEG, PNG, GIF kuni 5 MB',
+        'image_drop_hint' => ':types kuni :megabytes MB',
         'image_browse' => 'Vali fail',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'või kleebi link',

@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Detalii opționale',
         'image' => 'Imagine, GIF sau video',
         'image_drop_text' => 'Alegeți un fișier sau trageți-l aici',
-        'image_drop_hint' => 'JPEG, PNG, GIF de până la 5 MB',
+        'image_drop_hint' => ':types de până la :megabytes MB',
         'image_browse' => 'Alege un fișier',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'sau lipiți un link',

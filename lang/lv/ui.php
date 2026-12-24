@@ -353,7 +353,7 @@ return [
         'description_placeholder' => 'Papildu informācija (nav obligāta)',
         'image' => 'Attēls, GIF vai video',
         'image_drop_text' => 'Izvēlieties failu vai ievelciet to šeit',
-        'image_drop_hint' => 'JPEG, PNG, GIF līdz 5 MB',
+        'image_drop_hint' => ':types līdz :megabytes MB',
         'image_browse' => 'Izvēlēties failu',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'vai ielīmējiet saiti',

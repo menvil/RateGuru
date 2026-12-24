@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Detaje opsionale',
         'image' => 'Imazh, GIF ose video',
         'image_drop_text' => 'Zgjidhni një skedar ose tërhiqeni dhe lëshojeni këtu',
-        'image_drop_hint' => 'JPEG, PNG, GIF deri në 5 MB',
+        'image_drop_hint' => ':types deri në :megabytes MB',
         'image_browse' => 'Zgjidh një skedar',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'ose ngjitni një lidhje',

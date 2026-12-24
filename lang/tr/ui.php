@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Ayrıntılar (isteğe bağlı)',
         'image' => 'Resim, GIF veya video',
         'image_drop_text' => 'Bir dosya seçin veya buraya sürükleyip bırakın',
-        'image_drop_hint' => 'JPEG, PNG, GIF; en fazla 5 MB',
+        'image_drop_hint' => ':types; en fazla :megabytes MB',
         'image_browse' => 'Dosya seç',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'veya bir bağlantı yapıştırın',

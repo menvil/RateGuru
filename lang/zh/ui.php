@@ -350,7 +350,7 @@ return [
         'description_placeholder' => '补充说明（可选）',
         'image' => '图片、GIF 或视频',
         'image_drop_text' => '选择文件或将文件拖放到此处',
-        'image_drop_hint' => '支持 JPEG、PNG、GIF，最大 5MB',
+        'image_drop_hint' => '支持 :types，最大 :megabytes MB',
         'image_browse' => '选择文件',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => '或粘贴链接',

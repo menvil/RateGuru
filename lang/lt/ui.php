@@ -352,7 +352,7 @@ return [
         'description_placeholder' => 'Papildoma informacija (neprivaloma)',
         'image' => 'Paveikslėlis, GIF arba vaizdo įrašas',
         'image_drop_text' => 'Pasirinkite failą arba nutempkite jį čia',
-        'image_drop_hint' => 'JPEG, PNG, GIF iki 5 MB',
+        'image_drop_hint' => ':types iki :megabytes MB',
         'image_browse' => 'Pasirinkti failą',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'arba įklijuokite nuorodą',

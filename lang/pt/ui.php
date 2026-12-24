@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Detalhes (opcional)',
         'image' => 'Imagem, GIF ou vídeo',
         'image_drop_text' => 'Escolha um arquivo ou arraste e solte aqui',
-        'image_drop_hint' => 'JPEG, PNG, GIF de até 5 MB',
+        'image_drop_hint' => ':types de até :megabytes MB',
         'image_browse' => 'Escolher arquivo',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'ou cole um link',

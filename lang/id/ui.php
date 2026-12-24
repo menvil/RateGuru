@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Detail (opsional)',
         'image' => 'Gambar, GIF, atau video',
         'image_drop_text' => 'Pilih file atau seret dan lepas di sini',
-        'image_drop_hint' => 'JPEG, PNG, GIF hingga 5 MB',
+        'image_drop_hint' => ':types hingga :megabytes MB',
         'image_browse' => 'Pilih file',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'atau tempel tautan',

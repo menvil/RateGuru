@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Butiran pilihan',
         'image' => 'Gambar, GIF atau video',
         'image_drop_text' => 'Pilih fail atau seret dan lepaskannya di sini',
-        'image_drop_hint' => 'JPEG, PNG, GIF sehingga 5MB',
+        'image_drop_hint' => ':types sehingga :megabytes MB',
         'image_browse' => 'Pilih fail',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'atau tampal pautan',

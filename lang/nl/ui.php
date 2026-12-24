@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Extra details (optioneel)',
         'image' => 'Afbeelding, GIF of video',
         'image_drop_text' => 'Kies een bestand of sleep het hierheen',
-        'image_drop_hint' => 'JPEG, PNG, GIF tot 5 MB',
+        'image_drop_hint' => ':types tot :megabytes MB',
         'image_browse' => 'Bestand kiezen',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'of plak een link',

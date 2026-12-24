@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'დამატებითი დეტალები (არასავალდებულო)',
         'image' => 'სურათი, GIF ან ვიდეო',
         'image_drop_text' => 'აირჩიეთ ფაილი ან გადმოათრიეთ აქ',
-        'image_drop_hint' => 'JPEG, PNG, GIF — 5 მბ-მდე',
+        'image_drop_hint' => ':types — :megabytes მბ-მდე',
         'image_browse' => 'ფაილის არჩევა',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'ან ჩასვით ბმული',

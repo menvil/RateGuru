@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Lisätiedot (valinnainen)',
         'image' => 'Kuva, GIF tai video',
         'image_drop_text' => 'Valitse tiedosto tai vedä se tähän',
-        'image_drop_hint' => 'JPEG, PNG, GIF, enintään 5 Mt',
+        'image_drop_hint' => ':types, enintään :megabytes Mt',
         'image_browse' => 'Valitse tiedosto',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'tai liitä linkki',

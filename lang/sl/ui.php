@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Podrobnosti (neobvezno)',
         'image' => 'Slika, GIF ali video',
         'image_drop_text' => 'Izberite datoteko ali jo povlecite sem',
-        'image_drop_hint' => 'JPEG, PNG, GIF do 5 MB',
+        'image_drop_hint' => ':types do :megabytes MB',
         'image_browse' => 'Izberi datoteko',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'ali prilepite povezavo',

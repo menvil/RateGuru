@@ -22,9 +22,11 @@ use App\Notifications\StreakAtRiskNotification;
 use App\Support\Engagement\BackfillWriter;
 use App\Support\Engagement\EngagementSubject;
 use App\Support\Engagement\StreakSettings;
+use App\Support\Notifications\NotificationMessage;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Livewire\Livewire;
 
 /*
@@ -231,6 +233,25 @@ it('reminds a member in their evening of a streak that counted yesterday, once, 
         ->and(app(RunStreaksAction::class)->remind($evening))->toBe(1)
         ->and(app(RunStreaksAction::class)->remind($evening->addMinutes(15)))->toBe(0)
         ->and($this->member->notifications()->sole()->type)->toBe(StreakAtRiskNotification::class);
+});
+
+it('names in the reminder what a day counts for, by the rules as they were that evening, in the language it is read in', function () {
+    allowEngagementOnSite();
+    StreakSettings::fromArray(['acts' => ['vote', 'comment']])->save();
+    $this->member->notify(new StreakAtRiskNotification(4, '2026-12-10'));
+
+    foreach (['en', 'ru'] as $locale) {
+        Lang::get('engagement.streak_at_risk', [], $locale); // The catalog read first: a line added before would stand for all of it.
+        Lang::addLines(['engagement.streak_at_risk' => ':days — :acts'], $locale);
+    }
+
+    $notice = $this->member->notifications()->sole();
+
+    expect(NotificationMessage::for($notice))->toBe('4 — votes, comments');
+
+    app()->setLocale('ru');
+
+    expect(NotificationMessage::for($notice))->toBe('4 — голоса, комментарии');
 });
 
 it('earns the Loyalty medals by the streak, a day a freeze kept counting', function () {

@@ -350,7 +350,7 @@ return [
         'description_placeholder' => '詳細（任意）',
         'image' => '画像・GIF・動画',
         'image_drop_text' => 'ファイルを選択するか、ここにドラッグ＆ドロップしてください',
-        'image_drop_hint' => 'JPEG、PNG、GIF（最大5MB）',
+        'image_drop_hint' => ':types（最大 :megabytes MB）',
         'image_browse' => 'ファイルを選択',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'またはリンクを貼り付け',

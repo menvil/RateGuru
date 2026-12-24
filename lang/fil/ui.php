@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Mga karagdagang detalye (opsyonal)',
         'image' => 'Larawan, GIF o video',
         'image_drop_text' => 'Pumili ng file o i-drag at i-drop ito rito',
-        'image_drop_hint' => 'JPEG, PNG, GIF hanggang 5MB',
+        'image_drop_hint' => ':types hanggang :megabytes MB',
         'image_browse' => 'Pumili ng file',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'o mag-paste ng link',

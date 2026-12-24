@@ -360,7 +360,7 @@ return [
         'description_placeholder' => 'تفاصيل اختيارية',
         'image' => 'صورة أو GIF أو فيديو',
         'image_drop_text' => 'اختر ملفًا أو اسحبه وأفلته هنا',
-        'image_drop_hint' => 'JPEG أو PNG أو GIF حتى 5 ميغابايت',
+        'image_drop_hint' => ':types حتى :megabytes ميغابايت',
         'image_browse' => 'اختيار ملف',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'أو الصق رابطًا',

@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Λεπτομέρειες (προαιρετικά)',
         'image' => 'Εικόνα, GIF ή βίντεο',
         'image_drop_text' => 'Επιλέξτε ένα αρχείο ή σύρετέ το εδώ',
-        'image_drop_hint' => 'JPEG, PNG, GIF έως 5 MB',
+        'image_drop_hint' => ':types έως :megabytes MB',
         'image_browse' => 'Επιλογή αρχείου',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'ή επικολλήστε έναν σύνδεσμο',

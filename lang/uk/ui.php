@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Необов’язково',
         'image' => 'Зображення, GIF або відео',
         'image_drop_text' => 'Виберіть файл або перетягніть його сюди',
-        'image_drop_hint' => 'JPEG, PNG, GIF до 5 МБ',
+        'image_drop_hint' => ':types до :megabytes МБ',
         'image_browse' => 'Вибрати файл',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'або вставте посилання',

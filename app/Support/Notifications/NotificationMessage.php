@@ -119,10 +119,15 @@ final class NotificationMessage
 
     /**
      * A parameter as the sentence takes it: as it is, or put together first where it is a piece of the sentence with a
-     * key of its own — "12 upvotes" in "12 upvotes and 3 new followers", each number with its own plural form.
+     * key of its own — "12 upvotes" in "12 upvotes and 3 new followers", each number with its own plural form. A list of
+     * pieces is told one after another: "votes, comments".
      */
     private static function piece(mixed $param): mixed
     {
+        if (is_array($param) && array_is_list($param)) {
+            return implode(', ', array_map(self::piece(...), $param));
+        }
+
         if (! is_array($param) || ! is_string($param['key'] ?? null)) {
             return $param;
         }

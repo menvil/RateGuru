@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Dodatni detalji (opciono)',
         'image' => 'Slika, GIF ili video',
         'image_drop_text' => 'Izaberite fajl ili ga prevucite ovdje',
-        'image_drop_hint' => 'JPEG, PNG, GIF do 5 MB',
+        'image_drop_hint' => ':types do :megabytes MB',
         'image_browse' => 'Izaberi fajl',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'ili nalijepite link',

@@ -1,6 +1,7 @@
 <?php
 
 use App\Support\Locale\LanguageRules;
+use App\Support\Locale\LocalNumber;
 use Carbon\Carbon;
 
 /**
@@ -19,6 +20,21 @@ it('picks Montenegrin plural forms by Serbian rule, not always the first', funct
 })->with([
     [1, 'one'], [21, 'one'], [2, 'few'], [4, 'few'], [22, 'few'],
     [5, 'many'], [11, 'many'], [12, 'many'], [0, 'many'],
+]);
+
+it('gives a number ending in 1 the first form in Icelandic and Macedonian, and 11 the other', function (string $locale, int $number, string $form) {
+    expect(pluralForm('one|other', $number, $locale))->toBe($form);
+})->with(['is', 'mk'])->with([
+    [1, 'one'], [21, 'one'], [31, 'one'], [101, 'one'],
+    [0, 'other'], [2, 'other'], [11, 'other'], [12, 'other'], [111, 'other'], [211, 'other'],
+]);
+
+it('writes a count as the reader\'s language does, in the digits of the rest of the site', function (string $locale, string $written) {
+    app()->setLocale($locale);
+
+    expect(LocalNumber::format(1234))->toBe($written);
+})->with([
+    ['en', '1,234'], ['de', '1.234'], ['cnr', '1.234'], ['ru', "1\u{a0}234"], ['bn', '1,234'], ['ar', '1,234'],
 ]);
 
 it('knows a plural rule for every installed language, by its own code or a shared one', function (string $locale) {

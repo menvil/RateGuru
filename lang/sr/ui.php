@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Додатни детаљи (опционо)',
         'image' => 'Слика, GIF или видео',
         'image_drop_text' => 'Изаберите датотеку или је превуците овде',
-        'image_drop_hint' => 'JPEG, PNG, GIF до 5 MB',
+        'image_drop_hint' => ':types до :megabytes MB',
         'image_browse' => 'Изабери датотеку',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'или налепите линк',

@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'По желание',
         'image' => 'Снимка, GIF или видео',
         'image_drop_text' => 'Изберете файл или го плъзнете тук',
-        'image_drop_hint' => 'JPEG, PNG, GIF до 5 МБ',
+        'image_drop_hint' => ':types до :megabytes МБ',
         'image_browse' => 'Избери файл',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'или поставете линк',

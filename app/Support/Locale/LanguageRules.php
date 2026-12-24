@@ -26,6 +26,13 @@ final class LanguageRules
         'cnr' => 'sr',
     ];
 
+    /**
+     * Installed languages where a number ending in 1 takes the first form, 11 and those ending in it aside, as the
+     * Unicode rules (CLDR) have it: "21 athugasemd", "11 коментари". Laravel gives Icelandic the first form for 1
+     * alone, and Macedonian for 11 too.
+     */
+    public const ONE_BUT_ELEVEN = ['is', 'mk'];
+
     /** Installed languages whose dates Carbon writes under another locale, by code. */
     public const DATE_LOCALES = [
         'sr' => 'sr_Cyrl',

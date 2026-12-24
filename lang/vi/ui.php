@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Chi tiết (không bắt buộc)',
         'image' => 'Ảnh, GIF hoặc video',
         'image_drop_text' => 'Chọn tệp hoặc kéo và thả vào đây',
-        'image_drop_hint' => 'JPEG, PNG, GIF tối đa 5MB',
+        'image_drop_hint' => ':types tối đa :megabytes MB',
         'image_browse' => 'Chọn tệp',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'hoặc dán liên kết',

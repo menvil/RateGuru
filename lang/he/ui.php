@@ -357,7 +357,7 @@ return [
         'description_placeholder' => 'פרטים נוספים (לא חובה)',
         'image' => 'תמונה, GIF או וידאו',
         'image_drop_text' => 'בחרו קובץ או גררו אותו לכאן',
-        'image_drop_hint' => 'JPEG, PNG, GIF עד 5MB',
+        'image_drop_hint' => ':types עד :megabytes MB',
         'image_browse' => 'בחירת קובץ',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'או הדביקו קישור',

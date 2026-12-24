@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'További részletek (nem kötelező)',
         'image' => 'Kép, GIF vagy videó',
         'image_drop_text' => 'Válasszon egy fájlt, vagy húzza ide',
-        'image_drop_hint' => 'JPEG, PNG, GIF, legfeljebb 5 MB',
+        'image_drop_hint' => ':types, legfeljebb :megabytes MB',
         'image_browse' => 'Fájl kiválasztása',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'vagy illesszen be egy linket',

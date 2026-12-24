@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'Nánari upplýsingar (valfrjálst)',
         'image' => 'Mynd, GIF eða myndband',
         'image_drop_text' => 'Veldu skrá eða dragðu hana hingað',
-        'image_drop_hint' => 'JPEG, PNG, GIF allt að 5 MB',
+        'image_drop_hint' => ':types allt að :megabytes MB',
         'image_browse' => 'Velja skrá',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'eða límdu inn tengil',

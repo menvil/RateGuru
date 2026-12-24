@@ -350,7 +350,7 @@ return [
         'description_placeholder' => 'অতিরিক্ত বিবরণ (ঐচ্ছিক)',
         'image' => 'ছবি, GIF বা ভিডিও',
         'image_drop_text' => 'একটি ফাইল বেছে নিন বা এখানে টেনে এনে ছাড়ুন',
-        'image_drop_hint' => 'JPEG, PNG, GIF, সর্বোচ্চ 5MB',
+        'image_drop_hint' => ':types, সর্বোচ্চ :megabytes MB',
         'image_browse' => 'ফাইল বেছে নিন',
         'image_url_placeholder' => 'https://example.com/image.jpg',
         'or_paste_link' => 'অথবা একটি লিংক পেস্ট করুন',
