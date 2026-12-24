@@ -329,6 +329,7 @@ it('declares tits-guru completely, and active', function () {
         'host_header' => 'tits-guru.internal',
     ]);
     expect($target['public_hostnames'])->toBe(['tits.guru']);
+    expect([$target['media_hostname'], $target['static_hostname']])->toBe(['media.tits.guru', 'static.tits.guru']);
     expect($target['backup'])->toMatchArray([
         'namespace' => 'tits-guru',
         'local_retention_days' => 30,

@@ -3,10 +3,10 @@
 Two kinds of a target's files can be served from a host name of their own
 instead of from the site's:
 
-| Host | Files | Staging's name |
-|---|---|---|
-| `media` | pictures and video, at the site's `/storage/media/` otherwise | `media.rateguru.staging.myprojects.pp.ua` |
-| `static` | the scripts, styles and fonts a page loads, at the site's `/build/assets/` otherwise | `static.rateguru.staging.myprojects.pp.ua` |
+| Host | Files | Staging's name | tits.guru's |
+|---|---|---|---|
+| `media` | pictures and video, at the site's `/storage/media/` otherwise | `media.rateguru.staging.myprojects.pp.ua` | `media.tits.guru` |
+| `static` | the scripts, styles and fonts a page loads, at the site's `/build/assets/` otherwise | `static.rateguru.staging.myprojects.pp.ua` | `static.tits.guru` |
 
 A name is kept whatever serves it, so a CDN can be put behind it, changed or
 taken away by its DNS record alone. For `media` it is also what keeps a link to
