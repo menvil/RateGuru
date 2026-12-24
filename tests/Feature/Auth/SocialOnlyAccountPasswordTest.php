@@ -83,6 +83,45 @@ it('lets a social-only account obtain a password through the reset flow', functi
     $this->assertAuthenticatedAs($user);
 });
 
+it('writes about setting a first password to an account without one, and about a reset to any other', function (?string $password, string $letter, string $other, bool $first) {
+    $user = User::factory()->create(['password' => $password, 'name' => 'Reader']);
+    $mail = renderedMail(new ResetPassword('a-token'), $user);
+    $body = html_entity_decode(strip_tags($mail['body']), ENT_QUOTES | ENT_HTML5);
+
+    expect($mail['subject'])->toBe(trans("mail.{$letter}.subject"))
+        ->and($body)->toContain(trans("mail.{$letter}.line"))
+        ->and($body)->toContain(trans("mail.{$letter}.expire", ['count' => 60]))
+        ->and($body)->toContain(trans('mail.reset.ignore'))
+        ->and($body)->not->toContain(trans("mail.{$other}.line"))
+        ->and(livewireDom($mail['body'])->evaluate('count(//a[contains(@href, "/reset-password/a-token?email=") and normalize-space() = "'.trans("mail.{$letter}.action").'"])'))->toBe(1.0)
+        ->and(str_contains($mail['body'], 'first=1'))->toBe($first);
+})->with([
+    'made through Google or Facebook' => [null, 'set_password', 'reset', true],
+    'with a password' => ['a-long-enough-password', 'reset', 'set_password', false],
+]);
+
+it('speaks of setting a password on the page the first one\'s link opens, and once it is set', function () {
+    Notification::fake();
+    $user = User::factory()->withoutPassword()->create();
+    $this->post('/forgot-password', ['email' => $user->email]);
+    $token = Notification::sent($user, ResetPassword::class)->sole()->token;
+    $page = fn (string $query): DOMXPath => livewireDom((string) $this->get("/reset-password/{$token}?email=".urlencode($user->email).$query)->assertOk()->getContent());
+    $button = 'normalize-space(//form//button[@type="submit"])';
+
+    $first = $page('&first=1');
+    expect($first->evaluate($button))->toBe(trans('profile.password.set_title'))
+        ->and($first->evaluate('string(//title)'))->toContain(trans('profile.password.set_title'))
+        ->and($first->evaluate('string(//form//input[@name="first"]/@value)'))->toBe('1');
+
+    $ordinary = $page('');
+    expect($ordinary->evaluate($button))->toBe(trans('auth.reset_password.action'))
+        ->and($ordinary->evaluate('count(//form//input[@name="first"])'))->toBe(0.0);
+
+    $this->post('/reset-password', ['token' => $token, 'email' => $user->email, 'password' => 'chosen-password', 'password_confirmation' => 'chosen-password', 'first' => '1'])
+        ->assertRedirect(route('login'))
+        ->assertSessionHas('status', trans('profile.password.set_done'));
+});
+
 it('rolls the nullable password column back without leaving NULLs or usable credentials behind', function () {
     $migration = require database_path('migrations/2026_09_11_100000_make_users_password_nullable.php');
     $first = User::factory()->withoutPassword()->create();

@@ -1,9 +1,18 @@
-<x-guest-layout :title="__('auth.forgot_password.title')">
+@use('App\Http\Requests\Auth\ResetPasswordRequest')
+
+{{-- An account's first password: its letter's link says so, and the page speaks of setting one. --}}
+@php($first = $request->query(ResetPasswordRequest::FIRST_FIELD) === '1')
+
+<x-guest-layout :title="$first ? __('profile.password.set_title') : __('auth.forgot_password.title')">
     <form method="POST" action="{{ route('password.store') }}" data-submit-once>
         @csrf
 
         <!-- Password Reset Token -->
         <input type="hidden" name="token" value="{{ $request->route('token') }}">
+
+        @if ($first)
+            <input type="hidden" name="{{ ResetPasswordRequest::FIRST_FIELD }}" value="1">
+        @endif
 
         <!-- Email Address -->
         <div>
@@ -32,7 +41,7 @@
 
         <div class="flex items-center justify-end mt-4">
             <x-primary-button>
-                {{ __('auth.reset_password.action') }}
+                {{ $first ? __('profile.password.set_title') : __('auth.reset_password.action') }}
             </x-primary-button>
         </div>
     </form>

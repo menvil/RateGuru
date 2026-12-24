@@ -15,8 +15,8 @@ class PasswordSetLinkController extends Controller
      * Email the signed-in account a link to set a password.
      *
      * The way an account created through Google or Facebook gets a password:
-     * the ordinary password-reset email, sent to the account's own address,
-     * so the new password is only ever set by whoever reads that mailbox —
+     * a link by email, as for a reset, sent to the account's own address, so
+     * the new password is only ever set by whoever reads that mailbox —
      * never by whoever merely holds the session.
      */
     public function store(Request $request, SendPasswordResetLinkAction $sendResetLink): RedirectResponse

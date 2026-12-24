@@ -75,14 +75,16 @@ it('sets the first password from the emailed link while signed in', function () 
 
     Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use ($user): bool {
         $this->actingAs($user)
-            ->get(route('password.reset', ['token' => $notification->token, 'email' => $user->email]))
-            ->assertOk();
+            ->get((string) $notification->toMail($user)->actionUrl)
+            ->assertOk()
+            ->assertSee('name="first"', false);
 
         $this->actingAs($user)->post(route('password.store'), [
             'token' => $notification->token,
             'email' => $user->email,
             'password' => 'chosen-password',
             'password_confirmation' => 'chosen-password',
+            'first' => '1',
         ])
             ->assertSessionHasNoErrors()
             ->assertRedirect(route('profile.edit'))

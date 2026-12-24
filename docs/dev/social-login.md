@@ -81,8 +81,10 @@ entry point asks it:
 **Nobody is locked out silently.** People already signed in stay signed in.
 While an unavailable provider still has accounts linked to it, the login
 side of every authentication screen names it and says how to get back in:
-set a password through the ordinary "Forgot your password?" email, which
-works for an account that never had one. After that they sign in with
+set a password through an emailed link, asked for with the ordinary "Forgot
+your password?" too. An account that never had one gets a letter of its own,
+about setting a password and not about resetting one (`mail.set_password`),
+whichever button asked for it. After that they sign in with
 email and password, and can connect another provider on their profile.
 
 Existing identities are never deleted by switching a provider off: switched
@@ -142,10 +144,10 @@ for the address: such a new account receives the usual verification email.
 
 An account created through a provider has no password. The profile page
 offers it **Set a password** instead of the change-password form: it emails
-the ordinary password-reset link to the account's own address, and the reset
-page works while signed in, so only whoever reads that mailbox can set the
-password. Deleting such an account is confirmed with its email address
-instead of a password.
+a link as for a reset, in the letter about a first password, to the account's
+own address, and the page it opens works while signed in, so only whoever
+reads that mailbox can set the password. Deleting such an account is confirmed
+with its email address instead of a password.
 
 Following a reset link proves control of the mailbox, so a reset confirms
 an address not yet confirmed. For an account registered with a password that

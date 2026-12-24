@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Http\Requests\Auth\ResetPasswordRequest;
 use App\Models\User;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Support\Notifications\MailAddressee;
@@ -70,28 +71,36 @@ final class MailLocalizationServiceProvider extends ServiceProvider
                 ->salutation(__('mail.salutation', ['app' => app(ProjectSettingsManager::class)->current()->siteName()]));
         });
 
-        ResetPassword::toMailUsing(fn (object $notifiable, string $token): MailMessage => (new MailMessage)
-            ->subject(__('mail.reset.subject'))
-            ->greeting(MailAddressee::greetingFor($notifiable))
-            ->line(__('mail.reset.line'))
-            ->action(__('mail.reset.action'), self::resetUrl($token, $notifiable))
-            ->line(__('mail.reset.expire', [
-                'count' => config('auth.passwords.'.config('auth.defaults.passwords').'.expire'),
-            ]))
-            ->line(__('mail.reset.ignore'))
-            ->salutation(__('mail.salutation', ['app' => app(ProjectSettingsManager::class)->current()->siteName()])));
+        ResetPassword::toMailUsing(function (object $notifiable, string $token): MailMessage {
+            // An account made through Google or Facebook has no password to reset: whatever button asked for the link, its letter is about setting the first one.
+            $first = $notifiable instanceof User && ! $notifiable->hasPassword();
+            $text = $first ? 'mail.set_password' : 'mail.reset';
+
+            return (new MailMessage)
+                ->subject(__("{$text}.subject"))
+                ->greeting(MailAddressee::greetingFor($notifiable))
+                ->line(__("{$text}.line"))
+                ->action(__("{$text}.action"), self::resetUrl($token, $notifiable, $first))
+                ->line(__("{$text}.expire", [
+                    'count' => config('auth.passwords.'.config('auth.defaults.passwords').'.expire'),
+                ]))
+                ->line(__('mail.reset.ignore'))
+                ->salutation(__('mail.salutation', ['app' => app(ProjectSettingsManager::class)->current()->siteName()]));
+        });
     }
 
     /**
      * Byte-for-byte the URL Laravel's own notification builds — route(..., false)
      * wrapped in url() — so replacing the template changes the wording and
-     * nothing about where the link goes.
+     * nothing about where the link goes. A first password's link says so, for
+     * the page it opens to speak of setting one too (reset-password.blade.php).
      */
-    private static function resetUrl(string $token, object $notifiable): string
+    private static function resetUrl(string $token, object $notifiable, bool $first): string
     {
         return url(route('password.reset', [
             'token' => $token,
             'email' => $notifiable->getEmailForPasswordReset(),
+            ...($first ? [ResetPasswordRequest::FIRST_FIELD => 1] : []),
         ], false));
     }
 }
