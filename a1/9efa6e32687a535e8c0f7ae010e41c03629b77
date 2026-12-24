@@ -1,0 +1,36 @@
+tests/Feature/I18n/SiteTextMailPreviewTest.php
+  s_4b9dc6ab6b25d3::t_b441b86dfc3d0b 49-56
+app/Providers/MailLocalizationServiceProvider.php
+  s_4b9dc6ab6b25d3::t_85eb2c29c2bc75 5,74-89,95-96,98,103
+resources/views/auth/reset-password.blade.php
+  s_4b9dc6ab6b25d3::t_85eb2c29c2bc75 1-6,13-16,44
+tests/Feature/Auth/SocialOnlyAccountPasswordTest.php
+  s_4b9dc6ab6b25d3::t_b441b86dfc3d0b 86-124
+docs/dev/social-login.md
+  ai_agent 84-87
+app/Http/Requests/Auth/ResetPasswordRequest.php
+  s_4b9dc6ab6b25d3::t_85eb2c29c2bc75 13-18,25
+app/Support/Translations/SiteTextMailPreview.php
+  s_4b9dc6ab6b25d3::t_85eb2c29c2bc75 23,119,142-143,146,148,157-159
+  s_4b9dc6ab6b25d3::t_b441b86dfc3d0b 24-29
+tests/Feature/Localization/MailContentLocaleTest.php
+  s_4b9dc6ab6b25d3::t_b441b86dfc3d0b 65-78
+app/Http/Controllers/Auth/NewPasswordController.php
+  s_4b9dc6ab6b25d3::t_85eb2c29c2bc75 36,55-57
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "a19efa6e32687a535e8c0f7ae010e41c03629b77",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
