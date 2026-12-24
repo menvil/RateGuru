@@ -37,5 +37,8 @@ document.addEventListener('submit', (event) => {
     timers.set(form, window.setTimeout(() => letGo(form), LET_GO_MS));
 });
 
-// Back to this page, kept by the browser as it was left: with the form still waiting.
-window.addEventListener('pageshow', (event) => event.persisted && document.querySelectorAll(FORM).forEach(letGo));
+// Back to this page, kept as it was left, with the form still waiting: by the browser, or by Livewire (wire:navigate).
+const letAllGo = () => document.querySelectorAll(FORM).forEach(letGo);
+
+window.addEventListener('pageshow', (event) => event.persisted && letAllGo());
+document.addEventListener('livewire:navigated', letAllGo);

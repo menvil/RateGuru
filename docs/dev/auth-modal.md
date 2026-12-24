@@ -135,9 +135,12 @@ reload (`data-password-link`, `resources/js/password-link.js`), so the page
 under the dialog stays as the person left it. The script asks for JSON, and
 `PasswordResetLinkController` answers with the dialog's title and the very
 panel a whole page would have drawn (`auth.password-link-sent`), which the
-dialog puts in its place (`rgAuthModal.linkSent`). What was refused is said
-under the address. Anything else — no answer, a session run out — is posted by
-the browser, as it is on the standalone pages and without a script.
+dialog puts in its place (`rgAuthModal.draw`). What was refused is said under
+the address of a form that has a field for it. Anything else — a refusal of
+the buttons without one, no answer, a session run out — is posted by the
+browser, as it is on the standalone pages and without a script. A person who
+closed the dialog or went on to another of its screens meanwhile is left where
+they are.
 
 An address is sent one link a minute. Asked for sooner — a second click on the
 button, more often than not — no other is sent, and that is no error: the same

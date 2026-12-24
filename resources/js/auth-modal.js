@@ -29,7 +29,7 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
             }
         },
 
-        // Opens the dialog, or switches the state of the one already open.
+        // Opens the dialog, or switches the state of the one already open — to what was just `sent`, where a link was.
         show(detail) {
             // Opened anew, in whichever state, the sign-in screen starts from the email again, whatever step it was
             // left on: a person who closed it on a password and pressed Sign up wants the start, not that password.
@@ -51,6 +51,11 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
                 this.screen()?.change?.();
             }
 
+            // After the last try's words are gone: the new screen comes with its own.
+            if (detail?.sent) {
+                this.draw(detail.sent);
+            }
+
             this.carryAddress();
 
             this.nameForStep(this.step());
@@ -61,18 +66,13 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
             this.showChallenge();
         },
 
-        // The link went out, asked for from the dialog itself or from a game's sign-up under it (password-link.js): the
-        // screen that says so takes the form's place, drawn by the server. A person who closed the dialog meanwhile is
-        // done with it.
-        linkSent({ email, title, panel, fromDialog }) {
-            if (fromDialog && ! this.open) {
-                return;
-            }
-
+        // The screen that says a link was sent, drawn by the server (password-link.js), takes the place of the form that
+        // asked for it. Logging in goes on with the address the link went to: on the step it was on or, for another one,
+        // anew.
+        draw({ email, title, panel }) {
             this.$root.querySelector('[data-auth-panel="forgot-password"]').innerHTML = panel;
             this.$root.querySelector('[data-auth-title="forgot-password"]').textContent = title;
 
-            // Logging in goes on with the address the link went to, on the step it was on or, for another one, anew.
             const screen = this.screen();
 
             if (screen && screen.email !== email) {
@@ -81,11 +81,11 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
             }
 
             this.carried = email;
-            this.show({ mode: 'forgot-password' });
         },
 
         // The reset-link form does not ask again for an address typed on the sign-in screen: it takes the one there, and
-        // takes it again once another is typed there. One typed into the form itself since then stays.
+        // takes it again once another is typed there — a link sent to the one before is no answer for it, and the form is
+        // back. One typed into the form itself since then stays.
         carryAddress() {
             const field = this.$root.querySelector('[data-auth-panel="forgot-password"] input[type="email"]');
 
@@ -95,8 +95,17 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
 
             const typed = this.screen()?.email ?? '';
 
-            if (field.value === '' || (typed !== '' && typed !== this.carried)) {
+            const another = typed !== '' && typed !== this.carried;
+
+            if (field.value === '' || another) {
                 field.value = typed;
+            }
+
+            // The screen that says where a link went shows the form it holds (reset-link-sent.blade.php).
+            const screen = window.Alpine.$data(field);
+
+            if (another && 'changing' in screen) {
+                screen.changing = true;
             }
 
             this.carried = typed;

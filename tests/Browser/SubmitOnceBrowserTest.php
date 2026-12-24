@@ -59,6 +59,7 @@ it('sends a form pressed twice once, and takes a press again when the first led 
 })->with([
     'the page never loaded' => ['() => { [...window.__rgLater.values()].forEach((callback) => callback()); return true; }'],
     'the browser brought the page back as it was left' => ["() => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); return true; }"],
+    'Livewire brought the page back as it was left' => ["() => { document.dispatchEvent(new CustomEvent('livewire:navigated')); return true; }"],
 ]);
 
 it('shows a double click the screen of the link sent, and sends one', function () {

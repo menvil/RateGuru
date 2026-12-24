@@ -40,7 +40,7 @@
     x-data="rgAuthModal({ open: @js($state->open), mode: @js($state->mode->value), carried: @js((string) $state->resetLinkSentTo) })"
     x-on:open-auth-modal.window="show($event.detail)"
     x-on:auth-email-step="stepped($event.detail.step)"
-    x-on:auth-password-link-sent.window="linkSent($event.detail)"
+    x-on:auth-password-link-sent.window="show({ mode: 'forgot-password', sent: $event.detail })"
     data-auth-modal
     data-auth-modal-open="{{ $state->open ? 'true' : 'false' }}"
     data-auth-modal-mode="{{ $state->mode->value }}"
