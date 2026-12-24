@@ -20,7 +20,6 @@
     data-testid="comments-section"
     class="min-w-0 rounded-rgCard border border-rg-border bg-rg-card p-5"
     x-data="rgCommentsSection"
-    x-on:hashchange.window="revealLinked()"
 >
     @if ($showHeader)
         <div class="flex items-center justify-between gap-3">
@@ -110,6 +109,7 @@
                             name="replyBody"
                             type="text"
                             dir="auto"
+                            data-reply-field="{{ $comment->id }}"
                             wire:model="replyBody"
                             aria-label="{{ __('ui.comments.write_reply') }}"
                             maxlength="1000"

@@ -48,7 +48,7 @@ it('keeps a reply in place under a comment its writer deleted, behind a tombston
     actingAs($author);
 
     visit(route('posts.show', $post))
-        ->click("#comment-{$comment->id} button[wire\\:click^=\"startReply\"]")
+        ->click("#comment-{$comment->id} [data-testid=\"comment-reply\"]")
         ->type('[data-testid="reply-form"] input[name="replyBody"]', 'Tried it, works great.')
         ->click('[data-testid="reply-form"] button[type="submit"]')
         ->assertSeeIn('@comment-replies', 'Tried it, works great.');

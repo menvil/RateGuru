@@ -53,7 +53,7 @@ it('renders an author-deleted parent as a neutral tombstone above its reply', fu
         ->assertDontSee('comment-voting-'.$parent->id, false)
         ->assertDontSee('hideComment('.$parent->id.')', false)
         ->assertDontSee('deleteComment('.$parent->id.')', false)
-        ->assertDontSee('startReply('.$parent->id.')', false);
+        ->assertDontSee('data-testid="comment-reply"', false);
 });
 
 it('renders a moderator-hidden parent as a removed-by-moderator tombstone', function () {
@@ -65,7 +65,7 @@ it('renders a moderator-hidden parent as a removed-by-moderator tombstone', func
         ->assertDontSee('Sensitive original body')
         ->assertDontSee('Parent Author')
         ->assertDontSee('@parent_author', false)
-        ->assertDontSee('startReply('.$parent->id.')', false);
+        ->assertDontSee('data-testid="comment-reply"', false);
 });
 
 it('renders nothing at all for removed leaves', function (string $kind) {

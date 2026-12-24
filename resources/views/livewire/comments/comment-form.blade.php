@@ -13,6 +13,8 @@
                 name="body"
                 type="text"
                 dir="auto"
+                {{-- Where the comment button of the post puts the cursor (rgWriteComment, resources/js/comment-threads.js). --}}
+                @auth data-comment-field @endauth
                 wire:model="body"
                 maxlength="1000"
                 placeholder="{{ __('ui.comments.add_comment') }}"

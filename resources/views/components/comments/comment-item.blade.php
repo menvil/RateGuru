@@ -150,7 +150,8 @@
                 @if($canReply)
                     <button
                         type="button"
-                        wire:click="startReply({{ $comment->id }})"
+                        x-on:click="reply({{ $comment->id }}, $el)"
+                        data-testid="comment-reply"
                         class="flex cursor-pointer items-center gap-1 bg-transparent p-0 text-[12.5px] text-rg-muted transition hover:text-rg-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent"
                     >
                         <x-ui.icon name="reply" class="size-[13px]" />
