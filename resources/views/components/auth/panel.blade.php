@@ -31,6 +31,7 @@
     'notice' => null,
     'resetLinkSentTo' => null,
     'resetLinkSentAgain' => false,
+    'resetLinkWait' => null,
 ])
 
 @php
@@ -44,7 +45,7 @@
     $socialErrors = $active
         ? ($errors ?? new ViewErrorBag)->getBag($isModal ? AuthSurfaceContext::ERROR_BAG : 'default')->get('social')
         : [];
-    // A link asked for again that was refused — too soon after the last — comes back to where it was asked for.
+    // A link asked for again that was refused comes back to where it was asked for.
     if ($active && $mode === AuthModalMode::ForgotPassword && old(AuthSurfaceContext::RESEND_FIELD) !== null && is_string(old('email'))) {
         $resetLinkSentTo ??= old('email');
     }
@@ -110,7 +111,7 @@
 
     @if ($mode === AuthModalMode::ForgotPassword)
         @if (filled($resetLinkSentTo))
-            <x-auth.reset-link-sent :surface="$surface" :return-to="$returnTo" :active="$active" :email="$resetLinkSentTo" :again="$resetLinkSentAgain" />
+            <x-auth.reset-link-sent :surface="$surface" :return-to="$returnTo" :active="$active" :email="$resetLinkSentTo" :again="$resetLinkSentAgain" :wait="$resetLinkWait" />
         @else
             <x-auth.forgot-password-form :surface="$surface" :return-to="$returnTo" :active="$active" />
         @endif

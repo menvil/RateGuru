@@ -2153,6 +2153,15 @@ select:disabled {
 }
 
 /*
+ * A form on its way to the server (submit-once.js) takes no second press: its
+ * button is dimmed, and the pointer says it waits.
+ */
+form[data-submit-once][aria-busy='true'] :is(button:not([type]), button[type='submit']) {
+    cursor: progress;
+    opacity: 0.7;
+}
+
+/*
  * The comment a link led to (comment-threads.js): a wash behind it that goes by
  * itself, to be found at a glance.
  */

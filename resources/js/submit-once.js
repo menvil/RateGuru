@@ -1,0 +1,31 @@
+// A form marked data-submit-once takes no second press while its first is on its way: the browser follows the answer to
+// the last one, so a double click on "Email me a link" would show the answer to the second request and never the one
+// that says the link was sent. The form is aria-busy meanwhile, and its button dimmed (app.css).
+//
+// A form this page's own scripts answer (preventDefault) keeps its own count of presses and is left alone.
+const FORM = 'form[data-submit-once]';
+
+// The person may have stopped the page loading, or the network may have lost the request: the form works again by itself.
+const LET_GO_MS = 10_000;
+
+const letGo = (form) => form.removeAttribute('aria-busy');
+
+document.addEventListener('submit', (event) => {
+    const form = event.target;
+
+    if (event.defaultPrevented || ! form.matches(FORM)) {
+        return;
+    }
+
+    if (form.getAttribute('aria-busy') === 'true') {
+        event.preventDefault();
+
+        return;
+    }
+
+    form.setAttribute('aria-busy', 'true');
+    window.setTimeout(() => letGo(form), LET_GO_MS);
+});
+
+// Back to this page, kept by the browser as it was left: with the form still waiting.
+window.addEventListener('pageshow', (event) => event.persisted && document.querySelectorAll(FORM).forEach(letGo));

@@ -13,7 +13,7 @@
             </p>
         </header>
 
-        <form method="post" action="{{ route('password.set-link') }}" class="mt-6 space-y-4">
+        <form method="post" action="{{ route('password.set-link') }}" class="mt-6 space-y-4" data-submit-once>
             @csrf
 
             <x-input-error :messages="$errors->passwordSetLink->get('email')" />
@@ -24,6 +24,8 @@
                 @if (session('status') === 'password-set-link-sent')
                     <p class="text-sm text-rg-good" data-testid="set-password-sent">{{ __('profile.password.set_sent', ['email' => $user->email]) }}</p>
                 @endif
+
+                <x-auth.link-wait :minutes="session('password-set-link-wait')" data-testid="set-password-wait" />
             </div>
         </form>
     </section>

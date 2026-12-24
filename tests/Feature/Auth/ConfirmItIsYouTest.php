@@ -140,6 +140,14 @@ it('offers an account without a password and without a working provider a passwo
         ->assertOk()
         ->assertSee('data-testid="confirm-identity-no-method"', false)
         ->assertSee(route('password.set-link'), false);
+
+    // Pressed twice: one link, said to be sent, and when another can be.
+    $this->from(route('password.confirm'))->post(route('password.set-link'));
+    $this->from(route('password.confirm'))->post(route('password.set-link'))->assertRedirect(route('password.confirm'));
+
+    $this->get(route('password.confirm'))
+        ->assertSee('data-testid="confirm-identity-set-password-sent"', false)
+        ->assertSee(__('auth.verify_email.throttled', ['minutes' => 1]));
 });
 
 it('confirms an account without a password by a sign-in again with its own Google account', function () {

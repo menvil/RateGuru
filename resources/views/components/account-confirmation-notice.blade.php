@@ -10,7 +10,7 @@
     @if ($sent)
         <p class="text-rg-text2" data-testid="account-confirmation-sent">{{ __('auth.verify_email.link_sent') }}</p>
     @else
-        <form method="POST" action="{{ route('verification.send') }}">
+        <form method="POST" action="{{ route('verification.send') }}" data-submit-once>
             @csrf
             <x-ui.button type="submit" variant="secondary" size="sm" data-testid="account-confirmation-resend">{{ __('auth.verify_email.resend') }}</x-ui.button>
         </form>

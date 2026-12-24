@@ -3,9 +3,10 @@
     does not come, and nothing to fill in — so nobody wonders whether the
     form did anything. Change puts the form back, the address in it, to be put
     right; Send again asks for another link for the same address, said to be
-    another once it is sent, and a refusal (one was sent a moment ago) comes
-    back here. Shared by the standalone
-    /forgot-password page and the authentication modal.
+    another once it is sent. An address is sent one a minute: asked for sooner,
+    by Send again or by a second press on the form, it comes back here all the
+    same, `wait` being the minutes until another can be asked for. Shared by
+    the standalone /forgot-password page and the authentication modal.
 --}}
 @use('App\Enums\AuthModalMode')
 @use('App\Support\Auth\AuthSurfaceContext')
@@ -17,6 +18,7 @@
     'returnTo' => null,
     'active' => true,
     'again' => false,
+    'wait' => null,
 ])
 
 @php
@@ -33,7 +35,7 @@
 
         {{-- Takes the focus as the first field of a form does, by the dialog's script or on the page of its own by
              itself, so it is read out; a text shows no ring. --}}
-        <p class="mt-4 text-sm font-semibold text-rg-text focus:outline-none" role="status" tabindex="-1" data-auth-initial-focus @unless($isModal) autofocus @endunless>
+        <p class="mt-4 text-sm font-semibold text-rg-text focus:outline-none" role="status" tabindex="-1" data-auth-initial-focus @unless($isModal) autofocus @endunless @if ($wait !== null) aria-describedby="{{ $testId }}-wait" @endif>
             {{ $again ? __('auth.forgot_password.sent_again') : __('passwords.sent') }}
         </p>
 
@@ -50,7 +52,7 @@
 
         <p class="mt-4 text-sm text-rg-muted">{{ __('auth.forgot_password.not_arrived') }}</p>
 
-        <form method="POST" action="{{ route('password.email') }}" class="mt-6">
+        <form method="POST" action="{{ route('password.email') }}" class="mt-6" data-submit-once>
             @csrf
 
             @if ($isModal)
@@ -64,6 +66,7 @@
             <x-secondary-button type="submit" class="w-full" data-testid="{{ $testId }}-resend">
                 {{ __('auth.verify_email.resend') }}
             </x-secondary-button>
+            <x-auth.link-wait :minutes="$wait" id="{{ $testId }}-wait" class="mt-2" data-testid="{{ $testId }}-wait" />
             <x-input-error :messages="$active ? $bag->get('email') : []" class="mt-2" role="alert" data-testid="{{ $testId }}-refused" />
         </form>
     </div>

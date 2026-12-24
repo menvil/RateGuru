@@ -3,6 +3,8 @@
 use App\Models\Post;
 use App\Models\User;
 use Illuminate\Auth\Notifications\ResetPassword;
+use Illuminate\Notifications\Events\NotificationSending;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 
 /*
@@ -40,24 +42,78 @@ it('emails the link and comes back to the page with the modal saying so', functi
         ->and($xpath->evaluate('string(.//input[@id="modal-forgot-password-email"]/@value)', $modal))->toBe('ivan@example.com');
 });
 
-it('comes back to the same screen when the link is asked for again too soon', function (array $surface, string $from, string $testId) {
+it('says that the link was sent, and when another can be, to a second request within the minute', function (string $where, array $second) {
+    [$surface, $from, $testId] = $where === 'the dialog'
+        ? [authModalFields('forgot-password', '/?sort=top'), '/?sort=top', 'auth-modal-reset-link']
+        : [[], '/forgot-password', 'reset-link'];
     Notification::fake();
     User::factory()->create(['email' => 'ivan@example.com']);
-    $send = fn (array $extra = []) => $this->from($from)->post('/forgot-password', ['email' => 'ivan@example.com'] + $surface + $extra)->assertRedirect($from);
+    $send = fn (array $extra = []) => $this->from($from)->post('/forgot-password', ['email' => 'ivan@example.com'] + $surface + $extra)
+        ->assertRedirect($from)
+        ->assertSessionHasNoErrors();
 
     $send();
-    $send(['_auth_resend' => '1']);
+    $send($second);
 
     $page = livewireDom($this->get($from)->assertOk()->getContent());
     $screen = '//*[@data-testid="'.$testId.'-sent"]';
 
-    expect($page->evaluate("string({$screen})"))->toContain('ivan@example.com')
-        ->and($page->evaluate("string({$screen}//*[@data-testid=\"{$testId}-refused\"])"))->toContain(trans('passwords.throttled'));
+    expect($page->evaluate("string({$screen}//*[@role=\"status\"])"))->toContain(trans('passwords.sent'))
+        ->and($page->evaluate("string({$screen})"))->toContain('ivan@example.com')
+        ->and($page->evaluate("string({$screen}//*[@data-testid=\"{$testId}-wait\"])"))->toBe(trans('auth.verify_email.throttled', ['minutes' => 1]))
+        // Read out with the words that take the focus.
+        ->and($page->evaluate("string({$screen}//*[@role=\"status\"]/@aria-describedby)"))->toBe($page->evaluate("string({$screen}//*[@data-testid=\"{$testId}-wait\"]/@id)"))
+        ->and($page->query("{$screen}//*[@data-testid=\"{$testId}-refused\"]")->length)->toBe(0);
     Notification::assertCount(1);
+})->with(['the dialog', 'the page'])->with([
+    'the form pressed twice' => [[]],
+    'the email asked for again' => [['_auth_resend' => '1']],
+]);
+
+it('says nothing of a wait where a link was just sent', function () {
+    Notification::fake();
+    User::factory()->create(['email' => 'ivan@example.com']);
+
+    $this->from('/forgot-password')->post('/forgot-password', ['email' => 'ivan@example.com']);
+
+    $this->get('/forgot-password')->assertOk()
+        ->assertSee('data-testid="reset-link-sent"', false)
+        ->assertDontSee('data-testid="reset-link-wait"', false);
+});
+
+it('comes back to the same screen with what was refused when no link can be sent there any more', function (array $surface, string $from, string $testId) {
+    Notification::fake();
+    $user = User::factory()->create(['email' => 'ivan@example.com']);
+    $send = fn (array $extra = []) => $this->from($from)->post('/forgot-password', ['email' => 'ivan@example.com'] + $surface + $extra)->assertRedirect($from);
+
+    $send();
+    $user->update(['email' => 'ivan.moved@example.com']);
+    $send(['_auth_resend' => '1']);
+
+    $page = livewireDom($this->get($from)->assertOk()->getContent());
+
+    expect($page->evaluate("string(//*[@data-testid=\"{$testId}-sent\"]//*[@data-testid=\"{$testId}-refused\"])"))->toContain(trans('passwords.user'));
 })->with([
     'the dialog' => fn (): array => [authModalFields('forgot-password', '/?sort=top'), '/?sort=top', 'auth-modal-reset-link'],
     'the page' => fn (): array => [[], '/forgot-password', 'reset-link'],
 ]);
+
+it('sends the link to someone who tries again within the minute after its mail failed', function () {
+    $user = User::factory()->create(['email' => 'ivan@example.com']);
+    Event::listen(NotificationSending::class, fn () => throw new RuntimeException('The mail server is down.'));
+
+    $this->post('/forgot-password', ['email' => 'ivan@example.com'])->assertServerError();
+
+    Event::forget(NotificationSending::class);
+    Notification::fake();
+
+    $this->from('/forgot-password')->post('/forgot-password', ['email' => 'ivan@example.com'])
+        ->assertRedirect('/forgot-password')
+        ->assertSessionHas('reset_link_sent_to', 'ivan@example.com')
+        ->assertSessionMissing('reset_link_wait');
+
+    Notification::assertSentToTimes($user, ResetPassword::class, 1);
+});
 
 it('says that a link asked for again was sent again, not the same as before', function (array $surface, string $from, string $testId) {
     Notification::fake();
@@ -79,16 +135,11 @@ it('says that a link asked for again was sent again, not the same as before', fu
 ]);
 
 it('shows the form, not the screen of a link sent, when the form itself was refused', function () {
-    Notification::fake();
-    User::factory()->create(['email' => 'ivan@example.com']);
-    $send = fn () => $this->from('/forgot-password')->post('/forgot-password', ['email' => 'ivan@example.com']);
-
-    $send();
-    $send();
+    $this->from('/forgot-password')->post('/forgot-password', ['email' => 'nobody@example.com']);
 
     $this->get('/forgot-password')->assertOk()
         ->assertSee(trans('auth.forgot_password.intro'))
-        ->assertSee(trans('passwords.throttled'))
+        ->assertSee(trans('passwords.user'))
         ->assertDontSee('data-testid="reset-link-sent"', false);
 });
 
@@ -127,18 +178,6 @@ it('keeps the errors of a failed modal request in the bag of the modal', functio
     'no account for the address' => ['nobody@example.com', 'passwords.user'],
     'not an address at all' => ['not-an-email', 'validation.email'],
 ]);
-
-it('reports a second request inside the throttle window in the modal too', function () {
-    Notification::fake();
-    User::factory()->create(['email' => 'ivan@example.com']);
-    $request = fn () => $this->post('/forgot-password', ['email' => 'ivan@example.com'] + authModalFields('forgot-password', '/posts/123'));
-
-    $request()->assertSessionHasNoErrors();
-
-    $request()
-        ->assertRedirect('/posts/123')
-        ->assertSessionHasErrorsIn('authModal', ['email' => trans('passwords.throttled')]);
-});
 
 it('never follows a hostile return path after requesting a link', function (mixed $returnTo) {
     Notification::fake();

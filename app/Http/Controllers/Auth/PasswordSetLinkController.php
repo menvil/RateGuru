@@ -26,13 +26,17 @@ class PasswordSetLinkController extends Controller
         assert($user instanceof User);
 
         try {
-            $sendResetLink->execute($user->email);
+            $wait = $sendResetLink->execute($user->email);
         } catch (ValidationException $exception) {
             // Shown in the password section, not beside the profile's own
             // email field, which reads the default error bag.
             throw $exception->errorBag('passwordSetLink');
         }
 
-        return back()->with('status', 'password-set-link-sent');
+        return back()->with([
+            'status' => 'password-set-link-sent',
+            // Beside it, when one had gone out within the last minute: the minutes until another can be asked for.
+            'password-set-link-wait' => $wait,
+        ]);
     }
 }

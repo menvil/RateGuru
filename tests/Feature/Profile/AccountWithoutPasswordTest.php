@@ -45,16 +45,20 @@ it('emails the password link to the account itself', function () {
     Notification::assertSentTo($user, ResetPassword::class);
 });
 
-it('reports a repeated password link request in its own section', function () {
+it('says that the password link was sent, and when another can be, to a second request within the minute', function () {
     Notification::fake();
     $user = User::factory()->withoutPassword()->create();
 
     $this->actingAs($user)->from('/profile')->post(route('password.set-link'));
+    $this->get('/profile')->assertDontSee('data-testid="set-password-wait"', false);
 
-    $this->actingAs($user)->from('/profile')->post(route('password.set-link'))
+    $this->from('/profile')->post(route('password.set-link'))
         ->assertRedirect('/profile')
-        ->assertSessionHasErrorsIn('passwordSetLink', ['email'])
-        ->assertSessionDoesntHaveErrors(['email']);
+        ->assertSessionDoesntHaveErrors(['email'], errorBag: 'passwordSetLink');
+
+    $this->get('/profile')->assertOk()
+        ->assertSee(__('profile.password.set_sent', ['email' => $user->email]))
+        ->assertSeeInOrder(['data-testid="set-password-wait"', __('auth.verify_email.throttled', ['minutes' => 1])], false);
 
     Notification::assertSentToTimes($user, ResetPassword::class, 1);
 });

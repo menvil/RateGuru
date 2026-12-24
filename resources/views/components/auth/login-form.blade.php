@@ -29,7 +29,7 @@
     $forgotClasses = 'cursor-pointer rounded-md text-sm text-rg-muted underline hover:text-rg-text2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent';
 @endphp
 
-<form method="POST" action="{{ route('login') }}" data-testid="{{ $testId }}-form" {{ $attributes }}>
+<form method="POST" action="{{ route('login') }}" data-testid="{{ $testId }}-form" data-submit-once {{ $attributes }}>
     @csrf
 
     @if ($isModal)

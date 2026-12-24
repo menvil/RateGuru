@@ -95,6 +95,7 @@
     x-effect="step === 'details' && $nextTick(() => window.rgMountTurnstile?.($el))"
     @if ($failed) x-init="$nextTick(() => $el.scrollIntoView({ block: 'start' }))" @endif
     x-on:submit="{{ $onSubmit }}"
+    data-submit-once
     x-on:click="const link = $event.target.closest('a[data-provider]'); if (link) { $event.preventDefault(); {{ $onProvider }} }"
 >
     @csrf
