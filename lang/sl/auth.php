@@ -76,7 +76,7 @@ return [
         'intro' => 'Zaradi vaše varnosti potrdite, da ste to vi: znova se prijavite z računom, povezanim z vašim profilom.',
         'continue_with' => 'Nadaljuj s storitvijo :provider',
         'mismatch' => 'Ta račun :provider ni tisti, ki je povezan z vašim profilom.',
-        'no_method' => 'Vaš račun nima gesla niti drugega načina prijave, ki bi zdaj deloval. Najprej nastavite geslo – povezavo vam pošljemo po e-pošti.',
+        'no_method' => 'Vaš račun nima gesla niti drugega načina prijave, ki bi zdaj deloval. Najprej nastavite geslo prek povezave, ki vam jo bomo poslali po e-pošti.',
         'confirmed' => 'Potrjeno. Zdaj lahko nadaljujete.',
     ],
 

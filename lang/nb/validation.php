@@ -5,8 +5,8 @@ return [
     'required' => 'Feltet :attribute må fylles ut.',
     'string' => 'Feltet :attribute må være en tekst.',
     'max' => [
-        'array' => 'Feltet :attribute kan ikke ha flere enn :max elementer.',
-        'file' => 'Feltet :attribute kan ikke være større enn :max kilobyte.',
+        'array' => 'Velg høyst :max i feltet :attribute.',
+        'file' => 'Feltet :attribute kan ikke være større enn :max KB.',
         'string' => 'Feltet :attribute kan ikke være lengre enn :max tegn.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Formatet på feltet :attribute er ugyldig.',
     'regex' => 'Formatet på feltet :attribute er ugyldig.',
     'uploaded' => 'Feltet :attribute kunne ikke lastes opp.',
-    'url' => 'Feltet :attribute må være en gyldig URL.',
+    'url' => 'Feltet :attribute må inneholde en gyldig lenke.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'passord',
         'profile_website_url' => 'nettsted',
         'reason' => 'årsak',
-        'sourceUrl' => 'kilde-URL',
+        'sourceUrl' => 'lenke til kilden',
         'subject' => 'emne',
         'tagIds' => 'tagger',
         'title' => 'tittel',
-        'url' => 'URL',
+        'url' => 'lenke',
         'username' => 'brukernavn',
         'authorAnswers' => 'svar',
         'avatar' => 'profilbilde',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Feltet :attribute må være en fil.',
     'mimetypes' => 'Feltet :attribute må være en fil av typen: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Passordene er ikke like.',
+        ],
+        'email' => [
+            'unique' => 'Det finnes allerede en konto med denne e-postadressen.',
+        ],
+        'username' => [
+            'unique' => 'Dette brukernavnet er allerede tatt.',
+        ],
+    ],
 ];

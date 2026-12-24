@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Tento používateľ zatiaľ nezverejnil žiadne príspevky.',
     'no_activity' => 'Zatiaľ žiadna aktivita',
     'activity_private' => 'Aktivita tohto používateľa je súkromná.',
-    'rating_activity_visibility' => 'Viditeľnosť hodnotiacej aktivity',
-    'visibility_private' => 'Súkromná (len vy)',
-    'visibility_public' => 'Verejná',
+    'rating_activity_visibility' => 'Kto vidí moje hodnotenia',
+    'visibility_private' => 'Len ja',
+    'visibility_public' => 'Všetci',
     'joined' => 'Členstvo od',
     'public_posts' => 'Príspevky',
     'stats' => 'Štatistiky',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Odstránenie účtu',
-        'description' => 'Váš účet a všetko v ňom bude natrvalo odstránené. Najprv si stiahnite všetko, čo si chcete ponechať.',
+        'description' => 'Váš profil bude natrvalo odstránený. Vaše príspevky, komentáre a hlasy zostanú na webe bez vášho mena. Ak chcete odstrániť aj príspevky a komentáre, urobte to najprv.',
         'action' => 'Odstrániť účet',
         'confirm_title' => 'Chcete odstrániť svoj účet?',
-        'confirm_with_password' => 'Váš účet a všetko v ňom bude natrvalo odstránené. Na potvrdenie zadajte svoje heslo.',
-        'confirm_with_email' => 'Váš účet a všetko v ňom bude natrvalo odstránené. Účet nemá heslo, preto na potvrdenie napíšte svoju e-mailovú adresu (:email).',
+        'confirm_with_password' => 'Váš profil bude natrvalo odstránený. Vaše príspevky, komentáre a hlasy zostanú na webe bez vášho mena. Na potvrdenie zadajte svoje heslo.',
+        'confirm_with_email' => 'Váš profil bude natrvalo odstránený. Vaše príspevky, komentáre a hlasy zostanú na webe bez vášho mena. Účet nemá heslo, preto na potvrdenie napíšte svoju e-mailovú adresu (:email).',
         'email_mismatch' => 'Toto nie je e-mailová adresa vášho účtu.',
     ],
 

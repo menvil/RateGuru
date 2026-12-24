@@ -39,6 +39,14 @@ final class LanguageRules
         'cnr' => 'sr_Latn_ME',
     ];
 
+    /** What stands between the things of a list where it is not a Latin comma, by code. */
+    public const LIST_SEPARATORS = [
+        'ar' => '، ',
+        'ur' => '، ',
+        'ja' => '、',
+        'zh' => '、',
+    ];
+
     /** The tag a translation into an installed language is asked for under, by code. */
     public const TRANSLATION_LOCALES = [
         'sr' => 'sr-Cyrl',
@@ -148,6 +156,16 @@ final class LanguageRules
     public static function pluralLocale(string $locale): string
     {
         return self::PLURAL_RULES[$locale] ?? $locale;
+    }
+
+    /**
+     * Several things one after another, as the reader's language separates them: "votes, comments".
+     *
+     * @param  array<array-key, string>  $things
+     */
+    public static function listed(array $things): string
+    {
+        return implode(self::LIST_SEPARATORS[app()->getLocale()] ?? ', ', $things);
     }
 
     public static function dateLocale(string $locale): string

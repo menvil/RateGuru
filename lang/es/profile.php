@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Este usuario todavía no ha publicado nada.',
     'no_activity' => 'Aún no hay actividad',
     'activity_private' => 'La actividad de este usuario es privada.',
-    'rating_activity_visibility' => 'Visibilidad de la actividad de valoraciones',
-    'visibility_private' => 'Privada (solo usted)',
-    'visibility_public' => 'Pública',
+    'rating_activity_visibility' => 'Quién puede ver mis valoraciones',
+    'visibility_private' => 'Solo yo',
+    'visibility_public' => 'Todos',
     'joined' => 'Miembro desde',
     'public_posts' => 'Publicaciones',
     'stats' => 'Estadísticas',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Eliminar cuenta',
-        'description' => 'Su cuenta y todo su contenido se eliminarán de forma permanente. Antes, descargue lo que quiera conservar.',
+        'description' => 'Su perfil se eliminará de forma permanente. Sus publicaciones, comentarios y votos seguirán en el sitio sin su nombre. Para quitar también sus publicaciones y comentarios, elimínelos antes.',
         'action' => 'Eliminar cuenta',
         'confirm_title' => '¿Eliminar su cuenta?',
-        'confirm_with_password' => 'Su cuenta y todo su contenido se eliminarán de forma permanente. Escriba su contraseña para confirmar.',
-        'confirm_with_email' => 'Su cuenta y todo su contenido se eliminarán de forma permanente. Su cuenta no tiene contraseña, así que escriba su dirección de correo electrónico (:email) para confirmar.',
+        'confirm_with_password' => 'Su perfil se eliminará de forma permanente. Sus publicaciones, comentarios y votos seguirán en el sitio sin su nombre. Escriba su contraseña para confirmar.',
+        'confirm_with_email' => 'Su perfil se eliminará de forma permanente. Sus publicaciones, comentarios y votos seguirán en el sitio sin su nombre. Su cuenta no tiene contraseña, así que escriba su dirección de correo electrónico (:email) para confirmar.',
         'email_mismatch' => 'Esta no es la dirección de correo electrónico de su cuenta.',
     ],
 

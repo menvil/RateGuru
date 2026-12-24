@@ -5,8 +5,8 @@ return [
     'required' => ':attribute alanı zorunludur.',
     'string' => ':attribute alanı metin olmalıdır.',
     'max' => [
-        'array' => ':attribute alanı en fazla :max öğe içerebilir.',
-        'file' => ':attribute alanı :max kilobayttan büyük olmamalıdır.',
+        'array' => ':attribute alanında en fazla :max seçim yapın.',
+        'file' => ':attribute alanındaki dosya :max KB’tan büyük olmamalıdır.',
         'string' => ':attribute alanı :max karakterden uzun olmamalıdır.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => ':attribute alanının biçimi geçersiz.',
     'regex' => ':attribute alanının biçimi geçersiz.',
     'uploaded' => ':attribute alanındaki dosya yüklenemedi.',
-    'url' => ':attribute alanı geçerli bir URL olmalıdır.',
+    'url' => ':attribute alanında geçerli bir bağlantı olmalıdır.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'Şifre',
         'profile_website_url' => 'Web sitesi',
         'reason' => 'Neden',
-        'sourceUrl' => 'Kaynak URL',
+        'sourceUrl' => 'Kaynak bağlantısı',
         'subject' => 'Konu',
         'tagIds' => 'Etiketler',
         'title' => 'Başlık',
-        'url' => 'URL',
+        'url' => 'Bağlantı',
         'username' => 'Kullanıcı adı',
         'authorAnswers' => 'Cevap',
         'avatar' => 'Profil fotoğrafı',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => ':attribute alanı bir dosya olmalıdır.',
     'mimetypes' => ':attribute alanı şu türde bir dosya olmalıdır: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Şifreler eşleşmiyor.',
+        ],
+        'email' => [
+            'unique' => 'Bu e-posta adresiyle açılmış bir hesap zaten var.',
+        ],
+        'username' => [
+            'unique' => 'Bu kullanıcı adı zaten alınmış.',
+        ],
+    ],
 ];

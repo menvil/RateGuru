@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Ranglisták', 'description' => 'Ha valaki megelőzi Önt egy ranglistán.'],
         'new_duel' => ['title' => 'Új párbajok', 'description' => 'Ha új párbaj érhető el.'],
         'rematch' => ['title' => 'Visszavágók', 'description' => 'Ha egy ellenfele, akitől kikapott, készen áll a visszavágóra.'],
-        'votes_waiting' => ['title' => 'Várakozó szavazatok', 'description' => 'Ha a vendégként leadott szavazatai még fiókra várnak.'],
+        'votes_waiting' => ['title' => 'Még be nem számított szavazatok', 'description' => 'Ha a szavazatait még nem számítottuk be.'],
         'come_back' => ['title' => 'Újdonságok', 'description' => 'Ha pár napja nem járt itt.'],
         'top_of_day' => ['title' => 'A nap legjobbjai', 'description' => 'Az aznap legtöbb szavazatot kapott bejegyzések.'],
     ],

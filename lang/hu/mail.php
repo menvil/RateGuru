@@ -12,7 +12,7 @@ return [
         'subject' => 'Erősítse meg az e-mail-címét',
         'line' => 'Erősítse meg az e-mail-címét, hogy befejezze a fiókja beállítását.',
         'action' => 'E-mail-cím megerősítése',
-        'expires' => 'Azt a fiókot, amelyet :days napon belül nem erősítenek meg, töröljük.',
+        'expires' => 'Azt a fiókot, amelyet a regisztrációtól számított :days napon belül nem erősítenek meg, töröljük.',
         'ignore' => 'Ha nem Ön hozott létre fiókot, nincs teendője.',
     ],
 

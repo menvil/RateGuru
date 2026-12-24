@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Stigatöflur', 'description' => 'Þegar einhver fer fram úr þér á stigatöflu.'],
         'new_duel' => ['title' => 'Ný einvígi', 'description' => 'Þegar nýtt einvígi er komið í loftið.'],
         'rematch' => ['title' => 'Endurleikir', 'description' => 'Þegar keppinautur sem þú tapaðir fyrir er tilbúinn í endurleik.'],
-        'votes_waiting' => ['title' => 'Atkvæði bíða', 'description' => 'Þegar gestaatkvæðin þín bíða enn eftir að tengjast aðgangi.'],
+        'votes_waiting' => ['title' => 'Atkvæði sem eru ekki talin enn', 'description' => 'Þegar atkvæðin þín hafa ekki verið talin enn.'],
         'come_back' => ['title' => 'Nýtt efni', 'description' => 'Þegar þú hefur ekki kíkt við í nokkra daga.'],
         'top_of_day' => ['title' => 'Vinsælast í dag', 'description' => 'Færslurnar sem fengu flest atkvæði þann daginn.'],
     ],

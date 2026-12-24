@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Reitingi', 'description' => 'Kad kāds jūs apsteidz reitingā.'],
         'new_duel' => ['title' => 'Jauni dueļi', 'description' => 'Kad pieejams jauns duelis.'],
         'rematch' => ['title' => 'Revanši', 'description' => 'Kad pretinieks, kuram zaudējāt, ir gatavs revanšam.'],
-        'votes_waiting' => ['title' => 'Balsis gaida', 'description' => 'Kad jūsu balsis bez konta vēl gaida ieskaitīšanu.'],
+        'votes_waiting' => ['title' => 'Vēl neieskaitītas balsis', 'description' => 'Kad jūsu balsis vēl nav ieskaitītas.'],
         'come_back' => ['title' => 'Kas jauns', 'description' => 'Kad dažas dienas te neiegriežaties.'],
         'top_of_day' => ['title' => 'Dienas labākie', 'description' => 'Ieraksti, par kuriem tajā dienā balsoja visvairāk.'],
     ],

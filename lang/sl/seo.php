@@ -5,8 +5,8 @@ return [
         'page_title' => 'Stran :page',
     ],
     'sfw_feed' => [
-        'title' => 'Primerno za službo',
-        'description' => 'Objave na :site, ki so primerne za službo.',
+        'title' => 'Objave SFW',
+        'description' => 'Objave SFW na :site: brez eksplicitnih slik in videov.',
     ],
     'post' => [
         'description' => ':title – oglejte si to objavo in jo ocenite na :site.',

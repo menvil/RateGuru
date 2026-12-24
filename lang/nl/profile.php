@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Deze gebruiker heeft nog geen berichten gepubliceerd.',
     'no_activity' => 'Nog geen activiteit',
     'activity_private' => 'De activiteit van deze gebruiker is privé.',
-    'rating_activity_visibility' => 'Zichtbaarheid van beoordelingsactiviteit',
-    'visibility_private' => 'Privé (alleen u)',
-    'visibility_public' => 'Openbaar',
+    'rating_activity_visibility' => 'Wie mijn beoordelingen kan zien',
+    'visibility_private' => 'Alleen ik',
+    'visibility_public' => 'Iedereen',
     'joined' => 'Lid sinds',
     'public_posts' => 'Berichten',
     'stats' => 'Statistieken',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Account verwijderen',
-        'description' => 'Uw account en alles wat erbij hoort, worden permanent verwijderd. Download eerst wat u wilt bewaren.',
+        'description' => 'Uw profiel wordt definitief verwijderd. Uw berichten, reacties en stemmen blijven zonder uw naam op de site staan. Wilt u dat ook uw berichten en reacties verdwijnen, verwijder die dan eerst.',
         'action' => 'Account verwijderen',
         'confirm_title' => 'Uw account verwijderen?',
-        'confirm_with_password' => 'Uw account en alles wat erbij hoort, worden permanent verwijderd. Voer ter bevestiging uw wachtwoord in.',
-        'confirm_with_email' => 'Uw account en alles wat erbij hoort, worden permanent verwijderd. Uw account heeft geen wachtwoord, dus typ ter bevestiging uw e-mailadres (:email).',
+        'confirm_with_password' => 'Uw profiel wordt definitief verwijderd. Uw berichten, reacties en stemmen blijven zonder uw naam op de site staan. Voer ter bevestiging uw wachtwoord in.',
+        'confirm_with_email' => 'Uw profiel wordt definitief verwijderd. Uw berichten, reacties en stemmen blijven zonder uw naam op de site staan. Uw account heeft geen wachtwoord, dus typ ter bevestiging uw e-mailadres (:email).',
         'email_mismatch' => 'Dit is niet het e-mailadres van uw account.',
     ],
 

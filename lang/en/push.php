@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Leaderboards', 'description' => 'When someone passes you on a leaderboard.'],
         'new_duel' => ['title' => 'New duels', 'description' => 'When a new duel is out.'],
         'rematch' => ['title' => 'Rematches', 'description' => 'When a rival you lost to is ready for a rematch.'],
-        'votes_waiting' => ['title' => 'Votes waiting', 'description' => 'When your votes as a guest are still waiting for an account.'],
+        'votes_waiting' => ['title' => 'Votes not counted yet', 'description' => 'When your votes are still waiting to be counted.'],
         'come_back' => ['title' => 'What’s new', 'description' => 'When you haven’t been here for a few days.'],
         'top_of_day' => ['title' => 'Top of the day', 'description' => 'The posts people voted on most that day.'],
     ],

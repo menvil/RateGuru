@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'from_url' => 'I-import mula sa URL',
-    'paste_url' => 'Mag-paste ng URL…',
+    'from_url' => 'I-import mula sa link',
+    'paste_url' => 'Mag-paste ng link…',
     'import' => 'I-import',
     'preview' => 'Silipin',
     'use_this' => 'Gamitin ito',
     'cancel' => 'Kanselahin',
     'loading' => 'Naglo-load…',
 
-    'unsupported_reason_download_and_upload' => 'Hindi maaaring awtomatikong i-import ang URL na ito. I-download ang larawan at i-upload ito nang mano-mano.',
+    'unsupported_reason_download_and_upload' => 'Hindi awtomatikong makukuha ang file mula sa link na ito. I-download ang larawan at ikaw na ang mag-upload nito.',
 
     'errors' => [
-        'invalid_url' => 'Maglagay ng wastong URL.',
-        'unsafe_url' => 'Hindi ligtas kunin ang URL na ito.',
+        'invalid_url' => 'Maglagay ng wastong link.',
+        'unsafe_url' => 'Hindi ligtas ang link na ito, kaya hindi makukuha ang file.',
         'domain_blocked' => 'Hindi suportado ang mga link mula sa site na ito. I-download ang file at i-upload ito mula sa iyong device.',
-        'timeout' => 'Masyadong nagtagal. Subukan ulit.',
+        'timeout' => 'Masyadong natagalan ang site sa pagtugon. Subukan ulit.',
         'too_large' => 'Masyadong malaki ang larawang ito para i-import.',
-        'unsupported' => 'Hindi maaaring awtomatikong i-import ang URL na ito.',
+        'unsupported' => 'Hindi awtomatikong makukuha ang file mula sa link na ito.',
         'provider_blocked' => 'Hinarang ng provider na ito ang request.',
-        'feature_disabled' => 'Kasalukuyang naka-disable ang pag-import mula sa URL.',
-        'fetch_failed' => 'Hindi makuha ang URL na ito. Subukan ulit.',
-        'site_refusing' => 'Hindi ibinibigay ng site ang file na ito ngayon. I-download ito at i-upload mula sa iyong device.',
+        'feature_disabled' => 'Kasalukuyang naka-disable ang pag-import mula sa link.',
+        'fetch_failed' => 'Hindi makuha ang file mula sa link na ito. Subukan ulit.',
+        'site_refusing' => 'Hindi pinapayagan ng site na awtomatikong makuha ang file na ito ngayon. Ikaw na ang mag-download nito, saka i-upload mula sa iyong device.',
     ],
 
     'manual_upload_hint' => 'I-download ang larawan at i-upload ito nang mano-mano.',

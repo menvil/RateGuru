@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Sıralamalar', 'description' => 'Biri sizi bir sıralamada geçtiğinde.'],
         'new_duel' => ['title' => 'Yeni düellolar', 'description' => 'Yeni bir düello başladığında.'],
         'rematch' => ['title' => 'Rövanşlar', 'description' => 'Yenildiğiniz bir rakip rövanşa hazır olduğunda.'],
-        'votes_waiting' => ['title' => 'Bekleyen oylar', 'description' => 'Ziyaretçiyken verdiğiniz oylar hâlâ bir hesap beklediğinde.'],
+        'votes_waiting' => ['title' => 'Henüz sayılmayan oylar', 'description' => 'Oylarınız henüz sayılmadığında.'],
         'come_back' => ['title' => 'Yenilikler', 'description' => 'Birkaç gündür uğramadığınızda.'],
         'top_of_day' => ['title' => 'Günün en iyileri', 'description' => 'O gün en çok oy alan gönderiler.'],
     ],

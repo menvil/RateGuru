@@ -19,9 +19,9 @@ return [
     'no_posts_description' => '该用户尚未发布任何帖子。',
     'no_activity' => '暂无动态',
     'activity_private' => '该用户的动态不公开。',
-    'rating_activity_visibility' => '评分动态可见性',
-    'visibility_private' => '私密（仅自己可见）',
-    'visibility_public' => '公开',
+    'rating_activity_visibility' => '谁可以看到我的评分',
+    'visibility_private' => '仅自己',
+    'visibility_public' => '所有人',
     'joined' => '加入时间',
     'public_posts' => '帖子',
     'stats' => '统计',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => '删除账号',
-        'description' => '您的账号及其中的所有内容都将被永久删除。请先下载您想保留的内容。',
+        'description' => '您的个人资料将被永久删除。您的帖子、评论和投票会保留在网站上，但不再显示您的名字。如果也想移除帖子和评论，请先将它们删除。',
         'action' => '删除账号',
         'confirm_title' => '要删除您的账号吗？',
-        'confirm_with_password' => '您的账号及其中的所有内容都将被永久删除。请输入密码进行确认。',
-        'confirm_with_email' => '您的账号及其中的所有内容都将被永久删除。您的账号没有密码，请输入您的电子邮箱地址（:email）进行确认。',
+        'confirm_with_password' => '您的个人资料将被永久删除。您的帖子、评论和投票会保留在网站上，但不再显示您的名字。请输入密码进行确认。',
+        'confirm_with_email' => '您的个人资料将被永久删除。您的帖子、评论和投票会保留在网站上，但不再显示您的名字。您的账号没有密码，请输入您的电子邮箱地址（:email）进行确认。',
         'email_mismatch' => '这不是您账号的电子邮箱地址。',
     ],
 

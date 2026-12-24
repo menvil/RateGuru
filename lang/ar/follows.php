@@ -14,6 +14,6 @@ return [
     'cannot_follow' => 'لا يمكنك متابعة المستخدمين الآن.',
     'feature_disabled' => 'ميزة المتابعة معطّلة.',
     'notifications' => [
-        'followed_author_posted' => 'نشر :author منشورًا جديدًا: :title',
+        'followed_author_posted' => 'منشور جديد من :author: :title',
     ],
 ];

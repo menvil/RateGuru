@@ -3,7 +3,7 @@
 return [
     'failed' => 'Fel e-postadress eller lösenord.',
     'password' => 'Fel lösenord.',
-    'throttle' => 'För många försök. Försök igen om :seconds sekunder.',
+    'throttle' => 'För många försök. Försök igen om :seconds sek.',
     'username_unavailable' => 'Det gick inte att skapa ett unikt användarnamn. Försök med ett annat namn.',
     'session_ended' => 'Du loggades ut eftersom inloggningsuppgifterna för det här kontot har ändrats. Logga in igen.',
 

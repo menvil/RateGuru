@@ -5,7 +5,7 @@ return [
     'required' => 'Pole :attribute jest wymagane.',
     'string' => 'Pole :attribute musi być tekstem.',
     'max' => [
-        'array' => 'Liczba elementów w polu :attribute nie może przekraczać :max.',
+        'array' => 'W polu :attribute wybierz nie więcej niż :max.',
         'file' => 'Plik w polu :attribute nie może być większy niż :max KB.',
         'string' => 'Liczba znaków w polu :attribute nie może przekraczać :max.',
     ],
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Format pola :attribute jest nieprawidłowy.',
     'regex' => 'Format pola :attribute jest nieprawidłowy.',
     'uploaded' => 'Nie udało się przesłać pliku w polu :attribute.',
-    'url' => 'Pole :attribute musi być prawidłowym adresem URL.',
+    'url' => 'Pole :attribute musi zawierać prawidłowy link.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'hasło',
         'profile_website_url' => 'strona internetowa',
         'reason' => 'powód',
-        'sourceUrl' => 'adres URL źródła',
+        'sourceUrl' => 'link do źródła',
         'subject' => 'temat',
         'tagIds' => 'tagi',
         'title' => 'tytuł',
-        'url' => 'adres URL',
+        'url' => 'link',
         'username' => 'nazwa użytkownika',
         'authorAnswers' => 'odpowiedź',
         'avatar' => 'awatar',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Pole :attribute musi być plikiem.',
     'mimetypes' => 'Pole :attribute musi być plikiem typu: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Hasła nie są takie same.',
+        ],
+        'email' => [
+            'unique' => 'Konto z tym adresem e-mail już istnieje.',
+        ],
+        'username' => [
+            'unique' => 'Ta nazwa użytkownika jest już zajęta.',
+        ],
+    ],
 ];

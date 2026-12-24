@@ -5,8 +5,8 @@ return [
     'required' => 'Câmpul :attribute este obligatoriu.',
     'string' => 'Câmpul :attribute trebuie să fie un text.',
     'max' => [
-        'array' => 'Câmpul :attribute nu poate avea mai mult de :max elemente.',
-        'file' => 'Câmpul :attribute nu poate depăși :max kilobyți.',
+        'array' => 'Alegeți cel mult :max în câmpul :attribute.',
+        'file' => 'Fișierul din câmpul :attribute nu poate depăși :max KB.',
         'string' => 'Câmpul :attribute nu poate avea mai mult de :max caractere.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Formatul câmpului :attribute nu este valid.',
     'regex' => 'Formatul câmpului :attribute nu este valid.',
     'uploaded' => 'Încărcarea câmpului :attribute a eșuat.',
-    'url' => 'Câmpul :attribute trebuie să fie un URL valid.',
+    'url' => 'Câmpul :attribute trebuie să conțină un link valid.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'parolă',
         'profile_website_url' => 'site web',
         'reason' => 'motiv',
-        'sourceUrl' => 'URL sursă',
+        'sourceUrl' => 'link către sursă',
         'subject' => 'subiect',
         'tagIds' => 'etichete',
         'title' => 'titlu',
-        'url' => 'URL',
+        'url' => 'link',
         'username' => 'nume de utilizator',
         'authorAnswers' => 'răspuns',
         'avatar' => 'fotografie de profil',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Câmpul :attribute trebuie să fie un fișier.',
     'mimetypes' => 'Câmpul :attribute trebuie să fie un fișier de tipul: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Parolele nu coincid.',
+        ],
+        'email' => [
+            'unique' => 'Există deja un cont cu acest e-mail.',
+        ],
+        'username' => [
+            'unique' => 'Acest nume de utilizator este deja folosit.',
+        ],
+    ],
 ];

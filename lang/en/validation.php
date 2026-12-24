@@ -5,8 +5,8 @@ return [
     'required' => 'The :attribute field is required.',
     'string' => 'The :attribute field must be a string.',
     'max' => [
-        'array' => 'The :attribute field must not have more than :max items.',
-        'file' => 'The :attribute field must not be greater than :max kilobytes.',
+        'array' => 'Choose no more than :max in the :attribute field.',
+        'file' => 'The :attribute field must not be greater than :max KB.',
         'string' => 'The :attribute field must not be greater than :max characters.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'The :attribute field format is invalid.',
     'regex' => 'The :attribute field format is invalid.',
     'uploaded' => 'The :attribute failed to upload.',
-    'url' => 'The :attribute field must be a valid URL.',
+    'url' => 'The :attribute field must be a valid link.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'password',
         'profile_website_url' => 'website',
         'reason' => 'reason',
-        'sourceUrl' => 'source URL',
+        'sourceUrl' => 'source link',
         'subject' => 'subject',
         'tagIds' => 'tags',
         'title' => 'title',
-        'url' => 'URL',
+        'url' => 'link',
         'username' => 'username',
         'authorAnswers' => 'answer',
         'avatar' => 'avatar',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'The :attribute field must be a file.',
     'mimetypes' => 'The :attribute field must be a file of type: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'The passwords do not match.',
+        ],
+        'email' => [
+            'unique' => 'An account with this email already exists.',
+        ],
+        'username' => [
+            'unique' => 'This username is already taken.',
+        ],
+    ],
 ];

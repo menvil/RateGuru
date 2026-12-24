@@ -239,6 +239,8 @@ it('names in the reminder what a day counts for, by the rules as they were that 
     allowEngagementOnSite();
     StreakSettings::fromArray(['acts' => ['vote', 'comment']])->save();
     $this->member->notify(new StreakAtRiskNotification(4, '2026-12-10'));
+    // Changed after it was told: the reminder keeps what it asked for that evening.
+    StreakSettings::fromArray(['acts' => ['game']])->save();
 
     foreach (['en', 'ru'] as $locale) {
         Lang::get('engagement.streak_at_risk', [], $locale); // The catalog read first: a line added before would stand for all of it.
@@ -247,11 +249,11 @@ it('names in the reminder what a day counts for, by the rules as they were that 
 
     $notice = $this->member->notifications()->sole();
 
-    expect(NotificationMessage::for($notice))->toBe('4 — votes, comments');
+    expect(NotificationMessage::for($notice))->toBe('4 — vote on a post, leave a comment');
 
     app()->setLocale('ru');
 
-    expect(NotificationMessage::for($notice))->toBe('4 — голоса, комментарии');
+    expect(NotificationMessage::for($notice))->toBe('4 — проголосуйте, напишите комментарий');
 });
 
 it('earns the Loyalty medals by the streak, a day a freeze kept counting', function () {

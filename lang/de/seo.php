@@ -5,8 +5,8 @@ return [
         'page_title' => 'Seite :page',
     ],
     'sfw_feed' => [
-        'title' => 'Jugendfrei',
-        'description' => 'Beiträge auf :site, die jugendfrei sind.',
+        'title' => 'SFW-Beiträge',
+        'description' => 'SFW-Beiträge auf :site: ohne freizügige Fotos und Videos.',
     ],
     'post' => [
         'description' => ':title – sehen und bewerten Sie diesen Beitrag auf :site.',

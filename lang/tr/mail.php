@@ -12,7 +12,7 @@ return [
         'subject' => 'E-posta adresinizi doğrulayın',
         'line' => 'Hesabınızın kurulumunu tamamlamak için lütfen e-posta adresinizi doğrulayın.',
         'action' => 'E-posta adresini doğrula',
-        'expires' => ':days gün içinde doğrulanmayan hesaplar silinir.',
+        'expires' => 'Kaydolduktan sonra :days gün içinde doğrulanmayan hesaplar silinir.',
         'ignore' => 'Hesap oluşturmadıysanız bir şey yapmanıza gerek yok.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Yeni iletişim mesajı: :subject',
-        'heading' => 'Yeni iletişim mesajı',
+        'subject' => 'Siteden yeni mesaj: :subject',
+        'heading' => 'İletişim formundan yeni mesaj',
         'name' => 'Ad',
         'email' => 'E-posta',
         'message_subject' => 'Konu',
@@ -36,13 +36,13 @@ return [
     'challenge_prize' => [
         'subject' => ':site hediyeniz hazır',
         'line' => 'Tebrikler: :challenge meydan okumasını tamamladınız. İşte hediyeniz:',
-        'action' => 'Hediyenizi görün',
+        'action' => 'Hediyeyi gör',
     ],
     'email_changed' => [
         'subject' => ':site e-posta adresiniz değiştirildi',
         'line' => ':site hesabınızın e-posta adresi :email olarak değiştirildi.',
         'not_you' => 'Bunu siz yapmadıysanız giriş yapın ve hemen geri değiştirin. Giriş yapamıyorsanız bize yazın: :contact',
-        'action' => 'Profilinizi açın',
+        'action' => 'Profili aç',
     ],
 
     'social' => [

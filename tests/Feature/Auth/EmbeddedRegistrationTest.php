@@ -49,7 +49,7 @@ it('leaves the modal shut after a failure: the form on the page shows it', funct
     $modal = authModalElement($this->get($page)->assertOk()->getContent());
 
     expect($modal->getAttribute('data-auth-modal-open'))->toBe('false')
-        ->and($modal->textContent)->not->toContain(trans('validation.unique', ['attribute' => 'email']));
+        ->and($modal->textContent)->not->toContain(trans('validation.custom.email.unique'));
 });
 
 it('never follows a return path off the application', function (string $unsafe) {

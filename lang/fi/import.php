@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'from_url' => 'Tuo URL-osoitteesta',
-    'paste_url' => 'Liitä URL-osoite…',
+    'from_url' => 'Lataa linkistä',
+    'paste_url' => 'Liitä linkki…',
     'import' => 'Tuo',
     'preview' => 'Esikatselu',
     'use_this' => 'Käytä tätä',
     'cancel' => 'Peruuta',
     'loading' => 'Ladataan…',
 
-    'unsupported_reason_download_and_upload' => 'Tätä URL-osoitetta ei voi tuoda automaattisesti. Tallenna kuva laitteellesi ja lataa se palveluun itse.',
+    'unsupported_reason_download_and_upload' => 'Tästä linkistä ei voi ladata tiedostoa automaattisesti. Tallenna kuva laitteellesi ja lataa se palveluun itse.',
 
     'errors' => [
-        'invalid_url' => 'Anna kelvollinen URL-osoite.',
-        'unsafe_url' => 'Tämän URL-osoitteen hakeminen ei ole turvallista.',
+        'invalid_url' => 'Anna kelvollinen linkki.',
+        'unsafe_url' => 'Tiedoston lataaminen tästä linkistä ei ole turvallista.',
         'domain_blocked' => 'Tämän sivuston linkkejä ei tueta. Lataa tiedosto ja lähetä se laitteeltasi.',
-        'timeout' => 'Pyyntö aikakatkaistiin. Yritä uudelleen.',
+        'timeout' => 'Sivusto ei vastannut ajoissa. Yritä uudelleen.',
         'too_large' => 'Kuva on liian suuri tuotavaksi.',
-        'unsupported' => 'Tätä URL-osoitetta ei voi tuoda automaattisesti.',
+        'unsupported' => 'Tästä linkistä ei voi ladata tiedostoa automaattisesti.',
         'provider_blocked' => 'Palveluntarjoaja esti pyynnön.',
-        'feature_disabled' => 'URL-tuonti on tällä hetkellä poistettu käytöstä.',
-        'fetch_failed' => 'URL-osoitetta ei voitu hakea. Yritä uudelleen.',
-        'site_refusing' => 'Sivusto ei luovuta tätä tiedostoa juuri nyt. Lataa se ja lähetä se laitteeltasi.',
+        'feature_disabled' => 'Lataaminen linkistä on tällä hetkellä pois käytöstä.',
+        'fetch_failed' => 'Tiedostoa ei voitu ladata tästä linkistä. Yritä uudelleen.',
+        'site_refusing' => 'Sivusto ei juuri nyt salli tämän tiedoston automaattista lataamista. Lataa se itse ja lähetä se sitten laitteeltasi.',
     ],
 
     'manual_upload_hint' => 'Tallenna kuva laitteellesi ja lataa se palveluun itse.',

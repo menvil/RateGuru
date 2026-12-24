@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'from_url' => 'Impordi URL-ilt',
-    'paste_url' => 'Kleebi URL…',
+    'from_url' => 'Lisa lingi kaudu',
+    'paste_url' => 'Kleebi link…',
     'import' => 'Impordi',
     'preview' => 'Eelvaade',
     'use_this' => 'Kasuta seda',
     'cancel' => 'Tühista',
     'loading' => 'Laadimine…',
 
-    'unsupported_reason_download_and_upload' => 'Seda URL-i ei saa automaatselt importida. Laadige pilt alla ja laadige see käsitsi üles.',
+    'unsupported_reason_download_and_upload' => 'Sellelt lingilt ei saa faili automaatselt alla laadida. Laadige pilt alla ja laadige see ise üles.',
 
     'errors' => [
-        'invalid_url' => 'Sisestage kehtiv URL.',
-        'unsafe_url' => 'Selle URL-i laadimine pole turvaline.',
+        'invalid_url' => 'Sisestage kehtiv link.',
+        'unsafe_url' => 'Sellelt lingilt pole turvaline faili alla laadida.',
         'domain_blocked' => 'Selle saidi linke ei toetata. Laadige fail alla ja laadige see üles oma seadmest.',
-        'timeout' => 'Päring aegus. Proovige uuesti.',
+        'timeout' => 'Sait ei vastanud õigel ajal. Proovige uuesti.',
         'too_large' => 'See pilt on importimiseks liiga suur.',
-        'unsupported' => 'Seda URL-i ei saa automaatselt importida.',
+        'unsupported' => 'Sellelt lingilt ei saa faili automaatselt alla laadida.',
         'provider_blocked' => 'See teenusepakkuja blokeeris päringu.',
-        'feature_disabled' => 'URL-ilt importimine on praegu välja lülitatud.',
-        'fetch_failed' => 'Selle URL-i laadimine ebaõnnestus. Proovige uuesti.',
-        'site_refusing' => 'Sait ei anna seda faili praegu välja. Laadige see alla ja laadige üles oma seadmest.',
+        'feature_disabled' => 'Lingi kaudu lisamine on praegu välja lülitatud.',
+        'fetch_failed' => 'Faili ei õnnestunud sellelt lingilt alla laadida. Proovige uuesti.',
+        'site_refusing' => 'Sait ei luba seda faili praegu automaatselt alla laadida. Laadige see ise alla ja lisage siis oma seadmest.',
     ],
 
     'manual_upload_hint' => 'Laadige pilt alla ja laadige see käsitsi üles.',

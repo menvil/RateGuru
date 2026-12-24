@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'from_url' => 'Impor dari URL',
-    'paste_url' => 'Tempel URL…',
+    'from_url' => 'Impor dari tautan',
+    'paste_url' => 'Tempel tautan…',
     'import' => 'Impor',
     'preview' => 'Pratinjau',
     'use_this' => 'Gunakan ini',
     'cancel' => 'Batal',
     'loading' => 'Memuat…',
 
-    'unsupported_reason_download_and_upload' => 'URL ini tidak bisa diimpor secara otomatis. Unduh gambarnya, lalu unggah secara manual.',
+    'unsupported_reason_download_and_upload' => 'File dari tautan ini tidak bisa diambil secara otomatis. Unduh gambarnya, lalu unggah sendiri.',
 
     'errors' => [
-        'invalid_url' => 'Masukkan URL yang valid.',
-        'unsafe_url' => 'URL ini tidak aman untuk diambil.',
+        'invalid_url' => 'Masukkan tautan yang valid.',
+        'unsafe_url' => 'Tautan ini tidak aman, jadi filenya tidak bisa diambil.',
         'domain_blocked' => 'Tautan dari situs ini tidak didukung. Unduh filenya dan unggah dari perangkat Anda.',
-        'timeout' => 'Permintaan terlalu lama. Coba lagi.',
+        'timeout' => 'Situs tidak merespons tepat waktu. Coba lagi.',
         'too_large' => 'Gambar ini terlalu besar untuk diimpor.',
-        'unsupported' => 'URL ini tidak bisa diimpor secara otomatis.',
+        'unsupported' => 'File dari tautan ini tidak bisa diambil secara otomatis.',
         'provider_blocked' => 'Penyedia ini memblokir permintaan.',
-        'feature_disabled' => 'Impor URL sedang dinonaktifkan.',
-        'fetch_failed' => 'Tidak dapat mengambil URL ini. Coba lagi.',
-        'site_refusing' => 'Situs sedang tidak memberikan file ini. Unduh lalu unggah dari perangkat Anda.',
+        'feature_disabled' => 'Impor dari tautan sedang dinonaktifkan.',
+        'fetch_failed' => 'Tidak dapat mengambil file dari tautan ini. Coba lagi.',
+        'site_refusing' => 'Situs ini sedang tidak mengizinkan file diambil secara otomatis. Unduh sendiri filenya, lalu unggah dari perangkat Anda.',
     ],
 
     'manual_upload_hint' => 'Unduh gambarnya, lalu unggah secara manual.',

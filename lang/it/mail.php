@@ -12,7 +12,7 @@ return [
         'subject' => 'Confermi il suo indirizzo e-mail',
         'line' => 'Confermi il suo indirizzo e-mail per completare la configurazione dell’account.',
         'action' => 'Conferma indirizzo e-mail',
-        'expires' => 'Un account non confermato entro :days giorni viene eliminato.',
+        'expires' => 'Un account non confermato entro :days giorni dalla registrazione viene eliminato.',
         'ignore' => 'Se non ha creato un account, non deve fare nulla.',
     ],
 

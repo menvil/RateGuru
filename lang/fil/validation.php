@@ -5,8 +5,8 @@ return [
     'required' => 'Kailangan ang field na :attribute.',
     'string' => 'Dapat ay teksto ang field na :attribute.',
     'max' => [
-        'array' => 'Hindi dapat lumampas sa :max item ang field na :attribute.',
-        'file' => 'Hindi dapat lumampas sa :max kilobyte ang field na :attribute.',
+        'array' => 'Pumili ng hindi hihigit sa :max sa field na :attribute.',
+        'file' => 'Hindi dapat lumampas sa :max KB ang field na :attribute.',
         'string' => 'Hindi dapat lumampas sa :max character ang field na :attribute.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Hindi wasto ang format ng field na :attribute.',
     'regex' => 'Hindi wasto ang format ng field na :attribute.',
     'uploaded' => 'Nabigong i-upload ang :attribute.',
-    'url' => 'Dapat ay wastong URL ang field na :attribute.',
+    'url' => 'Dapat ay wastong link ang field na :attribute.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'password',
         'profile_website_url' => 'website',
         'reason' => 'dahilan',
-        'sourceUrl' => 'URL ng pinagmulan',
+        'sourceUrl' => 'link ng pinagmulan',
         'subject' => 'paksa',
         'tagIds' => 'mga tag',
         'title' => 'pamagat',
-        'url' => 'URL',
+        'url' => 'link',
         'username' => 'username',
         'authorAnswers' => 'sagot',
         'avatar' => 'larawan sa profile',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Dapat ay file ang field na :attribute.',
     'mimetypes' => 'Dapat ay file na may uri na :values ang field na :attribute.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Hindi magkatugma ang mga password.',
+        ],
+        'email' => [
+            'unique' => 'May account na ang email na ito.',
+        ],
+        'username' => [
+            'unique' => 'May gumagamit na ng username na ito.',
+        ],
+    ],
 ];

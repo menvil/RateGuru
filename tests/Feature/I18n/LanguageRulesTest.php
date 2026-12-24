@@ -37,6 +37,12 @@ it('writes a count as the reader\'s language does, in the digits of the rest of 
     ['en', '1,234'], ['de', '1.234'], ['cnr', '1.234'], ['ru', "1\u{a0}234"], ['bn', '1,234'], ['ar', '1,234'],
 ]);
 
+it('puts between the things of a list what the reader\'s language does', function (string $locale, string $listed) {
+    app()->setLocale($locale);
+
+    expect(LanguageRules::listed(['1', '2', '3']))->toBe($listed);
+})->with([['en', '1, 2, 3'], ['ru', '1, 2, 3'], ['ar', '1، 2، 3'], ['ja', '1、2、3']]);
+
 it('knows a plural rule for every installed language, by its own code or a shared one', function (string $locale) {
     $rules = (string) file_get_contents(base_path('vendor/laravel/framework/src/Illuminate/Translation/MessageSelector.php'));
 

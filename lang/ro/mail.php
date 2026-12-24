@@ -12,7 +12,7 @@ return [
         'subject' => 'Confirmați adresa de e-mail',
         'line' => 'Confirmați adresa de e-mail pentru a finaliza configurarea contului.',
         'action' => 'Confirmă adresa de e-mail',
-        'expires' => 'Un cont neconfirmat în :days zile este șters.',
+        'expires' => 'Un cont neconfirmat în :days zile de la înregistrare este șters.',
         'ignore' => 'Dacă nu ați creat un cont, nu trebuie să faceți nimic.',
     ],
 
@@ -20,7 +20,7 @@ return [
         'subject' => 'Resetarea parolei',
         'line' => 'Am primit o cerere de resetare a parolei contului dumneavoastră.',
         'action' => 'Resetează parola',
-        'expire' => 'Acest link de resetare a parolei va expira în :count minute.',
+        'expire' => 'Acest link de resetare a parolei va expira în :count de minute.',
         'ignore' => 'Dacă nu ați fost dumneavoastră, nu trebuie să faceți nimic.',
     ],
 

@@ -5,7 +5,7 @@ return [
     'required' => 'חובה למלא את השדה :attribute.',
     'string' => 'השדה :attribute חייב להכיל טקסט.',
     'max' => [
-        'array' => 'השדה :attribute יכול להכיל עד :max פריטים.',
+        'array' => 'בשדה :attribute אפשר לבחור עד :max.',
         'file' => 'הקובץ בשדה :attribute יכול להיות בגודל של עד :max קילובייט.',
         'string' => 'השדה :attribute יכול להכיל עד :max תווים.',
     ],
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'הפורמט של השדה :attribute אינו תקין.',
     'regex' => 'הפורמט של השדה :attribute אינו תקין.',
     'uploaded' => 'העלאת הקובץ בשדה :attribute נכשלה.',
-    'url' => 'השדה :attribute חייב להכיל כתובת URL תקינה.',
+    'url' => 'השדה :attribute חייב להכיל קישור תקין.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'סיסמה',
         'profile_website_url' => 'אתר אינטרנט',
         'reason' => 'סיבה',
-        'sourceUrl' => 'כתובת המקור',
+        'sourceUrl' => 'קישור למקור',
         'subject' => 'נושא',
         'tagIds' => 'תגיות',
         'title' => 'כותרת',
-        'url' => 'כתובת URL',
+        'url' => 'קישור',
         'username' => 'שם משתמש',
         'authorAnswers' => 'תשובה',
         'avatar' => 'תמונת פרופיל',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'השדה :attribute חייב להיות קובץ.',
     'mimetypes' => 'השדה :attribute חייב להיות קובץ מסוג: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'הסיסמאות לא תואמות.',
+        ],
+        'email' => [
+            'unique' => 'כבר קיים חשבון עם כתובת האימייל הזו.',
+        ],
+        'username' => [
+            'unique' => 'שם המשתמש הזה כבר תפוס.',
+        ],
+    ],
 ];

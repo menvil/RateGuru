@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Este usuário ainda não fez nenhuma publicação.',
     'no_activity' => 'Nenhuma atividade ainda',
     'activity_private' => 'A atividade deste usuário é privada.',
-    'rating_activity_visibility' => 'Visibilidade da atividade de avaliações',
-    'visibility_private' => 'Privada (só você)',
-    'visibility_public' => 'Pública',
+    'rating_activity_visibility' => 'Quem pode ver minhas avaliações',
+    'visibility_private' => 'Só eu',
+    'visibility_public' => 'Todos',
     'joined' => 'Membro desde',
     'public_posts' => 'Publicações',
     'stats' => 'Estatísticas',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Excluir conta',
-        'description' => 'Sua conta e tudo o que há nela serão excluídos permanentemente. Antes, baixe o que você quiser guardar.',
+        'description' => 'Seu perfil será excluído permanentemente. Suas publicações, comentários e votos continuarão no site sem o seu nome. Para remover também suas publicações e comentários, exclua-os antes.',
         'action' => 'Excluir conta',
         'confirm_title' => 'Excluir sua conta?',
-        'confirm_with_password' => 'Sua conta e tudo o que há nela serão excluídos permanentemente. Digite sua senha para confirmar.',
-        'confirm_with_email' => 'Sua conta e tudo o que há nela serão excluídos permanentemente. Sua conta não tem senha, então digite seu endereço de e-mail (:email) para confirmar.',
+        'confirm_with_password' => 'Seu perfil será excluído permanentemente. Suas publicações, comentários e votos continuarão no site sem o seu nome. Digite sua senha para confirmar.',
+        'confirm_with_email' => 'Seu perfil será excluído permanentemente. Suas publicações, comentários e votos continuarão no site sem o seu nome. Sua conta não tem senha, então digite seu endereço de e-mail (:email) para confirmar.',
         'email_mismatch' => 'Este não é o endereço de e-mail da sua conta.',
     ],
 

@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Ranglijsten', 'description' => 'Als iemand u inhaalt op een ranglijst.'],
         'new_duel' => ['title' => 'Nieuwe duels', 'description' => 'Als er een nieuw duel klaarstaat.'],
         'rematch' => ['title' => 'Revanches', 'description' => 'Als een tegenstander van wie u verloor klaar is voor revanche.'],
-        'votes_waiting' => ['title' => 'Wachtende stemmen', 'description' => 'Als uw stemmen als gast nog op een account wachten.'],
+        'votes_waiting' => ['title' => 'Stemmen die nog niet meetellen', 'description' => 'Als uw stemmen nog niet zijn meegeteld.'],
         'come_back' => ['title' => 'Wat is er nieuw', 'description' => 'Als u hier een paar dagen niet bent geweest.'],
         'top_of_day' => ['title' => 'Top van de dag', 'description' => 'De berichten waarop die dag het meest is gestemd.'],
     ],

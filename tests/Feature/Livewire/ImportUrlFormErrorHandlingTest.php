@@ -20,7 +20,7 @@ it('shows clear message for unsupported social import', function () {
         ->set('url', 'https://www.instagram.com/p/abc')
         ->call('import')
         ->assertSet('unsupported', true)
-        ->assertSee('cannot be imported automatically')
+        ->assertSee('cannot be downloaded from this link automatically')
         ->assertSee('manually');
 });
 

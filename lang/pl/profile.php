@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Ten użytkownik nie opublikował jeszcze żadnych postów.',
     'no_activity' => 'Brak aktywności',
     'activity_private' => 'Aktywność tego użytkownika jest prywatna.',
-    'rating_activity_visibility' => 'Widoczność aktywności w ocenach',
-    'visibility_private' => 'Prywatna (tylko Ty)',
-    'visibility_public' => 'Publiczna',
+    'rating_activity_visibility' => 'Kto widzi moje oceny',
+    'visibility_private' => 'Tylko ja',
+    'visibility_public' => 'Wszyscy',
     'joined' => 'Z nami od',
     'public_posts' => 'Posty',
     'stats' => 'Statystyki',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Usuń konto',
-        'description' => 'Twoje konto i wszystko, co się w nim znajduje, zostanie trwale usunięte. Najpierw pobierz to, co chcesz zachować.',
+        'description' => 'Twój profil zostanie trwale usunięty. Twoje posty, komentarze i głosy pozostaną na stronie bez Twojego imienia. Jeśli chcesz usunąć także posty i komentarze, zrób to najpierw.',
         'action' => 'Usuń konto',
         'confirm_title' => 'Usunąć konto?',
-        'confirm_with_password' => 'Twoje konto i wszystko, co się w nim znajduje, zostanie trwale usunięte. Wpisz swoje hasło, aby potwierdzić.',
-        'confirm_with_email' => 'Twoje konto i wszystko, co się w nim znajduje, zostanie trwale usunięte. Twoje konto nie ma hasła, więc wpisz swój adres e-mail (:email), aby potwierdzić.',
+        'confirm_with_password' => 'Twój profil zostanie trwale usunięty. Twoje posty, komentarze i głosy pozostaną na stronie bez Twojego imienia. Wpisz swoje hasło, aby potwierdzić.',
+        'confirm_with_email' => 'Twój profil zostanie trwale usunięty. Twoje posty, komentarze i głosy pozostaną na stronie bez Twojego imienia. Twoje konto nie ma hasła, więc wpisz swój adres e-mail (:email), aby potwierdzić.',
         'email_mismatch' => 'To nie jest adres e-mail Twojego konta.',
     ],
 

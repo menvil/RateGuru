@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Den här användaren har inte publicerat några inlägg ännu.',
     'no_activity' => 'Ingen aktivitet ännu',
     'activity_private' => 'Den här användarens aktivitet är privat.',
-    'rating_activity_visibility' => 'Synlighet för betygsaktivitet',
-    'visibility_private' => 'Privat (bara du)',
-    'visibility_public' => 'Offentlig',
+    'rating_activity_visibility' => 'Vem kan se mina betyg',
+    'visibility_private' => 'Bara jag',
+    'visibility_public' => 'Alla',
     'joined' => 'Medlem sedan',
     'public_posts' => 'Inlägg',
     'stats' => 'Statistik',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Radera konto',
-        'description' => 'Ditt konto och allt i det raderas permanent. Ladda först ner det du vill behålla.',
+        'description' => 'Din profil raderas permanent. Dina inlägg, kommentarer och röster finns kvar på sajten utan ditt namn. Om du även vill ta bort dina inlägg och kommentarer måste du radera dem först.',
         'action' => 'Radera konto',
         'confirm_title' => 'Radera ditt konto?',
-        'confirm_with_password' => 'Ditt konto och allt i det raderas permanent. Ange ditt lösenord för att bekräfta.',
-        'confirm_with_email' => 'Ditt konto och allt i det raderas permanent. Ditt konto har inget lösenord, så skriv din e-postadress (:email) för att bekräfta.',
+        'confirm_with_password' => 'Din profil raderas permanent. Dina inlägg, kommentarer och röster finns kvar på sajten utan ditt namn. Ange ditt lösenord för att bekräfta.',
+        'confirm_with_email' => 'Din profil raderas permanent. Dina inlägg, kommentarer och röster finns kvar på sajten utan ditt namn. Ditt konto har inget lösenord, så skriv din e-postadress (:email) för att bekräfta.',
         'email_mismatch' => 'Det här är inte e-postadressen för ditt konto.',
     ],
 

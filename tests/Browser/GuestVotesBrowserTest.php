@@ -28,7 +28,7 @@ it('lets a guest on a phone vote, counts the votes at the bottom, and brings the
     }
 
     $page->assertVisible('[data-testid="waiting-votes-summary"]')
-        ->assertSeeIn('[data-testid="waiting-votes-summary"]', 'Your 3 votes are waiting')
+        ->assertSeeIn('[data-testid="waiting-votes-summary"]', 'Your 3 votes are not counted yet')
         ->assertVisible('[data-testid="auth-modal"] [data-modal-handle]');
 
     $box = $page->script(GUEST_VOTES_PANEL_BOX);

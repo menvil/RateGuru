@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Šis naudotojas dar nepaskelbė jokių įrašų.',
     'no_activity' => 'Veiklos dar nėra',
     'activity_private' => 'Šio naudotojo veikla privati.',
-    'rating_activity_visibility' => 'Vertinimo veiklos matomumas',
-    'visibility_private' => 'Privati (tik jūs)',
-    'visibility_public' => 'Vieša',
+    'rating_activity_visibility' => 'Kas mato mano vertinimus',
+    'visibility_private' => 'Tik aš',
+    'visibility_public' => 'Visi',
     'joined' => 'Prisijungė',
     'public_posts' => 'Įrašai',
     'stats' => 'Statistika',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Paskyros ištrynimas',
-        'description' => 'Jūsų paskyra ir viskas, kas joje yra, bus ištrinta visam laikui. Pirmiausia atsisiųskite tai, ką norite išsaugoti.',
+        'description' => 'Jūsų profilis bus ištrintas visam laikui. Jūsų įrašai, komentarai ir balsai liks svetainėje be jūsų vardo. Jei norite pašalinti ir įrašus bei komentarus, pirmiausia juos ištrinkite.',
         'action' => 'Ištrinti paskyrą',
         'confirm_title' => 'Ištrinti paskyrą?',
-        'confirm_with_password' => 'Jūsų paskyra ir viskas, kas joje yra, bus ištrinta visam laikui. Įveskite slaptažodį, kad patvirtintumėte.',
-        'confirm_with_email' => 'Jūsų paskyra ir viskas, kas joje yra, bus ištrinta visam laikui. Paskyra neturi slaptažodžio, todėl patvirtinkite įvesdami savo el. pašto adresą (:email).',
+        'confirm_with_password' => 'Jūsų profilis bus ištrintas visam laikui. Jūsų įrašai, komentarai ir balsai liks svetainėje be jūsų vardo. Įveskite slaptažodį, kad patvirtintumėte.',
+        'confirm_with_email' => 'Jūsų profilis bus ištrintas visam laikui. Jūsų įrašai, komentarai ir balsai liks svetainėje be jūsų vardo. Paskyra neturi slaptažodžio, todėl patvirtinkite įvesdami savo el. pašto adresą (:email).',
         'email_mismatch' => 'Tai ne jūsų paskyros el. pašto adresas.',
     ],
 

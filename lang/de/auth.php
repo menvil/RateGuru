@@ -3,7 +3,7 @@
 return [
     'failed' => 'E-Mail-Adresse oder Passwort ist falsch.',
     'password' => 'Das Passwort ist falsch.',
-    'throttle' => 'Zu viele Versuche. Bitte versuchen Sie es in :seconds Sekunden erneut.',
+    'throttle' => 'Zu viele Versuche. Bitte versuchen Sie es in :seconds Sek. erneut.',
     'username_unavailable' => 'Es konnte kein eindeutiger Benutzername erstellt werden. Bitte versuchen Sie es mit einem anderen Namen.',
     'session_ended' => 'Sie wurden abgemeldet, weil sich die Anmeldedaten dieses Kontos geändert haben. Bitte melden Sie sich erneut an.',
 

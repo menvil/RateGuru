@@ -5,8 +5,8 @@ return [
         'page_title' => 'Lehekülg :page',
     ],
     'sfw_feed' => [
-        'title' => 'Tööl turvaline',
-        'description' => 'Postitused saidil :site, mis on tööl turvalised.',
+        'title' => 'SFW-postitused',
+        'description' => 'SFW-postitused saidil :site: ilma paljastavate fotode ja videoteta.',
     ],
     'post' => [
         'description' => ':title – vaadake ja hinnake seda postitust saidil :site.',

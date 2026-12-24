@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Žebříčky', 'description' => 'Když vás někdo předběhne v žebříčku.'],
         'new_duel' => ['title' => 'Nové duely', 'description' => 'Když vyjde nový duel.'],
         'rematch' => ['title' => 'Odvety', 'description' => 'Když je soupeř, který vás porazil, připravený na odvetu.'],
-        'votes_waiting' => ['title' => 'Čekající hlasy', 'description' => 'Když vaše hlasy bez přihlášení pořád čekají na účet.'],
+        'votes_waiting' => ['title' => 'Nezapočítané hlasy', 'description' => 'Když vaše hlasy ještě nejsou započítané.'],
         'come_back' => ['title' => 'Co je nového', 'description' => 'Když se tu pár dní neukážete.'],
         'top_of_day' => ['title' => 'Nejlepší příspěvky dne', 'description' => 'Příspěvky, o kterých ten den hlasovalo nejvíc lidí.'],
     ],

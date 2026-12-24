@@ -5,8 +5,8 @@ return [
         'page_title' => 'Faqja :page',
     ],
     'sfw_feed' => [
-        'title' => 'E sigurt për punë',
-        'description' => 'Postime në :site të sigurta për punë.',
+        'title' => 'Postime SFW',
+        'description' => 'Postime SFW në :site: pa foto ose video eksplicite.',
     ],
     'post' => [
         'description' => ':title — shihni dhe vlerësoni këtë postim në :site.',

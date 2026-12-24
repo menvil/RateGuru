@@ -5,8 +5,8 @@ return [
     'required' => 'O campo :attribute é obrigatório.',
     'string' => 'O campo :attribute deve ser um texto.',
     'max' => [
-        'array' => 'O campo :attribute não pode ter mais de :max itens.',
-        'file' => 'O campo :attribute não pode ser maior que :max kilobytes.',
+        'array' => 'Escolha no máximo :max no campo :attribute.',
+        'file' => 'O arquivo do campo :attribute não pode ter mais de :max KB.',
         'string' => 'O campo :attribute não pode ter mais de :max caracteres.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'O formato do campo :attribute é inválido.',
     'regex' => 'O formato do campo :attribute é inválido.',
     'uploaded' => 'Ocorreu uma falha no envio do campo :attribute.',
-    'url' => 'O campo :attribute deve ser uma URL válida.',
+    'url' => 'O campo :attribute deve conter um link válido.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'senha',
         'profile_website_url' => 'site',
         'reason' => 'motivo',
-        'sourceUrl' => 'URL de origem',
+        'sourceUrl' => 'link de origem',
         'subject' => 'assunto',
         'tagIds' => 'tags',
         'title' => 'título',
-        'url' => 'URL',
+        'url' => 'link',
         'username' => 'nome de usuário',
         'authorAnswers' => 'resposta',
         'avatar' => 'foto de perfil',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'O campo :attribute deve ser um arquivo.',
     'mimetypes' => 'O campo :attribute deve ser um arquivo do tipo: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'As senhas não coincidem.',
+        ],
+        'email' => [
+            'unique' => 'Já existe uma conta com este e-mail.',
+        ],
+        'username' => [
+            'unique' => 'Este nome de usuário já está em uso.',
+        ],
+    ],
 ];

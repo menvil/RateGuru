@@ -5,8 +5,8 @@ return [
     'required' => 'El campo :attribute es obligatorio.',
     'string' => 'El campo :attribute debe ser un texto.',
     'max' => [
-        'array' => 'El campo :attribute no debe tener más de :max elementos.',
-        'file' => 'El campo :attribute no debe ser mayor que :max kilobytes.',
+        'array' => 'Elija como máximo :max en el campo :attribute.',
+        'file' => 'El archivo del campo :attribute no debe superar los :max KB.',
         'string' => 'El campo :attribute no debe tener más de :max caracteres.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'El formato del campo :attribute no es válido.',
     'regex' => 'El formato del campo :attribute no es válido.',
     'uploaded' => 'El campo :attribute no se pudo subir.',
-    'url' => 'El campo :attribute debe ser una URL válida.',
+    'url' => 'El campo :attribute debe contener un enlace válido.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'contraseña',
         'profile_website_url' => 'sitio web',
         'reason' => 'motivo',
-        'sourceUrl' => 'URL de origen',
+        'sourceUrl' => 'enlace de origen',
         'subject' => 'asunto',
         'tagIds' => 'etiquetas',
         'title' => 'título',
-        'url' => 'URL',
+        'url' => 'enlace',
         'username' => 'nombre de usuario',
         'authorAnswers' => 'respuesta',
         'avatar' => 'avatar',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'El campo :attribute debe ser un archivo.',
     'mimetypes' => 'El campo :attribute debe ser un archivo de tipo: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Las contraseñas no coinciden.',
+        ],
+        'email' => [
+            'unique' => 'Ya existe una cuenta con este correo electrónico.',
+        ],
+        'username' => [
+            'unique' => 'Este nombre de usuario ya está en uso.',
+        ],
+    ],
 ];

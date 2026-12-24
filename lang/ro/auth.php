@@ -3,7 +3,7 @@
 return [
     'failed' => 'E-mail sau parolă greșită.',
     'password' => 'Parolă greșită.',
-    'throttle' => 'Prea multe încercări. Încercați din nou peste :seconds secunde.',
+    'throttle' => 'Prea multe încercări. Încercați din nou peste :seconds s.',
     'username_unavailable' => 'Nu s-a putut crea un nume de utilizator unic. Încercați alt nume.',
     'session_ended' => 'Sesiunea s-a încheiat deoarece datele de autentificare ale acestui cont s-au schimbat. Autentificați-vă din nou.',
 

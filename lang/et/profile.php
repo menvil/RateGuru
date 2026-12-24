@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'See kasutaja pole veel ühtegi postitust avaldanud.',
     'no_activity' => 'Tegevust veel pole',
     'activity_private' => 'Selle kasutaja tegevus on privaatne.',
-    'rating_activity_visibility' => 'Hindamistegevuse nähtavus',
-    'visibility_private' => 'Privaatne (ainult teie)',
-    'visibility_public' => 'Avalik',
+    'rating_activity_visibility' => 'Kes näeb minu hinnanguid',
+    'visibility_private' => 'Ainult mina',
+    'visibility_public' => 'Kõik',
     'joined' => 'Liitus',
     'public_posts' => 'Postitused',
     'stats' => 'Statistika',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Kustuta konto',
-        'description' => 'Teie konto ja kõik, mis sellega seotud, kustutatakse jäädavalt. Laadige enne alla kõik, mida soovite alles hoida.',
+        'description' => 'Teie profiil kustutatakse jäädavalt. Teie postitused, kommentaarid ja hääled jäävad saidile alles ilma teie nimeta. Kui soovite eemaldada ka postitused ja kommentaarid, kustutage need enne.',
         'action' => 'Kustuta konto',
         'confirm_title' => 'Kas kustutada teie konto?',
-        'confirm_with_password' => 'Teie konto ja kõik, mis sellega seotud, kustutatakse jäädavalt. Kinnitamiseks sisestage oma parool.',
-        'confirm_with_email' => 'Teie konto ja kõik, mis sellega seotud, kustutatakse jäädavalt. Teie kontol pole parooli, seega sisestage kinnitamiseks oma e-posti aadress (:email).',
+        'confirm_with_password' => 'Teie profiil kustutatakse jäädavalt. Teie postitused, kommentaarid ja hääled jäävad saidile alles ilma teie nimeta. Kinnitamiseks sisestage oma parool.',
+        'confirm_with_email' => 'Teie profiil kustutatakse jäädavalt. Teie postitused, kommentaarid ja hääled jäävad saidile alles ilma teie nimeta. Teie kontol pole parooli, seega sisestage kinnitamiseks oma e-posti aadress (:email).',
         'email_mismatch' => 'See pole teie konto e-posti aadress.',
     ],
 

@@ -12,7 +12,7 @@ return [
         'subject' => 'Bevestig uw e-mailadres',
         'line' => 'Bevestig uw e-mailadres om het instellen van uw account af te ronden.',
         'action' => 'E-mailadres bevestigen',
-        'expires' => 'Een account dat niet binnen :days dagen is bevestigd, wordt verwijderd.',
+        'expires' => 'Een account dat niet binnen :days dagen na de registratie is bevestigd, wordt verwijderd.',
         'ignore' => 'Hebt u geen account aangemaakt? Dan hoeft u niets te doen.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nieuw contactbericht: :subject',
-        'heading' => 'Nieuw contactbericht',
+        'subject' => 'Nieuw bericht via het contactformulier: :subject',
+        'heading' => 'Nieuw bericht via het contactformulier',
         'name' => 'Naam',
         'email' => 'E-mail',
         'message_subject' => 'Onderwerp',

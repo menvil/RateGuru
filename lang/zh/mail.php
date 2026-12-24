@@ -12,7 +12,7 @@ return [
         'subject' => '确认您的电子邮箱地址',
         'line' => '请确认您的电子邮箱地址，以完成账号设置。',
         'action' => '确认电子邮箱地址',
-        'expires' => ':days 天内未确认的账号将被删除。',
+        'expires' => '注册后 :days 天内未确认的账号将被删除。',
         'ignore' => '如果您没有创建账号，则无需进行任何操作。',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => '新的联系消息：:subject',
-        'heading' => '新的联系消息',
+        'subject' => '新的网站留言：:subject',
+        'heading' => '新的网站留言',
         'name' => '姓名',
         'email' => '电子邮箱',
         'message_subject' => '主题',

@@ -12,7 +12,7 @@ return [
         'subject' => 'Confirme su dirección de correo electrónico',
         'line' => 'Confirme su dirección de correo electrónico para terminar de configurar su cuenta.',
         'action' => 'Confirmar dirección de correo electrónico',
-        'expires' => 'Una cuenta que no se confirma en :days días se elimina.',
+        'expires' => 'Una cuenta que no se confirma en los :days días siguientes al registro se elimina.',
         'ignore' => 'Si no creó una cuenta, no tiene que hacer nada.',
     ],
 

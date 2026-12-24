@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Bu kullanıcı henüz hiç gönderi yayınlamadı.',
     'no_activity' => 'Henüz etkinlik yok',
     'activity_private' => 'Bu kullanıcının etkinliği gizli.',
-    'rating_activity_visibility' => 'Değerlendirme etkinliğinin görünürlüğü',
-    'visibility_private' => 'Gizli (yalnızca siz)',
-    'visibility_public' => 'Herkese açık',
+    'rating_activity_visibility' => 'Değerlendirmelerimi kimler görebilir',
+    'visibility_private' => 'Yalnızca ben',
+    'visibility_public' => 'Herkes',
     'joined' => 'Katılma tarihi',
     'public_posts' => 'Gönderiler',
     'stats' => 'İstatistikler',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Hesabı sil',
-        'description' => 'Hesabınız ve içindeki her şey kalıcı olarak silinecek. Saklamak istediklerinizi önce indirin.',
+        'description' => 'Profiliniz kalıcı olarak silinecek. Gönderileriniz, yorumlarınız ve oylarınız adınız olmadan sitede kalacak. Gönderilerinizi ve yorumlarınızı da kaldırmak istiyorsanız önce onları silin.',
         'action' => 'Hesabı sil',
         'confirm_title' => 'Hesabınız silinsin mi?',
-        'confirm_with_password' => 'Hesabınız ve içindeki her şey kalıcı olarak silinecek. Onaylamak için şifrenizi girin.',
-        'confirm_with_email' => 'Hesabınız ve içindeki her şey kalıcı olarak silinecek. Hesabınızın şifresi olmadığından, onaylamak için e-posta adresinizi (:email) yazın.',
+        'confirm_with_password' => 'Profiliniz kalıcı olarak silinecek. Gönderileriniz, yorumlarınız ve oylarınız adınız olmadan sitede kalacak. Onaylamak için şifrenizi girin.',
+        'confirm_with_email' => 'Profiliniz kalıcı olarak silinecek. Gönderileriniz, yorumlarınız ve oylarınız adınız olmadan sitede kalacak. Hesabınızın şifresi olmadığından, onaylamak için e-posta adresinizi (:email) yazın.',
         'email_mismatch' => 'Bu, hesabınızın e-posta adresi değil.',
     ],
 

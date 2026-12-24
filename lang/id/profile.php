@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Pengguna ini belum memublikasikan postingan apa pun.',
     'no_activity' => 'Belum ada aktivitas',
     'activity_private' => 'Aktivitas pengguna ini bersifat privat.',
-    'rating_activity_visibility' => 'Visibilitas aktivitas penilaian',
-    'visibility_private' => 'Privat (hanya Anda)',
-    'visibility_public' => 'Publik',
+    'rating_activity_visibility' => 'Siapa yang bisa melihat penilaian saya',
+    'visibility_private' => 'Hanya saya',
+    'visibility_public' => 'Semua orang',
     'joined' => 'Bergabung',
     'public_posts' => 'Postingan',
     'stats' => 'Statistik',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Hapus akun',
-        'description' => 'Akun Anda beserta semua isinya akan dihapus permanen. Unduh dulu apa pun yang ingin Anda simpan.',
+        'description' => 'Profil Anda akan dihapus permanen. Postingan, komentar, dan suara Anda tetap ada di situs tanpa nama Anda. Jika postingan dan komentar Anda juga ingin dihapus, hapus dulu semuanya.',
         'action' => 'Hapus akun',
         'confirm_title' => 'Hapus akun Anda?',
-        'confirm_with_password' => 'Akun Anda beserta semua isinya akan dihapus permanen. Masukkan kata sandi Anda untuk mengonfirmasi.',
-        'confirm_with_email' => 'Akun Anda beserta semua isinya akan dihapus permanen. Akun Anda tidak punya kata sandi, jadi ketik alamat email Anda (:email) untuk mengonfirmasi.',
+        'confirm_with_password' => 'Profil Anda akan dihapus permanen. Postingan, komentar, dan suara Anda tetap ada di situs tanpa nama Anda. Masukkan kata sandi Anda untuk mengonfirmasi.',
+        'confirm_with_email' => 'Profil Anda akan dihapus permanen. Postingan, komentar, dan suara Anda tetap ada di situs tanpa nama Anda. Akun Anda tidak punya kata sandi, jadi ketik alamat email Anda (:email) untuk mengonfirmasi.',
         'email_mismatch' => 'Ini bukan alamat email akun Anda.',
     ],
 

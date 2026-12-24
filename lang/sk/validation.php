@@ -5,7 +5,7 @@ return [
     'required' => 'Pole :attribute je povinné.',
     'string' => 'Pole :attribute musí byť text.',
     'max' => [
-        'array' => 'Pole :attribute nesmie obsahovať viac ako :max položiek.',
+        'array' => 'V poli :attribute vyberte najviac :max.',
         'file' => 'Súbor v poli :attribute nesmie byť väčší ako :max kB.',
         'string' => 'Pole :attribute nesmie mať viac ako :max znakov.',
     ],
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Formát poľa :attribute je neplatný.',
     'regex' => 'Formát poľa :attribute je neplatný.',
     'uploaded' => 'Súbor v poli :attribute sa nepodarilo nahrať.',
-    'url' => 'Pole :attribute musí byť platná URL adresa.',
+    'url' => 'Pole :attribute musí obsahovať platný odkaz.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'heslo',
         'profile_website_url' => 'webová stránka',
         'reason' => 'dôvod',
-        'sourceUrl' => 'URL zdroja',
+        'sourceUrl' => 'odkaz na zdroj',
         'subject' => 'predmet',
         'tagIds' => 'štítky',
         'title' => 'názov',
-        'url' => 'URL',
+        'url' => 'odkaz',
         'username' => 'používateľské meno',
         'authorAnswers' => 'odpoveď',
         'avatar' => 'profilový obrázok',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Pole :attribute musí byť súbor.',
     'mimetypes' => 'Pole :attribute musí byť súbor typu: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Heslá sa nezhodujú.',
+        ],
+        'email' => [
+            'unique' => 'Účet s týmto e-mailom už existuje.',
+        ],
+        'username' => [
+            'unique' => 'Toto používateľské meno je už obsadené.',
+        ],
+    ],
 ];

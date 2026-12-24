@@ -5,8 +5,8 @@ return [
     'required' => 'Fusha :attribute është e detyrueshme.',
     'string' => 'Fusha :attribute duhet të jetë tekst.',
     'max' => [
-        'array' => 'Fusha :attribute nuk duhet të ketë më shumë se :max elemente.',
-        'file' => 'Fusha :attribute nuk duhet të jetë më e madhe se :max kilobajt.',
+        'array' => 'Zgjidhni jo më shumë se :max në fushën :attribute.',
+        'file' => 'Skedari në fushën :attribute nuk duhet të jetë më i madh se :max KB.',
         'string' => 'Fusha :attribute nuk duhet të ketë më shumë se :max karaktere.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Formati i fushës :attribute është i pavlefshëm.',
     'regex' => 'Formati i fushës :attribute është i pavlefshëm.',
     'uploaded' => 'Ngarkimi i fushës :attribute dështoi.',
-    'url' => 'Fusha :attribute duhet të jetë një URL e vlefshme.',
+    'url' => 'Fusha :attribute duhet të jetë një lidhje e vlefshme.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'fjalëkalimi',
         'profile_website_url' => 'faqja e internetit',
         'reason' => 'arsyeja',
-        'sourceUrl' => 'URL-ja e burimit',
+        'sourceUrl' => 'lidhja e burimit',
         'subject' => 'subjekti',
         'tagIds' => 'etiketat',
         'title' => 'titulli',
-        'url' => 'URL-ja',
+        'url' => 'lidhja',
         'username' => 'emri i përdoruesit',
         'authorAnswers' => 'përgjigjja',
         'avatar' => 'avatari',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Fusha :attribute duhet të jetë një skedar.',
     'mimetypes' => 'Fusha :attribute duhet të jetë një skedar i llojit: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Fjalëkalimet nuk përputhen.',
+        ],
+        'email' => [
+            'unique' => 'Ekziston tashmë një llogari me këtë email.',
+        ],
+        'username' => [
+            'unique' => 'Ky emër përdoruesi është i zënë.',
+        ],
+    ],
 ];

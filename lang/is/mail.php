@@ -12,7 +12,7 @@ return [
         'subject' => 'Staðfestu netfangið þitt',
         'line' => 'Staðfestu netfangið þitt til að ljúka uppsetningu aðgangsins.',
         'action' => 'Staðfesta netfang',
-        'expires' => 'Aðgangi sem er ekki staðfestur innan :days daga er eytt.',
+        'expires' => 'Aðgangi sem er ekki staðfestur innan :days daga frá skráningu er eytt.',
         'ignore' => 'Ef þú stofnaðir ekki aðgang þarftu ekki að gera neitt.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Ný skilaboð af samskiptaeyðublaði: :subject',
-        'heading' => 'Ný skilaboð af samskiptaeyðublaði',
+        'subject' => 'Ný skilaboð af vefnum: :subject',
+        'heading' => 'Ný skilaboð af vefnum',
         'name' => 'Nafn',
         'email' => 'Netfang',
         'message_subject' => 'Efni',

@@ -5,8 +5,8 @@ return [
     'required' => 'Trường :attribute không được bỏ trống.',
     'string' => 'Trường :attribute phải là một chuỗi ký tự.',
     'max' => [
-        'array' => 'Trường :attribute không được có nhiều hơn :max mục.',
-        'file' => 'Trường :attribute không được lớn hơn :max kilobyte.',
+        'array' => 'Chỉ được chọn tối đa :max mục trong trường :attribute.',
+        'file' => 'Trường :attribute không được lớn hơn :max KB.',
         'string' => 'Trường :attribute không được dài quá :max ký tự.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Định dạng của :attribute không hợp lệ.',
     'regex' => 'Định dạng của :attribute không hợp lệ.',
     'uploaded' => 'Không thể tải lên :attribute.',
-    'url' => 'Trường :attribute phải là URL hợp lệ.',
+    'url' => 'Trường :attribute phải là liên kết hợp lệ.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'mật khẩu',
         'profile_website_url' => 'trang web',
         'reason' => 'lý do',
-        'sourceUrl' => 'URL nguồn',
+        'sourceUrl' => 'liên kết nguồn',
         'subject' => 'chủ đề',
         'tagIds' => 'thẻ',
         'title' => 'tiêu đề',
-        'url' => 'URL',
+        'url' => 'liên kết',
         'username' => 'tên người dùng',
         'authorAnswers' => 'câu trả lời',
         'avatar' => 'ảnh đại diện',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Trường :attribute phải là một tệp.',
     'mimetypes' => 'Trường :attribute phải là tệp thuộc loại: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Mật khẩu không khớp.',
+        ],
+        'email' => [
+            'unique' => 'Đã có tài khoản dùng email này.',
+        ],
+        'username' => [
+            'unique' => 'Đã có người sử dụng tên người dùng này.',
+        ],
+    ],
 ];

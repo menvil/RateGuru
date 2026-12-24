@@ -5,8 +5,8 @@ return [
     'required' => ':attribute পূরণ করা আবশ্যক।',
     'string' => ':attribute অবশ্যই টেক্সট হতে হবে।',
     'max' => [
-        'array' => ':attribute :maxটির বেশি দেওয়া যাবে না।',
-        'file' => ':attribute :max কিলোবাইটের বেশি হতে পারবে না।',
+        'array' => ':attribute :maxটির বেশি বেছে নেওয়া যাবে না।',
+        'file' => ':attribute :max KB-এর চেয়ে বড় হতে পারবে না।',
         'string' => ':attribute :max অক্ষরের বেশি হতে পারবে না।',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => ':attribute সঠিক ফরম্যাটে নেই।',
     'regex' => ':attribute সঠিক ফরম্যাটে নেই।',
     'uploaded' => ':attribute আপলোড করা যায়নি।',
-    'url' => ':attribute অবশ্যই একটি সঠিক URL হতে হবে।',
+    'url' => ':attribute অবশ্যই একটি সঠিক লিংক হতে হবে।',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'পাসওয়ার্ড',
         'profile_website_url' => 'ওয়েবসাইট',
         'reason' => 'কারণ',
-        'sourceUrl' => 'উৎস URL',
+        'sourceUrl' => 'উৎসের লিংক',
         'subject' => 'বিষয়',
         'tagIds' => 'ট্যাগ',
         'title' => 'শিরোনাম',
-        'url' => 'URL',
+        'url' => 'লিংক',
         'username' => 'ইউজারনেম',
         'authorAnswers' => 'উত্তর',
         'avatar' => 'প্রোফাইল ছবি',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => ':attribute অবশ্যই একটি ফাইল হতে হবে।',
     'mimetypes' => ':attribute অবশ্যই এই ধরনের ফাইল হতে হবে: :values।',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'পাসওয়ার্ড দুটি মিলছে না।',
+        ],
+        'email' => [
+            'unique' => 'এই ইমেইল দিয়ে আগে থেকেই একটি অ্যাকাউন্ট আছে।',
+        ],
+        'username' => [
+            'unique' => 'এই ইউজারনেমটি আগেই নেওয়া হয়ে গেছে।',
+        ],
+    ],
 ];

@@ -5,8 +5,8 @@ return [
         'page_title' => 'Сторінка :page',
     ],
     'sfw_feed' => [
-        'title' => 'Безпечно для роботи',
-        'description' => 'Дописи на :site, безпечні для роботи.',
+        'title' => 'Дописи SFW',
+        'description' => 'Дописи SFW на :site: без відвертих фото й відео.',
     ],
     'post' => [
         'description' => ':title — перегляньте й оцініть цей допис на :site.',

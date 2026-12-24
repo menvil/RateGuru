@@ -5,8 +5,8 @@ return [
     'required' => ':attribute muss ausgefüllt werden.',
     'string' => ':attribute muss ein Text sein.',
     'max' => [
-        'array' => ':attribute darf nicht mehr als :max Elemente haben.',
-        'file' => ':attribute darf nicht größer als :max Kilobyte sein.',
+        'array' => 'Wählen Sie im Feld „:attribute“ höchstens :max aus.',
+        'file' => ':attribute darf nicht größer als :max KB sein.',
         'string' => ':attribute darf nicht länger als :max Zeichen sein.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Das Format von :attribute ist ungültig.',
     'regex' => 'Das Format von :attribute ist ungültig.',
     'uploaded' => ':attribute konnte nicht hochgeladen werden.',
-    'url' => ':attribute muss eine gültige URL sein.',
+    'url' => 'Im Feld „:attribute“ muss ein gültiger Link stehen.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'Passwort',
         'profile_website_url' => 'Website',
         'reason' => 'Grund',
-        'sourceUrl' => 'Quell-URL',
+        'sourceUrl' => 'Link zur Quelle',
         'subject' => 'Betreff',
         'tagIds' => 'Tags',
         'title' => 'Titel',
-        'url' => 'URL',
+        'url' => 'Link',
         'username' => 'Benutzername',
         'authorAnswers' => 'Antwort',
         'avatar' => 'Profilbild',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => ':attribute muss eine Datei sein.',
     'mimetypes' => ':attribute muss eine Datei vom Typ :values sein.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Die Passwörter stimmen nicht überein.',
+        ],
+        'email' => [
+            'unique' => 'Für diese E-Mail-Adresse gibt es bereits ein Konto.',
+        ],
+        'username' => [
+            'unique' => 'Dieser Benutzername ist bereits vergeben.',
+        ],
+    ],
 ];

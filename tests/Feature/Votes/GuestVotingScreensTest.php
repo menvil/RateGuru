@@ -113,7 +113,7 @@ it('counts the waiting votes in the bar, saying itself what a message would, and
 
     $bar = Livewire::withCookie((string) config('games.visitor_cookie.name'), GUEST_SCREEN_TOKEN)
         ->test(WaitingVotesBar::class)
-        ->assertSee('1 vote waiting')
+        ->assertSee('1 vote not counted yet')
         ->assertSee('Log in so it counts')
         ->dispatch(WaitingVotesBar::CAST)
         ->assertNotDispatched('toast')
@@ -124,7 +124,7 @@ it('counts the waiting votes in the bar, saying itself what a message would, and
     $bar->dispatch(WaitingVotesBar::CAST)
         ->assertDispatched('open-auth-modal', mode: 'login', trigger: 'waiting_votes')
         ->assertNotDispatched('toast')
-        ->assertSee('2 votes waiting');
+        ->assertSee('2 votes not counted yet');
 
     $bar->dispatch(WaitingVotesBar::CAST)->assertNotDispatched('open-auth-modal');
 });
@@ -149,11 +149,11 @@ it('lists the waiting votes above the sign-in with the taste match', function ()
 
     Livewire::withCookie((string) config('games.visitor_cookie.name'), GUEST_SCREEN_TOKEN)
         ->test(WaitingVotesSummary::class)
-        ->assertSee('Your 3 votes are waiting')
+        ->assertSee('Your 3 votes are not counted yet')
         ->assertSee('67%')
         ->assertSee('You agreed with most people on 2 of 3 votes.')
         ->assertSee('Golden hour')
-        ->assertSee('Kept on this device for 7 days.');
+        ->assertSee('Kept for 7 days.');
 });
 
 it('keeps the waiting votes above a sign-up the dialog comes back with, refused', function () {
@@ -179,7 +179,7 @@ it('keeps the waiting votes above a sign-up the dialog comes back with, refused'
         ->assertOk()
         ->assertSee('data-auth-modal-open="true"', false)
         ->assertSee('data-testid="waiting-votes-summary"', false)
-        ->assertSee('Your vote is waiting')
+        ->assertSee('Your vote is not counted yet')
         ->assertSee('Golden hour');
 });
 

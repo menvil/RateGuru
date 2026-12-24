@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'Clasificaciones', 'description' => 'Cuando alguien le supere en una clasificación.'],
         'new_duel' => ['title' => 'Nuevos duelos', 'description' => 'Cuando haya un duelo nuevo.'],
         'rematch' => ['title' => 'Revanchas', 'description' => 'Cuando un rival que le ganó esté listo para la revancha.'],
-        'votes_waiting' => ['title' => 'Votos pendientes', 'description' => 'Cuando sus votos como invitado sigan esperando a que tenga una cuenta.'],
+        'votes_waiting' => ['title' => 'Votos que aún no cuentan', 'description' => 'Cuando tenga votos que aún no cuentan.'],
         'come_back' => ['title' => 'Novedades', 'description' => 'Cuando lleve unos días sin venir por aquí.'],
         'top_of_day' => ['title' => 'Lo más votado del día', 'description' => 'Las publicaciones que recibieron más votos ese día.'],
     ],

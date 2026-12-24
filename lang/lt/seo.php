@@ -5,8 +5,8 @@ return [
         'page_title' => ':page puslapis',
     ],
     'sfw_feed' => [
-        'title' => 'Saugu darbe',
-        'description' => ':site įrašai, saugūs darbe.',
+        'title' => 'SFW įrašai',
+        'description' => 'SFW įrašai svetainėje :site: be atviro pobūdžio nuotraukų ir vaizdo įrašų.',
     ],
     'post' => [
         'description' => ':title — peržiūrėkite ir įvertinkite šį įrašą svetainėje :site.',

@@ -92,7 +92,7 @@ it('drafts a line written with conditions as the language\'s forms, the conditio
     draftSiteText('ui.waiting_votes.bar_waiting', 'bg');
 
     expect(array_map(fn (TranslationItem $item): string => $item->sourceText, $provider->received[0]->items))
-        ->toBe([':count vote waiting', ':count votes waiting']);
+        ->toBe([':count vote not counted yet', ':count votes not counted yet']);
 });
 
 it('stores nothing: a draft becomes a suggestion only when it is sent', function () {
@@ -151,7 +151,7 @@ it('translates each form from the English one of its numbers shows that keeps ev
     // French's first form is for 0 and 1: from the English for one, not the English for none.
     'French' => ['ui.voting.votes_count', 'fr', [':count vote', ':count votes']],
     // Ukrainian's first form is for 1, 21, 31…: from what English says for 21, :count kept, not its "{1}" for exactly one.
-    'Ukrainian, a condition for one' => ['ui.waiting_votes.title', 'uk', ['Your :count votes are waiting', 'Your :count votes are waiting', 'Your :count votes are waiting']],
+    'Ukrainian, a condition for one' => ['ui.waiting_votes.title', 'uk', ['Your :count votes are not counted yet', 'Your :count votes are not counted yet', 'Your :count votes are not counted yet']],
     'Ukrainian, two placeholders' => ['ui.waiting_votes.confirm_text', 'uk', array_fill(0, 3, 'When you signed up we sent a link to :email. Open it and your :count votes count.')],
     // One form for every number.
     'Japanese' => ['ui.voting.votes_count', 'ja', [':count vote']],

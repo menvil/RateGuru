@@ -5,7 +5,7 @@ return [
     'required' => 'Полето :attribute е задължително.',
     'string' => 'Полето :attribute трябва да бъде текст.',
     'max' => [
-        'array' => 'Полето :attribute не може да съдържа повече от :max елемента.',
+        'array' => 'Изберете не повече от :max в полето :attribute.',
         'file' => 'Файлът в полето :attribute не може да е по-голям от :max КБ.',
         'string' => 'Полето :attribute не трябва да надвишава :max символа.',
     ],
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Форматът на полето :attribute е невалиден.',
     'regex' => 'Форматът на полето :attribute е невалиден.',
     'uploaded' => 'Качването на файла в полето :attribute не бе успешно.',
-    'url' => 'Полето :attribute трябва да бъде валиден URL адрес.',
+    'url' => 'Полето :attribute трябва да съдържа валиден линк.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'парола',
         'profile_website_url' => 'уебсайт',
         'reason' => 'причина',
-        'sourceUrl' => 'URL на оригинала',
+        'sourceUrl' => 'линк към оригинала',
         'subject' => 'тема',
         'tagIds' => 'тагове',
         'title' => 'заглавие',
-        'url' => 'URL',
+        'url' => 'линк',
         'username' => 'потребителско име',
         'authorAnswers' => 'отговор',
         'avatar' => 'аватар',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Полето :attribute трябва да бъде файл.',
     'mimetypes' => 'Полето :attribute трябва да бъде файл от тип: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Паролите не съвпадат.',
+        ],
+        'email' => [
+            'unique' => 'Вече има акаунт с този имейл.',
+        ],
+        'username' => [
+            'unique' => 'Това потребителско име вече е заето.',
+        ],
+    ],
 ];

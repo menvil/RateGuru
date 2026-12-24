@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Denne bruger har ikke udgivet nogen opslag endnu.',
     'no_activity' => 'Ingen aktivitet endnu',
     'activity_private' => 'Denne brugers aktivitet er privat.',
-    'rating_activity_visibility' => 'Synlighed af bedømmelsesaktivitet',
-    'visibility_private' => 'Privat (kun dig)',
-    'visibility_public' => 'Offentlig',
+    'rating_activity_visibility' => 'Hvem kan se mine bedømmelser',
+    'visibility_private' => 'Kun mig',
+    'visibility_public' => 'Alle',
     'joined' => 'Medlem siden',
     'public_posts' => 'Opslag',
     'stats' => 'Statistik',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Slet konto',
-        'description' => 'Din konto og alt i den bliver slettet permanent. Download først det, du vil beholde.',
+        'description' => 'Din profil bliver slettet permanent. Dine opslag, kommentarer og stemmer bliver på siden uden dit navn. Hvis du også vil fjerne dine opslag og kommentarer, skal du slette dem først.',
         'action' => 'Slet konto',
         'confirm_title' => 'Vil du slette din konto?',
-        'confirm_with_password' => 'Din konto og alt i den bliver slettet permanent. Indtast din adgangskode for at bekræfte.',
-        'confirm_with_email' => 'Din konto og alt i den bliver slettet permanent. Din konto har ingen adgangskode, så skriv din e-mailadresse (:email) for at bekræfte.',
+        'confirm_with_password' => 'Din profil bliver slettet permanent. Dine opslag, kommentarer og stemmer bliver på siden uden dit navn. Indtast din adgangskode for at bekræfte.',
+        'confirm_with_email' => 'Din profil bliver slettet permanent. Dine opslag, kommentarer og stemmer bliver på siden uden dit navn. Din konto har ingen adgangskode, så skriv din e-mailadresse (:email) for at bekræfte.',
         'email_mismatch' => 'Dette er ikke e-mailadressen for din konto.',
     ],
 

@@ -6,13 +6,13 @@ return [
     'fallback_greeting' => 'Pozdravljeni!',
     'error_greeting' => 'Ups!',
     'rights_reserved' => 'Vse pravice pridržane.',
-    'action_fallback' => 'Če gumb „:action“ ne deluje, kopirajte to povezavo v brskalnik:',
+    'action_fallback' => 'Če gumb „:action“ ne deluje, kopirajte to povezavo in jo prilepite v naslovno vrstico brskalnika:',
 
     'verify' => [
         'subject' => 'Potrdite svoj e-poštni naslov',
         'line' => 'Potrdite svoj e-poštni naslov, da dokončate nastavitev računa.',
         'action' => 'Potrdi e-poštni naslov',
-        'expires' => 'Račun, ki ni potrjen v :days dneh, se izbriše.',
+        'expires' => 'Račun, ki ni potrjen v :days dneh po registraciji, se izbriše.',
         'ignore' => 'Če računa niste ustvarili, vam ni treba storiti ničesar.',
     ],
 

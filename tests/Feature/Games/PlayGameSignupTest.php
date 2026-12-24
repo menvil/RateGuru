@@ -227,7 +227,7 @@ it('brings a failed sign-up back on the step its error belongs to, what was type
         ->not->toContain('a-long-enough-password')
         ->not->toContain('data-auth-modal-open="true"');
 })->with([
-    'a taken email, on the email' => [['email' => 'taken@example.test', 'password_confirmation' => 'a-long-enough-password', 'age_terms' => '1'], 'email', ['validation.unique', ['attribute' => 'email']]],
+    'a taken email, on the email' => [['email' => 'taken@example.test', 'password_confirmation' => 'a-long-enough-password', 'age_terms' => '1'], 'email', ['validation.custom.email.unique', []]],
     'a short password, on the name and password' => [['password' => 'short', 'password_confirmation' => 'short', 'age_terms' => '1'], 'details', ['validation.min.string', ['attribute' => 'password', 'min' => 8]]],
 ]);
 

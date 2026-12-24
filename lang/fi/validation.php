@@ -5,8 +5,8 @@ return [
     'required' => 'Kenttä ”:attribute” on pakollinen.',
     'string' => 'Kentän ”:attribute” arvon on oltava tekstiä.',
     'max' => [
-        'array' => 'Kentässä ”:attribute” saa olla enintään :max kohdetta.',
-        'file' => 'Kentän ”:attribute” tiedosto saa olla enintään :max kilotavua.',
+        'array' => 'Valitse kentässä ”:attribute” enintään :max.',
+        'file' => 'Kentän ”:attribute” tiedosto saa olla enintään :max kt.',
         'string' => 'Kentässä ”:attribute” saa olla enintään :max merkkiä.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Kentän ”:attribute” muoto on virheellinen.',
     'regex' => 'Kentän ”:attribute” muoto on virheellinen.',
     'uploaded' => 'Kentän ”:attribute” tiedoston lataaminen epäonnistui.',
-    'url' => 'Kentän ”:attribute” arvon on oltava kelvollinen URL-osoite.',
+    'url' => 'Kentässä ”:attribute” on oltava kelvollinen linkki.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'salasana',
         'profile_website_url' => 'verkkosivusto',
         'reason' => 'syy',
-        'sourceUrl' => 'lähteen URL-osoite',
+        'sourceUrl' => 'linkki lähteeseen',
         'subject' => 'aihe',
         'tagIds' => 'tunnisteet',
         'title' => 'otsikko',
-        'url' => 'URL-osoite',
+        'url' => 'linkki',
         'username' => 'käyttäjänimi',
         'authorAnswers' => 'vastaus',
         'avatar' => 'profiilikuva',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Kentän ”:attribute” arvon on oltava tiedosto.',
     'mimetypes' => 'Kentän ”:attribute” tiedoston on oltava jotakin seuraavista tyypeistä: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Salasanat eivät täsmää.',
+        ],
+        'email' => [
+            'unique' => 'Tällä sähköpostiosoitteella on jo tili.',
+        ],
+        'username' => [
+            'unique' => 'Tämä käyttäjänimi on jo käytössä.',
+        ],
+    ],
 ];

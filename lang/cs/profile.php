@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Tento uživatel zatím nezveřejnil žádné příspěvky.',
     'no_activity' => 'Zatím žádná aktivita',
     'activity_private' => 'Aktivita tohoto uživatele je soukromá.',
-    'rating_activity_visibility' => 'Viditelnost aktivity hodnocení',
-    'visibility_private' => 'Soukromá (jen vy)',
-    'visibility_public' => 'Veřejná',
+    'rating_activity_visibility' => 'Kdo vidí moje hodnocení',
+    'visibility_private' => 'Jen já',
+    'visibility_public' => 'Všichni',
     'joined' => 'Na webu od',
     'public_posts' => 'Příspěvky',
     'stats' => 'Statistiky',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Smazání účtu',
-        'description' => 'Váš účet a všechno v něm bude trvale smazáno. Nejdřív si stáhněte vše, co si chcete ponechat.',
+        'description' => 'Váš profil bude trvale smazán. Vaše příspěvky, komentáře a hlasy zůstanou na webu bez vašeho jména. Chcete-li odstranit i příspěvky a komentáře, nejdřív je smažte.',
         'action' => 'Smazat účet',
         'confirm_title' => 'Chcete smazat svůj účet?',
-        'confirm_with_password' => 'Váš účet a všechno v něm bude trvale smazáno. Pro potvrzení zadejte své heslo.',
-        'confirm_with_email' => 'Váš účet a všechno v něm bude trvale smazáno. Účet nemá heslo, proto pro potvrzení napište svou e-mailovou adresu (:email).',
+        'confirm_with_password' => 'Váš profil bude trvale smazán. Vaše příspěvky, komentáře a hlasy zůstanou na webu bez vašeho jména. Pro potvrzení zadejte své heslo.',
+        'confirm_with_email' => 'Váš profil bude trvale smazán. Vaše příspěvky, komentáře a hlasy zůstanou na webu bez vašeho jména. Účet nemá heslo, proto pro potvrzení napište svou e-mailovou adresu (:email).',
         'email_mismatch' => 'Toto není e-mailová adresa vašeho účtu.',
     ],
 

@@ -1,27 +1,27 @@
 <?php
 
 return [
-    'from_url' => 'Importovat z URL',
-    'paste_url' => 'Vložte URL…',
+    'from_url' => 'Nahrát z odkazu',
+    'paste_url' => 'Vložte odkaz…',
     'import' => 'Importovat',
     'preview' => 'Náhled',
     'use_this' => 'Použít',
     'cancel' => 'Zrušit',
     'loading' => 'Načítání…',
 
-    'unsupported_reason_download_and_upload' => 'Tuto URL nelze importovat automaticky. Stáhněte obrázek a nahrajte ho ručně.',
+    'unsupported_reason_download_and_upload' => 'Z tohoto odkazu nelze soubor stáhnout automaticky. Stáhněte obrázek a nahrajte ho ručně.',
 
     'errors' => [
-        'invalid_url' => 'Zadejte prosím platnou URL.',
-        'unsafe_url' => 'Načtení této URL není bezpečné.',
+        'invalid_url' => 'Zadejte prosím platný odkaz.',
+        'unsafe_url' => 'Stahování z tohoto odkazu není bezpečné.',
         'domain_blocked' => 'Odkazy z tohoto webu nejsou podporovány. Stáhněte si soubor a nahrajte ho ze svého zařízení.',
-        'timeout' => 'Načítání trvalo příliš dlouho. Zkuste to prosím znovu.',
+        'timeout' => 'Web neodpověděl včas. Zkuste to prosím znovu.',
         'too_large' => 'Tento obrázek je pro import příliš velký.',
-        'unsupported' => 'Tuto URL nelze importovat automaticky.',
+        'unsupported' => 'Z tohoto odkazu nelze soubor stáhnout automaticky.',
         'provider_blocked' => 'Tento web načtení zablokoval.',
-        'feature_disabled' => 'Import z URL je momentálně vypnutý.',
-        'fetch_failed' => 'Tuto URL se nepodařilo načíst. Zkuste to prosím znovu.',
-        'site_refusing' => 'Web teď tento soubor nevydá. Stáhněte si ho a nahrajte ze svého zařízení.',
+        'feature_disabled' => 'Nahrávání z odkazu je momentálně vypnuté.',
+        'fetch_failed' => 'Soubor z tohoto odkazu se nepodařilo stáhnout. Zkuste to prosím znovu.',
+        'site_refusing' => 'Web teď neumožňuje stáhnout tento soubor automaticky. Stáhněte si ho a nahrajte ze svého zařízení.',
     ],
 
     'manual_upload_hint' => 'Stáhněte obrázek a nahrajte ho ručně.',

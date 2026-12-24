@@ -5,8 +5,8 @@ return [
         'page_title' => 'Strana :page',
     ],
     'sfw_feed' => [
-        'title' => 'Vhodné do práce',
-        'description' => 'Príspevky na :site, ktoré sú vhodné do práce.',
+        'title' => 'Príspevky SFW',
+        'description' => 'Príspevky SFW na :site: bez odvážnych fotiek a videí.',
     ],
     'post' => [
         'description' => ':title – pozrite si tento príspevok a ohodnoťte ho na :site.',

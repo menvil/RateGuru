@@ -5,7 +5,7 @@ return [
     'required' => 'Laukas „:attribute“ yra privalomas.',
     'string' => 'Laukas „:attribute“ turi būti tekstas.',
     'max' => [
-        'array' => 'Lauke „:attribute“ negali būti daugiau nei :max elementų.',
+        'array' => 'Lauke „:attribute“ pasirinkite ne daugiau kaip :max.',
         'file' => 'Lauko „:attribute“ failas negali būti didesnis nei :max KB.',
         'string' => 'Laukas „:attribute“ negali būti ilgesnis nei :max simbolių.',
     ],
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'Lauko „:attribute“ formatas netinkamas.',
     'regex' => 'Lauko „:attribute“ formatas netinkamas.',
     'uploaded' => 'Lauko „:attribute“ įkelti nepavyko.',
-    'url' => 'Laukas „:attribute“ turi būti galiojantis URL.',
+    'url' => 'Lauke „:attribute“ turi būti teisinga nuoroda.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'slaptažodis',
         'profile_website_url' => 'svetainė',
         'reason' => 'priežastis',
-        'sourceUrl' => 'šaltinio URL',
+        'sourceUrl' => 'šaltinio nuoroda',
         'subject' => 'tema',
         'tagIds' => 'žymos',
         'title' => 'pavadinimas',
-        'url' => 'URL',
+        'url' => 'nuoroda',
         'username' => 'naudotojo vardas',
         'authorAnswers' => 'atsakymas',
         'avatar' => 'profilio nuotrauka',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'Laukas „:attribute“ turi būti failas.',
     'mimetypes' => 'Laukas „:attribute“ turi būti šio tipo failas: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Slaptažodžiai nesutampa.',
+        ],
+        'email' => [
+            'unique' => 'Paskyra su šiuo el. pašto adresu jau yra.',
+        ],
+        'username' => [
+            'unique' => 'Šis naudotojo vardas jau užimtas.',
+        ],
+    ],
 ];

@@ -3,7 +3,7 @@
 return [
     'failed' => 'Correo electrónico o contraseña incorrectos.',
     'password' => 'Contraseña incorrecta.',
-    'throttle' => 'Demasiados intentos. Inténtelo de nuevo en :seconds segundos.',
+    'throttle' => 'Demasiados intentos. Inténtelo de nuevo en :seconds s.',
     'username_unavailable' => 'No se pudo crear un nombre de usuario único. Pruebe con otro nombre.',
     'session_ended' => 'Su sesión se cerró porque cambiaron los datos de acceso de esta cuenta. Inicie sesión de nuevo.',
 

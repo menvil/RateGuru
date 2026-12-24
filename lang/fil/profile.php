@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Wala pang na-publish na post ang user na ito.',
     'no_activity' => 'Wala pang aktibidad',
     'activity_private' => 'Pribado ang aktibidad ng user na ito.',
-    'rating_activity_visibility' => 'Visibility ng aktibidad sa pag-rate',
-    'visibility_private' => 'Pribado (ikaw lang)',
-    'visibility_public' => 'Pampubliko',
+    'rating_activity_visibility' => 'Sino ang makakakita ng mga rating ko?',
+    'visibility_private' => 'Ako lang',
+    'visibility_public' => 'Lahat',
     'joined' => 'Sumali',
     'public_posts' => 'Mga post',
     'stats' => 'Istatistika',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'I-delete ang account',
-        'description' => 'Permanenteng made-delete ang iyong account at ang lahat ng laman nito. I-download muna ang anumang gusto mong itago.',
+        'description' => 'Permanenteng made-delete ang iyong profile. Mananatili sa site ang iyong mga post, komento at boto nang wala ang pangalan mo. Para mawala rin ang iyong mga post at komento, i-delete muna ang mga ito.',
         'action' => 'I-delete ang account',
         'confirm_title' => 'I-delete ang iyong account?',
-        'confirm_with_password' => 'Permanenteng made-delete ang iyong account at ang lahat ng laman nito. Ilagay ang iyong password para kumpirmahin.',
-        'confirm_with_email' => 'Permanenteng made-delete ang iyong account at ang lahat ng laman nito. Walang password ang iyong account, kaya i-type ang iyong email address (:email) para kumpirmahin.',
+        'confirm_with_password' => 'Permanenteng made-delete ang iyong profile. Mananatili sa site ang iyong mga post, komento at boto nang wala ang pangalan mo. Ilagay ang iyong password para kumpirmahin.',
+        'confirm_with_email' => 'Permanenteng made-delete ang iyong profile. Mananatili sa site ang iyong mga post, komento at boto nang wala ang pangalan mo. Walang password ang iyong account, kaya i-type ang iyong email address (:email) para kumpirmahin.',
         'email_mismatch' => 'Hindi ito ang email address ng iyong account.',
     ],
 

@@ -3,6 +3,7 @@
 namespace App\Support\Notifications;
 
 use App\Support\Locale\IsolatedTranslation;
+use App\Support\Locale\LanguageRules;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Support\HtmlString;
 
@@ -125,7 +126,7 @@ final class NotificationMessage
     private static function piece(mixed $param): mixed
     {
         if (is_array($param) && array_is_list($param)) {
-            return implode(', ', array_map(self::piece(...), $param));
+            return LanguageRules::listed(array_map(fn (mixed $one): string => (string) self::piece($one), $param));
         }
 
         if (! is_array($param) || ! is_string($param['key'] ?? null)) {

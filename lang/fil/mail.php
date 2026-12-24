@@ -6,13 +6,13 @@ return [
     'fallback_greeting' => 'Kumusta!',
     'error_greeting' => 'Naku!',
     'rights_reserved' => 'Nakalaan ang lahat ng karapatan.',
-    'action_fallback' => 'Kung hindi gumagana ang button na “:action”, kopyahin ang link na ito sa iyong browser:',
+    'action_fallback' => 'Kung hindi gumagana ang button na “:action”, kopyahin ang link na ito at i-paste sa address bar ng iyong browser:',
 
     'verify' => [
         'subject' => 'Kumpirmahin ang iyong email address',
         'line' => 'Kumpirmahin ang iyong email address para matapos ang pag-set up ng iyong account.',
         'action' => 'Kumpirmahin ang email address',
-        'expires' => 'Binubura ang account na hindi nakumpirma sa loob ng :days araw.',
+        'expires' => 'Binubura ang account na hindi nakumpirma sa loob ng :days araw mula nang mag-sign up.',
         'ignore' => 'Kung hindi ka gumawa ng account, wala ka nang kailangang gawin.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Bagong mensahe sa pakikipag-ugnayan: :subject',
-        'heading' => 'Bagong mensahe sa pakikipag-ugnayan',
+        'subject' => 'Bagong mensahe mula sa site: :subject',
+        'heading' => 'Bagong mensahe mula sa site',
         'name' => 'Pangalan',
         'email' => 'Email',
         'message_subject' => 'Paksa',

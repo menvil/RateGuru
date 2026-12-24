@@ -5,8 +5,8 @@ return [
         'page_title' => 'صفحہ :page',
     ],
     'sfw_feed' => [
-        'title' => 'کام کے لیے محفوظ',
-        'description' => ':site پر کام کے لیے محفوظ پوسٹس۔',
+        'title' => 'SFW پوسٹس',
+        'description' => ':site پر SFW پوسٹس: عریاں تصاویر اور ویڈیوز کے بغیر۔',
     ],
     'post' => [
         'description' => ':title — :site پر یہ پوسٹ دیکھیں اور ریٹ کریں۔',

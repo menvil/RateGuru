@@ -52,7 +52,7 @@ return [
         'overtaken' => ['title' => 'ランキング', 'description' => 'ランキングで誰かに追い抜かれたとき。'],
         'new_duel' => ['title' => '新しいデュエル', 'description' => '新しいデュエルが始まったとき。'],
         'rematch' => ['title' => '再戦', 'description' => 'あなたに勝ったライバルと再戦できるようになったとき。'],
-        'votes_waiting' => ['title' => '保留中の投票', 'description' => 'ゲストとしての投票が、アカウントがないためまだ保留中のとき。'],
+        'votes_waiting' => ['title' => 'まだ集計されていない投票', 'description' => 'あなたの投票がまだ集計されていないとき。'],
         'come_back' => ['title' => '新着情報', 'description' => '数日間ご訪問がないとき。'],
         'top_of_day' => ['title' => '今日の人気投稿', 'description' => 'その日に最も多く投票された投稿。'],
     ],

@@ -44,7 +44,7 @@ it('sends a failed modal registration back to its page and reopens the modal in 
     $html = $this->get($page)->assertOk()->getContent();
     $modal = authModalElement($html);
     $xpath = new DOMXPath($modal->ownerDocument);
-    $message = trans('validation.unique', ['attribute' => 'email']);
+    $message = trans('validation.custom.email.unique');
 
     expect($modal->getAttribute('data-auth-modal-open'))->toBe('true')
         ->and($modal->getAttribute('data-auth-modal-mode'))->toBe('register')

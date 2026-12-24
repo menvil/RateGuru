@@ -5,7 +5,7 @@ return [
     'required' => ':attribute 不能为空。',
     'string' => ':attribute 必须是字符串。',
     'max' => [
-        'array' => ':attribute 最多只能有 :max 项。',
+        'array' => ':attribute 最多可选择 :max 项。',
         'file' => ':attribute 不能大于 :max KB。',
         'string' => ':attribute 不能超过 :max 个字符。',
     ],
@@ -29,7 +29,7 @@ return [
     'not_regex' => ':attribute 格式无效。',
     'regex' => ':attribute 格式无效。',
     'uploaded' => ':attribute 上传失败。',
-    'url' => ':attribute 必须是有效的网址。',
+    'url' => ':attribute 必须是有效的链接。',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => '密码',
         'profile_website_url' => '网站',
         'reason' => '原因',
-        'sourceUrl' => '来源网址',
+        'sourceUrl' => '来源链接',
         'subject' => '主题',
         'tagIds' => '标签',
         'title' => '标题',
-        'url' => '网址',
+        'url' => '链接',
         'username' => '用户名',
         'authorAnswers' => '答案',
         'avatar' => '头像',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => ':attribute 必须是文件。',
     'mimetypes' => ':attribute 必须是以下类型的文件：:values。',
+    'custom' => [
+        'password' => [
+            'confirmed' => '两次输入的密码不一致。',
+        ],
+        'email' => [
+            'unique' => '此邮箱已注册账号。',
+        ],
+        'username' => [
+            'unique' => '此用户名已被占用。',
+        ],
+    ],
 ];

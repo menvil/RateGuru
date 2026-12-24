@@ -19,9 +19,9 @@ return [
     'no_posts_description' => 'Pengguna ini belum menerbitkan sebarang siaran.',
     'no_activity' => 'Belum ada aktiviti',
     'activity_private' => 'Aktiviti pengguna ini adalah peribadi.',
-    'rating_activity_visibility' => 'Keterlihatan aktiviti penilaian',
-    'visibility_private' => 'Peribadi (hanya anda)',
-    'visibility_public' => 'Awam',
+    'rating_activity_visibility' => 'Siapa boleh melihat penilaian saya',
+    'visibility_private' => 'Hanya saya',
+    'visibility_public' => 'Semua orang',
     'joined' => 'Menyertai',
     'public_posts' => 'Siaran',
     'stats' => 'Statistik',
@@ -54,11 +54,11 @@ return [
 
     'delete' => [
         'title' => 'Padam akaun',
-        'description' => 'Akaun anda dan semua isinya akan dipadam secara kekal. Muat turun dahulu apa-apa yang ingin anda simpan.',
+        'description' => 'Profil anda akan dipadam secara kekal. Siaran, komen dan undian anda masih ada di laman ini tanpa nama anda. Untuk membuang siaran dan komen anda juga, padamkan semuanya dahulu.',
         'action' => 'Padam akaun',
         'confirm_title' => 'Padam akaun anda?',
-        'confirm_with_password' => 'Akaun anda dan semua isinya akan dipadam secara kekal. Masukkan kata laluan anda untuk mengesahkan.',
-        'confirm_with_email' => 'Akaun anda dan semua isinya akan dipadam secara kekal. Akaun anda tiada kata laluan, jadi taipkan alamat e-mel anda (:email) untuk mengesahkan.',
+        'confirm_with_password' => 'Profil anda akan dipadam secara kekal. Siaran, komen dan undian anda masih ada di laman ini tanpa nama anda. Masukkan kata laluan anda untuk mengesahkan.',
+        'confirm_with_email' => 'Profil anda akan dipadam secara kekal. Siaran, komen dan undian anda masih ada di laman ini tanpa nama anda. Akaun anda tiada kata laluan, jadi taipkan alamat e-mel anda (:email) untuk mengesahkan.',
         'email_mismatch' => 'Ini bukan alamat e-mel akaun anda.',
     ],
 

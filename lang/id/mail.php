@@ -6,13 +6,13 @@ return [
     'fallback_greeting' => 'Halo!',
     'error_greeting' => 'Waduh!',
     'rights_reserved' => 'Hak cipta dilindungi undang-undang.',
-    'action_fallback' => 'Jika tombol “:action” tidak berfungsi, salin tautan ini ke browser Anda:',
+    'action_fallback' => 'Jika tombol “:action” tidak berfungsi, salin tautan ini dan tempel di bilah alamat browser Anda:',
 
     'verify' => [
         'subject' => 'Konfirmasi alamat email Anda',
         'line' => 'Konfirmasi alamat email Anda untuk menyelesaikan penyiapan akun.',
         'action' => 'Konfirmasi alamat email',
-        'expires' => 'Akun yang tidak dikonfirmasi dalam :days hari akan dihapus.',
+        'expires' => 'Akun yang tidak dikonfirmasi dalam :days hari setelah mendaftar akan dihapus.',
         'ignore' => 'Jika Anda tidak membuat akun, Anda tidak perlu melakukan apa pun.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Pesan kontak baru: :subject',
-        'heading' => 'Pesan kontak baru',
+        'subject' => 'Pesan baru dari situs: :subject',
+        'heading' => 'Pesan baru dari situs',
         'name' => 'Nama',
         'email' => 'Email',
         'message_subject' => 'Subjek',
@@ -35,7 +35,7 @@ return [
 
     'challenge_prize' => [
         'subject' => 'Hadiah utama Anda dari :site sudah siap',
-        'line' => 'Kerja bagus: Anda menyelesaikan :challenge. Ini hadiah utama Anda:',
+        'line' => 'Kerja bagus: Anda menyelesaikan :challenge. Ini hadiah Anda:',
         'action' => 'Lihat hadiah Anda',
     ],
     'email_changed' => [

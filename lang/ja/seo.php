@@ -5,8 +5,8 @@ return [
         'page_title' => ':pageページ目',
     ],
     'sfw_feed' => [
-        'title' => '職場でも安心',
-        'description' => '職場でも安心して見られる:siteの投稿。',
+        'title' => 'SFWの投稿',
+        'description' => ':site のSFW投稿。露骨な写真や動画は含まれません。',
     ],
     'post' => [
         'description' => ':title — :siteでこの投稿を見て評価しましょう。',

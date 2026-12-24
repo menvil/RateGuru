@@ -6,13 +6,13 @@ return [
     'fallback_greeting' => 'Xin chào!',
     'error_greeting' => 'Rất tiếc!',
     'rights_reserved' => 'Bảo lưu mọi quyền.',
-    'action_fallback' => 'Nếu nút “:action” không hoạt động, hãy sao chép liên kết này vào trình duyệt của bạn:',
+    'action_fallback' => 'Nếu nút “:action” không hoạt động, hãy sao chép liên kết này và dán vào thanh địa chỉ của trình duyệt:',
 
     'verify' => [
         'subject' => 'Xác nhận địa chỉ email của bạn',
         'line' => 'Vui lòng xác nhận địa chỉ email để hoàn tất thiết lập tài khoản.',
         'action' => 'Xác nhận địa chỉ email',
-        'expires' => 'Tài khoản không được xác nhận trong vòng :days ngày sẽ bị xóa.',
+        'expires' => 'Tài khoản không được xác nhận trong vòng :days ngày kể từ khi đăng ký sẽ bị xóa.',
         'ignore' => 'Nếu bạn không tạo tài khoản, bạn không cần làm gì.',
     ],
 

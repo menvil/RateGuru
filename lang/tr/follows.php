@@ -5,7 +5,7 @@ return [
     'following' => 'Takip ediliyor',
     'unfollow' => 'Takibi bırak',
     'followers' => 'Takipçiler',
-    'following_count' => 'Takip edilen',
+    'following_count' => 'Takip edilenler',
     'login_required' => 'Yazarları takip etmek için giriş yapın.',
     'cannot_follow_self' => 'Kendinizi takip edemezsiniz.',
     'cannot_follow_author' => 'Bu yazar takip edilemez.',

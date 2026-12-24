@@ -5,8 +5,8 @@ return [
     'required' => 'Le champ :attribute est obligatoire.',
     'string' => 'Le champ :attribute doit être une chaîne de caractères.',
     'max' => [
-        'array' => 'Le champ :attribute ne doit pas contenir plus de :max éléments.',
-        'file' => 'Le champ :attribute ne doit pas dépasser :max kilo-octets.',
+        'array' => 'Pas plus de :max choix dans le champ :attribute.',
+        'file' => 'Le fichier du champ :attribute ne doit pas dépasser :max Ko.',
         'string' => 'Le champ :attribute ne doit pas dépasser :max caractères.',
     ],
     'min' => [
@@ -19,7 +19,7 @@ return [
     'array' => 'Le champ :attribute doit être un tableau.',
     'boolean' => 'Le champ :attribute doit être vrai ou faux.',
     'current_password' => 'Le mot de passe est incorrect.',
-    'dimensions' => 'Les dimensions de l\'image du champ :attribute ne sont pas valides.',
+    'dimensions' => 'Les dimensions de l’image du champ :attribute ne sont pas valides.',
     'enum' => 'La valeur sélectionnée pour le champ :attribute est invalide.',
     'exists' => 'La valeur sélectionnée pour le champ :attribute est invalide.',
     'image' => 'Le champ :attribute doit être une image.',
@@ -28,8 +28,8 @@ return [
     'mimes' => 'Le champ :attribute doit être un fichier de type : :values.',
     'not_regex' => 'Le format du champ :attribute est invalide.',
     'regex' => 'Le format du champ :attribute est invalide.',
-    'uploaded' => 'Le fichier du champ :attribute n\'a pas pu être envoyé.',
-    'url' => 'Le champ :attribute doit être une URL valide.',
+    'uploaded' => 'Le fichier du champ :attribute n’a pas pu être envoyé.',
+    'url' => 'Le champ :attribute doit contenir un lien valide.',
 
     'attributes' => [
         'bio' => 'bio',
@@ -45,12 +45,12 @@ return [
         'password' => 'mot de passe',
         'profile_website_url' => 'site web',
         'reason' => 'motif',
-        'sourceUrl' => 'URL source',
+        'sourceUrl' => 'lien vers la source',
         'subject' => 'objet',
         'tagIds' => 'tags',
         'title' => 'titre',
-        'url' => 'URL',
-        'username' => 'nom d\'utilisateur',
+        'url' => 'lien',
+        'username' => 'nom d’utilisateur',
         'authorAnswers' => 'réponse',
         'avatar' => 'photo de profil',
         'importedImageUrl' => 'lien',
@@ -59,4 +59,15 @@ return [
     ],
     'file' => 'Le champ :attribute doit être un fichier.',
     'mimetypes' => 'Le champ :attribute doit être un fichier de type : :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'Les mots de passe ne correspondent pas.',
+        ],
+        'email' => [
+            'unique' => 'Un compte existe déjà avec cette adresse e-mail.',
+        ],
+        'username' => [
+            'unique' => 'Ce nom d’utilisateur est déjà pris.',
+        ],
+    ],
 ];

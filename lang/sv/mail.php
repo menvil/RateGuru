@@ -12,7 +12,7 @@ return [
         'subject' => 'Bekräfta din e-postadress',
         'line' => 'Bekräfta din e-postadress för att slutföra konfigurationen av ditt konto.',
         'action' => 'Bekräfta e-postadress',
-        'expires' => 'Ett konto som inte bekräftas inom :days dagar raderas.',
+        'expires' => 'Ett konto som inte bekräftas inom :days dagar efter registreringen raderas.',
         'ignore' => 'Om du inte har skapat något konto behöver du inte göra något.',
     ],
 
@@ -25,8 +25,8 @@ return [
     ],
 
     'contact' => [
-        'subject' => 'Nytt kontaktmeddelande: :subject',
-        'heading' => 'Nytt kontaktmeddelande',
+        'subject' => 'Nytt meddelande via kontaktformuläret: :subject',
+        'heading' => 'Nytt meddelande via kontaktformuläret',
         'name' => 'Namn',
         'email' => 'E-post',
         'message_subject' => 'Ämne',

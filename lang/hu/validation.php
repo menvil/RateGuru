@@ -5,8 +5,8 @@ return [
     'required' => 'A(z) :attribute mező kitöltése kötelező.',
     'string' => 'A(z) :attribute mezőnek szövegnek kell lennie.',
     'max' => [
-        'array' => 'A(z) :attribute mező legfeljebb :max elemet tartalmazhat.',
-        'file' => 'A(z) :attribute mező nem lehet nagyobb :max kilobájtnál.',
+        'array' => 'A(z) :attribute mezőben legfeljebb :max választható ki.',
+        'file' => 'A(z) :attribute mező nem lehet nagyobb :max KB-nál.',
         'string' => 'A(z) :attribute mező nem lehet hosszabb :max karakternél.',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => 'A(z) :attribute mező formátuma érvénytelen.',
     'regex' => 'A(z) :attribute mező formátuma érvénytelen.',
     'uploaded' => 'A(z) :attribute mező feltöltése nem sikerült.',
-    'url' => 'A(z) :attribute mezőnek érvényes URL-nek kell lennie.',
+    'url' => 'A(z) :attribute mezőben érvényes linknek kell szerepelnie.',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'jelszó',
         'profile_website_url' => 'weboldal',
         'reason' => 'indok',
-        'sourceUrl' => 'forrás URL-je',
+        'sourceUrl' => 'forrás linkje',
         'subject' => 'tárgy',
         'tagIds' => 'címkék',
         'title' => 'cím',
-        'url' => 'URL',
+        'url' => 'link',
         'username' => 'felhasználónév',
         'authorAnswers' => 'válasz',
         'avatar' => 'profilkép',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => 'A(z) :attribute mezőnek fájlnak kell lennie.',
     'mimetypes' => 'A(z) :attribute mezőnek a következő típusú fájlnak kell lennie: :values.',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'A két jelszó nem egyezik.',
+        ],
+        'email' => [
+            'unique' => 'Ezzel az e-mail-címmel már létezik fiók.',
+        ],
+        'username' => [
+            'unique' => 'Ez a felhasználónév már foglalt.',
+        ],
+    ],
 ];

@@ -47,7 +47,7 @@ return [
 
         'change' => 'Tukar',
 
-        'signs_in_with' => 'E-mel ini log masuk dengan :provider.',
+        'signs_in_with' => 'Gunakan :provider untuk log masuk dengan alamat e-mel ini.',
 
         'failed' => 'Kami tidak dapat menyemak e-mel ini. Cuba lagi.',
 

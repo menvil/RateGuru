@@ -5,8 +5,8 @@ return [
     'required' => ':attribute फ़ील्ड ज़रूरी है।',
     'string' => ':attribute फ़ील्ड टेक्स्ट होना चाहिए।',
     'max' => [
-        'array' => ':attribute फ़ील्ड में :max से ज़्यादा आइटम नहीं होने चाहिए।',
-        'file' => ':attribute फ़ील्ड का साइज़ :max किलोबाइट से ज़्यादा नहीं होना चाहिए।',
+        'array' => ':attribute फ़ील्ड में :max से ज़्यादा न चुनें।',
+        'file' => ':attribute फ़ील्ड की फ़ाइल :max KB से बड़ी नहीं होनी चाहिए।',
         'string' => ':attribute फ़ील्ड में :max से ज़्यादा अक्षर नहीं होने चाहिए।',
     ],
     'min' => [
@@ -29,7 +29,7 @@ return [
     'not_regex' => ':attribute फ़ील्ड का फ़ॉर्मेट अमान्य है।',
     'regex' => ':attribute फ़ील्ड का फ़ॉर्मेट अमान्य है।',
     'uploaded' => ':attribute को अपलोड नहीं किया जा सका।',
-    'url' => ':attribute फ़ील्ड में सही URL होना चाहिए।',
+    'url' => ':attribute फ़ील्ड में सही लिंक होना चाहिए।',
 
     // The field names public forms submit, so a message reads as a sentence
     // in the reader's language instead of carrying an English identifier.
@@ -47,11 +47,11 @@ return [
         'password' => 'पासवर्ड',
         'profile_website_url' => 'वेबसाइट',
         'reason' => 'कारण',
-        'sourceUrl' => 'सोर्स URL',
+        'sourceUrl' => 'सोर्स लिंक',
         'subject' => 'विषय',
         'tagIds' => 'टैग',
         'title' => 'शीर्षक',
-        'url' => 'URL',
+        'url' => 'लिंक',
         'username' => 'यूज़रनेम',
         'authorAnswers' => 'जवाब',
         'avatar' => 'अवतार',
@@ -61,4 +61,15 @@ return [
     ],
     'file' => ':attribute फ़ील्ड में फ़ाइल होनी चाहिए।',
     'mimetypes' => ':attribute फ़ील्ड में इस प्रकार की फ़ाइल होनी चाहिए: :values।',
+    'custom' => [
+        'password' => [
+            'confirmed' => 'दोनों पासवर्ड मेल नहीं खाते।',
+        ],
+        'email' => [
+            'unique' => 'इस ईमेल से पहले से एक खाता बना हुआ है।',
+        ],
+        'username' => [
+            'unique' => 'यह यूज़रनेम पहले ही लिया जा चुका है।',
+        ],
+    ],
 ];
