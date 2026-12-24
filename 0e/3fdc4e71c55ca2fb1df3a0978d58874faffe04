@@ -1,0 +1,186 @@
+lang/es/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/hu/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/ms/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Notifications/MedalsSummaryNotification.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 5,24
+lang/nb/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/sk/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/et/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/sv/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+resources/views/layouts/partials/app-sidebar-content.blade.php
+  s_4b9dc6ab6b25d3::t_40b7a479e02e1d 78-79
+app/Notifications/ActivitySummaryNotification.php
+  s_4b9dc6ab6b25d3::t_a74a0aac1c3b86 1-57
+lang/cnr/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+tests/Feature/Notifications/NoticeChoicesTest.php
+  s_4b9dc6ab6b25d3::t_6e47ae89c53b90 17,87-88
+  s_4b9dc6ab6b25d3::t_1548aac50a5689 1-16,18-86,89-153
+database/migrations/2026_12_24_090000_add_notices_off_to_users_table.php
+  s_4b9dc6ab6b25d3::t_a74a0aac1c3b86 1-23
+resources/views/livewire/notifications/notice-choices.blade.php
+  s_4b9dc6ab6b25d3::t_3b4f2715c0a092 1-39
+app/Queries/Notifications/BellNoticesQuery.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 7,92-98
+lang/ru/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 244-261
+lang/ja/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/sq/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Notifications/QuestCompletedNotification.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 5,21
+lang/is/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/mk/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Notifications/PostCommentedNotification.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 5,38
+lang/hr/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/ro/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+resources/translations/confirmed-english.json
+  s_4b9dc6ab6b25d3::t_6e47ae89c53b90 709-720,733-736
+lang/pt/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Queries/Notifications/ActivitySummaryQuery.php
+  s_4b9dc6ab6b25d3::t_a74a0aac1c3b86 1-57
+tests/Feature/Domain/TerminalUserWriteBarrierTest.php
+  s_4b9dc6ab6b25d3::t_1548aac50a5689 9,13,170,174-176,181
+resources/views/profile/edit.blade.php
+  s_4b9dc6ab6b25d3::t_40b7a479e02e1d 67-69
+  s_4b9dc6ab6b25d3::t_fdd4b5c4c06902 70
+lang/th/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Notifications/CommentRepliedNotification.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 5,41
+app/Console/Commands/NotificationsTellSummariesCommand.php
+  s_4b9dc6ab6b25d3::t_a74a0aac1c3b86 1-26
+lang/ka/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+resources/views/livewire/push/notification-settings-page.blade.php
+  s_4b9dc6ab6b25d3::t_40b7a479e02e1d 2-3,17-34,37,58
+app/Actions/Notifications/TellActivitySummariesAction.php
+  s_4b9dc6ab6b25d3::t_3b4f2715c0a092 6,46-47
+  s_4b9dc6ab6b25d3::t_a74a0aac1c3b86 1-5,7-45,48-116
+lang/el/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/fr/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/hi/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/en/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+database/migrations/2026_12_24_090100_index_votes_and_follows_by_when_they_were_made.php
+  s_4b9dc6ab6b25d3::t_a74a0aac1c3b86 1-35
+lang/bs/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/cs/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/fi/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Services/Notifications/LifecycleSafeDatabaseNotifier.php
+  s_4b9dc6ab6b25d3::t_e04258967b87a8 7-8,62
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 79-83
+lang/id/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Notifications/StreakAtRiskNotification.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 5,24
+app/Notifications/FollowedAuthorPostedNotification.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 5,27
+app/Enums/NoticeKind.php
+  s_4b9dc6ab6b25d3::t_a74a0aac1c3b86 1-33
+app/Actions/Profile/AnonymizeUserAccountAction.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 102
+app/Actions/Users/SetNoticeChoiceAction.php
+  s_4b9dc6ab6b25d3::t_a74a0aac1c3b86 1-33
+app/Support/Notifications/NotificationMessage.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 20-21,117-132
+lang/ar/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 250-267
+lang/da/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Livewire/Notifications/NoticeChoices.php
+  s_4b9dc6ab6b25d3::t_3b4f2715c0a092 1-59
+lang/bg/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/it/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/fil/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Notifications/MedalEarnedNotification.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 5,23
+resources/views/livewire/notifications/notification-bell.blade.php
+  s_4b9dc6ab6b25d3::t_40b7a479e02e1d 132-137
+lang/de/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Notifications/TitleUnlockedNotification.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 5,21
+lang/he/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 247-264
+lang/pl/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/tr/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/sl/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/ur/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 248-265
+lang/sr/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/uk/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+app/Actions/Comments/AddCommentAction.php
+  s_4b9dc6ab6b25d3::t_3b4f2715c0a092 8,169-172
+lang/lt/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 242-259
+lang/vi/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+tests/Browser/PointerCursorBrowserTest.php
+  s_4b9dc6ab6b25d3::t_1548aac50a5689 46-56
+tests/Feature/Notifications/ActivitySummaryTest.php
+  s_4b9dc6ab6b25d3::t_6e47ae89c53b90 148,159,166-186
+  s_4b9dc6ab6b25d3::t_1548aac50a5689 1-147,149-158,160-165,187-217
+app/Notifications/LevelReachedNotification.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 5,22
+routes/console.php
+  s_4b9dc6ab6b25d3::t_3b4f2715c0a092 197-199
+lang/zh/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/nl/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/bn/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 240-257
+lang/lv/ui.php
+  s_4b9dc6ab6b25d3::t_5048df5143e46b 243-260
+app/Models/User.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 6,57,124,294-312
+app/Actions/Notifications/TellOfReplyAction.php
+  s_4b9dc6ab6b25d3::t_3b4f2715c0a092 6,18,77,83
+app/Notifications/ChallengeCompletedNotification.php
+  s_4b9dc6ab6b25d3::t_5e6c07e139dc13 5,23-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0e3fdc4e71c55ca2fb1df3a0978d58874faffe04",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}

@@ -1,0 +1,9 @@
+docs/architecture/live-updates.md
+  ai_agent 41-46,89-90
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "0882195543411683a593fe929669bdc0f458b0c8",
+  "prompts": {}
+}

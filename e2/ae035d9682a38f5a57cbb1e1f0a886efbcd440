@@ -1,0 +1,46 @@
+app/Services/Notifications/LifecycleSafeDatabaseNotifier.php
+  s_4b9dc6ab6b25d3::t_761064e76324d6 7,54-58,62,64-71
+app/Support/Notifications/NotificationMessage.php
+  s_4b9dc6ab6b25d3::t_ee89e84a615fe8 112-113
+  s_4b9dc6ab6b25d3::t_66358160b0b4d3 100-103
+tests/Feature/Livewire/NotificationBellTest.php
+  s_4b9dc6ab6b25d3::t_7696d6ca4dcb20 6
+  s_4b9dc6ab6b25d3::t_66358160b0b4d3 243-270
+tests/Feature/Localization/NotificationMessageLocaleTest.php
+  s_4b9dc6ab6b25d3::t_66358160b0b4d3 53,58,60-62
+tests/Feature/Notifications/CommentsAndRepliesToldTest.php
+  s_4b9dc6ab6b25d3::t_66358160b0b4d3 15,197-210
+app/Actions/Notifications/TellOfReplyAction.php
+  s_4b9dc6ab6b25d3::t_761064e76324d6 24-25,41-58
+app/Actions/Comments/AddCommentAction.php
+  s_4b9dc6ab6b25d3::t_761064e76324d6 179
+resources/views/livewire/notifications/notification-bell.blade.php
+  s_4b9dc6ab6b25d3::t_761064e76324d6 117
+docs/architecture/notifications.md
+  s_4b9dc6ab6b25d3::t_66358160b0b4d3 47-50,61-62,72-73
+app/Livewire/Notifications/NotificationBell.php
+  s_4b9dc6ab6b25d3::t_761064e76324d6 62-63,68
+app/Actions/Profile/AnonymizeUserAccountAction.php
+  s_4b9dc6ab6b25d3::t_761064e76324d6 182
+  s_4b9dc6ab6b25d3::t_66358160b0b4d3 191,194-197,206-208
+docs/architecture/studio-plans.md
+  s_4b9dc6ab6b25d3::t_66358160b0b4d3 1929-1932,2352-2353
+app/Actions/Notifications/ReadNoticesAction.php
+  s_4b9dc6ab6b25d3::t_761064e76324d6 19-23,35
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "e2ae035d9682a38f5a57cbb1e1f0a886efbcd440",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
