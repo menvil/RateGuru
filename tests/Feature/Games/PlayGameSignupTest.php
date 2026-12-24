@@ -270,6 +270,9 @@ it('brings a failed login from the game back on the password, the email kept and
     expect($html)->toContain("x-data=\"{ step: 'password', email: 'player@example.test'")
         ->toContain('action="'.route('login').'"')
         ->toContain('name="_auth_mode" value="login"')
+        // "Forgot your password?" has the address before any script fills it in.
+        ->and(livewireDom($html)->evaluate('string(//form[@data-testid="game-password-link"]//input[@name="email"]/@value)'))->toBe('player@example.test')
+        ->and($html)
         ->toContain(e(trans('auth.failed')))
         ->not->toContain('not-the-password')
         ->not->toContain('data-auth-modal-open="true"');

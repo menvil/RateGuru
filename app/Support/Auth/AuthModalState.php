@@ -27,6 +27,8 @@ final readonly class AuthModalState
         public bool $resetLinkSentAgain = false,
         /** The minutes until another can be asked for, when it had gone out within the last one. */
         public ?int $resetLinkWait = null,
+        /** Whether it is for the first password of an account that signs in with a provider. */
+        public bool $resetLinkSetsPassword = false,
     ) {}
 
     public static function fromRequest(Request $request): self
@@ -45,11 +47,17 @@ final readonly class AuthModalState
                 is_string($sentTo) && $sentTo !== '' ? $sentTo : null,
                 ($flash[AuthSurfaceContext::RESET_LINK_SENT_AGAIN] ?? null) === true,
                 is_int($wait) ? $wait : null,
+                ($flash[AuthSurfaceContext::RESET_LINK_SETS_PASSWORD] ?? null) === true,
             );
         }
 
         if ($request->hasSession() && $request->old(AuthSurfaceContext::SURFACE_FIELD) === AuthSurfaceContext::MODAL) {
-            return new self(true, AuthModalMode::fromInput($request->old(AuthSurfaceContext::MODE_FIELD)), null);
+            return new self(
+                true,
+                AuthModalMode::fromInput($request->old(AuthSurfaceContext::MODE_FIELD)),
+                null,
+                resetLinkSetsPassword: $request->old(AuthSurfaceContext::SET_FIELD) !== null,
+            );
         }
 
         return new self(false, AuthModalMode::Login, null);

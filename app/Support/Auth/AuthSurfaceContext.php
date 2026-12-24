@@ -60,6 +60,16 @@ final readonly class AuthSurfaceContext
      */
     public const string RESET_LINK_WAIT = 'reset_link_wait';
 
+    /** Beside it: whether it is for the first password of an account that signs in with a provider. */
+    public const string RESET_LINK_SETS_PASSWORD = 'reset_link_sets_password';
+
+    /**
+     * Marks a link asked for with "Set a password": the screen saying that it
+     * was sent speaks of setting one, not of resetting it. Words only — the
+     * link is the same.
+     */
+    public const string SET_FIELD = '_auth_set_password';
+
     /**
      * Marks a reset link asked for again from the screen saying it was sent:
      * one sent is told from the first.
@@ -210,17 +220,21 @@ final readonly class AuthSurfaceContext
      * nothing had happened. One asked for within a minute of the last is not
      * sent ($wait, in minutes): the screen stands for the last one and says
      * when another can be asked for.
+     *
+     * The standalone sign-in page asks for the link too, for the email it
+     * holds: the page of the reset link is the one that says it was sent.
      */
-    public function redirectAfterPasswordResetLinkRequest(string $email, bool $again = false, ?int $wait = null): RedirectResponse
+    public function redirectAfterPasswordResetLinkRequest(string $email, bool $again = false, ?int $wait = null, bool $setsPassword = false): RedirectResponse
     {
         $sent = [
             self::RESET_LINK_SENT_TO => $email,
             self::RESET_LINK_SENT_AGAIN => $again && $wait === null,
             self::RESET_LINK_WAIT => $wait,
+            self::RESET_LINK_SETS_PASSWORD => $setsPassword,
         ];
 
         if (! $this->returnsToPage) {
-            return back()->with($sent);
+            return redirect()->route('password.request')->with($sent);
         }
 
         return redirect($this->returnPath)->with(self::FLASH_KEY, ['mode' => AuthModalMode::ForgotPassword->value] + $sent);

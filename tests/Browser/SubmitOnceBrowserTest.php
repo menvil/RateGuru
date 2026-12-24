@@ -75,3 +75,21 @@ it('shows a double click the screen of the link sent, and sends one', function (
         ->assertNotPresent('[data-testid="reset-link-wait"]');
     Notification::assertCount(1);
 });
+
+it('takes one press of a button that sends a form standing elsewhere, and shows it on that button', function () {
+    User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    $page = visit(route('login'));
+    continueWithEmail($page, 'forgetful@rateguru.test', 'password', 'page');
+    watchPresses($page);
+
+    $button = "document.querySelector('[data-testid=\"login-forgot-password\"]')";
+    $page->script("() => { {$button}.click(); {$button}.click(); return true; }");
+
+    expect($page->script('window.__rgPresses'))->toBe(['sent', 'held'])
+        ->and($page->script("{$button}.form.elements.email.value"))->toBe('forgetful@rateguru.test')
+        ->and($page->script("getComputedStyle({$button}).cursor"))->toBe('progress');
+
+    $page->script('() => { [...window.__rgLater.values()].forEach((callback) => callback()); return true; }');
+    expect($page->script("{$button}.hasAttribute('aria-busy')"))->toBeFalse();
+});

@@ -2,9 +2,8 @@
     The one login form: the password step of the sign-in screen
     (x-auth.email-first), on the standalone pages and in the authentication
     modal alike; only the surface differs, and with it the element ids
-    (every modal form lives in the DOM at once), the error bag, the marker
-    fields that bring a modal submission back to its page, and whether
-    "Forgot your password?" is a page or a state of the dialog.
+    (every modal form lives in the DOM at once), the error bag, and the marker
+    fields that bring a modal submission back to its page.
 
     The email was typed on the screen's first step: the form carries the one
     the screen holds, shows what was wrong — the credentials, or too many
@@ -68,25 +67,15 @@
             <span class="ms-2 text-sm text-rg-text2">{{ __('auth.login.remember') }}</span>
         </label>
 
-        @if ($isModal)
-            {{-- Same dialog, other state, like the switch at the bottom. --}}
-            <button
-                type="button"
-                class="{{ $forgotClasses }}"
-                data-testid="{{ $testId }}-forgot-password"
-                x-on:click="$dispatch('open-auth-modal', { mode: '{{ AuthModalMode::ForgotPassword->value }}' })"
-            >
-                {{ __('auth.login.forgot_password') }}
-            </button>
-        @elseif (Route::has('password.request'))
-            <a
-                class="{{ $forgotClasses }}"
-                href="{{ route('password.request') }}"
-                data-testid="{{ $testId }}-forgot-password"
-            >
-                {{ __('auth.login.forgot_password') }}
-            </a>
-        @endif
+        {{-- The screen's email is the one the link goes to (password-link-form, in email-first). --}}
+        <button
+            type="submit"
+            form="{{ $isModal ? 'modal' : 'page' }}-password-link"
+            class="{{ $forgotClasses }}"
+            data-testid="{{ $testId }}-forgot-password"
+        >
+            {{ __('auth.login.forgot_password') }}
+        </button>
     </div>
 
     <x-primary-button class="mt-6 w-full" data-testid="{{ $testId }}-submit">

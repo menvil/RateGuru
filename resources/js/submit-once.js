@@ -10,10 +10,13 @@ const LET_GO_MS = 10_000;
 
 const timers = new WeakMap();
 
+// The form, and the buttons that send it from elsewhere on the page: a press on one shows on that button.
+const withButtons = (form) => [form, ...[...form.elements].filter((element) => ! form.contains(element))];
+
 const letGo = (form) => {
     // A page the browser kept goes on counting once it is back: the count of an earlier press must not end a later one's.
     window.clearTimeout(timers.get(form));
-    form.removeAttribute('aria-busy');
+    withButtons(form).forEach((element) => element.removeAttribute('aria-busy'));
 };
 
 document.addEventListener('submit', (event) => {
@@ -29,7 +32,7 @@ document.addEventListener('submit', (event) => {
         return;
     }
 
-    form.setAttribute('aria-busy', 'true');
+    withButtons(form).forEach((element) => element.setAttribute('aria-busy', 'true'));
     timers.set(form, window.setTimeout(() => letGo(form), LET_GO_MS));
 });
 

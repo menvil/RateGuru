@@ -11,6 +11,7 @@ use App\Models\SocialAccount;
 use App\Models\User;
 use Database\Seeders\DefaultRatingConfigurationSeeder;
 use Illuminate\Auth\Events\Registered;
+use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Notification;
 use Tests\Browser\Support\MobileViewports;
@@ -92,13 +93,13 @@ it('goes on from the email to the password or a new account without navigating, 
         ->assertScript('window.__rgSameDocument', 'yes');
 });
 
-it('asks for a reset link in the same dialog and goes back to the password', function () {
-    User::factory()->create(['email' => 'forgetful@rateguru.test']);
+it('asks for a reset link in the same dialog, with the address typed so far, and goes back to the sign-in screen', function () {
+    SocialAccount::factory()->facebook()->create();
+    switchSignInProviders(['facebook' => false]);
 
     $page = visit(route('feed', ['sort' => 'top']))
-        ->click('[data-testid="header-login-link"]');
-
-    continueWithEmail($page, 'forgetful@rateguru.test', 'password');
+        ->click('[data-testid="header-login-link"]')
+        ->type('[data-testid="modal-email-first-email"]', 'forgetful@rateguru.test');
 
     // A value on window survives only as long as the document does.
     $page->script('window.__rgSameDocument = "yes"');
@@ -106,26 +107,63 @@ it('asks for a reset link in the same dialog and goes back to the password', fun
     // A busy machine draws the next frame late, and Alpine shows a panel only then: the focus still lands.
     $page->script('(() => { const later = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (callback) => window.setTimeout(() => later(callback), 300); })()');
 
-    $page->click(SIGN_IN_PANEL.' [data-testid="auth-modal-login-forgot-password"]')
+    $page->click(SIGN_IN_PANEL.' [data-testid="social-unavailable-set-password"]')
         ->assertVisible(AUTH_MODAL)
         ->assertVisible('[data-testid="auth-modal-forgot-password-form"]')
-        ->assertMissing('[data-testid="auth-modal-login-form"]')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'forgetful@rateguru.test')
+        ->assertMissing('[data-testid="modal-email-step"]')
         ->assertVisible('[data-testid="auth-modal-title-forgot-password"]')
         ->assertNotPresent(FORGOT_PASSWORD_PANEL.' [data-testid="social-buttons"]');
 
     waitForScript($page, 'document.activeElement.id', 'modal-forgot-password-email');
 
     $page->click(FORGOT_PASSWORD_PANEL.' [data-testid="auth-switch-to-login"]')
-        ->assertVisible('[data-testid="auth-modal-login-form"]')
+        ->assertVisible('[data-testid="modal-email-step"]')
         ->assertMissing('[data-testid="auth-modal-forgot-password-form"]')
         ->assertPathIs('/')
         ->assertQueryStringHas('sort', 'top')
         ->assertScript('window.__rgSameDocument', 'yes');
 
-    waitForScript($page, 'document.activeElement.id', 'modal-login-password');
+    waitForScript($page, 'document.activeElement.id', 'modal-email-first');
+
+    // The address put right there is the one the form has the next time.
+    $page->type('[data-testid="modal-email-first-email"]', 'remembered@rateguru.test')
+        ->click(SIGN_IN_PANEL.' [data-testid="social-unavailable-set-password"]')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'remembered@rateguru.test');
+
+    // One typed into the form itself stays; a field left empty takes the sign-in screen's again.
+    foreach (['another@rateguru.test' => 'another@rateguru.test', '' => 'remembered@rateguru.test'] as $typed => $kept) {
+        $page->type('[data-testid="auth-modal-forgot-password-email"]', $typed)
+            ->click(FORGOT_PASSWORD_PANEL.' [data-testid="auth-switch-to-login"]')
+            ->click(SIGN_IN_PANEL.' [data-testid="social-unavailable-set-password"]')
+            ->assertValue('[data-testid="auth-modal-forgot-password-email"]', $kept);
+    }
+
+    // The same on the page a refused address comes back to.
+    submitAndWaitForNewPage($page, '[data-testid="auth-modal-forgot-password-submit"]')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'remembered@rateguru.test')
+        ->click(FORGOT_PASSWORD_PANEL.' [data-testid="auth-switch-to-login"]')
+        ->type('[data-testid="modal-email-first-email"]', 'forgetful@rateguru.test')
+        ->click(SIGN_IN_PANEL.' [data-testid="social-unavailable-set-password"]')
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'forgetful@rateguru.test');
 });
 
-it('names the provider an account without a password signs in with, and offers to set a password', function () {
+it('offers to set a password once, in the step of an account whose provider is switched off', function () {
+    $user = User::factory()->withoutPassword()->create(['email' => 'social.only@rateguru.test']);
+    SocialAccount::factory()->facebook()->for($user)->create();
+    switchSignInProviders(['facebook' => false]);
+
+    $page = visit(route('login'))->assertVisible('[data-testid="social-unavailable-notice"]');
+
+    continueWithEmail($page, 'social.only@rateguru.test', 'provider', 'page')
+        ->assertVisible('[data-testid="page-email-first-set-password"]')
+        ->assertMissing('[data-testid="social-unavailable-notice"]')
+        ->click('[data-testid="page-email-first-change"]')
+        ->assertVisible('[data-testid="social-unavailable-notice"]');
+});
+
+it('names the provider an account without a password signs in with, and emails the link to set one at a press', function () {
+    Notification::fake();
     $user = User::factory()->create(['email' => 'social.only@rateguru.test', 'password' => null]);
     SocialAccount::factory()->google()->for($user)->create();
 
@@ -139,19 +177,23 @@ it('names the provider an account without a password signs in with, and offers t
     // The words take the focus, to be read out: on the link it would draw a ring around it nobody asked for.
     waitForScript($page, 'document.activeElement.dataset.testid', 'modal-email-first-provider-lines');
     expect($page->script('getComputedStyle(document.activeElement).outlineStyle'))->toBe('none');
+
+    submitAndWaitForNewPage($page, '[data-testid="modal-email-first-set-password"]')
+        ->assertSeeIn('[data-testid="auth-modal-title-forgot-password"]', 'Set a password')
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', 'We sent a link to set your password to social.only@rateguru.test.')
+        ->assertMissing('[data-testid="auth-modal-forgot-password-form"]');
+    Notification::assertSentTo($user, ResetPassword::class);
 });
 
-it('says where the reset link went instead of asking for the email again, and lets it be put right', function () {
+it('says where the reset link went without asking for the email again, and lets it be put right', function () {
     Notification::fake();
     User::factory()->create(['email' => 'forgetful@rateguru.test']);
 
     $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
 
-    continueWithEmail($page, 'forgetful@rateguru.test', 'password')
-        ->click(SIGN_IN_PANEL.' [data-testid="auth-modal-login-forgot-password"]')
-        ->type('[data-testid="auth-modal-forgot-password-email"]', 'forgetful@rateguru.test');
+    continueWithEmail($page, 'forgetful@rateguru.test', 'password');
 
-    submitAndWaitForNewPage($page, '[data-testid="auth-modal-forgot-password-submit"]')
+    submitAndWaitForNewPage($page, SIGN_IN_PANEL.' [data-testid="auth-modal-login-forgot-password"]')
         ->assertVisible('[data-testid="auth-modal-reset-link-sent"]')
         ->assertSeeIn('[data-testid="auth-modal-reset-link-email"]', 'forgetful@rateguru.test')
         // The question for the email, and its field, are out of sight.

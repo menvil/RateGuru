@@ -10,7 +10,8 @@
     whether its password, the rest of a new account or a provider comes
     next, so there is no switch between them. A provider switched off while
     accounts still sign in with it is named in a notice where the providers
-    are, pointing those people to setting a password. The reset-link request
+    are, pointing those people to setting a password — until the email turns
+    out to be such an account's, and the step under it says the same. The reset-link request
     is the same screen without providers: its form — or, once the link is on
     its way, where it went — then the way back to logging in. The standalone
     pages and every mode of the modal are this component, so the two surfaces
@@ -32,6 +33,8 @@
     'resetLinkSentTo' => null,
     'resetLinkSentAgain' => false,
     'resetLinkWait' => null,
+    'resetLinkSetsPassword' => false,
+    'email' => null,
 ])
 
 @php
@@ -79,6 +82,9 @@
             @if ($namesUnavailable)
                 <div
                     class="space-y-2 rounded-rgControl border border-rg-border bg-rg-card2 px-3 py-2.5 text-xs leading-relaxed text-rg-text2"
+                    x-data="{ step: 'email' }"
+                    x-on:auth-email-step.window="step = $event.detail.step"
+                    x-show="step !== 'provider'"
                     data-testid="social-unavailable-notice"
                 >
                     @foreach ($unavailableSocialProviders as $provider)
@@ -111,12 +117,12 @@
 
     @if ($mode === AuthModalMode::ForgotPassword)
         @if (filled($resetLinkSentTo))
-            <x-auth.reset-link-sent :surface="$surface" :return-to="$returnTo" :active="$active" :email="$resetLinkSentTo" :again="$resetLinkSentAgain" :wait="$resetLinkWait" />
+            <x-auth.reset-link-sent :surface="$surface" :return-to="$returnTo" :active="$active" :email="$resetLinkSentTo" :again="$resetLinkSentAgain" :wait="$resetLinkWait" :sets-password="$resetLinkSetsPassword" />
         @else
             <x-auth.forgot-password-form :surface="$surface" :return-to="$returnTo" :active="$active" />
         @endif
     @else
-        <x-auth.email-first :surface="$surface" :return-to="$returnTo" :active="$active" />
+        <x-auth.email-first :surface="$surface" :return-to="$returnTo" :active="$active" :email="$email" />
     @endif
 
     @if ($mode === AuthModalMode::ForgotPassword)

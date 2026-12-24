@@ -2156,7 +2156,8 @@ select:disabled {
  * A form on its way to the server (submit-once.js) takes no second press: its
  * button is dimmed, and the pointer says it waits.
  */
-form[data-submit-once][aria-busy='true'] :is(button:not([type]), button[type='submit']) {
+form[data-submit-once][aria-busy='true'] :is(button:not([type]), button[type='submit']),
+button[form][aria-busy='true'] {
     cursor: progress;
     opacity: 0.7;
 }

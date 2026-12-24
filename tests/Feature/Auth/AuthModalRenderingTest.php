@@ -285,14 +285,20 @@ it('has no tabs: the reset-link request is switched to and from by the links ins
         ->toContain(trans('auth.prompts.remembered_password'));
 });
 
-it('opens the reset-link state from the login form instead of leaving the page', function () {
-    $modal = authModalElement($this->get('/')->assertOk()->getContent());
+it('emails the link to the address on screen from the steps of the sign-in dialog, without leaving the page for the reset form', function () {
+    $modal = authModalElement($this->get('/?sort=top')->assertOk()->getContent());
     $xpath = new DOMXPath($modal->ownerDocument);
-    $forgot = $xpath->query('.//*[@data-testid="auth-modal-login-forgot-password"]', $modal)->item(0);
+    $form = $xpath->query('.//form[@id="modal-password-link"]', $modal)->item(0);
+    $sent = fn (string $button): array => [
+        $xpath->evaluate('string(.//button[@type="submit"][@data-testid="'.$button.'"]/@form)', $modal),
+        $xpath->evaluate('string(.//button[@type="submit"][@data-testid="'.$button.'"]/@name)', $modal),
+    ];
 
-    expect($forgot->nodeName)->toBe('button')
-        ->and($forgot->getAttribute('type'))->toBe('button')
-        ->and($forgot->getAttribute('x-on:click'))->toBe("\$dispatch('open-auth-modal', { mode: 'forgot-password' })")
+    expect($sent('auth-modal-login-forgot-password'))->toBe(['modal-password-link', ''])
+        ->and($sent('modal-email-first-set-password'))->toBe(['modal-password-link', '_auth_set_password'])
+        ->and($form->getAttribute('action'))->toBe(route('password.email'))
+        ->and($xpath->evaluate('string(.//input[@name="_auth_surface"]/@value)', $form))->toBe('modal')
+        ->and($xpath->evaluate('string(.//input[@name="_auth_return_to"]/@value)', $form))->toBe('/?sort=top')
         ->and(trim($xpath->evaluate('string(.//*[@data-testid="auth-modal-title-forgot-password"])', $modal)))
         ->toBe(trans('auth.forgot_password.title'))
         // No link inside the dialog leads to the standalone page any more.
@@ -308,13 +314,13 @@ it('labels the provider buttons the same in both states and on both pages', func
         ->assertDontSee('Sign up with Google');
 })->with(['/', '/login', '/register']);
 
-it('leads from the standalone pages to the reset-link request and back with plain links', function () {
+it('emails the link from the standalone pages too, and leads back to them with a plain link', function () {
     $login = new DOMXPath(pageDocument($this->get('/login')->assertOk()->getContent()));
     $register = new DOMXPath(pageDocument($this->get('/register')->assertOk()->getContent()));
     $forgot = new DOMXPath(pageDocument($this->get('/forgot-password')->assertOk()->getContent()));
 
-    expect($login->evaluate('string(//a[@data-testid="login-forgot-password"]/@href)'))->toBe(route('password.request'))
-        ->and($register->evaluate('string(//a[@data-testid="login-forgot-password"]/@href)'))->toBe(route('password.request'))
+    expect($login->evaluate('string(//form[@id=//button[@data-testid="login-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
+        ->and($register->evaluate('string(//form[@id=//button[@data-testid="login-forgot-password"]/@form]/@action)'))->toBe(route('password.email'))
         ->and($login->query('//*[@data-testid="auth-switch-to-register"]')->length)->toBe(0)
         ->and($register->query('//*[@data-testid="auth-switch-to-login"]')->length)->toBe(0)
         ->and($forgot->evaluate('string(//a[@data-testid="auth-switch-to-login"]/@href)'))->toBe(route('login'));
