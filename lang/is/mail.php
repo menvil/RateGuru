@@ -59,4 +59,10 @@ return [
             'not_you' => 'Ef þetta varst ekki þú skaltu skrá þig inn og athuga tengda aðganga og lykilorðið þitt.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Settu lykilorð fyrir aðganginn þinn',
+        'line' => 'Þú baðst um að fá að setja lykilorð fyrir aðganginn þinn. Eftir það geturðu líka skráð þig inn með netfangi og lykilorði.',
+        'action' => 'Setja lykilorð',
+        'expire' => 'Þessi tengill rennur út eftir :count mín.',
+    ],
 ];

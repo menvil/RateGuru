@@ -59,4 +59,10 @@ return [
             'not_you' => 'Ak ste to neboli vy, prihláste sa a skontrolujte svoje prepojené účty a heslo.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Nastavenie hesla',
+        'line' => 'Požiadali ste o nastavenie hesla k svojmu účtu. Po jeho nastavení sa budete môcť prihlasovať aj e-mailom a heslom.',
+        'action' => 'Nastaviť heslo',
+        'expire' => 'Platnosť tohto odkazu vyprší o :count min.',
+    ],
 ];

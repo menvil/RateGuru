@@ -59,4 +59,10 @@ return [
             'not_you' => 'Kui see polnud teie, logige sisse ning kontrollige oma ühendatud kontosid ja parooli.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Määrake oma parool',
+        'line' => 'Soovisite määrata oma kontole parooli. Pärast seda saate sisse logida ka oma e-posti aadressi ja parooliga.',
+        'action' => 'Määra parool',
+        'expire' => 'See link aegub :count minuti pärast.',
+    ],
 ];

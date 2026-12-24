@@ -59,4 +59,10 @@ return [
             'not_you' => 'Jos et tehnyt tätä itse, kirjaudu sisään ja tarkista yhdistetyt tilisi ja salasanasi.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Aseta salasanasi',
+        'line' => 'Olet pyytänyt salasanan asettamista tilillesi. Kun salasana on asetettu, voit kirjautua myös sähköpostiosoitteella ja salasanalla.',
+        'action' => 'Aseta salasana',
+        'expire' => 'Tämä linkki vanhenee :count minuutin kuluttua.',
+    ],
 ];

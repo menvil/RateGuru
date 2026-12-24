@@ -59,4 +59,10 @@ return [
             'not_you' => 'Falls Sie das nicht waren, melden Sie sich an und prüfen Sie Ihre verbundenen Konten und Ihr Passwort.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Legen Sie Ihr Passwort fest',
+        'line' => 'Sie haben darum gebeten, ein Passwort für Ihr Konto festzulegen. Sobald es festgelegt ist, können Sie sich auch mit Ihrer E-Mail-Adresse und Ihrem Passwort anmelden.',
+        'action' => 'Passwort festlegen',
+        'expire' => 'Dieser Link läuft in :count Minuten ab.',
+    ],
 ];

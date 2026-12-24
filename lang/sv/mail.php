@@ -59,4 +59,10 @@ return [
             'not_you' => 'Om det inte var du, logga in och kontrollera dina kopplade konton och ditt lösenord.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Ange ett lösenord för ditt konto',
+        'line' => 'Du har bett om att få ange ett lösenord för ditt konto. Därefter kan du även logga in med din e-postadress och ditt lösenord.',
+        'action' => 'Ange ett lösenord',
+        'expire' => 'Länken slutar gälla om :count minuter.',
+    ],
 ];

@@ -59,4 +59,10 @@ return [
             'not_you' => 'Bunu siz yapmadıysanız giriş yapın, bağlı hesaplarınızı ve şifrenizi kontrol edin.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Şifrenizi belirleyin',
+        'line' => 'Hesabınız için şifre belirleme isteğinde bulundunuz. Şifrenizi belirledikten sonra e-posta adresiniz ve şifrenizle de giriş yapabilirsiniz.',
+        'action' => 'Şifre belirle',
+        'expire' => 'Bu bağlantının süresi :count dakika içinde dolacak.',
+    ],
 ];

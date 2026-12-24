@@ -59,4 +59,10 @@ return [
             'not_you' => 'Če to niste bili vi, se prijavite ter preverite povezane račune in svoje geslo.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Nastavitev gesla',
+        'line' => 'Zahtevali ste nastavitev gesla za svoj račun. Ko ga nastavite, se lahko prijavljate tudi z e-poštnim naslovom in geslom.',
+        'action' => 'Nastavi geslo',
+        'expire' => 'Ta povezava poteče čez :count min.',
+    ],
 ];

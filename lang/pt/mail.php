@@ -59,4 +59,10 @@ return [
             'not_you' => 'Se não foi você, entre e verifique suas contas conectadas e sua senha.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Defina sua senha',
+        'line' => 'Você pediu para definir uma senha para sua conta. Depois de defini-la, você também poderá entrar com seu e-mail e senha.',
+        'action' => 'Definir uma senha',
+        'expire' => 'Este link expirará em :count minutos.',
+    ],
 ];

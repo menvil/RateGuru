@@ -59,4 +59,10 @@ return [
             'not_you' => 'Nëse nuk ishit ju, hyni dhe kontrolloni llogaritë e lidhura dhe fjalëkalimin.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Vendosja e fjalëkalimit',
+        'line' => 'Kërkuat të vendosni një fjalëkalim për llogarinë tuaj. Pas kësaj mund të hyni edhe me email-in dhe fjalëkalimin.',
+        'action' => 'Vendos një fjalëkalim',
+        'expire' => 'Kjo lidhje do të skadojë pas :count minutash.',
+    ],
 ];

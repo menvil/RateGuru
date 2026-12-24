@@ -59,4 +59,10 @@ return [
             'not_you' => 'Si ce n’était pas vous, connectez-vous et vérifiez vos comptes associés ainsi que votre mot de passe.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Définissez votre mot de passe',
+        'line' => 'Vous avez demandé à définir un mot de passe pour votre compte. Vous pourrez ensuite vous connecter aussi avec votre adresse e-mail et votre mot de passe.',
+        'action' => 'Définir un mot de passe',
+        'expire' => 'Ce lien expirera dans :count minutes.',
+    ],
 ];

@@ -59,4 +59,10 @@ return [
             'not_you' => 'Jei tai buvote ne jūs, prisijunkite ir patikrinkite savo susietas paskyras bei slaptažodį.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Slaptažodžio nustatymas',
+        'line' => 'Pateikėte prašymą nustatyti savo paskyros slaptažodį. Kai jį nustatysite, galėsite prisijungti ir el. pašto adresu bei slaptažodžiu.',
+        'action' => 'Nustatyti slaptažodį',
+        'expire' => 'Ši nuoroda nustos galioti po :count min.',
+    ],
 ];

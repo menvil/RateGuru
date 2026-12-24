@@ -59,4 +59,10 @@ return [
             'not_you' => 'Ako to nijeste bili vi, prijavite se i provjerite svoje povezane naloge i lozinku.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Postavite svoju lozinku',
+        'line' => 'Zatražili ste postavljanje lozinke za svoj nalog. Kada je postavite, moći ćete da se prijavljujete i pomoću e-maila i lozinke.',
+        'action' => 'Postavi lozinku',
+        'expire' => 'Ovaj link ističe za :count min.',
+    ],
 ];

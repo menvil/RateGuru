@@ -33,8 +33,9 @@ class NewPasswordController extends Controller
      */
     public function store(ResetPasswordRequest $request, ResetPasswordAction $resetPassword): RedirectResponse
     {
+        // What the password broker finds the account by, and nothing else: it looks for whatever it is given.
         /** @var array{token: string, email: string, password: string} $validated */
-        $validated = $request->validated();
+        $validated = $request->safe()->only(['token', 'email', 'password']);
 
         // Reached from the emailed link while signed in to the same account —
         // how an account created through Google or Facebook sets its first
@@ -52,6 +53,8 @@ class NewPasswordController extends Controller
             return redirect()->route('profile.edit')->with('status', 'password-set');
         }
 
-        return redirect()->route('login')->with('status', __($status));
+        return redirect()->route('login')->with('status', filled($request->validated(ResetPasswordRequest::FIRST_FIELD))
+            ? __('profile.password.set_done')
+            : __($status));
     }
 }

@@ -59,4 +59,10 @@ return [
             'not_you' => 'Ja tas nebijāt jūs, piesakieties un pārbaudiet savus savienotos kontus un paroli.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Paroles iestatīšana',
+        'line' => 'Jūs pieprasījāt paroles iestatīšanu savam kontam. Kad parole būs iestatīta, varēsiet pieteikties arī ar e-pastu un paroli.',
+        'action' => 'Iestatīt paroli',
+        'expire' => 'Šī saite zaudēs derīgumu pēc :count min.',
+    ],
 ];

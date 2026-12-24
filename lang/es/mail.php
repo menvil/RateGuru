@@ -59,4 +59,10 @@ return [
             'not_you' => 'Si no fue usted, inicie sesión y revise sus cuentas conectadas y su contraseña.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Cree su contraseña',
+        'line' => 'Ha solicitado crear una contraseña para su cuenta. Cuando la haya creado, también podrá iniciar sesión con su correo electrónico y su contraseña.',
+        'action' => 'Crear una contraseña',
+        'expire' => 'Este enlace caducará en :count minutos.',
+    ],
 ];

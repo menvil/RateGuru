@@ -59,4 +59,10 @@ return [
             'not_you' => 'Jika ini bukan anda, log masuk dan semak akaun yang disambungkan serta kata laluan anda.',
         ],
     ],
+    'set_password' => [
+        'subject' => 'Tetapkan kata laluan anda',
+        'line' => 'Anda meminta untuk menetapkan kata laluan bagi akaun anda. Selepas itu anda juga boleh log masuk dengan e-mel dan kata laluan anda.',
+        'action' => 'Tetapkan kata laluan',
+        'expire' => 'Pautan ini akan tamat tempoh dalam :count minit.',
+    ],
 ];
