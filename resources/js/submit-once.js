@@ -2,7 +2,8 @@
 // the last one, so a double click on "Email me a link" would show the answer to the second request and never the one
 // that says the link was sent. The form is aria-busy meanwhile, and its button dimmed (app.css).
 //
-// A form this page's own scripts answer (preventDefault) keeps its own count of presses and is left alone.
+// A form this page's own scripts answer (preventDefault) keeps its own count of presses and is left alone — unless they
+// come after this one and let the form go themselves, once they have the answer (password-link.js).
 const FORM = 'form[data-submit-once]';
 
 // The person may have stopped the page loading, or the network may have lost the request: the form works again by itself.
@@ -13,7 +14,7 @@ const timers = new WeakMap();
 // The form, and the buttons that send it from elsewhere on the page: a press on one shows on that button.
 const withButtons = (form) => [form, ...[...form.elements].filter((element) => ! form.contains(element))];
 
-const letGo = (form) => {
+export const letGo = (form) => {
     // A page the browser kept goes on counting once it is back: the count of an earlier press must not end a later one's.
     window.clearTimeout(timers.get(form));
     withButtons(form).forEach((element) => element.removeAttribute('aria-busy'));

@@ -34,6 +34,10 @@ const FORGOT_PASSWORD_PANEL = '[data-testid="auth-modal-forgot-password-panel"]'
 /** Whether the dialog is on screen, as one expression a test can wait for. */
 const AUTH_MODAL_SHOWN = 'getComputedStyle(document.querySelector(\'[data-testid="auth-modal"]\')).display !== "none"';
 
+/** Whether the dialog says that a link was sent, and whether it says when another can be. */
+const RESET_LINK_SENT = '!! document.querySelector(\'[data-testid="auth-modal-reset-link-sent"]\')?.getClientRects().length';
+const RESET_LINK_WAIT = '!! document.querySelector(\'[data-testid="auth-modal-reset-link-wait"]\')?.getClientRects().length';
+
 /** The vertical position of an element inside one of the modal's panels. */
 function topOf(string $panel, string $testId): string
 {
@@ -139,13 +143,16 @@ it('asks for a reset link in the same dialog, with the address typed so far, and
             ->assertValue('[data-testid="auth-modal-forgot-password-email"]', $kept);
     }
 
-    // The same on the page a refused address comes back to.
-    submitAndWaitForNewPage($page, '[data-testid="auth-modal-forgot-password-submit"]')
+    // One with no account is refused under the field, which has the focus to put it right.
+    pressAndStayOnThePage($page, '[data-testid="auth-modal-forgot-password-submit"]', 'document.querySelector(\'[data-testid="auth-modal-forgot-password-form"] [role="alert"]\')?.textContent.trim() === "We can\'t find an account with that email address."')
         ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'remembered@rateguru.test')
+        ->assertScript('document.activeElement.id', 'modal-forgot-password-email')
+        ->assertScript('document.querySelector(\'[data-testid="auth-modal-forgot-password-form"]\').hasAttribute("aria-busy")', false)
         ->click(FORGOT_PASSWORD_PANEL.' [data-testid="auth-switch-to-login"]')
         ->type('[data-testid="modal-email-first-email"]', 'forgetful@rateguru.test')
         ->click(SIGN_IN_PANEL.' [data-testid="social-unavailable-set-password"]')
-        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'forgetful@rateguru.test');
+        ->assertValue('[data-testid="auth-modal-forgot-password-email"]', 'forgetful@rateguru.test')
+        ->assertScript('document.querySelectorAll(\'[data-testid="auth-modal-forgot-password-form"] [role="alert"]\').length', 0);
 });
 
 it('offers to set a password once, in the step of an account whose provider is switched off', function () {
@@ -178,11 +185,54 @@ it('names the provider an account without a password signs in with, and emails t
     waitForScript($page, 'document.activeElement.dataset.testid', 'modal-email-first-provider-lines');
     expect($page->script('getComputedStyle(document.activeElement).outlineStyle'))->toBe('none');
 
-    submitAndWaitForNewPage($page, '[data-testid="modal-email-first-set-password"]')
+    pressAndStayOnThePage($page, '[data-testid="modal-email-first-set-password"]', RESET_LINK_SENT)
         ->assertSeeIn('[data-testid="auth-modal-title-forgot-password"]', 'Set a password')
         ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', 'We sent a link to set your password to social.only@rateguru.test.')
         ->assertMissing('[data-testid="auth-modal-forgot-password-form"]');
-    Notification::assertSentTo($user, ResetPassword::class);
+    Notification::assertSentToTimes($user, ResetPassword::class, 1);
+    waitForScript($page, 'document.activeElement.getAttribute("role")', 'status');
+
+    // Back where the person was, for the same address.
+    $page->click(FORGOT_PASSWORD_PANEL.' [data-testid="auth-switch-to-login"]')
+        ->assertVisible('[data-testid="modal-email-first-provider"]')
+        ->assertSeeIn('[data-testid="modal-email-first-shown"]', 'social.only@rateguru.test');
+});
+
+it('says that a link was sent, with a press that was double, and leaves alone a dialog closed meanwhile', function () {
+    Notification::fake();
+    User::factory()->create(['email' => 'forgetful@rateguru.test']);
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+    continueWithEmail($page, 'forgetful@rateguru.test', 'password');
+
+    // The answer waits until the test lets it in.
+    $page->script('() => { const ask = window.fetch.bind(window); window.fetch = async (...request) => { const answer = await ask(...request); await new Promise((go) => { window.__rgLetIn = go; }); return answer; }; return true; }');
+    $button = 'document.querySelector(\'[data-testid="auth-modal-login-forgot-password"]\')';
+    $page->script("() => { {$button}.click(); {$button}.click(); return true; }");
+    waitForScript($page, 'typeof window.__rgLetIn === "function"', true);
+    expect($page->script("{$button}.getAttribute('aria-busy')"))->toBe('true');
+
+    $page->click(AUTH_MODAL.' [data-testid="modal-close"]');
+    waitForScript($page, AUTH_MODAL_SHOWN, false);
+    $page->script('() => { window.__rgLetIn(); return true; }');
+    waitForScript($page, "{$button}.hasAttribute('aria-busy')", false);
+
+    expect($page->script(AUTH_MODAL_SHOWN))->toBeFalse();
+    Notification::assertCount(1);
+});
+
+it('sends the link with the page itself when its own request gets no answer, still for setting a password', function () {
+    Notification::fake();
+    $user = User::factory()->withoutPassword()->create(['email' => 'social.only@rateguru.test']);
+    SocialAccount::factory()->google()->for($user)->create();
+
+    $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
+    continueWithEmail($page, 'social.only@rateguru.test', 'provider');
+    $page->script('() => { window.fetch = () => Promise.reject(new TypeError("Failed to fetch")); return true; }');
+
+    submitAndWaitForNewPage($page, '[data-testid="modal-email-first-set-password"]')
+        ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', 'We sent a link to set your password to social.only@rateguru.test.');
+    Notification::assertSentToTimes($user, ResetPassword::class, 1);
 });
 
 it('says where the reset link went without asking for the email again, and lets it be put right', function () {
@@ -193,14 +243,14 @@ it('says where the reset link went without asking for the email again, and lets 
 
     continueWithEmail($page, 'forgetful@rateguru.test', 'password');
 
-    submitAndWaitForNewPage($page, SIGN_IN_PANEL.' [data-testid="auth-modal-login-forgot-password"]')
+    pressAndStayOnThePage($page, SIGN_IN_PANEL.' [data-testid="auth-modal-login-forgot-password"]', RESET_LINK_SENT)
         ->assertVisible('[data-testid="auth-modal-reset-link-sent"]')
         ->assertSeeIn('[data-testid="auth-modal-reset-link-email"]', 'forgetful@rateguru.test')
         // The question for the email, and its field, are out of sight.
         ->assertMissing('[data-testid="auth-modal-forgot-password-form"]');
 
     // Asked for again at once: the same screen, with when another can be asked for.
-    submitAndWaitForNewPage($page, '[data-testid="auth-modal-reset-link-resend"]')
+    pressAndStayOnThePage($page, '[data-testid="auth-modal-reset-link-resend"]', RESET_LINK_WAIT)
         ->assertVisible('[data-testid="auth-modal-reset-link-sent"]')
         ->assertSeeIn('[data-testid="auth-modal-reset-link-wait"]', 'You can request a new link in 1 min.')
         ->click('[data-testid="auth-modal-reset-link-change"]')
@@ -251,15 +301,22 @@ it('starts from the email again when opened anew after a wrong password, the ref
         ->assertVisible('[data-testid="auth-modal-register-form"]');
 });
 
-it('takes a refused reset link\'s words away once the person has moved on from them', function (string $movingOn) {
+it('takes a refused reset link\'s words away once the person has moved on from them', function (string $movingOn, string $answered) {
     $page = visit(route('feed'))->click('[data-testid="header-login-link"]');
 
     // The state itself: the way there from the sign-in screen has its own tests.
     $page->script("() => { window.dispatchEvent(new CustomEvent('open-auth-modal', { detail: { mode: 'forgot-password' } })); return true; }");
     $page->type('[data-testid="auth-modal-forgot-password-email"]', 'nobody@rateguru.test');
 
-    submitAndWaitForNewPage($page, '[data-testid="auth-modal-forgot-password-submit"]')
-        ->assertSeeIn(FORGOT_PASSWORD_PANEL, "We can't find an account with that email address.");
+    // Refused with a whole page, as without a script, or in place: the words go the same way.
+    if ($answered === 'with a new page') {
+        $page->script('() => { window.fetch = () => Promise.reject(new TypeError("Failed to fetch")); return true; }');
+        submitAndWaitForNewPage($page, '[data-testid="auth-modal-forgot-password-submit"]');
+    } else {
+        pressAndStayOnThePage($page, '[data-testid="auth-modal-forgot-password-submit"]', "document.querySelectorAll('".FORGOT_PASSWORD_PANEL." [data-server-error]').length === 1");
+    }
+
+    $page->assertSeeIn(FORGOT_PASSWORD_PANEL, "We can't find an account with that email address.");
 
     if ($movingOn === 'types another address') {
         $page->type('[data-testid="auth-modal-forgot-password-email"]', 'someone@rateguru.test');
@@ -273,7 +330,8 @@ it('takes a refused reset link\'s words away once the person has moved on from t
     }
 
     waitForScript($page, "document.querySelectorAll('".FORGOT_PASSWORD_PANEL." [data-server-error]').length", 0);
-})->with(['types another address', 'goes to the sign-in screen', 'closes the dialog and opens it anew']);
+})->with(['types another address', 'goes to the sign-in screen', 'closes the dialog and opens it anew'])
+    ->with(['in place', 'with a new page']);
 
 it('stays on the email when opened anew, whatever a lookup asked before that still answers', function () {
     User::factory()->create(['email' => 'known@rateguru.test']);

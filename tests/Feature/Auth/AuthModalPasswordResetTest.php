@@ -83,6 +83,35 @@ it('speaks of setting a password to an account that signs in with a provider, fr
     'the sign-in page' => fn (): array => [[], '/login', '/forgot-password', 'reset-link', '//title'],
 ]);
 
+it('answers the dialog\'s own script with the screen a whole page would show', function () {
+    Notification::fake();
+    $user = User::factory()->withoutPassword()->create(['email' => 'ivan@example.com']);
+    $fields = ['email' => 'Ivan@Example.com', '_auth_set_password' => '1'] + authModalFields('forgot-password', '/?sort=top');
+    $ask = fn (array $extra = []): array => $this->postJson('/forgot-password', $fields + $extra)->assertOk()->assertSessionMissing('auth_modal')->json();
+    $says = fn (array $answer, string $testId): string => trim(livewireDom($answer['panel'])->evaluate('normalize-space(string(//*[@data-testid="auth-modal-reset-link-'.$testId.'"]))'));
+
+    $first = $ask();
+    expect($first)->toHaveKeys(['email', 'title', 'panel'])
+        ->and($first['email'])->toBe('ivan@example.com')
+        ->and($first['title'])->toBe(trans('profile.password.set_title'))
+        ->and($says($first, 'sent'))->toContain(trans('profile.password.set_sent', ['email' => 'ivan@example.com']))
+        ->and($says($first, 'wait'))->toBe('')
+        ->and(livewireDom($first['panel'])->evaluate('string(//form[@data-password-link]//input[@name="_auth_return_to"]/@value)'))->toBe('/?sort=top');
+
+    // Within the minute: when another can be asked for, and not that it was sent again.
+    $second = $ask(['_auth_resend' => '1']);
+    expect($says($second, 'wait'))->toBe(trans('auth.verify_email.throttled', ['minutes' => 1]))
+        ->and($says($second, 'sent'))->not->toContain(trans('auth.forgot_password.sent_again'));
+
+    $this->travel(2)->minutes();
+    expect($says($ask(['_auth_resend' => '1']), 'sent'))->toContain(trans('auth.forgot_password.sent_again'));
+    Notification::assertSentToTimes($user, ResetPassword::class, 2);
+
+    $this->postJson('/forgot-password', ['email' => 'nobody@example.com'] + $fields)
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.email.0', trans('passwords.user'));
+});
+
 it('has the address the link went to ready when the person goes back to logging in', function () {
     Notification::fake();
     User::factory()->create(['email' => 'ivan@example.com']);

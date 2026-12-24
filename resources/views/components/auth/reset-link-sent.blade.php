@@ -61,7 +61,7 @@
 
         <p class="mt-4 text-sm text-rg-muted">{{ __('auth.forgot_password.not_arrived') }}</p>
 
-        <form method="POST" action="{{ route('password.email') }}" class="mt-6" data-submit-once>
+        <form method="POST" action="{{ route('password.email') }}" class="mt-6" data-submit-once @if ($isModal) data-password-link @endif>
             @csrf
 
             @if ($isModal)
@@ -80,6 +80,10 @@
             </x-secondary-button>
             <x-auth.link-wait :minutes="$wait" id="{{ $testId }}-wait" class="mt-2" data-testid="{{ $testId }}-wait" />
             <x-input-error :messages="$active ? $bag->get('email') : []" class="mt-2" role="alert" data-testid="{{ $testId }}-refused" />
+            @if ($isModal)
+                {{-- For password-link.js, which has the answer without a reload: what was refused, said here. --}}
+                <template data-refusal data-too-many="{{ __('auth.email_first.too_many') }}"><x-input-error :messages="['']" class="mt-2" role="alert" /></template>
+            @endif
         </form>
     </div>
 

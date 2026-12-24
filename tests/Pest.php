@@ -9117,6 +9117,22 @@ function submitAndWaitForNewPage(mixed $page, string $submit): mixed
 }
 
 /**
+ * Presses a button the page answers by itself: waits for what the answer brings
+ * and proves that no new page came with it. A value on window survives only as
+ * long as the document does.
+ */
+function pressAndStayOnThePage(mixed $page, string $button, string $brings): mixed
+{
+    $page->script('window.__rgSameDocument = true');
+    $page->click($button);
+
+    waitForScript($page, $brings, true);
+    expect($page->script('window.__rgSameDocument === true'))->toBeTrue();
+
+    return $page;
+}
+
+/**
  * Opens the upload form from the header and returns once the server has
  * answered the opening. Opening asks the server to reset the form, and
  * Livewire sends that request a few milliseconds after the click with every

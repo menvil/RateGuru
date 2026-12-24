@@ -61,6 +61,29 @@ window.rgAuthModal = function ({ open = false, mode = 'login', carried = '' } = 
             this.showChallenge();
         },
 
+        // The link went out, asked for from the dialog itself or from a game's sign-up under it (password-link.js): the
+        // screen that says so takes the form's place, drawn by the server. A person who closed the dialog meanwhile is
+        // done with it.
+        linkSent({ email, title, panel, fromDialog }) {
+            if (fromDialog && ! this.open) {
+                return;
+            }
+
+            this.$root.querySelector('[data-auth-panel="forgot-password"]').innerHTML = panel;
+            this.$root.querySelector('[data-auth-title="forgot-password"]').textContent = title;
+
+            // Logging in goes on with the address the link went to, on the step it was on or, for another one, anew.
+            const screen = this.screen();
+
+            if (screen && screen.email !== email) {
+                screen.change();
+                screen.email = email;
+            }
+
+            this.carried = email;
+            this.show({ mode: 'forgot-password' });
+        },
+
         // The reset-link form does not ask again for an address typed on the sign-in screen: it takes the one there, and
         // takes it again once another is typed there. One typed into the form itself since then stays.
         carryAddress() {

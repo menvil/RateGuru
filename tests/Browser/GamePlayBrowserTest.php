@@ -247,7 +247,7 @@ it('logs a returning player in from the result: the email first, then their pass
     $page->assertNoJavaScriptErrors();
 });
 
-it('emails a player the link to choose a password, and says so over the result they come back to', function (?string $password, string $step, string $button, string $words) {
+it('emails a player the link to choose a password, and says so over the result they are on', function (?string $password, string $step, string $button, string $words) {
     Notification::fake();
     $user = User::factory()->create(['email' => 'returning@example.test', 'password' => $password]);
     SocialAccount::factory()->google()->for($user)->create();
@@ -266,7 +266,7 @@ it('emails a player the link to choose a password, and says so over the result t
     $page->click('[data-testid="game-signup-continue"]');
     waitForScript($page, "document.querySelector('[data-testid=\"game-signup\"]').dataset.signupStep", $step);
 
-    submitAndWaitForNewPage($page, "[data-testid=\"{$button}\"]")
+    pressAndStayOnThePage($page, "[data-testid=\"{$button}\"]", "!! document.querySelector('[data-testid=\"auth-modal-reset-link-sent\"]')?.getClientRects().length")
         ->assertPathIs('/games/'.$this->draft['game']->slug)
         ->assertSeeIn('[data-testid="auth-modal-reset-link-sent"]', $words)
         ->assertPresent('[data-testid="game-signup"]');
