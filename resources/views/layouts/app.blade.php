@@ -66,9 +66,9 @@
             $pushAsking = \App\Models\PushSetting::askingFor(auth()->user());
             $appInstalling = \App\Models\PushSetting::installingFor(auth()->user());
         @endphp
-        {{-- What only some pages run: the offers' and the Notifications page's push.js, a game's rounds
+        {{-- What only some pages run: the offers' and the notification settings' push.js, a game's rounds
              (page-scripts). In the head, so a page wire:navigate brings in has them before Alpine draws it. --}}
-        @if ($pushAsking !== null || $appInstalling !== null || request()->routeIs('push.settings'))
+        @if ($pushAsking !== null || $appInstalling !== null || request()->routeIs('push.settings', 'profile.edit'))
             @vite('resources/js/push.js')
         @endif
         @stack('page-scripts')
@@ -269,16 +269,6 @@
                                         class="flex items-center gap-2 rounded-rgSm px-3 py-2 text-sm font-medium text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text"
                                     >
                                         {{ __('saved_posts.saved_posts') }}
-                                    </a>
-                                    @endif
-
-                                    @if(\App\Models\PushSetting::offeredTo(auth()->user()))
-                                    <a
-                                        href="{{ route('push.settings') }}"
-                                        data-testid="nav-push-settings"
-                                        class="flex items-center gap-2 rounded-rgSm px-3 py-2 text-sm font-medium text-rg-text2 transition hover:bg-rg-card2 hover:text-rg-text"
-                                    >
-                                        {{ __('push.menu') }}
                                     </a>
                                     @endif
 

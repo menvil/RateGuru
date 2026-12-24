@@ -63,9 +63,11 @@
                 </div>
             </div>
 
-            <div class="rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6">
+            {{-- Where the bell's list leads; the site's header stays above it. --}}
+            <div id="notifications" class="scroll-mt-20 rounded-rgCard border border-rg-border bg-rg-card p-5 sm:p-6" data-testid="notification-settings-section">
                 <div class="max-w-xl">
-                    <livewire:settings.notification-preferences-form />
+                    <livewire:notifications.notice-choices />
+                    <livewire:push.notification-settings-page :on-profile="true" />
                 </div>
             </div>
 

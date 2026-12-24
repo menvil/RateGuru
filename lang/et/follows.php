@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Jälgimise funktsioon on välja lülitatud.',
     'notifications' => [
         'followed_author_posted' => ':author avaldas uue postituse: :title',
-        'preference_label' => 'Teavita mind, kui minu jälgitavad autorid avaldavad uusi postitusi',
-        'preference_description' => 'Saate saidil teavitusi, kui keegi, keda jälgite, avaldab uue postituse.',
     ],
 ];

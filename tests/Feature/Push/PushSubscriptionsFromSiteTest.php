@@ -196,6 +196,27 @@ it('lets a device turn notifications off while nobody new may subscribe', functi
     expect($device->refresh()->gone_at)->not->toBeNull();
 });
 
+it('hides a member\'s device from them while pushes are off, unless it came with notifications on: then it still says they were turned off', function () {
+    pushReady();
+    $sent = browserPushSubscription();
+    PushSubscription::factory()->create(['endpoint' => $sent['endpoint'], 'endpoint_hash' => PushSubscription::hashOf($sent['endpoint']), 'auth' => $sent['keys']['auth']]);
+    PushSetting::query()->whereKey(1)->update(['mode' => PushMode::Off]);
+    $hidden = function (string $html): bool {
+        expect(preg_match('/data-testid="push-settings-page"\s+class="([^"]*)"/', $html, $found))->toBe(1);
+
+        return in_array('hidden', explode(' ', $found[1]), true);
+    };
+
+    $page = Livewire::actingAs(User::factory()->create())->test(NotificationSettingsPage::class, ['onProfile' => true]);
+    expect($hidden($page->html()))->toBeTrue();
+
+    $page->call('identify', $sent);
+    expect($hidden($page->html()))->toBeFalse();
+
+    $page->call('turnOff');
+    expect($hidden($page->html()))->toBeFalse();
+});
+
 it('shows a guest this device\'s choices once the browser says which subscription is its own, and keeps them', function () {
     pushReady();
     $sent = browserPushSubscription();
@@ -237,7 +258,7 @@ it('carries a member\'s choice to every device they are signed in on, keeping ea
     $laptop = PushSubscription::factory()->create(['user_id' => $member->id, 'kinds_off' => ['top_of_day']]);
     $someoneElse = PushSubscription::factory()->create(['user_id' => User::factory()->create()->id]);
 
-    Livewire::actingAs($member)->test(NotificationSettingsPage::class)->call('identify', $sent)->call('toggleKind', 'come_back')->call('pause');
+    Livewire::actingAs($member)->test(NotificationSettingsPage::class, ['onProfile' => true])->call('identify', $sent)->call('toggleKind', 'come_back')->call('pause');
 
     expect($laptop->refresh()->kinds_off)->toBe(['top_of_day', 'come_back'])
         ->and($laptop->paused_until)->not->toBeNull()
@@ -258,7 +279,7 @@ it('gives a device newly tied to a member the member\'s choices', function () {
         ->and($guestDevice->kinds_off)->toBe(['rematch']);
 });
 
-it('offers the Notifications page in the menus only where notifications are offered, and says so on the page itself', function () {
+it('offers a guest the Notifications page in the sidebar only where notifications are offered, and says so on the page itself', function () {
     $this->get('/notifications')->assertOk()->assertSee(__('push.settings.unavailable'));
     $this->get('/about')->assertOk()->assertDontSee('data-testid="sidebar-push-settings"', false);
 
@@ -266,7 +287,8 @@ it('offers the Notifications page in the menus only where notifications are offe
 
     $this->get('/about')->assertOk()->assertSee('data-testid="sidebar-push-settings"', false);
     $this->get('/notifications')->assertOk()->assertDontSee(__('push.settings.unavailable'))->assertSee(__('push.settings.turn_on'));
-    $this->actingAs(User::factory()->create())->get('/about')->assertSee('data-testid="nav-push-settings"', false);
+    // A member has them where they edit their profile.
+    $this->actingAs(User::factory()->create())->get('/about')->assertDontSee('data-testid="sidebar-push-settings"', false);
 });
 
 it('renews a subscription in place when its browser replaces it, on the old one\'s auth secret alone', function () {

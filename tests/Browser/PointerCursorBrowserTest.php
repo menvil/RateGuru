@@ -43,7 +43,17 @@ it('shows the pointer on every control of the feed', function () {
     expect(controlsWithoutPointer(pointerCursorPage(route('feed'))))->toBe([]);
 });
 
-it('shows the pointer on the profile controls, including link-styled buttons, checkboxes and the file picker', function () {
+it('shows the pointer on the switches of the notification settings and what they are named by', function () {
+    actingAs(User::factory()->create());
+
+    $page = pointerCursorPage(route('profile.edit'));
+
+    expect(controlsWithoutPointer($page))->toBe([])
+        ->and($page->script("(() => ['#notice-kind-votes', 'label[for=\"notice-kind-votes\"]'].map((control) => getComputedStyle(document.querySelector(control)).cursor))()"))
+        ->toBe(['pointer', 'pointer']);
+});
+
+it('shows the pointer on the profile controls, including link-styled buttons and the file picker', function () {
     actingAs(User::factory()->unverified()->create());
 
     $page = pointerCursorPage(route('profile.edit'));
@@ -51,16 +61,12 @@ it('shows the pointer on the profile controls, including link-styled buttons, ch
     expect(controlsWithoutPointer($page))->toBe([])
         ->and($page->script(<<<'JS'
             (() => ({
-                checkbox: getComputedStyle(document.querySelector('#notify_followed_author_posts')).cursor,
-                checkboxLabel: getComputedStyle(document.querySelector('label[for="notify_followed_author_posts"]')).cursor,
                 avatarPicker: getComputedStyle(document.querySelector('#edit-avatar')).cursor,
                 avatarButton: getComputedStyle(document.querySelector('#edit-avatar'), '::file-selector-button').cursor,
                 resendVerification: getComputedStyle(document.querySelector('button[form="send-verification"]')).cursor,
                 language: getComputedStyle(document.querySelector('#locale')).cursor,
             }))()
         JS))->toBe([
-            'checkbox' => 'pointer',
-            'checkboxLabel' => 'pointer',
             'avatarPicker' => 'pointer',
             'avatarButton' => 'pointer',
             'resendVerification' => 'pointer',

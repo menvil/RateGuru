@@ -2,6 +2,7 @@
 
 namespace App\Notifications;
 
+use App\Enums\NoticeKind;
 use App\Models\EngagementChallengeEntry;
 use Illuminate\Notifications\Notification;
 
@@ -19,7 +20,8 @@ final class ChallengeCompletedNotification extends Notification
     /** @return array<int, string> */
     public function via(object $notifiable): array
     {
-        return ['database'];
+        // A prize that waits for a check is told whatever they chose.
+        return $this->prize === EngagementChallengeEntry::IN_REVIEW ? ['database'] : NoticeKind::Engagement->channelsTo($notifiable);
     }
 
     /** @return array<string, mixed> */

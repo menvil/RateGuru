@@ -38,13 +38,12 @@ that is down costs a member nothing but the moment.
 A notice read — in the bell, or by the moment that shows it — goes the same
 way, so the member's other pages follow.
 
-**The message is the count, when it was counted and which notice is the
-newest, and nothing else.** The newest is a mark that changes also when that
-notice says more than before, the count staying: an open list is then drawn
-again. Two
-messages, or a message and an answer of the site, may arrive in either order:
-the page keeps the one counted last. The moment is taken before the count, so
-whatever had happened by then is in it. The words of a notice depend on
+**The message is the count, when it was counted and a mark of the unread
+notices the bell lists, and nothing else.** The mark (`newest`) changes also
+when one of them says more than before, the count staying: an open list is then
+drawn again. Two messages, or a message and an answer of the site, may arrive
+in either order: the page keeps the one counted last. The moment is taken
+before the count, so whatever had happened by then is in it. The words of a notice depend on
 the language the page is read in and on what the bell shows; the page asks the
 site for them when the list is opened. `BellNoticesQuery` is the one count for
 the badge, the message and the page's own checks.
@@ -87,8 +86,8 @@ must not wait out a thousand timeouts.
 Neither request counts as a visit of the member: the page asks by itself, and
 they may be away from it. Drawing the bell's open list again is a request like
 any other and does count, so it happens only for news — another number, or
-another newest notice, which `GET /live/unread` names — and only while the page
-is looked at.
+another mark, which `GET /live/unread` answers with too — and only while the
+page is looked at.
 
 ## Keys
 

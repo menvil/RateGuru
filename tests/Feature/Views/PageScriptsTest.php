@@ -10,7 +10,7 @@ use Dom\HTMLDocument;
  * Livewire and Alpine in it, on every page — never Livewire's own script
  * beside it — and what only some pages run there too, so a page wire:navigate
  * brings in has it before Alpine draws it: push.js where the page offers
- * notifications or the app, or is the Notifications page; games.js on a game.
+ * notifications or the app, or is where they are set; games.js on a game.
  */
 beforeEach(function () {
     ProjectSettings::factory()->create();
@@ -49,7 +49,7 @@ it('loads the site’s bundle and no script of Livewire’s own, on the site’s
     'the sign-in page' => '/login',
 ]);
 
-it('loads push.js where the page offers notifications, and on the Notifications page whatever is offered', function () {
+it('loads push.js where the page offers notifications, and where they are set whatever is offered', function () {
     expect(pageScriptsAt('/notifications')['head'])->toBe(['resources/js/app.js', 'resources/js/push.js'])
         ->and(pageScriptsAt('/')['head'])->not->toContain('resources/js/push.js');
 
@@ -61,7 +61,7 @@ it('loads push.js where the page offers notifications, and on the Notifications 
     // Once only, though the asking window and the offer to install are both drawn.
     $this->actingAs(User::factory()->create());
 
-    expect(pageScriptsAt('/notifications')['head'])->toBe(['resources/js/app.js', 'resources/js/push.js']);
+    expect(pageScriptsAt('/profile')['head'])->toBe(['resources/js/app.js', 'resources/js/push.js']);
 });
 
 it('loads games.js on a game page only', function () {

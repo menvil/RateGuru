@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Ciri ikut dinyahdayakan.',
     'notifications' => [
         'followed_author_posted' => ':author menerbitkan siaran baharu: :title',
-        'preference_label' => 'Maklumkan saya apabila pengarang yang saya ikuti menerbitkan siaran baharu',
-        'preference_description' => 'Terima pemberitahuan dalam aplikasi apabila seseorang yang anda ikuti menerbitkan siaran baharu.',
     ],
 ];

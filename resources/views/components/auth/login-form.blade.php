@@ -26,7 +26,7 @@
     $idPrefix = ($isModal ? 'modal' : 'page').'-login';
     $testId = $isModal ? 'auth-modal-login' : 'login';
     $bag = ($errors ?? new ViewErrorBag)->getBag($isModal ? AuthSurfaceContext::ERROR_BAG : 'default');
-    $forgotClasses = 'cursor-pointer rounded-md text-sm text-rg-muted underline hover:text-rg-text2 focus:outline-none focus:ring-2 focus:ring-rg-accent';
+    $forgotClasses = 'cursor-pointer rounded-md text-sm text-rg-muted underline hover:text-rg-text2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rg-accent';
 @endphp
 
 <form method="POST" action="{{ route('login') }}" data-testid="{{ $testId }}-form" {{ $attributes }}>

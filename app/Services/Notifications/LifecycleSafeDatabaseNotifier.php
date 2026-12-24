@@ -4,6 +4,8 @@ namespace App\Services\Notifications;
 
 use App\Models\Concerns\LocksUsersInOrder;
 use App\Models\User;
+use App\Notifications\CommentRepliedNotification;
+use App\Notifications\PostCommentedNotification;
 use Illuminate\Notifications\DatabaseNotification;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\DB;
@@ -60,7 +62,7 @@ final class LifecycleSafeDatabaseNotifier
      * The notification puts the key, the comment and the others into its payload (`together`, `comment_id`, `others`),
      * which is where they are read from the next time.
      *
-     * @param  callable(User $freshIdentitySource, list<int> $others): Notification  $notification
+     * @param  callable(User $freshIdentitySource, list<int> $others): (PostCommentedNotification|CommentRepliedNotification)  $notification
      */
     public function sendTogether(int $recipientId, int $identitySourceId, string $together, int $commentId, callable $notification): bool
     {
@@ -78,6 +80,11 @@ final class LifecycleSafeDatabaseNotifier
             $others = array_values(array_unique(array_filter($people, fn (mixed $id): bool => is_int($id) && $id !== $identitySource->id)));
 
             $new = $notification($identitySource, array_slice($others, -self::MOST_TOGETHER));
+
+            // Switched off by its recipient: the one they have not read stays as it is.
+            if ($new->via($recipient) === []) {
+                return;
+            }
 
             if ($unread !== null) {
                 $unread->delete();

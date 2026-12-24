@@ -2136,3 +2136,34 @@ select:disabled {
         transition: none;
     }
 }
+
+/*
+ * Focus frames. A link, a button or a part of the page shows that it has the
+ * focus only to someone going over the page with the keyboard
+ * (keyboard-focus.js). A field someone types in keeps its own look: it says
+ * where the words go. Without scripts the browser decides, as everywhere.
+ */
+@media (scripting: enabled) {
+    html:not([data-keyboard])
+        :is(a, button, summary, video, [tabindex], input[type='checkbox'], input[type='radio']):not(input:not([type='checkbox'], [type='radio']), textarea, select):focus-visible {
+        --tw-ring-shadow: 0 0 #0000;
+        --tw-ring-offset-shadow: 0 0 #0000;
+        outline: none !important;
+    }
+}
+
+/*
+ * The comment a link led to (comment-threads.js): a wash behind it that goes by
+ * itself, to be found at a glance.
+ */
+.rg-comment-arrived {
+    animation: rg-comment-arrived 3s ease-out;
+}
+
+@keyframes rg-comment-arrived {
+    from,
+    50% {
+        background-color: var(--rg-accent-soft);
+        box-shadow: 0 0 0 8px var(--rg-accent-soft);
+    }
+}

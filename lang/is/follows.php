@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Slökkt er á möguleikanum að fylgja höfundum.',
     'notifications' => [
         'followed_author_posted' => ':author birti nýja færslu: :title',
-        'preference_label' => 'Láta mig vita þegar höfundar sem ég fylgi birta nýjar færslur',
-        'preference_description' => 'Fáðu tilkynningar á vefnum þegar einhver sem þú fylgir birtir nýja færslu.',
     ],
 ];

@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'La funzione «Segui» è disattivata.',
     'notifications' => [
         'followed_author_posted' => ':author ha pubblicato un nuovo post: :title',
-        'preference_label' => 'Avvisami quando gli autori che seguo pubblicano nuovi post',
-        'preference_description' => 'Riceva notifiche nell’app quando qualcuno che segue pubblica un nuovo post.',
     ],
 ];

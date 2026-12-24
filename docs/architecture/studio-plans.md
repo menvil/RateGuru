@@ -1902,10 +1902,12 @@ ever. The post's comment count and score it updates run under
 through its whole discussion. Several comments of one moment keep that moment,
 whenever and in whatever order they run.
 
-A vote's `occurs_at` is its own `created_at` and `updated_at` — the fourth
-argument of `VotePostAction`, `VoteCommentAction` and `VoteRatingOptionAction`,
+A vote's `occurs_at` is its own `created_at` — and for a rating its
+`updated_at` too; on a post or a comment that says when the vote was written,
+which the evening's summary goes by (`docs/architecture/notifications.md`). It
+is the fourth argument of `VotePostAction`, `VoteCommentAction` and `VoteRatingOptionAction`,
 which only the executor gives (the same test); a member's vote is dated as it is
-cast. `PostVote` takes both in its `create()`, `CommentVote` through
+cast. `PostVote` takes it in its `create()`, `CommentVote` through
 `forceFill()` on the new row only — its `$fillable` is not widened — and
 `RatingVote` in its `upsert()`, whose update leaves an answer's `created_at` as
 it was. The post's counters and score, and the comment's counters, run under

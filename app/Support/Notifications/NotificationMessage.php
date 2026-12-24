@@ -17,7 +17,8 @@ use Illuminate\Support\HtmlString;
  * Three payload shapes exist and all three have to render:
  *
  *   1. `message_key` + `message_params` — everything written from now on —
- *      and `message_count` where the sentence has plural forms;
+ *      and `message_count` where the sentence has plural forms; a parameter
+ *      may be a piece with a key, a count and parameters of its own;
  *   2. `message` — rows written before that, kept readable rather than
  *      rewritten, because a backfill can be wrong and a fallback cannot;
  *   3. neither — a payload from a notification type nobody anticipated.
@@ -113,6 +114,21 @@ final class NotificationMessage
             $params['name'] ??= (string) $params['username'];
         }
 
-        return $params;
+        return array_map(self::piece(...), $params);
+    }
+
+    /**
+     * A parameter as the sentence takes it: as it is, or put together first where it is a piece of the sentence with a
+     * key of its own — "12 upvotes" in "12 upvotes and 3 new followers", each number with its own plural form.
+     */
+    private static function piece(mixed $param): mixed
+    {
+        if (! is_array($param) || ! is_string($param['key'] ?? null)) {
+            return $param;
+        }
+
+        $params = array_map(self::piece(...), $param['params'] ?? []);
+
+        return isset($param['count']) ? trans_choice($param['key'], (int) $param['count'], $params) : __($param['key'], $params);
     }
 }

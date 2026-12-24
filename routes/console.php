@@ -194,6 +194,9 @@ Schedule::command('push:send')->everyMinute()->withoutOverlapping(5)->runInBackg
 // Each person's push for the day, queued while their evening slot is open
 // (docs/architecture/push.md, "The daily push"); push:send sends it at the hour.
 Schedule::command('push:plan')->everyTenMinutes()->withoutOverlapping(10)->runInBackground();
+// What the day brought each member, in one notice, in the evening of their own
+// time (docs/architecture/notifications.md, "The evening's summary").
+Schedule::command('notifications:tell-summaries')->everyTenMinutes()->withoutOverlapping(10)->runInBackground();
 // Web push's records past their keeping (docs/architecture/push.md, "Retention").
 Schedule::command('push:purge')->daily()->withoutOverlapping();
 

@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Follow feature is disabled.',
     'notifications' => [
         'followed_author_posted' => ':author published a new post: :title',
-        'preference_label' => 'Notify me when authors I follow publish new posts',
-        'preference_description' => 'Receive in-app notifications when someone you follow publishes a new post.',
     ],
 ];

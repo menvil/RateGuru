@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'De volgfunctie is uitgeschakeld.',
     'notifications' => [
         'followed_author_posted' => ':author heeft een nieuw bericht geplaatst: :title',
-        'preference_label' => 'Laat het me weten wanneer auteurs die ik volg nieuwe berichten plaatsen',
-        'preference_description' => 'Ontvang in-app-meldingen wanneer iemand die u volgt een nieuw bericht plaatst.',
     ],
 ];

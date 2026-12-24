@@ -10,11 +10,19 @@
 //
 // A link to a comment the page was drawn without (`#comment-{id}`) asks the component for it (revealComment()): a
 // reply past the first few of its thread, or a thread past those listed. The fragment never reaches the server.
+// Whether asked for or there already, it is washed with colour for a moment, to be found at a glance (app.css).
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.data('rgCommentsSection', () => ({
         init() {
+            this.follow = () => this.revealLinked();
+            // Another comment's link on the same page changes the address alone.
+            window.addEventListener('hashchange', this.follow);
             this.revealLinked();
+        },
+
+        destroy() {
+            window.removeEventListener('hashchange', this.follow);
         },
 
         revealLinked() {
@@ -22,15 +30,33 @@ document.addEventListener('alpine:init', () => {
             // In this section: the same post's comments can be on the page twice (the feed's panel beside the list,
             // and its overlay on a narrow screen), and the other may hold the comment this one was drawn without.
             const target = () => linked && this.$root.querySelector(`#${CSS.escape(`comment-${linked[1]}`)}`);
+            const wash = () => {
+                const comment = target();
+                comment?.classList.remove('rg-comment-arrived');
+                // Laid out without it, so one washed before is washed anew.
+                void comment?.offsetWidth;
+                comment?.classList.add('rg-comment-arrived');
+            };
 
-            if (! linked || target()) {
+            if (! linked) {
+                return;
+            }
+
+            if (target()) {
+                wash();
+
                 return;
             }
 
             this.$wire.revealComment(Number(linked[1]))
                 // Only while the address still points at it: a viewer who followed another link meanwhile stays
                 // there.
-                .then(() => window.location.hash === linked[0] && target()?.scrollIntoView({ block: 'center' }))
+                .then(() => {
+                    if (window.location.hash === linked[0]) {
+                        target()?.scrollIntoView({ block: 'center' });
+                        wash();
+                    }
+                })
                 .catch(() => {});
         },
 

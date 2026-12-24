@@ -12,8 +12,6 @@ it('has follow translation keys for all supported locales', function (string $lo
         'follows.login_required',
         'follows.feature_disabled',
         'follows.notifications.followed_author_posted',
-        'follows.notifications.preference_label',
-        'follows.notifications.preference_description',
     ] as $key) {
         expect(Lang::hasForLocale($key, $locale))->toBeTrue("Missing {$key} for {$locale}");
     }

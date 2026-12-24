@@ -4,6 +4,7 @@ namespace App\Queries\Notifications;
 
 use App\Actions\Engagement\TellMedalSummariesAction;
 use App\Models\User;
+use App\Notifications\ActivitySummaryNotification;
 use App\Notifications\ChallengeCompletedNotification;
 use App\Notifications\ChallengePrizeGivenNotification;
 use App\Notifications\ChallengePrizeRefusedNotification;
@@ -103,11 +104,13 @@ final readonly class BellNoticesQuery
     /** Where a notice leads, or null for one that leads nowhere. */
     public static function address(DatabaseNotification $notice, User $member): ?string
     {
-        // A summary of medals leads to where the member's medals are now: their profile under the name they have today,
-        // not the one they had when it was written.
-        $address = $notice->type === MedalsSummaryNotification::class
-            ? TellMedalSummariesAction::medalsUrl($member)
-            : ($notice->data['url'] ?? null);
+        // A summary leads to the member's profile under the name they have today, not the one they had when it was
+        // written.
+        $address = match ($notice->type) {
+            MedalsSummaryNotification::class => TellMedalSummariesAction::medalsUrl($member),
+            ActivitySummaryNotification::class => filled($member->username) ? route('profile.show', $member->username) : null,
+            default => $notice->data['url'] ?? null,
+        };
 
         return is_string($address) && ! in_array($address, ['', '#'], true) ? $address : null;
     }

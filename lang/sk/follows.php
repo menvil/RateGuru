@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'Funkcia sledovania je vypnutá.',
     'notifications' => [
         'followed_author_posted' => ':author má nový príspevok: :title',
-        'preference_label' => 'Upozorniť ma, keď autori, ktorých sledujem, zverejnia nové príspevky',
-        'preference_description' => 'Dostávajte upozornenia v aplikácii, keď niekto, koho sledujete, zverejní nový príspevok.',
     ],
 ];

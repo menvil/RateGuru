@@ -13,7 +13,5 @@ return [
     'feature_disabled' => 'ফলো করার সুবিধাটি বন্ধ আছে।',
     'notifications' => [
         'followed_author_posted' => ':author একটি নতুন পোস্ট প্রকাশ করেছেন: :title',
-        'preference_label' => 'আমি যাদের ফলো করি সেই লেখকরা নতুন পোস্ট প্রকাশ করলে আমাকে জানান',
-        'preference_description' => 'আপনি যাদের ফলো করেন তাদের কেউ নতুন পোস্ট প্রকাশ করলে অ্যাপের ভেতরে নোটিফিকেশন পাবেন।',
     ],
 ];
