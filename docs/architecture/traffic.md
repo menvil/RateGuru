@@ -692,6 +692,123 @@ published: for twenty campaigns a turn is 22 calls, 25 with three older days to
 read and 40 more when the block lists are, half a second apart; it is asked every
 15 minutes.
 
+### Clickadu
+
+Clickadu's help pages say little of its API; the panel's own API page reads two
+files that need no key
+(`adv.clickadu.com/api/swagger/clickadu/swagger-v2.json` and `swagger.json`),
+and `ClickaduConnector` is written from them. It calls `ssp.clickadu.com`, the
+address they keep for whatever is no browser.
+
+Statistics take one grouping a call — several need an option the network
+switches on for an account — so a day is a call for its campaigns and one for
+the zones of each that cost something. They are asked for in UTC; the panel
+shows EST until UTC is chosen there, and a campaign's schedule goes by EST
+whatever is chosen. While they are rebuilt the answer is `UpdatingState`, asked for again
+twice, five seconds apart. A campaign on a test run is asked for with the test's
+expenses, as the panel does: should its zones not add up to it, the day stays
+open.
+
+Campaigns are read from the list of the account's own, never one by one: one of
+another advertiser's — an ID made up in a click — is answered with 403, as a
+missing key is. A campaign may bid apart for groups of countries: it then shows
+no bid.
+
+`targeting.zone` is either a list of zones to block or of zones to allow
+(`isExcluded`); the first is replaced whole by `PUT …/blocked/zone/`, which
+clears it with an empty list and answers 304 where nothing changed.
+
+The files count calls by the second, two or three of a kind; a help page of 2022
+says 200 an hour. Twenty campaigns that spend take 43 calls a turn, 106 while
+older days are read, and 20 more every six hours for the lists: a turn comes
+every hour, within either.
+
+### HilltopAds
+
+HilltopAds' help centre describes the calls of its API and shows no answer; it
+turns automated readers away, so it was read from copies of 2024 to 2026 in the
+Internet Archive. What answers hold comes from elsewhere: `{"status", "errors",
+"result"}` from the refusal the network gives without a key, and the balance
+with its currency and the statistics' names (`revenue`, `impressions`,
+`clicks`, `campaignTitle`, each group's rows by what it is grouped by) from two
+open-source clients that say they checked them on real accounts. `revenue` is
+what the campaign cost. That a black list is a plain list of IDs is a guess. Each
+is read as that and nothing else.
+
+The help spells its parameters two ways (`Date` and `campaignID` in the tables,
+`date` and `campaignId` in the examples), and one of those clients found `date`
+ignored and yesterday answered in its place: both are sent, and a day is read by
+date first, which has to answer for the day asked for. Rows by zone don't say
+their campaign, so each that cost something is asked for alone.
+
+`{{zoneid}}` is, by the help's list of tokens, the ID of the traffic source, and
+the black list takes the IDs of traffic sources. The network's newer connector
+for AI agents names zones and sources apart: should they turn out to be two IDs,
+blocks come back refused. A black list may take an hour to change, so
+a block stands by the network's answer to the call and isn't read back; a read
+of the lists within that hour may take it for taken off, and the next one puts
+it right. One zone the network doesn't know may refuse the call for the others:
+each is then sent alone.
+
+No limit of calls is written: twenty campaigns that spend take 45 calls a turn,
+111 while older days are read, and 20 more every six hours for the lists, a call
+a second, every 30 minutes.
+
+### Push.House
+
+Written from Push.House's API file (`api.push.house/openapi.json`), its second
+version. Statistics take one grouping a call and show a row by date alone, so a
+day is one call by date for all the campaigns, whose answer is documented, and a
+call a campaign by site, held to it. That a row by site names it `subacc`, as the
+grouping does, is a guess: another name fails the read. The panel counts days in
+UTC+3 until another time zone is chosen there; they are asked for in UTC.
+
+A campaign's price and its daily limit are given without a unit — the network
+sells by the click and by the thousand impressions — so neither is read.
+
+A campaign blocks sites by the audience it points to (`audienceId`), which may
+be shared: its sites are a list to block (`black`) or to allow (`white`, never
+touched), written back whole with its addresses and retargeting as they were
+read. A campaign without an audience blocks nothing and takes no block
+(`TrafficConnectorFailure::NoList`): attaching it one is a change of the
+campaign, left to the administrator. The account's own black list, on the
+panel's profile page, isn't in the API.
+
+No limit of calls is written: twenty campaigns that spend take 43 calls a turn,
+106 while older days are read, and 40 more every six hours for the lists, a call
+a second, every 30 minutes.
+
+### Youtarget
+
+Written from Youtarget's API file (`advert-cabinet.youtarget.com/api/v2/docs.json`,
+in Russian) and its help. A report takes any groupings at once: a day is one
+call, of the whole account, held to the report's own total. It asks for no
+campaigns by name: what the network says to one of somebody else's — an ID made
+up in a click — isn't written. `currency_num` and `timezone` are always sent:
+left out, amounts are roubles and days of UTC+3. An account in roubles or euros
+would be converted at each day's rate; it is refused instead, by the
+`currency_id` of its campaigns, since nothing else says it. A zone's ID is
+`source:slot`; `{zone_id}` brings the same in the link.
+
+A campaign's places are countries, regions and cities under one `code`, and a
+region's may read as a country's (California's is `CA`): `POST /geos` says which
+are countries, and a campaign for anything narrower shows none.
+
+Zones are blocked by the black lists ("filters") linked to a campaign, which add
+up; other campaigns may be linked to the same. Zones turned off among a
+campaign's coefficients are a list of status `selective_coeffs`. All of them are
+read. A block goes to a list of the campaign's own, "Campaign 555: blocked by
+RateGuru", made and linked with its first block, so no list of the
+administrator's is ever added to. An unblock takes the zone off whichever list
+holds it, one that is shared too. A list can't be left empty: it is unlinked
+instead, and taken up again by its name with the next block. The coefficients
+alone aren't used to block: the network refuses to change them on a campaign it
+optimises.
+
+No limit of calls is written: twenty campaigns take 25 calls a turn, 28 while
+older days are read, and 60 more every six hours for the lists, two a second at
+most, every 15 minutes.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,

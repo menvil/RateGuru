@@ -90,6 +90,19 @@ trait CallsNetworkApi
     }
 
     /**
+     * Those that can be IDs of a network whose IDs are numbers. Any other came
+     * with a click made up, and named in a call may have it refused for the
+     * others too.
+     *
+     * @param  array<array-key, string>  $refs
+     * @return list<string>
+     */
+    private function numbers(array $refs, int $most = PHP_INT_MAX): array
+    {
+        return array_values(array_filter($refs, fn (string $ref): bool => (string) (int) $ref === $ref && (int) $ref > 0 && (int) $ref <= $most));
+    }
+
+    /**
      * @return array<mixed>
      *
      * @throws ConnectorException

@@ -185,6 +185,17 @@ describe('checking a link', function () {
             ->and(array_column($mixed->fields, 'state'))->toBe(['ok', 'token', 'missing', 'missing']);
     });
 
+    it('reads a network’s {{name}} tokens as tokens, in the link it builds and in a click that came with one left', function () use ($game, $campaign, $lands) {
+        $params = presetsFile()['presets']['hilltopads']['link_params'];
+        $source = fn (string $key): ?array => $key === 'hilltop' ? ['id' => 5, 'name' => 'HilltopAds', 'link_params' => $params, 'api_spend' => true] : null;
+        $built = LinkInspector::inspect(TrackingLinkBuilder::forNetwork('https://rateguru.test/games/trust-your-taste', 'hilltop', $params), 'rateguru.test', $source, $game, $campaign, $lands);
+        $mixed = LinkInspector::inspect('https://rateguru.test/games/trust-your-taste?rg_src=hilltop&cid=9000123&zone=%7B%7Bzoneid%7D%7D', 'rateguru.test', $source, $game, $campaign, $lands);
+
+        expect($built->mode)->toBe('template')
+            ->and($built->fields[0]['value'])->toBe('{{ctoken}}')
+            ->and(array_column($mixed->fields, 'state', 'param'))->toBe(['cid' => 'ok', 'campaign' => 'missing', 'zone' => 'token', 'creative' => 'missing', 'cost' => 'missing']);
+    });
+
     it('reads a network’s ##NAME## tokens as tokens, not as the start of a fragment', function () use ($source, $game, $campaign, $lands) {
         $built = LinkInspector::inspect(TrackingLinkBuilder::forNetwork('https://rateguru.test/games/trust-your-taste', 'adst', presetsFile()['presets']['adsterra']['link_params']), 'rateguru.test', $source, $game, $campaign, $lands);
         $typed = LinkInspector::inspect('https://rateguru.test/games/trust-your-taste?rg_src=adst&cid=##SUB_ID_SHORT(action)##&campaign=##CAMPAIGN_ID##&cost=##COST_CPM##', 'rateguru.test', $source, $game, $campaign, $lands);

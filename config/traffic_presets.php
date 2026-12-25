@@ -146,20 +146,21 @@ return [
         'clickadu' => [
             'name' => 'Clickadu',
             'link_key' => 'cadu',
-            'formats' => ['Popunder', 'In-page push', 'Video'],
-            'connector' => null,
-            'network_api' => 'statistics',
+            'formats' => ['Popunder', 'In-page push', 'Instant text message', 'Skim', 'Video', 'Banner'],
+            'connector' => 'clickadu',
+            'network_api' => 'statistics and zone blacklists',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
             'reporting_timezone' => 'UTC',
-            'cost_unit' => 'cpm',
+            // {cost} is the price of one impression, not of a thousand, and one popunder impression is one visit.
+            'cost_unit' => 'click',
             'link_params' => [
                 ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '${SUBID}', 'note' => 'Needed for postbacks'],
                 ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaignid}', 'note' => ''],
                 ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{zoneid}', 'note' => ''],
                 ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{bannerid}', 'note' => ''],
-                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{cost}', 'note' => 'SmartCPM and CPM campaigns'],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{cost}', 'note' => 'Price of one impression, on SmartCPM and CPM campaigns'],
             ],
             'postback' => [
                 'url_template' => 'https://sconvtrk.com/conversion/…/?visitor_id={click_id}&aid=…',
@@ -205,6 +206,34 @@ return [
                 'otherwise' => 'retry',
             ],
             'fill' => 'A goal ID for each postback, from Campaigns → Conversions Tracking (set the goal to Dynamic value so it takes the worth), and an API token.',
+            'custom' => false,
+        ],
+
+        'hilltopads' => [
+            'name' => 'HilltopAds',
+            'link_key' => 'hilltop',
+            'formats' => ['Popunder', 'In-page push', 'Video', 'Banner'],
+            'connector' => 'hilltopads',
+            'network_api' => 'statistics and blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // {{price}} is the price of one impression, and one popunder impression is one visit; of one click where the campaign pays by the click.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{{ctoken}}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{{campaignid}}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{{zoneid}}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{{adid}}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{{price}}', 'note' => 'Price of one impression, or of one click'],
+            ],
+            'postback' => [
+                'url_template' => 'https://trackhta.com/close/?token={click_id}&price={value}&currency=USD&advertiserid=…',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your advertiser ID in the postback address, in place of …. A postback without a goal is the conversion HilltopAds optimises by, and bills a CPA campaign by: on such a campaign take &price={value} out, and give every other rule a goal of its own, as &goal=halfway. An adults-only site has to be advertised through the non-mainstream channels.',
             'custom' => false,
         ],
 
@@ -386,6 +415,32 @@ return [
             'custom' => false,
         ],
 
+        'pushhouse' => [
+            'name' => 'Push.House',
+            'link_key' => 'phouse',
+            'formats' => ['Push', 'In-page push', 'Popunder'],
+            'connector' => 'pushhouse',
+            'network_api' => 'statistics and lists of sites to block',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{click_id}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{camp}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '{site}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{price}', 'note' => 'Price of the click'],
+            ],
+            'postback' => [
+                'url_template' => 'https://api.push.house/v1/postback?click_id={click_id}&cost={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Nothing in the postback address: it is the same for every account. To block sites from here, give each campaign an audience with a black list in Push.House (Audiences) first. Its FAQ takes links to adult sites, though no adult creatives, and its older rules take neither: ask before you pay.',
+            'custom' => false,
+        ],
+
         'reacheffect' => [
             'name' => 'ReachEffect',
             'link_key' => 'reach',
@@ -544,6 +599,34 @@ return [
             'custom' => false,
         ],
 
+        'youtarget' => [
+            'name' => 'Youtarget',
+            'link_key' => 'youtarget',
+            'formats' => ['Popunder', 'Push', 'Native', 'Banner', 'Video'],
+            'connector' => 'youtarget',
+            'network_api' => 'statistics and zone blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // {cpc} is the price of the click, and on a popunder that pays by impressions the price of one, which is one visit.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{click_id}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{zone_id}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{creative}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{cpc}', 'note' => 'Popunders, and campaigns that pay by the click'],
+            ],
+            'postback' => [
+                'url_template' => 'https://postback.events/?postback_id=…&click_id={click_id}&event_type=accept&cur=usd&payout={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'The postback_id of an integration, from Conversions → Integrations → Create integration (Your own option, in USD), in place of …. Make every campaign in the Adult category, which can’t be changed later: for adult pages in any other, Youtarget blocks the account and keeps its balance.',
+            'custom' => false,
+        ],
+
         'custom' => [
             'name' => 'Other ad network',
             'link_key' => '',
@@ -626,6 +709,16 @@ return [
             'reports_in' => 'UTC',
             'sync_every_minutes' => 15,
         ],
+        'clickadu' => [
+            'name' => 'Clickadu API',
+            'promise' => ':site only reads statistics and campaigns and edits the zones a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'Clickadu → API'],
+            ],
+            'reports_in' => 'UTC',
+            'sync_every_minutes' => 60,
+        ],
         'exoclick' => [
             'name' => 'ExoClick API',
             'promise' => ':site only reads statistics and campaigns and edits the sites and zones a campaign blocks; it never changes bids or budgets.',
@@ -635,6 +728,16 @@ return [
             ],
             'reports_in' => 'America/New_York',
             'key_lives_days' => 365,
+        ],
+        'hilltopads' => [
+            'name' => 'HilltopAds API',
+            'promise' => ':site only reads statistics and edits the zones a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'HilltopAds → API'],
+            ],
+            'reports_in' => 'UTC',
+            'sync_every_minutes' => 30,
         ],
         'juicyads' => [
             'name' => 'JuicyAds API',
@@ -691,6 +794,16 @@ return [
             // 60 reports an hour for each campaign, a day of its spend by website being one.
             'sync_every_minutes' => 15,
         ],
+        'pushhouse' => [
+            'name' => 'Push.House API',
+            'promise' => ':site only reads statistics and campaigns and edits the sites on the lists campaigns block with; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'Push.House → API (push.house/panel/api)'],
+            ],
+            'reports_in' => 'UTC',
+            'sync_every_minutes' => 30,
+        ],
         'reacheffect' => [
             'name' => 'ReachEffect API',
             'promise' => ':site only reads statistics and campaigns and edits the sources and ad zones a campaign blocks; it never changes bids or budgets.',
@@ -743,6 +856,16 @@ return [
             // Not documented: every time its API writes is in UTC.
             'reports_in' => 'UTC',
             // A call for each campaign that cost something, for each day read; its limit isn't published.
+            'sync_every_minutes' => 15,
+        ],
+        'youtarget' => [
+            'name' => 'Youtarget API',
+            'promise' => ':site only reads statistics and campaigns and edits the lists of zones campaigns block with; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'Youtarget → Settings → Integrations → API tokens → Create token, expiring never. It stops working when the account’s password is changed.'],
+            ],
+            'reports_in' => 'UTC',
             'sync_every_minutes' => 15,
         ],
     ],

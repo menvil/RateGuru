@@ -181,6 +181,10 @@ spend has matched the network's own panel.
 | Mondiad | site | name, format, countries, bid, budget | sites, zones |
 | ReachEffect | site and zone | name, format, countries, devices, bid, budget | sites, zones |
 | AdOperator | site | name, format, countries, bid, budget | sites |
+| Clickadu | zone | name, format, countries, bid, budget | zones |
+| HilltopAds | zone | name | zones |
+| Push.House | site | name, format, countries | sites |
+| Youtarget | zone | name, format, countries, bid, budget | zones |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere. What else to know of each:
@@ -262,6 +266,33 @@ everywhere. What else to know of each:
   read, the editor says "The network refused the change", the campaigns' fields
   stay **Not read yet**, and sites are blocked by hand in AdOperator's panel. Its
   rules refuse explicit content: have its manager's yes in writing too.
+- **Clickadu** — it limits its calls, so it is asked once an hour: a new campaign
+  is named and its spend comes within the hour. Its Dashboard shows the same days
+  once you choose UTC there in place of EST. Zones are blocked on every format but
+  banners, and not while a campaign is on its test run: press **Push again** once
+  it is over. A source made from the preset before counts a click's cost per
+  thousand; Clickadu passes the price of one impression, so set its cost unit to
+  a click.
+- **HilltopAds** — it takes up to an hour to act on a block: clicks of a blocked
+  zone may come until then. On a campaign paid by the action take
+  `&price={value}` out of the postback address, or it is billed by the value
+  sent. An adults-only site goes through its non-mainstream channels.
+- **Push.House** — it blocks through an **audience**: make one with a black list
+  in its panel (Audiences) and choose it in every campaign before you block
+  anything from here; a campaign without one says so on its block. Campaigns that
+  share an audience share its sites, so give each its own unless you mean to. The
+  black list of the whole account, on its profile page, doesn't show here. Its
+  reports count days in UTC+3 unless you choose UTC. Its pages say two things
+  about adult sites: ask before you pay in.
+- **Youtarget** — RateGuru keeps a list of its own for each campaign in Youtarget
+  → Filters, "Campaign 555: blocked by RateGuru", and adds to no list of yours.
+  Unblocking a zone you put on a list there takes it off that list, for every
+  campaign linked to it; the last zone of a list unlinks it from this campaign
+  alone. Its reports count days in UTC+3 unless you choose UTC. A
+  token stops working when the account's password is changed: make a new one and
+  enter it with **Reconnect**. Make every campaign in the Adult category, which
+  can't be changed later: for adult pages in any other, Youtarget blocks the
+  account and keeps its balance.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

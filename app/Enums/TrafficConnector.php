@@ -24,6 +24,10 @@ enum TrafficConnector: string
     case Mondiad = 'mondiad';
     case ReachEffect = 'reacheffect';
     case AdOperator = 'adoperator';
+    case Clickadu = 'clickadu';
+    case HilltopAds = 'hilltopads';
+    case PushHouse = 'pushhouse';
+    case Youtarget = 'youtarget';
 
     public function label(): string
     {
@@ -43,6 +47,10 @@ enum TrafficConnector: string
             self::Mondiad => 'Mondiad',
             self::ReachEffect => 'ReachEffect',
             self::AdOperator => 'AdOperator',
+            self::Clickadu => 'Clickadu',
+            self::HilltopAds => 'HilltopAds',
+            self::PushHouse => 'Push.House',
+            self::Youtarget => 'Youtarget',
         };
     }
 }
