@@ -337,11 +337,9 @@ visits came through it.
 
 ## Connectors
 
-`App\Services\Traffic\Connectors`: a class for each network's API —
-`PopAdsConnector`, `ExadsConnector` for ExoClick and TrafficFactory, which
-run on the same software, and `AdniumConnector` for Adnium and AdZumo, which
-do too — checking its key and reading spend and campaigns and
-editing block lists through the interfaces it implements: `EditsBlockLists`
+`App\Services\Traffic\Connectors`: a class for each network's API, or for the
+software several networks run on — checking its key, reading spend and campaigns
+and editing block lists through the interfaces it implements: `EditsBlockLists`
 extends `ReadsBlockLists`, whose `blockLevels()` and `blockLists()` read
 campaigns' lists and never write one; the sync's read of the lists is given a
 `ReadsBlockLists` alone. `ConnectorRegistry` is the one place that names a
@@ -353,8 +351,8 @@ its entry of `config/traffic_presets.php`, "connectors", read as a
 - `verified` — whether its spend matched the network's own report on a real
   account. An unverified connector reads, and blocks when an administrator
   asks, never by the rule alone. PopAds is checked — its days' impressions and
-  spend, by campaign, matched its own report in UTC to the cent; ExoClick,
-  TrafficFactory, Adnium and AdZumo wait for a key;
+  spend, by campaign, matched its own report in UTC to the cent; every other
+  waits for a key;
 - `credentials` — what the administrator types to connect it, a field each,
   all of them secret: kept under their keys in
   `traffic_api_connections.credentials` (`encrypted:array`, hidden, redacted
@@ -461,6 +459,35 @@ from the sites it excludes, can't be read either. Sites change a call each.
 
 Neither network writes how often its API may be called: a turn comes every 15
 minutes, two calls a second at most.
+
+### PopCash
+
+`PopCashConnector` is built from the API's file (`swagger.yaml` at
+`https://docs-api.popcash.net/`), which leaves three things out. It shows a
+report's rows by day alone, so that one by campaign says it under `campaign`
+and one by website under `website`, each by its number, is the likeliest
+reading: any other fails the read with `UnexpectedResponse`, and the class is
+where to put it right. It doesn't say that a day is asked for as a start and
+an end the same: were the end left out, every day would come empty, which the
+first comparison with PopCash's panel shows. Nor does it say what to do with a
+report it answers as queued (`isQueued`): the turn fails as one the network was
+late for, and the next asks again. The days are GMT, as PopCash says of its
+reports (`https://medium.com/popcash/popcash-account-reports-744b4db79d13`).
+
+A key it refuses is told in words (`errors.message`), with a 400 in practice
+and a 404 by the file; a campaign refused without a word of the key is taken
+for one it doesn't know. The API names no currency, and PopCash prices
+everything in dollars.
+
+A campaign's websites are one list, to exclude (`type` 1) or to allow (2,
+`Unsupported`). Blocking adds to it (`append`); taking one off writes the rest
+without `append`, since no call takes one off, and is judged by the list read
+back. The account's blacklist (`/global-blacklist`), which covers every
+campaign, is neither read nor written: a site on it alone isn't known here as
+blocked. Its limits are by the hour, most of them for each campaign: 60 reports
+of one campaign is the least, and a turn asks for one a day it reads, five at
+most, so PopCash is asked every 15 minutes. A daily budget taken off in its
+panel can't be told from one it didn't say: the last one known stays.
 
 ### PopAds
 

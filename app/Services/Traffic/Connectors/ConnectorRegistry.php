@@ -20,6 +20,7 @@ final class ConnectorRegistry
     {
         return match ($connector) {
             TrafficConnector::PopAds => app(PopAdsConnector::class),
+            TrafficConnector::PopCash => app(PopCashConnector::class),
             // TrafficFactory's public settings (GET /network/settings) have blocking and statistics by domain switched off.
             TrafficConnector::ExoClick => new ExadsConnector($connector, 'https://api.exoclick.com/v2', bySite: true),
             TrafficConnector::TrafficFactory => new ExadsConnector($connector, 'https://api.trafficfactory.com/v2', bySite: false),

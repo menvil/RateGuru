@@ -30,24 +30,16 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
 5. Run a small campaign; its clicks appear, and its campaign shows up by itself,
    as New. With the source's API connected, what the network says of a campaign
    is read within minutes and shown in its panel as the network gave it, never
-   to be typed over: from PopAds its name, format, countries, bid and
-   budget; from ExoClick and TrafficFactory its name, format and countries; from
-   Adnium and AdZumo nothing but its spend. The panel takes
+   to be typed over ("What each network gives" lists it). The panel takes
    the rest — all of it without an API — and says which is which: "Name, format
    and countries from the ExoClick API · synced 17 Nov 12:00; devices typed in
    here". A field the network gives but wasn't asked for yet says **Not read
    yet**. Then choose the campaign's stage (Testing, Optimising or Scaling) to
    take it out of New.
 6. Connect the source's API in its editor → Blocking: a field for each thing
-   its network asks for (PopAds, Adnium and AdZumo: the API key; ExoClick and
-   TrafficFactory: an API token), with where to find it. None of them is shown
-   again. AdZumo answers only the addresses it was told of: before you connect,
-   add the server's IP address — the IPv4 and, if the server has one, the IPv6
-   — to the whitelist beside the key (AdZumo → your profile → API Settings), or
-   it refuses the key and every postback; do it again when the site moves to
-   another server. A day's
-   spend closes once the network's figures came whole. An ExoClick or
-   TrafficFactory token works for a year: from 30 days before its last day the
+   its network asks for, with where to find it. None of them is shown again. A
+   day's spend closes once the network's figures came whole. Some networks' keys
+   work for so long and no longer: from 30 days before its last day the
    editor says "This key stops working by 25 Nov 2027", and the Sources list
    says it beside the API's state. Make a new token in the network and enter it
    with **Reconnect**; the old one can't be extended. The day is counted from
@@ -149,10 +141,8 @@ blocked in the network's panel, pushed again becomes RateGuru's own block,
 sent through the API.
 
 **Sites and zones blocked in the network's panel.** Every six hours the sync
-reads each campaign's block list — PopAds' website exclusion lists, the zones
-and the sites blocked on ExoClick, the zones on TrafficFactory, the sites
-excluded on Adnium and AdZumo — and changes
-nothing there. A site or zone on a list that
+reads each campaign's block list — the sites, and on some networks the zones,
+blocked there — and changes nothing. A site or zone on a list that
 RateGuru didn't block shows as **Blocked on PopAds**, "Blocked in the PopAds
 panel, not by RateGuru", with how many campaigns' lists hold it: it is counted
 under Blocked, Worth blocking and the block rule leave it alone, and Logs →
@@ -170,20 +160,44 @@ blocked**, or **Taken off on the network** once it is off them all. Logs →
 Blocks says **Taken off in the panel** for what is off every list it was on,
 and **Taken off some lists in the panel** for what is still on others.
 
-**What each network blocks.** PopAds blocks sites. ExoClick blocks sites and
-zones: a site by its domain, which the preset's link passes (`{src_hostname}`).
-An ExoClick source made before that passes `{site_id}`, a number ExoClick can't
-block: its zones are blocked as ever, a site's block comes back **Not blocked on
-the network**. To block its sites too, change the site's token in the source's
-editor to `{src_hostname}` and paste the new link into its campaigns.
-TrafficFactory blocks zones only. A campaign that lists the zones to allow
-rather than those to block is left as it is, and so is one that takes every
-zone and keeps some with a price of their own. Adnium and AdZumo block sites,
-one call for each site on each campaign, so a long selection takes minutes. They
-say a site is excluded only beside its traffic of the last 30 days: one excluded
-in their panel shows here if it sent something in those days, and a block stays
-**Blocked** once its traffic has stopped. Their white and black lists can't be
-read through the API: a site on such a list doesn't show here.
+**What each network gives.** A network with an API gives what its row says; the
+rest of a campaign you type in. Every one but PopAds is still **Unverified**: it
+reads, and blocks when you ask, but the block rule doesn't use it until its
+spend has matched the network's own panel.
+
+| Network | Spend by | Of a campaign | Blocks |
+|---|---|---|---|
+| PopAds | site | name, format, countries, bid, budget | sites |
+| ExoClick | site and zone | name, format, countries | sites, zones |
+| TrafficFactory | zone | name, format, countries | zones |
+| Adnium, AdZumo | site | nothing | sites |
+| PopCash | site | name, format, countries, bid, budget | sites |
+
+A campaign that lists what to allow rather than what to block is left as it is
+everywhere. What else to know of each:
+
+- **ExoClick, TrafficFactory** — a token works for a year. ExoClick blocks a
+  site by its domain, which the preset's link passes (`{src_hostname}`). A
+  source made before that passes `{site_id}`, a number ExoClick can't block: its
+  zones are blocked as ever, a site's block comes back **Not blocked on the
+  network**. To block its sites too, change the site's token in the source's
+  editor to `{src_hostname}` and paste the new link into its campaigns. A
+  campaign that takes every zone and keeps some with a price of their own is
+  left alone.
+- **Adnium, AdZumo** — sites are blocked one call for each site on each
+  campaign, so a long selection takes minutes. They say a site is excluded only
+  beside its traffic of the last 30 days: one excluded in their panel shows here
+  if it sent something in those days, and a block stays **Blocked** once its
+  traffic has stopped. Their white and black lists can't be read through the
+  API: a site on such a list doesn't show here.
+- **AdZumo** answers only the addresses it was told of: before you connect, add
+  the server's IP address — the IPv4 and, if the server has one, the IPv6 — to
+  the whitelist beside the key (AdZumo → your profile → API Settings), or it
+  refuses the key and every postback; do it again when the site moves to another
+  server.
+- **PopCash** — sites are blocked on each campaign's own list. The blacklist for
+  the whole account stays yours to keep in its panel: RateGuru neither reads it
+  nor changes it, so a site you put there doesn't show as blocked here.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

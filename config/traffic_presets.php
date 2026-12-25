@@ -234,6 +234,33 @@ return [
             'custom' => false,
         ],
 
+        'popcash' => [
+            'name' => 'PopCash',
+            'link_key' => 'pcash',
+            'formats' => ['Popunder'],
+            'connector' => 'popcash',
+            'network_api' => 'statistics and blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // [bid] is the price of one visitor.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[clickid]', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '[campaignid]', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Website ID', 'param' => 'site', 'token' => '[siteid]', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '[bid]', 'note' => 'Price of one visitor'],
+            ],
+            'postback' => [
+                'url_template' => 'https://ct.popcash.net/click?aid=…&type=1&clickid={click_id}&payout={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your account’s aid, in the postback address: PopCash’s Conversion Tracker page shows it in the Main Postback URL. PopCash counts two events of a visit apart: a second postback rule takes type=2 in place of type=1.',
+            'custom' => false,
+        ],
+
         'propellerads' => [
             'name' => 'PropellerAds',
             'link_key' => 'prop',
@@ -436,6 +463,17 @@ return [
                 ['key' => 'api_key', 'label' => 'API key', 'help' => 'PopAds → Account → API'],
             ],
             'reports_in' => 'UTC',
+        ],
+        'popcash' => [
+            'name' => 'PopCash API',
+            'promise' => ':site only reads statistics and campaigns and edits the websites a campaign excludes; it never changes bids, budgets or funds.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'PopCash → Account Settings → API Keys'],
+            ],
+            'reports_in' => 'UTC',
+            // 60 reports an hour for each campaign, a day of its spend by website being one.
+            'sync_every_minutes' => 15,
         ],
         'trafficfactory' => [
             'name' => 'TrafficFactory API',
