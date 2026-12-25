@@ -94,7 +94,7 @@ it('reads the rows whether they come as a list or under their campaigns’ IDs, 
     'a list' => [fn (): array => [trafficJunkyRow(555, 1.5, 3, '900'), trafficJunkyRow(556, 0, 0, '0')], [555 => '1.50000000', 556 => '0.00000000']],
     'by campaign' => [fn (): array => ['555' => trafficJunkyRow(555, 1.5, 3, '900')], [555 => '1.50000000']],
     'a day without spend' => [[], []],
-    'one campaign, as the file draws it' => [fn (): array => trafficJunkyRow(555, 1.5, 3, '900'), null],
+    'one campaign, as the file draws it' => [fn (): array => trafficJunkyRow(555, 1.5, 3, '900'), [555 => '1.50000000']],
     'a message' => [['code' => 400, 'message' => 'Bad dates'], null],
     'no campaign' => [fn (): array => [['campaign_id' => 555, ...array_diff_key(trafficJunkyRow(555, 1.5, 3, '900'), ['campaignId' => true])]], null],
     'no cost' => [fn (): array => [array_diff_key(trafficJunkyRow(555, 1.5, 3, '900'), ['cost' => true])], null],
@@ -115,10 +115,18 @@ it('reads the campaigns past the first hundred, a day’s rows from the last one
         ->and(trafficJunkyConnector()->campaigns($session, ['150'])[0]->id)->toBe('150');
 });
 
-it('takes no day for whole when its pages aren’t counted as documented', function () {
-    Http::fake(['api.trafficjunky.com/*' => fn (Request $request) => Http::response(isset($request->data()['offset']) ? [] : array_map(fn (int $id): array => trafficJunkyRow($id, 0.1, 1, '10'), range(1, 100)))]);
+it('takes no day for whole when its pages aren’t counted as documented', function (int $given) {
+    $page = array_map(fn (int $id): array => trafficJunkyRow($id, 0.1, 1, '10'), range(1, 100));
+    Http::fake(['api.trafficjunky.com/*' => fn (Request $request) => Http::response(isset($request->data()['offset']) ? array_slice($page, 0, $given) : $page)]);
 
     expect(fn () => trafficJunkyConnector()->spendForDay(new ConnectorSession(['api_token' => 't']), '2026-11-16', ['1']))
+        ->toThrow(fn (ConnectorException $exception) => expect($exception->failure)->toBe(TrafficConnectorFailure::UnexpectedResponse));
+})->with(['nothing past the first' => [0], 'the first given again' => [100]]);
+
+it('stops at a list of campaigns that never ends', function () {
+    Http::fake(['api.trafficjunky.com/*' => Http::response(['data' => [trafficJunkyCampaign(555)], 'meta' => ['has_more' => true]])]);
+
+    expect(fn () => trafficJunkyConnector()->campaigns(new ConnectorSession(['api_token' => 't']), ['555']))
         ->toThrow(fn (ConnectorException $exception) => expect($exception->failure)->toBe(TrafficConnectorFailure::UnexpectedResponse));
 });
 

@@ -89,13 +89,18 @@ final class KadamConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
             }
         }
 
+        // Rows without the total they are held to, or a total of rows that didn't come, are no report read whole: the day's figures stand.
+        if ($rows === [] ? is_numeric($total) && (float) $total > 0 : ! is_numeric($total)) {
+            throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
+        }
+
         $sum = array_sum(array_map(fn (array $row): float => (float) $row['amount'], $rows));
         $closed = CarbonImmutable::parse($networkDay, ConnectorDescription::of(TrafficConnector::Kadam)->reportsIn)->addDay()->isPast();
         $tolerance = $closed ? 0.01 : max(0.01, $sum * 0.01);
 
         return new SpendDayReport(
             array_values(array_filter($rows, fn (array $row): bool => in_array($row['campaign'], $campaignIds, true))),
-            $rows === [] || (is_numeric($total) && abs((float) $total - $sum) <= $tolerance),
+            $rows === [] || abs((float) $total - $sum) <= $tolerance,
         );
     }
 
@@ -134,7 +139,7 @@ final class KadamConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
             $prices = array_unique(array_map(fn (array $bid): string => TrafficMoney::stored(StrictAnswer::amount($bid['bid'] ?? null), 6), $bidModel === null ? [] : $bids));
             // A campaign with other bids for other countries has no one bid to show.
             $bid = count($prices) === 1 ? reset($prices) : null;
-            $budget = StrictAnswer::amount($campaign['dayMoneyLimit'] ?? 0);
+            $budget = $campaign['dayMoneyLimit'] ?? null;
 
             $campaigns[] = new NetworkCampaign(
                 id: (string) $id,
@@ -145,7 +150,7 @@ final class KadamConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // 0 is no limit.
-                dailyBudget: TrafficMoney::stored($budget, 2),
+                dailyBudget: $budget === null ? null : TrafficMoney::stored(StrictAnswer::amount($budget), 2),
             );
         }
 
@@ -316,8 +321,13 @@ final class KadamConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
         $code = $answer['code'] ?? null;
         $code = is_int($code) && $code >= 400 && $code < 600 ? $code : $response->status();
 
+        // Said of the token in words, whatever the code, it is not of the campaign asked for (unknownCampaign()).
+        if (preg_match('/login required|invalid credentials/i', (string) json_encode($answer['msg'] ?? null)) === 1) {
+            throw new ConnectorException(TrafficConnectorFailure::Auth, 401);
+        }
+
         throw new ConnectorException(match (true) {
-            in_array($code, [401, 403], true), preg_match('/login required|invalid credentials/i', (string) json_encode($answer['msg'] ?? null)) === 1 => TrafficConnectorFailure::Auth,
+            in_array($code, [401, 403], true) => TrafficConnectorFailure::Auth,
             $code === 429 => TrafficConnectorFailure::RateLimited,
             $code >= 500 => TrafficConnectorFailure::Unavailable,
             default => TrafficConnectorFailure::Rejected,

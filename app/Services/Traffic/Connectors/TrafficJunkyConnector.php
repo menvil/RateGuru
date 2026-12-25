@@ -21,8 +21,8 @@ use Illuminate\Http\Client\PendingRequest;
  * sources it buys (`sources`), one to allow. Its bid is a price for each
  * source and country, no one figure, and is left to be typed in.
  *
- * Not documented: whether the rows of a report come as a list or under their
- * campaigns' IDs — either is read — and the time zone of its days, taken for
+ * Not documented: whether the rows of a report come as a list, under their
+ * campaigns' IDs or, for one campaign, by themselves — each is read — and the time zone of its days, taken for
  * Eastern, in which TrafficJunky schedules campaigns. Unverified until
  * checked on the owner's token.
  */
@@ -34,6 +34,9 @@ final class TrafficJunkyConnector implements ReadsCampaigns, ReadsSpend, Traffic
 
     /** Rows asked for at a time, the most the API's second version gives. */
     private const int PAGE = 100;
+
+    /** Pages a list may take before it is taken for one that never ends. */
+    private const int MOST_PAGES = 100;
 
     /** The campaigns the API lists, a type a call (`GET /v2/campaigns`: `type`). */
     private const array TYPES = ['bid', 'deal'];
@@ -65,7 +68,12 @@ final class TrafficJunkyConnector implements ReadsCampaigns, ReadsSpend, Traffic
             }
 
             $rows += $page;
-        } while (count($page) === self::PAGE && count($rows) > $read);
+
+            // A full page with nothing new in it is the one before given again: what comes after it is missing.
+            if ($read > 0 && count($page) === self::PAGE && count($rows) === $read) {
+                throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
+            }
+        } while (count($page) === self::PAGE);
 
         return new SpendDayReport(array_values(array_intersect_key($rows, array_flip($campaignIds))), true);
     }
@@ -119,9 +127,11 @@ final class TrafficJunkyConnector implements ReadsCampaigns, ReadsSpend, Traffic
     private function spendPage(ConnectorSession $session, string $networkDay, int $read): array
     {
         $day = CarbonImmutable::parse($networkDay)->format('d/m/Y');
-        $answer = StrictAnswer::rows($this->read($session, '/campaigns/bids/stats.json', [
+        $answer = $this->read($session, '/campaigns/bids/stats.json', [
             'startDate' => $day, 'endDate' => $day, 'limit' => self::PAGE, ...($read === 0 ? [] : ['offset' => $read]),
-        ]));
+        ]);
+        // One campaign may come by itself, as the file draws the answer.
+        $answer = StrictAnswer::rows(isset($answer['campaignId']) ? [$answer] : $answer);
         $rows = [];
 
         foreach ($answer as $row) {
@@ -167,7 +177,8 @@ final class TrafficJunkyConnector implements ReadsCampaigns, ReadsSpend, Traffic
 
     /**
      * Every entry of a list of the API's second version, page after page
-     * where it says there are more.
+     * where it says there are more; one that isn't given in pages is asked
+     * for once.
      *
      * @param  array<string, string>  $query
      * @return list<array<mixed>>
@@ -176,16 +187,23 @@ final class TrafficJunkyConnector implements ReadsCampaigns, ReadsSpend, Traffic
      */
     private function listed(ConnectorSession $session, string $path, array $query = []): array
     {
-        $entries = [];
-        $page = 1;
+        if ($query === []) {
+            return StrictAnswer::rows($this->read($session, $path)['data'] ?? null);
+        }
 
-        do {
-            $answer = $this->read($session, $path, $query === [] ? [] : [...$query, 'per_page' => self::PAGE, 'page' => $page++]);
+        $entries = [];
+
+        for ($page = 1; $page <= self::MOST_PAGES; $page++) {
+            $answer = $this->read($session, $path, [...$query, 'per_page' => self::PAGE, 'page' => $page]);
             $found = StrictAnswer::rows($answer['data'] ?? null);
             $entries = [...$entries, ...$found];
-        } while ($found !== [] && ($answer['meta']['has_more'] ?? false) === true);
 
-        return $entries;
+            if ($found === [] || ($answer['meta']['has_more'] ?? false) !== true) {
+                return $entries;
+            }
+        }
+
+        throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
     }
 
     /**

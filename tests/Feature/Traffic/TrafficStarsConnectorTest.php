@@ -131,6 +131,7 @@ it('reads a campaign for what it says of itself, and asks for none by an ID that
 })->with([
     'every country, by the click' => [['countries' => null, 'geo_targets' => [], 'pricing_model' => 'cpc', 'price' => 0.02], [[], 'click', '0.020000', '25.00']],
     'regions of a country, by the action' => [['countries' => [], 'geo_targets' => ['US.1222', 'US.4332'], 'pricing_model' => 'cpa', 'price' => 3], [['US'], null, null, '25.00']],
+    'no word of a daily budget' => [['max_daily' => null], [['US', 'CA'], 'cpm', '1.250000', null]],
     'a country it can’t read, and no daily budget' => [['countries' => ['US', 7], 'max_daily' => 0], [null, 'cpm', '1.250000', '0.00']],
 ]);
 

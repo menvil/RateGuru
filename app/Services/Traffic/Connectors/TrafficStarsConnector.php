@@ -100,7 +100,7 @@ final class TrafficStarsConnector implements EditsBlockLists, ReadsCampaigns, Re
                 default => null,
             };
             $bid = $bidModel === null ? null : TrafficMoney::stored(StrictAnswer::amount($campaign['price'] ?? null), 6);
-            $budget = StrictAnswer::amount($campaign['max_daily'] ?? 0);
+            $budget = $campaign['max_daily'] ?? null;
 
             $campaigns[] = new NetworkCampaign(
                 id: (string) $id,
@@ -110,7 +110,7 @@ final class TrafficStarsConnector implements EditsBlockLists, ReadsCampaigns, Re
                 bidModel: $bidModel,
                 bidMobile: $bid,
                 bidDesktop: $bid,
-                dailyBudget: TrafficMoney::stored($budget, 2),
+                dailyBudget: $budget === null ? null : TrafficMoney::stored(StrictAnswer::amount($budget), 2),
             );
         }
 

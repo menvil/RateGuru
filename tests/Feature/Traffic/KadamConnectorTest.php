@@ -102,6 +102,8 @@ it('takes a day nothing was spent for one, a cell that is its value alone, and a
         [['campaign' => '555', 'site' => '7', 'zone' => '', 'amount' => '1.25000000', 'clicks' => null, 'impressions' => 2500]],
     ],
     'no rows' => [fn (array $report): array => array_diff_key($report, ['rows' => true]), null],
+    'rows without their total' => [fn (array $report): array => array_diff_key($report, ['total' => true]), null],
+    'a total of rows that didn’t come' => [fn (array $report): array => [...$report, 'rows' => [], 'totalRows' => 0], null],
     'no count of rows' => [fn (array $report): array => array_diff_key($report, ['totalRows' => true]), null],
     'rows missing' => [fn (array $report): array => [...$report, 'rows' => [], 'totalRows' => 3], null],
     'another page' => [fn (array $report): array => [...$report, 'page' => 2], null],
@@ -147,9 +149,19 @@ it('reads a campaign for what it says of itself, leaving out one it doesn’t ha
     'every country, by the thousand' => [['cpType' => 2, 'bids' => [['bid' => 1.2, 'leadCost' => 0, 'countries' => []]]], [[], 'cpm', '1.200000', '50.00']],
     'other bids for other countries' => [['bids' => [['bid' => 0.05, 'leadCost' => 0, 'countries' => [34]], ['bid' => 0.01, 'leadCost' => 0, 'countries' => [24, 34]]]], [['US', 'DE'], null, null, '50.00']],
     'a conversion’s cost for a bid, and no limit' => [['cpType' => 4, 'dayMoneyLimit' => 0, 'bids' => [['leadCost' => 5, 'countries' => [34]]]], [['US'], null, null, '0.00']],
+    'no limit named' => [['cpType' => 2, 'dayMoneyLimit' => null, 'bids' => [['bid' => 1.2, 'leadCost' => 0, 'countries' => []]]], [[], 'cpm', '1.200000', null]],
     'a country it doesn’t name' => [['bids' => [['bid' => 0.05, 'leadCost' => 0, 'countries' => [34, 99]]]], [null, 'click', '0.050000', '50.00']],
     'bids of another shape' => [['bids' => ['default' => 0.05]], [null, null, null, '50.00']],
 ]);
+
+it('tells a token refused from a campaign that isn’t the account’s, both with the same code', function (string $says, bool $refused) {
+    Http::fake(['*' => Http::response(['success' => false, 'code' => 403, 'msg' => ['exception' => $says]])]);
+    $read = fn () => $this->connector->campaigns($this->session, ['555']);
+
+    $refused
+        ? expect($read)->toThrow(fn (ConnectorException $exception) => expect($exception->failure)->toBe(TrafficConnectorFailure::Auth))
+        : expect($read())->toBe([]);
+})->with(['the token' => ['Your request was made with invalid credentials.', true], 'the campaign' => ['Forbidden', false]]);
 
 it('blocks sites and takes them off by their IDs, sending only what changes, and none that is no ID', function () {
     $campaigns = [555 => ['sites' => ['mode' => 0, 'list' => [7, 8]]]];
