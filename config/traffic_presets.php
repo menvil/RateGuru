@@ -201,6 +201,33 @@ return [
             'custom' => false,
         ],
 
+        'bidvertiser' => [
+            'name' => 'BidVertiser',
+            'link_key' => 'bdv',
+            'formats' => ['Popunder', 'Direct', 'Push', 'Native'],
+            'connector' => 'bidvertiser',
+            'network_api' => 'statistics by campaign',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // {BV_BID} is the campaign's bid, and each visit is charged by it.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{BV_CLICKID}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{BV_CAMPID}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Source ID', 'param' => 'site', 'token' => '{BV_SRCID}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Bid', 'param' => 'cost', 'token' => '{BV_BID}', 'note' => 'Your bid for one visit: shares a campaign’s day out among its clicks'],
+            ],
+            'postback' => [
+                'url_template' => 'https://secure.bidvertiser.com/performance/pc.dbm?ver=1.0&AID=…&CLICKID={click_id}&revenue={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your account’s AID, in the postback address, in place of …: Global Postback in BidVertiser’s Campaign menu shows it once you activate it; and an API key. BidVertiser’s API says what a campaign cost a day, never a source: a day is shared out among the campaign’s clicks by the bid each carries. Explicit pages may be advertised on its adult Popunder and Direct campaigns only.',
+            'custom' => false,
+        ],
+
         'clickadu' => [
             'name' => 'Clickadu',
             'link_key' => 'cadu',
@@ -226,6 +253,34 @@ return [
                 'otherwise' => 'ok',
             ],
             'fill' => 'The hash and aid from the tracker postback under Tracking in Clickadu. Clickadu takes no value, so postbacks only say that the step happened.',
+            'custom' => false,
+        ],
+
+        'eroadvertising' => [
+            'name' => 'EroAdvertising',
+            'link_key' => 'ero',
+            'formats' => ['Popunder', 'Redirect', 'Banner', 'Native', 'Video', 'Full page'],
+            'connector' => 'eroadvertising',
+            'network_api' => 'statistics and ad space block filters',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'Europe/Amsterdam',
+            // {paid} is a price without a unit, says EroAdvertising: no click brings one.
+            'cost_unit' => 'cpm',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{tracking}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaignid}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '{domainid}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Ad space ID', 'param' => 'zone', 'token' => '{spaceid}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{adid}', 'note' => ''],
+            ],
+            'postback' => [
+                'url_template' => 'https://go.easrv.cl/conversion.go?pid=…&cid={click_id}&conv_type={goal_code}&amount=',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your PID, in the postback address, in place of …, and the conversion type of each postback (a, b, …) as its goal ID: Advertiser → Tracking → Conversion tracking → More Info of each goal shows both. The address leaves the amount empty, as EroAdvertising’s own does: put {value} after amount= only once its manager says your account takes one. And an API hash, which your account manager gives. Open the account in US dollars: one in euros can’t be connected.',
             'custom' => false,
         ],
 
@@ -411,6 +466,32 @@ return [
                 'otherwise' => 'ok',
             ],
             'fill' => 'Your user ID in the postback address, in place of …: Mondiad shows the whole address under Conversion Tracking → Custom integration.',
+            'custom' => false,
+        ],
+
+        'mybid' => [
+            'name' => 'MyBid',
+            'link_key' => 'mybid',
+            'formats' => ['Popunder', 'In-page push', 'Push', 'Native', 'Banner', 'Video'],
+            'connector' => 'mybid',
+            'network_api' => 'statistics and source black lists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // No price among the tokens it documents; an opened popunder is a click.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{%click_id%}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{%campaign_id%}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Source ID', 'param' => 'site', 'token' => '{%source_id%}', 'note' => ''],
+            ],
+            'postback' => [
+                'url_template' => 'https://postback.mb-d.com/api/v1/postback?click_id={click_id}&goal_id={goal_code}&cost={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'A goal ID for each postback, from the Goals tab in MyBid (set the goal’s value type to Dynamic so it takes the worth), and an API key. Take the longest life for the key, 6 months: with a shorter one MyBid stops answering before the site warns you.',
             'custom' => false,
         ],
 
@@ -685,6 +766,34 @@ return [
             'custom' => false,
         ],
 
+        'trafficshop' => [
+            'name' => 'TrafficShop',
+            'link_key' => 'tshop',
+            'formats' => ['Popunder', 'Skimmed', 'Banner', 'Native'],
+            'connector' => 'trafficshop',
+            'network_api' => 'statistics and black lists of domains',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'Europe/Amsterdam',
+            // Popunders and skimmed traffic are bought by the thousand; no token brings a price.
+            'cost_unit' => 'cpm',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{s2s_token}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign_id}', 'note' => ''],
+                // Its black lists take a site's domain, its statistics count the site by its number: the click brings both.
+                ['kind' => 'site', 'label' => 'Site', 'param' => 'site', 'token' => '{domain}', 'note' => 'Its domain: what TrafficShop blocks it by'],
+                ['kind' => 'zone', 'label' => 'Site ID', 'param' => 'zone', 'token' => '{site_id}', 'note' => 'Needed for spend: TrafficShop counts a site by its number'],
+            ],
+            'postback' => [
+                'url_template' => 'https://ad.trafficshop.com/track.php?track_id={goal_code}&ts_subid={click_id}&atpay={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'A goal for each postback, from Manage S2S in TrafficShop: its number is track_id in the tracking code; and an API key, which TrafficShop doesn’t say where to get: ask your account manager if your account shows none. To block sites through the API, make a black list in TrafficShop and attach it to each campaign: the API adds to a list but can’t attach one.',
+            'custom' => false,
+        ],
+
         'trafficstars' => [
             'name' => 'TrafficStars',
             'link_key' => 'ts',
@@ -846,6 +955,19 @@ return [
             'reports_in' => 'UTC',
             'sync_every_minutes' => 15,
         ],
+        'bidvertiser' => [
+            'name' => 'BidVertiser API',
+            'promise' => ':site only reads statistics and campaigns; it never changes bids, budgets or the sources a campaign blocks.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'BidVertiser → Manage Account → API'],
+            ],
+            // Not documented: it schedules campaigns in GMT.
+            'reports_in' => 'UTC',
+            // One report of a type an hour, so one day a turn, and never two within the hour.
+            'sync_every_minutes' => 65,
+            'days_a_turn' => 1,
+        ],
         'clickadu' => [
             'name' => 'Clickadu API',
             'promise' => ':site only reads statistics and campaigns and edits the zones a campaign blocks; it never changes bids or budgets.',
@@ -855,6 +977,19 @@ return [
             ],
             'reports_in' => 'UTC',
             'sync_every_minutes' => 60,
+        ],
+        'eroadvertising' => [
+            'name' => 'EroAdvertising API',
+            'promise' => ':site only reads statistics and campaigns and edits the ad spaces a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'hash', 'label' => 'API hash', 'help' => 'From your EroAdvertising account manager. The first call from this server is refused, and EroAdvertising emails you how to allow its IP address: do that, then connect again.'],
+            ],
+            // Not documented: the network comes from the Netherlands.
+            'reports_in' => 'Europe/Amsterdam',
+            // 100 calls an hour, and a day of spend is one for each campaign that cost something.
+            'sync_every_minutes' => 60,
+            'days_a_turn' => 1,
         ],
         'evadav' => [
             'name' => 'EvaDav API',
@@ -921,6 +1056,20 @@ return [
             ],
             'reports_in' => 'UTC',
             'sync_every_minutes' => 15,
+        ],
+        'mybid' => [
+            'name' => 'MyBid API',
+            'promise' => ':site only reads statistics and campaigns and edits the sources a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'MyBid → API Keys → Create API key, Key TTL 6 months: the site counts its last day by that'],
+            ],
+            // Not documented: its hourly budgets and schedules go by UTC.
+            'reports_in' => 'UTC',
+            // A call for each campaign, whose limit isn't published.
+            'sync_every_minutes' => 15,
+            // Six months of thirty days, the longest a key can be given; one is the shortest.
+            'key_lives_days' => 180,
         ],
         'popads' => [
             'name' => 'PopAds API',
@@ -1005,6 +1154,17 @@ return [
             ],
             'reports_in' => 'America/New_York',
             // Its figures are up to an hour late.
+            'sync_every_minutes' => 15,
+        ],
+        'trafficshop' => [
+            'name' => 'TrafficShop API',
+            'promise' => ':site only reads statistics and campaigns and edits the black lists attached to a campaign; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'From your TrafficShop account manager, if your account shows none: TrafficShop doesn’t say where it is made'],
+            ],
+            'reports_in' => 'Europe/Amsterdam',
+            // A call for each campaign, whose limit isn't published.
             'sync_every_minutes' => 15,
         ],
         'trafficstars' => [

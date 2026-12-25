@@ -22,7 +22,7 @@ final class PresetSchema
     private const array RESPONSE_OUTCOMES = ['ok', 'duplicate', 'rejected'];
 
     /** What a connector is described by: anything else is a slip of the pen, and would otherwise be taken for a thing left out. */
-    private const array CONNECTOR_FIELDS = ['name', 'promise', 'verified', 'credentials', 'reports_in', 'sync_every_minutes', 'key_lives_days'];
+    private const array CONNECTOR_FIELDS = ['name', 'promise', 'verified', 'credentials', 'reports_in', 'sync_every_minutes', 'days_a_turn', 'key_lives_days'];
 
     /**
      * @param  array<string, mixed>  $config
@@ -133,7 +133,7 @@ final class PresetSchema
             $problems[] = "{$at}: reports_in is not a time zone";
         }
 
-        foreach (['sync_every_minutes' => 1440, 'key_lives_days' => 3650] as $field => $most) {
+        foreach (['sync_every_minutes' => 1440, 'days_a_turn' => 5, 'key_lives_days' => 3650] as $field => $most) {
             if (isset($connector[$field]) && (! is_int($connector[$field]) || $connector[$field] < 1 || $connector[$field] > $most)) {
                 $problems[] = "{$at}: {$field} must be a whole number from 1 to {$most}";
             }

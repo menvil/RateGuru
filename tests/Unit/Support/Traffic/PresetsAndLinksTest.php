@@ -58,6 +58,7 @@ it('names what is wrong with how a connector is described', function () {
         'verified' => 'yes',
         'credentials' => [['key' => 'client_id', 'label' => 'Client ID', 'help' => '']],
         'sync_every_minutes' => '30',
+        'days_a_turn' => 6,
         'key_live_days' => 30,
     ];
     $presets['connectors']['exoclick'] = [
@@ -77,6 +78,7 @@ it('names what is wrong with how a connector is described', function () {
         'connector popads: verified must be true or false',
         'connector popads: credentials must list what is typed to connect it, each with a key, a label and a help',
         'connector popads: sync_every_minutes must be a whole number from 1 to 1440',
+        'connector popads: days_a_turn must be a whole number from 1 to 5',
         'connector nowhere: no such connector in code',
         'connector nowhere: two credentials share a key',
         'connector nowhere: reports_in is not a time zone',
@@ -164,6 +166,7 @@ describe('checking a link', function () {
     $source = fn (string $key): ?array => match ($key) {
         'pop' => ['id' => 3, 'name' => 'PopAds', 'link_params' => presetsFile()['presets']['popads']['link_params'], 'api_spend' => true],
         'adst' => ['id' => 4, 'name' => 'Adsterra', 'link_params' => presetsFile()['presets']['adsterra']['link_params'], 'api_spend' => false],
+        'mybid' => ['id' => 5, 'name' => 'MyBid', 'link_params' => presetsFile()['presets']['mybid']['link_params'], 'api_spend' => true],
         default => null,
     };
     $game = fn (string $slug): ?string => $slug === 'trust-your-taste' ? 'Trust Your Taste' : null;
@@ -208,6 +211,17 @@ describe('checking a link', function () {
             ->and(array_column($typed->fields, 'state', 'param'))->toBe(['cid' => 'token', 'campaign' => 'token', 'site' => 'missing', 'zone' => 'missing', 'creative' => 'missing', 'cost' => 'token'])
             ->and($typed->campaignId)->toBeNull();
     });
+
+    it('reads a network’s {%name%} tokens as tokens, not as encoded letters', function (string $link) use ($source, $game, $campaign, $lands) {
+        $found = LinkInspector::inspect($link, 'rateguru.test', $source, $game, $campaign, $lands);
+
+        expect($found->mode)->toBe('template')
+            ->and(array_column($found->fields, 'state'))->toBe(['token', 'token', 'token'])
+            ->and(json_encode($found->fields))->not->toBeFalse();
+    })->with([
+        'as it is built' => fn () => TrackingLinkBuilder::forNetwork('https://rateguru.test/games/trust-your-taste', 'mybid', presetsFile()['presets']['mybid']['link_params']),
+        'as a browser copies it' => 'https://rateguru.test/games/trust-your-taste?rg_src=mybid&cid=%7B%click_id%%7D&campaign=%7B%campaign_id%%7D&site=%7B%source_id%%7D',
+    ]);
 
     it('counts nothing for a link to a page a paid click can’t land on', function () use ($source, $game, $campaign, $lands) {
         $click = LinkInspector::inspect('https://rateguru.test/reset-password/token?rg_src=pop&cid=9000123&campaign=881204', 'rateguru.test', $source, $game, $campaign, $lands);

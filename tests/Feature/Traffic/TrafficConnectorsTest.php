@@ -330,6 +330,37 @@ it('reads every day back to the one before yesterday before it stops reading bac
     expect($connection->fresh()->backfill_cursor)->toBeNull();
 });
 
+it('asks a network for as many days a turn as its description says, each day in its turn and none skipped', function () {
+    config(['traffic_presets.connectors.popads.sync_every_minutes' => 60, 'traffic_presets.connectors.popads.days_a_turn' => 1, 'traffic_presets.connectors.popads.verified' => false]);
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => '2026-11-13']);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
+    TrafficVisit::factory()->count(20)->create(['source_id' => $this->popads->id, 'campaign_id' => $campaign->id, 'network_day' => '2026-11-16']);
+    TrafficVisit::factory()->create(['source_id' => $this->popads->id, 'campaign_id' => $campaign->id, 'network_day' => '2026-11-14']);
+    $asked = [];
+    $said = [];
+    Http::fake(function (Request $request) use (&$asked) {
+        if (($request->data()['groups'] ?? null) === 'campaign,website,datetime:day') {
+            $asked[] = substr($request->data()['start'], 0, 10);
+        }
+
+        return str_contains($request->url(), 'report_advertiser') ? Http::response(['rows' => []]) : Http::response(['campaign' => []]);
+    });
+
+    for ($turn = 0; $turn < 8; $turn++) {
+        app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
+        $said[] = $connection->fresh()->last_error;
+        $this->travel(60)->minutes();
+    }
+
+    // The first day a click came, and every one after it; today and yesterday between them.
+    expect($asked)->toHaveCount(8)
+        ->and(array_values(array_intersect($asked, ['2026-11-13', '2026-11-14', '2026-11-15'])))->toBe(['2026-11-14', '2026-11-15'])
+        ->and(array_unique($asked))->toContain('2026-11-16', '2026-11-17')
+        ->and($connection->fresh()->backfill_cursor)->toBeNull()
+        // Once yesterday was read, what was said of it stands on the turns that read another day.
+        ->and(array_values(array_unique(array_slice($said, array_search('2026-11-16', $asked, true)))))->toBe(['no_spend']);
+});
+
 it('leaves out a campaign PopAds doesn’t know, and an archived one, without failing the sync', function () {
     $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
     $known = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);

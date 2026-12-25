@@ -43,6 +43,10 @@ final class ConnectorRegistry
             TrafficConnector::Adexium => app(AdexiumConnector::class),
             TrafficConnector::EvaDav => app(EvaDavConnector::class),
             TrafficConnector::RichAds => app(RichAdsConnector::class),
+            TrafficConnector::BidVertiser => app(BidVertiserConnector::class),
+            TrafficConnector::TrafficShop => app(TrafficShopConnector::class),
+            TrafficConnector::EroAdvertising => app(EroAdvertisingConnector::class),
+            TrafficConnector::MyBid => app(MyBidConnector::class),
         };
     }
 

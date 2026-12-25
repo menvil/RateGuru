@@ -166,7 +166,9 @@ final class LinkInspector
             }
 
             [$name, $value] = array_pad(explode('=', $pair, 2), 2, '');
-            $pairs[rawurldecode(str_replace('+', ' ', $name))] = rawurldecode(str_replace('+', ' ', $value));
+            $read = rawurldecode(str_replace('+', ' ', $value));
+            // A token may look like an encoded letter — {%campaign_id%} — and what comes out is no text: it is kept as it was pasted.
+            $pairs[rawurldecode(str_replace('+', ' ', $name))] = mb_check_encoding($read, 'UTF-8') ? $read : $value;
         }
 
         return $pairs;

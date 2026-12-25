@@ -32,6 +32,10 @@ enum TrafficConnector: string
     case Adexium = 'adexium';
     case EvaDav = 'evadav';
     case RichAds = 'richads';
+    case BidVertiser = 'bidvertiser';
+    case TrafficShop = 'trafficshop';
+    case EroAdvertising = 'eroadvertising';
+    case MyBid = 'mybid';
 
     public function label(): string
     {
@@ -59,6 +63,10 @@ enum TrafficConnector: string
             self::Adexium => 'Adexium',
             self::EvaDav => 'EvaDav',
             self::RichAds => 'RichAds',
+            self::BidVertiser => 'BidVertiser',
+            self::TrafficShop => 'TrafficShop',
+            self::EroAdvertising => 'EroAdvertising',
+            self::MyBid => 'MyBid',
         };
     }
 }

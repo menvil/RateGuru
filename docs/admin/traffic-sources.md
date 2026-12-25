@@ -189,6 +189,10 @@ spend has matched the network's own panel.
 | Adexium | site | name, format, countries, bid, budget | sites |
 | EvaDav | site and zone | name, format, countries, budget | zones |
 | RichAds | site | name, format, countries, devices, bid, budget | sites |
+| BidVertiser | campaign | name, format, devices, bid, budget | nothing |
+| TrafficShop | zone | name, format, countries, bid | sites |
+| EroAdvertising | zone | name, format | zones |
+| MyBid | site | name, format, countries, bid, budget | sites |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere. What else to know of each:
@@ -326,6 +330,37 @@ everywhere. What else to know of each:
   spend is known only with the API connected. Its terms forbid pornographic
   material, and its rules ask an adult product for age verification: get the
   manager's word before you pay in.
+- **BidVertiser** — it gives one report an hour, so today's spend is read every
+  other hour, and every third while the days before you connected are caught up.
+  A day is shared out among the campaign's clicks by the bid each one carries;
+  a source you gave a bid of its own in its panel cost another price than it
+  shows here. Block a source by hand: **Copy IDs**, then the campaign's advanced
+  settings → Blacklist in BidVertiser, one a line. Explicit pages may be
+  advertised only by its adult popunder and direct campaigns; elsewhere they
+  can cost you a fine.
+- **TrafficShop** — it counts a site by a number and blocks it by its domain, so
+  the link passes both: the domain is the site here, the number its zone. It
+  blocks through black lists you make in its panel and attach to a campaign;
+  RateGuru adds to a list and can't attach one. Make one list, attach it to every
+  campaign you buy, and a block reaches them all; a campaign without a list says
+  so under the block. A list shared by several campaigns changes for each of
+  them. It doesn't say where its API key is made: ask your account manager.
+- **EroAdvertising** — choose US dollars when you sign up: an account in euros
+  can't be connected. Its account manager gives the API hash. The first Connect is
+  refused, and EroAdvertising emails you how to allow the server's address: do
+  that and connect again, and once more when the site moves to another server. It
+  takes 100 calls an hour, so today's spend is read every other hour, and block
+  what you block in one go: a block for twenty campaigns is a fifth of them. Its
+  ad spaces count as zones here and are blocked by a filter RateGuru makes for
+  each campaign, named after the site; your own filters stay as they are, unless
+  you unblock here a space that one of them blocks for the campaign. A CPM
+  campaign lists the ad spaces it buys: take a bad one out there.
+- **MyBid** — its sources are the sites here. Give the API key the longest life
+  when you make it, **6 months**: the site counts its last day by that, and with
+  a shorter one MyBid refuses the key before you are warned; make a new one and
+  **Reconnect** in time. A campaign with a white list is left as it is. The bid
+  of a banner, native or video campaign is typed in, since MyBid doesn't say if
+  it is for a click or a thousand impressions.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

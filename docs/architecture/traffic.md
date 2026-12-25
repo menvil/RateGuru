@@ -361,6 +361,8 @@ its entry of `config/traffic_presets.php`, "connectors", read as a
 - `reports_in` — the time zone the network counts its days in, which its
   sources file their visits by;
 - `sync_every_minutes` — how often it is asked, 5 where not said;
+- `days_a_turn` — how many days' spend it is asked for each time, for a network
+  that gives few reports an hour ("Sync"); every day due where not said;
 - `key_lives_days` — how long a key works, for a network whose keys end.
   Counted from when it was typed in (`connected_at`), since the network doesn't
   tell when it was made: the last day it can work, not the day it stops. From
@@ -908,6 +910,124 @@ taken for one in UTC. For twenty campaigns that all cost something a turn is 43
 calls, 106 with three older days to read and 20 more when the block lists are,
 half a second apart, every 15 minutes.
 
+### BidVertiser
+
+Its API (`https://api.swaggerhub.com/apis/BidVertiser/Advertisers/2.5-oas3`)
+gives one report of a type an hour for each campaign, and none by day. What
+every campaign cost is one report, so a turn asks for it once, for one day
+(`days_a_turn` 1), and comes every 65 minutes: today and yesterday are each
+read every other hour, every third while older days are read. A turn is two
+calls, whatever the number of campaigns; the token takes 1,150 an hour, 115 once
+the account is out of money.
+
+The report by source is left alone. It comes a hundred sources a page, each
+page a report of its own, and leaves out those with fewer than ten visits unless
+asked otherwise. The preset passes `{BV_BID}`, the bid each visit is charged by,
+and the day is shared out over the campaign's visits by it ("Spend"): what a
+source cost is right but where it has a bid of its own in BidVertiser's panel.
+
+Nothing is blocked. The list of blocked sources is replaced whole, so it has to
+be read first, and "targeting calls are limited to 1 call per hour per
+campaign": the write would wait an hour, and undo what was blocked in the panel
+meanwhile. The file doesn't say if a read counts, nor how the sources in the
+list are separated.
+
+A refusal comes with HTTP 200 (`BDV_API.ERROR`), and by the file with a 403 for
+anything: a key is told from a limit by the words. The time zone of a day isn't
+documented; it is taken for GMT, in which campaigns are scheduled.
+
+### TrafficShop
+
+A site has two names there: the report counts it by a number (`siteId`), the
+black lists hold its domain. The report can be by `referrerDomain` too, but that
+is the page the visitor came from, hidden by some and forgotten after 30 days,
+and not said to be the site's own. So the link brings both, `{site_id}` as a
+"zone" and `{domain}` as the site: spend is filed by the number, which is one
+domain's, and a domain's spend is that of its visits. A day is one call, a
+thousand rows a page, of the whole account, checked against its own total and
+kept for RateGuru's campaigns, in the Amsterdam time TrafficShop counts in.
+
+Domains are blocked by black lists with a name of their own, attached to
+campaigns in the panel: the API makes lists, adds to them and takes off them,
+but no call attaches one. What a campaign blocks is what all its lists hold; a
+domain added goes on the first of them, one taken off comes off each. A list
+shared by several campaigns changes for all of them. A campaign without a list
+blocks nothing, and a block sent to it fails (`TrafficConnectorFailure::NoList`)
+rather than make a list that nothing would use; one with a white list is left
+alone (`Unsupported`).
+
+How a campaign it doesn't have is refused is documented as "4xx": any refusal to
+read one by its ID leaves that campaign out. No limit on calls is documented:
+for twenty campaigns a turn is 22 calls, 25 with three older days to read, and
+when the block lists are, 20 more and one or more for each list, half a second
+apart; it is asked every 15 minutes.
+
+### EroAdvertising
+
+Its API takes 100 calls an hour for a key from one address, so it is asked every
+hour for one day's spend (`days_a_turn` 1): a report of what each campaign cost,
+then one for each that cost something, by ad space (a "zone"). For twenty
+campaigns that all cost something a turn is 21 calls, up to 8 for the lists of
+campaigns, and one when the block lists are read; a block sent to all of them
+is 20 more, and 40 when something is also taken off.
+
+Almost every call wants the type of ad (`adtype`), which a campaign's ID doesn't
+tell: the campaigns are listed by type, one call each, until those looked for
+are found. A type without campaigns is answered with an error, so any refusal
+there but of the hash, or of a call too many, is a type without campaigns.
+Whether two types may give one ID to two campaigns isn't documented; such a day
+is refused.
+
+Ad spaces are blocked by filters (`adspaceblockfilters`), which are the
+account's, a type of ad's, or name campaigns. The first two are neither read nor
+written: a space on them alone isn't known here as blocked. RateGuru adds to
+the filter that names the campaign alone, and makes it, titled with the site's
+name and the campaign's ID, where there is none. What is let go comes off every
+filter that names the campaign, so off a filter that names others too, for them
+as well. What was added is judged by the filter the call answers with, to spare
+a call; what was taken off, by the filters read again.
+
+Refusals come with HTTP 200, in three shapes: a line of text, as its API answers
+today, an object with a `message`, as its page says, and `error` in place of
+`errors` for a call too many. A wrong hash and a call too many are documented;
+the refusal of an address it wasn't told of isn't, so whatever is refused while
+the hash is typed in is taken for that. The time zone of a day isn't documented
+and is taken for Amsterdam's, the network being Dutch by origin: compare the
+first closed day with its panel.
+
+### MyBid
+
+A report takes one breakdown, or one mix of three, by country, source and
+campaign (`country_source_campaign`): a day is one call with it, its countries
+added up. What MyBid calls a source is a site here. The report is asked for by
+campaign, and how it answers for one the account doesn't have isn't documented,
+so the account's campaigns are listed first, once a turn, and only those asked
+for: a campaign gone from that list has no figures any more. A report whose rows
+don't add up to its own total isn't whole, and its day isn't closed: whether a
+long one is cut short isn't documented.
+
+An answer says how it went in its `code`, whatever the HTTP status: 204 is
+nothing found. A change of several campaigns (`/campaigns/multiupdate`) answers
+with a sentence alone, and is judged by the list read back. That call is used
+for one campaign at a time, because it adds or takes off entries where the
+campaign's own replaces the list; a black list sent by it clears a white list,
+so a campaign with one is left alone (`Unsupported`). An entry with a dash is one
+spot of a source, or a range of them, by different places of the documentation:
+it is neither shown nor touched.
+
+A bid is read for the formats sold by the click alone (popunder, in-page push,
+push): the API doesn't say which campaigns are bought by the thousand. A key
+lives one to six months, as chosen when it is made, and the answer doesn't say
+which: `key_lives_days` is the six, and the credential's help asks for them. The
+time zone of a day is taken for UTC, by which hourly budgets and schedules go.
+No limit is documented: for twenty campaigns a turn is 23 calls, 26 with three
+older days to read and 20 more when the block lists are, half a second apart; it
+is asked every 15 minutes.
+
+Its tokens are written `{%campaign_id%}`, whose `%ca` reads as an encoded
+letter: the check of a link (`LinkInspector`) keeps a value that decodes to no
+text as it was pasted.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,
@@ -939,7 +1059,10 @@ list the campaign reads back ("Blocking").
 `traffic:sync-networks` is the one process that calls networks' APIs: waiting
 blocks first, then each connection due — every five minutes, or as often as the
 network's description says (`sync_every_minutes`) — today and yesterday's spend in the network's day, a day closed once its figures came
-whole, up to 30 days back after connecting, and the campaigns' own details,
+whole, up to 30 days back after connecting, three older days a turn. A network
+asked for fewer days a turn (`days_a_turn`) is asked for today, yesterday and one
+older day in turns, by the clock; an older day waits for its own, so none is
+skipped. The same turn reads the campaigns' own details,
 only for campaigns RateGuru saw a click of, so a new campaign is named within
 minutes of its first click; and every six hours (`block_lists_read_at`) each
 running campaign's block list, read and never written
