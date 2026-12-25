@@ -94,14 +94,10 @@ final class GoAdServerConnector implements EditsBlockLists, ReadsCampaigns, Read
             }
         }
 
-        $total = (float) StrictAnswer::amount(is_array($answer['totals'] ?? null) ? $answer['totals']['paid'] ?? null : null);
-        $sum = array_sum(array_map(fn (array $row): float => (float) $row['amount'], $rows));
+        // Each row is rounded to four decimals.
+        $total = is_array($answer['totals'] ?? null) ? $answer['totals']['paid'] ?? null : null;
 
-        return new SpendDayReport(
-            array_values(array_filter($rows, fn (array $row): bool => in_array($row['campaign'], $campaigns, true))),
-            // Each row is rounded to four decimals.
-            abs($total - $sum) <= 0.01 + count($rows) * 0.00005,
-        );
+        return SpendDayReport::ofAccount($rows, $total, $campaigns, rounding: '0.00005');
     }
 
     public function campaignDetails(): array
@@ -124,7 +120,7 @@ final class GoAdServerConnector implements EditsBlockLists, ReadsCampaigns, Read
             $bids = array_unique(array_map(fn (mixed $bid): string => TrafficMoney::stored(StrictAnswer::amount($bid), 6), $range));
             // A campaign whose ads bid otherwise for one country or zone than for another has no one bid to show.
             $bid = count($bids) === 1 ? reset($bids) : null;
-            $budget = ($campaign['use_daily_budget'] ?? null) === false ? '0' : StrictAnswer::amount($campaign['daily_budget'] ?? 0);
+            $budget = ($campaign['use_daily_budget'] ?? null) === false ? '0' : StrictAnswer::dailyBudget($campaign, 'daily_budget');
 
             $campaigns[] = new NetworkCampaign(
                 id: (string) $id,
@@ -136,7 +132,7 @@ final class GoAdServerConnector implements EditsBlockLists, ReadsCampaigns, Read
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // 0 is no limit.
-                dailyBudget: TrafficMoney::stored($budget, 2),
+                dailyBudget: $budget,
             );
         }
 

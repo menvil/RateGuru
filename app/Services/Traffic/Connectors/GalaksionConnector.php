@@ -161,7 +161,7 @@ final class GalaksionConnector implements EditsBlockLists, ReadsCampaigns, Reads
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // Null is no limit.
-                dailyBudget: TrafficMoney::stored(StrictAnswer::amount($limits['dailyRevenue'] ?? 0), 2),
+                dailyBudget: StrictAnswer::dailyBudget($limits, 'dailyRevenue'),
             );
         }
 

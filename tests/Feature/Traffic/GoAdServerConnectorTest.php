@@ -135,7 +135,7 @@ it('reads of a campaign what it says of itself, leaving out one the account does
 
     expect(array_map(fn ($campaign): array => [$campaign->id, $campaign->countries, $campaign->devices, $campaign->bidModel, $campaign->bidMobile, $campaign->dailyBudget], goAdServer()->campaigns($this->session, ['404', 'a click made up', '445071'])))->toBe([['445071', ...$expected]]);
 })->with([
-    'a price a click, everywhere on everything, no limit' => [['selling_type' => 0, 'bid_min' => 0.005, 'bid_max' => 0.005, 'countries' => '0', 'device_type_ids' => '0', 'use_daily_budget' => false], [[], [], 'click', '0.005000', '0.00']],
+    'a price a click, everywhere on everything, no limit' => [['selling_type' => 0, 'bid_min' => 0.005, 'bid_max' => 0.005, 'countries' => '0', 'device_type_ids' => '0', 'use_daily_budget' => false], [[], [], 'click', '0.005000', '0']],
     'narrowed by region, on a television, other bids for other ads' => [['countries' => '0', 'regions' => '528006', 'device_type_ids' => '1,6', 'bid_min' => 0.2], [null, null, null, null, '50.00']],
     'a price a conversion' => [['selling_type' => 2, 'device_type_ids' => '1,2,3'], [['US', 'DE'], ['desktop', 'mobile'], null, null, '50.00']],
 ]);

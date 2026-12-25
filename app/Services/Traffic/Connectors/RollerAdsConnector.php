@@ -119,7 +119,6 @@ final class RollerAdsConnector implements EditsBlockLists, ReadsCampaigns, Reads
             };
             $bid = $bidModel === null || ! isset($campaign['campaign_bid']) ? null : TrafficMoney::stored(StrictAnswer::amount($campaign['campaign_bid']), 6);
             // What it may spend a day, not what it spent.
-            $budget = StrictAnswer::amount($campaign['campaign_spent_day'] ?? 0);
 
             $campaigns[] = new NetworkCampaign(
                 id: $id,
@@ -131,7 +130,7 @@ final class RollerAdsConnector implements EditsBlockLists, ReadsCampaigns, Reads
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // 0 is no limit.
-                dailyBudget: TrafficMoney::stored($budget, 2),
+                dailyBudget: StrictAnswer::dailyBudget($campaign, 'campaign_spent_day'),
             );
         }
 

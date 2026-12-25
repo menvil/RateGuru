@@ -108,7 +108,6 @@ final class MyBidConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
             $campaign = $this->campaign($session, $id);
             $type = $campaign['adtype'] ?? null;
             $bid = in_array($type, self::SOLD_BY_CLICK, true) && isset($campaign['bid']) ? TrafficMoney::stored(StrictAnswer::amount($campaign['bid']), 6) : null;
-            $budget = StrictAnswer::amount($campaign['daily_budget'] ?? 0);
 
             $campaigns[] = new NetworkCampaign(
                 id: $id,
@@ -119,7 +118,7 @@ final class MyBidConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // 0 is no limit.
-                dailyBudget: TrafficMoney::stored($budget, 2),
+                dailyBudget: StrictAnswer::dailyBudget($campaign, 'daily_budget'),
             );
         }
 

@@ -99,7 +99,6 @@ final class ClickaduConnector implements EditsBlockLists, ReadsCampaigns, ReadsS
         return array_values(array_map(function (array $campaign): NetworkCampaign {
             [$model, $bid] = $this->bid($campaign);
             $format = $campaign['directionDisplayName'] ?? $campaign['direction'] ?? null;
-            $budget = $campaign['dailyAmount'] ?? null;
 
             return new NetworkCampaign(
                 id: StrictAnswer::id($campaign['id']),
@@ -110,7 +109,7 @@ final class ClickaduConnector implements EditsBlockLists, ReadsCampaigns, ReadsS
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // Null is no limit.
-                dailyBudget: TrafficMoney::stored(StrictAnswer::amount($budget ?? 0), 2),
+                dailyBudget: StrictAnswer::dailyBudget($campaign, 'dailyAmount'),
             );
         }, $this->read($session, $campaignIds)));
     }

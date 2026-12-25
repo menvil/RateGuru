@@ -114,7 +114,7 @@ final class YoutargetConnector implements EditsBlockLists, ReadsCampaigns, Reads
                 default => null,
             };
             $bid = $model === null ? null : TrafficMoney::stored(StrictAnswer::amount($campaign['cost'] ?? null), 6);
-            $budget = $this->json($this->get($session, '/campaigns/'.$id.'/limits'))['limit_money_day'] ?? null;
+            $limits = $this->json($this->get($session, '/campaigns/'.$id.'/limits'));
 
             return new NetworkCampaign(
                 id: $id,
@@ -125,7 +125,7 @@ final class YoutargetConnector implements EditsBlockLists, ReadsCampaigns, Reads
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // Null is no limit.
-                dailyBudget: TrafficMoney::stored(StrictAnswer::amount($budget ?? 0), 2),
+                dailyBudget: StrictAnswer::dailyBudget($limits, 'limit_money_day'),
             );
         }, $found));
     }

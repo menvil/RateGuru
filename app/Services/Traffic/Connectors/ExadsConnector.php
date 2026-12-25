@@ -6,7 +6,6 @@ use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficConnector;
 use App\Enums\TrafficConnectorFailure;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 
@@ -102,7 +101,7 @@ final class ExadsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
 
             $answer = $this->statistics($session, $networkDay, $campaigns, count($rows));
             $result = StrictAnswer::rows($answer['result'] ?? null);
-            $total ??= isset($answer['result_total']['cost']) ? (float) StrictAnswer::amount($answer['result_total']['cost']) : null;
+            $total ??= isset($answer['result_total']['cost']) ? StrictAnswer::amount($answer['result_total']['cost']) : null;
             $rows = [...$rows, ...array_map(fn (array $row): array => $this->spendRow($row, $networkDay), $result)];
             // The network says how many rows a page took, which may be fewer than asked for.
             $taken = $answer['request_metadata']['limit'] ?? null;
@@ -112,11 +111,7 @@ final class ExadsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
             }
         }
 
-        $sum = array_sum(array_map(fn (array $row): float => (float) $row['amount'], $rows));
-        $closed = CarbonImmutable::parse($networkDay, ConnectorDescription::of($this->network)->reportsIn)->addDay()->isPast();
-        $tolerance = $closed ? 0.01 : max(0.01, ($total ?? 0) * 0.01);
-
-        return new SpendDayReport($rows, $total !== null && abs($total - $sum) <= $tolerance);
+        return new SpendDayReport($rows, $total !== null && SpendDayReport::addsUp($rows, $total));
     }
 
     public function campaignDetails(): array

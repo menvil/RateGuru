@@ -77,6 +77,35 @@ describe('spend from a report of one breakdown a call', function () {
         'more than it cost' => [[['site' => '7', 'zone' => '', 'amount' => '2', 'clicks' => null, 'impressions' => 9]], [['7', '2']]],
     ]);
 
+    it('adds a day’s rows up to its total in decimals, to the cent and what the network’s rounding of each may make', function (string $total, string $rounding, bool $adds) {
+        $rows = array_fill(0, 200, ['amount' => '0.0001']);
+
+        expect(SpendDayReport::addsUp([['amount' => '0.29'], ...$rows], $total, $rounding))->toBe($adds);
+    })->with([
+        'as much' => ['0.31', '0', true],
+        'less than a cent more' => ['0.3199', '0', true],
+        'a cent more' => ['0.32', '0', false],
+        'a cent less' => ['0.30', '0', false],
+        'a cent more, in rows cut to four decimals' => ['0.32', '0.00005', true],
+        'more than that' => ['0.3301', '0.00005', false],
+    ]);
+
+    it('holds an account’s one report to its total, and keeps what it says of the campaigns asked about', function (array $costs, mixed $total, ?bool $complete) {
+        $rows = array_map(fn (string $campaign, string $cost): array => ['campaign' => $campaign, 'site' => '7', 'zone' => '', 'amount' => $cost, 'clicks' => 1, 'impressions' => 9], array_map('strval', array_keys($costs)), $costs);
+        $read = fn (): SpendDayReport => SpendDayReport::ofAccount($rows, $total, ['555']);
+
+        $complete === null
+            ? expect($read)->toThrow(fn (ConnectorException $exception) => expect($exception->failure)->toBe(TrafficConnectorFailure::UnexpectedResponse))
+            : expect($read())->complete->toBe($complete)->and(array_column($read()->rows, 'campaign'))->toBe(array_values(array_intersect(['555'], array_map('strval', array_keys($costs)))));
+    })->with([
+        'as much' => [['555' => '1.25', '999' => '4'], 5.25, true],
+        'a row missing' => [['555' => '1.25'], '5.25', false],
+        'nothing, and no total' => [[], null, true],
+        'nothing, which it says' => [[], 0, true],
+        'a total of rows that didn’t come' => [[], '5.25', null],
+        'rows without a total' => [['555' => '1.25'], null, null],
+    ]);
+
     it('fails on a row without its cost, and asks nothing with no campaign to ask about', function () {
         Http::fake(fn (Request $request) => Http::response(['rows' => str_contains($request->url(), 'campaign=') ? [['site' => 7, 'clicks' => 3]] : [['campaign' => 555, 'cost' => 1]]]));
 

@@ -58,8 +58,8 @@ reviews:
         TrafficMoney, never floats stored. A visit's marks, conversions and
         postbacks are written only by MarkTrafficVisitAction, under a lock on
         the visit, inside the caller's transaction. No HTTP inside a database
-        transaction. Connectors never change bids or budgets or call money
-        endpoints, and never let an HTTP client exception (which names the
+        transaction. Connectors never change bids or budgets or move money (a
+        balance may be read: it proves a key and says the currency), and never let an HTTP client exception (which names the
         address and key) escape or reach a log. Postback addresses go through
         UrlImportValidator::validateFor with the postback policy.
     - path: "app/{Actions,Services,Support}/Languages/**/*.php"

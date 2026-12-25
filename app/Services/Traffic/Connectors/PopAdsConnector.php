@@ -7,6 +7,7 @@ use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficConnector;
 use App\Enums\TrafficConnectorFailure;
 use App\Support\Traffic\Money\TrafficMoney;
+use Brick\Math\BigDecimal;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -67,10 +68,9 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
             ];
         }
 
-        $totals = array_sum(array_map(fn (array $row): float => (float) $this->costOf($row), $this->spendReport($session, [...$form, 'groups' => 'campaign,datetime:day'])));
-        $sum = array_sum(array_map(fn (array $row): float => (float) $row['amount'], $rows));
+        $total = array_reduce($this->spendReport($session, [...$form, 'groups' => 'campaign,datetime:day']), fn (BigDecimal $sum, array $row): BigDecimal => $sum->plus(TrafficMoney::of($this->costOf($row))), TrafficMoney::of(0));
 
-        return new SpendDayReport($rows, abs($totals - $sum) < 0.01);
+        return new SpendDayReport($rows, SpendDayReport::addsUp($rows, TrafficMoney::stored($total)));
     }
 
     /**

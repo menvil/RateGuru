@@ -83,12 +83,8 @@ final class AdOperatorConnector implements EditsBlockLists, ReadsCampaigns, Read
         }
 
         $total = is_array($answer['total'] ?? null) ? $answer['total']['cost'] ?? null : null;
-        $sum = array_sum(array_map(fn (array $row): float => (float) $row['amount'], $rows));
 
-        return new SpendDayReport(
-            array_values(array_filter($rows, fn (array $row): bool => in_array($row['campaign'], $campaigns, true))),
-            $rows === [] || abs((float) StrictAnswer::amount($total) - $sum) <= 0.01,
-        );
+        return SpendDayReport::ofAccount($rows, $total, $campaigns);
     }
 
     /** Everything but the devices: a campaign targets operating systems, not them. */
@@ -119,7 +115,6 @@ final class AdOperatorConnector implements EditsBlockLists, ReadsCampaigns, Read
 
             // The price of a popunder's one view, which is a visit, and of a click on anything else.
             $bid = isset($campaign['bid']) ? TrafficMoney::stored(StrictAnswer::amount($campaign['bid']), 6) : null;
-            $budget = StrictAnswer::amount($campaign['budget_daily'] ?? 0);
 
             $campaigns[] = new NetworkCampaign(
                 id: $id,
@@ -130,7 +125,7 @@ final class AdOperatorConnector implements EditsBlockLists, ReadsCampaigns, Read
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // 0 is no limit.
-                dailyBudget: TrafficMoney::stored($budget, 2),
+                dailyBudget: StrictAnswer::dailyBudget($campaign, 'budget_daily'),
             );
         }
 

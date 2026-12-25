@@ -7,7 +7,6 @@ use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficConnector;
 use App\Enums\TrafficConnectorFailure;
 use App\Support\Traffic\Money\TrafficMoney;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 
@@ -98,14 +97,7 @@ final class TrafficShopConnector implements EditsBlockLists, ReadsCampaigns, Rea
             }
         }
 
-        $sum = array_sum(array_map(fn (array $row): float => (float) $row['amount'], $rows));
-        $closed = CarbonImmutable::parse($networkDay, $timezone)->addDay()->isPast();
-        $tolerance = $closed ? 0.01 : max(0.01, $sum * 0.01);
-
-        return new SpendDayReport(
-            array_values(array_filter($rows, fn (array $row): bool => in_array($row['campaign'], $campaignIds, true))),
-            $rows === [] || (is_numeric($total) && abs((float) $total - $sum) <= $tolerance),
-        );
+        return SpendDayReport::ofAccount($rows, $total, $campaignIds);
     }
 
     /**

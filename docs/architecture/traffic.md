@@ -381,7 +381,8 @@ narrowed to. A campaign read before the two were told apart keeps null, shown as
 every country and device, until its next turn.
 
 No connector ever changes a bid or a budget, starts or pauses a campaign, or
-touches money. A call that fails becomes a `TrafficConnectorFailure` and nothing
+moves money; a balance is only read, to prove a key or tell its currency. A call
+that fails becomes a `TrafficConnectorFailure` and nothing
 else: never the network's words, nor the address, which may carry the key.
 
 What several networks need is shared, and a connector takes the parts it needs:
@@ -398,7 +399,9 @@ What several networks need is shared, and a connector takes the parts it needs:
 - `SpendDayReport::campaignByCampaign()` — a day from a network whose report
   takes one breakdown a call: a call a campaign, each held to what the day says
   the campaign cost, and what its rows don't account for kept as the campaign's
-  own, shared out over the clicks no row names; and `outOfReach()`, for a day
+  own, shared out over the clicks no row names; `ofAccount()`, a day read in one
+  report of the whole account, held to its own total to the cent (`addsUp()`) and
+  refused without one; and `outOfReach()`, for a day
   further back than the network's reports go, whose stored figures then stand;
 - `KeepsCampaignBlockLists` — reading and changing a campaign's list, whether
   the network replaces it whole, takes an entry at a time or keeps it in a list
@@ -1199,7 +1202,9 @@ RateGuru's own blocks for the running campaigns they are missing from
 had its first click is sent them within minutes. The same figures again
 change nothing: a day is
 shared out over its visits again only when the network's figures for it
-changed. Failures wait longer each time, never less than the network's own
+changed. A connection is taken by one run before it is read, for half an
+hour, so a network slower than the schedule's lock is never read by two at
+once. Failures wait longer each time, never less than the network's own
 interval; a refused key, an account not in dollars or five failures running need the administrator.
 Campaigns' details that can't be read — an answer the site doesn't understand —
 cost only themselves: the spend is kept, the blocks go on, and the source's

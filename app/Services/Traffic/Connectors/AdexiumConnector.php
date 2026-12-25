@@ -128,7 +128,6 @@ final class AdexiumConnector implements EditsBlockLists, ReadsCampaigns, ReadsSp
             [$format, $bidModel] = self::CHANNELS[$campaign['channel'] ?? ''] ?? [null, null];
             // On Auto CPA the network chooses the bid, and `price` isn't it.
             $bid = $bidModel === null || isset($campaign['targetCpa']) ? null : TrafficMoney::stored(StrictAnswer::amount($campaign['price'] ?? null), 6);
-            $budget = StrictAnswer::amount($campaign['budgetLimit'] ?? 0);
 
             $campaigns[] = new NetworkCampaign(
                 id: $id,
@@ -139,7 +138,7 @@ final class AdexiumConnector implements EditsBlockLists, ReadsCampaigns, ReadsSp
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // The limit for good is `totalBudget`.
-                dailyBudget: TrafficMoney::stored($budget, 2),
+                dailyBudget: StrictAnswer::dailyBudget($campaign, 'budgetLimit'),
             );
         }
 

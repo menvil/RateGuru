@@ -2,7 +2,9 @@
 
 namespace App\Services\Traffic\Connectors;
 
+use App\Enums\TrafficConnectorFailure;
 use App\Support\Traffic\Money\TrafficMoney;
+use Brick\Math\BigDecimal;
 
 /**
  * A network's spend for one of its days, by campaign, site and zone where it
@@ -18,6 +20,46 @@ final readonly class SpendDayReport
     public static function outOfReach(): self
     {
         return new self([], false, told: false);
+    }
+
+    /**
+     * The day of a network whose one report has every campaign of the
+     * account, held to its own total and kept for the campaigns asked about.
+     * Rows without a total, or a total of rows that didn't come, are no
+     * report read whole: refused, so the day's figures stand.
+     *
+     * @param  list<array{campaign: string, site: string, zone: string, amount: string, clicks: int|null, impressions: int|null}>  $rows
+     * @param  mixed  $total  as the answer gives it
+     * @param  list<string>  $campaignIds
+     *
+     * @throws ConnectorException
+     */
+    public static function ofAccount(array $rows, mixed $total, array $campaignIds, string $rounding = '0'): self
+    {
+        $said = $total === null && $rows === [] ? TrafficMoney::stored(0) : StrictAnswer::amount($total);
+
+        if ($rows === [] && TrafficMoney::of($said)->isPositive()) {
+            throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
+        }
+
+        return new self(
+            array_values(array_filter($rows, fn (array $row): bool => in_array($row['campaign'], $campaignIds, true))),
+            self::addsUp($rows, $said, $rounding),
+        );
+    }
+
+    /**
+     * Whether rows add up to the total the network gives of them: less than a
+     * cent apart is its rounding, a whole one a row missing.
+     *
+     * @param  list<array{amount: string, ...}>  $rows
+     * @param  string  $rounding  what the network's rounding of each row may add to that
+     */
+    public static function addsUp(array $rows, string $total, string $rounding = '0'): bool
+    {
+        $short = array_reduce($rows, fn (BigDecimal $left, array $row): BigDecimal => $left->minus(TrafficMoney::of($row['amount'])), TrafficMoney::of($total));
+
+        return $short->abs()->isLessThan(TrafficMoney::of($rounding)->multipliedBy(count($rows))->plus('0.01'));
     }
 
     /**

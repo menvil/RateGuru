@@ -101,7 +101,7 @@ final class BidVertiserConnector implements ReadsCampaigns, ReadsSpend, TrafficN
             }
 
             $bid = isset($campaign['BID']) ? TrafficMoney::stored($this->dollars($campaign['BID']), 6) : null;
-            $budget = isset($campaign['DAILY BUDGET']) ? $this->dollars($campaign['DAILY BUDGET']) : '0';
+            $budget = isset($campaign['DAILY BUDGET']) ? $this->dollars($campaign['DAILY BUDGET']) : null;
 
             $campaigns[] = new NetworkCampaign(
                 id: $id,
@@ -113,7 +113,7 @@ final class BidVertiserConnector implements ReadsCampaigns, ReadsSpend, TrafficN
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // 0 is no limit.
-                dailyBudget: TrafficMoney::stored($budget, 2),
+                dailyBudget: $budget === null ? null : TrafficMoney::stored($budget, 2),
             );
         }
 

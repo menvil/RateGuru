@@ -109,7 +109,6 @@ final class AdsterraConnector implements EditsBlockLists, ReadsCampaigns, ReadsS
             // A campaign with other prices for other countries has no one bid to show.
             $bid = count($bids) === 1 ? reset($bids) : null;
             $format = $campaign['format'] ?? null;
-            $budget = StrictAnswer::amount($campaign['daily_budget_limit'] ?? 0);
 
             $campaigns[] = new NetworkCampaign(
                 id: $id,
@@ -120,7 +119,7 @@ final class AdsterraConnector implements EditsBlockLists, ReadsCampaigns, ReadsS
                 bidMobile: $bid,
                 bidDesktop: $bid,
                 // 0 is no limit.
-                dailyBudget: TrafficMoney::stored($budget, 2),
+                dailyBudget: StrictAnswer::dailyBudget($campaign, 'daily_budget_limit'),
             );
         }
 

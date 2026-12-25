@@ -93,12 +93,8 @@ final class PropellerAdsConnector implements EditsBlockLists, ReadsCampaigns, Re
         }
 
         $total = is_array($answer['totals'] ?? null) ? $answer['totals']['money'] ?? null : null;
-        $sum = array_sum(array_map(fn (array $row): float => (float) $row['amount'], $rows));
 
-        return new SpendDayReport(
-            array_values(array_filter($rows, fn (array $row): bool => in_array($row['campaign'], $campaigns, true))),
-            $rows === [] || abs((float) StrictAnswer::amount($total) - $sum) <= 0.01,
-        );
+        return SpendDayReport::ofAccount($rows, $total, $campaigns);
     }
 
     /** Not the format, which comes as a number whose meaning isn't documented, nor the devices, read of each campaign by a call of its own. */
@@ -147,7 +143,7 @@ final class PropellerAdsConnector implements EditsBlockLists, ReadsCampaigns, Re
                     bidMobile: $bid,
                     bidDesktop: $bid,
                     // Null is no limit.
-                    dailyBudget: TrafficMoney::stored(StrictAnswer::amount($campaign['limit_daily_amount'] ?? 0), 2),
+                    dailyBudget: StrictAnswer::dailyBudget($campaign, 'limit_daily_amount'),
                 );
             }
         }

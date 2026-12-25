@@ -129,7 +129,7 @@ final class MondiadConnector implements EditsBlockLists, ReadsCampaigns, ReadsSp
                     bidMobile: $bid,
                     bidDesktop: $bid,
                     // Null is no limit.
-                    dailyBudget: TrafficMoney::stored(StrictAnswer::amount($campaign['dailyBudget'] ?? 0), 2),
+                    dailyBudget: StrictAnswer::dailyBudget($campaign, 'dailyBudget'),
                 );
             }
         }

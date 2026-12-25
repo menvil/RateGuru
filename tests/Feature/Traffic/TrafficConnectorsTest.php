@@ -401,6 +401,26 @@ it('asks a network as often as its description says, and no sooner after a failu
         ->and($connection->fresh()->next_sync_at->equalTo(now()->addMinutes(30)))->toBeTrue();
 });
 
+it('lets one run alone read a connection, however slow its network is', function () {
+    TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
+    TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
+    $running = false;
+    Http::fake(function (Request $request) use (&$running) {
+        // The schedule's own lock is over after ten minutes, and its next run starts while this one still waits for an answer.
+        if (! $running) {
+            $running = true;
+            $this->travel(11)->minutes();
+            $this->artisan('traffic:sync-networks')->assertSuccessful();
+        }
+
+        return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : ['campaign' => []]);
+    });
+
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect(Http::recorded(fn (Request $request): bool => str_contains($request->url(), 'campaign/details')))->toHaveCount(1);
+});
+
 it('waits longer after each failure, and asks for the administrator when the key is refused', function () {
     $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now()]);
     TrafficCampaign::factory()->create(['source_id' => $this->popads->id]);

@@ -41,6 +41,20 @@ final class StrictAnswer
     }
 
     /**
+     * A campaign's daily budget: nought where the network says there is no
+     * limit, by a 0 or by nothing in the field, and null where the answer has
+     * no such field.
+     *
+     * @param  array<mixed>  $campaign
+     *
+     * @throws ConnectorException
+     */
+    public static function dailyBudget(array $campaign, string $field): ?string
+    {
+        return array_key_exists($field, $campaign) ? TrafficMoney::stored(self::amount($campaign[$field] ?? 0), 2) : null;
+    }
+
+    /**
      * A whole count, zero included, given as a number or in a string.
      *
      * @throws ConnectorException
