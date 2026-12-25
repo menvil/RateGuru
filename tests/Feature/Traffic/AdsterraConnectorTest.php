@@ -92,6 +92,7 @@ it('refuses a report of another shape, never taking it for a day with no spend',
 })->with([
     'no rows' => [['items' => null]],
     'no count of them' => [['itemCount' => null]],
+    'a count of rows that aren’t there' => [['items' => [], 'itemCount' => 2]],
     'days of another zone' => [['timezone' => 'GMT+03:00']],
     'another day' => [[], ['date' => '2026-11-15']],
     'no campaign' => [[], ['campaign' => null]],

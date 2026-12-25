@@ -286,7 +286,8 @@ everywhere. What else to know of each:
   thousand; Clickadu passes the price of one impression, so set its cost unit to
   a click.
 - **HilltopAds** — it takes up to an hour to act on a block: clicks of a blocked
-  zone may come until then. On a campaign paid by the action take
+  zone may come until then. For the same reason a zone you let back in in its own
+  panel stays **Blocked** here until you unblock it here too. On a campaign paid by the action take
   `&price={value}` out of the postback address, or it is billed by the value
   sent. An adults-only site goes through its non-mainstream channels.
 - **Push.House** — it blocks through an **audience**: make one with a black list
@@ -324,7 +325,8 @@ everywhere. What else to know of each:
   keeps blocked sources in audiences, which campaigns name as black lists. With
   a campaign's first block RateGuru makes an audience for it, named with the
   site's name and the campaign's number, and adds it to the ones the campaign
-  names already: leave it there. **Unblock** takes a source off every audience the
+  names already: leave it there, and attach it to no other campaign, which would
+  block all it holds. **Unblock** takes a source off every audience the
   campaign blocks by, one shared with other campaigns included. Its rules
   prohibit any material with nudity: get the manager's word on the site in
   writing before you pay in.

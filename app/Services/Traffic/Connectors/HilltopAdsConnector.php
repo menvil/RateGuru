@@ -119,15 +119,19 @@ final class HilltopAdsConnector implements EditsBlockLists, ReadsCampaigns, Read
             throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
         }
 
-        return new CampaignBlockList(array_map(StrictAnswer::id(...), $zones));
+        $zones = array_map(StrictAnswer::id(...), $zones);
+
+        // Up to an hour behind what it was told: of a zone not on it, it says nothing — taken off all the same, and never taken for let back in.
+        return new CampaignBlockList($zones, named: $zones);
     }
 
     private function changeBlockList(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level, CampaignBlockList $list, array $add, array $remove): array
     {
-        $added = $this->taken($session, 'POST', '/addToBlackList', $campaignId, $this->ids($add));
-        $removed = $this->taken($session, 'DELETE', '/removeFromBlackList', $campaignId, $remove);
+        $status = null;
+        $added = $this->taken($session, 'POST', '/addToBlackList', $campaignId, $this->ids($add), $status);
+        $removed = $this->taken($session, 'DELETE', '/removeFromBlackList', $campaignId, $this->ids($remove), $status);
 
-        return [null, array_values(array_diff([...$list->refs, ...$added], $removed))];
+        return [$status, array_values(array_diff([...$list->refs, ...$added], $removed))];
     }
 
     /**
@@ -135,11 +139,12 @@ final class HilltopAdsConnector implements EditsBlockLists, ReadsCampaigns, Read
      * have it refuse them all, so refused together, each is sent alone.
      *
      * @param  list<string>  $zones
+     * @param  int|null  $status  of the last answer
      * @return list<string>
      *
      * @throws ConnectorException
      */
-    private function taken(ConnectorSession $session, string $method, string $path, string $campaignId, array $zones): array
+    private function taken(ConnectorSession $session, string $method, string $path, string $campaignId, array $zones, ?int &$status): array
     {
         if ($zones === []) {
             return [];
@@ -148,6 +153,7 @@ final class HilltopAdsConnector implements EditsBlockLists, ReadsCampaigns, Read
         try {
             $sent = implode(',', $zones);
             $this->answer($session, $method, $path, [...$this->ofCampaign($campaignId), 'sourceID' => $sent, 'sourceId' => $sent]);
+            $status = 200;
 
             return $zones;
         } catch (ConnectorException $exception) {
@@ -155,7 +161,19 @@ final class HilltopAdsConnector implements EditsBlockLists, ReadsCampaigns, Read
                 throw $exception;
             }
 
-            return count($zones) === 1 ? [] : array_merge(...array_map(fn (string $zone): array => $this->taken($session, $method, $path, $campaignId, [$zone]), $zones));
+            $status = $exception->httpStatus;
+
+            if (count($zones) === 1) {
+                return [];
+            }
+
+            $taken = [];
+
+            foreach ($zones as $zone) {
+                $taken = [...$taken, ...$this->taken($session, $method, $path, $campaignId, [$zone], $status)];
+            }
+
+            return $taken;
         }
     }
 

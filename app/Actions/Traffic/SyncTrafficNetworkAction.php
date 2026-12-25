@@ -206,8 +206,8 @@ final class SyncTrafficNetworkAction
             $report = $connector->spendForDay($session, $day, $networkIds);
             $complete[$day] = $report->complete;
 
-            // Reading back further than the network's reports go: what is known of the day stands.
-            if (! $report->told) {
+            // A day further back than the network's reports go, or one it says cost something and names no row of: what is known of it stands.
+            if (! $report->told || ($report->rows === [] && ! $report->complete)) {
                 continue;
             }
 

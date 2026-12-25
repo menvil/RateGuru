@@ -151,6 +151,7 @@ it('leaves alone a campaign that lists zones to allow, and one whose list it can
     'every zone' => [rollerAdsTargeting('zone', ['def' => true]), null],
     'zones to allow' => [rollerAdsTargeting('zone', ['allow' => [1, 2], 'def' => false]), TrafficConnectorFailure::Unsupported],
     'no list' => [rollerAdsTargeting('zone', ['blocked' => [1]]), TrafficConnectorFailure::UnexpectedResponse],
+    'a list that is nothing' => [rollerAdsTargeting('zone', ['allow' => null, 'deny' => null]), TrafficConnectorFailure::UnexpectedResponse],
     'a zone that says nothing' => [rollerAdsTargeting('zone', ['deny' => [1, null]]), TrafficConnectorFailure::UnexpectedResponse],
     'another shape' => [[7393002], TrafficConnectorFailure::UnexpectedResponse],
 ]);

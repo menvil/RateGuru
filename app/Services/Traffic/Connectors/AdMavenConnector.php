@@ -268,8 +268,8 @@ final class AdMavenConnector implements EditsBlockLists, ReadsCampaigns, ReadsSp
     private static function dailyBudgetOf(array $caps): string
     {
         foreach ($caps as $cap) {
-            if (($cap['type'] ?? null) === 'budget' && ($cap['period'] ?? null) === 'daily' && isset($cap['value'])) {
-                return TrafficMoney::stored(StrictAnswer::amount($cap['value']), 2);
+            if (($cap['type'] ?? null) === 'budget' && ($cap['period'] ?? null) === 'daily') {
+                return TrafficMoney::stored(StrictAnswer::amount($cap['value'] ?? null), 2);
             }
         }
 

@@ -752,9 +752,10 @@ their campaign, so each that cost something is asked for alone.
 the black list takes the IDs of traffic sources. The network's newer connector
 for AI agents names zones and sources apart: should they turn out to be two IDs,
 blocks come back refused. A black list may take an hour to change, so
-a block stands by the network's answer to the call and isn't read back; a read
-of the lists within that hour may take it for taken off, and the next one puts
-it right. One zone the network doesn't know may refuse the call for the others:
+a block stands by the network's answer to the call and isn't read back, and a
+zone the list doesn't hold is one it says nothing of (`CampaignBlockList::$named`):
+an unblock is sent all the same, and none is taken for let back in in the panel.
+One zone the network doesn't know may refuse the call for the others:
 each is then sent alone.
 
 No limit of calls is written: twenty campaigns that spend take 45 calls a turn,
@@ -1212,7 +1213,8 @@ editor says why (`last_error` on a connection still connected). So it does when
 an unverified connector's network names no spend for yesterday though 20 clicks
 or more came (`NoSpend`): the day isn't closed on its own, only by a later one
 that is, since a day asked for in a way the network takes for another comes back
-just as empty.
+just as empty. A day a network says cost something and gives no row of keeps the
+figures it had.
 
 A connector that `ReadsImpressionsByCountry` (PopAds) is asked for the same
 days by country, after the turn's spend is stored, into

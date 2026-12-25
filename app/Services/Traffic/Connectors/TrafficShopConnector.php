@@ -211,7 +211,12 @@ final class TrafficShopConnector implements EditsBlockLists, ReadsCampaigns, Rea
         $lists = [];
 
         foreach ($filters as $filter) {
-            $lists[$filter['id']] = $this->domains($session, $filter['id']);
+            try {
+                $lists[$filter['id']] = $this->domains($session, $filter['id']);
+            } catch (ConnectorException $exception) {
+                // It is the list that was refused, not the campaign: one not read, never a campaign the account doesn't have.
+                throw $this->unknownCampaign($exception) ? new ConnectorException(TrafficConnectorFailure::UnexpectedResponse) : $exception;
+            }
         }
 
         return new CampaignBlockList(array_values(array_unique(array_merge(...array_values($lists)))), $lists);

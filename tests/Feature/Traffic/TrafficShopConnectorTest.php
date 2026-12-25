@@ -133,6 +133,15 @@ it('blocks nothing for a campaign without a black list, and leaves alone one tha
     'a list of another kind' => [['domain_filters' => [['id' => 1, 'type' => 'pricelist', 'name' => '?']]], null, TrafficConnectorFailure::UnexpectedResponse],
 ]);
 
+it('says a list it was refused, and never takes that for a campaign it doesn’t have', function () {
+    Http::fake([
+        '*/campaigns/10742' => Http::response(trafficShopCampaign([1])),
+        '*/domains?*' => Http::response(['error' => 'Forbidden'], 403),
+    ]);
+
+    expect($this->connector->blockLists($this->session, ['10742'], TrafficBlockLevel::Site))->lists->toBe([])->failure->failure->toBe(TrafficConnectorFailure::UnexpectedResponse);
+});
+
 it('reads no list it can’t read whole', function (array $answer) {
     Http::fake([
         '*/campaigns/10742' => Http::response(trafficShopCampaign([1])),

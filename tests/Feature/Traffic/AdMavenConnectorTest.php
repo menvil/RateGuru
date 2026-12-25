@@ -108,6 +108,13 @@ it('asks for no day before the first of last month, which the network would refu
     Http::assertNothingSent();
 });
 
+it('refuses a daily budget it is told of without its amount, never taking it for none', function () {
+    $campaigns = [555 => ['caps' => [['type' => 'budget', 'period' => 'daily']]]];
+    mavenNetwork($campaigns);
+
+    expect(fn () => $this->connector->campaigns($this->session, ['555']))->toThrow(mavenFailure(TrafficConnectorFailure::UnexpectedResponse));
+});
+
 it('leaves the figures of a day AdMaven no longer reports as they are when it is read back', function () {
     $source = TrafficSource::factory()->create(['connector' => TrafficConnector::AdMaven]);
     $connection = TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => TrafficConnector::AdMaven, 'credentials' => ['api_key' => 'k'], 'backfill_cursor' => '2026-09-30']);

@@ -146,8 +146,8 @@ final class RollerAdsConnector implements EditsBlockLists, ReadsCampaigns, Reads
     {
         // A campaign with no such targeting blocks nothing by it, and so does one that names what it does by default (`def`) alone.
         $value = self::targeting($this->campaign($session, $campaignId), $level === TrafficBlockLevel::Site ? 'account' : 'zone') ?? ['def' => true];
-        $allowed = $value['allow'] ?? [];
-        $denied = $value['deny'] ?? [];
+        // A list that isn't there is none; one that is, and is no list, wasn't read.
+        ['allow' => $allowed, 'deny' => $denied] = $value + ['allow' => [], 'deny' => []];
 
         if (! is_array($allowed) || ! is_array($denied) || array_intersect_key($value, ['allow' => true, 'def' => true, 'deny' => true]) === []) {
             throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);

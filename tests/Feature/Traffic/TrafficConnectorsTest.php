@@ -281,6 +281,22 @@ it('still takes an empty report for a day with no spend', function (array $answe
     'as PopAds sends a period with no data' => [['fdow' => 'mon', 'campaigns' => [['id' => 881204]], 'time' => ['zone' => 'UTC'], 'websites' => [], 'mode' => 'advertiser', 'countries' => [], 'groups' => ['campaign', 'website', 'datetime:day'], 'orders' => [], 'generated' => 1795000000, 'rows' => []]],
 ]);
 
+it('keeps the figures of a day the network says cost something and gives no row of', function () {
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
+    $figure = TrafficSpendDay::factory()->create(['source_id' => $this->popads->id, 'campaign_id' => $campaign->id, 'network_day' => '2026-11-16', 'origin' => TrafficSpendOrigin::Api, 'site_ref' => '40123', 'amount' => '1.25']);
+    Http::fake(fn (Request $request) => Http::response(match (true) {
+        ! str_contains($request->url(), 'report_advertiser') => ['campaign' => []],
+        str_contains($request->body(), 'website') => ['rows' => []],
+        default => ['rows' => [['campaign_id' => '881204', 'cost' => '1.25']]],
+    }));
+
+    app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
+
+    expect(TrafficSpendDay::query()->sole()->id)->toBe($figure->id)
+        ->and($connection->fresh()->spend_closed_through)->toBeNull();
+});
+
 it('doubts a day without spend that had clicks to pay for, of a network not yet checked on a real account', function (bool $verified, int $clicks, ?string $said) {
     config(['traffic_presets.connectors.popads.verified' => $verified]);
     $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null, 'spend_closed_through' => null]);

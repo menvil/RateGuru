@@ -80,18 +80,8 @@ final class YoutargetConnector implements EditsBlockLists, ReadsCampaigns, Reads
         ])));
         $rows = array_map(fn (array $row): array => $this->spendRow($row, $networkDay), StrictAnswer::rows($report['items'] ?? null));
         $summary = is_array($report['summary'] ?? null) ? $report['summary'] : throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
-        // A day with nothing in it may say no total; one with rows says it.
-        $short = TrafficMoney::of($rows === [] && ! isset($summary['advspent']) ? 0 : StrictAnswer::amount($summary['advspent'] ?? null));
 
-        foreach ($rows as $row) {
-            $short = $short->minus(TrafficMoney::of($row['amount']));
-        }
-
-        return new SpendDayReport(
-            array_values(array_filter($rows, fn (array $row): bool => in_array($row['campaign'], $campaigns, true))),
-            // Less than a cent is the network's rounding of its rows; a whole one is a row missing.
-            $short->abs()->isLessThan('0.01'),
-        );
+        return SpendDayReport::ofAccount($rows, $summary['advspent'] ?? null, $campaigns);
     }
 
     /** Everything but the devices: a campaign may be one for phones by its operating systems alone. */

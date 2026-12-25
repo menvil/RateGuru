@@ -81,7 +81,7 @@ final class RichAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSp
         // Past 10,000 sites the ones that cost least are left out: the campaign's day then doesn't add up, and stays open.
         return SpendDayReport::campaignByCampaign($campaignIds, $costs, fn (string $id): array => array_map(
             fn (array $row): array => $this->spendRow($row, $networkDay),
-            StrictAnswer::rows($this->read($session, '/campaigns/'.$id.'/stats', [...$day, 'groupBy' => 'date,site-id'])),
+            StrictAnswer::rows($this->ofCampaign($session, '/campaigns/'.$id.'/stats', [...$day, 'groupBy' => 'date,site-id'])),
         ));
     }
 
@@ -136,7 +136,7 @@ final class RichAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSp
             throw new ConnectorException(TrafficConnectorFailure::Rejected, 404);
         }
 
-        $sources = $this->read($session, '/campaigns/'.$campaignId.'/sources');
+        $sources = $this->ofCampaign($session, '/campaigns/'.$campaignId.'/sources');
 
         if (! is_array($sources['whiteList'] ?? null) || ! is_array($sources['blockList'] ?? null)) {
             throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
@@ -158,9 +158,9 @@ final class RichAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSp
             return [null, $list->refs];
         }
 
-        $response = $this->call(fn (PendingRequest $client): Response => $client
+        $response = $this->outsideTheReport(fn (): Response => $this->call(fn (PendingRequest $client): Response => $client
             ->withToken((string) $session->get('api_key'))
-            ->put(self::BASE.'/campaigns/'.$campaignId.'/sources/blocklist', $this->rewritten($list, $add, $remove)));
+            ->put(self::BASE.'/campaigns/'.$campaignId.'/sources/blocklist', $this->rewritten($list, $add, $remove))));
 
         return [$response->status(), array_values(array_map(StrictAnswer::id(...), $this->json($response)))];
     }
@@ -267,6 +267,19 @@ final class RichAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSp
     private function pauseBetweenCalls(): int
     {
         return 500;
+    }
+
+    /**
+     * What is asked of one campaign: a refusal is of that, not of the key.
+     *
+     * @param  array<string, int|string>  $query
+     * @return array<mixed>
+     *
+     * @throws ConnectorException
+     */
+    private function ofCampaign(ConnectorSession $session, string $path, array $query = []): array
+    {
+        return $this->json($this->outsideTheReport(fn (): Response => $this->call(fn (PendingRequest $client): Response => $client->withToken((string) $session->get('api_key'))->get(self::BASE.$path, $query))));
     }
 
     /**

@@ -147,7 +147,7 @@ final class PushHouseConnector implements EditsBlockLists, ReadsCampaigns, Reads
             throw new ConnectorException(TrafficConnectorFailure::Rejected, 404);
         }
 
-        $campaign = $this->data($this->get($session, '/campaign/'.$campaignId));
+        $campaign = $this->data($this->outsideTheReport(fn (): Response => $this->get($session, '/campaign/'.$campaignId)));
 
         if (! array_key_exists('audienceId', $campaign)) {
             throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
@@ -158,7 +158,7 @@ final class PushHouseConnector implements EditsBlockLists, ReadsCampaigns, Reads
         }
 
         $id = (string) StrictAnswer::count($campaign['audienceId']);
-        $audience = $this->data($this->get($session, '/audience/'.$id));
+        $audience = $this->data($this->outsideTheReport(fn (): Response => $this->get($session, '/audience/'.$id)));
         $sites = $audience['subaccs']['values'] ?? null;
         $color = $audience['subaccs']['color'] ?? null;
 
@@ -191,7 +191,7 @@ final class PushHouseConnector implements EditsBlockLists, ReadsCampaigns, Reads
         $kept = array_filter(array_intersect_key($audience, ['name' => true, 'ips' => true, 'retargeting' => true]), fn (mixed $value): bool => $value !== null);
         $sites = ['color' => 'black', 'values' => array_map('intval', $this->rewritten($list, $add, $remove))];
 
-        return [$this->call(fn (PendingRequest $client): Response => $this->signed($client, $session)->patch(self::BASE.'/audience/'.$id, [...$kept, 'subaccs' => $sites]))->status(), null];
+        return [$this->outsideTheReport(fn (): Response => $this->call(fn (PendingRequest $client): Response => $this->signed($client, $session)->patch(self::BASE.'/audience/'.$id, [...$kept, 'subaccs' => $sites])))->status(), null];
     }
 
     /**

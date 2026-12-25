@@ -76,8 +76,15 @@ final class AdsterraConnector implements EditsBlockLists, ReadsCampaigns, ReadsS
             ];
         }, StrictAnswer::rows($report['items'] ?? null));
 
+        $said = StrictAnswer::count($report['itemCount'] ?? null);
+
+        // Rows it counts and doesn't give are no day without spend.
+        if ($rows === [] && $said > 0) {
+            throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
+        }
+
         // Whole once every row came and the statistics were last brought up to date after the day was over.
-        return new SpendDayReport($rows, StrictAnswer::count($report['itemCount'] ?? null) === count($rows)
+        return new SpendDayReport($rows, $said === count($rows)
             && StrictAnswer::id($report['dbLastUpdateTime'] ?? null) >= CarbonImmutable::parse($networkDay)->addDay()->toDateTimeString());
     }
 

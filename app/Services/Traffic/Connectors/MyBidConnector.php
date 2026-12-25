@@ -73,13 +73,12 @@ final class MyBidConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
         }
 
         $rows = [];
-        $short = TrafficMoney::of(StrictAnswer::amount($report['summary']['spent'] ?? null));
+        $total = StrictAnswer::amount($report['summary']['spent'] ?? null);
 
         foreach (StrictAnswer::rows($report['stats'] ?? null) as $row) {
             $place = ['campaign' => StrictAnswer::id($row['campaign_id'] ?? null), 'site' => StrictAnswer::id($row['source_id'] ?? null), 'zone' => ''];
             $cost = TrafficMoney::of(StrictAnswer::amount($row['spent'] ?? null));
             $same = $rows[implode('|', $place)] ?? ['amount' => '0', 'clicks' => 0, 'impressions' => 0];
-            $short = $short->minus($cost);
 
             // The same source in another country.
             $rows[implode('|', $place)] = [
@@ -91,7 +90,7 @@ final class MyBidConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
         }
 
         // Whole once its rows add up to what the report says they do: a long one may come cut short.
-        return new SpendDayReport(array_values($rows), $short->abs()->isLessThan('0.01'));
+        return SpendDayReport::ofAccount(array_values($rows), $total, $campaigns);
     }
 
     /** Everything but the devices: a campaign is narrowed to them by their operating systems. */

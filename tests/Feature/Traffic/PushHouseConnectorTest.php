@@ -197,6 +197,13 @@ it('knows the account by its name, and a wrong token for one', function () {
         ->and(fn () => app(ConnectTrafficApiAction::class)->connect($this->admin, $source, ['api_token' => 't']))->toThrow(CannotManageTrafficException::class, TrafficConnectorFailure::Auth->message());
 });
 
+it('never takes a campaign of someone else’s for a token refused, asked to block on it', function () {
+    Http::fake(['*' => Http::response(['error' => 'Forbidden'], 403)]);
+
+    expect(fn () => $this->network->applyBlockDelta($this->session, '999', TrafficBlockLevel::Site, ['7'], []))
+        ->toThrow(fn (ConnectorException $exception) => expect($exception->failure)->toBe(TrafficConnectorFailure::Rejected));
+});
+
 /**
  * A connected source of Push.House.
  *

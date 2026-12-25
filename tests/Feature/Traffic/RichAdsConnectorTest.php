@@ -76,6 +76,13 @@ it('reads a turn: a day by campaign and then by site, what the campaigns say of 
     Http::assertSent(fn (Request $request): bool => $request->hasHeader('Authorization', 'Bearer k') && str_ends_with($request->url(), '/stats?dateFrom=2026-11-16&dateTo=2026-11-16&groupBy=campaign-id&page=1&perPage=100'));
 });
 
+it('never takes a campaign of someone else’s for a key refused, asked to block on it', function () {
+    Http::fake(['*' => Http::response(['type' => 'Access denied', 'context' => []], 403)]);
+
+    expect(fn () => $this->connector->applyBlockDelta($this->session, '403', TrafficBlockLevel::Site, [RICHADS_SITES['a']], []))
+        ->toThrow(fn (ConnectorException $exception) => expect($exception->failure)->toBe(TrafficConnectorFailure::Rejected));
+});
+
 it('reads every page of a day, and leaves it open while a campaign’s sites don’t add up to what it cost', function (float $cost, bool $complete) {
     Http::fake([
         '*/api/v2/stats?*' => fn (Request $request) => Http::response(['data' => [str_contains($request->url(), 'page=1&') ? ['groupKey1' => '556', 'spend' => 1] : ['groupKey1' => '555', 'spend' => $cost]], 'pagination' => ['totalPages' => 2, 'page' => str_contains($request->url(), 'page=1&') ? 1 : 2, 'perPage' => 1, 'totalItems' => 2]]),

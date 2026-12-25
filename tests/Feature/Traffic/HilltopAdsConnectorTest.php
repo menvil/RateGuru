@@ -166,6 +166,26 @@ it('takes a change for made by the network’s word, as its list may take an hou
     expect($this->network->applyBlockDelta($this->session, '555', TrafficBlockLevel::Zone, ['Z1'], ['Z0']))->applied->toBeTrue()->listed->toBe(['Z1']);
 });
 
+it('takes a zone off again though the list doesn’t show it yet, and never takes it for let back in meanwhile', function () {
+    [$source, $connection] = hilltopSource();
+    TrafficCampaign::factory()->create(['source_id' => $source->id, 'external_id' => '555']);
+    // The list as it was before any call, however late it is asked for.
+    Http::fake(['api.hilltopads.com/advertiser/*' => Http::response(['status' => 'success', 'result' => []])]);
+    $act = app(BlockTrafficRefsAction::class);
+
+    $act->block($this->admin, $source, TrafficBlockLevel::Zone, ['Z1'], null, true);
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+    app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
+
+    expect(TrafficBlock::query()->sole()->network_state)->toBe(TrafficBlockNetworkState::Applied);
+
+    $act->unblock($this->admin, TrafficBlock::query()->sole());
+    $this->artisan('traffic:sync-networks')->assertSuccessful();
+
+    expect(TrafficBlock::query()->count())->toBe(0);
+    Http::assertSent(fn (Request $request): bool => $request->method() === 'DELETE' && hilltopAsked($request)['sourceID'] === 'Z1');
+});
+
 it('reads the zones blocked in the network’s own panel, and passes over a campaign the network doesn’t know', function () {
     [$source, $connection] = hilltopSource();
     TrafficCampaign::factory()->create(['source_id' => $source->id, 'external_id' => '555']);
