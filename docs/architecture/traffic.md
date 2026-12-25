@@ -394,7 +394,8 @@ What several networks need is shared, and a connector takes the parts it needs:
   read and leaves the figures already kept, never a guess and never 0;
 - `SpendDayReport::campaignByCampaign()` — a day from a network whose report
   takes one breakdown a call: a call a campaign, each held to what the day says
-  the campaign cost;
+  the campaign cost, and what its rows don't account for kept as the campaign's
+  own, shared out over the clicks no row names;
 - `KeepsCampaignBlockLists` — reading and changing a campaign's list, whether
   the network replaces it whole, takes an entry at a time or keeps it in a list
   campaigns point to: read first, only what changes sent, judged by the list
@@ -486,8 +487,7 @@ back. The account's blacklist (`/global-blacklist`), which covers every
 campaign, is neither read nor written: a site on it alone isn't known here as
 blocked. Its limits are by the hour, most of them for each campaign: 60 reports
 of one campaign is the least, and a turn asks for one a day it reads, five at
-most, so PopCash is asked every 15 minutes. A daily budget taken off in its
-panel can't be told from one it didn't say: the last one known stays.
+most, so PopCash is asked every 15 minutes.
 
 ### PopAds
 

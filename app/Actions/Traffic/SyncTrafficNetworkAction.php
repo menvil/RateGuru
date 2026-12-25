@@ -342,7 +342,7 @@ final class SyncTrafficNetworkAction
                     'bid_model' => $details->bidModel ?? $campaign->bid_model,
                     'bid_mobile' => $details->bidMobile ?? $campaign->bid_mobile,
                     'bid_desktop' => $details->bidDesktop ?? $campaign->bid_desktop,
-                    'daily_budget' => $details->dailyBudget ?? $campaign->daily_budget,
+                    'daily_budget' => $details->dailyBudget === null ? $campaign->daily_budget : (TrafficMoney::of($details->dailyBudget)->isPositive() ? $details->dailyBudget : null),
                     'synced_at' => $now,
                 ])->save();
 
@@ -358,7 +358,7 @@ final class SyncTrafficNetworkAction
                 }
 
                 if ((string) $before[3] !== (string) $campaign->daily_budget) {
-                    $this->history->handle((int) $campaign->id, TrafficCampaignEventKind::Budget, 'Daily budget changed in the network to '.$campaign->daily_budget, TrafficActor::NetworkApi);
+                    $this->history->handle((int) $campaign->id, TrafficCampaignEventKind::Budget, $campaign->daily_budget === null ? 'Daily budget taken off in the network' : 'Daily budget changed in the network to '.$campaign->daily_budget, TrafficActor::NetworkApi);
                 }
             });
         }

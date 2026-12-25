@@ -198,9 +198,9 @@ final class ReadTrafficBlockListsAction
                     continue;
                 }
 
-                // A network that speaks only of the sites its statistics hold says nothing of a block on the list once its traffic has
-                // stopped: it isn't taken off for that.
-                if (! $listed && $before?->listed === true && isset($named[$campaignId]) && ! isset($named[$campaignId][(string) $ref])) {
+                // A network that speaks only of the sites its statistics hold says nothing of a block once its traffic has stopped: it isn't
+                // taken off for that, nor is one the network was slow to take known not to have landed.
+                if (! $listed && $before !== null && isset($named[$campaignId]) && ! isset($named[$campaignId][(string) $ref])) {
                     continue;
                 }
 

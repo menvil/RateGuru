@@ -42,6 +42,7 @@ return [
                 // Adnium answers 200 to a call it refuses too: {"error":1,"message":"…"}.
                 'response_rules' => [
                     ['outcome' => 'rejected', 'match' => 'contains', 'text' => '"error":1'],
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => '"error": 1'],
                 ],
                 'otherwise' => 'ok',
             ],
@@ -102,6 +103,7 @@ return [
                 // AdZumo answers 200 to a call it refuses too: {"error":1,"message":"…"}.
                 'response_rules' => [
                     ['outcome' => 'rejected', 'match' => 'contains', 'text' => '"error":1'],
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => '"error": 1'],
                 ],
                 'otherwise' => 'ok',
             ],

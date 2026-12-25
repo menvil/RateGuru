@@ -128,19 +128,21 @@ it('closes a day without spend, and leaves open one whose websites don’t add u
     popcashNetwork($campaigns, ['11/16/2026' => [[popcashRow(['campaign' => 555], 1.75, 3400)], 555 => [popcashRow(['website' => 7], 1.25, 2500)]]]);
 
     expect($this->popcash->spendForDay($this->session, '2026-11-15', ['555']))->rows->toBe([])->complete->toBeTrue()
-        ->and($this->popcash->spendForDay($this->session, '2026-11-16', ['555']))->rows->toHaveCount(1)->complete->toBeFalse();
+        ->and($this->popcash->spendForDay($this->session, '2026-11-16', ['555']))->rows->toHaveCount(2)->complete->toBeFalse()
+        // What no website accounts for stays the campaign's.
+        ->rows->{1}->toMatchArray(['campaign' => '555', 'site' => '', 'amount' => '0.50000000']);
 });
 
 it('reads a campaign’s name, countries, bid and daily budget, and leaves out one PopCash doesn’t know', function () {
     [$source, $connection] = popcashSource();
     $campaign = TrafficCampaign::factory()->create(['source_id' => $source->id, 'external_id' => '555', 'name' => null, 'devices' => ['mobile']]);
-    $everywhere = TrafficCampaign::factory()->create(['source_id' => $source->id, 'external_id' => '556', 'name' => null, 'countries' => ['US']]);
+    $everywhere = TrafficCampaign::factory()->create(['source_id' => $source->id, 'external_id' => '556', 'name' => null, 'countries' => ['US'], 'daily_budget' => '12.43']);
 
     foreach (['777', '778', '0555', 'a click made up'] as $unknown) {
         TrafficCampaign::factory()->create(['source_id' => $source->id, 'external_id' => $unknown, 'name' => null]);
     }
 
-    // 556 is shown in every country and has no daily budget; 778 is another account's.
+    // 556 is shown in every country and has its daily budget taken off; 778 is another account's.
     $campaigns = [555 => [], 556 => ['name' => 'Everyone', 'countries' => [], 'dailyBudget' => 0], 778 => null];
     popcashNetwork($campaigns);
 

@@ -78,7 +78,9 @@ it('reads a day’s spend by campaign and site, held to what the day says each c
 it('says a day isn’t whole while its sites cost less than the day says', function () {
     adniumNetwork([555 => [7 => ['1.25', '2500', '0']]], costs: [555 => '1.75']);
 
-    expect(adniumConnector()->spendForDay($this->session, '2026-11-16', ['555']))->complete->toBeFalse()->rows->toHaveCount(1);
+    expect(adniumConnector()->spendForDay($this->session, '2026-11-16', ['555']))->complete->toBeFalse()
+        // What no site accounts for stays the campaign's.
+        ->rows->toHaveCount(2)->rows->{1}->toMatchArray(['site' => '', 'amount' => '0.50000000']);
 });
 
 it('takes empty rows for a day with no spend, and asks nothing with no campaign to ask about', function () {
@@ -206,6 +208,30 @@ it('reads the sites excluded in the panel, takes none for let back in because it
     $excluded = [];
     expect($read())->toBe([])
         ->and(TrafficBlockEvent::query()->where('kind', 'gone')->sole()->ref)->toBe('6');
+});
+
+it('refuses a day whose sites cost something on a campaign the day itself doesn’t speak of', function () {
+    Http::fake([
+        '*/stats/sites/*' => Http::response(['count' => 1, 'rows' => ['555' => ['7' => adniumRow(555, 7, ['1.25', '100', '0'], false)]]]),
+        '*/stats/date/*' => Http::response(['count' => 0, 'rows' => []]),
+    ]);
+
+    expect(fn () => adniumConnector()->spendForDay($this->session, '2026-11-16', ['555']))
+        ->toThrow(fn (ConnectorException $exception) => expect($exception->failure)->toBe(TrafficConnectorFailure::UnexpectedResponse));
+});
+
+it('leaves a site the network was slow to exclude as it stands while its statistics don’t speak of it', function () {
+    [$source, $connection] = adniumSource();
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $source->id, 'external_id' => '555']);
+    $block = TrafficBlock::factory()->create(['source_id' => $source->id, 'level' => TrafficBlockLevel::Site, 'ref' => '7', 'method' => 'api', 'network_state' => TrafficBlockNetworkState::Failed]);
+    TrafficBlockListing::query()->create(['block_id' => $block->id, 'campaign_id' => $campaign->id, 'listed' => false, 'error' => 'timeout', 'checked_at' => now()]);
+    $excluded = [];
+    adniumNetwork([555 => [6 => ['1', '100', '0']]], $excluded);
+
+    app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
+
+    // Known not to have landed, an unblock would leave it alone, excluded there or not.
+    expect(TrafficBlockListing::query()->sole())->listed->toBeFalse()->error->toBe('timeout');
 });
 
 it('writes nothing on statistics that don’t say whether a site is excluded', function (Closure $spoil) {

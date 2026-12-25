@@ -151,7 +151,7 @@ final class PopCashConnector implements EditsBlockLists, ReadsCampaigns, ReadsSp
                 bidModel: $bid === null ? null : 'click',
                 bidMobile: $bid,
                 bidDesktop: $bid,
-                dailyBudget: (float) $dailyBudget > 0 ? TrafficMoney::stored($dailyBudget, 2) : null,
+                dailyBudget: TrafficMoney::stored($dailyBudget, 2),
             );
         }
 
