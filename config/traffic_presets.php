@@ -180,26 +180,60 @@ return [
             'name' => 'JuicyAds',
             'link_key' => 'juicy',
             'formats' => ['Banner', 'Popunder', 'Native'],
-            'connector' => null,
+            'connector' => 'juicyads',
             'network_api' => 'statistics for popunders only',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
-            'reporting_timezone' => 'UTC',
+            'reporting_timezone' => 'America/New_York',
+            // {dynamicBID} is the price of the one click, or the one popunder, that came.
             'cost_unit' => 'click',
             'link_params' => [
                 ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{dynamicS2S}', 'note' => 'Needed for postbacks'],
                 ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{dynamicCMP}', 'note' => ''],
                 ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '{dynamicSITE}', 'note' => ''],
-                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{dynamicZNE}', 'note' => ''],
-                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{dynamicIMG}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '{dynamicZNE}', 'note' => 'Banners only'],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{dynamicIMG}', 'note' => 'Banners only'],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{dynamicBID}', 'note' => 'Price of one click, or of one popunder'],
             ],
             'postback' => [
                 'url_template' => '',
                 'response_rules' => [],
                 'otherwise' => 'ok',
             ],
-            'fill' => 'The postback address from Settings → Performance Tracking → S2S Postbacks, with {click_id} after s2s= and {value} after amount=. JuicyAds passes no click cost, so spend comes from your rate.',
+            'fill' => 'The postback address from a campaign’s Performance Tracking → S2S Postbacks (popunders and banners have one each), with {click_id} after s2s= and {value} after amount=, and an API key. JuicyAds’ API knows popunder campaigns only: give banners and native ads a source of their own, leave its API unconnected and count its spend by the price in each click. A banner campaign bought by the thousand impressions passes the price of one impression, not of a click: type its spend in.',
+            'custom' => false,
+        ],
+
+        'kadam' => [
+            'name' => 'Kadam',
+            'link_key' => 'kadam',
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Native', 'Banner', 'Video'],
+            'connector' => 'kadam',
+            'network_api' => 'statistics and site blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{click_id}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign_id}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '{site_id}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{ad_id}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{cpc}', 'note' => 'Spend per click'],
+            ],
+            'postback' => [
+                // Without a key of its own a second conversion of a click isn't counted.
+                'url_template' => 'https://kdtrk.net/ru/postback/?data={click_id}&cost={value}&currency=USD&key={conversion_id}',
+                // Kadam answers 200 to a click it doesn't know too: the body says it failed.
+                'response_rules' => [
+                    ['outcome' => 'rejected', 'match' => 'equals', 'text' => 'failed'],
+                ],
+                'otherwise' => 'ok',
+                'test_note' => 'Kadam answers “failed” to any click ID it did not issue, so Send test always comes back rejected. Check the rule with an ad’s test conversion in Kadam or a real click: its postback shows as delivered in Logs → Postbacks.',
+            ],
+            'fill' => 'An API token, from Profile and settings in Kadam; the postback address needs nothing more. On a CPA Target campaign with “Receive conversion cost from postback” ticked, Kadam bids up to the value sent: leave it unticked, or take &cost={value} out of the address.',
             'custom' => false,
         ],
 
@@ -329,29 +363,61 @@ return [
             'custom' => false,
         ],
 
-        'trafficjunky' => [
-            'name' => 'TrafficJunky',
-            'link_key' => 'tj',
-            'formats' => ['Banner', 'Native', 'Pre-roll', 'Popunder'],
-            'connector' => null,
-            'network_api' => 'campaign statistics; sources only as a list to rewrite',
+        'traffichaus' => [
+            'name' => 'TrafficHaus',
+            'link_key' => 'haus',
+            'formats' => ['Popunder', 'Banner', 'Native', 'Video', 'Push'],
+            'connector' => 'traffichaus',
+            'network_api' => 'statistics by campaign',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
             'window_note' => '',
-            'reporting_timezone' => 'UTC',
-            'cost_unit' => 'click',
+            'reporting_timezone' => 'America/Los_Angeles',
+            // A bid is for a thousand impressions unless a campaign is bought by the click.
+            'cost_unit' => 'cpm',
+            // TrafficHaus publishes no token of its links.
             'link_params' => [
-                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{ACLID}', 'note' => 'Needed for postbacks'],
-                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{CampaignID}', 'note' => ''],
-                ['kind' => 'zone', 'label' => 'Spot ID', 'param' => 'zone', 'token' => '{SpotID}', 'note' => ''],
-                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{AdID}', 'note' => ''],
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '', 'note' => 'Needed for spend: its token, or the campaign’s ID typed into its own link'],
+                ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Zone ID', 'param' => 'zone', 'token' => '', 'note' => ''],
             ],
             'postback' => [
                 'url_template' => '',
                 'response_rules' => [],
                 'otherwise' => 'ok',
             ],
-            'fill' => 'The postback address from Tools → Conversion Tracker → View code, with {click_id} after aclid= and {value} after ctv=. TrafficJunky passes no site ID and no click cost, so spend comes from your rate.',
+            'fill' => 'The tokens of its links and its postback address, which TrafficHaus publishes nowhere: ask your account manager. Without a campaign token, end each campaign’s own link with &campaign= and its ID, since spend is read only for campaigns a click has named. Its API says what a campaign cost a day, never a site or a zone: the day is shared out evenly among the campaign’s clicks, so every site of a campaign shows the same cost per click. TrafficHaus holds landing pages to the US 2257 records law: ask what it wants of a site with users’ photos before you pay.',
+            'custom' => false,
+        ],
+
+        'trafficjunky' => [
+            'name' => 'TrafficJunky',
+            'link_key' => 'tj',
+            'formats' => ['Banner', 'Native', 'Pre-roll', 'Popunder'],
+            'connector' => 'trafficjunky',
+            'network_api' => 'statistics by campaign',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'America/New_York',
+            // TrafficJunky sells by the thousand impressions alone.
+            'cost_unit' => 'cpm',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{ACLID}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{CampaignID}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Site name', 'param' => 'site', 'token' => '{SiteName}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Spot ID', 'param' => 'zone', 'token' => '{SpotID}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{AdID}', 'note' => ''],
+                // The bid, not the price paid: what a day cost comes by campaign alone, and is shared out among its clicks by their bids.
+                ['kind' => 'cost', 'label' => 'Bid', 'param' => 'cost', 'token' => '{BidValue}', 'note' => 'Your bid for 1,000 impressions: shares a campaign’s day out among its clicks'],
+            ],
+            'postback' => [
+                'url_template' => '',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'The postback address from Tools → Conversion Tracker → View code → Postback URL, with {click_id} after aclid= and {value} after ctv=, and an API token. TrafficJunky’s API says what a campaign cost a day, never a site or a spot: a day is shared out among the campaign’s clicks by the bid each carries, or evenly when one carries none, so what a site or a spot cost is an estimate. Give spots you want to compare to the cent a campaign each.',
             'custom' => false,
         ],
 
@@ -359,7 +425,7 @@ return [
             'name' => 'TrafficStars',
             'link_key' => 'ts',
             'formats' => ['Popunder', 'Banner', 'Native', 'Video', 'In-page'],
-            'connector' => null,
+            'connector' => 'trafficstars',
             'network_api' => 'statistics and blacklists',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
@@ -379,7 +445,7 @@ return [
                 'response_rules' => [],
                 'otherwise' => 'ok',
             ],
-            'fill' => 'Your postback key from Goals & Postbacks → Postback, in place of ….',
+            'fill' => 'Your postback key from Goals & Postbacks → Postback, in place of …, and an API key. TrafficStars counts one conversion a click: for a second rule add &lead_code={conversion_id} to the address of each.',
             'custom' => false,
         ],
 
@@ -456,6 +522,29 @@ return [
             'reports_in' => 'America/New_York',
             'key_lives_days' => 365,
         ],
+        'juicyads' => [
+            'name' => 'JuicyAds API',
+            'promise' => ':site only reads the statistics and names of popunder campaigns; it changes nothing there.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'JuicyAds → My Account → Settings → API Keys → Generate a NEW API key'],
+            ],
+            'reports_in' => 'America/New_York',
+            // Its figures are up to half an hour late, and each campaign's day is a call or two.
+            'sync_every_minutes' => 30,
+        ],
+        'kadam' => [
+            'name' => 'Kadam API',
+            'promise' => ':site only reads statistics and campaigns and edits the sites a campaign blocks; it never changes bids, budgets or funds.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'Kadam → Profile and settings'],
+            ],
+            // Its report is asked for in UTC.
+            'reports_in' => 'UTC',
+            // A call for each campaign, whose limit isn't published.
+            'sync_every_minutes' => 10,
+        ],
         'popads' => [
             'name' => 'PopAds API',
             'promise' => ':site only reads statistics and campaigns and edits website exclusion lists; it never changes bids, budgets or funds.',
@@ -486,6 +575,40 @@ return [
             ],
             'reports_in' => 'America/New_York',
             'key_lives_days' => 365,
+        ],
+        'traffichaus' => [
+            'name' => 'TrafficHaus API',
+            'promise' => ':site only reads what each campaign cost a day; it changes nothing there.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'Advertiser API key', 'help' => 'admin.traffichaus.com/api.php, signed in → Advertiser Stats → Get Your Key'],
+            ],
+            'reports_in' => 'America/Los_Angeles',
+            // A call for each campaign's day.
+            'sync_every_minutes' => 60,
+        ],
+        'trafficjunky' => [
+            'name' => 'TrafficJunky API',
+            'promise' => ':site only reads statistics and campaigns; it never changes bids, budgets or the sources a campaign buys.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'TrafficJunky → My Profile → Connect with TrafficJunky API → Generate New Token'],
+            ],
+            'reports_in' => 'America/New_York',
+            // Its figures are up to an hour late.
+            'sync_every_minutes' => 15,
+        ],
+        'trafficstars' => [
+            'name' => 'TrafficStars API',
+            'promise' => ':site only reads statistics and campaigns and edits the sites and ad spots a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'TrafficStars → your profile (admin.trafficstars.com/profile)'],
+            ],
+            // Not documented: every time its API writes is in UTC.
+            'reports_in' => 'UTC',
+            // A call for each campaign that cost something, for each day read; its limit isn't published.
+            'sync_every_minutes' => 15,
         ],
     ],
 

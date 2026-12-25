@@ -489,6 +489,112 @@ blocked. Its limits are by the hour, most of them for each campaign: 60 reports
 of one campaign is the least, and a turn asks for one a day it reads, five at
 most, so PopCash is asked every 15 minutes.
 
+### TrafficStars
+
+Its report takes one breakdown a call: a call for a day's campaigns, then one
+for each that cost something. That one is by ad spot, not by site: a visit
+brings both, a spot is one site's, so a site's spend is right through its
+spots, while by site every spot of it would get an even share. The day's rows,
+and the paid impressions, are therefore by spot (a "zone") with no site named.
+The campaigns are asked for without naming any, so that an ID made up in a
+click can't get the day refused; what the account's other campaigns cost is
+left out.
+
+Both sites and spots are blocked, by number. The API's `exclude` puts them on
+a RON campaign's blacklist but takes them from a whitelist, and a whitelist it
+empties pauses the campaign: only a RON campaign that lists no site and no spot
+to allow is ever changed (`Unsupported`). Sent together, sites are refused
+together at worst; then each goes in a call of its own, since a new campaign is
+sent every block there is and one may be of a site long gone.
+
+Neither the time zone of its days nor a limit on its calls is documented. A day
+is taken for one in UTC, as the API writes its times. For twenty campaigns that
+all cost something a turn is 44 calls, 107 with three older days to read and 40
+more when the block lists are, half a second apart; it is asked every 15
+minutes.
+
+### Kadam
+
+A day's spend is one call, a page of 500 rows at a time: the report builder's
+`POST /custom-reports/data` by campaign and site, in UTC because it is asked for
+so. `/stats/extended` isn't used: what it answers isn't in the API file, and an
+account may not have it. The report's `traffic_macros`, the `macrosId` the block
+list takes and the link's `{site_id}` are one number. The report is of the
+whole account, checked against its own total and kept for RateGuru's campaigns:
+an ID made up in a click can't get it refused.
+
+A refusal comes with HTTP 200, `success` false and `code` 0, a wrong token told
+by its words alone; the file doesn't say how a campaign it doesn't have is
+refused, so any refusal to read one by its ID leaves that campaign out, and
+only a token refused stops the turn. A campaign's countries are those of its
+bids. One bid for all of them is read; other bids for other countries, or a
+CPA Target campaign's cost of a conversion, are none to show.
+
+Sites are blocked by adding to the campaign's blacklist (`sites`, mode 0), one
+with a whitelist (mode 1) left alone. The limit on calls isn't published: for
+twenty campaigns a turn is 23 calls, 26 with three older days to read and 20
+more when the block lists are, a second apart; it is asked every 10 minutes.
+
+### JuicyAds
+
+Its API (`https://api.juicyads.com/docs/v1.txt`) knows popunder campaigns alone,
+changes nothing and has no list of blocked sites. What a campaign cost comes by
+day or by site, never by both, so a day is read campaign by campaign
+(`SpendDayReport::campaignByCampaign()`): what the day cost, then, where it cost
+something, its sites. A visit's site is `{dynamicSITE}`, the report's `site_id`.
+
+A campaign the API doesn't list — a banner's, one made up in a click — is never
+asked for: it would be a page not found. A banner campaign in a source whose
+spend comes from this API would have no figure, and its clicks would cost
+nothing on every day popunders cost something: banners need a source of their
+own, as the preset says, where a click costs what `{dynamicBID}` brings.
+
+The API documents no limit and no time zone; its days are taken for US Eastern
+ones, in which JuicyAds runs its servers. For twenty campaigns a turn is one call
+for their list and up to two for each on each day read — 81, 201 with three
+older days — a quarter of a second apart, every 30 minutes, its figures being up
+to 30 minutes late.
+
+### TrafficHaus
+
+The advertiser's part of its API (`https://admin.traffichaus.com/api.php`) says
+what a campaign cost by day and nothing of a site, a zone or the campaign
+itself; it can pause, resume and create campaigns, which is never asked of it.
+Its documentation shows no answer, so not one field of a row is known. Asked for
+one campaign and one day at a time, a row needn't name either, and all that is
+left to guess is the word for its cost: `cost`, as TrafficHaus' panel calls it.
+When the first real key brings another, `TrafficHausConnector::costs()` is where
+to put it right; until then the key is refused as it is typed in, if the account
+spent anything that month, and no day is ever stored as one without spend.
+
+Neither the tokens of its links nor a postback address is published: the preset
+leaves them empty. A campaign with its ID typed into its own link is enough for
+its spend, which is shared out evenly over its visits ("Spend"), a click
+carrying no price. Its days are Pacific ones. A turn is a call for each campaign
+and day — 40 for twenty campaigns, 100 with three older days — a quarter of a
+second apart, once an hour, no limit being documented.
+
+### TrafficJunky
+
+Two versions of its API run side by side, each asked for what it says: the
+first (`https://api.trafficjunky.com/docs/api-docs.json`) what a campaign cost,
+the second (`docs/v2/api-v2-docs.json`) what a campaign is, and that its amounts
+are dollars. The first's report adds up the days asked for and names no site
+and no spot, so a day is asked for alone and its figure is the campaign's: it
+is shared out over the campaign's visits by the price each click carried
+("Spend"). The preset passes `{BidValue}` for it, the bid for a thousand
+impressions, which is as near as TrafficJunky comes to what a click cost. What
+a site or a spot cost, and so whether it is losing, is an estimate there.
+
+Nothing is blocked: a campaign has only the `sources` it buys, a list to allow,
+and buys every one when it names none. Its bid is a price for each of them and
+each country, so it is typed in. Campaigns are read from the list of them, never
+by ID: by the file, one the account doesn't have is a 403, as a refused token
+is. The time zone of a day isn't documented; it is taken for Eastern, in
+which campaigns are scheduled. A turn is nine calls for up to a hundred
+campaigns of each type — five days, two types of campaigns, the names of formats
+and platforms — every 15 minutes, its figures being up to an hour late.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,

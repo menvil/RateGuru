@@ -1179,13 +1179,29 @@ it('says on Blocking why the rule can’t block for a source by itself', functio
 })->with([
     'a paused source' => [['status' => TrafficSourceStatus::Paused], TrafficConnectionStatus::Connected, true, 'The source is paused: the rule blocks only for an active source.'],
     'an ended source' => [['status' => TrafficSourceStatus::Ended], TrafficConnectionStatus::Connected, true, 'The source has ended: the rule blocks only for an active source.'],
-    'a network RateGuru has no API for' => [['connector' => null], null, true, 'RateGuru has no API for this network: block by hand and copy the IDs into its blacklist.'],
+    'a network RateGuru has no API for' => [['connector' => null], null, true, 'RateGuru has no API for this network: block by hand, and stop the IDs in its own panel.'],
     'no API connected' => [[], null, true, 'No API connected: connect it below.'],
     'a disconnected API' => [[], TrafficConnectionStatus::Disconnected, true, 'No API connected: connect it below.'],
     'a connection that needs attention' => [[], TrafficConnectionStatus::NeedsAttention, true, 'The API connection needs attention: reconnect it below.'],
     'an unverified connector' => [[], TrafficConnectionStatus::Connected, false, 'The PopAds API isn’t verified on a real account yet, so the rule doesn’t block through it.'],
+    'an API that blocks nothing' => [['connector' => TrafficConnector::TrafficJunky], TrafficConnectionStatus::Connected, true, 'The TrafficJunky API only reads: block by hand, and stop the IDs in its own panel.'],
     'an API that can’t block the level' => [['block_level' => TrafficBlockLevel::Zone], TrafficConnectionStatus::Connected, true, 'The PopAds API can’t block zones: block by site, or by hand.'],
 ]);
+
+it('promises on a network’s card and in its editor no blocking its connector doesn’t do', function () {
+    $source = TrafficSource::factory()->create(['preset_key' => 'trafficjunky', 'connector' => TrafficConnector::TrafficJunky]);
+    TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => TrafficConnector::TrafficJunky, 'credentials' => ['api_token' => 't']]);
+
+    Livewire::withQueryParams(['tab' => 'sources'])->test(TrafficSourcesPage::class)->set('adding', true)
+        ->assertViewHas('presetCards', fn (array $cards): bool => collect($cards)->mapWithKeys(fn (array $card): array => [$card['key'] => [$card['note'], end($card['chips'])[0]]])->only(['popads', 'trafficjunky'])->all() === [
+            'popads' => ['Read through the built-in connector: spend, campaigns and blocking.', 'Blocking via API'],
+            'trafficjunky' => ['Read through the built-in connector: spend and campaigns.', 'Blocking by hand'],
+        ]);
+
+    Livewire::withQueryParams(['tab' => 'sources', 'edit' => (string) $source->id])->test(TrafficSourcesPage::class)
+        ->assertSeeInOrder(['Started from the TrafficJunky preset', 'Blocking', 'By hand', 'Marked here', 'The network’s API takes no blocks: stop the IDs in its own panel.'])
+        ->assertDontSee('Through the API');
+});
 
 it('says on Blocking what the rule would need, as a note, while the source doesn’t ask it to block', function () {
     config(['traffic_presets.connectors.popads.verified' => false]);
@@ -1201,7 +1217,7 @@ it('says on Blocking only how many a source without an API marked, since RateGur
     TrafficBlock::factory()->create(['source_id' => $source->id, 'level' => TrafficBlockLevel::Site, 'ref' => 's1', 'method' => TrafficBlockMethod::Manual, 'network_state' => TrafficBlockNetworkState::ByHand, 'blocked_at' => now()]);
 
     Livewire::withQueryParams(['tab' => 'sources', 'edit' => (string) $source->id])->test(TrafficSourcesPage::class)
-        ->assertSeeHtmlInOrder(['Marked here', '<strong>1</strong>', 'No API sends these: copy their IDs into the network’s blacklist. RateGuru can’t see that list.'])
+        ->assertSeeHtmlInOrder(['Marked here', '<strong>1</strong>', 'No API sends these: stop their IDs in the network’s own panel. RateGuru can’t see what is blocked there.'])
         ->assertDontSee('Sent through the API')
         ->assertDontSee('waiting ·');
 });
