@@ -202,9 +202,14 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
         return ['zone' => $zone, 'start' => $networkDay.' 00:00', 'end' => $next.' 00:00', 'campaigns' => implode(',', $campaignIds)];
     }
 
+    /**
+     * Everything but the devices: form factors come as numbers whose names
+     * aren't documented, and a campaign for phones may be one by its operating
+     * systems alone.
+     */
     public function campaignDetails(): array
     {
-        return TrafficCampaignDetail::cases();
+        return TrafficCampaignDetail::besides([TrafficCampaignDetail::Devices]);
     }
 
     public function campaigns(ConnectorSession $session, array $campaignIds): array
@@ -223,22 +228,20 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
                 throw $exception;
             }
 
-            $data = is_array($details['data'] ?? null) ? $details['data'] : $details;
-            $bid = isset($data['budget']['max_bid']) ? TrafficMoney::stored($data['budget']['max_bid'], 6) : null;
-            // A list left empty is every country, or every form factor (https://www.popads.net/docs/api_v2.html); one that isn't there says nothing.
-            $factors = isset($data['device']['form_factor']) ? array_map('strval', (array) $data['device']['form_factor']) : null;
+            // The campaign is under `campaign`, its `data` null (https://www.popads.net/docs/api_v2.html): an answer without it is no campaign read.
+            $data = is_array($details['campaign'] ?? null) ? $details['campaign'] : throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
+            $bid = isset($data['budget']['max_bid']) ? TrafficMoney::stored(StrictAnswer::amount($data['budget']['max_bid']), 6) : null;
 
             $campaigns[] = new NetworkCampaign(
                 id: (string) $id,
                 name: isset($data['general_information']['name']) ? (string) $data['general_information']['name'] : null,
                 countries: isset($data['countries']['codes']) ? array_values(array_map(fn ($code): string => strtoupper((string) $code), (array) $data['countries']['codes'])) : null,
-                devices: $factors === null ? null : array_values(array_unique(array_map(fn (string $factor): string => in_array(strtolower($factor), ['desktop', '1'], true) ? 'desktop' : 'mobile', $factors))),
-                format: 'Popunder',
+                format: isset($data['general_information']['ad_type']) ? ucfirst((string) $data['general_information']['ad_type']) : null,
                 // max_bid is the price of one popunder impression, which is one visit.
                 bidModel: $bid === null ? null : 'click',
                 bidMobile: $bid,
                 bidDesktop: $bid,
-                dailyBudget: isset($data['budget']['max_per_day']) ? TrafficMoney::stored($data['budget']['max_per_day'], 2) : null,
+                dailyBudget: isset($data['budget']['max_per_day']) ? TrafficMoney::stored(StrictAnswer::amount($data['budget']['max_per_day']), 2) : null,
             );
         }
 

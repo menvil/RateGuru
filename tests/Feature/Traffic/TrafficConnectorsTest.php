@@ -119,7 +119,7 @@ it('reads a day of PopAds spend for the campaigns RateGuru saw, and the campaign
                 : [['campaign_id' => '881204', 'cost' => '1.25'], ['campaign_id' => '999', 'cost' => '9']]]);
         }
 
-        return Http::response(['data' => ['general_information' => ['name' => 'US popunder'], 'budget' => ['max_bid' => '0.0005', 'max_per_day' => '20'], 'countries' => ['codes' => ['us']]]]);
+        return Http::response(['campaign' => ['general_information' => ['name' => 'US popunder'], 'budget' => ['max_bid' => '0.0005', 'max_per_day' => '20'], 'countries' => ['codes' => ['us']]]]);
     });
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
@@ -147,7 +147,7 @@ it('reads the campaigns’ own details on every turn, five minutes apart, and th
             return Http::response(['rows' => [['campaign_id' => '881204', 'website_id' => '40123', 'cost' => '1.25', 'datetime' => '2026-11-16']]]);
         }
 
-        return Http::response(['data' => ['general_information' => ['name' => $name], 'budget' => ['max_bid' => '0.0005', 'max_per_day' => '20'], 'countries' => ['codes' => ['us']]]]);
+        return Http::response(['campaign' => ['general_information' => ['name' => $name], 'budget' => ['max_bid' => '0.0005', 'max_per_day' => '20'], 'countries' => ['codes' => ['us']]]]);
     });
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
@@ -166,28 +166,60 @@ it('reads the campaigns’ own details on every turn, five minutes apart, and th
         ->and(TrafficSpendDay::query()->where('network_day', '2026-11-16')->sole())->id->toBe($fact->id)->allocated_at->not->toBeNull();
 });
 
-it('knows a PopAds campaign opened to every country and device for one, no longer for the few it was narrowed to', function () {
+it('reads a PopAds campaign where its documentation puts it, and refuses an answer without one', function () {
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '8594963', 'name' => null, 'devices' => ['mobile']]);
+    // As https://www.popads.net/docs/api_v2.html answers GET /campaign/details/{campaignId}, short of what isn't read.
+    $answer = ['status' => 'success', 'code' => 200, 'records' => 1, 'messages' => ['Your campaign has been updated'], 'data' => null, 'campaign' => [
+        'id' => 8594963,
+        'status' => 'Pending Approval',
+        'general_information' => ['ad_type' => 'tabup', 'adult' => false, 'name' => 'Example update campaign'],
+        'budget' => ['mode' => 'smart_bid', 'max_bid' => '0.01', 'max_per_day' => 2.5, 'budget' => 3],
+        'countries' => ['codes' => ['GR', 'RU'], 'regions' => ['GR01', 'GR02', 'RU']],
+        'environment' => ['os' => [1, 14], 'browser' => [2, 174], 'resolutions' => [4, 5]],
+        'device' => ['device' => [235], 'form_factor' => []],
+    ]];
+    Http::fake(function (Request $request) use (&$answer) {
+        return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : $answer);
+    });
+
+    app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
+
+    expect($campaign->fresh())->name->toBe('Example update campaign')->format->toBe('Tabup')->countries->toBe(['GR', 'RU'])
+        ->bid_model->toBe('click')->bid_mobile->toBe('0.010000')->bid_desktop->toBe('0.010000')->daily_budget->toBe('2.50')
+        // Its form factors say nothing of a campaign narrowed by its systems: what was typed in stays.
+        ->devices->toBe(['mobile'])
+        ->and($connection->fresh()->last_error)->toBeNull();
+
+    // Every five minutes such an answer passed for a campaign read, and nothing of it was ever known.
+    $answer = ['status' => 'success', 'code' => 200, 'data' => null];
+    app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
+
+    expect($connection->fresh()->last_error)->toBe(TrafficConnectorFailure::UnexpectedResponse->value);
+});
+
+it('knows a PopAds campaign opened to every country for one, no longer for the few it was narrowed to', function () {
     $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
     $campaign = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
-    $targeting = ['countries' => ['codes' => ['us', 'ca']], 'device' => ['form_factor' => ['desktop']]];
+    $targeting = ['countries' => ['codes' => ['us', 'ca']]];
     Http::fake(function (Request $request) use (&$targeting) {
-        return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : ['data' => ['general_information' => ['name' => 'US popunder'], ...$targeting]]);
+        return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : ['campaign' => ['general_information' => ['name' => 'US popunder'], ...$targeting]]);
     });
     $turn = function () use ($connection): void {
         app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
     };
 
     $turn();
-    expect($campaign->fresh())->countries->toBe(['US', 'CA'])->devices->toBe(['desktop']);
+    expect($campaign->fresh())->countries->toBe(['US', 'CA']);
 
     // An answer that says nothing of them leaves what is known; an empty list is every one.
     $targeting = [];
     $turn();
-    expect($campaign->fresh())->countries->toBe(['US', 'CA'])->devices->toBe(['desktop']);
+    expect($campaign->fresh())->countries->toBe(['US', 'CA']);
 
-    $targeting = ['countries' => ['codes' => []], 'device' => ['form_factor' => []]];
+    $targeting = ['countries' => ['codes' => []]];
     $turn();
-    expect($campaign->fresh())->countries->toBe([])->devices->toBe([]);
+    expect($campaign->fresh()->countries)->toBe([]);
 });
 
 it('keeps a day’s spend when PopAds answers with anything but a report', function (Closure $answer, TrafficConnectorFailure $failure = TrafficConnectorFailure::UnexpectedResponse) {
@@ -195,7 +227,7 @@ it('keeps a day’s spend when PopAds answers with anything but a report', funct
     $closed = $connection->spend_closed_through;
     $campaign = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
     $figure = TrafficSpendDay::factory()->create(['source_id' => $this->popads->id, 'campaign_id' => $campaign->id, 'network_day' => '2026-11-17', 'origin' => TrafficSpendOrigin::Api, 'site_ref' => '40123', 'amount' => '1.25']);
-    Http::fake(fn (Request $request) => str_contains($request->url(), 'report_advertiser') ? $answer($request) : Http::response(['data' => []]));
+    Http::fake(fn (Request $request) => str_contains($request->url(), 'report_advertiser') ? $answer($request) : Http::response(['campaign' => []]));
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
 
@@ -229,7 +261,7 @@ it('still takes an empty report for a day with no spend', function (array $answe
     $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
     $campaign = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
     TrafficSpendDay::factory()->create(['source_id' => $this->popads->id, 'campaign_id' => $campaign->id, 'network_day' => '2026-11-17', 'origin' => TrafficSpendOrigin::Api, 'site_ref' => '40123', 'amount' => '1.25']);
-    Http::fake(fn (Request $request) => str_contains($request->url(), 'report_advertiser') ? Http::response($answer) : Http::response(['data' => []]));
+    Http::fake(fn (Request $request) => str_contains($request->url(), 'report_advertiser') ? Http::response($answer) : Http::response(['campaign' => []]));
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
 
@@ -249,7 +281,7 @@ it('takes a cost of zero as a figure', function (mixed $zero) {
     TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
     Http::fake(fn (Request $request) => str_contains($request->url(), 'report_advertiser')
         ? Http::response(['rows' => [['campaign_id' => '881204', 'website_id' => '40123', 'datetime' => '2026-11-17', 'cost' => $zero]]])
-        : Http::response(['data' => []]));
+        : Http::response(['campaign' => []]));
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
 
@@ -263,7 +295,7 @@ it('takes a cost of zero as a figure', function (mixed $zero) {
 it('reads every day back to the one before yesterday before it stops reading back', function () {
     $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => '2026-11-14']);
     TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
-    Http::fake(fn (Request $request) => str_contains($request->url(), 'report_advertiser') ? Http::response(['rows' => []]) : Http::response(['data' => []]));
+    Http::fake(fn (Request $request) => str_contains($request->url(), 'report_advertiser') ? Http::response(['rows' => []]) : Http::response(['campaign' => []]));
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
 
@@ -283,7 +315,7 @@ it('leaves out a campaign PopAds doesn’t know, and an archived one, without fa
         return match (true) {
             str_contains($request->url(), 'report_advertiser') => Http::response(['rows' => []]),
             str_contains($request->url(), 'details/999999') => Http::response(['error' => 'Not found'], 404),
-            default => Http::response(['data' => ['general_information' => ['name' => 'US popunder']]]),
+            default => Http::response(['campaign' => ['general_information' => ['name' => 'US popunder']]]),
         };
     });
 
@@ -299,7 +331,7 @@ it('asks a network as often as its description says, and no sooner after a failu
     $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
     $down = false;
     Http::fake(function () use (&$down) {
-        return $down ? Http::response('', 503) : Http::response(['rows' => []]);
+        return $down ? Http::response('', 503) : Http::response(['rows' => [], 'campaign' => []]);
     });
     TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
 
@@ -357,7 +389,7 @@ it('leaves a connection disconnected during a turn disconnected', function () {
             app(ConnectTrafficApiAction::class)->disconnect($this->admin, $this->popads);
         }
 
-        return str_contains($request->url(), 'report_advertiser') ? Http::response(['rows' => []]) : Http::response(['data' => []]);
+        return str_contains($request->url(), 'report_advertiser') ? Http::response(['rows' => []]) : Http::response(['campaign' => []]);
     });
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
@@ -942,7 +974,7 @@ it('never sends a block again to a campaign the network was slow to take it on w
     $down = true;
     Http::fake(function (Request $request) use (&$lists, &$down) {
         if (! preg_match('#/api/campaign_website_targeting/(\w+)#', $request->url(), $match)) {
-            return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : ['data' => []]);
+            return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : ['campaign' => []]);
         }
 
         if ($request->method() === 'GET' && $match[1] === '881205' && $down) {
@@ -1267,7 +1299,7 @@ it('never takes a list read before a block went on it for one the block was take
     $overlapping = true;
     Http::fake(function (Request $request) use (&$lists, &$overlapping, $connection) {
         if (! preg_match('#/api/campaign_website_targeting/(\w+)#', $request->url(), $match)) {
-            return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : ['data' => []]);
+            return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : ['campaign' => []]);
         }
 
         if ($request->method() === 'POST') {
@@ -1299,7 +1331,7 @@ it('never takes a site a block unblocked while the lists were read was on for on
     $overlapping = true;
     Http::fake(function (Request $request) use (&$lists, &$overlapping, $connection) {
         if (! preg_match('#/api/campaign_website_targeting/(\w+)#', $request->url(), $match)) {
-            return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : ['data' => []]);
+            return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : ['campaign' => []]);
         }
 
         if ($request->method() === 'POST') {
@@ -1424,7 +1456,7 @@ it('keeps the sync going when the campaigns’ block lists can’t be read, but 
     Http::fake(fn (Request $request) => match (true) {
         str_contains($request->url(), 'report_advertiser') => Http::response(['rows' => []]),
         str_contains($request->url(), 'campaign_website_targeting') => $targeting(),
-        default => Http::response(['data' => []]),
+        default => Http::response(['campaign' => []]),
     });
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
@@ -1452,7 +1484,7 @@ it('never reads a PopAds list with an empty entry as one its blocks were taken o
     Http::fake(fn (Request $request) => match (true) {
         str_contains($request->url(), 'report_advertiser') => Http::response(['rows' => []]),
         str_contains($request->url(), 'campaign_website_targeting') => Http::response(['mode' => 'exclude', 'items' => [null]]),
-        default => Http::response(['data' => []]),
+        default => Http::response(['campaign' => []]),
     });
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
@@ -1472,7 +1504,7 @@ it('says in the Blocking pane whose block list couldn’t be read, when and why,
             str_contains($request->url(), 'report_advertiser') => Http::response(['rows' => []]),
             $down && str_contains($request->url(), 'campaign_website_targeting/881205') => Http::response('Bad gateway', 502),
             str_contains($request->url(), 'campaign_website_targeting') => Http::response(['mode' => 'none', 'items' => []]),
-            default => Http::response(['data' => []]),
+            default => Http::response(['campaign' => []]),
         };
     });
     $this->actingAs($this->admin);
@@ -1653,7 +1685,7 @@ it('reads every other PopAds campaign’s list when one comes without its sites,
         str_contains($request->url(), 'report_advertiser') => Http::response(['rows' => []]),
         str_contains($request->url(), 'campaign_website_targeting/881204') => Http::response(['mode' => 'exclude']),
         str_contains($request->url(), 'campaign_website_targeting/881205') => Http::response(['mode' => 'exclude', 'items' => ['777']]),
-        default => Http::response(['data' => []]),
+        default => Http::response(['campaign' => []]),
     });
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
@@ -1676,7 +1708,7 @@ it('stops reading the lists once the network is down, slow or busy, recording th
         str_contains($request->url(), 'report_advertiser') => Http::response(['rows' => []]),
         str_contains($request->url(), 'campaign_website_targeting/881204') => Http::response(['mode' => 'exclude', 'items' => ['777']]),
         str_contains($request->url(), 'campaign_website_targeting/881205') => Http::response('', 503),
-        default => Http::response(['data' => []]),
+        default => Http::response(['campaign' => []]),
     });
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
@@ -1821,7 +1853,7 @@ it('never takes a PopAds targeting answer without its mode for an empty list', f
     Http::fake(fn (Request $request) => match (true) {
         str_contains($request->url(), 'report_advertiser') => Http::response(['rows' => []]),
         str_contains($request->url(), 'campaign_website_targeting') => Http::response(['id' => '881204']),
-        default => Http::response(['data' => []]),
+        default => Http::response(['campaign' => []]),
     });
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
@@ -2211,7 +2243,7 @@ function popAdsWithLists(array &$lists, array|Closure $refusing = []): void
         }
 
         if (! preg_match('#/api/campaign_website_targeting/(\w+)#', $request->url(), $match)) {
-            return Http::response(['data' => []]);
+            return Http::response(['campaign' => []]);
         }
 
         $id = $match[1];

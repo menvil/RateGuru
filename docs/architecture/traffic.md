@@ -435,6 +435,11 @@ another. What an administrator types for them stays.
 
 ### PopAds
 
+A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,
+whose `data` is always null; an answer without it is refused. Its devices are
+typed in: PopAds gives form factors as numbers without documenting their names,
+and none for a campaign narrowed to phones by its operating systems.
+
 PopAds replaces a campaign's website list whole and refuses one to exclude
 without a site (a validation error, which PopAds sends with HTTP 500): the last
 site taken off turns the campaign's targeting off (`mode=none`) instead, and a

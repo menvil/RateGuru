@@ -30,8 +30,8 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
 5. Run a small campaign; its clicks appear, and its campaign shows up by itself,
    as New. With the source's API connected, what the network says of a campaign
    is read within minutes and shown in its panel as the network gave it, never
-   to be typed over: from PopAds its name, targeting, bid and budget; from
-   ExoClick and TrafficFactory its name, format and countries. The panel takes
+   to be typed over: from PopAds its name, format, countries, bid and
+   budget; from ExoClick and TrafficFactory its name, format and countries. The panel takes
    the rest — all of it without an API — and says which is which: "Name, format
    and countries from the ExoClick API · synced 17 Nov 12:00; devices typed in
    here". A field the network gives but wasn't asked for yet says **Not read

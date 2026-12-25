@@ -582,17 +582,13 @@ it('binds a campaign’s Pays per as the kit’s segmented control, and its stag
         ->and($stages)->toMatch('/aria-pressed="true"[^>]*wire:click="setStage\(\'optimise\'\)"/');
 });
 
-it('says which devices a campaign targets: pressed toggles where they are typed in, plain chips where the network reports them', function () {
+it('says which devices a campaign targets by toggles, on a connected network whose API doesn’t say them too', function () {
     $typed = TrafficCampaign::factory()->create(['devices' => ['mobile']]);
-    $reported = TrafficCampaign::factory()->create(['devices' => ['desktop']]);
-    TrafficApiConnection::factory()->create(['source_id' => $reported->source_id]);
+    TrafficApiConnection::factory()->create(['source_id' => $typed->source_id]);
     $devices = fn (TrafficCampaign $campaign): string => Str::betweenFirst(Livewire::withQueryParams(['tab' => 'campaigns', 'camp' => (string) $campaign->id])->test(TrafficSourcesPage::class)->call('load')->html(), '<dt>Devices</dt>', '<dt>Format</dt>');
 
     expect($devices($typed))->toMatch('/<button type="button" aria-pressed="true"[^>]*wire:click="toggleCampaignDevice\(\'mobile\'\)"/')
-        ->toMatch('/<button type="button" aria-pressed="false"[^>]*wire:click="toggleCampaignDevice\(\'desktop\'\)"/')
-        ->and($devices($reported))->not->toContain('<button')
-        ->toContain('Desktop')
-        ->not->toContain('Mobile');
+        ->toMatch('/<button type="button" aria-pressed="false"[^>]*wire:click="toggleCampaignDevice\(\'desktop\'\)"/');
 });
 
 it('lets be typed what the network’s API doesn’t say of a campaign, field by field, and shows the rest as it said it', function () {
@@ -642,8 +638,8 @@ it('shows a bid and a budget the network’s API gives as it gave them, and coun
 
     // Read before a campaign was told apart from one that said nothing: it reads as it did.
     $page = Livewire::withQueryParams(['tab' => 'campaigns', 'camp' => (string) $campaign->id])->test(TrafficSourcesPage::class)
-        ->assertSee('From the PopAds main API · synced 17 Nov 12:00')
-        ->assertSee('Change targeting, price and budget in PopAds main; RateGuru reads them at each sync and notes every change in History.')
+        ->assertSee('Name, format and countries from the PopAds main API · synced 17 Nov 12:00; devices typed in here')
+        ->assertSee('Change its name, format, countries, bid and budget in PopAds main: each sync reads what you set there.')
         ->assertSee('Every country')
         ->assertSeeInOrder(['Price · mobile', '$0.0005', 'a click', 'Budget', '$20.00', 'a day'])
         ->assertDontSeeHtml('campaignDraft.bid_mobile')
@@ -661,7 +657,7 @@ it('shows a bid and a budget the network’s API gives as it gave them, and coun
     $campaign->forceFill(['bid_mobile' => '0.0007'])->save();
     $page->call('openCampaign', $campaign->id)->assertDontSeeHtml('id="rg-admin-campaign-from"')->set('campaignDraft.target_cpa', '1')->call('saveCampaign')->assertHasNoErrors();
     expect($campaign->fresh())->bid_mobile->toBe('0.000700')->target_cpa->toBe('1.0000')
-        ->and($prices())->toHaveCount(2);
+        ->and($prices())->toBe([['mobile', '2026-11-10', '0.000500'], ['desktop', '2026-11-10', '0.000500']]);
 });
 
 it('refuses a campaign target that is no amount by its field, drawing the panel against the source’s target meanwhile', function () {

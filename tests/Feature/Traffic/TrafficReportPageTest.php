@@ -1294,18 +1294,18 @@ it('lays out Campaigns: the new campaign to set up, the link with samples, the l
         ->assertSet('campaignId', '')->assertSet('type', '')->assertSet('selected', []);
 });
 
-it('shows a new campaign the network API read by its name and targeting, leaving only its stage to choose', function () {
+it('shows a new campaign the network API read by its name and targeting, leaving only its stage to choose once the rest is typed in', function () {
     TrafficApiConnection::factory()->create(['source_id' => $this->source->id, 'campaigns_synced_at' => '2026-11-17 11:55:00']);
-    TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'external_id' => '9612052', 'status' => 'new', 'name' => 'PopAds - Tabup/Mobile/All countries - #9612052', 'countries' => null, 'devices' => ['mobile'], 'format' => 'Popunder', 'first_click_at' => '2026-11-16 08:00:00', 'synced_at' => '2026-11-16 09:00:00']);
+    TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'external_id' => '9612052', 'status' => 'new', 'name' => 'PopAds - Tabup/Mobile/All countries - #9612052', 'countries' => null, 'devices' => ['mobile'], 'format' => 'Popunder', 'set_up_at' => '2026-11-17 11:56:00', 'first_click_at' => '2026-11-16 08:00:00', 'synced_at' => '2026-11-16 09:00:00']);
 
     $page = Livewire::withQueryParams(['tab' => 'campaigns'])->test(TrafficSourcesPage::class)->call('load')
         ->assertSee('PopAds main campaign “PopAds - Tabup/Mobile/All countries - #9612052” is new')
-        ->assertSee('its name, targeting, bid and budget come from the PopAds main API')
+        ->assertSee('its name, format, countries, bid and budget come from the PopAds main API')
         ->assertSee('Choose its stage')
         ->assertDontSee('Set it up')
         ->assertDontSee('New campaign 9612052')
         ->assertDontSee('Not set yet')
-        ->assertSee('Campaigns, targeting, bids and budgets read from the PopAds main API · synced 17 Nov 11:55')
+        ->assertSee('Name, format, countries, bid and budget read from the PopAds main API · synced 17 Nov 11:55; devices typed in here')
         // The targeting the API read, the day it was first seen kept in its stage rather than in place of it.
         ->assertSeeHtmlInOrder(['PopAds - Tabup/Mobile/All countries - #9612052', 'Every country', 'Phones only · Popunder', 'New', 'since 16 Nov'])
         ->assertDontSee('First seen');
