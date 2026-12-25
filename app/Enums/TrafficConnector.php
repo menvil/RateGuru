@@ -10,15 +10,21 @@ namespace App\Enums;
 enum TrafficConnector: string
 {
     case PopAds = 'popads';
+    case PopCash = 'popcash';
     case ExoClick = 'exoclick';
     case TrafficFactory = 'trafficfactory';
+    case Adnium = 'adnium';
+    case AdZumo = 'adzumo';
 
     public function label(): string
     {
         return match ($this) {
             self::PopAds => 'PopAds',
+            self::PopCash => 'PopCash',
             self::ExoClick => 'ExoClick',
             self::TrafficFactory => 'TrafficFactory',
+            self::Adnium => 'Adnium',
+            self::AdZumo => 'AdZumo',
         };
     }
 }

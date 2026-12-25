@@ -17,8 +17,9 @@ final readonly class SpendDayReport
     /**
      * The day of a network whose report takes one breakdown a call: read by
      * campaign first, then each campaign that cost something by site or
-     * zone, in a call of its own — and complete only once every campaign's
-     * rows add up to what the day says it cost.
+     * zone, in a call of its own. What a campaign cost beyond its rows is kept
+     * as the campaign's own, named for no place, so none of it is ever lost;
+     * the day is complete only once they add up.
      *
      * @param  list<string>  $campaignIds  the network's IDs of the campaigns RateGuru saw clicks of
      * @param  array<array-key, string>  $costs  what each campaign cost that day, by its ID
@@ -44,7 +45,15 @@ final readonly class SpendDayReport
             }
 
             // Less than a cent is the network's rounding of its rows; a whole one is a row missing.
-            $complete = $complete && $short->abs()->isLessThan('0.01');
+            if ($short->abs()->isLessThan('0.01')) {
+                continue;
+            }
+
+            $complete = false;
+
+            if ($short->isPositive()) {
+                $rows[] = ['campaign' => $id, 'site' => '', 'zone' => '', 'amount' => TrafficMoney::stored($short), 'clicks' => null, 'impressions' => null];
+            }
         }
 
         return new self($rows, $complete);

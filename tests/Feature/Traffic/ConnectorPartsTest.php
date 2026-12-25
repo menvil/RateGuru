@@ -47,7 +47,7 @@ describe('spend from a report of one breakdown a call', function () {
 
         expect($asked)->toBe(['the day', '555'])
             ->and($report->complete)->toBe($complete)
-            ->and($report->rows)->toBe(array_map(fn (array $row): array => ['campaign' => '555', 'site' => (string) $row['site'], 'zone' => '', 'amount' => StrictAnswer::amount($row['cost']), 'clicks' => 3, 'impressions' => null], $sites));
+            ->and(array_values(array_filter($report->rows, fn (array $row): bool => $row['site'] !== '')))->toBe(array_map(fn (array $row): array => ['campaign' => '555', 'site' => (string) $row['site'], 'zone' => '', 'amount' => StrictAnswer::amount($row['cost']), 'clicks' => 3, 'impressions' => null], $sites));
     })->with([
         'whole' => [[['site' => 7, 'cost' => 1.25, 'clicks' => 3], ['site' => 8, 'cost' => '0.5', 'clicks' => 3]], true],
         'a site missing' => [[['site' => 7, 'cost' => 1.25, 'clicks' => 3]], false],
@@ -65,6 +65,16 @@ describe('spend from a report of one breakdown a call', function () {
         'less than a cent' => ['0.0299', true],
         'a cent short' => ['0.03', false],
         'a cent over' => ['0.01', false],
+    ]);
+
+    it('keeps for the campaign what it cost beyond its rows, named for no place', function (array $places, array $rows) {
+        $report = SpendDayReport::campaignByCampaign(['555'], ['555' => '1.75'], fn (): array => $places);
+
+        expect($report->complete)->toBeFalse()->and(array_map(fn (array $row): array => [$row['site'], $row['amount']], $report->rows))->toBe($rows);
+    })->with([
+        'a row missing' => [[['site' => '7', 'zone' => '', 'amount' => '1.25', 'clicks' => null, 'impressions' => 9]], [['7', '1.25'], ['', '0.50000000']]],
+        'every row missing' => [[], [['', '1.75000000']]],
+        'more than it cost' => [[['site' => '7', 'zone' => '', 'amount' => '2', 'clicks' => null, 'impressions' => 9]], [['7', '2']]],
     ]);
 
     it('fails on a row without its cost, and asks nothing with no campaign to ask about', function () {
