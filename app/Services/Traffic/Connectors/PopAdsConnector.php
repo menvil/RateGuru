@@ -241,7 +241,8 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
                 bidModel: $bid === null ? null : 'click',
                 bidMobile: $bid,
                 bidDesktop: $bid,
-                dailyBudget: isset($data['budget']['max_per_day']) ? TrafficMoney::stored(StrictAnswer::amount($data['budget']['max_per_day']), 2) : null,
+                // Left empty, there is no limit.
+                dailyBudget: array_key_exists('max_per_day', (array) ($data['budget'] ?? [])) ? TrafficMoney::stored(StrictAnswer::amount($data['budget']['max_per_day'] ?? 0), 2) : null,
             );
         }
 

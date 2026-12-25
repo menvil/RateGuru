@@ -17,6 +17,39 @@ return [
 
     'presets' => [
 
+        'adnium' => [
+            'name' => 'Adnium',
+            'link_key' => 'adn',
+            'formats' => ['Popunder', 'Banner', 'Video'],
+            'connector' => 'adnium',
+            'network_api' => 'statistics and sites to exclude',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // {cost} is what the impression cost, on popunders alone, where one impression is one visit.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{conversion}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '{site}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Ad zone ID', 'param' => 'zone', 'token' => '{adzone}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{banner}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{cost}', 'note' => 'Popunders only'],
+            ],
+            'postback' => [
+                'url_template' => 'https://api.adnium.com/v1/advertiser/conversion/add/?token=…&atrack={click_id}&amount={value}',
+                // Adnium answers 200 to a call it refuses too: {"error":1,"message":"…"}.
+                'response_rules' => [
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => '"error":1'],
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => '"error": 1'],
+                ],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your API key in the postback address, in place of … — the same key the API is connected with, from My Profile → API → Generate. Adnium fills in the click cost on popunders only.',
+            'custom' => false,
+        ],
+
         'adsterra' => [
             'name' => 'Adsterra',
             'link_key' => 'adst',
@@ -42,6 +75,39 @@ return [
                 'otherwise' => 'ok',
             ],
             'fill' => 'Your Adsterra username in the postback address, in place of … (it is case-sensitive). On CPC campaigns use ##COST_CPC## for the click cost. Adsterra reads atpay as what you pay it for a conversion, not what the conversion is worth to you, so the address leaves it out: on a CPA campaign, add &atpay= with your CPA price, never {value}.',
+            'custom' => false,
+        ],
+
+        'adzumo' => [
+            'name' => 'AdZumo',
+            'link_key' => 'adz',
+            'formats' => ['Popunder', 'Banner', 'Native', 'Push', 'In-page push', 'Video'],
+            'connector' => 'adzumo',
+            'network_api' => 'statistics and sites to exclude',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // The software Adnium runs on: {cost} is what the impression cost, on popunders alone, where one impression is one visit.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{conversion}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '{site}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Ad zone ID', 'param' => 'zone', 'token' => '{adzone}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{banner}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{cost}', 'note' => 'Popunders only'],
+            ],
+            'postback' => [
+                'url_template' => 'https://api.adzumo.net/v1/advertiser/conversion/add/?token=…&atrack={click_id}&amount={value}',
+                // AdZumo answers 200 to a call it refuses too: {"error":1,"message":"…"}.
+                'response_rules' => [
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => '"error":1'],
+                    ['outcome' => 'rejected', 'match' => 'contains', 'text' => '"error": 1'],
+                ],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your API key in the postback address, in place of … — the same key the API is connected with, from your profile → API Settings. AdZumo takes calls, postbacks among them, only from the addresses listed there: add this server’s IP address first. It fills in the click cost on popunders only.',
             'custom' => false,
         ],
 
@@ -167,6 +233,33 @@ return [
                 'test_note' => 'PopAds refuses any click ID it did not issue, so Send test always comes back rejected, even with a wrong aid. Check the rule with a real click: its postback shows as delivered in Logs → Postbacks.',
             ],
             'fill' => 'Your account’s aid from Conversions → Pixels and Postbacks, in the postback address.',
+            'custom' => false,
+        ],
+
+        'popcash' => [
+            'name' => 'PopCash',
+            'link_key' => 'pcash',
+            'formats' => ['Popunder'],
+            'connector' => 'popcash',
+            'network_api' => 'statistics and blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // [bid] is the price of one visitor.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[clickid]', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '[campaignid]', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Website ID', 'param' => 'site', 'token' => '[siteid]', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '[bid]', 'note' => 'Price of one visitor'],
+            ],
+            'postback' => [
+                'url_template' => 'https://ct.popcash.net/click?aid=…&type=1&clickid={click_id}&payout={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your account’s aid, in the postback address: PopCash’s Conversion Tracker page shows it in the Main Postback URL. PopCash counts two events of a visit apart: a second postback rule takes type=2 in place of type=1.',
             'custom' => false,
         ],
 
@@ -333,6 +426,26 @@ return [
      *   one that lives for ever.
      */
     'connectors' => [
+        'adnium' => [
+            'name' => 'Adnium API',
+            'promise' => ':site only reads statistics and edits the sites a campaign excludes; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'Adnium → My Profile → API → Generate'],
+            ],
+            'reports_in' => 'UTC',
+            'sync_every_minutes' => 15,
+        ],
+        'adzumo' => [
+            'name' => 'AdZumo API',
+            'promise' => ':site only reads statistics and edits the sites a campaign excludes; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'AdZumo → your profile → API Settings. Add this server’s IP address (IPv4, and IPv6 if it has one) to the whitelist there first: AdZumo refuses calls from any other.'],
+            ],
+            'reports_in' => 'UTC',
+            'sync_every_minutes' => 15,
+        ],
         'exoclick' => [
             'name' => 'ExoClick API',
             'promise' => ':site only reads statistics and campaigns and edits the sites and zones a campaign blocks; it never changes bids or budgets.',
@@ -352,6 +465,17 @@ return [
                 ['key' => 'api_key', 'label' => 'API key', 'help' => 'PopAds → Account → API'],
             ],
             'reports_in' => 'UTC',
+        ],
+        'popcash' => [
+            'name' => 'PopCash API',
+            'promise' => ':site only reads statistics and campaigns and edits the websites a campaign excludes; it never changes bids, budgets or funds.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'PopCash → Account Settings → API Keys'],
+            ],
+            'reports_in' => 'UTC',
+            // 60 reports an hour for each campaign, a day of its spend by website being one.
+            'sync_every_minutes' => 15,
         ],
         'trafficfactory' => [
             'name' => 'TrafficFactory API',

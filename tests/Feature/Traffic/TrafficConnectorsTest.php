@@ -281,6 +281,25 @@ it('still takes an empty report for a day with no spend', function (array $answe
     'as PopAds sends a period with no data' => [['fdow' => 'mon', 'campaigns' => [['id' => 881204]], 'time' => ['zone' => 'UTC'], 'websites' => [], 'mode' => 'advertiser', 'countries' => [], 'groups' => ['campaign', 'website', 'datetime:day'], 'orders' => [], 'generated' => 1795000000, 'rows' => []]],
 ]);
 
+it('doubts a day without spend that had clicks to pay for, of a network not yet checked on a real account', function (bool $verified, int $clicks, ?string $said) {
+    config(['traffic_presets.connectors.popads.verified' => $verified]);
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null, 'spend_closed_through' => null]);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
+    TrafficVisit::factory()->count($clicks)->create(['source_id' => $this->popads->id, 'campaign_id' => $campaign->id, 'network_day' => '2026-11-16']);
+    Http::fake(fn (Request $request) => str_contains($request->url(), 'report_advertiser') ? Http::response(['rows' => []]) : Http::response(['campaign' => []]));
+
+    app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
+
+    expect($connection->fresh())->last_error->toBe($said)
+        ->spend_closed_through->toBe($said === null ? '2026-11-16' : null)
+        ->status->toBe(TrafficConnectionStatus::Connected)
+        ->failures->toBe(0);
+})->with([
+    'its clicks came' => [false, 20, 'no_spend'],
+    'a few stray ones' => [false, 19, null],
+    'a network checked already' => [true, 20, null],
+]);
+
 it('takes a cost of zero as a figure', function (mixed $zero) {
     $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
     TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);

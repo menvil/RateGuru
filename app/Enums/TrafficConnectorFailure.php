@@ -17,6 +17,7 @@ enum TrafficConnectorFailure: string
     case LimitReached = 'limit_reached';
     case CredentialsUnreadable = 'credentials_unreadable';
     case SharedList = 'shared_list';
+    case NoSpend = 'no_spend';
 
     public function message(): string
     {
@@ -33,6 +34,7 @@ enum TrafficConnectorFailure: string
             self::LimitReached => 'The campaign’s block list is full.',
             self::CredentialsUnreadable => 'The saved key can’t be read any more (the app key changed). Enter it again with Reconnect.',
             self::SharedList => 'The campaign blocks the sites of a list shared with other campaigns, and it would be left empty. Take the last sites off it in the network’s panel.',
+            self::NoSpend => 'The network named no spend for yesterday, though its clicks came. Compare the day with its own panel.',
         };
     }
 
