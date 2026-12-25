@@ -56,6 +56,25 @@ trait CallsNetworkApi
         throw new ConnectorException($this->failureOf($response), $response->status());
     }
 
+    /**
+     * A call beside the report, which every turn has read by then: a key
+     * refused here (HTTP 403) is one good for less than the rest, or for no
+     * campaign of another account, which a click may have made up — not one
+     * to replace, and it costs what the call was for alone.
+     *
+     * @param  callable(): Response  $call
+     *
+     * @throws ConnectorException
+     */
+    private function outsideTheReport(callable $call): Response
+    {
+        try {
+            return $call();
+        } catch (ConnectorException $exception) {
+            throw $exception->httpStatus === 403 ? new ConnectorException(TrafficConnectorFailure::Rejected, 403) : $exception;
+        }
+    }
+
     /** How long to leave between two calls, in milliseconds, by what the network allows: a network with a limit answers for itself. */
     private function pauseBetweenCalls(): int
     {
@@ -87,6 +106,19 @@ trait CallsNetworkApi
             $response->serverError() => TrafficConnectorFailure::Unavailable,
             default => TrafficConnectorFailure::Rejected,
         };
+    }
+
+    /**
+     * Those that can be IDs of a network whose IDs are numbers. Any other came
+     * with a click made up, and named in a call may have it refused for the
+     * others too.
+     *
+     * @param  array<array-key, string>  $refs
+     * @return list<string>
+     */
+    private function numbers(array $refs, int $most = PHP_INT_MAX): array
+    {
+        return array_values(array_filter($refs, fn (string $ref): bool => (string) (int) $ref === $ref && (int) $ref > 0 && (int) $ref <= $most));
     }
 
     /**

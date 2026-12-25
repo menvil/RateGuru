@@ -14,7 +14,8 @@ use Illuminate\Http\Client\Response;
  * read back. Networks keep them in three ways:
  *
  * - replaced whole: write rewritten(), the list read with the change in it;
- * - changed an entry at a time: send them through eachInTurn();
+ * - changed an entry at a time: send them through eachInTurn(); or several
+ *   in a call it takes whole or not at all: through byHalvesWhereRefused();
  * - kept in a list of its own that a campaign points to, shared or not:
  *   campaignBlockList() follows the campaign to its list and gives back which
  *   it is (CampaignBlockList::$from), changeBlockList() writes to that one, in
@@ -138,6 +139,38 @@ trait KeepsCampaignBlockLists
                 }
 
                 $status = $exception->httpStatus;
+            }
+        }
+
+        return $status;
+    }
+
+    /**
+     * Sends entries in as few calls as the network takes them in. Ones it
+     * refuses together are sent again by halves, for a network that takes
+     * all of a call or nothing: one it doesn't know — a site made up in a
+     * click — ends up alone, and costs the others nothing.
+     *
+     * @param  list<string>  $refs
+     * @param  callable(non-empty-list<string>): Response  $send
+     * @param  int<1, max>  $most  how many of them a call takes
+     * @return int|null the last answer's HTTP status
+     *
+     * @throws ConnectorException
+     */
+    private function byHalvesWhereRefused(array $refs, callable $send, int $most): ?int
+    {
+        $status = null;
+
+        foreach (array_chunk($refs, $most) as $some) {
+            try {
+                $status = $send($some)->status();
+            } catch (ConnectorException $exception) {
+                if ($exception->failure !== TrafficConnectorFailure::Rejected) {
+                    throw $exception;
+                }
+
+                $status = count($some) === 1 ? $exception->httpStatus : $this->byHalvesWhereRefused($some, $send, max(1, intdiv(count($some) + 1, 2)));
             }
         }
 

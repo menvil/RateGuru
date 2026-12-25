@@ -2266,6 +2266,7 @@ final class TrafficSourcesView
                 'api' => $preset['connector'] !== null,
                 'custom' => (bool) ($preset['custom'] ?? false),
                 'chips' => [
+                    ...(($preset['adult_sites'] ?? true) ? [] : [['No adult sites', 'ban', false]]),
                     ['Link', 'link', false],
                     [($preset['postback']['url_template'] ?? '') === '' ? 'Postbacks: paste the address' : 'Postbacks', 'arrow-up-right', false],
                     $preset['connector'] !== null ? ['Spend via API', 'refresh-cw', true] : (collect($preset['link_params'])->contains('kind', 'cost') ? ['Cost in each click', 'link', false] : ['Spend: your rate', 'smartphone', false]),

@@ -20,6 +20,26 @@ enum TrafficConnector: string
     case TrafficJunky = 'trafficjunky';
     case JuicyAds = 'juicyads';
     case TrafficHaus = 'traffichaus';
+    case Adsterra = 'adsterra';
+    case Mondiad = 'mondiad';
+    case ReachEffect = 'reacheffect';
+    case AdOperator = 'adoperator';
+    case Clickadu = 'clickadu';
+    case HilltopAds = 'hilltopads';
+    case PushHouse = 'pushhouse';
+    case Youtarget = 'youtarget';
+    case AdMaven = 'admaven';
+    case Adexium = 'adexium';
+    case EvaDav = 'evadav';
+    case RichAds = 'richads';
+    case BidVertiser = 'bidvertiser';
+    case TrafficShop = 'trafficshop';
+    case EroAdvertising = 'eroadvertising';
+    case MyBid = 'mybid';
+    case RollerAds = 'rollerads';
+    case Galaksion = 'galaksion';
+    case PropellerAds = 'propellerads';
+    case Adcash = 'adcash';
 
     public function label(): string
     {
@@ -35,6 +55,26 @@ enum TrafficConnector: string
             self::TrafficJunky => 'TrafficJunky',
             self::JuicyAds => 'JuicyAds',
             self::TrafficHaus => 'TrafficHaus',
+            self::Adsterra => 'Adsterra',
+            self::Mondiad => 'Mondiad',
+            self::ReachEffect => 'ReachEffect',
+            self::AdOperator => 'AdOperator',
+            self::Clickadu => 'Clickadu',
+            self::HilltopAds => 'HilltopAds',
+            self::PushHouse => 'Push.House',
+            self::Youtarget => 'Youtarget',
+            self::AdMaven => 'AdMaven',
+            self::Adexium => 'Adexium',
+            self::EvaDav => 'EvaDav',
+            self::RichAds => 'RichAds',
+            self::BidVertiser => 'BidVertiser',
+            self::TrafficShop => 'TrafficShop',
+            self::EroAdvertising => 'EroAdvertising',
+            self::MyBid => 'MyBid',
+            self::RollerAds => 'RollerAds',
+            self::Galaksion => 'Galaksion',
+            self::PropellerAds => 'PropellerAds',
+            self::Adcash => 'Adcash',
         };
     }
 }

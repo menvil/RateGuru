@@ -50,7 +50,8 @@ use Throwable;
  * they are missing from (QueueMissingTrafficBlocksAction), a campaign that
  * came since among them, for the next apply to send. A turn comes as often
  * as the network's description says — every five minutes, less often where
- * its limits are by the hour. Only campaigns RateGuru saw a click of are read and kept: a
+ * its limits are by the hour — and, for one that gives few reports an hour,
+ * reads fewer of those days, each in its turn. Only campaigns RateGuru saw a click of are read and kept: a
  * network account can hold campaigns sent elsewhere. A failure waits longer
  * each time; a refused key, an account not in dollars or five failures
  * running need the administrator. A connection reconnected or disconnected
@@ -172,26 +173,44 @@ final class SyncTrafficNetworkAction
         $local = $now->setTimezone($source->reporting_timezone);
         $today = $local->toDateString();
         $yesterday = $local->subDay();
-        $days = [$today, $yesterday->toDateString()];
+        $older = [];
         $firstVisit = TrafficVisit::query()->where('source_id', $source->id)->min('network_day');
         $cursor = $connection->backfill_cursor;
 
-        // Reading back stops at yesterday, which every turn reads anyway: every older day is read, the one before yesterday too.
-        for ($n = 0; $cursor !== null && $n < self::BACKFILL_PER_RUN && $cursor < $yesterday->toDateString(); $n++) {
+        $network = ConnectorDescription::of($connection->connector);
+        $mostOlder = $network->daysATurn === null ? self::BACKFILL_PER_RUN : 1;
+
+        // Reading back stops at yesterday, which is read anyway: every older day is read, the one before yesterday too.
+        for ($n = 0; $cursor !== null && $n < self::BACKFILL_PER_RUN && count($older) < $mostOlder && $cursor < $yesterday->toDateString(); $n++) {
             if ($firstVisit === null || $cursor >= (string) $firstVisit) {
-                $days[] = $cursor;
+                $older[] = $cursor;
             }
 
             $cursor = CarbonImmutable::parse($cursor)->addDay()->toDateString();
+        }
+
+        $days = [$today, $yesterday->toDateString(), ...$older];
+
+        // A network that gives few reports an hour is asked for some of the days, the next turn for the ones after them.
+        if ($network->daysATurn !== null && $network->daysATurn < count($days)) {
+            $from = $connection->day_turn % count($days);
+            $days = array_slice([...$days, ...$days], $from, $network->daysATurn);
+            $cursor = $older === [] || in_array($older[0], $days, true) ? $cursor : $older[0];
         }
 
         $complete = [];
         $costs = [];
         $sitesAlike = $this->namesSitesAlike($source);
 
-        foreach (array_unique($days) as $day) {
+        foreach ($days as $day) {
             $report = $connector->spendForDay($session, $day, $networkIds);
             $complete[$day] = $report->complete;
+
+            // A day further back than the network's reports go, or one it says cost something and names no row of: what is known of it stands.
+            if (! $report->told || ($report->rows === [] && ! $report->complete)) {
+                continue;
+            }
+
             $rows = [];
 
             foreach ($report->rows as $row) {
@@ -207,9 +226,16 @@ final class SyncTrafficNetworkAction
             DB::transaction(fn () => $this->slices->handle((int) $source->id, $day, TrafficSpendOrigin::Api, $rows));
         }
 
+        // Every day asked for was answered: the next turn goes on from here. Kept small, whatever number of days it is shared among.
+        $connection->day_turn = ($connection->day_turn + count($days)) % 60;
         $closable = $now->greaterThanOrEqualTo($yesterday->addDay()->startOfDay()->addHours(self::CLOSE_AFTER_HOURS));
 
-        $unpaid = $closable && ! $costs[$yesterday->toDateString()] && $this->hadClicksToPayFor($source, $yesterday->toDateString());
+        // A yesterday this turn didn't read stands as it was left.
+        if (isset($costs[$yesterday->toDateString()])) {
+            $connection->unpaid_day = $closable && ! $costs[$yesterday->toDateString()] && $this->hadClicksToPayFor($source, $yesterday->toDateString()) ? $yesterday->toDateString() : null;
+        }
+
+        $unpaid = $connection->unpaid_day === $yesterday->toDateString();
 
         if ($closable && ! $unpaid && ($complete[$yesterday->toDateString()] ?? false)) {
             $connection->spend_closed_through = max((string) $connection->spend_closed_through, $yesterday->toDateString());
@@ -218,7 +244,7 @@ final class SyncTrafficNetworkAction
         $connection->backfill_cursor = $cursor !== null && $cursor >= $yesterday->toDateString() ? null : $cursor;
 
         if ($connector instanceof ReadsImpressionsByCountry) {
-            $this->countries($connector, $session, $connection, $source, array_values(array_unique($days)), $networkIds, $campaigns, $yesterday->toDateString());
+            $this->countries($connector, $session, $connection, $source, $days, $networkIds, $campaigns, $yesterday->toDateString());
         }
 
         return $unpaid ? TrafficConnectorFailure::NoSpend : null;

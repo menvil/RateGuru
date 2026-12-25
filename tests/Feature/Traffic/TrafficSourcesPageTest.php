@@ -1196,7 +1196,9 @@ it('promises on a network’s card and in its editor no blocking its connector d
         ->assertViewHas('presetCards', fn (array $cards): bool => collect($cards)->mapWithKeys(fn (array $card): array => [$card['key'] => [$card['note'], end($card['chips'])[0]]])->only(['popads', 'trafficjunky'])->all() === [
             'popads' => ['Read through the built-in connector: spend, campaigns and blocking.', 'Blocking via API'],
             'trafficjunky' => ['Read through the built-in connector: spend and campaigns.', 'Blocking by hand'],
-        ]);
+        ])
+        // A network for other projects says so before anything is set up there.
+        ->assertViewHas('presetCards', fn (array $cards): bool => collect($cards)->filter(fn (array $card): bool => $card['chips'][0][0] === 'No adult sites')->pluck('key')->sort()->values()->all() === ['adcash', 'galaksion', 'propellerads', 'rollerads']);
 
     Livewire::withQueryParams(['tab' => 'sources', 'edit' => (string) $source->id])->test(TrafficSourcesPage::class)
         ->assertSeeInOrder(['Started from the TrafficJunky preset', 'Blocking', 'By hand', 'Marked here', 'The network’s API takes no blocks: stop the IDs in its own panel.'])

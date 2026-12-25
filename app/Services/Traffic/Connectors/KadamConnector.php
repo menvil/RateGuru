@@ -4,10 +4,8 @@ namespace App\Services\Traffic\Connectors;
 
 use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficCampaignDetail;
-use App\Enums\TrafficConnector;
 use App\Enums\TrafficConnectorFailure;
 use App\Support\Traffic\Money\TrafficMoney;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 
@@ -89,19 +87,7 @@ final class KadamConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
             }
         }
 
-        // Rows without the total they are held to, or a total of rows that didn't come, are no report read whole: the day's figures stand.
-        if ($rows === [] ? is_numeric($total) && (float) $total > 0 : ! is_numeric($total)) {
-            throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
-        }
-
-        $sum = array_sum(array_map(fn (array $row): float => (float) $row['amount'], $rows));
-        $closed = CarbonImmutable::parse($networkDay, ConnectorDescription::of(TrafficConnector::Kadam)->reportsIn)->addDay()->isPast();
-        $tolerance = $closed ? 0.01 : max(0.01, $sum * 0.01);
-
-        return new SpendDayReport(
-            array_values(array_filter($rows, fn (array $row): bool => in_array($row['campaign'], $campaignIds, true))),
-            $rows === [] || abs((float) $total - $sum) <= $tolerance,
-        );
+        return SpendDayReport::ofAccount($rows, $total, $campaignIds);
     }
 
     /** Everything but the devices: they come as numbers, whose names aren't documented. */

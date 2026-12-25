@@ -72,6 +72,8 @@ final class ConnectTrafficApiAction
                 'next_sync_at' => now(),
                 'campaigns_synced_at' => null,
                 'backfill_cursor' => CarbonImmutable::now($source->reporting_timezone)->subDays(self::BACKFILL_DAYS)->toDateString(),
+                'day_turn' => 0,
+                'unpaid_day' => null,
                 'last_error' => null,
                 'failures' => 0,
                 'connected_by_user_id' => $locked->id,

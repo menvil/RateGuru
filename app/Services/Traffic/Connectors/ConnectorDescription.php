@@ -8,8 +8,9 @@ use App\Enums\TrafficConnector;
  * A connector as config/traffic_presets.php, "connectors", describes it:
  * its name and what it promises, whether it was checked on a real account,
  * what the administrator types to connect it, the time zone the network's
- * days are counted in, how often its network is asked and how long its key
- * lives. PresetSchema holds the file to all of it.
+ * days are counted in, how often its network is asked, for how many days'
+ * spend at most, and how long its key lives. PresetSchema holds the file to
+ * all of it.
  */
 final readonly class ConnectorDescription
 {
@@ -24,6 +25,7 @@ final readonly class ConnectorDescription
         public array $credentials,
         public string $reportsIn,
         public int $syncEveryMinutes,
+        public ?int $daysATurn,
         public ?int $keyLivesDays,
     ) {}
 
@@ -38,6 +40,7 @@ final readonly class ConnectorDescription
             array_values((array) ($described['credentials'] ?? [])),
             (string) ($described['reports_in'] ?? 'UTC'),
             (int) ($described['sync_every_minutes'] ?? self::SYNC_EVERY_MINUTES),
+            isset($described['days_a_turn']) ? (int) $described['days_a_turn'] : null,
             isset($described['key_lives_days']) ? (int) $described['key_lives_days'] : null,
         );
     }

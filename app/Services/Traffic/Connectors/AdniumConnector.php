@@ -80,20 +80,13 @@ final class AdniumConnector implements EditsBlockLists, ReadsSpend, TrafficNetwo
             }
         }
 
-        // A campaign whose sites cost something and that the day doesn't speak of would pass for one that cost nothing.
-        foreach (array_diff_key($sites, $costs) as $rows) {
-            if (array_any($rows, fn (array $row): bool => (float) StrictAnswer::amount($row['spend'] ?? null) > 0)) {
-                throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
-            }
-        }
-
-        return SpendDayReport::campaignByCampaign($campaigns, $costs, fn (string $campaign): array => array_map(fn (array $row): array => [
+        return SpendDayReport::ofTwoReports($campaigns, $costs, array_map(fn (array $rows): array => array_map(fn (array $row): array => [
             'site' => StrictAnswer::id($row['site_id'] ?? null),
             'zone' => '',
             'amount' => StrictAnswer::amount($row['spend'] ?? null),
             'clicks' => StrictAnswer::count($row['clicks'] ?? null),
             'impressions' => StrictAnswer::count($row['impressions'] ?? null),
-        ], $sites[$campaign] ?? []));
+        ], $rows), $sites));
     }
 
     public function blockLevels(): array
