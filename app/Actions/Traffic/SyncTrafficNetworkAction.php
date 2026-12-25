@@ -114,7 +114,8 @@ final class SyncTrafficNetworkAction
                 $details = $this->readCampaigns($connector, $session, $running, $connection);
 
                 if ($details instanceof ConnectorException) {
-                    $missed ??= $details->failure;
+                    // Said rather than a day's missing spend: kept on the connection, it is what keeps it from being reported at every turn.
+                    $missed = $details->failure;
                 } else {
                     $this->campaigns($details, $source, $now);
                     $connection->campaigns_synced_at = $now;
