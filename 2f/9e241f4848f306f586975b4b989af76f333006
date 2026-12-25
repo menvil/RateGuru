@@ -1,0 +1,21 @@
+tests/Feature/Localization/MailMarkupTest.php
+  s_4b9dc6ab6b25d3::t_a8e8b1212ea1a6 31,33
+resources/views/vendor/mail/html/themes/default.css
+  ai_agent 3-6,217
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "2f9e241f4848f306f586975b4b989af76f333006",
+  "prompts": {},
+  "sessions": {
+    "s_4b9dc6ab6b25d3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6892fe8f-c739-4dfb-b47b-c59741c0e6a7",
+        "model": "claude-opus-5-6"
+      },
+      "human_author": "Ivan Moroz <menvil.menvil@gmail.com>"
+    }
+  }
+}
