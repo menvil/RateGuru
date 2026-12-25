@@ -1747,7 +1747,7 @@ final class TrafficSourcesView
 
         return [
             'methods' => [
-                ['icon' => 'refresh-cw', 'name' => 'Network API', 'text' => site_name().' asks the network for its spend per campaign, site, zone and day, every five minutes. Exactly what the network bills, as soon as the network has it.', 'users' => $users([TrafficSpendMode::Api])],
+                ['icon' => 'refresh-cw', 'name' => 'Network API', 'text' => site_name().' asks the network for its spend per campaign and day, and per site and zone where the network says it, every five minutes or as often as the network allows. Exactly what the network bills, as soon as the network has it.', 'users' => $users([TrafficSpendMode::Api])],
                 ['icon' => 'link', 'name' => 'Price in each click', 'text' => 'The network puts the price of every click into the link. Exact per click, available at once, no typing.', 'users' => $users([TrafficSpendMode::ClickCost])],
                 ['icon' => 'smartphone', 'name' => 'Rate you set', 'text' => 'You type the price you bid, per device. Clicks × rate. An estimate: good enough to compare zones, not to match the invoice.', 'users' => $users([TrafficSpendMode::Rate])],
                 ['icon' => 'calendar', 'name' => 'Fixed price', 'text' => 'A set amount for a day, a month or once, spread evenly over the days and split across visits.', 'users' => $users([TrafficSpendMode::Fixed])],
@@ -2125,6 +2125,8 @@ final class TrafficSourcesView
         $connection = $source->apiConnection;
         $api = $source->connector === null ? 'The network’s API' : 'The '.ConnectorDescription::of($source->connector)->name;
         $level = $source->block_level === TrafficBlockLevel::Zone ? 'zones' : 'sites';
+        // What the network's API blocks: nothing for one that only reads, or that RateGuru has no connector for.
+        $blocks = $source->connector === null ? [] : $this->connectors->blockLevels($source->connector);
         // The list by zone lists zone blocks and site blocks alike; by site, only site blocks.
         $listBy = match (true) {
             $counts['zones'] > 0 => 'zone',
@@ -2169,19 +2171,20 @@ final class TrafficSourcesView
             'target' => $target === null || $needed === null ? null : ['amount' => TrafficMoney::format($target['amount']), 'spend' => TrafficMoney::format($needed)],
             'campaignTargets' => TrafficCampaign::query()->where('source_id', $source->id)->where('target_cpa', '>', 0)->count(),
             'worth' => ['accounts' => $accounts, 'needed' => TrafficBlocksQuery::WORTH_KNOWN_AT, 'known' => $accounts >= TrafficBlocksQuery::WORTH_KNOWN_AT],
-            'connected' => $connection?->status === TrafficConnectionStatus::Connected,
+            'byApi' => $blocks !== [],
+            'connected' => $blocks !== [] && $connection?->status === TrafficConnectionStatus::Connected,
             'listsError' => $connection === null || $connection->status === TrafficConnectionStatus::Disconnected ? null : $this->blockListsError($connection),
             // What keeps the rule from blocking for this source by itself, in the order it asks.
             'why' => array_values(array_filter([
                 $source->status !== TrafficSourceStatus::Active
                     ? ($source->status === TrafficSourceStatus::Ended ? 'The source has ended' : 'The source is paused').': the rule blocks only for an active source.'
                     : null,
-                $source->connector === null ? site_name().' has no API for this network: block by hand and copy the IDs into its blacklist.' : null,
-                $source->connector !== null && $connection?->status !== TrafficConnectionStatus::Connected
+                $blocks === [] ? ($source->connector === null ? site_name().' has no API for this network' : $api.' only reads').': block by hand, and stop the IDs in its own panel.' : null,
+                $blocks !== [] && $connection?->status !== TrafficConnectionStatus::Connected
                     ? ($connection === null || $connection->status === TrafficConnectionStatus::Disconnected ? 'No API connected: connect it below.' : 'The API connection needs attention: reconnect it below.')
                     : null,
-                $source->connector !== null && ! $this->connectors->verified($source->connector) ? $api.' isn’t verified on a real account yet, so the rule doesn’t block through it.' : null,
-                $source->connector !== null && ! in_array($source->block_level, $this->connectors->blockLevels($source->connector), true)
+                $blocks !== [] && ! $this->connectors->verified($source->connector) ? $api.' isn’t verified on a real account yet, so the rule doesn’t block through it.' : null,
+                $blocks !== [] && ! in_array($source->block_level, $blocks, true)
                     ? $api.' can’t block '.$level.': block by '.($level === 'zones' ? 'site' : 'zone').', or by hand.'
                     : null,
             ])),
@@ -2266,17 +2269,32 @@ final class TrafficSourcesView
                     ['Link', 'link', false],
                     [($preset['postback']['url_template'] ?? '') === '' ? 'Postbacks: paste the address' : 'Postbacks', 'arrow-up-right', false],
                     $preset['connector'] !== null ? ['Spend via API', 'refresh-cw', true] : (collect($preset['link_params'])->contains('kind', 'cost') ? ['Cost in each click', 'link', false] : ['Spend: your rate', 'smartphone', false]),
-                    $preset['connector'] !== null ? ['Blocking via API', 'ban', true] : ['Blocking by hand', 'ban', false],
+                    ($this->connectors->blockLevelsOfPreset($preset) ?? []) !== [] ? ['Blocking via API', 'ban', true] : ['Blocking by hand', 'ban', false],
                 ],
                 'note' => match (true) {
                     (bool) ($preset['custom'] ?? false) => 'Any network without a preset. Link, postbacks and reports work the same: you type in its tokens and postback address and check them with Check a link.',
-                    $preset['connector'] !== null => 'Read through the built-in connector: '.($this->connectors->campaignDetails(TrafficConnector::from($preset['connector'])) === [] ? 'spend and blocking.' : 'spend, campaigns and blocking.'),
+                    $preset['connector'] !== null => 'Read through the built-in connector: '.$this->connectorDoes($preset).'.',
                     ($preset['network_api'] ?? '') !== '' => 'Its API offers '.$preset['network_api'].' · no built-in connector yet',
                     default => '',
                 },
             ])->values()->all(),
             ['key' => 'placement', 'name' => 'Banner or link', 'formats' => 'A placement bought at a fixed price', 'api' => false, 'custom' => false, 'chips' => [['Link', 'link', false], ['Fixed price', 'calendar', false]], 'note' => 'A banner, a partner site, a channel post or a newsletter: a tracking link and a price agreed up front. No click ID, so no postbacks.'],
         ];
+    }
+
+    /**
+     * What a preset's connector does, as its card says it: "spend, campaigns
+     * and blocking", or less for a network whose API gives less.
+     *
+     * @param  array<string, mixed>  $preset
+     */
+    private function connectorDoes(array $preset): string
+    {
+        return Arr::join(array_keys(array_filter([
+            'spend' => true,
+            'campaigns' => $this->connectors->campaignDetails(TrafficConnector::from($preset['connector'])) !== [],
+            'blocking' => ($this->connectors->blockLevelsOfPreset($preset) ?? []) !== [],
+        ])), ', ', ' and ');
     }
 
     /** @return array<string, mixed> the IP database serving, its last update and the credit its licence asks for */

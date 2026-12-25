@@ -20,6 +20,7 @@
         'blocking' => $network ? ['Blocking', $failing(['block_'])] : null,
     ]);
     $connected = $editor['connection'] !== null && $editor['connection']['status']->value !== 'disconnected';
+    $blocksByApi = $connected && ($editor['blocking']['byApi'] ?? false);
     $presetName = $editor['preset']['name'] ?? null;
 @endphp
 <x-admin.ui.drawer id="rg-admin-traffic-source" editor :title="$editor['new'] ? 'New source' : ($s['name'] ?? 'Source')" :subtitle="implode(' · ', array_filter([$network ? 'Ad network' : 'Banner or link', $presetName !== null ? $presetName.' preset' : null, ucfirst((string) ($s['status'] ?? 'active'))]))" wire:key="source-editor-{{ $edit }}" x-on:dismiss="$wire.closeEditor()">
@@ -41,7 +42,7 @@
                         <span class="rg-admin-traffic__preset-chip"><x-admin.ui.icon name="link" :size="12" /><span><strong>Link</strong><span class="rg-admin-traffic__note">Tokens filled in</span></span></span>
                         <span class="rg-admin-traffic__preset-chip"><x-admin.ui.icon name="arrow-up-right" :size="12" /><span><strong>Postbacks</strong><span class="rg-admin-traffic__note">{{ $draft['rules'] === [] ? 'None yet' : 'Address filled in' }}</span></span></span>
                         <span @class(['rg-admin-traffic__preset-chip', 'rg-admin-traffic__preset-chip--on' => ($s['spend_mode'] ?? '') === 'api']) ><x-admin.ui.icon name="refresh-cw" :size="12" /><span><strong>Spend</strong><span class="rg-admin-traffic__note">{{ match ($s['spend_mode'] ?? '') { 'api' => 'Synced from the API', 'click_cost' => 'From each click', 'rate' => 'A rate you set', 'manual' => 'Typed in or a file', default => 'Not counted' } }}</span></span></span>
-                        <span @class(['rg-admin-traffic__preset-chip', 'rg-admin-traffic__preset-chip--on' => $connected]) ><x-admin.ui.icon name="ban" :size="12" /><span><strong>Blocking</strong><span class="rg-admin-traffic__note">{{ $connected ? 'Through the API' : 'By hand' }}</span></span></span>
+                        <span @class(['rg-admin-traffic__preset-chip', 'rg-admin-traffic__preset-chip--on' => $blocksByApi]) ><x-admin.ui.icon name="ban" :size="12" /><span><strong>Blocking</strong><span class="rg-admin-traffic__note">{{ $blocksByApi ? 'Through the API' : 'By hand' }}</span></span></span>
                     </div>
                     @if (($editor['preset']['fill'] ?? '') !== '')
                         <span class="rg-admin-traffic__preset-fill"><x-admin.ui.icon name="pencil" :size="12" /><span><strong>You fill in:</strong> {{ $editor['preset']['fill'] }}</span></span>
@@ -125,7 +126,7 @@
         <div class="rg-admin-traffic__pane" x-show="pane === 'spend'" x-cloak>
             @php
                 $modes = $network
-                    ? ['click_cost' => ['The price in each click', 'The network puts the price of every click into the link. Exact per click, at once.'], 'rate' => ['A rate you set', 'You type the price you bid, per device. Clicks × rate, an estimate.'], 'api' => ['The network’s API', site_name().' asks the network for its spend every five minutes; until the network has a click’s cost, the click’s own price stands in.'], 'manual' => ['Typed in or a file', 'Type a day’s spend, or import the network’s CSV.'], 'none' => ['Not counted', 'Visits from this source cost nothing in reports.']]
+                    ? ['click_cost' => ['The price in each click', 'The network puts the price of every click into the link. Exact per click, at once.'], 'rate' => ['A rate you set', 'You type the price you bid, per device. Clicks × rate, an estimate.'], 'api' => ['The network’s API', site_name().' asks the network for its spend every five minutes, or as often as the network allows; until the network has a click’s cost, the click’s own price stands in.'], 'manual' => ['Typed in or a file', 'Type a day’s spend, or import the network’s CSV.'], 'none' => ['Not counted', 'Visits from this source cost nothing in reports.']]
                     : ['fixed' => ['A fixed price', 'A set amount once, a day, a week or a month, spread over the days.'], 'manual' => ['Typed in or a file', 'Type a day’s spend, or import a CSV.'], 'none' => ['Not counted', 'Visits from this source cost nothing in reports.']];
             @endphp
             <fieldset class="rg-admin-field rg-admin-games__radio-rows">
@@ -333,7 +334,7 @@
                                 <div>
                                     <span class="rg-admin-traffic__tile-label">Marked here</span>
                                     <strong>{{ number_format($c['marked']) }}</strong>
-                                    <span class="rg-admin-traffic__note">No API sends these: copy their IDs into the network’s blacklist. {{ site_name() }} can’t see that list.</span>
+                                    <span class="rg-admin-traffic__note">No API sends these: stop their IDs in the network’s own panel. {{ site_name() }} can’t see what is blocked there.</span>
                                 </div>
                             @endif
                             <div>
@@ -381,7 +382,7 @@
                             <li><strong>Losing</strong>: ROI below {{ $percent($r['roi_below']) }}{{ $own('block_roi_below') }} once a {{ $noun }} has cost enough — {{ match (true) { $b['target'] !== null => $multiple.': its campaign’s own where it has one, else this source’s '.$b['target']['amount'].', so '.$b['target']['spend'], $b['campaignTargets'] > 0 => $multiple.' where its campaign has one, else '.$minimums, default => $minimums.', as neither this source nor its campaigns have a target price of an account' } }} — from {{ $r['grace_days'] }} {{ \Illuminate\Support\Str::plural('day', $r['grace_days']) }}{{ $own('block_grace_days') }} after its first click, so its accounts can arrive; {{ $b['worth']['known'] ? 'judged now that the worth stands on '.number_format($b['worth']['accounts']).' accounts' : 'and only once the worth is known: '.number_format($b['worth']['accounts']).' of the '.$b['worth']['needed'].' accounts it needs so far' }}.</li>
                             <li>It blocks only those with a click in the last 3 days, the most spent first, up to {{ number_format($b['cap']) }} a day; one you unblock stays unblocked for 30 days. {{ $b['own'] === [] ? 'These are the general thresholds, from Report → Worth blocking: give this source its own under Thresholds above.' : 'Those marked (this source’s) are its own, set under Thresholds above; the rest are the general ones from Report → Worth blocking.' }}</li>
                             <li>You block by hand in Report → Sites & zones: tick them, then Block, or Copy IDs.</li>
-                            <li>With the API connected, a block reaches the network within a minute; otherwise copy the IDs into the network’s blacklist.</li>
+                            <li>{{ $editor['connector'] !== null && ! $b['byApi'] ? 'The network’s API takes no blocks: stop the IDs in its own panel.' : 'With the API connected, a block reaches the network within a minute; otherwise copy the IDs into the network’s blacklist.' }}</li>
                         </ol>
                     </div>
                 @endif

@@ -28,6 +28,9 @@ final class ConnectorRegistry
             TrafficConnector::AdZumo => new AdniumConnector($connector, 'https://api.adzumo.net/v1'),
             TrafficConnector::TrafficStars => app(TrafficStarsConnector::class),
             TrafficConnector::Kadam => app(KadamConnector::class),
+            TrafficConnector::TrafficJunky => app(TrafficJunkyConnector::class),
+            TrafficConnector::JuicyAds => app(JuicyAdsConnector::class),
+            TrafficConnector::TrafficHaus => app(TrafficHausConnector::class),
         };
     }
 

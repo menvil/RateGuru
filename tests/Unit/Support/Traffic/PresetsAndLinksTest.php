@@ -113,7 +113,7 @@ it('builds the link to paste with each token raw, and a banner’s with its crea
 it('starts a source from its preset: the copy, spend from the API where a connector reads it, and the goal rule kept off', function () {
     $presets = presetsFile()['presets'];
     $pop = SourceDefaults::forPreset('popads', $presets['popads'], [TrafficBlockLevel::Site], ['pop']);
-    $juicy = SourceDefaults::forPreset('juicyads', $presets['juicyads'], null, []);
+    $custom = SourceDefaults::forPreset('custom', $presets['custom'], null, []);
     $exo = SourceDefaults::forPreset('exoclick', $presets['exoclick'], [TrafficBlockLevel::Site, TrafficBlockLevel::Zone], []);
 
     expect($pop['source']['link_key'])->toBe('pop2')
@@ -122,13 +122,13 @@ it('starts a source from its preset: the copy, spend from the API where a connec
         ->and($pop['source']['click_id_ttl_hours'])->toBe(48)
         ->and($pop['source']['block_level'])->toBe('site')
         ->and($pop['rules'][0])->toMatchArray(['event' => 'goal', 'enabled' => false])
-        ->and($juicy['source']['spend_mode'])->toBe('rate')
-        ->and($juicy['rules'])->toBe([])
+        ->and($custom['source']['spend_mode'])->toBe('rate')
+        ->and($custom['rules'])->toBe([])
         // By zone where the link names zones and the connector blocks them, else by site.
         ->and($exo['source']['block_level'])->toBe('zone')
         ->and(SourceDefaults::forPreset('exoclick', $presets['exoclick'], [TrafficBlockLevel::Site], [])['source']['block_level'])->toBe('site')
         ->and($exo['source']['response_rules']['otherwise'])->toBe('retry')
-        ->and(SourceDefaults::forPreset('custom', $presets['custom'], null, [])['source']['name'])->toBe('');
+        ->and($custom['source']['name'])->toBe('');
 });
 
 it('checks a source’s link parameters', function () {

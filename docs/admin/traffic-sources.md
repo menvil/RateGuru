@@ -174,6 +174,9 @@ spend has matched the network's own panel.
 | PopCash | site | name, format, countries, bid, budget | sites |
 | TrafficStars | zone | name, format, countries, bid, budget | sites, zones |
 | Kadam | site | name, format, countries, bid, budget | sites |
+| TrafficJunky | campaign | name, format, countries, devices, budget | nothing |
+| JuicyAds | site | name, format, countries | nothing |
+| TrafficHaus | campaign | nothing | nothing |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere. What else to know of each:
@@ -208,6 +211,26 @@ everywhere. What else to know of each:
   reject a campaign: ask its manager before you pay in.
 - **Kadam** — a block takes 10–15 minutes to work there, so a few clicks may
   still come. A campaign's bid shows only while it is one for every country.
+- **TrafficJunky** — a campaign lists the sources it buys, so take a bad one out
+  of that list in its panel. A day is shared out among the campaign's clicks by
+  the bid each one carries, or evenly when one carries none: what a site or a
+  spot cost here is an estimate. Give spots you want to compare to the cent a
+  campaign each.
+- **JuicyAds** — popunder campaigns only; block a bad site by its ID in its
+  panel. Keep banners and native ads in a source of their own with the API
+  unconnected and Spend → **The price in each click**: in the popunders' source
+  their clicks would cost nothing. A banner campaign bought by the thousand
+  impressions passes the price of one impression, so type its spend in.
+- **TrafficHaus** — it publishes neither the tokens of its links nor its postback
+  address, so ask your account manager; without a campaign token end each
+  campaign's own link with `&campaign=` and its ID, or its spend is never read.
+  A day is shared out evenly among the campaign's clicks: every site of a
+  campaign shows the same cost per click, whatever it really cost. Its API
+  doesn't document its answers. If Connect says that the network answered in a
+  way RateGuru doesn't understand, the key is fine and the reading isn't: tell
+  the developers, and count the spend by a rate or type it in meanwhile. Its
+  rules hold a site to the US law on records of performers' ages (2257): ask what
+  that means for members' photos before you pay in.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:
