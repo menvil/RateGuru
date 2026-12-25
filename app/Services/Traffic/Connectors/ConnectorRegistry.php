@@ -39,6 +39,10 @@ final class ConnectorRegistry
             TrafficConnector::HilltopAds => app(HilltopAdsConnector::class),
             TrafficConnector::PushHouse => app(PushHouseConnector::class),
             TrafficConnector::Youtarget => app(YoutargetConnector::class),
+            TrafficConnector::AdMaven => app(AdMavenConnector::class),
+            TrafficConnector::Adexium => app(AdexiumConnector::class),
+            TrafficConnector::EvaDav => app(EvaDavConnector::class),
+            TrafficConnector::RichAds => app(RichAdsConnector::class),
         };
     }
 

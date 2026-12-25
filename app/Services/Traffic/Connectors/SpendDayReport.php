@@ -12,7 +12,13 @@ use App\Support\Traffic\Money\TrafficMoney;
 final readonly class SpendDayReport
 {
     /** @param  list<array{campaign: string, site: string, zone: string, amount: string, clicks: int|null, impressions: int|null}>  $rows */
-    public function __construct(public array $rows, public bool $complete) {}
+    public function __construct(public array $rows, public bool $complete, public bool $told = true) {}
+
+    /** A day the network no longer reports: nothing is said of it, and the figures it gave before stand. */
+    public static function outOfReach(): self
+    {
+        return new self([], false, told: false);
+    }
 
     /**
      * The day of a network whose report takes one breakdown a call: read by

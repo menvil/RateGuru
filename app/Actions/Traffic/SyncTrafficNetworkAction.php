@@ -192,6 +192,12 @@ final class SyncTrafficNetworkAction
         foreach (array_unique($days) as $day) {
             $report = $connector->spendForDay($session, $day, $networkIds);
             $complete[$day] = $report->complete;
+
+            // Reading back further than the network's reports go: what is known of the day stands.
+            if (! $report->told) {
+                continue;
+            }
+
             $rows = [];
 
             foreach ($report->rows as $row) {
@@ -209,7 +215,7 @@ final class SyncTrafficNetworkAction
 
         $closable = $now->greaterThanOrEqualTo($yesterday->addDay()->startOfDay()->addHours(self::CLOSE_AFTER_HOURS));
 
-        $unpaid = $closable && ! $costs[$yesterday->toDateString()] && $this->hadClicksToPayFor($source, $yesterday->toDateString());
+        $unpaid = $closable && ! ($costs[$yesterday->toDateString()] ?? true) && $this->hadClicksToPayFor($source, $yesterday->toDateString());
 
         if ($closable && ! $unpaid && ($complete[$yesterday->toDateString()] ?? false)) {
             $connection->spend_closed_through = max((string) $connection->spend_closed_through, $yesterday->toDateString());

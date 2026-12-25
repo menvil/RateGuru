@@ -395,7 +395,8 @@ What several networks need is shared, and a connector takes the parts it needs:
 - `SpendDayReport::campaignByCampaign()` — a day from a network whose report
   takes one breakdown a call: a call a campaign, each held to what the day says
   the campaign cost, and what its rows don't account for kept as the campaign's
-  own, shared out over the clicks no row names;
+  own, shared out over the clicks no row names; and `outOfReach()`, for a day
+  further back than the network's reports go, whose stored figures then stand;
 - `KeepsCampaignBlockLists` — reading and changing a campaign's list, whether
   the network replaces it whole, takes an entry at a time or keeps it in a list
   campaigns point to: read first, only what changes sent, judged by the list
@@ -808,6 +809,104 @@ optimises.
 No limit of calls is written: twenty campaigns take 25 calls a turn, 28 while
 older days are read, and 60 more every six hours for the lists, two a second at
 most, every 15 minutes.
+
+### AdMaven
+
+A sub-source is named with its source before it (`85712_59193`; a direct
+source's own is `123456_-1`), so a day's report by campaign and sub-source, one
+call, holds both: a source is a site here, a sub-source a zone, each named as
+the link's `{:source_id}` and `{:sub_source_id}` name it. A second call says
+what each campaign cost, which the rows are held to. Its `redirects` — the page
+opened for a visitor — are kept as impressions, since every one is paid for and
+meant to arrive.
+
+A campaign's list of sources is one to block or one to allow by `include`,
+which the API takes for true when it isn't sent: a block sent without it would
+leave the campaign running on that one source. It is always sent false, and a
+list to allow is never touched. Several sent in one call and refused are sent
+again by halves (`byHalvesWhereRefused()`), since the API doesn't say whether
+one it doesn't know gets the others refused. The account's own blocked lists
+(Profile → Global Blocked list) are left to its panel.
+
+Its days are UTC ones and its reports go back to the first day of last month:
+an older day isn't asked for. The API takes 600 calls a minute, and its figures
+change once an hour. For twenty campaigns a turn is five calls, 11 with three
+older days to read and 40 more when the block lists are, at most five a second,
+every 15 minutes.
+
+### Adexium
+
+A source has one code: six characters for the site, and after them its
+placement (`EQL839159017`). The link's only token, `[SOURCE_ID]`, brings the
+whole of it, so a placement is what counts as a site here, in the spend and in
+the block list, which takes both kinds. A six-character code in the report is a
+whole source's figure, which no click names: it is the campaign's, shared out
+over its clicks by their price. Its documentation says in one place that the
+report by source gives both kinds of codes and shows a short one in another. If
+the first real report holds short codes alone, `splitBy=placement` is the split
+to try, in `AdexiumConnector::statistics()`.
+
+Statistics take one split a call, and one for several campaigns is refused if
+any isn't the account's, so each campaign's day is a call of its own. A
+campaign's list blocks or allows (`mode`); RateGuru never sends `switchMode`,
+which would turn one into the other. A call to block that names a code Adexium
+doesn't know saves nothing, and goes again by halves. A key without the right to
+a call is told from a campaign of another account by the words of the 403.
+
+It answers about two requests a second. For twenty campaigns a turn is 60 calls,
+120 with three older days to read and 20 more when the block lists are, 0.6
+seconds apart, every 15 minutes.
+
+### EvaDav
+
+What EvaDav calls a zone is a publisher (`s123`) and what it calls a source is
+one of that publisher's (`s123_abc`). They are a site and a zone here, and the
+link's `{ZONE_ID}` and `{SOURCE_ID}` bring them so. The report by source, asked
+for each campaign that cost something, says both. Sources alone are blocked: its
+panel adds them from its own statistics by source, and nothing says a
+publisher's number would do.
+
+A campaign blocks by the audiences it names (`audiencesBL`), each a list any
+other campaign may name too. RateGuru reads them all, and adds to one of its
+own for that campaign ("tits.guru: blocked in campaign 123"), which it makes and
+has the campaign name beside the others with its first block; the audiences read
+are sent back as they were. So a list shared with a campaign RateGuru doesn't
+know of never blocks there what was blocked here. A source unblocked comes off
+whichever of the lists holds it, a shared one for all its campaigns. An own
+audience taken from the campaign in the panel isn't put back with what it held:
+the next block makes another. One made just before a call failed is left behind,
+named by no campaign.
+
+A popunder campaign's price is said to be `cpm` while its examples and least
+bids are for a single view: a campaign's bid is typed in. Neither the time zone
+of a day nor the limit on calls is documented; a day is taken for one in UTC.
+For twenty campaigns that all cost something a turn is 43 calls, 106 with three
+older days to read and 40 more when the block lists are, half a second apart,
+every 15 minutes.
+
+### RichAds
+
+A site is a string of 32 characters everywhere: in the link's `[SITE_ID]`, in
+the report and in the list of blocked sites. A day is asked for by campaign,
+then each campaign that cost something by day and site: with those two
+breakdowns the answer is a list of rows, with one alone it would be an object of
+them. It holds 10,000 sites at most, the ones that cost least left out, which
+shows as a day that doesn't add up to what the campaign cost, and stays open.
+
+A campaign's blocked sites are written whole (`PUT …/sources/blocklist`), and
+the answer is the list as it now is. One ID of another length, or given twice,
+gets the whole list refused, so neither is ever sent. A campaign with a target
+CPA has its sites chosen by RichAds and refuses every change (`Rejected`). In
+the panel a publisher's ID can be on the list too: it is read as any site.
+
+A campaign's country comes by three letters, which ICU turns into two. A
+popunder's price token is left out of the preset, since RichAds' help calls it
+the price of a click and its FAQ the price of a thousand.
+
+Neither the time zone of a day nor the limit on calls is documented; a day is
+taken for one in UTC. For twenty campaigns that all cost something a turn is 43
+calls, 106 with three older days to read and 20 more when the block lists are,
+half a second apart, every 15 minutes.
 
 ### PopAds
 

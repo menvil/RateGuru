@@ -28,6 +28,10 @@ enum TrafficConnector: string
     case HilltopAds = 'hilltopads';
     case PushHouse = 'pushhouse';
     case Youtarget = 'youtarget';
+    case AdMaven = 'admaven';
+    case Adexium = 'adexium';
+    case EvaDav = 'evadav';
+    case RichAds = 'richads';
 
     public function label(): string
     {
@@ -51,6 +55,10 @@ enum TrafficConnector: string
             self::HilltopAds => 'HilltopAds',
             self::PushHouse => 'Push.House',
             self::Youtarget => 'Youtarget',
+            self::AdMaven => 'AdMaven',
+            self::Adexium => 'Adexium',
+            self::EvaDav => 'EvaDav',
+            self::RichAds => 'RichAds',
         };
     }
 }

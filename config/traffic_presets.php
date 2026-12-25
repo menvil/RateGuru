@@ -17,6 +17,64 @@ return [
 
     'presets' => [
 
+        'adexium' => [
+            'name' => 'Adexium',
+            'link_key' => 'adex',
+            'formats' => ['Popunder', 'In-page push', 'Push', 'Telegram Mini Apps', 'Telegram bot', 'iMe Messenger'],
+            'connector' => 'adexium',
+            'network_api' => 'statistics and blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // [CPC_PRICE] is the bid for one click, a popunder being one.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[CLICK_ID]', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '[CAMPAIGN_ID]', 'note' => ''],
+                // The site and its placement in one code: no token brings the site alone.
+                ['kind' => 'site', 'label' => 'Source ID', 'param' => 'site', 'token' => '[SOURCE_ID]', 'note' => 'The site and its placement in one code'],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '[CREATIVE_ID]', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '[CPC_PRICE]', 'note' => 'Your bid for one click or popunder; 0 on Telegram'],
+            ],
+            'postback' => [
+                'url_template' => 'https://go.atechspace.live/conversion?click_id={click_id}&event_type=level1&key=…&payout={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your postback key in the postback address, in place of …, from the Tracking page in Adexium. It counts one conversion a click on each level: a second postback rule takes event_type=level2 in place of level1. Its rules on adult content disagree — the help allows it on adult placements, the terms (9.2) prohibit it: get your manager’s word before you pay.',
+            'custom' => false,
+        ],
+
+        'admaven' => [
+            'name' => 'AdMaven',
+            'link_key' => 'maven',
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Interstitial', 'Content locker'],
+            'connector' => 'admaven',
+            'network_api' => 'statistics and blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            // {:cost} is the price of the one click or view, never of a thousand.
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{:click_id}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{:campaign_id}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Source ID', 'param' => 'site', 'token' => '{:source_id}', 'note' => ''],
+                ['kind' => 'zone', 'label' => 'Sub-source ID', 'param' => 'zone', 'token' => '{:sub_source_id}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{:creative_id}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{:cost}', 'note' => 'Price of one click or view'],
+            ],
+            'postback' => [
+                'url_template' => 'https://pixel-maven.com/pixel?info=…&unique_req={click_id}&value={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Your account’s number, in place of … in the postback address: AdMaven shows the whole address under Profile → Tracking URL → Other. Check that it starts like the one filled in here. Its terms refuse “sexually explicit” content: ask your manager about a site with nudity before you pay.',
+            'custom' => false,
+        ],
+
         'adnium' => [
             'name' => 'Adnium',
             'link_key' => 'adn',
@@ -168,6 +226,34 @@ return [
                 'otherwise' => 'ok',
             ],
             'fill' => 'The hash and aid from the tracker postback under Tracking in Clickadu. Clickadu takes no value, so postbacks only say that the step happened.',
+            'custom' => false,
+        ],
+
+        'evadav' => [
+            'name' => 'EvaDav',
+            'link_key' => 'evadav',
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Native', 'Banner'],
+            'connector' => 'evadav',
+            'network_api' => 'statistics and source blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{CLICKID}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{CAMPAIGN_ID}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Zone ID', 'param' => 'site', 'token' => '{ZONE_ID}', 'note' => 'The publisher, as s123'],
+                ['kind' => 'zone', 'label' => 'Source ID', 'param' => 'zone', 'token' => '{SOURCE_ID}', 'note' => 'The publisher’s source, as s123_abc'],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{CREATIVE_ID}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{COST}', 'note' => 'Your bid'],
+            ],
+            'postback' => [
+                'url_template' => 'https://evadav.com/phpb?goal=1&click_id={click_id}&payout={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Nothing in the postback address. EvaDav counts two goals of a campaign apart: a second postback rule takes goal=2 in place of goal=1. An API key comes from your EvaDav manager alone. Its rules prohibit any material with nudity: get the manager’s word on the site in writing before you pay.',
             'custom' => false,
         ],
 
@@ -474,6 +560,34 @@ return [
             'custom' => false,
         ],
 
+        'richads' => [
+            'name' => 'RichAds',
+            'link_key' => 'rich',
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Banner', 'Native', 'Pre-roll'],
+            'connector' => 'richads',
+            'network_api' => 'statistics and blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '[CLICK_ID]', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '[CAMPAIGN_ID]', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '[SITE_ID]', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '[CREATIVE_ID]', 'note' => ''],
+                // Popunders' own, [CPV_PRICE], is the price of one in RichAds' help and of a thousand in its FAQ.
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '[BID_PRICE]', 'note' => 'Push and in-page push only'],
+            ],
+            'postback' => [
+                'url_template' => 'https://us.ahows.co/log?action=conversion&key={click_id}&price={value}',
+                'response_rules' => [],
+                'otherwise' => 'ok',
+            ],
+            'fill' => 'Nothing in the postback address, but check that it starts like the one in the Tracking block of a campaign in RichAds. RichAds counts an approved conversion apart: a second postback rule takes action=conversion1. A popunder’s click carries no price: its cost comes through the API. The API key comes from your RichAds manager. Its terms (9.2) forbid pornographic material and its rules ask adult products for age verification: get the manager’s word before you pay.',
+            'custom' => false,
+        ],
+
         'trafficfactory' => [
             'name' => 'TrafficFactory',
             'link_key' => 'tf',
@@ -670,6 +784,29 @@ return [
      *   one that lives for ever.
      */
     'connectors' => [
+        'adexium' => [
+            'name' => 'Adexium API',
+            'promise' => ':site only reads statistics and campaigns and edits the sources a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'Adexium → Account → API keys → New key, without an expiry, with the scopes campaigns:read, campaigns:write and account:read. Your account manager has to turn API access on first: send them this server’s IP address (IPv4, and IPv6 if it has one) too, or its firewall may refuse the calls.'],
+            ],
+            // Not said of an advertiser's statistics: a publisher's days, and a campaign's hours, are in UTC.
+            'reports_in' => 'UTC',
+            // A call for each campaign and day read, two a second at most.
+            'sync_every_minutes' => 15,
+        ],
+        'admaven' => [
+            'name' => 'AdMaven API',
+            'promise' => ':site only reads statistics and campaigns and edits the sources and sub-sources a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'AdMaven → Profile → API Key'],
+            ],
+            'reports_in' => 'UTC',
+            // Its figures change once an hour, and it asks not to be asked more often than this.
+            'sync_every_minutes' => 15,
+        ],
         'adnium' => [
             'name' => 'Adnium API',
             'promise' => ':site only reads statistics and edits the sites a campaign excludes; it never changes bids or budgets.',
@@ -718,6 +855,18 @@ return [
             ],
             'reports_in' => 'UTC',
             'sync_every_minutes' => 60,
+        ],
+        'evadav' => [
+            'name' => 'EvaDav API',
+            'promise' => ':site only reads statistics and campaigns and edits the sources a campaign blocks, in an audience it makes for each; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'From your EvaDav manager: the panel doesn’t give one'],
+            ],
+            // Not documented.
+            'reports_in' => 'UTC',
+            // A call for each campaign that cost something, for each day read; its limit isn't published.
+            'sync_every_minutes' => 15,
         ],
         'exoclick' => [
             'name' => 'ExoClick API',
@@ -813,6 +962,18 @@ return [
             ],
             'reports_in' => 'Europe/Amsterdam',
             'sync_every_minutes' => 10,
+        ],
+        'richads' => [
+            'name' => 'RichAds API',
+            'promise' => ':site only reads statistics and campaigns and edits the sites a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'RichAds → Settings, once your manager or support has set the API up for you'],
+            ],
+            // Not documented.
+            'reports_in' => 'UTC',
+            // A call for each campaign that cost something, for each day read; its limit isn't published.
+            'sync_every_minutes' => 15,
         ],
         'trafficfactory' => [
             'name' => 'TrafficFactory API',

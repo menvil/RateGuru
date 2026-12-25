@@ -185,6 +185,10 @@ spend has matched the network's own panel.
 | HilltopAds | zone | name | zones |
 | Push.House | site | name, format, countries | sites |
 | Youtarget | zone | name, format, countries, bid, budget | zones |
+| AdMaven | site and zone | name, format, countries, bid, budget | sites, zones |
+| Adexium | site | name, format, countries, bid, budget | sites |
+| EvaDav | site and zone | name, format, countries, budget | zones |
+| RichAds | site | name, format, countries, devices, bid, budget | sites |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere. What else to know of each:
@@ -293,6 +297,35 @@ everywhere. What else to know of each:
   enter it with **Reconnect**. Make every campaign in the Adult category, which
   can't be changed later: for adult pages in any other, Youtarget blocks the
   account and keeps its balance.
+- **AdMaven** — a source is a site here and a sub-source a zone: blocking the
+  source takes all of its sub-sources. The Global Blocked list of the account
+  stays yours to keep in its panel, and a source on it doesn't show as blocked
+  here. Its terms ban "sexually explicit" content while its help recommends adult
+  offers: get its manager's word on the site before you pay in.
+- **Adexium** — its account manager has to turn API access on before you can make
+  a key, and has to be told the server's IP address, the IPv4 and, if the server
+  has one, the IPv6; do that again when the site moves to another server. Give
+  the key all three rights it names — without `campaigns:write` every block comes
+  back refused — and no expiry. A site here is a site together with its
+  placement, "EQL839159017": to block the whole site, put its first six
+  characters on the campaign's list in Adexium's panel. A Telegram bot campaign
+  has no such list. Its terms prohibit pornographic materials while its help
+  allows adult ones on adult placements: get its manager's word before you pay in.
+- **EvaDav** — its manager gives the API key. What it calls a zone is a site here,
+  and what it calls a source is a zone: choose zones as the level to block. It
+  keeps blocked sources in audiences, which campaigns name as black lists. With
+  a campaign's first block RateGuru makes an audience for it, named with the
+  site's name and the campaign's number, and adds it to the ones the campaign
+  names already: leave it there. **Unblock** takes a source off every audience the
+  campaign blocks by, one shared with other campaigns included. Its rules
+  prohibit any material with nudity: get the manager's word on the site in
+  writing before you pay in.
+- **RichAds** — its manager or support sets the API up. A campaign with a target CPA
+  has its sites chosen by RichAds, which refuses any block there: block on
+  campaigns with a bid of your own. A popunder's click carries no price, so its
+  spend is known only with the API connected. Its terms forbid pornographic
+  material, and its rules ask an adult product for age verification: get the
+  manager's word before you pay in.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:
