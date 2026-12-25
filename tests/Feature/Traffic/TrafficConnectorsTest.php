@@ -191,11 +191,16 @@ it('reads a PopAds campaign where its documentation puts it, and refuses an answ
         ->devices->toBe(['mobile'])
         ->and($connection->fresh()->last_error)->toBeNull();
 
-    // Every five minutes such an answer passed for a campaign read, and nothing of it was ever known.
+    // Such an answer once passed for a campaign read, and nothing of it was ever known: said on the connection now, whose spend and blocks go on.
     $answer = ['status' => 'success', 'code' => 200, 'data' => null];
+    $this->travel(5)->minutes();
     app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
 
-    expect($connection->fresh()->last_error)->toBe(TrafficConnectorFailure::UnexpectedResponse->value);
+    expect($connection->fresh())->last_error->toBe(TrafficConnectorFailure::UnexpectedResponse->value)
+        ->failures->toBe(0)
+        ->status->toBe(TrafficConnectionStatus::Connected)
+        ->and($connection->fresh()->last_synced_at->equalTo(now()))->toBeTrue()
+        ->and($connection->fresh()->campaigns_synced_at->equalTo(now()->subMinutes(5)))->toBeTrue();
 });
 
 it('knows a PopAds campaign opened to every country for one, no longer for the few it was narrowed to', function () {

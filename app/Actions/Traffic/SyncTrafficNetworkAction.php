@@ -40,7 +40,8 @@ use Throwable;
  * yesterday closed once its figures came complete and six hours of the next
  * day have passed, then a few older days back to 30 before it was connected;
  * the campaigns' own details each turn, so a campaign that has just had its
- * first click is named within minutes; and every six hours each campaign's
+ * first click is named within minutes — details that can't be read costing
+ * only themselves; and every six hours each campaign's
  * block list, read and never written (ReadTrafficBlockListsAction), so what
  * was blocked or unblocked in the network's own panel shows — a list that
  * can't be read failing nothing but itself, short of a refused key, and
@@ -98,6 +99,7 @@ final class SyncTrafficNetworkAction
         try {
             $connector = $this->registry->connector($connection->connector);
             $campaigns = TrafficCampaign::query()->where('source_id', $source->id)->pluck('id', 'external_id')->all();
+            $unread = null;
 
             if ($connector instanceof ReadsSpend) {
                 $this->spend($connector, $session, $connection, $source, array_map('strval', array_keys($campaigns)), $campaigns, $now);
@@ -106,8 +108,14 @@ final class SyncTrafficNetworkAction
             if ($connector instanceof ReadsCampaigns) {
                 // Details only for the campaigns still running: an archived one has nothing to sync.
                 $running = TrafficCampaign::query()->where('source_id', $source->id)->where('status', '!=', TrafficCampaignStatus::Archived)->pluck('external_id')->map(fn ($id): string => (string) $id)->all();
-                $this->campaigns($connector->campaigns($session, $running), $source, $now);
-                $connection->campaigns_synced_at = $now;
+                $details = $this->readCampaigns($connector, $session, $running, $connection);
+
+                if ($details instanceof ConnectorException) {
+                    $unread = $details;
+                } else {
+                    $this->campaigns($details, $source, $now);
+                    $connection->campaigns_synced_at = $now;
+                }
             }
 
             // The campaigns' block lists, read and never written, every few hours: a call a campaign, and what they hold changes by hand.
@@ -134,7 +142,8 @@ final class SyncTrafficNetworkAction
                 'last_synced_at' => $now,
                 'next_sync_at' => $now->addMinutes(ConnectorDescription::of($connection->connector)->syncEveryMinutes),
                 'failures' => 0,
-                'last_error' => null,
+                // The spend came, the campaigns' details didn't: said on the connection, which goes on as it was.
+                'last_error' => $unread?->failure->value,
             ]);
         } catch (ConnectorException $exception) {
             if ($session->changed()) {
@@ -329,6 +338,35 @@ final class SyncTrafficNetworkAction
                     $this->history->handle((int) $campaign->id, TrafficCampaignEventKind::Budget, 'Daily budget changed in the network to '.$campaign->daily_budget, TrafficActor::NetworkApi);
                 }
             });
+        }
+    }
+
+    /**
+     * The campaigns' own details, read beside the spend the turn is for: an
+     * answer the site doesn't understand, or a refusal of one, costs only
+     * them — the spend is kept, the blocks still go — and is reported once,
+     * not at every turn. A refused key is the connection's to answer for, and
+     * a network slow, down or busy is asked nothing more this turn.
+     *
+     * @param  list<string>  $campaignIds
+     * @return list<NetworkCampaign>|ConnectorException the details, or why they couldn't be read
+     *
+     * @throws ConnectorException
+     */
+    private function readCampaigns(ReadsCampaigns $connector, ConnectorSession $session, array $campaignIds, TrafficApiConnection $connection): array|ConnectorException
+    {
+        try {
+            return $connector->campaigns($session, $campaignIds);
+        } catch (ConnectorException $exception) {
+            if ($exception->failure->needsAttention() || $exception->failure->passes()) {
+                throw $exception;
+            }
+
+            if ($connection->last_error !== $exception->failure->value) {
+                report($exception);
+            }
+
+            return $exception;
         }
     }
 
