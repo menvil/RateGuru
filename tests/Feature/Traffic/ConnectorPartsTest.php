@@ -106,6 +106,18 @@ describe('spend from a report of one breakdown a call', function () {
         'rows without a total' => [['555' => '1.25'], null, null],
     ]);
 
+    it('refuses places that cost something on a campaign the day says cost nothing, or doesn’t speak of', function (array $costs, bool $taken) {
+        $places = ['555' => [['site' => '7', 'zone' => '', 'amount' => '1.25', 'clicks' => null, 'impressions' => 9]]];
+
+        $taken
+            ? expect(SpendDayReport::ofTwoReports(['555'], $costs, $places))->complete->toBeTrue()->rows->toHaveCount(1)
+            : expect(fn () => SpendDayReport::ofTwoReports(['555'], $costs, $places))->toThrow(fn (ConnectorException $exception) => expect($exception->failure)->toBe(TrafficConnectorFailure::UnexpectedResponse));
+    })->with([
+        'the same' => [['555' => '1.25'], true],
+        'nothing' => [['555' => '0'], false],
+        'not spoken of' => [[], false],
+    ]);
+
     it('fails on a row without its cost, and asks nothing with no campaign to ask about', function () {
         Http::fake(fn (Request $request) => Http::response(['rows' => str_contains($request->url(), 'campaign=') ? [['site' => 7, 'clicks' => 3]] : [['campaign' => 555, 'cost' => 1]]]));
 

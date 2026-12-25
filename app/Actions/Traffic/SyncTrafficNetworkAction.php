@@ -193,7 +193,7 @@ final class SyncTrafficNetworkAction
 
         // A network that gives few reports an hour is asked for some of the days, the next turn for the ones after them.
         if ($network->daysATurn !== null && $network->daysATurn < count($days)) {
-            $from = intdiv($now->getTimestamp(), 60 * $network->syncEveryMinutes) * $network->daysATurn % count($days);
+            $from = $connection->day_turn % count($days);
             $days = array_slice([...$days, ...$days], $from, $network->daysATurn);
             $cursor = $older === [] || in_array($older[0], $days, true) ? $cursor : $older[0];
         }
@@ -226,12 +226,16 @@ final class SyncTrafficNetworkAction
             DB::transaction(fn () => $this->slices->handle((int) $source->id, $day, TrafficSpendOrigin::Api, $rows));
         }
 
+        // Every day asked for was answered: the next turn goes on from here. Kept small, whatever number of days it is shared among.
+        $connection->day_turn = ($connection->day_turn + count($days)) % 60;
         $closable = $now->greaterThanOrEqualTo($yesterday->addDay()->startOfDay()->addHours(self::CLOSE_AFTER_HOURS));
 
         // A yesterday this turn didn't read stands as it was left.
-        $unpaid = isset($costs[$yesterday->toDateString()])
-            ? $closable && ! $costs[$yesterday->toDateString()] && $this->hadClicksToPayFor($source, $yesterday->toDateString())
-            : $connection->last_error === TrafficConnectorFailure::NoSpend->value;
+        if (isset($costs[$yesterday->toDateString()])) {
+            $connection->unpaid_day = $closable && ! $costs[$yesterday->toDateString()] && $this->hadClicksToPayFor($source, $yesterday->toDateString()) ? $yesterday->toDateString() : null;
+        }
+
+        $unpaid = $connection->unpaid_day === $yesterday->toDateString();
 
         if ($closable && ! $unpaid && ($complete[$yesterday->toDateString()] ?? false)) {
             $connection->spend_closed_through = max((string) $connection->spend_closed_through, $yesterday->toDateString());

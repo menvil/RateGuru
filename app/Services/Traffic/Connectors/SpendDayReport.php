@@ -49,6 +49,28 @@ final readonly class SpendDayReport
     }
 
     /**
+     * The day of a network that gives both at once, every campaign's places
+     * and what each campaign cost. Places that cost something, on a campaign
+     * the other report says cost nothing or doesn't speak of, contradict it.
+     *
+     * @param  list<string>  $campaignIds
+     * @param  array<array-key, string>  $costs  what each campaign cost, by its ID
+     * @param  array<array-key, list<array{site: string, zone: string, amount: string, clicks: int|null, impressions: int|null}>>  $places  by campaign
+     *
+     * @throws ConnectorException
+     */
+    public static function ofTwoReports(array $campaignIds, array $costs, array $places): self
+    {
+        foreach ($places as $id => $rows) {
+            if (TrafficMoney::of($costs[$id] ?? 0)->isZero() && array_any($rows, fn (array $row): bool => TrafficMoney::of($row['amount'])->isPositive())) {
+                throw new ConnectorException(TrafficConnectorFailure::UnexpectedResponse);
+            }
+        }
+
+        return self::campaignByCampaign($campaignIds, $costs, fn (string $id): array => $places[$id] ?? []);
+    }
+
+    /**
      * Whether rows add up to the total the network gives of them: less than a
      * cent apart is its rounding, a whole one a row missing.
      *

@@ -756,7 +756,7 @@ a block stands by the network's answer to the call and isn't read back, and a
 zone the list doesn't hold is one it says nothing of (`CampaignBlockList::$named`):
 an unblock is sent all the same, and none is taken for let back in in the panel.
 One zone the network doesn't know may refuse the call for the others:
-each is then sent alone.
+they are then sent by halves, until it is alone.
 
 No limit of calls is written: twenty campaigns that spend take 45 calls a turn,
 111 while older days are read, and 20 more every six hours for the lists, a call
@@ -1180,8 +1180,8 @@ blocks first, then each connection due — every five minutes, or as often as th
 network's description says (`sync_every_minutes`) — today and yesterday's spend in the network's day, a day closed once its figures came
 whole, up to 30 days back after connecting, three older days a turn. A network
 asked for fewer days a turn (`days_a_turn`) is asked for today, yesterday and one
-older day in turns, by the clock; an older day waits for its own, so none is
-skipped. The same turn reads the campaigns' own details,
+older day in turns (`day_turn`), which only a day read moves on: a turn that came
+late or failed skips none. The same turn reads the campaigns' own details,
 only for campaigns RateGuru saw a click of, so a new campaign is named within
 minutes of its first click; and every six hours (`block_lists_read_at`) each
 running campaign's block list, read and never written

@@ -136,7 +136,7 @@ final class HilltopAdsConnector implements EditsBlockLists, ReadsCampaigns, Read
 
     /**
      * Those of the zones the network took a change of. One it doesn't know may
-     * have it refuse them all, so refused together, each is sent alone.
+     * have it refuse them all, so refused together they are sent by halves, until it is alone.
      *
      * @param  list<string>  $zones
      * @param  int|null  $status  of the last answer
@@ -169,8 +169,8 @@ final class HilltopAdsConnector implements EditsBlockLists, ReadsCampaigns, Read
 
             $taken = [];
 
-            foreach ($zones as $zone) {
-                $taken = [...$taken, ...$this->taken($session, $method, $path, $campaignId, [$zone], $status)];
+            foreach (array_chunk($zones, intdiv(count($zones) + 1, 2)) as $half) {
+                $taken = [...$taken, ...$this->taken($session, $method, $path, $campaignId, $half, $status)];
             }
 
             return $taken;

@@ -43,7 +43,7 @@ afterEach(function () {
 
 it('reads a turn: a day by campaign and ad space, what the campaigns are and whom their filters block', function () {
     $source = TrafficSource::factory()->create(['connector' => TrafficConnector::EroAdvertising, 'preset_key' => 'eroadvertising', 'reporting_timezone' => 'Europe/Amsterdam', 'link_params' => config('traffic_presets.presets.eroadvertising.link_params')]);
-    $connection = TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => TrafficConnector::EroAdvertising, 'credentials' => ['hash' => 'h'], 'backfill_cursor' => null]);
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => TrafficConnector::EroAdvertising, 'credentials' => ['hash' => 'h'], 'backfill_cursor' => null, 'day_turn' => 1]);
     $campaign = TrafficCampaign::factory()->create(['source_id' => $source->id, 'external_id' => '54993', 'name' => null]);
     TrafficCampaign::factory()->create(['source_id' => $source->id, 'external_id' => '404']);
     $filters = [889 => ['global', '0', '1,2'], 890 => ['popads', '54993,7', '10225']];

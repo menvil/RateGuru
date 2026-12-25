@@ -293,7 +293,7 @@ it('keeps the figures of a day the network says cost something and gives no row 
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
 
-    expect(TrafficSpendDay::query()->sole()->id)->toBe($figure->id)
+    expect(TrafficSpendDay::query()->sole())->id->toBe($figure->id)->amount->toBe('1.25000000')
         ->and($connection->fresh()->spend_closed_through)->toBeNull();
 });
 
@@ -346,7 +346,7 @@ it('reads every day back to the one before yesterday before it stops reading bac
     expect($connection->fresh()->backfill_cursor)->toBeNull();
 });
 
-it('asks a network for as many days a turn as its description says, each day in its turn and none skipped', function () {
+it('asks a network for as many days a turn as its description says, each day in its turn and none skipped, however late a turn comes', function (int $minutes) {
     config(['traffic_presets.connectors.popads.sync_every_minutes' => 60, 'traffic_presets.connectors.popads.days_a_turn' => 1, 'traffic_presets.connectors.popads.verified' => false]);
     $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => '2026-11-13']);
     $campaign = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
@@ -365,16 +365,44 @@ it('asks a network for as many days a turn as its description says, each day in 
     for ($turn = 0; $turn < 8; $turn++) {
         app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
         $said[] = $connection->fresh()->last_error;
-        $this->travel(60)->minutes();
+        $this->travel($minutes)->minutes();
     }
 
-    // The first day a click came, and every one after it; today and yesterday between them.
-    expect($asked)->toHaveCount(8)
-        ->and(array_values(array_intersect($asked, ['2026-11-13', '2026-11-14', '2026-11-15'])))->toBe(['2026-11-14', '2026-11-15'])
-        ->and(array_unique($asked))->toContain('2026-11-16', '2026-11-17')
+    // The first day a click came, and every one after it, today and yesterday between them; then those two in turns.
+    expect($asked)->toBe(['2026-11-17', '2026-11-16', '2026-11-14', '2026-11-17', '2026-11-16', '2026-11-15', '2026-11-17', '2026-11-16'])
         ->and($connection->fresh()->backfill_cursor)->toBeNull()
         // Once yesterday was read, what was said of it stands on the turns that read another day.
         ->and(array_values(array_unique(array_slice($said, array_search('2026-11-16', $asked, true)))))->toBe(['no_spend']);
+})->with(['on time' => [60], 'every other one missed' => [80]]);
+
+it('asks for the day again whose report failed, and keeps saying what was doubted before', function () {
+    config(['traffic_presets.connectors.popads.days_a_turn' => 1, 'traffic_presets.connectors.popads.verified' => false]);
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null, 'day_turn' => 1]);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
+    TrafficVisit::factory()->count(20)->create(['source_id' => $this->popads->id, 'campaign_id' => $campaign->id, 'network_day' => '2026-11-16']);
+    $down = false;
+    $asked = [];
+    Http::fake(function (Request $request) use (&$down, &$asked) {
+        if (($request->data()['groups'] ?? null) === 'campaign,website,datetime:day') {
+            $asked[] = substr($request->data()['start'], 0, 10);
+        }
+
+        return $down ? Http::response('', 503) : Http::response(['rows' => [], 'campaign' => []]);
+    });
+    $turn = function (bool $fails) use ($connection, &$down): ?string {
+        $down = $fails;
+        app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
+
+        return $connection->fresh()->last_error;
+    };
+
+    expect([$turn(false), $turn(true), $turn(false)])->toBe(['no_spend', 'unavailable', 'no_spend'])
+        ->and($asked)->toBe(['2026-11-16', '2026-11-17', '2026-11-17']);
+
+    // A day later yesterday is another one, and nothing is said of it before it is read.
+    $this->travel(1)->day();
+    $connection->fresh()->forceFill(['day_turn' => 0])->save();
+    expect($turn(false))->toBeNull();
 });
 
 it('leaves out a campaign PopAds doesn’t know, and an archived one, without failing the sync', function () {

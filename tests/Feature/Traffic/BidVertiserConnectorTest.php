@@ -33,7 +33,7 @@ beforeEach(function () {
 
 it('reads a day a turn by campaign, so that no report is asked for twice within the hour, and what the campaigns are', function () {
     $source = TrafficSource::factory()->create(['connector' => TrafficConnector::BidVertiser, 'preset_key' => 'bidvertiser', 'link_params' => config('traffic_presets.presets.bidvertiser.link_params')]);
-    $connection = TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => TrafficConnector::BidVertiser, 'credentials' => ['api_key' => 'k'], 'backfill_cursor' => null]);
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => TrafficConnector::BidVertiser, 'credentials' => ['api_key' => 'k'], 'backfill_cursor' => null, 'day_turn' => 1]);
     $campaign = TrafficCampaign::factory()->create(['source_id' => $source->id, 'external_id' => '555', 'name' => null, 'countries' => ['US']]);
     bidVertiser([bidVertiserCampaign(), bidVertiserCampaign(['ID' => '999'])], ['11/16/2026' => [555 => [1.25, 40], 999 => [4, 90]], '11/17/2026' => [555 => [0.5, 10]]]);
 

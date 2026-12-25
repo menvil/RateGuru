@@ -94,7 +94,7 @@ final class AdMavenConnector implements EditsBlockLists, ReadsCampaigns, ReadsSp
             $costs[self::campaignOf($row)] = StrictAnswer::amount($row['cost'] ?? null);
         }
 
-        return SpendDayReport::campaignByCampaign($campaigns, $costs, fn (string $id): array => $rows[$id] ?? []);
+        return SpendDayReport::ofTwoReports($campaigns, $costs, $rows);
     }
 
     /** Everything but the devices: asking for every campaign at once takes five fields, and they would be a sixth. */

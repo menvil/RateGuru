@@ -31,6 +31,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $block_lists_error_campaign the campaign, by the network's ID, whose list that read couldn't read
  * @property string|null $spend_closed_through
  * @property string|null $backfill_cursor
+ * @property int $day_turn whose turn it is among its days, for a network that gives few reports an hour
+ * @property string|null $unpaid_day the day its network named no spend for though its clicks came
  * @property string|null $country_cursor
  * @property string|null $last_error
  * @property int $failures
@@ -65,6 +67,7 @@ class TrafficApiConnection extends Model
             'campaigns_synced_at' => 'immutable_datetime',
             'block_lists_read_at' => 'immutable_datetime',
             'failures' => 'integer',
+            'day_turn' => 'integer',
             'connected_by_user_id' => 'integer',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',

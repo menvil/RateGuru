@@ -23,6 +23,7 @@ class TrafficApiConnectionFactory extends Factory
             'account_label' => null,
             'status' => TrafficConnectionStatus::Connected,
             'connected_at' => now(),
+            'day_turn' => 0,
             'failures' => 0,
             'connected_by_user_id' => User::factory()->admin(),
         ];
