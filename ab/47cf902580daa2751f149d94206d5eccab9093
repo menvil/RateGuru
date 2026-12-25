@@ -1,0 +1,10 @@
+tests/Feature/Traffic/TrafficSourcesPageTest.php
+  s_4b9dc6ab6b25d3::t_ac8a9750df135a 1182
+  s_4b9dc6ab6b25d3::t_95eb011e314449 1220
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.5.2",
+  "base_commit_sha": "ab47cf902580daa2751f149d94206d5eccab9093",
+  "prompts": {}
+}
