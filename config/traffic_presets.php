@@ -359,7 +359,7 @@ return [
             'name' => 'TrafficStars',
             'link_key' => 'ts',
             'formats' => ['Popunder', 'Banner', 'Native', 'Video', 'In-page'],
-            'connector' => null,
+            'connector' => 'trafficstars',
             'network_api' => 'statistics and blacklists',
             'attribution_days' => 7,
             'click_id_ttl_hours' => null,
@@ -379,7 +379,7 @@ return [
                 'response_rules' => [],
                 'otherwise' => 'ok',
             ],
-            'fill' => 'Your postback key from Goals & Postbacks → Postback, in place of ….',
+            'fill' => 'Your postback key from Goals & Postbacks → Postback, in place of …, and an API key. TrafficStars counts one conversion a click: for a second rule add &lead_code={conversion_id} to the address of each.',
             'custom' => false,
         ],
 
@@ -486,6 +486,18 @@ return [
             ],
             'reports_in' => 'America/New_York',
             'key_lives_days' => 365,
+        ],
+        'trafficstars' => [
+            'name' => 'TrafficStars API',
+            'promise' => ':site only reads statistics and campaigns and edits the sites and ad spots a campaign blocks; it never changes bids or budgets.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_key', 'label' => 'API key', 'help' => 'TrafficStars → your profile (admin.trafficstars.com/profile)'],
+            ],
+            // Not documented: every time its API writes is in UTC.
+            'reports_in' => 'UTC',
+            // A call for each campaign that cost something, for each day read; its limit isn't published.
+            'sync_every_minutes' => 15,
         ],
     ],
 

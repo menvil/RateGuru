@@ -199,6 +199,13 @@ everywhere. What else to know of each:
   the whole account stays yours to keep in its panel: RateGuru neither reads it
   nor changes it, so a site you put there doesn't show as blocked here.
 
+TrafficStars (the API key: your profile in its panel) blocks sites and ad
+spots, which count as zones here, on RON campaigns alone: a campaign with a
+whitelist of sites or spots, or one on Prime or members area traffic, is left
+as it is. It gives a campaign's name, format, countries, bid and budget — no
+bid of a campaign paid by the action — and its devices are typed in. Spend and
+paid impressions come by ad spot, so a site's row shows no paid impressions.
+
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:
 likely bots and losing ones, as Report → Worth blocking sets them — losing only

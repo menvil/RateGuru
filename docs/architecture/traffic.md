@@ -489,6 +489,30 @@ blocked. Its limits are by the hour, most of them for each campaign: 60 reports
 of one campaign is the least, and a turn asks for one a day it reads, five at
 most, so PopCash is asked every 15 minutes.
 
+### TrafficStars
+
+Its report takes one breakdown a call: a call for a day's campaigns, then one
+for each that cost something. That one is by ad spot, not by site: a visit
+brings both, a spot is one site's, so a site's spend is right through its
+spots, while by site every spot of it would get an even share. The day's rows,
+and the paid impressions, are therefore by spot (a "zone") with no site named.
+The campaigns are asked for without naming any, so that an ID made up in a
+click can't get the day refused; what the account's other campaigns cost is
+left out.
+
+Both sites and spots are blocked, by number. The API's `exclude` puts them on
+a RON campaign's blacklist but takes them from a whitelist, and a whitelist it
+empties pauses the campaign: only a RON campaign that lists no site and no spot
+to allow is ever changed (`Unsupported`). Sent together, sites are refused
+together at worst; then each goes in a call of its own, since a new campaign is
+sent every block there is and one may be of a site long gone.
+
+Neither the time zone of its days nor a limit on its calls is documented. A day
+is taken for one in UTC, as the API writes its times. For twenty campaigns that
+all cost something a turn is 44 calls, 107 with three older days to read and 40
+more when the block lists are, half a second apart; it is asked every 15
+minutes.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,
