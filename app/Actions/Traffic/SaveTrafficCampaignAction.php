@@ -4,18 +4,22 @@ namespace App\Actions\Traffic;
 
 use App\Actions\Traffic\Concerns\LocksTrafficRecords;
 use App\Enums\TrafficActor;
+use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficCampaignEventKind;
 use App\Enums\TrafficCostUnit;
 use App\Enums\TrafficDevice;
 use App\Enums\TrafficSpendMode;
 use App\Exceptions\Traffic\CannotManageTrafficException;
 use App\Models\Game;
+use App\Models\TrafficApiConnection;
 use App\Models\TrafficCampaign;
 use App\Models\TrafficCampaignPrice;
 use App\Models\User;
+use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Support\Geo\Countries;
 use App\Support\Traffic\Money\TrafficMoney;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -26,14 +30,19 @@ use Illuminate\Validation\ValidationException;
  * targeting was set up in the network, its daily budget and target price of
  * an account, and how its spend is counted — as the source counts it, or at
  * a price per click or per thousand that takes effect from a day, so the
- * visits before that day keep the price they had. Each change is a line of
- * its history.
+ * visits before that day keep the price they had. What the network reports
+ * of it (ConnectorRegistry::reportedBy()) stays as the sync read it, whatever
+ * the editor held; so does a detail the editor doesn't send. Each change is a
+ * line of its history.
  */
 final class SaveTrafficCampaignAction
 {
     use LocksTrafficRecords;
 
-    public function __construct(private readonly RecordTrafficCampaignEventAction $history) {}
+    public function __construct(
+        private readonly RecordTrafficCampaignEventAction $history,
+        private readonly ConnectorRegistry $connectors,
+    ) {}
 
     /**
      * @param  array<string, mixed>  $input
@@ -44,6 +53,9 @@ final class SaveTrafficCampaignAction
     {
         // A field left empty is no value, as the editor sends it: an empty spend mode or game clears it rather than failing.
         $input = array_map(fn (mixed $value): mixed => $value === '' ? null : $value, $input);
+        $reported = $this->connectors->reportedBy(TrafficApiConnection::query()->where('source_id', $campaign->source_id)->first());
+        $input = Arr::except($input, array_merge([], ...array_map(fn (TrafficCampaignDetail $detail): array => $detail->fields(), $reported)));
+        $has = fn (string $key): bool => array_key_exists($key, $input);
         $money = ['nullable', 'numeric', 'regex:/^\d{1,10}(\.\d{1,8})?$/', 'min:0', 'max:1000000'];
         Validator::make($input, [
             'name' => ['nullable', 'string', 'max:120'],
@@ -57,41 +69,48 @@ final class SaveTrafficCampaignAction
             'target_cpa' => [...$money, 'max:1000'],
             'whitelist_name' => ['nullable', 'string', 'max:120'],
             'spend_mode' => ['nullable', Rule::in([TrafficSpendMode::Price->value])],
-            'bid_model' => ['nullable', Rule::enum(TrafficCostUnit::class), Rule::requiredIf(($input['spend_mode'] ?? null) === TrafficSpendMode::Price->value)],
+            'bid_model' => ['nullable', Rule::enum(TrafficCostUnit::class), Rule::requiredIf(($input['spend_mode'] ?? null) === TrafficSpendMode::Price->value && ! in_array(TrafficCampaignDetail::Bid, $reported, true))],
             'bid_mobile' => [...$money, 'max:100'],
             'bid_desktop' => [...$money, 'max:100'],
             'price_from' => ['nullable', 'date_format:Y-m-d'],
         ], [], ['game_id' => 'game'])->validate();
 
-        return DB::transaction(function () use ($admin, $campaign, $input, $lockVersion): TrafficCampaign {
+        return DB::transaction(function () use ($admin, $campaign, $input, $has, $lockVersion): TrafficCampaign {
             $locked = $this->lockAdministrator($admin);
             $record = $this->lockCampaign((int) $campaign->id, $lockVersion);
             $amount = fn (string $key, int $scale): ?string => ($input[$key] ?? null) === null ? null : TrafficMoney::stored((string) $input[$key], $scale);
             $before = $record->only(['name', 'game_id', 'daily_budget', 'target_cpa', 'whitelist_name', 'spend_mode', 'bid_model', 'bid_mobile', 'bid_desktop', 'countries', 'devices', 'format']);
             $spendMode = ($input['spend_mode'] ?? null) === null ? null : TrafficSpendMode::from((string) $input['spend_mode']);
             $prices = [TrafficDevice::Mobile->value => $amount('bid_mobile', 6), TrafficDevice::Desktop->value => $amount('bid_desktop', 6)];
+            // An empty list typed in is none chosen; the network's own, every one, is left as it is.
+            $chosen = fn (string $key): ?array => array_values(array_unique((array) ($input[$key] ?? []))) ?: ($record->{$key} === [] ? [] : null);
             // Priced already, a device left blank keeps the price in force, and the bid that shows it.
             $kept = fn (?string $stored): ?string => $spendMode === TrafficSpendMode::Price && $record->spend_mode === TrafficSpendMode::Price ? $stored : null;
 
             $record->forceFill([
-                'name' => ($input['name'] ?? '') !== '' ? trim((string) $input['name']) : null,
+                // What the panel doesn't name — what the network reports, first of all — stays as it is.
+                'name' => $has('name') ? (($input['name'] ?? '') !== '' ? trim((string) $input['name']) : null) : $record->name,
                 'game_id' => isset($input['game_id']) ? (int) $input['game_id'] : null,
-                // Targeting the network reported stays as it is unless the panel names it.
-                'format' => array_key_exists('format', $input) ? (($input['format'] ?? '') !== '' ? trim((string) $input['format']) : null) : $record->format,
-                'countries' => array_key_exists('countries', $input) ? (array_values(array_unique((array) ($input['countries'] ?? []))) ?: null) : $record->countries,
-                'devices' => array_key_exists('devices', $input) ? (array_values(array_unique((array) ($input['devices'] ?? []))) ?: null) : $record->devices,
-                'daily_budget' => $amount('daily_budget', 2),
+                'format' => $has('format') ? (($input['format'] ?? '') !== '' ? trim((string) $input['format']) : null) : $record->format,
+                'countries' => $has('countries') ? $chosen('countries') : $record->countries,
+                'devices' => $has('devices') ? $chosen('devices') : $record->devices,
+                'daily_budget' => $has('daily_budget') ? $amount('daily_budget', 2) : $record->daily_budget,
                 'target_cpa' => $amount('target_cpa', 4),
-                'whitelist_name' => array_key_exists('whitelist_name', $input) ? (($input['whitelist_name'] ?? '') !== '' ? trim((string) $input['whitelist_name']) : null) : $record->whitelist_name,
+                'whitelist_name' => $has('whitelist_name') ? (($input['whitelist_name'] ?? '') !== '' ? trim((string) $input['whitelist_name']) : null) : $record->whitelist_name,
                 'spend_mode' => $spendMode,
-                'bid_model' => $input['bid_model'] ?? null,
-                'bid_mobile' => $prices[TrafficDevice::Mobile->value] ?? $kept($record->bid_mobile),
-                'bid_desktop' => $prices[TrafficDevice::Desktop->value] ?? $kept($record->bid_desktop),
+                'bid_model' => $has('bid_model') ? $input['bid_model'] : $record->bid_model,
+                'bid_mobile' => $has('bid_mobile') ? $prices[TrafficDevice::Mobile->value] ?? $kept($record->bid_mobile) : $record->bid_mobile,
+                'bid_desktop' => $has('bid_desktop') ? $prices[TrafficDevice::Desktop->value] ?? $kept($record->bid_desktop) : $record->bid_desktop,
                 'set_up_at' => $record->set_up_at ?? now(),
                 'lock_version' => $record->lock_version + 1,
             ])->save();
 
             $this->recordChanges($record, $before, (int) $locked->id);
+
+            // The network's own bid is counted from the day chosen as its price comes to be the campaign's; after that the sync notes each change of it.
+            if (! $has('bid_model') && $before['spend_mode'] !== TrafficSpendMode::Price) {
+                $prices = [TrafficDevice::Mobile->value => $record->bid_mobile, TrafficDevice::Desktop->value => $record->bid_desktop];
+            }
 
             if ($record->spend_mode === TrafficSpendMode::Price) {
                 $this->priceFrom($record, $prices, CarbonImmutable::parse((string) ($input['price_from'] ?? now()->toDateString()))->startOfDay(), (int) $locked->id);

@@ -53,6 +53,20 @@ describe('spend from a report of one breakdown a call', function () {
         'a site missing' => [[['site' => 7, 'cost' => 1.25, 'clicks' => 3]], false],
     ]);
 
+    it('takes a day a whole cent short for one with a row missing, and less for the network’s rounding', function (string $cost, bool $complete) {
+        $report = SpendDayReport::campaignByCampaign(['555'], ['555' => $cost], fn (): array => [
+            ['site' => '7', 'zone' => '', 'amount' => '0.01', 'clicks' => null, 'impressions' => null],
+            ['site' => '8', 'zone' => '', 'amount' => '0.01', 'clicks' => null, 'impressions' => null],
+        ]);
+
+        expect($report->complete)->toBe($complete);
+    })->with([
+        'as much' => ['0.02', true],
+        'less than a cent' => ['0.0299', true],
+        'a cent short' => ['0.03', false],
+        'a cent over' => ['0.01', false],
+    ]);
+
     it('fails on a row without its cost, and asks nothing with no campaign to ask about', function () {
         Http::fake(fn (Request $request) => Http::response(['rows' => str_contains($request->url(), 'campaign=') ? [['site' => 7, 'clicks' => 3]] : [['campaign' => 555, 'cost' => 1]]]));
 

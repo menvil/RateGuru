@@ -9,6 +9,7 @@ use App\Enums\TrafficBlockLevel;
 use App\Enums\TrafficBlockMethod;
 use App\Enums\TrafficBlockNetworkState;
 use App\Enums\TrafficBlockVerdict;
+use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficCampaignStatus;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficConnectionStatus;
@@ -1347,8 +1348,7 @@ final class TrafficSourcesView
                 'source' => $sources->firstWhere('id', $new->source_id)->name ?? 'A network',
                 'external' => $new->external_id,
                 'name' => $new->name,
-                // Its name, targeting, bid and budget already read from the network's API: only its stage is left to choose.
-                'synced' => $new->synced_at !== null,
+                'setUp' => $this->setUp($new, $sources->firstWhere('id', $new->source_id)->name ?? 'network’s', $this->connectors->reportedBy($connections->get($new->source_id))),
                 'visits' => ($figures[$new->id] ?? new ReportFigures)->visits,
                 'since' => $new->first_click_at,
                 'game' => $games->firstWhere('id', $new->game_id)->title ?? null,
@@ -1373,23 +1373,14 @@ final class TrafficSourcesView
             'stageCounts' => $counts,
             'campaignGroups' => $networks->filter(fn (TrafficSource $source): bool => $shown->contains('source_id', $source->id))->map(fn (TrafficSource $source): array => [
                 'source' => $source->name,
-                'note' => ($connection = $connections->get($source->id)) !== null && $connection->status === TrafficConnectionStatus::Connected
-                    ? 'Campaigns, targeting, bids and budgets read from the '.$source->name.' API'.($connection->campaigns_synced_at !== null ? ' · synced '.$connection->campaigns_synced_at->format('j M H:i') : '')
-                    : 'No API connection for '.$source->name.': targeting, bid and budget typed in here',
+                'note' => self::campaignsFrom($source, $connections->get($source->id), $this->connectors->reportedBy($connections->get($source->id))),
                 'rows' => $shown->where('source_id', $source->id)->map(fn (TrafficCampaign $campaign): array => [
+                    ...self::targeting($campaign, $this->connectors->reportedBy($connections->get($source->id)), $countries),
                     'id' => $campaign->id,
                     // Its name in the network once the API read it, whatever its stage.
                     'name' => $campaign->name ?? ($campaign->status === TrafficCampaignStatus::New ? 'New campaign ' : 'Campaign ').$campaign->external_id,
                     'new' => $campaign->status === TrafficCampaignStatus::New,
-                    'synced' => $campaign->synced_at !== null,
                     'sub' => implode(' · ', array_filter([$source->name, $campaign->external_id, $games->firstWhere('id', $campaign->game_id)?->title])),
-                    'countries' => $campaign->countries === null ? null : collect($campaign->countries)->map(fn (string $code): string => $countries[$code] ?? $code)->take(3)->implode(', ').(count($campaign->countries) > 3 ? ' +'.(count($campaign->countries) - 3) : ''),
-                    'devices' => match (true) {
-                        $campaign->devices === null || count($campaign->devices) !== 1 => 'All devices',
-                        $campaign->devices[0] === 'mobile' => 'Phones only',
-                        default => 'Desktop only',
-                    },
-                    'format' => $campaign->format,
                     'stage' => $stageOf($campaign),
                     'since' => $campaign->status === TrafficCampaignStatus::New ? $campaign->first_click_at : ($since[$campaign->id] ?? $campaign->first_click_at),
                     'price' => $this->priceLine($campaign),
@@ -1417,6 +1408,81 @@ final class TrafficSourcesView
             'campaignsMore' => max(0, $counts[$page->stage] - $shown->count()),
             'campaignCap' => self::CAMPAIGN_CAP,
             'placements' => $this->placementRows($placements, $filter),
+        ];
+    }
+
+    /**
+     * What is left to do about a campaign that came in by itself: what its
+     * network's API says of it, what is to be typed in here, and its stage —
+     * and what the button that opens it says.
+     *
+     * @param  list<TrafficCampaignDetail>  $reported
+     * @return array{text: string, button: string}
+     */
+    private function setUp(TrafficCampaign $campaign, string $source, array $reported): array
+    {
+        if ($reported === []) {
+            return ['text' => 'Its clicks and postbacks already work; give it a name, its targeting, bid and stage so reports can tell it apart.', 'button' => 'Set it up'];
+        }
+
+        // Saved once, whatever its network doesn't say is as the administrator left it.
+        $left = $campaign->set_up_at === null ? TrafficCampaignDetail::besides($reported) : [];
+        $said = TrafficCampaignDetail::inWords($reported);
+        $come = 'Its clicks and postbacks already work, and its '.$said.(preg_match('/s$| and /', $said) === 1 ? ' come' : ' comes').' from the '.$source.' API'.($campaign->synced_at === null ? ' within minutes' : '');
+        $stage = 'hoose its stage — Testing, Optimising or Scaling — to take it out of New';
+
+        return $left === []
+            ? ['text' => $come.'. C'.$stage.'; a game and a target price of an account are optional.', 'button' => 'Choose its stage']
+            : ['text' => $come.'. Type its '.TrafficCampaignDetail::inWords($left).' here, and c'.$stage.'.', 'button' => 'Set it up'];
+    }
+
+    /**
+     * Where a source's campaigns are known from: its network's API, as far
+     * as it describes them, and what is typed in here.
+     *
+     * @param  list<TrafficCampaignDetail>  $reported
+     */
+    private static function campaignsFrom(TrafficSource $source, ?TrafficApiConnection $connection, array $reported): string
+    {
+        $synced = $connection?->campaigns_synced_at !== null ? ' · synced '.$connection->campaigns_synced_at->format('j M H:i') : '';
+        $typed = TrafficCampaignDetail::besides($reported);
+
+        return match (true) {
+            $connection?->status !== TrafficConnectionStatus::Connected => 'No API connection for '.$source->name.': targeting, bid and budget typed in here',
+            $reported === [] => 'The '.$source->name.' API doesn’t describe campaigns: targeting, bid and budget typed in here',
+            $typed === [] => 'Campaigns, targeting, bids and budgets read from the '.$source->name.' API'.$synced,
+            default => ucfirst(TrafficCampaignDetail::inWords($reported)).' read from the '.$source->name.' API'.$synced.'; '.TrafficCampaignDetail::inWords($typed).' typed in here',
+        };
+    }
+
+    /**
+     * A campaign's targeting on its row. A new one is said to go everywhere
+     * only once somebody said so — its network, or the administrator who set
+     * it up: until then it says when it was first seen.
+     *
+     * @param  list<TrafficCampaignDetail>  $reported
+     * @param  array<string, string>  $names  countries by their code
+     * @return array{countries: string, targeting: string}
+     */
+    private static function targeting(TrafficCampaign $campaign, array $reported, array $names): array
+    {
+        $unsaid = fn (TrafficCampaignDetail $detail, ?array $chosen): bool => $chosen === null && $campaign->status === TrafficCampaignStatus::New && $campaign->set_up_at === null
+            && ($campaign->synced_at === null || ($reported !== [] && ! in_array($detail, $reported, true)));
+        $countries = $campaign->countries ?? [];
+        $devices = match (true) {
+            $unsaid(TrafficCampaignDetail::Devices, $campaign->devices) => null,
+            count($campaign->devices ?? []) !== 1 => 'All devices',
+            $campaign->devices[0] === 'mobile' => 'Phones only',
+            default => 'Desktop only',
+        };
+
+        return [
+            'countries' => match (true) {
+                $unsaid(TrafficCampaignDetail::Countries, $campaign->countries) => 'Not set yet',
+                $countries === [] => 'Every country',
+                default => collect($countries)->map(fn (string $code): string => $names[$code] ?? $code)->take(3)->implode(', ').(count($countries) > 3 ? ' +'.(count($countries) - 3) : ''),
+            },
+            'targeting' => implode(' · ', array_filter([$devices, $campaign->format])) ?: 'First seen '.$campaign->first_click_at->format('j M H:i'),
         ];
     }
 
@@ -2001,14 +2067,16 @@ final class TrafficSourcesView
     }
 
     /**
-     * When a connection's key stops working, said from 30 days before that
-     * day on; nothing earlier, nor for a key that lives for ever.
+     * By when a connection's key stops working — sooner, if it was made
+     * before it was typed in — said from 30 days before that day on; nothing
+     * earlier, nor for a key that lives for ever.
      */
     private static function keyEnds(TrafficApiConnection $connection): ?string
     {
         $day = $connection->keyEndsOn();
 
-        return $day === null || $day->subDays(self::KEY_NOTICE_DAYS)->isFuture() ? null : ($day->isFuture() ? 'stops' : 'stopped').' working on '.$day->format('j M Y');
+        return $day === null || $day->subDays(self::KEY_NOTICE_DAYS)->isFuture() ? null
+            : ($day->isFuture() ? 'stops working by '.$day->format('j M Y') : 'was good until '.$day->format('j M Y').' at the latest');
     }
 
     /**
@@ -2154,8 +2222,7 @@ final class TrafficSourcesView
     }
 
     /**
-     * A campaign's panel: the campaign, its source and whether the network
-     * reports its targeting, its figures over the last 30 days and by stage —
+     * A campaign's panel: the campaign, its source, its figures over the last 30 days and by stage —
      * read only once the page is in a browser, null until then — its history,
      * and what its fields choose from.
      *
@@ -2176,7 +2243,6 @@ final class TrafficSourcesView
             'model' => $campaign,
             'source' => $source?->name,
             'sourceModel' => $source,
-            'reported' => TrafficApiConnection::query()->where('source_id', $campaign->source_id)->where('status', TrafficConnectionStatus::Connected)->exists(),
             'figures' => $ready ? ($this->reports->byCampaign(new TrafficReportFilter($month->fromDay, $month->toDay, ['campaign_id' => (int) $campaign->id]))[$campaign->id] ?? new ReportFigures) : null,
             'stages' => $ready ? $this->reports->stages($campaign->id) : null,
             'history' => TrafficCampaignEvent::query()->where('campaign_id', $campaign->id)->orderByDesc('occurred_at')->orderByDesc('id')->limit(30)->get(),

@@ -32,6 +32,11 @@ use App\Models\TrafficStepChance;
 use App\Models\TrafficVisit;
 use App\Models\TrafficVisitDetail;
 use App\Models\User;
+use App\Services\Traffic\Connectors\ConnectorAccount;
+use App\Services\Traffic\Connectors\ConnectorRegistry;
+use App\Services\Traffic\Connectors\ConnectorSession;
+use App\Services\Traffic\Connectors\PopAdsConnector;
+use App\Services\Traffic\Connectors\TrafficNetworkConnector;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Traffic\Capture\BotSignals;
 use App\Support\Traffic\Capture\PresenceChecks;
@@ -1290,6 +1295,7 @@ it('lays out Campaigns: the new campaign to set up, the link with samples, the l
 });
 
 it('shows a new campaign the network API read by its name and targeting, leaving only its stage to choose', function () {
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id, 'campaigns_synced_at' => '2026-11-17 11:55:00']);
     TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'external_id' => '9612052', 'status' => 'new', 'name' => 'PopAds - Tabup/Mobile/All countries - #9612052', 'countries' => null, 'devices' => ['mobile'], 'format' => 'Popunder', 'first_click_at' => '2026-11-16 08:00:00', 'synced_at' => '2026-11-16 09:00:00']);
 
     $page = Livewire::withQueryParams(['tab' => 'campaigns'])->test(TrafficSourcesPage::class)->call('load')
@@ -1299,12 +1305,53 @@ it('shows a new campaign the network API read by its name and targeting, leaving
         ->assertDontSee('Set it up')
         ->assertDontSee('New campaign 9612052')
         ->assertDontSee('Not set yet')
+        ->assertSee('Campaigns, targeting, bids and budgets read from the PopAds main API · synced 17 Nov 11:55')
         // The targeting the API read, the day it was first seen kept in its stage rather than in place of it.
         ->assertSeeHtmlInOrder(['PopAds - Tabup/Mobile/All countries - #9612052', 'Every country', 'Phones only · Popunder', 'New', 'since 16 Nov'])
         ->assertDontSee('First seen');
     $row = collect($page->viewData('campaignGroups'))->flatMap(fn (array $group): array => $group['rows'])->firstWhere('name', 'PopAds - Tabup/Mobile/All countries - #9612052');
 
-    expect($row)->toMatchArray(['new' => true, 'synced' => true, 'countries' => null, 'stage' => 'new']);
+    expect($row)->toMatchArray(['new' => true, 'countries' => 'Every country', 'targeting' => 'Phones only · Popunder', 'stage' => 'new']);
+});
+
+it('says what a network’s API gives of a new campaign and what is left to type in, by what its connector reads', function () {
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id, 'connector' => TrafficConnector::ExoClick, 'credentials' => ['api_token' => 't'], 'campaigns_synced_at' => '2026-11-17 11:55:00']);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'external_id' => '555', 'status' => 'new', 'first_click_at' => '2026-11-16 08:00:00']);
+    $page = fn () => Livewire::withQueryParams(['tab' => 'campaigns'])->test(TrafficSourcesPage::class)->call('load');
+
+    // Its first click a minute ago: nothing read yet, and nothing it says is asked for.
+    $page()->assertSee('Its clicks and postbacks already work, and its name, format and countries come from the PopAds main API within minutes. Type its devices, bid and budget here, and choose its stage')
+        ->assertSeeInOrder(['New campaign 555', 'Not set yet', 'First seen 16 Nov 08:00']);
+
+    $campaign->forceFill(['name' => 'Tier 1', 'countries' => [], 'synced_at' => now()])->save();
+    $page()->assertSee('and its name, format and countries come from the PopAds main API. Type its devices, bid and budget here, and choose its stage — Testing, Optimising or Scaling — to take it out of New.')
+        ->assertSee('Set it up')
+        ->assertSee('Name, format and countries read from the PopAds main API · synced 17 Nov 11:55; devices, bid and budget typed in here')
+        // It said every country, and never which devices.
+        ->assertViewHas('campaignGroups', fn (array $groups): bool => $groups[0]['rows'][0]['name'] === 'Tier 1' && $groups[0]['rows'][0]['countries'] === 'Every country' && $groups[0]['rows'][0]['targeting'] === 'First seen 16 Nov 08:00');
+
+    // Saved once, the rest is as the administrator left it: only its stage is to choose.
+    $campaign->forceFill(['set_up_at' => now()])->save();
+    $page()->assertSee('and its name, format and countries come from the PopAds main API. Choose its stage')->assertDontSee('Set it up');
+});
+
+it('asks for all of a campaign whose network’s API describes none', function () {
+    app()->bind(PopAdsConnector::class, fn (): TrafficNetworkConnector => new class implements TrafficNetworkConnector
+    {
+        public function verify(ConnectorSession $session): ConnectorAccount
+        {
+            return new ConnectorAccount('owner', 'USD');
+        }
+    });
+    TrafficApiConnection::factory()->create(['source_id' => $this->source->id]);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $this->source->id, 'external_id' => '555', 'status' => 'new']);
+
+    Livewire::withQueryParams(['tab' => 'campaigns', 'camp' => (string) $campaign->id])->test(TrafficSourcesPage::class)->call('load')
+        ->assertSee('give it a name, its targeting, bid and stage so reports can tell it apart')
+        ->assertSee('Set it up')
+        ->assertSee('The PopAds main API doesn’t describe campaigns: targeting, bid and budget typed in here')
+        ->assertSee('Typed in here for the record');
+    expect(app(ConnectorRegistry::class)->campaignDetails(TrafficConnector::PopAds))->toBe([]);
 });
 
 it('marks the source and the game of the link Campaigns shows as chosen in their pickers', function () {

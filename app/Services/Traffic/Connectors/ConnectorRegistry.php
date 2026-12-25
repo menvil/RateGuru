@@ -3,11 +3,14 @@
 namespace App\Services\Traffic\Connectors;
 
 use App\Enums\TrafficBlockLevel;
+use App\Enums\TrafficCampaignDetail;
+use App\Enums\TrafficConnectionStatus;
 use App\Enums\TrafficConnector;
+use App\Models\TrafficApiConnection;
 
 /**
  * The connector for a network — the one place that names its class — with
- * what it blocks and whether it has been checked on a real account
+ * what it blocks, what it says of a campaign and whether it has been checked on a real account
  * (config/traffic_presets.php, "connectors"): an unverified one may read,
  * never block by itself.
  */
@@ -34,6 +37,20 @@ final class ConnectorRegistry
         $network = $this->connector($connector);
 
         return $network instanceof EditsBlockLists ? $network->blockLevels() : [];
+    }
+
+    /** @return list<TrafficCampaignDetail> what the network's API says of a campaign; nothing for a connector that reads none */
+    public function campaignDetails(TrafficConnector $connector): array
+    {
+        $network = $this->connector($connector);
+
+        return $network instanceof ReadsCampaigns ? $network->campaignDetails() : [];
+    }
+
+    /** @return list<TrafficCampaignDetail> what a source's network reports of its campaigns now; nothing without a connection that works */
+    public function reportedBy(?TrafficApiConnection $connection): array
+    {
+        return $connection?->status === TrafficConnectionStatus::Connected ? $this->campaignDetails($connection->connector) : [];
     }
 
     /**

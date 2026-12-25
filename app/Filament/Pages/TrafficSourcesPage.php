@@ -15,8 +15,8 @@ use App\Actions\Traffic\SaveTrafficSourceAction;
 use App\Actions\Traffic\SendTestPostbackAction;
 use App\Enums\GeoEdition;
 use App\Enums\TrafficBlockLevel;
+use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficCampaignStage;
-use App\Enums\TrafficConnectionStatus;
 use App\Enums\TrafficEvent;
 use App\Enums\TrafficSourceType;
 use App\Exceptions\Abuse\RateLimitExceededException;
@@ -883,8 +883,13 @@ final class TrafficSourcesPage extends Page
 
         $this->camp = (string) $campaign->id;
         $this->campaignLockVersion = $campaign->lock_version;
-        $this->campaignDraft = [
+        // What the network reports stays as synced, and out of the draft: only the rest is typed in.
+        $reported = app(ConnectorRegistry::class)->reportedBy(TrafficApiConnection::query()->where('source_id', $campaign->source_id)->first());
+        $this->campaignDraft = array_diff_key([
             'name' => (string) $campaign->name,
+            'countries' => $campaign->countries ?? [],
+            'devices' => $campaign->devices ?? [],
+            'format' => (string) $campaign->format,
             'game_id' => $campaign->game_id === null ? '' : (string) $campaign->game_id,
             'target_cpa' => (string) $campaign->target_cpa,
             'daily_budget' => (string) $campaign->daily_budget,
@@ -893,12 +898,7 @@ final class TrafficSourcesPage extends Page
             'bid_mobile' => (string) $campaign->bid_mobile,
             'bid_desktop' => (string) $campaign->bid_desktop,
             'price_from' => now()->toDateString(),
-        ];
-
-        // Targeting is typed in only where the network doesn't report it; a reported one stays as synced.
-        if (! TrafficApiConnection::query()->where('source_id', $campaign->source_id)->where('status', TrafficConnectionStatus::Connected)->exists()) {
-            $this->campaignDraft += ['countries' => $campaign->countries ?? [], 'devices' => $campaign->devices ?? [], 'format' => (string) $campaign->format];
-        }
+        ], array_flip(array_merge([], ...array_map(fn (TrafficCampaignDetail $detail): array => $detail->fields(), $reported))));
     }
 
     /** Puts a country in the open campaign's typed-in targeting, or takes it out. */

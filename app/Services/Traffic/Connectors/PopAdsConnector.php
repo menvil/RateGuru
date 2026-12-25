@@ -3,6 +3,7 @@
 namespace App\Services\Traffic\Connectors;
 
 use App\Enums\TrafficBlockLevel;
+use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficConnector;
 use App\Enums\TrafficConnectorFailure;
 use App\Support\Traffic\Money\TrafficMoney;
@@ -201,6 +202,11 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
         return ['zone' => $zone, 'start' => $networkDay.' 00:00', 'end' => $next.' 00:00', 'campaigns' => implode(',', $campaignIds)];
     }
 
+    public function campaignDetails(): array
+    {
+        return TrafficCampaignDetail::cases();
+    }
+
     public function campaigns(ConnectorSession $session, array $campaignIds): array
     {
         $campaigns = [];
@@ -219,13 +225,14 @@ final class PopAdsConnector implements EditsBlockLists, ReadsCampaigns, ReadsImp
 
             $data = is_array($details['data'] ?? null) ? $details['data'] : $details;
             $bid = isset($data['budget']['max_bid']) ? TrafficMoney::stored($data['budget']['max_bid'], 6) : null;
-            $factors = array_map('strval', (array) ($data['device']['form_factor'] ?? []));
+            // A list left empty is every country, or every form factor (https://www.popads.net/docs/api_v2.html); one that isn't there says nothing.
+            $factors = isset($data['device']['form_factor']) ? array_map('strval', (array) $data['device']['form_factor']) : null;
 
             $campaigns[] = new NetworkCampaign(
                 id: (string) $id,
                 name: isset($data['general_information']['name']) ? (string) $data['general_information']['name'] : null,
                 countries: isset($data['countries']['codes']) ? array_values(array_map(fn ($code): string => strtoupper((string) $code), (array) $data['countries']['codes'])) : null,
-                devices: $factors === [] ? null : array_values(array_unique(array_map(fn (string $factor): string => in_array(strtolower($factor), ['desktop', '1'], true) ? 'desktop' : 'mobile', $factors))),
+                devices: $factors === null ? null : array_values(array_unique(array_map(fn (string $factor): string => in_array(strtolower($factor), ['desktop', '1'], true) ? 'desktop' : 'mobile', $factors))),
                 format: 'Popunder',
                 // max_bid is the price of one popunder impression, which is one visit.
                 bidModel: $bid === null ? null : 'click',

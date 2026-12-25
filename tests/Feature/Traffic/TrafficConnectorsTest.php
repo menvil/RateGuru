@@ -166,6 +166,30 @@ it('reads the campaigns’ own details on every turn, five minutes apart, and th
         ->and(TrafficSpendDay::query()->where('network_day', '2026-11-16')->sole())->id->toBe($fact->id)->allocated_at->not->toBeNull();
 });
 
+it('knows a PopAds campaign opened to every country and device for one, no longer for the few it was narrowed to', function () {
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
+    $targeting = ['countries' => ['codes' => ['us', 'ca']], 'device' => ['form_factor' => ['desktop']]];
+    Http::fake(function (Request $request) use (&$targeting) {
+        return Http::response(str_contains($request->url(), 'report_advertiser') ? ['rows' => []] : ['data' => ['general_information' => ['name' => 'US popunder'], ...$targeting]]);
+    });
+    $turn = function () use ($connection): void {
+        app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
+    };
+
+    $turn();
+    expect($campaign->fresh())->countries->toBe(['US', 'CA'])->devices->toBe(['desktop']);
+
+    // An answer that says nothing of them leaves what is known; an empty list is every one.
+    $targeting = [];
+    $turn();
+    expect($campaign->fresh())->countries->toBe(['US', 'CA'])->devices->toBe(['desktop']);
+
+    $targeting = ['countries' => ['codes' => []], 'device' => ['form_factor' => []]];
+    $turn();
+    expect($campaign->fresh())->countries->toBe([])->devices->toBe([]);
+});
+
 it('keeps a day’s spend when PopAds answers with anything but a report', function (Closure $answer, TrafficConnectorFailure $failure = TrafficConnectorFailure::UnexpectedResponse) {
     $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
     $closed = $connection->spend_closed_through;
@@ -282,9 +306,12 @@ it('asks a network as often as its description says, and no sooner after a failu
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
     expect($connection->fresh()->next_sync_at->equalTo(now()->addMinutes(30)))->toBeTrue();
 
+    // Its next turn fails: a first failure waits 15 minutes, but for a network asked every 30.
     $down = true;
+    $this->travel(30)->minutes();
     app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
-    expect($connection->fresh())->failures->toBe(1)->next_sync_at->equalTo(now()->addMinutes(30))->toBeTrue();
+    expect($connection->fresh()->failures)->toBe(1)
+        ->and($connection->fresh()->next_sync_at->equalTo(now()->addMinutes(30)))->toBeTrue();
 });
 
 it('waits longer after each failure, and asks for the administrator when the key is refused', function () {

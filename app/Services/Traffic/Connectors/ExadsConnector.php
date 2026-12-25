@@ -3,6 +3,7 @@
 namespace App\Services\Traffic\Connectors;
 
 use App\Enums\TrafficBlockLevel;
+use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficConnector;
 use App\Enums\TrafficConnectorFailure;
 use Carbon\CarbonImmutable;
@@ -118,6 +119,11 @@ final class ExadsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
         return new SpendDayReport($rows, $total !== null && abs($total - $sum) <= $tolerance);
     }
 
+    public function campaignDetails(): array
+    {
+        return [TrafficCampaignDetail::Name, TrafficCampaignDetail::Format, TrafficCampaignDetail::Countries];
+    }
+
     public function campaigns(ConnectorSession $session, array $campaignIds): array
     {
         $campaigns = [];
@@ -135,12 +141,14 @@ final class ExadsConnector implements EditsBlockLists, ReadsCampaigns, ReadsSpen
             }
 
             $campaign = is_array($details['campaign'] ?? null) ? $details['campaign'] : [];
-            $countries = array_filter(array_map(fn (mixed $country): string => strtoupper((string) ($country['iso2'] ?? '')), (array) ($details['countries']['targeted'] ?? [])));
+            // A campaign that targets no country is shown in every one; an entry without its code leaves the list unread, never shorter than it is.
+            $targeted = $details['countries']['targeted'] ?? null;
+            $countries = is_array($targeted) ? array_values(array_map(fn (mixed $country): string => strtoupper((string) ($country['iso2'] ?? '')), $targeted)) : null;
 
             $campaigns[] = new NetworkCampaign(
                 id: $id,
                 name: isset($campaign['name']) ? (string) $campaign['name'] : null,
-                countries: $countries === [] ? null : array_values($countries),
+                countries: $countries === null || in_array('', $countries, true) ? null : $countries,
                 format: isset($campaign['advertiser_ad_type_label']) ? (string) $campaign['advertiser_ad_type_label'] : null,
             );
         }

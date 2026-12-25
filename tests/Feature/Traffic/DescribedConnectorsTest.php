@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\TrafficBlockLevel;
+use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficConnector;
 use App\Enums\TrafficConnectorFailure;
 use App\Models\TrafficApiConnection;
@@ -46,6 +47,38 @@ it('has a class for the connector, which says what it blocks', function (Traffic
         ->and($connector->label())->not->toBe('')
         ->and($levels)->toBe($network instanceof EditsBlockLists ? array_values(array_unique($levels, SORT_REGULAR)) : [])
         ->and($levels === [])->toBe(! $network instanceof EditsBlockLists);
+})->with(TrafficConnector::cases());
+
+it('says what it reads of a campaign, and gives back nothing else', function (TrafficConnector $connector) {
+    $network = app(ConnectorRegistry::class)->connector($connector);
+    $listed = app(ConnectorRegistry::class)->campaignDetails($connector);
+
+    if (! $network instanceof ReadsCampaigns) {
+        expect($listed)->toBe([]);
+
+        return;
+    }
+
+    // Read from its code, as no made-up answer has the shape of every network's: what it fills a NetworkCampaign with, each by its name.
+    preg_match_all('/new NetworkCampaign(\((?:[^()]++|(?1))*\))/', php_strip_whitespace((string) (new ReflectionClass($network))->getFileName()), $made);
+    $filled = [];
+
+    foreach ($made[1] as $arguments) {
+        // The calls within an argument have names of their own.
+        preg_match_all('/(?<=[(,\s])([a-z]\w*):(?!:)/i', '('.preg_replace('/(\((?:[^()]++|(?1))*\))|(\[(?:[^\[\]]++|(?2))*\])/', '', substr($arguments, 1, -1)), $names);
+        $filled = [...$filled, ...$names[1]];
+    }
+
+    $details = collect($filled)->map(fn (string $argument): ?TrafficCampaignDetail => match ($argument) {
+        'id' => null,
+        'bidModel', 'bidMobile', 'bidDesktop' => TrafficCampaignDetail::Bid,
+        'dailyBudget' => TrafficCampaignDetail::DailyBudget,
+        default => TrafficCampaignDetail::from($argument),
+    })->filter()->unique()->sortBy('value')->values()->all();
+
+    expect($filled)->toContain('id')
+        ->and($listed)->not->toBe([])
+        ->and(collect($listed)->sortBy('value')->values()->all())->toBe($details);
 })->with(TrafficConnector::cases());
 
 it('takes a key the network refuses for one refused, saying nothing the network said nor the key', function (TrafficConnector $connector, int $status) {

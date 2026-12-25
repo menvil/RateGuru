@@ -202,6 +202,18 @@ it('reads a campaign’s name, format and countries, never its price or budget, 
         ->bid_mobile->toBe('0.500000')->daily_budget->toBe('20.00');
 });
 
+it('knows a campaign that targets no country for one shown in every country, and one whose list can’t be read for neither', function (array $countries, ?array $known) {
+    $campaigns = [555 => ['countries' => $countries]];
+    exadsNetwork($campaigns);
+
+    expect(exadsConnector()->campaigns(new ConnectorSession(['api_token' => 't']), ['555'])[0])->countries->toBe($known)->devices->toBeNull();
+})->with([
+    'every one' => [['targeted' => [], 'blocked' => []], []],
+    'some' => [['targeted' => [['id' => 1, 'iso2' => 'us'], ['id' => 2, 'iso2' => 'CA']]], ['US', 'CA']],
+    'one without its code' => [['targeted' => [['id' => 1, 'iso2' => 'US'], ['id' => 2]]], null],
+    'not said' => [[], null],
+]);
+
 it('refuses an account that isn’t in dollars, and one that doesn’t say', function (string $currency, TrafficConnectorFailure $failure) {
     $source = TrafficSource::factory()->create(['connector' => TrafficConnector::ExoClick]);
     $campaigns = [];

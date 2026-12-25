@@ -2,6 +2,8 @@
 
 namespace App\Services\Traffic\Connectors;
 
+use App\Support\Traffic\Money\TrafficMoney;
+
 /**
  * A network's spend for one of its days, by campaign, site and zone where it
  * says — and whether the figures were complete: a day is closed only once
@@ -30,20 +32,19 @@ final readonly class SpendDayReport
         $complete = true;
 
         foreach ($campaignIds as $id) {
-            $cost = (float) ($costs[$id] ?? 0);
+            $short = TrafficMoney::of($costs[$id] ?? 0);
 
-            if ($cost === 0.0) {
+            if ($short->isZero()) {
                 continue;
             }
 
-            $sum = 0.0;
-
             foreach ($byPlace($id) as $row) {
                 $rows[] = ['campaign' => $id, ...$row];
-                $sum += (float) $row['amount'];
+                $short = $short->minus(TrafficMoney::of($row['amount']));
             }
 
-            $complete = $complete && abs($cost - $sum) < 0.01;
+            // Less than a cent is the network's rounding of its rows; a whole one is a row missing.
+            $complete = $complete && $short->abs()->isLessThan('0.01');
         }
 
         return new self($rows, $complete);

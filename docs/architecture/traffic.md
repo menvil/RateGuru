@@ -364,8 +364,20 @@ its entry of `config/traffic_presets.php`, "connectors", read as a
 - `sync_every_minutes` — how often it is asked, 5 where not said;
 - `key_lives_days` — how long a key works, for a network whose keys end.
   Counted from when it was typed in (`connected_at`), since the network doesn't
-  tell when it was made; from 30 days before, the source's editor and the
-  Sources list say the day it stops working.
+  tell when it was made: the last day it can work, not the day it stops. From
+  30 days before, the source's editor and the Sources list say so.
+
+A connector that `ReadsCampaigns` lists what its network says of a campaign
+(`campaignDetails()`: `TrafficCampaignDetail` — name, format, countries,
+devices, bid, daily budget), and `campaigns()` gives back nothing else.
+`ConnectorRegistry::reportedBy()` answers it for a source's connection, nothing
+without one that works: those the campaign's panel shows as the network gave
+them and `SaveTrafficCampaignAction` never writes; the rest is typed in, and the
+sync leaves it alone. In a `NetworkCampaign` and in `traffic_campaigns`, null is
+what the network didn't say, and an empty list of countries or devices is every
+one of them — so a campaign opened to all takes the place of the few it was
+narrowed to. A campaign read before the two were told apart keeps null, shown as
+every country and device, until its next turn.
 
 No connector ever changes a bid or a budget, starts or pauses a campaign, or
 touches money. A call that fails becomes a `TrafficConnectorFailure` and nothing
@@ -723,7 +735,8 @@ A network with a connector is, and is nowhere else named:
 1. a case of `TrafficConnector`, with its label;
 2. a class in `App\Services\Traffic\Connectors` implementing
    `TrafficNetworkConnector` and the interfaces for what its API can do, made of
-   the shared parts, and its line in `ConnectorRegistry` — a network that runs
+   the shared parts — one that reads campaigns lists in `campaignDetails()` what
+   its API says of them, and its panel asks for the rest — and its line in `ConnectorRegistry` — a network that runs
    on software already spoken to is only that line;
 3. its entries in `config/traffic_presets.php`: the preset, and under
    "connectors" its description, `verified` false;
@@ -731,7 +744,8 @@ A network with a connector is, and is nowhere else named:
    answers.
 
 `PresetSchema` and `DescribedConnectorsTest` hold it to the rest: described
-whole, its class there, its levels answered, a refused key told as refused, a
+whole, its class there, its levels answered, nothing read of a campaign that it
+doesn't list, a refused key told as refused, a
 page that is no JSON refused, no secret in an exception or a log. Its screens,
 sync and blocking follow from the description. The preset's site and zone tokens
 must bring what the network's report and block lists call a site and a zone, or

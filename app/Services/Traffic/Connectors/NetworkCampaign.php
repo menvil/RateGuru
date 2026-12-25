@@ -2,7 +2,12 @@
 
 namespace App\Services\Traffic\Connectors;
 
-/** A campaign as its network describes it: what RateGuru shows, never changes. */
+/**
+ * A campaign as its network describes it: what RateGuru shows, never
+ * changes. Null is what the answer didn't say, and leaves what was known; an
+ * empty list of countries or devices is every one of them, and takes the
+ * place of a narrower one.
+ */
 final readonly class NetworkCampaign
 {
     /**

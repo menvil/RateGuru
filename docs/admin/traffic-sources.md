@@ -28,18 +28,21 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    click — anything but a game or one of the site's own pages, such as a
    password page.
 5. Run a small campaign; its clicks appear, and its campaign shows up by itself,
-   as New. With the source's API connected, its name, targeting, bid and budget
-   are read from the network within minutes (ExoClick and TrafficFactory: its
-   name, format and countries only — type the bid and budget in its panel);
-   choose its stage (Testing,
-   Optimising or Scaling) to take it out of New. Without an API, type them in
-   its panel too.
+   as New. With the source's API connected, what the network says of a campaign
+   is read within minutes and shown in its panel as the network gave it, never
+   to be typed over: from PopAds its name, targeting, bid and budget; from
+   ExoClick and TrafficFactory its name, format and countries. The panel takes
+   the rest — all of it without an API — and says which is which: "Name, format
+   and countries from the ExoClick API · synced 17 Nov 12:00; devices typed in
+   here". A field the network gives but wasn't asked for yet says **Not read
+   yet**. Then choose the campaign's stage (Testing, Optimising or Scaling) to
+   take it out of New.
 6. Connect the source's API in its editor → Blocking: a field for each thing
    its network asks for (PopAds: the API key; ExoClick and TrafficFactory: an
    API token), with where to find it. None of them is shown again. A day's
    spend closes once the network's figures came whole. An ExoClick or
    TrafficFactory token works for a year: from 30 days before its last day the
-   editor says "This key stops working on 25 Nov 2027", and the Sources list
+   editor says "This key stops working by 25 Nov 2027", and the Sources list
    says it beside the API's state. Make a new token in the network and enter it
    with **Reconnect**; the old one can't be extended. The day is counted from
    when you typed the token in, so one made earlier stops earlier.

@@ -22,6 +22,7 @@ use App\Models\TrafficApiConnection;
 use App\Models\TrafficBlock;
 use App\Models\TrafficBlockEvent;
 use App\Models\TrafficCampaign;
+use App\Models\TrafficCampaignPrice;
 use App\Models\TrafficChanceRun;
 use App\Models\TrafficConversion;
 use App\Models\TrafficPostback;
@@ -440,21 +441,21 @@ it('says from 30 days before that a network’s key stops working, in the source
     $editor = fn () => Livewire::withQueryParams(['tab' => 'sources', 'edit' => $source->id])->test(TrafficSourcesPage::class)->call('load');
 
     $this->travelTo(CarbonImmutable::parse('2027-10-26 11:00:00'));
-    $editor()->assertDontSee('stops working on');
+    $editor()->assertDontSee('stops working by');
 
     $this->travelTo(CarbonImmutable::parse('2027-10-26 12:00:00'));
-    $editor()->assertSee('This key stops working on 25 Nov 2027. Make a new one with the network and enter it with Reconnect.')
-        ->assertSee('API connected · API key stops working on 25 Nov 2027');
+    $editor()->assertSee('This key stops working by 25 Nov 2027. Make a new one with the network and enter it with Reconnect.')
+        ->assertSee('API connected · API key stops working by 25 Nov 2027');
 
     $this->travelTo(CarbonImmutable::parse('2027-11-26 12:00:00'));
-    $editor()->assertSee('This key stopped working on 25 Nov 2027.');
+    $editor()->assertSee('This key was good until 25 Nov 2027 at the latest. Make a new one');
 
     // A new key typed in lives its own year; one that lives for ever is never said to end.
     $connection->forceFill(['connected_at' => now()])->save();
-    $editor()->assertDontSee('This key stop')->assertSee('API connected');
+    $editor()->assertDontSee('This key')->assertSee('API connected');
     config(['traffic_presets.connectors.popads.key_lives_days' => null]);
     $connection->forceFill(['connected_at' => now()->subYears(3)])->save();
-    $editor()->assertDontSee('This key stop');
+    $editor()->assertDontSee('This key');
 });
 
 it('gives each country group it adds a key no other group has', function () {
@@ -592,6 +593,75 @@ it('says which devices a campaign targets: pressed toggles where they are typed 
         ->and($devices($reported))->not->toContain('<button')
         ->toContain('Desktop')
         ->not->toContain('Mobile');
+});
+
+it('lets be typed what the network’s API doesn’t say of a campaign, field by field, and shows the rest as it said it', function () {
+    $source = TrafficSource::factory()->create(['name' => 'ExoClick tests', 'connector' => 'exoclick']);
+    TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connector' => 'exoclick', 'credentials' => ['api_token' => 't']]);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $source->id]);
+    $open = fn () => Livewire::withQueryParams(['tab' => 'campaigns', 'camp' => (string) $campaign->id])->test(TrafficSourcesPage::class);
+    $field = fn (string $html, string $from, string $to): string => Str::betweenFirst($html, '<dt>'.$from.'</dt>', '<dt>'.$to.'</dt>');
+
+    // Not read yet: said so, never taken for every country.
+    $html = $open()->html();
+    expect($field($html, 'Name', 'Countries'))->toContain('Not read yet')
+        ->and($field($html, 'Countries', 'Devices'))->toContain('Not read yet')->not->toContain('Every country')->not->toContain('<select')
+        ->and($field($html, 'Format', 'Leads to'))->toContain('Not read yet');
+
+    $campaign->forceFill(['name' => 'Tier 1', 'countries' => ['US'], 'format' => 'Popunders', 'synced_at' => now()])->save();
+    $page = $open()
+        ->assertSee('Name, format and countries from the ExoClick tests API · synced 17 Nov 12:00; devices typed in here')
+        ->assertSee('Change its name, format and countries in ExoClick tests: each sync reads what you set there. Type its devices, bid and budget here, for the record; RateGuru changes nothing in the network.')
+        ->assertDontSeeHtml('wire:model="campaignDraft.name"')
+        ->assertSeeHtml('wire:model="campaignDraft.daily_budget"')
+        ->call('toggleCampaignCountry', 'CA')
+        ->call('toggleCampaignDevice', 'mobile')
+        ->set('campaignDraft.bid_model', 'cpm')
+        ->set('campaignDraft.bid_mobile', '0.9')
+        ->set('campaignDraft.daily_budget', '25')
+        // What a page might still hold of a reported field is never taken.
+        ->set('campaignDraft.name', 'Mine')
+        ->set('campaignDraft.countries', [])
+        ->set('campaignDraft.format', str_repeat('x', 100))
+        ->call('saveCampaign')
+        ->assertHasNoErrors();
+
+    expect($campaign->fresh())->name->toBe('Tier 1')->countries->toBe(['US'])->format->toBe('Popunders')
+        ->devices->toBe(['mobile'])->bid_model->toBe('cpm')->bid_mobile->toBe('0.900000')->daily_budget->toBe('25.00')
+        ->and($page->get('campaignDraft'))->not->toHaveKeys(['name'])->toHaveKeys(['devices', 'bid_mobile', 'daily_budget']);
+
+    // Every one, as the network said.
+    $campaign->forceFill(['countries' => []])->save();
+    expect($field($open()->html(), 'Countries', 'Devices'))->toContain('Every country');
+});
+
+it('shows a bid and a budget the network’s API gives as it gave them, and counts a campaign’s spend at that bid from the day chosen', function () {
+    $source = TrafficSource::factory()->create(['name' => 'PopAds main', 'connector' => 'popads']);
+    TrafficApiConnection::factory()->create(['source_id' => $source->id]);
+    $campaign = TrafficCampaign::factory()->create(['source_id' => $source->id, 'name' => 'US popunder', 'countries' => null, 'devices' => null, 'bid_model' => 'click', 'bid_mobile' => '0.0005', 'bid_desktop' => '0.0005', 'daily_budget' => '20', 'synced_at' => now()]);
+
+    // Read before a campaign was told apart from one that said nothing: it reads as it did.
+    $page = Livewire::withQueryParams(['tab' => 'campaigns', 'camp' => (string) $campaign->id])->test(TrafficSourcesPage::class)
+        ->assertSee('From the PopAds main API · synced 17 Nov 12:00')
+        ->assertSee('Change targeting, price and budget in PopAds main; RateGuru reads them at each sync and notes every change in History.')
+        ->assertSee('Every country')
+        ->assertSeeInOrder(['Price · mobile', '$0.0005', 'a click', 'Budget', '$20.00', 'a day'])
+        ->assertDontSeeHtml('campaignDraft.bid_mobile')
+        ->assertDontSeeHtml('campaignDraft.daily_budget')
+        ->set('campaignDraft.spend_mode', 'price')
+        ->set('campaignDraft.price_from', '2026-11-10')
+        ->call('saveCampaign')
+        ->assertHasNoErrors();
+
+    $prices = fn (): array => TrafficCampaignPrice::query()->where('campaign_id', $campaign->id)->orderBy('id')->get()->map(fn (TrafficCampaignPrice $price): array => [$price->device->value, $price->effective_from->toDateString(), $price->price])->all();
+    expect($campaign->fresh())->bid_mobile->toBe('0.000500')->daily_budget->toBe('20.00')->name->toBe('US popunder')
+        ->and($prices())->toBe([['mobile', '2026-11-10', '0.000500'], ['desktop', '2026-11-10', '0.000500']]);
+
+    // Saved again after the network raised it: the sync dated that change, and Save dates none.
+    $campaign->forceFill(['bid_mobile' => '0.0007'])->save();
+    $page->call('openCampaign', $campaign->id)->assertDontSeeHtml('id="rg-admin-campaign-from"')->set('campaignDraft.target_cpa', '1')->call('saveCampaign')->assertHasNoErrors();
+    expect($campaign->fresh())->bid_mobile->toBe('0.000700')->target_cpa->toBe('1.0000')
+        ->and($prices())->toHaveCount(2);
 });
 
 it('refuses a campaign target that is no amount by its field, drawing the panel against the source’s target meanwhile', function () {

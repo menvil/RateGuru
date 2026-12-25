@@ -17,13 +17,9 @@
         <span class="rg-admin-traffic__new-campaign-sign" aria-hidden="true"><x-admin.ui.icon name="sparkles" :size="16" /></span>
         <span class="rg-admin-traffic__new-campaign-text">
             <span class="rg-admin-traffic__new-campaign-title">{{ $newCampaign['source'] }} campaign {{ $newCampaign['name'] !== null ? '“'.$newCampaign['name'].'”' : $newCampaign['external'] }} is new</span>
-            @if ($newCampaign['synced'])
-                <span class="rg-admin-traffic__new-campaign-note">{{ number_format($newCampaign['visits']) }} {{ \Illuminate\Support\Str::plural('visit', $newCampaign['visits']) }} since {{ $newCampaign['since']->format('j M H:i') }}{{ $newCampaign['game'] !== null ? ', from the '.$newCampaign['source'].' link of '.$newCampaign['game'] : '' }}. Its clicks and postbacks already work, and its name, targeting, bid and budget come from the {{ $newCampaign['source'] }} API. Choose its stage — Testing, Optimising or Scaling — to take it out of New; a game and a target price of an account are optional.</span>
-            @else
-                <span class="rg-admin-traffic__new-campaign-note">{{ number_format($newCampaign['visits']) }} {{ \Illuminate\Support\Str::plural('visit', $newCampaign['visits']) }} since {{ $newCampaign['since']->format('j M H:i') }}{{ $newCampaign['game'] !== null ? ', from the '.$newCampaign['source'].' link of '.$newCampaign['game'] : '' }}. Its clicks and postbacks already work; give it a name, its targeting, bid and stage so reports can tell it apart.</span>
-            @endif
+            <span class="rg-admin-traffic__new-campaign-note">{{ number_format($newCampaign['visits']) }} {{ \Illuminate\Support\Str::plural('visit', $newCampaign['visits']) }} since {{ $newCampaign['since']->format('j M H:i') }}{{ $newCampaign['game'] !== null ? ', from the '.$newCampaign['source'].' link of '.$newCampaign['game'] : '' }}. {{ $newCampaign['setUp']['text'] }}</span>
         </span>
-        <x-admin.ui.button size="sm" variant="primary" wire:click="openCampaign({{ $newCampaign['id'] }})">{{ $newCampaign['synced'] ? 'Choose its stage' : 'Set it up' }}</x-admin.ui.button>
+        <x-admin.ui.button size="sm" variant="primary" wire:click="openCampaign({{ $newCampaign['id'] }})">{{ $newCampaign['setUp']['button'] }}</x-admin.ui.button>
     </div>
 @endif
 
@@ -36,7 +32,7 @@
         <ol class="rg-admin-traffic__steps">
             <li><span class="rg-admin-traffic__step-number">1</span><span><strong>One link per network</strong><span class="rg-admin-traffic__note">Get it on the right. It carries the network’s key and its tokens for click, campaign, site, zone and cost.</span></span></li>
             <li><span class="rg-admin-traffic__step-number">2</span><span><strong>New IDs show up by themselves</strong><span class="rg-admin-traffic__note">The first click with a new campaign ID adds the campaign here. Its clicks and postbacks work at once.</span></span></li>
-            <li><span class="rg-admin-traffic__step-number">3</span><span><strong>Targeting, bid and stage</strong><span class="rg-admin-traffic__note">Read from the network API where there is one, typed in where there isn’t. Every change lands in History.</span></span></li>
+            <li><span class="rg-admin-traffic__step-number">3</span><span><strong>Targeting, bid and stage</strong><span class="rg-admin-traffic__note">Read from the network API as far as it gives them, typed in where it doesn’t. Every change lands in History.</span></span></li>
         </ol>
     </section>
 
@@ -144,8 +140,8 @@
                                 <span class="rg-admin-traffic__note">{{ $row['sub'] }}</span>
                             </span>
                             <span role="cell" class="rg-admin-traffic__perf-label">
-                                <span>{{ $row['countries'] ?? ($row['new'] && ! $row['synced'] ? 'Not set yet' : 'Every country') }}</span>
-                                <span class="rg-admin-traffic__note">{{ $row['new'] && ! $row['synced'] ? 'First seen '.$row['since']->format('j M H:i') : implode(' · ', array_filter([$row['devices'], $row['format']])) }}</span>
+                                <span>{{ $row['countries'] }}</span>
+                                <span class="rg-admin-traffic__note">{{ $row['targeting'] }}</span>
                             </span>
                             <span role="cell" class="rg-admin-traffic__perf-label">
                                 <x-admin.ui.badge :tone="$stageTone[$row['stage']] ?? 'outline'">{{ $stages[$row['stage']] ?? ucfirst($row['stage']) }}</x-admin.ui.badge>
