@@ -16,6 +16,7 @@ enum TrafficConnector: string
     case Adnium = 'adnium';
     case AdZumo = 'adzumo';
     case TrafficStars = 'trafficstars';
+    case Kadam = 'kadam';
 
     public function label(): string
     {
@@ -27,6 +28,7 @@ enum TrafficConnector: string
             self::Adnium => 'Adnium',
             self::AdZumo => 'AdZumo',
             self::TrafficStars => 'TrafficStars',
+            self::Kadam => 'Kadam',
         };
     }
 }

@@ -203,6 +203,38 @@ return [
             'custom' => false,
         ],
 
+        'kadam' => [
+            'name' => 'Kadam',
+            'link_key' => 'kadam',
+            'formats' => ['Popunder', 'Push', 'In-page push', 'Native', 'Banner', 'Video'],
+            'connector' => 'kadam',
+            'network_api' => 'statistics and site blacklists',
+            'attribution_days' => 7,
+            'click_id_ttl_hours' => null,
+            'window_note' => '',
+            'reporting_timezone' => 'UTC',
+            'cost_unit' => 'click',
+            'link_params' => [
+                ['kind' => 'click', 'label' => 'Click ID', 'param' => 'cid', 'token' => '{click_id}', 'note' => 'Needed for postbacks'],
+                ['kind' => 'campaign', 'label' => 'Campaign', 'param' => 'campaign', 'token' => '{campaign_id}', 'note' => ''],
+                ['kind' => 'site', 'label' => 'Site ID', 'param' => 'site', 'token' => '{site_id}', 'note' => ''],
+                ['kind' => 'creative', 'label' => 'Creative', 'param' => 'creative', 'token' => '{ad_id}', 'note' => ''],
+                ['kind' => 'cost', 'label' => 'Click cost', 'param' => 'cost', 'token' => '{cpc}', 'note' => 'Spend per click'],
+            ],
+            'postback' => [
+                // Without a key of its own a second conversion of a click isn't counted.
+                'url_template' => 'https://kdtrk.net/ru/postback/?data={click_id}&cost={value}&currency=USD&key={conversion_id}',
+                // Kadam answers 200 to a click it doesn't know too: the body says it failed.
+                'response_rules' => [
+                    ['outcome' => 'rejected', 'match' => 'equals', 'text' => 'failed'],
+                ],
+                'otherwise' => 'ok',
+                'test_note' => 'Kadam answers “failed” to any click ID it did not issue, so Send test always comes back rejected. Check the rule with an ad’s test conversion in Kadam or a real click: its postback shows as delivered in Logs → Postbacks.',
+            ],
+            'fill' => 'An API token, from Profile and settings in Kadam; the postback address needs nothing more. On a CPA Target campaign with “Receive conversion cost from postback” ticked, Kadam bids up to the value sent: leave it unticked, or take &cost={value} out of the address.',
+            'custom' => false,
+        ],
+
         'popads' => [
             'name' => 'PopAds',
             'link_key' => 'pop',
@@ -455,6 +487,18 @@ return [
             ],
             'reports_in' => 'America/New_York',
             'key_lives_days' => 365,
+        ],
+        'kadam' => [
+            'name' => 'Kadam API',
+            'promise' => ':site only reads statistics and campaigns and edits the sites a campaign blocks; it never changes bids, budgets or funds.',
+            'verified' => false,
+            'credentials' => [
+                ['key' => 'api_token', 'label' => 'API token', 'help' => 'Kadam → Profile and settings'],
+            ],
+            // Its report is asked for in UTC.
+            'reports_in' => 'UTC',
+            // A call for each campaign, whose limit isn't published.
+            'sync_every_minutes' => 10,
         ],
         'popads' => [
             'name' => 'PopAds API',

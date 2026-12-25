@@ -110,7 +110,7 @@ final class TrafficStarsConnector implements EditsBlockLists, ReadsCampaigns, Re
                 bidModel: $bidModel,
                 bidMobile: $bid,
                 bidDesktop: $bid,
-                dailyBudget: (float) $budget > 0 ? TrafficMoney::stored($budget, 2) : null,
+                dailyBudget: TrafficMoney::stored($budget, 2),
             );
         }
 

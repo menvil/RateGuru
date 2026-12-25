@@ -172,6 +172,8 @@ spend has matched the network's own panel.
 | TrafficFactory | zone | name, format, countries | zones |
 | Adnium, AdZumo | site | nothing | sites |
 | PopCash | site | name, format, countries, bid, budget | sites |
+| TrafficStars | zone | name, format, countries, bid, budget | sites, zones |
+| Kadam | site | name, format, countries, bid, budget | sites |
 
 A campaign that lists what to allow rather than what to block is left as it is
 everywhere. What else to know of each:
@@ -198,13 +200,14 @@ everywhere. What else to know of each:
 - **PopCash** — sites are blocked on each campaign's own list. The blacklist for
   the whole account stays yours to keep in its panel: RateGuru neither reads it
   nor changes it, so a site you put there doesn't show as blocked here.
-
-TrafficStars (the API key: your profile in its panel) blocks sites and ad
-spots, which count as zones here, on RON campaigns alone: a campaign with a
-whitelist of sites or spots, or one on Prime or members area traffic, is left
-as it is. It gives a campaign's name, format, countries, bid and budget — no
-bid of a campaign paid by the action — and its devices are typed in. Spend and
-paid impressions come by ad spot, so a site's row shows no paid impressions.
+- **TrafficStars** — its ad spots count as zones here. It blocks on RON campaigns
+  alone: a campaign with a whitelist of sites or spots, or one on Prime or
+  members area traffic, is left as it is. A campaign paid by the action has no
+  bid to show. Spend and paid impressions come by ad spot, so a site's row shows
+  no paid impressions. Its rules list "free site promotion" as a reason to
+  reject a campaign: ask its manager before you pay in.
+- **Kadam** — a block takes 10–15 minutes to work there, so a few clicks may
+  still come. A campaign's bid shows only while it is one for every country.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

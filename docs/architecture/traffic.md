@@ -513,6 +513,28 @@ all cost something a turn is 44 calls, 107 with three older days to read and 40
 more when the block lists are, half a second apart; it is asked every 15
 minutes.
 
+### Kadam
+
+A day's spend is one call, a page of 500 rows at a time: the report builder's
+`POST /custom-reports/data` by campaign and site, in UTC because it is asked for
+so. `/stats/extended` isn't used: what it answers isn't in the API file, and an
+account may not have it. The report's `traffic_macros`, the `macrosId` the block
+list takes and the link's `{site_id}` are one number. The report is of the
+whole account, checked against its own total and kept for RateGuru's campaigns:
+an ID made up in a click can't get it refused.
+
+A refusal comes with HTTP 200, `success` false and `code` 0, a wrong token told
+by its words alone; the file doesn't say how a campaign it doesn't have is
+refused, so any refusal to read one by its ID leaves that campaign out, and
+only a token refused stops the turn. A campaign's countries are those of its
+bids. One bid for all of them is read; other bids for other countries, or a
+CPA Target campaign's cost of a conversion, are none to show.
+
+Sites are blocked by adding to the campaign's blacklist (`sites`, mode 0), one
+with a whitelist (mode 1) left alone. The limit on calls isn't published: for
+twenty campaigns a turn is 23 calls, 26 with three older days to read and 20
+more when the block lists are, a second apart; it is asked every 10 minutes.
+
 ### PopAds
 
 A campaign's details are under `campaign` of `GET /apiv2/campaign/details/{id}`,
