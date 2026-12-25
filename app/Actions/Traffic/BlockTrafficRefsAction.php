@@ -18,7 +18,6 @@ use App\Models\TrafficBlockListing;
 use App\Models\TrafficSource;
 use App\Models\User;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
-use App\Services\Traffic\Connectors\EditsBlockLists;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -266,8 +265,6 @@ final class BlockTrafficRefsAction
             return false;
         }
 
-        $connector = $this->registry->connector($source->connector);
-
-        return $connector instanceof EditsBlockLists && in_array($level, $connector->blockLevels(), true);
+        return in_array($level, $this->registry->blockLevels($source->connector), true);
     }
 }

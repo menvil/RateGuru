@@ -24,20 +24,18 @@ use App\Enums\TrafficSpendMode;
  */
 final class SourceDefaults
 {
-    /** Connectors whose API blocks zones; the others block sites. */
-    private const array ZONE_BLOCKERS = [TrafficConnector::ExoClick];
-
     /**
      * @param  array<string, mixed>  $preset
+     * @param  list<TrafficBlockLevel>|null  $blockLevels  what the preset's connector blocks (ConnectorRegistry::blockLevelsOfPreset()); null without a connector
      * @param  list<string>  $takenLinkKeys
      * @return array{source: array<string, mixed>, rules: list<array{id: null, event: string, goal_code: null, needs_event: string, url_template: string, enabled: bool}>}
      */
-    public static function forPreset(string $key, array $preset, bool $connectorDescribed, array $takenLinkKeys): array
+    public static function forPreset(string $key, array $preset, ?array $blockLevels, array $takenLinkKeys): array
     {
         /** @var list<array{kind: string, label: string, param: string, token: string, note: string}> $params */
         $params = is_array($preset['link_params'] ?? null) ? array_values($preset['link_params']) : [];
         $kinds = array_column($params, 'token', 'kind');
-        $connector = $connectorDescribed ? TrafficConnector::tryFrom((string) ($preset['connector'] ?? '')) : null;
+        $connector = $blockLevels === null ? null : TrafficConnector::tryFrom((string) ($preset['connector'] ?? ''));
         $postback = is_array($preset['postback'] ?? null) ? $preset['postback'] : [];
         $responseRules = is_array($postback['response_rules'] ?? null) ? array_values($postback['response_rules']) : [];
         $otherwise = (string) ($postback['otherwise'] ?? 'ok');
@@ -69,7 +67,7 @@ final class SourceDefaults
                 'rate_unit' => $costUnit->value,
                 'rate_mobile' => null,
                 'rate_desktop' => null,
-                'block_level' => array_key_exists(TrafficLinkParam::Zone->value, $kinds) && in_array($connector, self::ZONE_BLOCKERS, true)
+                'block_level' => array_key_exists(TrafficLinkParam::Zone->value, $kinds) && in_array(TrafficBlockLevel::Zone, $blockLevels ?? [], true)
                     ? TrafficBlockLevel::Zone->value
                     : TrafficBlockLevel::Site->value,
                 'block_auto' => false,

@@ -398,9 +398,63 @@ it('never lets a password manager fill the network key field', function () {
     $source = TrafficSource::factory()->create(['connector' => 'popads']);
 
     Livewire::withQueryParams(['tab' => 'sources', 'edit' => $source->id])->test(TrafficSourcesPage::class)
-        ->assertSee('id="rg-admin-source-secret"', false)
+        ->assertSee('id="rg-admin-source-secret-api_key"', false)
         ->assertSee('autocomplete="new-password"', false)
         ->assertSet('edit', (string) $source->id);
+});
+
+it('draws a field for each thing a network’s connector asks for, sends them by their names, and shows none of them again', function () {
+    config(['traffic_presets.connectors.popads.credentials' => [
+        ['key' => 'client_id', 'label' => 'client ID', 'help' => 'Settings → API'],
+        ['key' => 'client_secret', 'label' => 'client secret', 'help' => 'Shown once, when it is made'],
+    ]]);
+    Http::fake(['www.popads.net/api/user_status*' => Http::response(['user' => ['username' => 'owner']])]);
+    $source = TrafficSource::factory()->create(['connector' => 'popads']);
+
+    $page = Livewire::withQueryParams(['tab' => 'sources', 'edit' => $source->id])->test(TrafficSourcesPage::class)
+        ->assertSeeHtmlInOrder(['id="rg-admin-source-secret-client_id"', 'wire:model="secrets.client_id"', 'id="rg-admin-source-secret-client_secret"', 'wire:model="secrets.client_secret"'])
+        ->assertSee('client ID: Settings → API')
+        ->assertSee('client secret: Shown once, when it is made')
+        ->set('secrets.client_id', 'the-client')
+        ->call('connectApi')
+        ->assertDispatched('rg-admin-toast', message: 'Enter the client secret first.', tone: 'error')
+        ->assertSet('secrets', []);
+
+    expect(TrafficApiConnection::query()->count())->toBe(0);
+    Http::assertNothingSent();
+
+    $page->set('secrets', ['client_id' => ' the-client ', 'client_secret' => 'the-secret', 'api_key' => 'not asked for'])
+        ->call('connectApi')
+        ->assertSet('secrets', [])
+        ->assertDontSee('the-client')
+        ->assertDontSee('the-secret');
+
+    expect(TrafficApiConnection::query()->sole()->credentials)->toBe(['client_id' => 'the-client', 'client_secret' => 'the-secret']);
+});
+
+it('says from 30 days before that a network’s key stops working, in the source’s editor and in the list', function () {
+    $this->travelTo(CarbonImmutable::parse('2026-11-25 12:00:00'));
+    config(['traffic_presets.connectors.popads.key_lives_days' => 365]);
+    $source = TrafficSource::factory()->create(['name' => 'Year key', 'connector' => 'popads', 'preset_key' => 'popads']);
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $source->id, 'connected_at' => now()]);
+    $editor = fn () => Livewire::withQueryParams(['tab' => 'sources', 'edit' => $source->id])->test(TrafficSourcesPage::class)->call('load');
+
+    $this->travelTo(CarbonImmutable::parse('2027-10-26 11:00:00'));
+    $editor()->assertDontSee('stops working on');
+
+    $this->travelTo(CarbonImmutable::parse('2027-10-26 12:00:00'));
+    $editor()->assertSee('This key stops working on 25 Nov 2027. Make a new one with the network and enter it with Reconnect.')
+        ->assertSee('API connected · API key stops working on 25 Nov 2027');
+
+    $this->travelTo(CarbonImmutable::parse('2027-11-26 12:00:00'));
+    $editor()->assertSee('This key stopped working on 25 Nov 2027.');
+
+    // A new key typed in lives its own year; one that lives for ever is never said to end.
+    $connection->forceFill(['connected_at' => now()])->save();
+    $editor()->assertDontSee('This key stop')->assertSee('API connected');
+    config(['traffic_presets.connectors.popads.key_lives_days' => null]);
+    $connection->forceFill(['connected_at' => now()->subYears(3)])->save();
+    $editor()->assertDontSee('This key stop');
 });
 
 it('gives each country group it adds a key no other group has', function () {

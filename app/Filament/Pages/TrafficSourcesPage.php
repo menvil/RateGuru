@@ -34,6 +34,7 @@ use App\Models\TrafficSetting;
 use App\Models\TrafficSource;
 use App\Models\User;
 use App\Queries\Analytics\AnalyticsVisitsQuery;
+use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\Postbacks\PostbackAttempt;
 use App\Services\Traffic\TrafficPresetCatalog;
 use App\Support\Geo\Countries;
@@ -249,8 +250,8 @@ final class TrafficSourcesPage extends Page
     #[Locked]
     public int $pricesFrom = 0;
 
-    /** What the administrator typed to connect a network's API; cleared once used, never shown. */
-    public string $secret = '';
+    /** @var array<string, mixed> what the administrator typed to connect a network's API, by the keys its connector asks for; cleared once used, never shown */
+    public array $secrets = [];
 
     /** @var array<string, mixed> */
     public array $settings = [];
@@ -645,7 +646,7 @@ final class TrafficSourcesPage extends Page
     public function openEditor(string $what): void
     {
         $this->adding = false;
-        $this->secret = '';
+        $this->secrets = [];
         $catalog = app(TrafficPresetCatalog::class);
 
         if (str_starts_with($what, 'new:')) {
@@ -654,7 +655,7 @@ final class TrafficSourcesPage extends Page
             $preset = $catalog->find($key);
             $defaults = $key === 'placement' || $preset === null
                 ? SourceDefaults::forPlacement()
-                : SourceDefaults::forPreset($key, $preset, $catalog->connector($preset['connector'] ?? null) !== null, $taken);
+                : SourceDefaults::forPreset($key, $preset, app(ConnectorRegistry::class)->blockLevelsOfPreset($preset), $taken);
             $this->draft = ['source' => $defaults['source'], 'rules' => $defaults['rules']];
             $this->draftLockVersion = null;
             $this->edit = $what;
@@ -679,7 +680,7 @@ final class TrafficSourcesPage extends Page
     {
         $this->edit = '';
         $this->draft = ['source' => [], 'rules' => []];
-        $this->secret = '';
+        $this->secrets = [];
         $this->resetErrorBag();
     }
 
@@ -793,15 +794,15 @@ final class TrafficSourcesPage extends Page
         }
 
         try {
-            app(ConnectTrafficApiAction::class)->connect($this->admin(), $source, [$source->connector?->value === 'exoclick' ? 'api_token' : 'api_key' => $this->secret]);
+            app(ConnectTrafficApiAction::class)->connect($this->admin(), $source, $this->secrets);
         } catch (CannotManageTrafficException $exception) {
-            $this->secret = '';
+            $this->secrets = [];
             $this->toast($exception->getMessage(), 'error');
 
             return;
         }
 
-        $this->secret = '';
+        $this->secrets = [];
         $this->toast('Connected. Spend and campaigns are read within a minute.');
     }
 

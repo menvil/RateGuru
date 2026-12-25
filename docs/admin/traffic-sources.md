@@ -29,11 +29,20 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    password page.
 5. Run a small campaign; its clicks appear, and its campaign shows up by itself,
    as New. With the source's API connected, its name, targeting, bid and budget
-   are read from the network within a few hours; choose its stage (Testing,
+   are read from the network within minutes (ExoClick and TrafficFactory: its
+   name, format and countries only — type the bid and budget in its panel);
+   choose its stage (Testing,
    Optimising or Scaling) to take it out of New. Without an API, type them in
    its panel too.
-6. Connect the source's API (PopAds key, or ExoClick API token) in its editor.
-   A day's spend closes once the network's figures came whole.
+6. Connect the source's API in its editor → Blocking: a field for each thing
+   its network asks for (PopAds: the API key; ExoClick and TrafficFactory: an
+   API token), with where to find it. None of them is shown again. A day's
+   spend closes once the network's figures came whole. An ExoClick or
+   TrafficFactory token works for a year: from 30 days before its last day the
+   editor says "This key stops working on 25 Nov 2027", and the Sources list
+   says it beside the API's state. Make a new token in the network and enter it
+   with **Reconnect**; the old one can't be extended. The day is counted from
+   when you typed the token in, so one made earlier stops earlier.
 7. Value → What a new user is worth: price the outcomes once for the whole
    site — a confirmed account, its two bonuses, and a sign-in to an account the
    visitor already had (not a new user; $0 until you set it). A game's Value
@@ -117,7 +126,7 @@ taken off in the network's panel: that stays as it is until you press
   off them in the network's own panel. RateGuru never puts it back by itself,
   nor sends it to a new campaign: **Push again** puts it back, **Unblock**
   lets it go;
-- **Blocked on PopAds** (or ExoClick) — blocked in the network's own panel,
+- **Blocked on PopAds** (or another network) — blocked in the network's own panel,
   not by RateGuru, its tip saying on how many campaigns' lists (below);
   **Blocked on PopAds · unblock failed** when you unblocked it and a campaign
   refused to take it off.
@@ -129,8 +138,9 @@ blocked in the network's panel, pushed again becomes RateGuru's own block,
 sent through the API.
 
 **Sites and zones blocked in the network's panel.** Every six hours the sync
-reads each campaign's block list — PopAds' website exclusion lists, ExoClick's
-blocked zones — and changes nothing there. A site or zone on a list that
+reads each campaign's block list — PopAds' website exclusion lists, the zones
+and the sites blocked on ExoClick, the zones on TrafficFactory — and changes
+nothing there. A site or zone on a list that
 RateGuru didn't block shows as **Blocked on PopAds**, "Blocked in the PopAds
 panel, not by RateGuru", with how many campaigns' lists hold it: it is counted
 under Blocked, Worth blocking and the block rule leave it alone, and Logs →
@@ -147,6 +157,16 @@ block of RateGuru's own taken off a list in the panel shows **Partly
 blocked**, or **Taken off on the network** once it is off them all. Logs →
 Blocks says **Taken off in the panel** for what is off every list it was on,
 and **Taken off some lists in the panel** for what is still on others.
+
+**What each network blocks.** PopAds blocks sites. ExoClick blocks sites and
+zones: a site by its domain, which the preset's link passes (`{src_hostname}`).
+An ExoClick source made before that passes `{site_id}`, a number ExoClick can't
+block: its zones are blocked as ever, a site's block comes back **Not blocked on
+the network**. To block its sites too, change the site's token in the source's
+editor to `{src_hostname}` and paste the new link into its campaigns.
+TrafficFactory blocks zones only. A campaign that lists the zones to allow
+rather than those to block is left as it is, and so is one that takes every
+zone and keeps some with a price of their own.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\TrafficBlockLevel;
 use App\Support\Traffic\Links\LinkInspector;
 use App\Support\Traffic\Links\LinkParams;
 use App\Support\Traffic\Links\TrackingLinkBuilder;
@@ -16,11 +17,12 @@ function presetsFile(): array
     return include dirname(__DIR__, 4).'/config/traffic_presets.php';
 }
 
-it('keeps every network preset complete and usable', function () {
+it('keeps every network preset complete and usable, in the order of their names, the one without a network last', function () {
     $presets = presetsFile();
+    $keys = array_keys($presets['presets']);
 
     expect(PresetSchema::violations($presets, TRAFFIC_RESERVED_PARAMS))->toBe([])
-        ->and(array_keys($presets['presets']))->toBe(['adsterra', 'clickadu', 'exoclick', 'juicyads', 'popads', 'propellerads', 'trafficjunky', 'trafficstars', 'custom'])
+        ->and($keys)->toBe([...collect($keys)->reject('custom')->sort()->values()->all(), 'custom'])
         ->and($presets['presets']['popads']['attribution_days'])->toBe(2)
         ->and($presets['presets']['popads']['cost_unit'])->toBe('click')
         ->and($presets['presets']['exoclick']['reporting_timezone'])->toBe('America/New_York');
@@ -44,6 +46,45 @@ it('names what is wrong with a broken preset', function () {
         'preset popads: link parameter 5: “sort” is read by the site’s own pages. Use another name.',
         'preset popads: link parameter 5: A token looks like {name}, [NAME], ##NAME## or ${NAME}, as the network writes it.',
         'preset popads: Exactly one parameter carries the click ID: postbacks need it.',
+    ]);
+});
+
+it('names what is wrong with how a connector is described', function () {
+    $presets = presetsFile();
+    unset($presets['connectors']['trafficfactory'], $presets['connectors']['popads']['promise']);
+    $presets['presets']['popads']['reporting_timezone'] = 'Europe/Berlin';
+    $presets['connectors']['popads'] = [
+        ...$presets['connectors']['popads'],
+        'verified' => 'yes',
+        'credentials' => [['key' => 'client_id', 'label' => 'Client ID', 'help' => '']],
+        'sync_every_minutes' => '30',
+        'key_live_days' => 30,
+    ];
+    $presets['connectors']['exoclick'] = [
+        ...$presets['connectors']['exoclick'],
+        'credentials' => [['key' => 'api_token', 'label' => 'API token', 'help' => 'Here'], ['key' => 'api_token', 'label' => 'Secret', 'help' => 'There']],
+        'reports_in' => 'New York',
+        'key_lives_days' => 0,
+    ];
+    $presets['connectors']['nowhere'] = $presets['connectors']['exoclick'];
+
+    expect(PresetSchema::violations($presets, TRAFFIC_RESERVED_PARAMS))->toBe([
+        'connector exoclick: two credentials share a key',
+        'connector exoclick: reports_in is not a time zone',
+        'connector exoclick: key_lives_days must be a whole number from 1 to 3650',
+        'connector popads: key_live_days is nothing a connector is described by',
+        'connector popads: promise missing',
+        'connector popads: verified must be true or false',
+        'connector popads: credentials must list what is typed to connect it, each with a key, a label and a help',
+        'connector popads: sync_every_minutes must be a whole number from 1 to 1440',
+        'connector nowhere: no such connector in code',
+        'connector nowhere: two credentials share a key',
+        'connector nowhere: reports_in is not a time zone',
+        'connector nowhere: key_lives_days must be a whole number from 1 to 3650',
+        'connector trafficfactory: not described',
+        'preset exoclick: reporting_timezone must be the one its connector reports in',
+        'preset popads: reporting_timezone must be the one its connector reports in',
+        'preset trafficfactory: connector trafficfactory is not described under connectors',
     ]);
 });
 
@@ -71,9 +112,9 @@ it('builds the link to paste with each token raw, and a banner’s with its crea
 
 it('starts a source from its preset: the copy, spend from the API where a connector reads it, and the goal rule kept off', function () {
     $presets = presetsFile()['presets'];
-    $pop = SourceDefaults::forPreset('popads', $presets['popads'], true, ['pop']);
-    $juicy = SourceDefaults::forPreset('juicyads', $presets['juicyads'], false, []);
-    $exo = SourceDefaults::forPreset('exoclick', $presets['exoclick'], true, []);
+    $pop = SourceDefaults::forPreset('popads', $presets['popads'], [TrafficBlockLevel::Site], ['pop']);
+    $juicy = SourceDefaults::forPreset('juicyads', $presets['juicyads'], null, []);
+    $exo = SourceDefaults::forPreset('exoclick', $presets['exoclick'], [TrafficBlockLevel::Site, TrafficBlockLevel::Zone], []);
 
     expect($pop['source']['link_key'])->toBe('pop2')
         ->and($pop['source']['connector'])->toBe('popads')
@@ -83,9 +124,11 @@ it('starts a source from its preset: the copy, spend from the API where a connec
         ->and($pop['rules'][0])->toMatchArray(['event' => 'goal', 'enabled' => false])
         ->and($juicy['source']['spend_mode'])->toBe('rate')
         ->and($juicy['rules'])->toBe([])
+        // By zone where the link names zones and the connector blocks them, else by site.
         ->and($exo['source']['block_level'])->toBe('zone')
+        ->and(SourceDefaults::forPreset('exoclick', $presets['exoclick'], [TrafficBlockLevel::Site], [])['source']['block_level'])->toBe('site')
         ->and($exo['source']['response_rules']['otherwise'])->toBe('retry')
-        ->and(SourceDefaults::forPreset('custom', $presets['custom'], false, [])['source']['name'])->toBe('');
+        ->and(SourceDefaults::forPreset('custom', $presets['custom'], null, [])['source']['name'])->toBe('');
 });
 
 it('checks a source’s link parameters', function () {

@@ -22,6 +22,7 @@ class TrafficApiConnectionFactory extends Factory
             'credentials' => ['api_key' => 'test-key-'.fake()->lexify('????????')],
             'account_label' => null,
             'status' => TrafficConnectionStatus::Connected,
+            'connected_at' => now(),
             'failures' => 0,
             'connected_by_user_id' => User::factory()->admin(),
         ];

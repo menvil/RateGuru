@@ -20,6 +20,7 @@ use App\Models\TrafficPostbackRule;
 use App\Models\TrafficSource;
 use App\Models\TrafficVisit;
 use App\Models\User;
+use App\Services\Traffic\Connectors\ConnectorDescription;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Support\Traffic\Blocking\BlockRule;
 use App\Support\Traffic\Links\LinkParams;
@@ -151,7 +152,7 @@ final class SaveTrafficSourceAction
             'source.click_id_ttl_hours' => ['nullable', 'integer', 'min:1', 'max:720'],
             'source.target_cpa' => [...$money, 'max:1000'],
             // A network read through its API gives its spend by its own days: the source files its visits by the same.
-            'source.reporting_timezone' => ['required', 'string', Rule::in($connector === null ? timezone_identifiers_list() : [$connector->reportsIn()])],
+            'source.reporting_timezone' => ['required', 'string', Rule::in($connector === null ? timezone_identifiers_list() : [ConnectorDescription::of($connector)->reportsIn])],
             'source.link_params' => ['array'],
             'source.response_rules' => ['nullable', 'array'],
             'source.response_rules.rules' => ['array', 'max:20'],

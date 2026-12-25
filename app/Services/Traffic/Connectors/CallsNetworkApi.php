@@ -3,20 +3,26 @@
 namespace App\Services\Traffic\Connectors;
 
 use App\Enums\TrafficConnectorFailure;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Sleep;
 use Throwable;
 
 /**
  * How a connector talks to its network: JSON, RateGuru's own user agent, no
  * redirects followed, 5 seconds to connect and 20 in all, no retries of its
- * own; and a failure turned into its reason alone — the client's exception,
- * which names the address, never leaves here.
+ * own, and no call sooner after the last than the network allows
+ * (pauseBetweenCalls()); and a failure turned into its reason alone — the
+ * client's exception, which names the address, never leaves here.
  */
 trait CallsNetworkApi
 {
+    /** @var array<string, int> when the last call of each kind was made, in milliseconds */
+    private array $calledAt = [];
+
     private function client(): PendingRequest
     {
         return Http::acceptJson()
@@ -33,6 +39,8 @@ trait CallsNetworkApi
      */
     private function call(callable $call): Response
     {
+        $this->pace($this->pauseBetweenCalls());
+
         try {
             $response = $call($this->client());
         } catch (ConnectionException $exception) {
@@ -46,6 +54,28 @@ trait CallsNetworkApi
         }
 
         throw new ConnectorException($this->failureOf($response), $response->status());
+    }
+
+    /** How long to leave between two calls, in milliseconds, by what the network allows: a network with a limit answers for itself. */
+    private function pauseBetweenCalls(): int
+    {
+        return 0;
+    }
+
+    /**
+     * Waits until so many milliseconds have passed since the last call of a
+     * kind — any call, or one a network limits apart, as its statistics.
+     */
+    private function pace(int $milliseconds, string $kind = 'any'): void
+    {
+        $last = $this->calledAt[$kind] ?? null;
+        $wait = $last === null ? 0 : min($milliseconds, $milliseconds - (CarbonImmutable::now()->getTimestampMs() - $last));
+
+        if ($wait > 0) {
+            Sleep::for($wait)->milliseconds();
+        }
+
+        $this->calledAt[$kind] = CarbonImmutable::now()->getTimestampMs();
     }
 
     /** Why the network answered a call with an error, by its HTTP status: a network that says otherwise answers for itself. */

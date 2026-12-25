@@ -71,6 +71,7 @@ it('connects PopAds with a key it checked, kept encrypted', function () {
     expect($connection->status)->toBe(TrafficConnectionStatus::Connected)
         ->and($connection->account_label)->toBe('owner')
         ->and($connection->credentials)->toBe(['api_key' => 'secret-popads-key'])
+        ->and($connection->connected_at->equalTo(now()))->toBeTrue()
         ->and((string) DB::table('traffic_api_connections')->value('credentials'))->not->toContain('secret-popads-key')
         ->and($connection->toArray())->not->toHaveKey('credentials');
     Http::assertSent(fn (Request $request): bool => $request->hasHeader('Accept', 'application/json') && str_contains($request->url(), 'key=secret-popads-key'));
@@ -87,8 +88,8 @@ it('refuses a key the network refused, saying so without the network’s words',
 it('refuses an ExoClick account that isn’t in dollars, and a token that needs a second step', function () {
     $exo = TrafficSource::factory()->create(['connector' => TrafficConnector::ExoClick]);
     Http::fake([
-        'api.exoclick.com/v2/login' => Http::sequence()->push(['token' => 's1', 'type' => 'Bearer', 'expires_in' => 3600])->push(['token' => 's2', 'type' => 'TwoFactor']),
-        'api.exoclick.com/v2/user' => Http::response(['result' => ['username' => 'exo', 'currency' => 'EUR']]),
+        'api.exoclick.com/v2/login' => Http::sequence()->push(['token' => 's1', 'type' => 'Bearer', 'expires_in' => 3600])->push(['token' => 's2', 'type' => '2FA']),
+        'api.exoclick.com/v2/user' => Http::response(['users' => [['id' => 9, 'username' => 'exo', 'currency' => 'EUR']]]),
     ]);
 
     expect(fn () => app(ConnectTrafficApiAction::class)->connect($this->admin, $exo, ['api_token' => 't']))->toThrow(CannotManageTrafficException::class, 'isn’t in US dollars')
@@ -99,7 +100,7 @@ it('refuses an ExoClick account whose answer doesn’t say its currency', functi
     $exo = TrafficSource::factory()->create(['connector' => TrafficConnector::ExoClick]);
     Http::fake([
         'api.exoclick.com/v2/login' => Http::response(['token' => 's1', 'type' => 'Bearer', 'expires_in' => 3600]),
-        'api.exoclick.com/v2/user' => Http::response(['result' => ['username' => 'exo']]),
+        'api.exoclick.com/v2/user' => Http::response(['users' => [['id' => 9, 'username' => 'exo']]]),
     ]);
 
     expect(fn () => app(ConnectTrafficApiAction::class)->connect($this->admin, $exo, ['api_token' => 't']))->toThrow(CannotManageTrafficException::class);
@@ -267,6 +268,23 @@ it('leaves out a campaign PopAds doesn’t know, and an archived one, without fa
     Http::assertNotSent(fn (Request $request): bool => str_contains($request->url(), 'details/777'));
     expect($known->fresh()->name)->toBe('US popunder')
         ->and($connection->fresh())->status->toBe(TrafficConnectionStatus::Connected)->failures->toBe(0)->campaigns_synced_at->not->toBeNull();
+});
+
+it('asks a network as often as its description says, and no sooner after a failure', function () {
+    config(['traffic_presets.connectors.popads.sync_every_minutes' => 30]);
+    $connection = TrafficApiConnection::factory()->create(['source_id' => $this->popads->id, 'next_sync_at' => now(), 'backfill_cursor' => null]);
+    $down = false;
+    Http::fake(function () use (&$down) {
+        return $down ? Http::response('', 503) : Http::response(['rows' => []]);
+    });
+    TrafficCampaign::factory()->create(['source_id' => $this->popads->id, 'external_id' => '881204']);
+
+    app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
+    expect($connection->fresh()->next_sync_at->equalTo(now()->addMinutes(30)))->toBeTrue();
+
+    $down = true;
+    app(SyncTrafficNetworkAction::class)->handle($connection->fresh(), CarbonImmutable::now());
+    expect($connection->fresh())->failures->toBe(1)->next_sync_at->equalTo(now()->addMinutes(30))->toBeTrue();
 });
 
 it('waits longer after each failure, and asks for the administrator when the key is refused', function () {
@@ -1556,8 +1574,7 @@ it('reads each ExoClick campaign’s blocked zones during the sync the same way,
     Http::fake(fn (Request $request) => match (true) {
         str_contains($request->url(), '/login') => Http::response(['token' => 's1', 'type' => 'Bearer', 'expires_in' => 3600]),
         str_contains($request->url(), '/statistics') => Http::response(['result' => [], 'result_total' => ['cost' => 0]]),
-        str_contains($request->url(), '/campaigns/555') => Http::response(['result' => ['id' => 555, 'zone_targeting' => ['type' => 0], 'zones' => [['idzone' => 10], ['idzone' => 20]]]]),
-        default => Http::response(['result' => []]),
+        default => Http::response(['campaign' => ['id' => 555], 'sites' => ['targeted' => [], 'blocked' => []], 'zone_targeting' => ['type' => 0], 'zones' => [['idzone' => 10, 'price' => 0], ['idzone' => 20, 'price' => 0]]]),
     });
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
@@ -1577,12 +1594,16 @@ it('names the ExoClick campaign whose blocked zones couldn’t be read, for the 
     $connection = TrafficApiConnection::factory()->create(['source_id' => $exo->id, 'connector' => TrafficConnector::ExoClick, 'credentials' => ['api_token' => 't'], 'next_sync_at' => now(), 'backfill_cursor' => null]);
     $read = TrafficCampaign::factory()->create(['source_id' => $exo->id, 'external_id' => '555']);
     TrafficCampaign::factory()->create(['source_id' => $exo->id, 'external_id' => '556']);
-    Http::fake(fn (Request $request) => match (true) {
-        str_contains($request->url(), '/login') => Http::response(['token' => 's1', 'type' => 'Bearer', 'expires_in' => 3600]),
-        str_contains($request->url(), '/statistics') => Http::response(['result' => [], 'result_total' => ['cost' => 0]]),
-        str_contains($request->url(), '/campaigns/555') => Http::response(['result' => ['id' => 555, 'zone_targeting' => ['type' => 0], 'zones' => [['idzone' => 10]]]]),
-        str_contains($request->url(), '/campaigns/556') => Http::response('Bad gateway', 502),
-        default => Http::response(['result' => []]),
+    $details = ['campaign' => ['id' => 555], 'sites' => ['targeted' => [], 'blocked' => []], 'zone_targeting' => ['type' => 0], 'zones' => [['idzone' => 10, 'price' => 0]]];
+    $reads = 0;
+    Http::fake(function (Request $request) use ($details, &$reads) {
+        return match (true) {
+            str_contains($request->url(), '/login') => Http::response(['token' => 's1', 'type' => 'Bearer', 'expires_in' => 3600]),
+            str_contains($request->url(), '/statistics') => Http::response(['result' => [], 'result_total' => ['cost' => 0]]),
+            // Read for its name first, then for its lists.
+            str_contains($request->url(), '/campaigns/556') && $reads++ > 0 => Http::response('Bad gateway', 502),
+            default => Http::response($details),
+        };
     });
 
     app(SyncTrafficNetworkAction::class)->handle($connection, CarbonImmutable::now());
@@ -1822,7 +1843,7 @@ it('never writes an ExoClick session back over a connection disconnected or reco
             return Http::response(['result' => true]);
         }
 
-        return Http::response(['result' => ['id' => 555, 'zone_targeting' => ['type' => 0], 'zones' => []]]);
+        return Http::response(['campaign' => ['id' => 555], 'zone_targeting' => ['type' => 0], 'zones' => []]);
     });
 
     app(ApplyTrafficBlocksAction::class)->handle($connection);
@@ -1841,9 +1862,9 @@ it('keeps the session ExoClick renewed while sending blocks, when the connection
 
     app(ApplyTrafficBlocksAction::class)->handle(TrafficApiConnection::query()->where('source_id', $exo->id)->sole());
 
-    // The session the sign-in answered with, for as long as it said.
+    // The session the sign-in answered with, for as long as it said but a minute, so no call meets its end on the way.
     expect(TrafficApiConnection::query()->where('source_id', $exo->id)->sole()->credentials)
-        ->toEqual(['api_token' => 't', 'session_token' => 's1', 'session_expires_at' => now()->addHour()->toIso8601String()]);
+        ->toEqual(['api_token' => 't', 'session_token' => 's1', 'session_expires_at' => now()->addMinutes(59)->toIso8601String()]);
 });
 
 it('keeps sending every batch after ExoClick renewed its session in the first', function () {
@@ -1867,7 +1888,7 @@ it('keeps sending every batch after ExoClick renewed its session in the first', 
             return Http::response(['result' => true]);
         }
 
-        return Http::response(['result' => ['id' => 555, 'zone_targeting' => ['type' => 0], 'zones' => []]]);
+        return Http::response(['campaign' => ['id' => 555], 'zone_targeting' => ['type' => 0], 'zones' => []]);
     });
 
     app(ApplyTrafficBlocksAction::class)->handle($connection);
@@ -2112,7 +2133,8 @@ it('blocks by itself the sites the rule calls bots, within the day’s cap, only
 
 /**
  * A connected ExoClick source blocking zones of its campaign 555, whose
- * details first answer with these fields, then with the zones last sent.
+ * details first answer with these fields, then with the zones last sent —
+ * as the API's own file has them, objects both ways.
  *
  * @return array{0: TrafficSource, 1: Closure(): (list<int>|null)} the source, and the zones the last rewrite sent
  */
@@ -2128,12 +2150,12 @@ function exoClickBlocking(array $details): array
         }
 
         if ($request->method() === 'PUT') {
-            $sent = $request->data()['zones'];
+            $sent = array_column($request->data()['zones'], 'id');
 
             return Http::response(['result' => true]);
         }
 
-        return Http::response(['result' => ['id' => 555, 'zone_targeting' => ['type' => 0], ...($sent === null ? $details : ['zones' => array_map(fn (int $zone): array => ['idzone' => $zone], $sent)])]]);
+        return Http::response(['campaign' => ['id' => 555], 'zone_targeting' => ['type' => 0], ...($sent === null ? $details : ['zones' => array_map(fn (int $zone): array => ['idzone' => $zone, 'price' => 0], $sent)])]);
     });
 
     return [$exo, function () use (&$sent): ?array {

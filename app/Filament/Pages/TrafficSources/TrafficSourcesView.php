@@ -50,8 +50,8 @@ use App\Queries\Traffic\TrafficSpendQuery;
 use App\Queries\Traffic\TrafficWorthQuery;
 use App\Queries\Users\UnconfirmedAccountsQuery;
 use App\Services\Geo\GeoAttribution;
+use App\Services\Traffic\Connectors\ConnectorDescription;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
-use App\Services\Traffic\Connectors\EditsBlockLists;
 use App\Services\Traffic\TrafficPresetCatalog;
 use App\Support\Analytics\JourneyTimeline;
 use App\Support\Geo\Countries;
@@ -129,6 +129,9 @@ final class TrafficSourcesView
 
     /** How many rows a level of the tree shows before the rest fold into one. */
     private const int CAP = 10;
+
+    /** How long before its last day a network's key is said to end. */
+    private const int KEY_NOTICE_DAYS = 30;
 
     /** How many campaigns of a stage Campaigns lists, the newest first. */
     private const int CAMPAIGN_CAP = 300;
@@ -1810,6 +1813,7 @@ final class TrafficSourcesView
                 'sub' => implode(' · ', array_filter([
                     $source->preset_key !== null ? ($this->presets->find($source->preset_key)['name'] ?? $source->preset_key).' preset' : null,
                     $connection !== null ? ($connection->status === TrafficConnectionStatus::Connected ? 'API connected' : 'API needs attention') : null,
+                    $connection !== null && ($keyEnds = self::keyEnds($connection)) !== null ? 'API key '.$keyEnds : null,
                     'key '.$source->link_key,
                     ($blocked[$source->id] ?? 0) > 0 ? $blocked[$source->id].' blocked' : null,
                     $source->type === TrafficSourceType::Placement && is_array($source->creatives) && $source->creatives !== [] ? count($source->creatives).' '.Str::plural('creative', count($source->creatives)) : null,
@@ -1980,12 +1984,10 @@ final class TrafficSourcesView
                 'url' => TrafficSourcesPage::getUrl(['tab' => 'value', ...self::periodQuery($page)]).'#traffic-value-sources',
             ],
             'preset' => $preset,
-            'connector' => $connector === null ? null : [
-                ...($connectorPreset = $this->presets->connector($connector->value) ?? []),
-                'promise' => str_replace(':site', site_name(), (string) ($connectorPreset['promise'] ?? '')),
-                'verified' => $this->connectors->verified($connector),
-            ],
+            'connector' => $connector === null ? null : ConnectorDescription::of($connector),
             'connection' => $source?->apiConnection?->only(['status', 'account_label', 'last_synced_at', 'next_sync_at', 'last_error', 'spend_closed_through']),
+            'keyNotice' => $source?->apiConnection === null || ($keyEnds = self::keyEnds($source->apiConnection)) === null ? null
+                : 'This key '.$keyEnds.'. Make a new one with the network and enter it with Reconnect.',
             'events' => array_map(fn (TrafficEvent $event): string => $event->value, TrafficEvent::postbackEvents()),
             'floors' => collect(TrafficEvent::settledFloors())->mapWithKeys(fn (TrafficEvent $event): array => [$event->value => self::ruleEvent($event->value)])->all(),
             'sharedGoals' => array_map(
@@ -1996,6 +1998,17 @@ final class TrafficSourcesView
             'thresholds' => ($source !== null ? $source->type : TrafficSourceType::tryFrom((string) ($page->draft['source']['type'] ?? ''))) === TrafficSourceType::Network ? $this->thresholds($page) : null,
             'blocking' => $source !== null && $source->type === TrafficSourceType::Network ? $this->blocking($source, $page->ready) : null,
         ];
+    }
+
+    /**
+     * When a connection's key stops working, said from 30 days before that
+     * day on; nothing earlier, nor for a key that lives for ever.
+     */
+    private static function keyEnds(TrafficApiConnection $connection): ?string
+    {
+        $day = $connection->keyEndsOn();
+
+        return $day === null || $day->subDays(self::KEY_NOTICE_DAYS)->isFuture() ? null : ($day->isFuture() ? 'stops' : 'stopped').' working on '.$day->format('j M Y');
     }
 
     /**
@@ -2041,8 +2054,7 @@ final class TrafficSourcesView
         $rule = BlockRule::effective(TrafficSetting::current()->only(BlockRule::KEYS), $own);
         $accounts = $this->blocks->worthAccounts();
         $connection = $source->apiConnection;
-        $connector = $source->connector === null ? null : $this->connectors->connector($source->connector);
-        $api = $source->connector === null ? 'The network’s API' : 'The '.($this->presets->connector($source->connector->value)['name'] ?? 'network’s API');
+        $api = $source->connector === null ? 'The network’s API' : 'The '.ConnectorDescription::of($source->connector)->name;
         $level = $source->block_level === TrafficBlockLevel::Zone ? 'zones' : 'sites';
         // The list by zone lists zone blocks and site blocks alike; by site, only site blocks.
         $listBy = match (true) {
@@ -2100,7 +2112,7 @@ final class TrafficSourcesView
                     ? ($connection === null || $connection->status === TrafficConnectionStatus::Disconnected ? 'No API connected: connect it below.' : 'The API connection needs attention: reconnect it below.')
                     : null,
                 $source->connector !== null && ! $this->connectors->verified($source->connector) ? $api.' isn’t verified on a real account yet, so the rule doesn’t block through it.' : null,
-                $connector !== null && ! ($connector instanceof EditsBlockLists && in_array($source->block_level, $connector->blockLevels(), true))
+                $source->connector !== null && ! in_array($source->block_level, $this->connectors->blockLevels($source->connector), true)
                     ? $api.' can’t block '.$level.': block by '.($level === 'zones' ? 'site' : 'zone').', or by hand.'
                     : null,
             ])),

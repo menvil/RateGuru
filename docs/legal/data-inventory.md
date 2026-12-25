@@ -193,8 +193,9 @@ one, the line says so.
   saying which of its clicks reached which step (a confirmed account among
   them), with the click ID, value, device, game and the click's own
   parameters. No IP, email or user ID. Never for a known visitor.
-- **PopAds and ExoClick APIs**: the account's key, and spend, impressions,
-  campaigns and block lists. No visitor data.
+- **Ad networks' APIs**, each network with a connector
+  (`config/traffic_presets.php`, "connectors"): the account's key, and spend,
+  impressions, campaigns and block lists. No visitor data.
 
 ## Notifications and the installed app
 

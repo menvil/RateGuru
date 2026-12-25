@@ -8,6 +8,7 @@ use App\Enums\TrafficCampaignStatus;
 use App\Enums\TrafficConnectionStatus;
 use App\Enums\TrafficConnectorFailure;
 use App\Enums\TrafficDevice;
+use App\Enums\TrafficLinkParam;
 use App\Enums\TrafficSourceStatus;
 use App\Enums\TrafficSpendOrigin;
 use App\Models\TrafficApiConnection;
@@ -16,6 +17,7 @@ use App\Models\TrafficCampaignPrice;
 use App\Models\TrafficSource;
 use App\Models\TrafficSpendDay;
 use App\Models\TrafficVisit;
+use App\Services\Traffic\Connectors\ConnectorDescription;
 use App\Services\Traffic\Connectors\ConnectorException;
 use App\Services\Traffic\Connectors\ConnectorRegistry;
 use App\Services\Traffic\Connectors\ConnectorSession;
@@ -25,6 +27,8 @@ use App\Services\Traffic\Connectors\ReadsBlockLists;
 use App\Services\Traffic\Connectors\ReadsCampaigns;
 use App\Services\Traffic\Connectors\ReadsImpressionsByCountry;
 use App\Services\Traffic\Connectors\ReadsSpend;
+use App\Services\Traffic\TrafficPresetCatalog;
+use App\Support\Traffic\Money\TrafficMoney;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Support\Facades\DB;
@@ -43,8 +47,9 @@ use Throwable;
  * kept on the connection, with the campaign whose list it was, until a read
  * goes through; then RateGuru's own blocks queued for the running campaigns
  * they are missing from (QueueMissingTrafficBlocksAction), a campaign that
- * came since among them, for the next apply to send. A turn comes every
- * five minutes. Only campaigns RateGuru saw a click of are read and kept: a
+ * came since among them, for the next apply to send. A turn comes as often
+ * as the network's description says — every five minutes, less often where
+ * its limits are by the hour. Only campaigns RateGuru saw a click of are read and kept: a
  * network account can hold campaigns sent elsewhere. A failure waits longer
  * each time; a refused key, an account not in dollars or five failures
  * running need the administrator. A connection reconnected or disconnected
@@ -53,8 +58,6 @@ use Throwable;
  */
 final class SyncTrafficNetworkAction
 {
-    private const int EVERY_MINUTES = 5;
-
     private const int CLOSE_AFTER_HOURS = 6;
 
     private const int BACKFILL_PER_RUN = 3;
@@ -70,6 +73,7 @@ final class SyncTrafficNetworkAction
         private readonly RecordTrafficCampaignEventAction $history,
         private readonly ReadTrafficBlockListsAction $lists,
         private readonly QueueMissingTrafficBlocksAction $missing,
+        private readonly TrafficPresetCatalog $presets,
     ) {}
 
     public function handle(TrafficApiConnection $connection, CarbonImmutable $now): void
@@ -128,7 +132,7 @@ final class SyncTrafficNetworkAction
                 'credentials' => $session->changed() ? $session->credentials() : $connection->credentials,
                 'status' => TrafficConnectionStatus::Connected,
                 'last_synced_at' => $now,
-                'next_sync_at' => $now->addMinutes(self::EVERY_MINUTES),
+                'next_sync_at' => $now->addMinutes(ConnectorDescription::of($connection->connector)->syncEveryMinutes),
                 'failures' => 0,
                 'last_error' => null,
             ]);
@@ -168,6 +172,7 @@ final class SyncTrafficNetworkAction
         }
 
         $complete = [];
+        $sitesAlike = $this->namesSitesAlike($source);
 
         foreach (array_unique($days) as $day) {
             $report = $connector->spendForDay($session, $day, $networkIds);
@@ -182,6 +187,7 @@ final class SyncTrafficNetworkAction
                 $rows[] = ['campaign_id' => $row['campaign'] === '' ? null : $campaigns[$row['campaign']], 'site_ref' => $row['site'], 'zone_ref' => $row['zone'], 'amount' => $row['amount'], 'clicks' => $row['clicks'], 'impressions' => $row['impressions']];
             }
 
+            $rows = $sitesAlike ? $rows : self::withoutSites($rows);
             DB::transaction(fn () => $this->slices->handle((int) $source->id, $day, TrafficSpendOrigin::Api, $rows));
         }
 
@@ -196,6 +202,46 @@ final class SyncTrafficNetworkAction
         if ($connector instanceof ReadsImpressionsByCountry) {
             $this->countries($connector, $session, $connection, $source, array_values(array_unique($days)), $networkIds, $campaigns, $yesterday->toDateString());
         }
+    }
+
+    /**
+     * Whether a click of the source names its site as the network's report
+     * does: by the token the source's preset has for it. The links of one
+     * made before that token changed, or without it, bring another name or
+     * none, and no click would match a site of the report.
+     */
+    private function namesSitesAlike(TrafficSource $source): bool
+    {
+        $preset = $this->presets->find($source->preset_key);
+        $token = fn (mixed $params): ?string => collect(is_array($params) ? $params : [])->firstWhere('kind', TrafficLinkParam::Site->value)['token'] ?? null;
+
+        return $preset === null || $token($source->link_params) === $token($preset['link_params'] ?? []);
+    }
+
+    /**
+     * The figures by campaign and zone alone, which a click names the same
+     * whatever it calls its site.
+     *
+     * @param  list<array{campaign_id: int|null, site_ref: string, zone_ref: string, amount: string, clicks: int|null, impressions: int|null}>  $rows
+     * @return list<array{campaign_id: int|null, site_ref: string, zone_ref: string, amount: string, clicks: int|null, impressions: int|null}>
+     */
+    private static function withoutSites(array $rows): array
+    {
+        $sum = fn (?int $a, ?int $b): ?int => $a === null && $b === null ? null : (int) $a + (int) $b;
+        $merged = [];
+
+        foreach ($rows as $row) {
+            $key = $row['campaign_id'].'|'.$row['zone_ref'];
+            $same = $merged[$key] ?? null;
+            $merged[$key] = $same === null ? [...$row, 'site_ref' => ''] : [
+                ...$same,
+                'amount' => TrafficMoney::stored(TrafficMoney::of($same['amount'])->plus(TrafficMoney::of($row['amount']))),
+                'clicks' => $sum($same['clicks'], $row['clicks']),
+                'impressions' => $sum($same['impressions'], $row['impressions']),
+            ];
+        }
+
+        return array_values($merged);
     }
 
     /**
@@ -325,7 +371,8 @@ final class SyncTrafficNetworkAction
                 'failures' => $failures,
                 'last_error' => $exception->failure->value,
                 'status' => $exception->failure->needsAttention() || $failures >= self::FAILURES ? TrafficConnectionStatus::NeedsAttention : TrafficConnectionStatus::Connected,
-                'next_sync_at' => $now->addMinutes((int) min(360, 15 * 2 ** ($failures - 1))),
+                // Never sooner than the network is asked when all goes well.
+                'next_sync_at' => $now->addMinutes((int) max(ConnectorDescription::of($current->connector)->syncEveryMinutes, min(360, 15 * 2 ** ($failures - 1)))),
             ];
         });
     }
