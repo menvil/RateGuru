@@ -19,6 +19,11 @@ use Illuminate\Http\Client\Response;
  *   campaignBlockList() follows the campaign to its list and gives back which
  *   it is (CampaignBlockList::$from), changeBlockList() writes to that one, in
  *   either of the ways above.
+ *
+ * One that tells of an entry only beside its statistics says which it spoke
+ * of (CampaignBlockList::$named): an entry it left unsaid is put on or taken
+ * off all the same, and changeBlockList() answers for it by what the network
+ * said to the call.
  */
 trait KeepsCampaignBlockLists
 {
@@ -33,7 +38,7 @@ trait KeepsCampaignBlockLists
 
     /**
      * Writes a change of the list read: what to put on it, none of it there,
-     * and what to take off it, all of it there.
+     * and what to take off it, all of it there, as far as the network said.
      *
      * @param  list<string>  $add
      * @param  list<string>  $remove
@@ -47,12 +52,18 @@ trait KeepsCampaignBlockLists
     {
         $this->refuseOtherLevels($level);
         $lists = [];
+        $named = [];
         $failure = null;
 
         foreach ($campaignIds as $id) {
             // A campaign the network doesn't know, or one listing what to allow, has no list of what it blocks.
             try {
-                $lists[$id] = array_values(array_unique($this->campaignBlockList($session, $id, $level)->refs));
+                $list = $this->campaignBlockList($session, $id, $level);
+                $lists[$id] = array_values(array_unique($list->refs));
+
+                if ($list->named !== null) {
+                    $named[$id] = $list->named;
+                }
             } catch (ConnectorException $exception) {
                 if ($exception->failure === TrafficConnectorFailure::Unsupported || $this->unknownCampaign($exception)) {
                     continue;
@@ -71,7 +82,7 @@ trait KeepsCampaignBlockLists
             }
         }
 
-        return new BlockListsRead($lists, $failure);
+        return new BlockListsRead($lists, $failure, $named);
     }
 
     public function applyBlockDelta(ConnectorSession $session, string $campaignId, TrafficBlockLevel $level, array $add, array $remove): BlockDeltaResult
@@ -79,7 +90,7 @@ trait KeepsCampaignBlockLists
         $this->refuseOtherLevels($level);
         $list = $this->campaignBlockList($session, $campaignId, $level);
         $missing = array_values(array_diff(array_unique($add), $list->refs));
-        $there = array_values(array_intersect(array_unique($remove), $list->refs));
+        $there = array_values(array_filter(array_unique($remove), fn (string $ref): bool => in_array($ref, $list->refs, true) || $list->leavesOpen($ref)));
         [$status, $listed] = $missing === [] && $there === [] ? [null, $list->refs] : $this->changeBlockList($session, $campaignId, $level, $list, $missing, $there);
         // An answer without the list proves nothing: it is read back, never taken to be the one sent.
         $listed ??= $this->campaignBlockList($session, $campaignId, $level)->refs;

@@ -31,15 +31,21 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    as New. With the source's API connected, what the network says of a campaign
    is read within minutes and shown in its panel as the network gave it, never
    to be typed over: from PopAds its name, format, countries, bid and
-   budget; from ExoClick and TrafficFactory its name, format and countries. The panel takes
+   budget; from ExoClick and TrafficFactory its name, format and countries; from
+   Adnium and AdZumo nothing but its spend. The panel takes
    the rest — all of it without an API — and says which is which: "Name, format
    and countries from the ExoClick API · synced 17 Nov 12:00; devices typed in
    here". A field the network gives but wasn't asked for yet says **Not read
    yet**. Then choose the campaign's stage (Testing, Optimising or Scaling) to
    take it out of New.
 6. Connect the source's API in its editor → Blocking: a field for each thing
-   its network asks for (PopAds: the API key; ExoClick and TrafficFactory: an
-   API token), with where to find it. None of them is shown again. A day's
+   its network asks for (PopAds, Adnium and AdZumo: the API key; ExoClick and
+   TrafficFactory: an API token), with where to find it. None of them is shown
+   again. AdZumo answers only the addresses it was told of: before you connect,
+   add the server's IP address — the IPv4 and, if the server has one, the IPv6
+   — to the whitelist beside the key (AdZumo → your profile → API Settings), or
+   it refuses the key and every postback; do it again when the site moves to
+   another server. A day's
    spend closes once the network's figures came whole. An ExoClick or
    TrafficFactory token works for a year: from 30 days before its last day the
    editor says "This key stops working by 25 Nov 2027", and the Sources list
@@ -70,7 +76,9 @@ Growth → Traffic sources (`/admin/traffic-sources`), for active administrators
    refuses every click ID it did not issue, so its test always comes back
    rejected — with `X-PopAds-EC: InvalidEnvironmentException…`, even with a
    wrong aid: check a PopAds rule with a real click's postback in Logs →
-   Postbacks. Send a network one event per click on each of its goals: two
+   Postbacks. Adnium's and AdZumo's postback address carries the API key itself,
+   the one that opens the whole account: whoever can open the source's editor
+   can read it there. Send a network one event per click on each of its goals: two
    rules on one goal are counted as two conversions and their worth added up,
    and the editor says so.
    For a network that learns from conversions, choose the step its campaigns
@@ -142,7 +150,8 @@ sent through the API.
 
 **Sites and zones blocked in the network's panel.** Every six hours the sync
 reads each campaign's block list — PopAds' website exclusion lists, the zones
-and the sites blocked on ExoClick, the zones on TrafficFactory — and changes
+and the sites blocked on ExoClick, the zones on TrafficFactory, the sites
+excluded on Adnium and AdZumo — and changes
 nothing there. A site or zone on a list that
 RateGuru didn't block shows as **Blocked on PopAds**, "Blocked in the PopAds
 panel, not by RateGuru", with how many campaigns' lists hold it: it is counted
@@ -169,7 +178,12 @@ the network**. To block its sites too, change the site's token in the source's
 editor to `{src_hostname}` and paste the new link into its campaigns.
 TrafficFactory blocks zones only. A campaign that lists the zones to allow
 rather than those to block is left as it is, and so is one that takes every
-zone and keeps some with a price of their own.
+zone and keeps some with a price of their own. Adnium and AdZumo block sites,
+one call for each site on each campaign, so a long selection takes minutes. They
+say a site is excluded only beside its traffic of the last 30 days: one excluded
+in their panel shows here if it sent something in those days, and a block stays
+**Blocked** once its traffic has stopped. Their white and black lists can't be
+read through the API: a site on such a list doesn't show here.
 
 **Block bots and losing sites by itself** (a source's editor → Blocking) lets
 the block rule do it every 5 minutes, over each site's or zone's last 30 days:

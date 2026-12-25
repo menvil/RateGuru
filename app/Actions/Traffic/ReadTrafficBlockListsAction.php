@@ -73,16 +73,24 @@ final class ReadTrafficBlockListsAction
             $asRead = $this->asRead($sourceId, $level);
             $result = $connector->blockLists($session, array_map('strval', array_keys($campaigns)), $level);
             $failure ??= $result->failure;
+            $byRef = fn (array $refs): array => array_fill_keys(array_map(fn (string $ref): string => mb_substr(trim($ref), 0, 120), $refs), true);
             $read = [];
+            $named = [];
 
             foreach ($result->lists as $externalId => $refs) {
-                if (isset($campaigns[(string) $externalId])) {
-                    $read[$campaigns[(string) $externalId]] = array_fill_keys(array_map(fn (string $ref): string => mb_substr(trim($ref), 0, 120), $refs), true);
+                if (! isset($campaigns[(string) $externalId])) {
+                    continue;
+                }
+
+                $read[$campaigns[(string) $externalId]] = $byRef($refs);
+
+                if (isset($result->named[$externalId])) {
+                    $named[$campaigns[(string) $externalId]] = $byRef($result->named[$externalId]);
                 }
             }
 
             if ($read !== []) {
-                $this->record($sourceId, $level, $read, $asRead);
+                $this->record($sourceId, $level, $read, $named, $asRead);
             }
         }
 
@@ -97,11 +105,12 @@ final class ReadTrafficBlockListsAction
      * at once on the source locked.
      *
      * @param  array<int, array<array-key, true>>  $read  each campaign's list, by RateGuru's campaign
+     * @param  array<int, array<array-key, true>>  $named  what the network spoke of, blocked or not, for a campaign it doesn't say the whole list of
      * @param  array<string, string>  $asRead  where each block stood as the lists began to be read (asRead())
      */
-    private function record(int $sourceId, TrafficBlockLevel $level, array $read, array $asRead): void
+    private function record(int $sourceId, TrafficBlockLevel $level, array $read, array $named, array $asRead): void
     {
-        DB::transaction(function () use ($sourceId, $level, $read, $asRead): void {
+        DB::transaction(function () use ($sourceId, $level, $read, $named, $asRead): void {
             if (TrafficSource::query()->whereKey($sourceId)->lockForUpdate()->first() === null) {
                 return;
             }
@@ -120,7 +129,7 @@ final class ReadTrafficBlockListsAction
                 }
             }
 
-            [$listings, $touched, $taken] = $this->standings($blocks, $read, $now, $asRead);
+            [$listings, $touched, $taken] = $this->standings($blocks, $read, $named, $now, $asRead);
             $ended = $this->endedWithout($sourceId, $blocks);
 
             foreach ($this->recordFound($sourceId, $level, array_map('strval', array_keys($found)), $now) as $ref => $id) {
@@ -156,10 +165,11 @@ final class ReadTrafficBlockListsAction
      *
      * @param  Collection<string, TrafficBlock>  $blocks
      * @param  array<int, array<array-key, true>>  $read
+     * @param  array<int, array<array-key, true>>  $named
      * @param  array<string, string>  $asRead  where each block stood as the lists began to be read (asRead())
      * @return array{0: list<array<string, mixed>>, 1: list<int>, 2: list<string>}
      */
-    private function standings(Collection $blocks, array $read, CarbonInterface $now, array $asRead): array
+    private function standings(Collection $blocks, array $read, array $named, CarbonInterface $now, array $asRead): array
     {
         $listings = [];
         $touched = [];
@@ -185,6 +195,12 @@ final class ReadTrafficBlockListsAction
 
                 // A block found in the panel is kept against the lists that hold it, or held it: it was never for the others.
                 if ($block->method === TrafficBlockMethod::Panel && ! $listed && $before === null) {
+                    continue;
+                }
+
+                // A network that speaks only of the sites its statistics hold says nothing of a block on the list once its traffic has
+                // stopped: it isn't taken off for that.
+                if (! $listed && $before?->listed === true && isset($named[$campaignId]) && ! isset($named[$campaignId][(string) $ref])) {
                     continue;
                 }
 

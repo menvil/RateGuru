@@ -338,8 +338,9 @@ visits came through it.
 ## Connectors
 
 `App\Services\Traffic\Connectors`: a class for each network's API —
-`PopAdsConnector`, and `ExadsConnector` for ExoClick and TrafficFactory, which
-run on the same software — checking its key and reading spend and campaigns and
+`PopAdsConnector`, `ExadsConnector` for ExoClick and TrafficFactory, which
+run on the same software, and `AdniumConnector` for Adnium and AdZumo, which
+do too — checking its key and reading spend and campaigns and
 editing block lists through the interfaces it implements: `EditsBlockLists`
 extends `ReadsBlockLists`, whose `blockLevels()` and `blockLists()` read
 campaigns' lists and never write one; the sync's read of the lists is given a
@@ -352,8 +353,8 @@ its entry of `config/traffic_presets.php`, "connectors", read as a
 - `verified` — whether its spend matched the network's own report on a real
   account. An unverified connector reads, and blocks when an administrator
   asks, never by the rule alone. PopAds is checked — its days' impressions and
-  spend, by campaign, matched its own report in UTC to the cent; ExoClick and
-  TrafficFactory wait for a token;
+  spend, by campaign, matched its own report in UTC to the cent; ExoClick,
+  TrafficFactory, Adnium and AdZumo wait for a key;
 - `credentials` — what the administrator types to connect it, a field each,
   all of them secret: kept under their keys in
   `traffic_api_connections.credentials` (`encrypted:array`, hidden, redacted
@@ -399,7 +400,10 @@ What several networks need is shared, and a connector takes the parts it needs:
 - `KeepsCampaignBlockLists` — reading and changing a campaign's list, whether
   the network replaces it whole, takes an entry at a time or keeps it in a list
   campaigns point to: read first, only what changes sent, judged by the list
-  read back.
+  read back. A network that says a site is blocked only beside the site's
+  statistics gives back which sites it spoke of (`CampaignBlockList::$named`):
+  of any other its answer says nothing, so a change of it is sent whatever the
+  list read, and stands as the network took it.
 
 ### ExoClick and TrafficFactory
 
@@ -432,6 +436,31 @@ for statistics.
 A campaign's bid and budget are not read: the API file gives them without a
 unit, and its own examples and limits read as cents in one place and dollars in
 another. What an administrator types for them stays.
+
+### Adnium and AdZumo
+
+AdZumo runs on Adnium's software: its API reference (`adzumo.readme.io`) is
+Adnium's (`adnium.readme.io/reference`) but for the host, so `AdniumConnector`
+serves both. The key goes in the address as `token`, the postback's too — it is
+the same key — and a refusal comes with HTTP 200, `{"error":1,"message":…}`.
+AdZumo takes calls only from the addresses listed beside its key.
+
+Statistics by site hold no day, so each day is asked for alone, all of the
+account's campaigns at once, and held to the statistics by date: two calls a
+day. The statistics by zone are left out: the reference shows the answer by site
+in their place, so how a row names its zone isn't known — neither spend nor a
+block is by zone, though the click carries it. Nor does the reference show what a
+campaign's read answers with: its name, targeting, bid and budget are typed in.
+
+No call lists the sites a campaign excludes: `is_excluded` stands beside a
+site's statistics, read over the last 30 days. A site that sent nothing in them
+is not spoken of — an excluded one sends nothing, so it drops out a month later,
+and a new campaign has none — and is kept as it stands ("What the network's
+panel blocked"). A campaign's white or black list, which the panel keeps apart
+from the sites it excludes, can't be read either. Sites change a call each.
+
+Neither network writes how often its API may be called: a turn comes every 15
+minutes, two calls a second at most.
 
 ### PopAds
 
@@ -720,7 +749,11 @@ taken for one blocked in the panel:
   what it said — an unblock that failed, on the lists holding it, a refusal
   on those that don't;
 - a block only marked here, or on its way to or off the lists, is left to its
-  own way.
+  own way;
+- a block on a list whose network spoke only of the sites its statistics hold
+  (`BlockListsRead::$named`), and not of this one, stays as it stands: its
+  traffic stopped, which is what the block is for. It was taken off there only
+  once the network says so.
 
 RateGuru takes nothing off a list that it did not put there, but for a block
 an administrator unblocks: a `panel` block unblocked comes off the lists that
@@ -734,7 +767,8 @@ every list it was on — a block found in the panel gone, or RateGuru's own now
 does a site an administrator unblocked, "Taken off in the panel" in Logs →
 Blocks; or taken off some lists only (`partial`), "Taken off some lists in
 the panel", still blocked on the others. ExoClick's campaigns are read for the
-zones and the sites they block, TrafficFactory's for the zones, the same way.
+zones and the sites they block, TrafficFactory's for the zones, Adnium's and
+AdZumo's for the sites, the same way.
 
 ## Adding a network
 

@@ -13,6 +13,7 @@ use App\Enums\TrafficCampaignDetail;
 use App\Enums\TrafficCampaignStatus;
 use App\Enums\TrafficChannel;
 use App\Enums\TrafficConnectionStatus;
+use App\Enums\TrafficConnector;
 use App\Enums\TrafficConnectorFailure;
 use App\Enums\TrafficDimension;
 use App\Enums\TrafficEvent;
@@ -2269,7 +2270,7 @@ final class TrafficSourcesView
                 ],
                 'note' => match (true) {
                     (bool) ($preset['custom'] ?? false) => 'Any network without a preset. Link, postbacks and reports work the same: you type in its tokens and postback address and check them with Check a link.',
-                    $preset['connector'] !== null => 'Read through the built-in connector: spend, campaigns and blocking.',
+                    $preset['connector'] !== null => 'Read through the built-in connector: '.($this->connectors->campaignDetails(TrafficConnector::from($preset['connector'])) === [] ? 'spend and blocking.' : 'spend, campaigns and blocking.'),
                     ($preset['network_api'] ?? '') !== '' => 'Its API offers '.$preset['network_api'].' · no built-in connector yet',
                     default => '',
                 },

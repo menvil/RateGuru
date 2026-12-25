@@ -12,6 +12,8 @@ enum TrafficConnector: string
     case PopAds = 'popads';
     case ExoClick = 'exoclick';
     case TrafficFactory = 'trafficfactory';
+    case Adnium = 'adnium';
+    case AdZumo = 'adzumo';
 
     public function label(): string
     {
@@ -19,6 +21,8 @@ enum TrafficConnector: string
             self::PopAds => 'PopAds',
             self::ExoClick => 'ExoClick',
             self::TrafficFactory => 'TrafficFactory',
+            self::Adnium => 'Adnium',
+            self::AdZumo => 'AdZumo',
         };
     }
 }

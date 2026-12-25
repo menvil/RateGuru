@@ -23,6 +23,8 @@ final class ConnectorRegistry
             // TrafficFactory's public settings (GET /network/settings) have blocking and statistics by domain switched off.
             TrafficConnector::ExoClick => new ExadsConnector($connector, 'https://api.exoclick.com/v2', bySite: true),
             TrafficConnector::TrafficFactory => new ExadsConnector($connector, 'https://api.trafficfactory.com/v2', bySite: false),
+            TrafficConnector::Adnium => new AdniumConnector($connector, 'https://api.adnium.com/v1'),
+            TrafficConnector::AdZumo => new AdniumConnector($connector, 'https://api.adzumo.net/v1'),
         };
     }
 
